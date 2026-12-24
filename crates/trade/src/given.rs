@@ -5,7 +5,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY};
+pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY, YOKE_DAYS, YOKE_HOURS};
 
 base::givens! { pub GIVENS:
     // ---------------------------------------------------------------- merchants

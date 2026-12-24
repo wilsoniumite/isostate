@@ -21,7 +21,7 @@
 #          in a day, each beside a horse. `trade` reckons the hands, the carts and the days from it.
 # broken_from  Beasts of another kind that can be broken to the same work in a winter: any steer makes an ox. So oxen
 #          come out of the drover's cattle wherever they are worth the trouble, and not only out of herds kept for them.
-#          Until he has learnt it a steer draws nothing, and has no `draught` of his own.
+#          Until he has learnt it a steer draws nothing, and has no `draught` of his own. Farms and carriers both teach him.
 # limits   Read as in plants.toml. They say where a herd thrives without a warm shed.
 
 [[herd]]

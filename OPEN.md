@@ -41,11 +41,10 @@ each in the code first: some were done by their owner in the same hour.
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
   spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
-* **A lane that nobody uses for some weeks is closed for good** (24 December, seen in a run of the whole region of planet 7, `trade/carrier.rs`). A yard reckons the hours that its boats
-  and carts could do (`look_over`, `could_h`) as what it did of late times the part of its needs that stands there. When less is sent that falls with it, the last loads on the quay then wait longer, `way`
-  says so to whoever asks, and past `CLEARS_DAYS` nobody sends anything any more: 94 hours of loads stood in town 16 in July 1752 while its boats were said to do three seconds' work a day.
-  Until 1765 ten towns told a merchant who asked that his load would wait for more than 10^7 days, one of them without end. What a yard could do should come from the vehicles that stand in it. Whoever mends it looks at
-  the queues of the piece on carts and horses first, which reckons with the same figure.
+* **A new town with a sliver of a cart keeps loads waiting for years** (24 December, `trade/carrier.rs`). That a lane or a quay which nobody had used for some weeks was closed for good is
+  mended: what a yard can do comes from the carts, boats and beasts that stand in it, and they go wherever loads wait (`look_over`, `same_carts`), where each kind of way had only as much of them as it had been
+  used for of late. What is left are towns that have just been founded: a carrier with no cart at all hands his loads to the carters of the next town, and one who has a tenth of what he needs keeps them. Highcote
+  (planet 5, luck 1) said 9,500 days on the mean of 1753 with 2,000 pounds in the purse, and Cypresston 38,000 in 1754. Why carts are so slow to come there nobody has followed.
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
@@ -342,10 +341,12 @@ What each mender said of their own work, before anything had been run. Check in 
   would like to have and not what grew up, and in the end killed the foals for their hides. A yard whose hay had run out bid for none, since it had carried nothing. What is still
   weak there: a horse costs 100 to 370 pounds in the middle town where it takes 3 to 16 to rear one. There are some 150 to 500 with the farms of a town, a third more come in a year at the most, and rich families bid
   hundreds for one to ride (`people`). Each kind of beast is asked for with all that a yard lacks, so the same want stands on the
-  board for horses, oxen and cattle at once. Thousands of oxen stand for sale on planet 7 and carriers take steers, which are cheaper. (b) **Places on the cart** are bought, and a cart that goes
+  board for horses, oxen, buffaloes and camels at once. A steer drew a cart on the day on which a carrier bought him; he has to be broken first now, by the farms or in the carrier's
+  own yard (`YOKE_DAYS`, `YOKE_HOURS`). The hundreds of oxen that seem to stand for sale in a town are the teams of its farms, offered at the three hundred pounds that one saves them (`iso-run gaps --watch`), and so
+  carriers get few. (b) **Places on the cart** are bought, and a cart that goes
   home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
   (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
-  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open, 240 to 480 in five years in a country of five or six towns, two in three of them by carriers on planet 7 and half by clerks on planet 5, and 70 to 230
+  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open, 240 to 520 in five years in a country of five or six towns, two in three of them by carriers on planet 7 and half by clerks on planet 5, and 70 to 230
   houses have ended by then. That seems many. `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
   (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.

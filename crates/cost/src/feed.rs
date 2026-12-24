@@ -43,6 +43,8 @@ pub struct Puller {
     pub good: GoodId,
     /// The beasts of which one can be made in a winter: an ox of a steer.
     pub from: Option<GoodId>,
+    /// Dry tonnes that one eats in a day.
+    pub eats: f64,
     /// How many of them draw what one horse draws, and how many times as fast they go, and for how many times as long in a day.
     pub many: f64,
     pub pace: f64,
@@ -70,6 +72,7 @@ pub fn pullers(all: &Catalogue) -> Vec<Puller> {
     herds.iter().map(|(h, d)| Puller {
         good: h.good,
         from: h.broken_from,
+        eats: h.eats_t / 365.0,
         many: best.pull / d.pull.max(1e-6),
         pace: d.pace / best.pace.max(1e-6),
         hours: d.hours / best.hours.max(1e-6),

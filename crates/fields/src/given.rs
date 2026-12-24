@@ -4,7 +4,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{HEAVY_T_HA, SPOILS_SOON};
+pub use cost::given::{HEAVY_T_HA, SPOILS_SOON, YOKE_DAYS, YOKE_HOURS};
 
 base::givens! { pub GIVENS:
     // ------------------------------------------------ the sky
@@ -279,9 +279,6 @@ base::givens! { pub GIVENS:
     A_FEW_GO = 0.05, "share", Chosen, "a guess: or nobody would ever hear that somebody buys them again";
     /// Grass beside hay of the same weight dry: nobody mows it, but what is eaten there is not made into hay.
     GRASS_IS_HAY = 0.3, "share", Chosen, "a guess: mowing, turning and leading in are most of what hay costs";
-    /// Days until a steer goes well under the yoke, and hours that it takes.
-    YOKE_DAYS = 120.0, "days", Unchecked, "from memory: begun in autumn, beside an old ox, and at the plough in spring";
-    YOKE_HOURS = 60.0, "hours", Unchecked, "from memory: an hour on most days for some weeks, and then with the others";
     /// Between which prices beside what a beast is worth in the herd some farmers sell it and others keep it, as a logarithm.
     BREEDERS_DIFFER = 0.4, "ratio", Chosen, "a guess: half as dear again, and all but a few sell; a third cheaper, and hardly anybody does";
     /// Days in which beasts go to the butcher that eat more than they bring.

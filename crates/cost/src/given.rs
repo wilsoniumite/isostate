@@ -150,6 +150,9 @@ base::givens! { pub GIVENS:
     ROOTS_DRY = 0.23, "share", Unchecked, "potatoes";
     /// What spoils quicker than this is no winter feed.
     SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
+    /// Days until a steer goes well under the yoke, and hours that it takes. Farms and carriers both do it.
+    YOKE_DAYS = 120.0, "days", Unchecked, "from memory: begun in autumn, beside an old ox, and at the plough in spring";
+    YOKE_HOURS = 60.0, "hours", Unchecked, "from memory: an hour on most days for some weeks, and then with the others";
     /// Rent of pasture and woodland beside ploughland.
     ROUGH = 0.3, "share", Unchecked, "from memory of rentals: a third, and less on hills";
     /// Dry fodder that a hectare of pasture gives in a year.

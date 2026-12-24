@@ -522,6 +522,13 @@ impl Carrier {
         if let Some(t) = hand.filter(|_| self.walks[0] > 0.0) {
             n.hours_of(t, self.walks[0] as f64);
         }
+        // Steers in the yard that learn to go under the yoke: they eat, and somebody goes with them.
+        for (b, steer) in common.manger.broken() {
+            let learn = self.store.map_or(0.0, |s| look.books.has(s, steer).to_f64());
+            if learn <= 0.0 { continue; }
+            if let Some((hay, each)) = common.manger.hay() { n.good(hay, learn * b.eats * each, 0.0); }
+            if let Some(t) = hand { n.hours_of(t, learn * look.given(&YOKE_HOURS) / look.given(&YOKE_DAYS)); }
+        }
         n
     }
 
@@ -648,7 +655,7 @@ impl Carrier {
         // Whoever has to look at every penny does not keep horses for a trade that he had last year.
         let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * look.given(&PURSE_WEEKS);
         for (good, amount) in &look.books.store(store).goods {
-            if Some(*good) == common.journeys || !amount.is_some() { continue; }
+            if Some(*good) == common.journeys || !amount.is_some() || common.manger.broken().any(|b| b.1 == *good) { continue; }
             // Of what he has work for he lets go only what is over, feed never.
             let need = needs.goods.iter().find_map(|g| Some((g, common.manger.instead(g.0).into_iter().find(|f| f.0 == *good)?.1)));
             let over = match need {
@@ -683,7 +690,9 @@ impl Carrier {
     fn fill_yard(&self, look: &Look, common: &Common, (needed, a_day, stands): (GoodId, f64, f64), purse: PurseId, store: StoreId, out: &mut Out) {
         let has = common.manger.lies(needed, |g| look.books.has(store, g).to_f64());
         let should = stands + a_day * 7.0;
-        let lacks = should - has;
+        // Those that are learning already are lacking no more.
+        let learn = |b: &cost::Puller, steer: GoodId| look.books.has(store, steer).to_f64() * b.does();
+        let lacks = should - has - if common.manger.is_beast(needed) { common.manger.broken().map(|(b, steer)| learn(b, steer)).sum() } else { 0.0 };
         if lacks <= 0.0 { return; }
         // Pounds that each of those in the yard earns until then beyond what the way costs.
         let uses = |k: usize| self.sends(look, k, false).is_some_and(|c| c.vehicle == Some(needed) || c.burns.iter().any(|b| b.0 == needed));
@@ -705,6 +714,29 @@ impl Carrier {
             let worth = |part: f64| (costs + earns / times * part).min(most);
             let quarter = Amount::from_f64(lacks * times / 4.0);
             let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64(worth(part)), quarter));
+            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
+        }
+        self.buys_steers(look, common, lacks, needed, earns, purse, store, out);
+    }
+
+    /// Where an ox costs more than a steer and a winter's work he breaks some in himself, as the farms do (`fields::breed::yokes`). For a steer he gives what an
+    /// ox is worth to him less that work, its hay and the wait.
+    #[allow(clippy::too_many_arguments)]
+    fn buys_steers(&self, look: &Look, common: &Common, lacks: f64, needed: GoodId, earns: f64, purse: PurseId, store: StoreId, out: &mut Out) {
+        if !common.manger.is_beast(needed) { return; }
+        for (b, steer) in common.manger.broken() {
+            let ware = look.facts.ware(Ware::Good(steer));
+            if !look.meets(self.town, ware) { continue; }
+            let l = line(look, self.town, ware);
+            let Some(costs) = l.slow.or(l.price).or(l.next).map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
+            let days = look.given(&YOKE_DAYS);
+            let hay = common.manger.hay().and_then(|(hay, each)| Some(common.manger.costs(hay, |g| price_of(look, self.town, g))? * each * b.eats * days)).unwrap_or(0.0);
+            let work = hay + look.given(&YOKE_HOURS) * wage(look, common, self.town, common.labourer);
+            let ox = self.saves(look, common, b.good).min(self.as_good_as_others(look, common, b.good, lacks));
+            let most = ox * maths::exp(-self.habit.patience.max(0.0) * days / 365.0) - work;
+            if most <= 0.0 { continue; }
+            let quarter = Amount::from_f64(lacks / b.does().max(1e-6) / 4.0);
+            let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64((costs + earns * b.does() * part).min(most)), quarter));
             out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
     }
@@ -878,6 +910,17 @@ impl Carrier {
             if !takes.is_empty() {
                 out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp });
             }
+        }
+
+        // Some of the steers have learnt to go under the yoke this week. Without hay they learn nothing.
+        for (b, steer) in common.manger.broken() {
+            let learn = look.books.has(store, steer).to_f64();
+            let done = Amount::from_f64(learn * 7.0 / look.given(&YOKE_DAYS));
+            if !done.is_some() { continue; }
+            let mut takes = common.manger.hay().map_or(Vec::new(), |(hay, each)| common.manger.takes(hay, learn * b.eats * each * 7.0, |g| look.books.has(store, g).to_f64()));
+            takes.retain(|t| t.1.is_some());
+            takes.push((steer, done));
+            out.tray.book(me, 0, BookAct::Run { store, takes, gives: vec![(b.good, done)], why: Why::Made });
         }
 
         let mut tolls = std::mem::take(&mut self.tolls);
