@@ -22,15 +22,22 @@ const ON_ONE_YEAR: usize = 10;
 /// no map could draw. The months have them all, and `went` counts every load.
 const DRAWN: f64 = 0.98;
 
-pub(crate) fn take(r: &mut Record, s: &Sight) {
+/// The board of a day in the middle of a month, on a page that only stands until the month is over.
+/// Whoever pauses there sees the region of that day, and the lines go up to it.
+pub(crate) fn so_far(r: &mut Record, s: &Sight) {
     let day = s.day;
-    r.months.retain(|p| p.day < day);
+    r.months.retain(|p| p.day < day && p.day.is_month_end());
     r.years.retain(|p| p.day < day);
     r.family.take(&s.land);
     let figures = gather(s);
     // The first month of a year is written whole, and the others beside it.
     let page = month(day, r.months.iter().find(|p| p.day.year() == day.year() && p.base.is_none()), &figures, s);
     r.months.push(page);
+}
+
+pub(crate) fn take(r: &mut Record, s: &Sight) {
+    let day = s.day;
+    so_far(r, s);
     if day.is_year_end() {
         let page = year(r, day);
         r.years.push(page);

@@ -178,6 +178,7 @@ impl Screens {
     pub fn waits_for(&self) -> String { self.inside.st.waits_for() }
     /// The region on show and how the game stands, if one is open.
     pub fn sight(&self) -> Option<Arc<record::Sight>> { self.inside.st.run.as_ref()?.sight.clone() }
+    pub fn record(&self) -> Option<Arc<record::Record>> { self.inside.st.run.as_ref().map(|r| r.player.record()) }
     pub fn standing(&self) -> Option<game::Standing> { self.inside.st.run.as_ref().map(|r| r.player.standing()) }
     /// The place that is chosen.
     pub fn chosen(&self) -> Option<Thing> { self.inside.st.run.as_ref()?.choice.place }

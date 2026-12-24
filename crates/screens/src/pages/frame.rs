@@ -145,11 +145,10 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
 fn told_from(c: &Ctx) -> Option<El<Act>> {
     let e = c.earlier()?;
     let month = Arg::Name(c.month(e.month));
-    if e.state == e.month { return Some(term(c.say(&Said::new("earlier.whole").with(month)), TextLook::Small, tip("earlier"))); }
-    let line = Said::new("earlier.written").with(month).with(Arg::Day(e.state));
-    let mut kids = vec![term(c.say(&line), TextLook::Small, tip("earlier"))];
-    if let Some(share) = e.coming { kids.push(gauge(f64::from(share), inks::navy(), 3.0)); }
-    Some(column(3.0, kids))
+    let line = if e.state == e.month { Said::new("earlier.whole").with(month) } else { Said::new("earlier.written").with(month).with(Arg::Day(e.state)) };
+    // The page under it does not move when the month has come.
+    let under = high(3.0, e.coming.map_or(El::Nothing, |share| gauge(f64::from(share), inks::navy(), 3.0)));
+    Some(column(3.0, vec![term(c.say(&line), TextLook::Small, tip("earlier")), under]))
 }
 
 /// "Region › Blackford › Coal", which leads back.

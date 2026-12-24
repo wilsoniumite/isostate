@@ -9,7 +9,9 @@
 use crate::list::{HECTARE, MONTHS_A_YEAR};
 use crate::{At, MeasureId, Record, Sight};
 use base::*;
-use board::{Board, WorksState};
+use board::{Board, Flow, WorksState};
+use facts::Ware;
+use std::collections::BTreeMap;
 
 /// The figures of one measure on a day, as numbers.
 struct Of<'a> { record: &'a Record, day: Day }
@@ -35,6 +37,14 @@ fn stood(began: Option<Day>, gone: &mut Option<Day>, day: Day) -> bool {
     gone.is_none()
 }
 
+/// Sums of a count over the groups of one kind, each beside the figure that is to stand in its place:
+/// nought where none is written down.
+fn beside<K: Ord>(groups: &Table<GroupId, board::GroupLine>, kind: impl Fn(&board::GroupLine) -> Option<K>, count: impl Fn(&board::GroupLine) -> u32) -> BTreeMap<K, (f64, f64)> {
+    let mut out: BTreeMap<K, (f64, f64)> = BTreeMap::new();
+    for l in groups.rows() { if let Some(k) = kind(l) { out.entry(k).or_default().0 += f64::from(count(l)); } }
+    out
+}
+
 /// The board of the month a day lies in, out of that of a later day.
 pub(crate) fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let mut b = Board::clone(&later.board);
@@ -53,7 +63,12 @@ pub(crate) fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.towns("town_rent", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[0] = Price::from_f64(v / HECTARE); });
     of.towns("town_rent_edge", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[1] = Price::from_f64(v / HECTARE); });
 
-    for l in b.living.rows_mut() { (l.hungry, l.students, l.away) = (0, 0, 0); }
+    for l in b.living.rows_mut() {
+        (l.hungry, l.students, l.away) = (0, 0, 0);
+        l.moved_to.clear();
+    }
+    of.each("moved", At::Region, |at, v| if let At::Between(from, to, _) = at && let Some(l) = b.living.get_mut(from) { l.moved_to.push((to, (v / MONTHS_A_YEAR) as f32)); });
+    for l in b.living.rows_mut() { l.moved_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))); }
     let mut living = |key: &str, put: &dyn Fn(&mut board::LivingLine, f64)| of.towns(key, |t, v| if let Some(l) = b.living.get_mut(t) { put(l, v); });
     const PASSED: [&str; board::TURNS] = ["births", "deaths", "arrivals", "departures", "settlers", "emigrants", "came_home", "by_road", "weddings"];
     for (n, key) in PASSED.into_iter().enumerate() { living(key, &|l, v| l.in_a_year[n] = v as f32); }
@@ -100,6 +115,19 @@ pub(crate) fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         if was > 0.0 { for x in &mut l.income { *x *= v as f32 / was; } } else { l.income = [v as f32, 0.0, 0.0, 0.0, 0.0]; }
     });
 
+    // Who had work, trade by trade, and how many had none, town by town.
+    let mut at_work = beside(&b.groups, |l| Some((l.town, l.trade?)), |l| l.at_work);
+    for t in b.towns.ids() {
+        of.each("workers", At::Town(t), |at, v| if let At::TownWare(_, w) = at && let Some(Ware::Hours(k)) = later.facts.wares.get(w) && let Some(x) = at_work.get_mut(&(t, *k)) { x.1 = v; });
+    }
+    let mut looking = beside(&b.groups, |l| Some(l.town), |l| l.looking);
+    of.towns("without_work", |t, v| if let Some(x) = looking.get_mut(&t) { x.1 = v; });
+    let times = |n: &mut u32, of: Option<&(f64, f64)>| if let Some((was, is)) = of && *was > 0.0 { *n = (f64::from(*n) * is / was).round() as u32; };
+    for l in b.groups.rows_mut() {
+        if let Some(k) = l.trade { times(&mut l.at_work, at_work.get(&(l.town, k))); }
+        times(&mut l.looking, looking.get(&l.town));
+    }
+
     // ------------------------------------------------------------ works, firms and banks
     let mut there = vec![false; b.works.len()];
     of.works("hands", |w, v| if let Some(l) = b.works.get_mut(w) { l.hands = v as f32; there[w.index()] = true; });
@@ -124,8 +152,8 @@ pub(crate) fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let towns: Vec<TownId> = b.towns_alive().map(|t| t.0).filter(|t| t.index() < b.wares.rows()).collect();
     for t in towns {
         for l in b.wares.row_mut(t) {
-            l.price = None;
-            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
+            (l.price, l.going, l.told, l.slow, l.next, l.turned_away) = (None, None, None, None, None, None);
+            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
         ware("price", &|l, v| l.price = Some(Price::from_f64(v)));
@@ -138,6 +166,17 @@ pub(crate) fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         ware("stored", &|l, v| l.stored = Amount::from_f64(v));
         if t.index() < b.known.rows() { for k in b.known.row_mut(t).iter_mut().filter(|k| k.skill > 0.0 && k.since > day) { k.skill = 0.0; } }
     }
+
+    // What went from town to town, with what was paid for it.
+    let mut flows: Vec<Flow> = Vec::new();
+    of.each("sent", At::Region, |at, v| if let At::Between(from, to, w) = at && let Some(Ware::Good(good)) = later.facts.wares.get(w) {
+        flows.push(Flow { good: *good, from, to, a_month: month(v), coin: Coin::default() });
+    });
+    flows.sort_by_key(|f| (f.good, f.from, f.to));
+    of.each("sent_value", At::Region, |at, v| if let At::Between(from, to, w) = at && let Some(Ware::Good(good)) = later.facts.wares.get(w) {
+        if let Ok(n) = flows.binary_search_by_key(&(*good, from, to), |f| (f.good, f.from, f.to)) { flows[n].coin = Coin::from_f64(v / MONTHS_A_YEAR); }
+    });
+    b.flows = flows;
 
     // ------------------------------------------------------------ the land, and what lies in it
     of.tracts("rent", |t, v| if let Some(l) = b.tracts.get_mut(t) { l.rent = v as f32; });

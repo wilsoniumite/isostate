@@ -133,6 +133,10 @@ impl Record {
     /// being lived again. Tell the happenings of the month before this, so that everything
     /// stands in the order of its days.
     pub fn take(&mut self, sight: &Sight) { fold::take(self, sight) }
+    /// Takes down the board in the middle of a month, for as long as nothing later comes: so that a
+    /// game that rests there says the same on a line as on a card. Nothing is noticed on such a day;
+    /// that waits for the end of the month.
+    pub fn take_so_far(&mut self, sight: &Sight) { fold::so_far(self, sight) }
     pub fn tell(&mut self, happenings: Vec<Happening>) { self.told.add(happenings) }
     pub fn edited(&mut self, day: Day) { self.edits.push(day); }
     /// The end of the first month that is known, also when only its year is kept.

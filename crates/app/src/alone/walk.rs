@@ -43,10 +43,12 @@ macro_rules! steps_help {
     wait SECONDS        of the screen's own time
     live DATE           the game goes on to that day
     look DATE           turns back to an earlier day; `look now` returns
+    glance DATE         the same, and goes on as soon as it is on show, while its month is
+                        still told from what was written down
     size WIDE,HIGH      of the window
     text TIMES          size of all text, 1 to 2
     shot NAME           a picture, once everything on the page is there; `snap NAME` at once
-    words               prints all that is written on the screen
+    words [NAME]        prints all that is written on the screen, under this name
     check               prints what is plainly wrong with it: texts cut or on one another,
                         keys in place of words, whatever is wider than its panel
 "
@@ -227,6 +229,12 @@ impl<'a> Walk<'a> {
                 self.screens.act(Act::ChooseDay(to));
                 self.settle()?;
             }
+            "glance" => {
+                let to = day(want(1, "a date")?)?;
+                self.screens.act(Act::ChooseDay(Some(to)));
+                self.until(&written(to), |s| s.sight().is_some_and(|s| s.day == to))?;
+                self.pass(0.1);
+            }
             "size" => {
                 let [w, h] = point(want(1, "WIDE,HIGH")?)?;
                 self.size = [w as u32, h as u32];
@@ -245,6 +253,7 @@ impl<'a> Walk<'a> {
             "snap" => self.shot(want(1, "a name")?)?,
             "words" => {
                 self.pass(0.05);
+                if let Some(name) = word(1) { println!("== {name}"); }
                 for w in self.screens.ui().written() { println!("{:5.0},{:<5.0} {:?}  {}", w.at.x, w.at.y, w.look, w.text); }
             }
             "check" => {
