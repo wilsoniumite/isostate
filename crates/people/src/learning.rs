@@ -409,14 +409,33 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     if grown.is_empty() {
         return;
     }
+    let knows_it = if ctx.kit.trades[t].quick { ctx.given(&NEW_HAND) } else { ctx.given(&NEW_LEARNER) };
+    into_trade(ctx, town, g, TradeId::new(t), knows_it, grown, kids, out);
+}
+
+/// Some of a group live by another trade from now on, with their children and their part of the purse.
+#[allow(clippy::too_many_arguments)]
+fn into_trade(ctx: &Ctx, town: &Town, g: &mut Group, t: TradeId, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
     let share = part_of(&grown, g);
-    let trade = Some(TradeId::new(t));
+    let trade = Some(t);
     let coin = g.last_coin.at_least_none().share(share);
     g.last_coin -= coin;
-    let knows_it = if ctx.kit.trades[t].quick { ctx.given(&NEW_HAND) } else { ctx.given(&NEW_LEARNER) };
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
     let to = Kind { lives: ctx.kit.lives(trade), trade, ..g.kind };
     out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, trade), coin, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
+}
+
+/// Those of a group who read best and are asked to grow into a trade that nobody left here has learnt
+/// ([`crate::working::calls`]): the first teachers of a town. They begin at a learner's pay and learn it at
+/// their desk.
+pub(crate) fn called(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
+    let me = g.id;
+    for (n, c) in town.called.iter().enumerate().filter(|(_, c)| c.group == me) {
+        let part = (c.n as f64 / g.grown_ups().max(1) as f64).min(0.5);
+        let years = 2.0 * ctx.kit.trade(c.trade).work;
+        let (grown, kids) = g.take(ctx.now, |age| if age + years < ctx.given(&RESTS_FROM) { part } else { 0.0 }, true, ctx.luck(g.key, "asked to learn a trade").nth(n as i64));
+        if !grown.is_empty() { into_trade(ctx, town, g, c.trade, 0.0, grown, kids, out); }
+    }
 }
 
 /// Which part of a group's grown people those are who have just left it.

@@ -28,6 +28,7 @@ live by it, those who are learning it, and the hours a day for which it was hire
   --every N           a line for every so many days (default 30)
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
   --towns             at the end: every town, and who gives lessons there
+  --trade NAME        with each line: every group that lives by this trade, and what it does
   --news X            tells what happened, from this weight up, on the way
 ",
         setup_help!()
@@ -43,6 +44,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let every: i32 = args.number("every", 30)?.max(1);
     let edits = Edits::from(args)?;
     let towns = args.flag("towns");
+    let trade = args.text("trade")?.map(|t| setup.facts.trade(&t).ok_or_else(|| format!("there is no trade \"{t}\""))).transpose()?;
     let news: Option<f32> = args.text("news")?.map(|t| t.parse().map_err(|_| format!("--news takes a number, and not {t}"))).transpose()?;
     args.done()?;
     let facts = &setup.facts;
@@ -53,7 +55,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let due = edits.on(world.today() + 1, &world);
         let done = world.day(&due).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         if let Some(least) = news { tell(&done.happenings, least, &setup, world.board()); }
-        if n % every == 0 || n == years * calendar::DAYS_IN_YEAR { rows.push(Row::of(&world, facts)); }
+        if n % every == 0 || n == years * calendar::DAYS_IN_YEAR {
+            rows.push(Row::of(&world, facts));
+            if let Some(t) = trade { who(&world, t); }
+        }
     }
     println!("\nLessons in thirty days: sold, asked for in vain, and pounds for one; benches that give them; students; the part of the town children who have a place that all pay for.");
     println!("{:<11}{:>8} {}{:>9}{:>9}{:>8}{:>7}", "", "people", LEVELS.map(|l| format!("{l:>15} sold{:>8}{:>9}", "in vain", "pounds")).join(""), "benches", "students", "places", "read%");
@@ -118,6 +123,21 @@ impl Row {
             }
         }
         r
+    }
+}
+
+/// Every group that lives by a trade: how many, how many of them are at work, what they make at a bench, for
+/// how many hours a week and what an hour of it brings, and what a head has in a year.
+fn who(world: &World, trade: TradeId) {
+    let board = world.board();
+    for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.trade == Some(trade)) {
+        let thinks = world.thinks(Party::Group(id));
+        let of = |name: &str| thinks.iter().find(|x| x.0 == name).map_or(0.0, |x| x.1);
+        let makes = thinks.iter().find_map(|x| x.0.strip_prefix("makes.")).unwrap_or("nothing");
+        println!(
+            "    {} G{} in {}, born {}: {} grown and {} children, {} at work and {} looking, {:.1} years of school, skill {:.2}; at the bench {makes}, {:.0} h at {:.5}; the trade pays {:.5}; {:.2} pounds a head",
+            written(world.today()), id.0, board.towns.get(g.town).map_or("", |t| t.name.as_str()), g.born, g.women + g.men, g.children, g.at_work, g.looking, g.school_years, g.skill, of("bench.hours"), of("bench.an_hour"), of("hour"), g.income.iter().sum::<f32>()
+        );
     }
 }
 
