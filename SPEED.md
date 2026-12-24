@@ -34,7 +34,7 @@ Three small cuts came after this table (the dead left out of the lists, plans fo
 | Whole | 30.6 → **17.8** | 36.8 → **19.1** | 22.9 → **14.4** | 28.7 → **16.4** |
 | Small | 6.4 → **4.2** | 9.4 → **6.8** | 6.6 → **4.6** | 6.8 → **5.1** |
 
-The marks were held against main's on other ground too: planets 3, 12 and 21, a settled start and a start on new land, four to six years each; planet 12 with ten edits on the way (ore laid and taken, a town founded, people sent away, land raised); and `iso-run follow`, which writes the books one by one. All the same.
+The marks were held against main's on other ground too: planets 3, 12 and 21, a settled start and a start on new land, three to six years each; planet 12 with ten edits on the way (ore laid and taken, a town founded, people sent away, land raised); and `iso-run follow`, which writes the books one by one. All the same.
 
 ---
 
