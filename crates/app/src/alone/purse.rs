@@ -98,13 +98,16 @@ fn by_the_hour(world: &world::World) {
     println!("  {:<28}{:>22}{:>16}{:>8}{:>8}{:>8}", "", "an hour, in rest", "things do", "hours", "kept", "read");
     for ((name, hour, spared, read), [hours, kept]) in cases.iter().zip(homes) { println!("  {name:<28}{hour:>22.2}{spared:>16.2}{hours:>8.1}{kept:>8.2}{read:>8}"); }
 
-    // What an hour's pay was worth in hours of rest by the reckoning at the head of wants.toml.
+    // What an hour's pay was worth in hours of rest: in 1750, 1904, 1950 and 2002 by the reckoning at the head
+    // of wants.toml. No budget says it for 1800, 1850 and 2020; those three are guesses that lie between.
     let pay = [(1750.0, 3.0), (1800.0, 3.3), (1850.0, 2.8), (1904.0, 1.64), (1950.0, 0.41), (2002.0, 0.15), (2020.0, 0.12)];
     let tell = [(1750.0, "2,700"), (1800.0, "3,200"), (1856.0, "3,185"), (1873.0, "2,750"), (1900.0, "2,650"), (1930.0, "2,250"), (1950.0, "2,050"), (1980.0, "1,700"), (2000.0, "1,600"), (2019.0, "1,545")];
     let laws = |y: f64| (if y >= 1919.0 { Some(8.0) } else if y >= 1847.0 { Some(10.0) } else { None }, if y >= 1998.0 { Some(28.0) } else if y >= 1938.0 { Some(12.0) } else if y >= 1871.0 { Some(6.0) } else { None });
     let years = world.years_of_work(&pay, 1824.0, &tell.map(|t| (t.0, laws(t.0).0, laws(t.0).1)));
-    println!("\nWhat becomes of the year of work where an hour's pay is worth what the budgets say, people may agree from 1824,");
-    println!("and the laws on the day and on holidays come in their years; and the year of a man in full work as it was read");
+    println!("\nWhat becomes of the year of work where people may agree from 1824, the laws on the day and on holidays come in their");
+    println!("years, and an hour's pay is worth what the budgets of 1750, 1904, 1950 and 2002 say (in 1800, 1850 and 2020 a guess);");
+    println!("and the year of a man in full work as it was read. How far people bend (TOIL, REST_BENDS) was drawn from the last");
+    println!("three of those years, so that the hours near 1900, 1950 and 2000 come out says little. Which days go, and when, does");
     println!("  {:<6}{:>8}{:>8}{:>8}{:>8}   days off: {:>8}{:>9}{:>11}{:>10}", "", "hours", "read", "days", "a day", "church", "Mondays", "Saturdays", "holidays");
     for ((y, read), now) in tell.iter().zip(years) {
         println!("  {y:<6.0}{:>8.0}{read:>8}{:>8.0}{:>8.1}             {:>8.0}{:>9.0}{:>11.0}{:>10.0}", now.all(), now.days(), now.hours, now.church, now.mondays, now.saturdays, now.holidays);

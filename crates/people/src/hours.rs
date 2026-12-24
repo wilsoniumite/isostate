@@ -34,9 +34,10 @@ use board::{LivesOn, YearOfWork};
 /// (comparison/reading/spending.md; read there, few of them above fifty). The end is a guess.
 const STRENGTH_LEFT: [(f64, f64); 8] = [(36.0, 1.0), (41.0, 0.93), (48.0, 0.75), (56.0, 0.67), (66.0, 0.45), (75.0, 0.2), (82.0, 0.0), (120.0, 0.0)];
 
-/// The ages between which somebody grows up to a full day's work. By this curve one of 14 does 0.35 of
-/// a labourer's, one of 16 0.65 and one of 18 0.90, which is what mill boys were paid beside a common
-/// labourer in 1833 (the same page).
+/// The ages between which somebody grows up to a full day's work, as the same page would have them. Over
+/// his fifteenth year a boy then does 0.43 of a labourer's, over his seventeenth 0.72 and over his nineteenth
+/// 0.94. Mill boys were paid 0.31 to 0.41, 0.46 to 0.60 and 0.78 to 1.02 of it in 1833, so this is still
+/// too much before eighteen.
 const GROWS_UP: (f64, f64) = (10.0, 20.0);
 
 pub(crate) fn strong(age: f64) -> f64 {
