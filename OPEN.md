@@ -185,8 +185,8 @@ What each mender said of their own work, before anything had been run. Check in 
 
 * **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
-  companies or councils laid every kind but the motorway, which nobody there has the traffic for. Motorways and airfields
-  are seen in an opening of 1950 or 1990 on a region of 200 by 240 km or more; no live year has been watched in which one was laid.
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for. Motorways
+  are seen in an opening of 1990, airfields nowhere (see **Nobody lays an airfield**); no live year has been watched in which one was laid.
   A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
   railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
   seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
@@ -783,17 +783,20 @@ well:
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
 * What lies there on the first day differs from one year of opening to the next, because each has its own plan:
-  on this ground 99 km of railway in 1850, 34 in 1900, 42 in 1950 and none in 1990, but 63 km of motorway.
+  on this ground 46 km of railway in 1850, 170 in 1900, 248 in 1931, 178 in 1950 and none in 1990, but 295 km of motorway.
+  With the plan of the first day as it was before the afternoon of 24 December it was 99, 34, 42 in 1950, and 63 km of motorway.
   Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
-* **Hardly a railway is left in 1950.** Lines of the years before ask tolls and are given up like any other since 24 December, and those of 1830
-  to 1880 carry 100 to 1,000 tonnes a day until lorries come in the 1930s; then nearly all are closed by 1940. A lorry costs
+* **No railway is left in 1990.** Lines of the years before ask tolls and are given up like any other since 24 December. Those of 1950
+  carry 36 to 1,790 tonnes a day, and forty years later all have been given up for the lorry. With another plan of the first day most were gone by 1940. A lorry costs
   about 0.02 hours of work for a tonne-kilometre here, and really cost about 0.06 in 1950: that is a matter of the facts (`facts/ways.toml`) and was left alone.
-* Now and then a station of the years before stands where no road gets to; none was seen in the last six openings that were looked through.
+* Now and then a station of the years before stands where no road gets to: one of those of 1950, at the end of a line of 42 km that carries 930 tonnes a day.
 * **A canal goes round in rings where the land falls faster than its locks can follow each other** (`ways/line`): it was seen to dive under itself. Such
   a plan is thrown away now, and there is no canal there; a flight of locks would be right.
 * Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
-* A road round a town that was laid in 1910 can lie empty in 1950, when a motorway has taken the traffic.
+* **Roads round a town are few and short-lived.** One round Wulfcote was reckoned for 171 tonnes a day, carried 218 as soon as it lay in 1910 and
+  247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the openings of 1950 and 1990 on the
+  small region there is none, and on 200 by 240 km one of 1940 that lies empty. None has been watched in a live year, and no ring.
 * **Nobody lays an airfield on a region of this size.** Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
   the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
   the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
