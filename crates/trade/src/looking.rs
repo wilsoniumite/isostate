@@ -137,6 +137,9 @@ impl House {
             return Err(Says::WontLast);
         }
         let closes = closes(look, gap, fetches, common.wanted(to, good, there), costs, common.wanted(from, good, here), here.offered);
+        // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
+        // it is a maker who is wanted, and not a cart.
+        let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
         let crowd = common.crowd(to, good);
         let missing = closes - crowd.road / (way.weeks + 1.0);
         // One of the shelves may be his own.
