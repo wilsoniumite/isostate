@@ -91,8 +91,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
+    g.roofs.pays_off = 0.0;
     for id in books.owes(who) {
         let deal = books.deal(id);
+        if deal.ended.is_none() && matches!(deal.terms, Terms::Loan { .. }) { g.roofs.pays_off += (deal.a_year() + deal.behind.to_f64()) as f32; }
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {
             g.leases.push(id);
         }
@@ -139,7 +141,8 @@ pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     }
     // Who has laid in more than he sold this quarter has earned nothing by it yet.
     g.income[SALES] = g.income[SALES].max(0.0);
-    Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS, slow);
+    // What falls due on a loan is laid by whether it was paid this month or not.
+    Group::glide(&mut g.taken, week.gave.to_f64() * WEEKS + g.roofs.pays_off as f64, slow);
     Group::glide(&mut g.rent, week.rent.to_f64() * WEEKS, slow);
     // What an hour at its benches has brought, by the hours that went into each.
     g.benches.iter_mut().for_each(|b| b.weigh());

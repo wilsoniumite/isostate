@@ -23,6 +23,7 @@ use crate::place::{self, Cause};
 use crate::today::Today;
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Market, Thing, Tray, What};
+use books::{Leased, Terms};
 use land::StreetPlan;
 use std::collections::BTreeMap;
 use ways::{NodeWhat, WayAct};
@@ -121,15 +122,22 @@ pub(crate) struct Housed { pub out: [f32; board::LIVINGS.len()], pub villages: V
 /// By where their rooms are: on a farm of their own, in a house of their own in a street or a lane, or let to
 /// them there. Never more in a room than can lie in one: `people` say who of each group has no roof
 /// (`GroupLine::roofless`), and those are out where the ground is that they mean to live from. Whoever has
-/// come under another town since and still has rooms here is counted there and not here.
+/// come under another town since and still has rooms here is counted in the lane where he lives, and among the
+/// country people of his own town.
 pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &[Let]) -> Housed {
     let t = &me.towns[id];
     let ours = |g: GroupId| look.board.groups.get(g).is_some_and(|l| l.town == id && l.gone.is_none());
     let lane = |s: StreetId| me.streets.get(s).and_then(|a| a.as_ref()).and_then(|a| a.village);
+    let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
+    let a_room = |l: &board::GroupLine, least: f64| (l.women + l.men + l.children).saturating_sub(l.roofless) as f64 / (l.rooms as f64).max(least).max(1e-9);
     // Rooms in the streets by whoever lives in them: let to them, and their own.
     let mut rooms: BTreeMap<GroupId, Vec<(Option<VillageId>, f64)>> = BTreeMap::new();
     for l in lets.iter().filter(|l| !l.shop) {
-        if let Party::Group(g) = look.books.deal(l.deal).from && ours(g) { rooms.entry(g).or_default().push((lane(l.street), l.rooms as f64)); }
+        let Party::Group(g) = look.books.deal(l.deal).from else { continue };
+        if ours(g) { rooms.entry(g).or_default().push((lane(l.street), l.rooms as f64)); continue; }
+        // Their land sells elsewhere by now, and they still live in this lane.
+        let (Some(v), Some(l_)) = (lane(l.street), look.board.groups.get(g).filter(|g| g.gone.is_none())) else { continue };
+        *lanes.entry(v).or_default() += l.rooms as f64 * a_room(l_, l.rooms as f64);
     }
     for s in &t.streets {
         let Some(street) = look.land.streets.get(*s).filter(|s| s.gone.is_none()) else { continue };
@@ -140,7 +148,6 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
 
     // Everybody of each kind, and those of them who live out there.
     let (mut all, mut outside) = ([0.0f64; board::LIVINGS.len()], [0.0f64; board::LIVINGS.len()]);
-    let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
     let (mut on_farms, mut roofless) = (0.0, 0.0);
     let before = today.out.get(id.index()).copied().unwrap_or(t.out);
     for g in today.groups_of(id) {
@@ -155,7 +162,12 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
         let there = rooms.get(&g).map_or(&[][..], |r| r);
         let in_streets: f64 = there.iter().map(|r| r.1).sum();
         let farm = l.farm_rooms as f64;
-        let sum = in_streets + farm;
+        // In the lanes of a neighbour, from before their land came to this town.
+        let elsewhere: f64 = look.books.owes(Party::Group(g)).into_iter().filter_map(|d| match look.books.deal(d).terms {
+            Terms::Lease { what: Leased::Rooms { street, rooms }, .. } if look.land.streets.get(street).is_some_and(|s| s.town != id) => Some(rooms as f64),
+            _ => None,
+        }).sum();
+        let sum = in_streets + farm + elsewhere;
         // Whoever has a roof and no rooms of his own lodges with others who live as he does.
         if sum <= 0.0 {
             outside[k] += (n - none) * out;
@@ -164,7 +176,7 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
         }
         let a_room = (n - none) / sum;
         on_farms += farm * a_room;
-        outside[k] += farm * a_room;
+        outside[k] += (farm + elsewhere) * a_room;
         for (v, r) in there {
             let Some(v) = v else { continue };
             *lanes.entry(*v).or_default() += r * a_room;

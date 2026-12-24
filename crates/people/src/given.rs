@@ -112,6 +112,8 @@ base::givens! { pub GIVENS:
     /// What people would give for a room with boards, a pane and a chimney beside one of logs or clay with a hole
     /// for the smoke, as a part of the rent of the first.
     CABINS_ARE_WORSE = 0.4, "share", Chosen, "a guess: whoever could left the cabin within ten to twenty years";
+    /// Years of bare living for which somebody in need borrows on his house.
+    BORROWS_YEARS = 0.5, "years", Chosen, "a guess: until the next harvest";
     /// Months without a payment after which whoever lent on a house has it.
     HOUSE_WAITED_FOR = 12.0, "months", Chosen, "from memory: the day in the deed was half a year off, and the court gave the debtor another half year; then the lender had the whole house, whatever it was worth";
     /// Years over which the rest is paid off.

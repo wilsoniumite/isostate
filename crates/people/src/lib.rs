@@ -242,8 +242,7 @@ impl People {
                     };
                     let went = match (r.from, r.why) {
                         (Party::Group(g), Why::Rent) => Some((g, Flow::Rent(r.coin))),
-                        // What is paid off on a house is no more there to live on than a tax.
-                        (Party::Group(g), Why::Tax | Why::Relief | Why::Repaid) => Some((g, Flow::Gave(r.coin))),
+                        (Party::Group(g), Why::Tax | Why::Relief) => Some((g, Flow::Gave(r.coin))),
                         _ => None,
                     };
                     came.into_iter().chain(went)

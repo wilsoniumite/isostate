@@ -111,10 +111,33 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     g.touched = look.day;
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-    let street_of = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = look.books.deal(*id).terms { look.land.streets.get(street) } else { None };
-    let homes: Vec<DealId> = g.leases.iter().copied().filter(|id| street_of(id).is_some_and(|s| s.town == to)).collect();
+    let homes = homes_of(look, &was, to, share);
     let pass = Pass { grown, kids, coin, goods, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, was, share })
+}
+
+/// The rooms of those who go. Nobody leaves his bed because his field sells its corn elsewhere from today:
+/// they rent on in the lane where they have lived, until the lease is over. A lane that comes along brings
+/// all its tenants; of the leases in the other lanes so many go with them as they still need. Who owns the house
+/// he lives in is among those who stay, if it does.
+fn homes_of(look: &Look, g: &Group, to: TownId, share: f64) -> Vec<DealId> {
+    let mut all: Vec<(DealId, f64, bool)> = g.leases.iter().filter_map(|id| {
+        let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
+        Some((*id, rooms as f64, look.land.streets.get(street).is_some_and(|s| s.town == to)))
+    }).collect();
+    all.sort_by_key(|l| l.0);
+    let sum = |comes: bool| all.iter().filter(|l| l.2 == comes).map(|l| l.1).sum::<f64>();
+    let (comes, stays) = (sum(true), sum(false));
+    let part = ((share * (comes + stays + g.roofs.street[0] as f64) - comes) / stays.max(1e-9)).clamp(0.0, 1.0);
+    // Leases are not cut in two: one goes when so much is due.
+    let mut due = 0.0;
+    all.into_iter().filter(|(_, rooms, comes)| {
+        if *comes { return true; }
+        due += rooms * part;
+        let goes = due >= rooms * 0.5 && part > 0.0;
+        if goes { due -= rooms; }
+        goes
+    }).map(|l| l.0).collect()
 }
 
 impl Group {

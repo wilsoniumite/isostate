@@ -577,6 +577,7 @@ impl Town {
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         lends::offer(ctx, self, &groups, &mut out.tray);
+        crate::roofs::borrow_on_them(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
     }
