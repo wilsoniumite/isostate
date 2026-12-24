@@ -15,10 +15,10 @@
 //! nobody wrote down older ones.
 
 use crate::company::{self, Company, Leg, Standing};
-use crate::project::{Also, Over, tag};
+use crate::project::{Also, Over, Today, tag};
 use crate::promote::{Payer, leg_of_old};
 use crate::traffic::{Pair, Traffic};
-use crate::{Building, begin, given, roads};
+use crate::{Building, SELF, begin, given, old, roads};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
 use books::BookAct;
@@ -98,7 +98,8 @@ impl Building {
         }
         self.go_on_joining(look, tray);
         if (self.lanes_to as usize) < look.board.villages.len() && since.waited == 0 && since.near.is_empty() {
-            self.village_lanes(look, tray);
+            let lanes = self.village_lanes(look);
+            for act in old::find_lanes(look, &lanes) { tray.way(SELF, tag::OTHER, act); }
         }
         if since.near.is_empty() {
             since.near = neighbours(look);
@@ -108,9 +109,10 @@ impl Building {
         // Whoever is at it goes on: ground, station, rails. No day passes meanwhile, so each is told that time
         // has: a line that finds the ground taken looks for another place on the day after.
         if self.is_at_it() {
+            let today = Today::of(look);
             for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) {
                 p.time_goes_by(look.day);
-                p.act(look, tray);
+                p.act(look, &today, tray);
             }
             since.waited += 1;
             // Whatever does not come to an end gives back its ground, and never was.
@@ -199,7 +201,7 @@ impl Building {
         let also: Vec<Also> = leg.also;
         let mut p = begin::of_old(look, id, key, plan, begin::Extra { also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) });
         p.go_to_the_ground(look, tray);
-        self.live.push(p);
+        self.add_project(p);
         self.leg_towns.insert(id, leg.towns);
         if let Some(c) = self.companies.iter_mut().find(|c| c.party() == owner) { (c.under_way, c.laid_out) = (Some(id), c.laid_out + leg.cost); }
     }

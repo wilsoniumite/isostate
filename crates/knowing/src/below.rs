@@ -10,6 +10,7 @@ use base::geo::Bounds;
 use base::*;
 use board::{Board, Call, Happening, LodeLine, Look, Night, Opening, ProjectWhat, Start, Thing, Tray, What};
 use land::Land;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ways::PieceWhat;
@@ -127,9 +128,10 @@ pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
         if let Some(o) = old.get_mut(t.index()) { *o = true; }
     }
     let day = look.given(&DAYS_JOURNEY_KM) * 1000.0;
-    for bed in look.land.beds.ids() {
-        let lode = &look.land.beds[bed];
-        if !lode.bed.shows || lode.edge.0.is_empty() { continue; }
+    let beds: Vec<BedId> = look.land.beds.ids().collect();
+    let seen = |bed: &BedId| {
+        let lode = &look.land.beds[*bed];
+        if !lode.bed.shows || lode.edge.0.is_empty() { return None; }
         let near = opening
             .towns
             .iter()
@@ -140,13 +142,14 @@ pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
             Start::NewLand => near.is_some_and(|n| n.0 <= day),
             _ => look.land.tracts_in(&lode.edge).iter().any(|t| old[t.index()]),
         };
-        if known {
-            let v = &mut k.below.beds[bed];
-            v.found = Some(look.day);
-            v.by = near.map(|n| n.1);
-            // People have dug there for longer than anybody remembers.
-            v.share = 0.5;
-        }
+        known.then_some((*bed, near.map(|n| n.1)))
+    };
+    for (bed, by) in beds.par_iter().map(seen).collect::<Vec<_>>().into_iter().flatten() {
+        let v = &mut k.below.beds[bed];
+        v.found = Some(look.day);
+        v.by = by;
+        // People have dug there for longer than anybody remembers.
+        v.share = 0.5;
     }
     // And where somebody has bored since, for a game that opens later.
     for (bed, year) in &opening.past.found {

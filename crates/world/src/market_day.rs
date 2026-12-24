@@ -27,6 +27,7 @@ use books::{BookAct, BookDone, Books, Deal, Desk, Leased, Pledge, Terms, Why};
 use facts::{Catalogue, LoanKind, Ware};
 use market::{Ask, Bid};
 use rayon::prelude::*;
+use std::sync::Arc;
 
 // ---------------------------------------------------------------- when what meets
 
@@ -39,6 +40,17 @@ impl Stalls {
     pub fn learn(&mut self, look: &Look) {
         let new: Vec<[Vec<WareId>; 7]> = (self.towns.len()..look.board.towns.len()).into_par_iter().map(|t| week_of(look, TownId::new(t))).collect();
         self.towns.extend(new);
+    }
+
+    /// The same by ware, for whoever asks on which day it is.
+    pub fn write(&self, days: &mut Arc<Vec<Vec<u8>>>) {
+        if days.len() >= self.towns.len() { return; }
+        let days = Arc::make_mut(days);
+        for week in &self.towns[days.len()..] {
+            let mut row = vec![0; week.iter().map(Vec::len).sum()];
+            for (day, wares) in week.iter().enumerate() { for w in wares { row[w.index()] = day as u8; } }
+            days.push(row);
+        }
     }
 
     pub fn on(&self, town: TownId, day: Day) -> &[WareId] {
@@ -62,10 +74,11 @@ fn week_of(look: &Look, town: TownId) -> [Vec<WareId>; 7] {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Slip { town: TownId, ware: WareId, tray: u32, at: u32 }
 
-fn line_up<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(TownId, WareId, A)], slips: &mut Vec<Slip>) {
+fn line_up<A: Sync>(trays: &[Tray], list: impl Fn(&Tray) -> &[(TownId, WareId, A)], slips: &mut Vec<Slip>) {
     slips.clear();
     for (n, tray) in trays.iter().enumerate() {
-        slips.extend(list(tray).iter().enumerate().map(|(at, a)| Slip { town: a.0, ware: a.1, tray: n as u32, at: at as u32 }));
+        let one = |(at, a): (usize, &(TownId, WareId, A))| Slip { town: a.0, ware: a.1, tray: n as u32, at: at as u32 };
+        slips.par_extend(list(tray).par_iter().enumerate().with_min_len(2048).map(one));
     }
     slips.par_sort_unstable();
 }

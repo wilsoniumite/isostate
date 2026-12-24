@@ -100,6 +100,7 @@ use memory::*;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 use today::Today;
 use ways::WayDone;
 
@@ -128,6 +129,9 @@ pub struct Towns {
     live: Table<TractId, [f32; 2]>,
     /// Works that cannot fill their posts and ask for rooms by the gate.
     needs: Vec<cottages::Needs>,
+    /// What rivers and ores give to whom. It follows from the land.
+    #[serde(skip)]
+    offers: Arc<place::Offers>,
     /// Leases of yesterday.
     fresh: Vec<Fresh>,
     called: Vec<Called>,
@@ -395,6 +399,7 @@ impl Part for Towns {
         self.adopt(look, tray);
         // By then the builders have put them on their own page.
         self.called.retain(|c| look.day - c.since < 4);
+        if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
         let today = Today::of(self, look);
         self.count(look, &today);
         self.note_fares(look);

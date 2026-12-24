@@ -121,11 +121,12 @@ fn in_sun(rel: vec3<f32>, n: vec3<f32>) -> f32 {
             let here = shade_in(i, q);
             let last = smoothstep(0.82, 0.96, edge);
             if (last <= 0.0) { return here; }
-            // Toward its edge a map hands over to the next by degrees, so that no line shows.
+            // Toward its edge a map hands over to the next by degrees, so that no line shows. At the eye's
+            // feet there may be no next one: the wider ones begin further off.
             var next = 1.0;
             if (i < 3) {
                 let r = (scene.shade_to[i + 1] * vec4<f32>(rel + n * scene.shade_dot[i + 1] * 1.7, 1.0)).xyz;
-                next = shade_in(i + 1, r);
+                if (max(abs(r.x), abs(r.y)) < 1.0 && r.z < 1.0) { next = shade_in(i + 1, r); }
             }
             return mix(here, next, last);
         }

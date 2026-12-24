@@ -104,7 +104,7 @@ fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
         let Some((middle, _)) = s.line.at(metres / 2.0) else { continue };
         out.push(Front { id, line: &s.line, around: s.line.bounds(), middle, metres, homes: here, lane: look.board.lane_of.get(id).copied().flatten().is_some() });
     }
-    let grown: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    let grown: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
     let each = grown / look.given(&given::GROWN_A_HOME).max(1.0) / rooms.max(1.0);
     out.iter_mut().for_each(|f| f.homes *= each);
     out
@@ -197,7 +197,7 @@ fn next(fronts: &[Front], Tree { lain, order, hangs }: &Tree, most_m: f64, worth
 /// whoever brings the thing to half of the town; so it is the least at which that many streets
 /// pay, and if it never comes to that many, whatever leaves the owner most.
 fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m: f64, metre: &Metre, everybody: f64) -> Option<(Wave, f64, f64)> {
-    let income: f64 = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
+    let income: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
     let half = fronts.iter().filter(|f| !f.lane).map(|f| f.homes).sum::<f64>() / 2.0;
     let guess = look.given(&given::NET_JOIN);
     let tree = tree(fronts, &[], gate);
@@ -322,7 +322,7 @@ impl Building {
     fn go_on_laying(&mut self, look: &Look, tray: &mut Tray, town: TownId, build: BuildId, goods: &[GoodId], fronts: &[Front]) {
         let Some((seller, gate)) = self.source(look, town, goods) else { return };
         let rising = |p: &Project| p.town == town && matches!(p.plan.what, ProjectWhat::Net { build: b, .. } if b == build);
-        if self.live.iter().any(rising) { return; }
+        if self.live.iter().any(|p| rising(p)) { return; }
         let there = self.nets.iter().position(|n| n.town == town && n.build == build);
         // Whoever sells here now takes what an owner who is no more has left in the ground.
         if let Some(n) = there.map(|i| &mut self.nets[i]) && n.owner != seller && (n.metres <= 0.0 || !still_sells(look, n.owner, town)) { n.owner = seller; }

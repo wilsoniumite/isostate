@@ -277,7 +277,7 @@ impl Bank {
         let old: Vec<Party> = look.books.owners(who).into_iter().map(|o| o.1).collect();
         for lives in [LivesOn::Business, LivesOn::Property, LivesOn::Shopwork, LivesOn::Office] {
             let (mut people, mut weights) = (Vec::new(), Vec::new());
-            for (id, g) in look.board.groups.iter() {
+            for (id, g) in look.board.groups_alive() {
                 if g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0 && !old.contains(&Party::Group(id)) {
                     people.push(id);
                     weights.push(1.0 + g.coin.to_f64().max(0.0));

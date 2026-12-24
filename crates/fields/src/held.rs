@@ -501,7 +501,7 @@ const CLAIMED_WITHIN: i32 = 10;
 /// Who holds what: brings the list in line with the ground there is, gives what is free to those
 /// with idle hands, and takes what somebody cannot keep.
 fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
-    let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).collect();
+    let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).collect();
     if here.is_empty() { return; }
     let out = look.board.towns.get(town).map_or([1.0; board::LIVINGS.len()], |t| t.out);
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;

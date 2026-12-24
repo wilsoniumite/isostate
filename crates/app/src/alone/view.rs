@@ -89,6 +89,9 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --fields          prints what the farms say of the land there today: each crop, how far it is, who
                     was at work on it, and what lies in the yards
   --pace            tells how long one picture of the view takes once everything is there
+  --flight          then turns once round the place in six seconds, comes down to a tenth of the
+                    height and goes up to six times of it, sixty pictures a second as in the window,
+                    and tells what each part of a picture took: the middle, one in twenty and the worst
   --through DAYS,STEP
                     the same pictures again every STEP days, for so many DAYS: a valley through its
                     year. Each has its day in its name. For pictures of the land only
@@ -102,7 +105,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, flight: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -144,6 +147,7 @@ impl Camera {
             text: args.number("text", 1.0)?,
             check: args.flag("check"),
             pace: args.flag("pace"),
+            flight: args.flag("flight"),
             fields: args.flag("fields"),
             as_if: args.text("as-if")?,
             sound: args.flag("sound"),
@@ -407,7 +411,54 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
         let (ms, [seen, shades]) = painter.pace(&frame, wide, high);
         eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
     }
+    if camera.flight { fly(painter, stage, sight, camera, when, [wide, high])?; }
     Ok(picture)
+}
+
+/// Goes once round the place and down and up again, and tells how long each part of each picture took.
+fn fly(painter: &mut Painter, stage: &mut Stage, sight: &Arc<Sight>, camera: &Camera, when: When, size: [u32; 2]) -> Result<(), String> {
+    const PICTURES: usize = 360;
+    const EACH: Duration = Duration::from_micros(16_667);
+    const PARTS: [&str; 5] = ["what is to be seen", "names", "handed to the card", "told to draw", "drawn"];
+    let far = eye_of(sight, camera, size)?.far;
+    let mut all: Vec<[f32; 5]> = Vec::with_capacity(PICTURES);
+    let mut next = now();
+    for n in 0..PICTURES {
+        let through = n as f32 / PICTURES as f32;
+        // Down, up past where it began, and back.
+        let wave = (through * std::f32::consts::TAU).sin();
+        let times = if wave >= 0.0 { 0.1f32.powf(wave) } else { 6.0f32.powf(-wave) };
+        let eye = walk::eye_at(sight, camera.at.as_deref(), Some(far * f64::from(times)), camera.turn + 360.0 * through, camera.tip, size)?;
+        let begun = now();
+        stage.look(sight, &eye, when);
+        let seen = begun.elapsed();
+        let labels = stage.labels(sight, &eye);
+        let named = begun.elapsed() - seen;
+        let frame = Frame {
+            what: Shown::Region { stage, eye, when, sun: screens::sky(sight, &eye, when), hills: camera.hills, layers: &[], labels: &labels, slice: None, chosen: None },
+            seconds: 40.0 + through * 6.0,
+            sheet: &Sheet { scale: 1.0, ..Default::default() },
+        };
+        let [brought, told, drawn] = painter.one(&frame, size[0], size[1]);
+        let ms = |d: Duration| d.as_secs_f32() * 1000.0;
+        all.push([ms(seen), ms(named), brought, told, drawn]);
+        next += EACH;
+        match next.checked_duration_since(now()) { Some(rest) => std::thread::sleep(rest), None => next = now() }
+    }
+    let at = |mut list: Vec<f32>| { list.sort_by(f32::total_cmp); [list[list.len() / 2], list[list.len() * 19 / 20], list[list.len() - 1]] };
+    eprintln!("    {PICTURES} pictures on the way, thousandths of a second   middle  1 in 20    worst");
+    for (i, part) in PARTS.iter().enumerate() {
+        let [middle, few, worst] = at(all.iter().map(|p| p[i]).collect());
+        eprintln!("    {part:<52} {middle:>8.1} {few:>8.1} {worst:>8.1}");
+    }
+    let [middle, few, worst] = at(all.iter().map(|p| p.iter().sum()).collect());
+    eprintln!("    {:<52} {middle:>8.1} {few:>8.1} {worst:>8.1}", "all of it");
+    let late = all.iter().filter(|p| p.iter().sum::<f32>() > 16.7).count();
+    eprintln!("    {late} of them took longer than a sixtieth of a second");
+    let mut by: Vec<usize> = (0..all.len()).collect();
+    by.sort_by(|a, b| all[*b].iter().sum::<f32>().total_cmp(&all[*a].iter().sum()));
+    for n in by.into_iter().take(5) { eprintln!("    number {n}: {}", all[n].iter().zip(PARTS).map(|(ms, part)| format!("{part} {ms:.1}")).collect::<Vec<_>>().join(", ")); }
+    Ok(())
 }
 
 /// The land as it stands, in another year and with other things in the yards of its farms.

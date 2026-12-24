@@ -116,7 +116,7 @@ impl Building {
     /// Is somebody at work on this link already? One that a gate has cut off a road under work
     /// has a name that no plan can know, and lies on the same line.
     fn is_under_work(&self, look: &Look, id: LinkId) -> bool {
-        let on = |line: &LinePlan| line.on.contains(&id) || stretch::lies_under(look, line).contains(&id);
+        let on = |line: &LinePlan| line.on.contains(&id) || stretch::is_under(look, line, id);
         self.live.iter().any(|p| p.instead_of == Some(id) || matches!(&p.plan.what, ProjectWhat::Way { line, .. } if on(line)))
             || self.companies.iter().any(|c| c.next.as_ref().is_some_and(|l| l.instead_of == Some(id) || on(&l.line)))
     }
@@ -439,9 +439,14 @@ impl Building {
             if self.live.iter().any(|p| p.plan.for_whom == who && p.wants_coin()) { continue; }
             let what = ProjectWhat::Way { line: Box::new(line.clone()), lanes, ends };
             let mut plan = Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: why.clone() };
-            let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
+            // Whose fields it takes is found by walking all of it. What the work alone comes to is known
+            // at once, and mostly that is more than there is.
             let (part, least) = puts(look, who);
-            let own = Coin::from_f64(cost).min(look.books.coin(purse).share(part));
+            let has = look.books.coin(purse).share(part);
+            let Some(bare) = begin::draw(look, town, &plan, &[]) else { return false };
+            if has.to_f64() < bare.coin * least { continue; }
+            let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
+            let own = Coin::from_f64(cost).min(has);
             if own.to_f64() < cost * least { continue; }
             plan.cost = Coin::from_f64(cost);
             plan.own = own;

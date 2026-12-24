@@ -216,7 +216,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     let y = place(tf, kind);
     let (size, rising) = (y.size as f64, y.rising as f64);
     // What is on the board already counts, whoever asked for it.
-    let on_board = look.board.projects.iter().any(|(_, p)| {
+    let on_board = look.board.projects_alive().any(|(_, p)| {
         p.town == town
             && p.for_whom == Party::Farms(town)
             && matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)
