@@ -244,7 +244,7 @@ pub(super) fn cars_in(b: &mut Bench, here: &Here, frame: Frame, ground: Oblong, 
             left -= 1;
             let at = frame.spot(ground.u0 + BAY[0] * (i as f64 + 0.5), ground.v0 + BAY[1] / 2.0 + (BAY[1] + LANE_M) * r as f64);
             let made = year - own.why("how old").below(12) as i32;
-            let car = PieceWhat::Vehicle(kit::Vehicle { what: super::houses::of_ones_own(made), decade: decade(made), load: kit::Load::Empty });
+            let car = PieceWhat::Vehicle(kit::Vehicle { what: kit::VehicleWhat::Car, decade: decade(made), load: kit::Load::Empty });
             let car = Item::new(car, at, frame.angle + if own.why("backs in").happens(0.5) { QUARTER } else { -QUARTER }, of).turn(turn_of(own));
             match level { Some(l) => car.level(l), None => car }.put(b);
         }

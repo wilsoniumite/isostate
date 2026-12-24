@@ -236,7 +236,7 @@ fn towns(here: &Here, bounds: &Bounds, n: &mut Number) {
 fn a_face(here: &Here, id: TownId, n: &mut Number) {
     let Some(f) = here.face(id) else { return };
     n.put(f.people as u64);
-    n.put(f.cars.to_bits() as u64);
+    n.put(f.cars.to_bits() as u64 | (f.coaches.to_bits() as u64) << 32);
     n.put(f.piped.to_bits() as u64);
     n.put(f.paving as u64 | (f.wall as u64) << 8 | (f.slates as u64) << 16 | (f.lamp.map_or(0, |l| l as u64 + 1)) << 24);
     n.put(f.shops.values().map(|s| *s as u64).sum());
