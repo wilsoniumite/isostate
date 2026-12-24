@@ -18,7 +18,6 @@
 
 use crate::common::{Common, WEEKS_IN_MONTH, goes_for, heard, line, price_of};
 use crate::gaps::{Says, neighbours};
-use crate::fares::NO_WAY;
 use crate::given::*;
 use crate::house::{Desk, House, Out};
 use crate::sack::{counter, keeping};
@@ -256,9 +255,10 @@ impl House {
             return;
         }
         let (good, costs) = goods[luck.nth(2).below(goods.len() as u64) as usize];
-        // Nor while ice shuts the way, when it is said to cost millions: he would write them on the new shelf as what the thing is
-        // worth, and nobody would ever put that right.
-        let Some(way) = common.way(look, home, there, good).filter(|w| w.pounds < NO_WAY) else { return };
+        // Nor where no cart is to be had for weeks: nothing would leave ([`House::send`]). The freight goes by how long one waits, and a
+        // carrier who has not used a way for years says a million years, and in the end one without end. That stood on the new
+        // shelf as what the thing had cost, and the world stopped.
+        let Some(way) = common.way(look, home, there, good).filter(|w| w.waits <= look.given(&CLEARS_DAYS)) else { return };
         let lands_at = costs + way.pounds + counter(look, common, there, good);
         let coin = self.coin(look).to_f64() * look.given(&TRIAL);
         let weeks = 2.0 + look.given(&SAFETY);
