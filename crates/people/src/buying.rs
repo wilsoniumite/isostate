@@ -42,9 +42,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
         for (g, left) in groups.iter().zip(&mut purses) {
             if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
-            if !comes(g.phase, k.phase, week, offer.every) {
-                continue;
-            }
+            // Of a street some come this week and some another. A house or two come all together, once in so many weeks.
+            let part = if offer.every > 1 && g.homes() >= 2.0 * offer.every as f64 { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
             let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
             // It has not sat down over its purse yet.
             if g.ln_worth == 0.0 {
@@ -58,7 +57,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             };
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
-            let take = wanted(ctx, town, g, h, &steps, have, round).map(|t| t * stay);
+            let take = wanted(ctx, town, g, h, &steps, have, round).map(|t| t * stay * part);
             if take[3] <= 0.0 {
                 continue;
             }
