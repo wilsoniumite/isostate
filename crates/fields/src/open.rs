@@ -208,8 +208,7 @@ impl Country {
 
     /// How many times its price something has to fetch before anybody would feed a beast on corn for it,
     /// where the country lives on such beasts because its grass does not reach: pork, and beef beside
-    /// it. And before no more fruit is asked for than there is room for trees. Under one where there is
-    /// enough.
+    /// it. Under one where there is enough.
     pub fn dearer(&self) -> Vec<(GoodId, f64)> { self.ground.dearer.clone() }
 
     /// The goods of which the water has only so many, and how many a year in the whole country.
@@ -551,7 +550,6 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     let may: f64 = minds.iter().map(|v| ha(v) * (1.0 - choose::lies_fallow(look, &f.towns[v.town], hoed, (fields / ploughed.max(1e-9)).min(1.0)))).sum();
     // Trees have ground of their own, of which more or less is planted before anybody is asked again.
     let trees_wanted: f64 = (0..crops).filter(|c| lay.crops[*c].cover == ORCHARD).map(|c| to_sow[c]).sum();
-    let orchards: Vec<bool> = (0..crops).map(|c| lay.crops[c].cover == ORCHARD && to_sow[c] > 0.0).collect();
     let mut order: Vec<usize> = (0..minds.len()).collect();
     order.sort_by_key(|n| (look.chance.who(key_of("old fields")).nth(minds[*n].tract as i64).draw(), *n));
     // One kind of tree to a farm, and it stands for a lifetime.
@@ -641,9 +639,13 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     // What pigs and hens find about a farm by themselves, in heads.
     let scraps = |v: &choose::Verdict, herd: &HerdLay| { let g = &f.ground[v.tract]; look.given(&SCRAPS_T) * (g[PLOUGH] + 0.3 * g[WOOD]) as f64 / ((herd.eats * (1.0 - herd.grass)) as f64).max(1e-3) };
     let sheds: Vec<bool> = lay.herds.iter().map(|h| h.shed).collect();
+    // What a beast is kept for is what most can be lived on of it. By its worth it would be the lard
+    // as soon as lard was dear, and then meat got cheaper round by round, until a country reckoned to
+    // live on 400 kg of it a head, of which there was one in a hundred.
+    let food = cost::food_in(look.facts);
     let mains: Vec<Option<(usize, f64)>> = lay.herds.iter().map(|herd| {
-        let worth = |g: &(usize, f64)| g.1 * f.towns.first().map_or(0.0, |t| t.price(g.0 as u16));
-        gives(herd).into_iter().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))
+        let feeds = |g: &(usize, f64)| g.1 * food[lay.goods[g.0].index()];
+        gives(herd).into_iter().max_by(|a, b| feeds(a).total_cmp(&feeds(b)).then(b.0.cmp(&a.0)))
     }).collect();
     let out_of = |k: &(u16, f32), tonnes: f64| (k.0 as usize, tonnes * k.1 as f64);
     let mut taken = Taken::default();
@@ -698,16 +700,6 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
                 // As many as live on scraps say nothing about its price.
                 let needed = ((heads / few.max(1e-9) - 1.0) / 0.5).clamp(0.0, 1.0);
                 dearer.push((lay.goods[main], maths::lerp(1.0 / EASES, costs / brings, needed)));
-            }
-            // Trees stand where a flock would graze, and there is only so much of that. If more fruit is
-            // asked for than can ever be planted it is dear, or a country would reckon to live on apples
-            // that nobody has.
-            if trees_wanted > 0.0 {
-                let mut fruit: Vec<usize> = (0..crops).filter(|c| lay.crops[*c].cover == ORCHARD && orchards[*c]).map(|c| lay.crops[c].gives[0].0 as usize).collect();
-                fruit.sort_unstable();
-                fruit.dedup();
-                let ratio = trees_wanted / minds.iter().map(|v| f.ground[v.tract][ORCHARD] as f64).sum::<f64>().max(1e-9);
-                dearer.extend(fruit.into_iter().map(|k| (lay.goods[k], ratio.clamp(0.1, 10.0) / EASES)));
             }
             // The fields by those that are sown, each so many times as more is wanted of what it bears. What
             // the best land would take for it would say too little where the poor land is sown as well.

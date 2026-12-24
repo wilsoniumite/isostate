@@ -208,10 +208,13 @@ pub(crate) fn by_hand(lay: &Lay, tf: &TownFarm, job: usize, level: f32) -> f32 {
 
 /// What a measure leaves a farmer after the road, at the town's own view of the price. The
 /// road is paid for as much of it as goes there.
-pub(crate) fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
+pub(crate) fn net(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 { net_of(look, lay, tf, k, road, tf.price(k)) }
+
+/// The same at another price than he believes in today.
+pub(crate) fn net_of(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32, price: f64) -> f64 {
     let g = &look.facts.goods[lay.goods[k as usize]];
     let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
-    (tf.price(k) - way).max(0.0)
+    (price - way).max(0.0)
 }
 
 /// The same of what comes off a beast or a field, some of which may be made up at the farm.

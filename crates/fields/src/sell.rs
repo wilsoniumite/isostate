@@ -72,8 +72,8 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let there = &(*there - seed);
         let held = Amount::from_f64(tf.hold[k] as f64).min(*there);
         // What the farms would buy themselves they do not sell, but for what the beasts have.
-        let buys = tf.wants.iter().any(|w| w.good == *good);
-        let spare = if buys { Amount::NONE } else { *there - held };
+        let buys = tf.wants.iter().find(|w| w.good == *good).map(|w| w.worth);
+        let spare = if buys.is_some() { Amount::NONE } else { *there - held };
         if spare.is_some() {
             let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
             let brings = market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare);
@@ -106,11 +106,12 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
                 offer(amount, kept * maths::pow((1.0 - missing).max(1e-3), -bends));
             }
         }
-        offer(held, tf.held_at[k] as f64);
+        // And that not for less than they would give for more of it.
+        if buys.is_none_or(|w| w < tf.held_at[k]) { offer(held, tf.held_at[k] as f64); }
         // For more than it would bring in the ground a farmer lets even the seed go. Not while he looks
         // for more of it himself, or he would sell it to himself for whatever he would give; and not
         // before he has reckoned what it is worth to him, in his first week.
-        if !buys && tf.seed_at[k] > 0.0 { offer(seed, tf.seed_at[k] as f64); }
+        if buys.is_none() && tf.seed_at[k] > 0.0 { offer(seed, tf.seed_at[k] as f64); }
     }
 }
 
