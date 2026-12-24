@@ -131,6 +131,7 @@ impl Works {
     /// Puts a plan on its way: for a works that is new, or for one that stands.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(&mut self, works: WorksId, firm: FirmId, mut p: Prospect, next: Option<Prospect>, means: Means, new_works: bool, change: bool, look: &Look, tray: &mut Tray) {
+        if p.by == Party::Nobody { p.by = Party::Firm(firm); }
         let w = &mut self.works[works];
         if new_works {
             w.lode = p.lode;

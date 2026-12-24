@@ -133,6 +133,14 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
 
     if gaps {
+        // Whoever has never seen a price for a thing can still know what it would cost.
+        let (board, mut n) = (world.board(), [0usize; 4]);
+        for g in facts.goods.ids() {
+            let lines: Vec<&board::WareLine> = board.towns_alive().filter(|(t, _)| t.index() < board.wares.rows()).map(|(t, _)| &board.wares[(t, facts.find.good_ware[g])]).collect();
+            let costs = board.towns_alive().any(|(t, _)| t.index() < board.costs.rows() && board.costs[(t, g)].earnest.is_some());
+            n[if lines.iter().any(|l| l.price.is_some()) { 0 } else if lines.iter().any(|l| l.unmet.is_some()) { 1 } else if costs { 2 } else { 3 }] += 1;
+        }
+        println!("\nOf {} goods {} are sold somewhere, {} asked for in vain, {} neither, though everybody can work out what they would cost, and {} have no cost: nobody knows how, or what goes into them is not to be had", facts.goods.len(), n[0], n[1], n[2], n[3]);
         for (id, t) in world.board().towns_alive() {
             let mut hours: Vec<(f32, GoodId)> = facts.goods.ids().map(|g| (world.board().costs[(id, g)].hours, g)).collect();
             hours.sort_by(|a, b| b.0.total_cmp(&a.0));

@@ -313,6 +313,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
         for (r, build) in ways.into_iter().take(4) {
             if let Some(p) = weigh(&eye, &inside, &saves, r, build) { found.push((p, false)); }
         }
+        found.extend(pit_of_its_own(&eye, &place, good, need * WEEKS_IN_MONTH, usual).map(|p| (p, false)));
     }
     // The step after: whoever makes yarn looks at what cloth fetches.
     if let Some(p) = step_after(&eye, &place, w, &luck, &other_trade) { found.push((p, false)); }
@@ -323,9 +324,30 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     on_its_ground(&eye, w, p, change)
 }
 
+/// What it buys much of may lie in the ground near by, dear because so little of it is dug. Then its owner thinks of a pit, as a founder
+/// does who has not begun yet (`prospect::otherwise`): so large as the works needs it, and paid by what it lays out for the stuff today.
+fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: f64, usual: f64) -> Option<Prospect> {
+    let look = eye.look;
+    let earnest = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].earnest).flatten()?.to_f64();
+    if earnest >= usual * look.given(&CHEAPER_BOUGHT) || !look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) { return None; }
+    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = mine::lodes_of(look, good, &place.towns).into_iter().filter_map(|(bed, town, at)| Some((if town == place.town { 0.0 } else { cost::carriage(look, town, place.town, good)? }, bed, town, at))).collect();
+    lodes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let over = |(way, bed, town, at): (f64, BedId, TownId, Spot)| {
+        let there = Place::over(eye.all, look, town, bed, at)?;
+        let saves = new_buyers(look, town, usual - way, month / look.given(&USE));
+        mine::ways_to_dig(look, town, there.lode.as_ref()?).into_iter().filter_map(|(recipe, build)| weigh(eye, &there, &saves, recipe, build)).max_by(|a, b| a.worth.total_cmp(&b.worth).then(b.recipe.cmp(&a.recipe)))
+    };
+    lodes.into_iter().filter(|l| l.0 < usual).take(look.given(&PLACES_SEEN) as usize).filter_map(over).max_by(|a, b| a.worth.total_cmp(&b.worth).then(b.recipe.cmp(&a.recipe)))
+}
+
 /// Where a plan of a works is to stand.
 fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Option<Step> {
     let look = eye.look;
+    // A pit lies where the ore is, and is a works by itself.
+    if p.lode.is_some_and(|l| w.lode.is_none_or(|own| own.bed != l.bed)) {
+        let near = p.at;
+        return stake(eye, &mut p, near, None).then(|| Step::Build { prospect: Box::new(p), change: false, apart: true });
+    }
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
@@ -601,7 +623,8 @@ impl Works {
         let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks) };
         if apart {
             let (key, mind) = (self.works[id].key.and(look.day.0 as i64 as u64), self.works[id].mind);
-            let new = self.new_works(firm, p.town, p.good, p.at, false, key, mind, look, tray);
+            let small = p.lode.is_some() && p.hands < look.given(&SEEN_FROM);
+            let new = self.new_works(firm, p.town, p.good, p.at, small, key, mind, look, tray);
             return self.start(new, firm, p, None, means, true, false, look, tray);
         }
         self.start(id, firm, p, None, means, false, change, look, tray);
