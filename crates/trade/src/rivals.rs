@@ -71,7 +71,7 @@ impl Trade {
             _ => None,
         };
         let at = self.new_house(look, t.town, t.key, vec![t.family], from, tray);
-        self.houses[at].venture = Some(t.venture);
+        (self.houses[at].venture, self.houses[at].set_up) = (Some(t.venture), Some(t.venture.who));
         let said = match t.venture.who { Founder::Clerk => "merchant.house.second.clerk", Founder::Carrier => "merchant.house.second.carrier", Founder::Drover => "merchant.house.second.drover" };
         let why = Said::new("merchant.house.second.why").with(Arg::Good(t.best)).with(Arg::Town(t.from)).with(Arg::Town(t.to));
         tray.tell(told(look, What::FirmFounded, t.town, Said::new(said).with(Arg::Town(t.town)), Some(why), 0.2));

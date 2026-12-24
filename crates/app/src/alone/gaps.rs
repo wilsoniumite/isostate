@@ -95,6 +95,9 @@ struct Sum {
     apart: BTreeMap<GoodId, (f64, f64, f64, f64)>,
     /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted, coin and how many times the cost, of each yard.
     yards: BTreeMap<(TownId, WayKindId), [f64; 11]>,
+    /// By town: weeks, tonnes a day that went home in half empty carts, times the part of the fare that was asked, the part of the
+    /// hours that paid for a better place, and of the work that was done by beasts other than horses.
+    home: BTreeMap<TownId, [f64; 5]>,
     /// Weeks with a price, that price, and measures in a week made, offered, sold and lacking, by good and town.
     watched: BTreeMap<(GoodId, TownId), [f64; 6]>,
 }
@@ -187,9 +190,15 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
         }
     }
     sum.sent += board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>() * 7.0 / 30.0;
+    let mut seen: Vec<TownId> = Vec::new();
     for y in world.yards() {
         let row = sum.yards.entry((y.town, y.way)).or_default();
         for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin, y.dear]) { *sum += x; }
+        if !seen.contains(&y.town) {
+            seen.push(y.town);
+            let row = sum.home.entry(y.town).or_default();
+            for (sum, x) in row.iter_mut().zip([1.0, y.homeward, y.homeward * y.home_part, y.hurried, y.others]) { *sum += x; }
+        }
     }
     for g in &asked.watch {
         for (t, _) in board.towns_alive() {
@@ -260,6 +269,11 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
         let m = |n: usize| y[n] / y[0];
         println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}  {lacks}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
     }
+    for (town, h) in &sum.home {
+        println!("    {:<14} home in half empty carts {:.1} t/day at {:.2} of the fare; {:.0} in 100 of its loads paid for a better place; {:.0} in 100 drawn by other beasts than horses", world.board().towns[*town].name, h[1] / h[0], if h[1] > 0.0 { h[2] / h[1] } else { 1.0 }, 100.0 * h[3] / h[0], 100.0 * h[4] / h[0]);
+    }
+    let h = world.houses();
+    println!("  merchant houses: {} there and {} ended since the first day; set up on his own by a clerk {}, a carrier {}, a drover {}; a family of goods has one seller in {} cases and more in {}", h.there, h.ended, h.clerks, h.carriers, h.drovers, h.alone, h.shared);
     if !asked.watch.is_empty() { println!("  made, offered, sold and asked for in vain in these weeks, and the mean price:"); }
     for g in &asked.watch {
         let rows: Vec<(TownId, [f64; 6])> = sum.watched.iter().filter(|r| r.0.0 == *g).map(|r| (r.0.1, *r.1)).collect();

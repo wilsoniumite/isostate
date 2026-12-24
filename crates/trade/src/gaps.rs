@@ -6,7 +6,7 @@
 use crate::Trade;
 use crate::common::{Common, WEEKS_IN_MONTH, alive, line, wage};
 use crate::given::*;
-use crate::house::House;
+use crate::house::{Founder, House};
 use crate::looking::closes;
 use crate::sack::{counter, keeping};
 use base::*;
@@ -118,7 +118,19 @@ pub struct Yard {
     pub hired: f64,
     pub wants: f64,
     pub coin: f64,
+    /// Tonnes a day that go home in its half empty carts, and what part of the fare is asked for that; and which part of the hours of its loads has
+    /// paid for a better place on the cart. These are of the whole yard, on every line of it.
+    pub homeward: f64,
+    pub home_part: f64,
+    pub hurried: f64,
+    /// Which part of the work its beasts do that are no horses.
+    pub others: f64,
 }
+
+/// The merchant houses of a country: how many there are, who set up those that somebody opened on his own, how many have ended, and how many
+/// families of goods have more than one house in a town.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Houses { pub there: u32, pub clerks: u32, pub carriers: u32, pub drovers: u32, pub ended: u32, pub shared: u32, pub alone: u32 }
 
 impl Trade {
     /// What each town's carriers are doing and what they lack.
@@ -127,9 +139,30 @@ impl Trade {
         for c in self.carriers.iter().filter(|c| c.stands()) {
             let (hired, wants) = c.hands(look, &self.common);
             let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+            let back: f64 = c.homes.iter().map(|h| h.back as f64).sum();
+            let home_part = if back > 0.0 { c.homes.iter().map(|h| (h.back * h.part) as f64).sum::<f64>() / back } else { 1.0 };
+            let (all, better) = c.work.iter().flat_map(|w| w.comes.iter().enumerate()).fold((0.0, 0.0), |s, (n, h)| (s.0 + *h as f64, s.1 + if n > 0 { *h as f64 } else { 0.0 }));
+            let hurried = if all > 0.0 { better / all } else { 0.0 };
+            let others = c.drawn(look, &self.common).iter().skip(1).sum();
             for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
                 let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
-                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin });
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin, homeward: back, home_part, hurried, others });
+            }
+        }
+        out
+    }
+
+    pub fn houses(&self, look: &Look) -> Houses {
+        let mut out = Houses::default();
+        for h in &self.houses {
+            match h.set_up { Some(Founder::Clerk) => out.clerks += 1, Some(Founder::Carrier) => out.carriers += 1, Some(Founder::Drover) => out.drovers += 1, None => {} }
+            if h.gone.is_none() { out.there += 1 } else { out.ended += 1 }
+        }
+        for (town, _) in look.board.towns_alive() {
+            for f in 0..self.common.families.len() as u8 {
+                // Those that sell something of it here, wherever their home is.
+                let sells = |h: &&House| h.gone.is_none() && h.shelves.iter().any(|s| s.sells > 0.0 && self.common.family_of[s.good] == f && h.desks[s.desk as usize].town == town);
+                match self.houses.iter().filter(sells).count() { 0 => {} 1 => out.alone += 1, _ => out.shared += 1 }
             }
         }
         out

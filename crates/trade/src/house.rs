@@ -51,6 +51,8 @@ pub(crate) struct House {
     pub from: Option<MerchantId>,
     /// What whoever set it up on his own thought it out to be, until somebody has put his coin in.
     pub venture: Option<Venture>,
+    /// Who that was.
+    pub set_up: Option<Founder>,
     /// How it stands in trade, as it says on the board; and what it owes for goods, and others owe it.
     pub trust: TrustLine,
     pub owes: f32,
@@ -240,6 +242,7 @@ impl House {
             first_stock: Vec::new(),
             from: None,
             venture: None,
+            set_up: None,
             trust: TrustLine { since: look.day, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,

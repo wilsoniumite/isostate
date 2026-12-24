@@ -53,7 +53,7 @@ mod sending;
 mod stalls;
 mod thieves;
 
-pub use gaps::{Between, Kind, Says, Yard};
+pub use gaps::{Between, Houses, Kind, Says, Yard};
 pub use given::GIVENS;
 
 use base::keep::Unreadable;
