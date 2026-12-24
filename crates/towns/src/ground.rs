@@ -274,7 +274,17 @@ pub(crate) fn carting(me: &Towns, look: &Look) -> Carting {
     let g = look.givens;
     let goes = markets::goes(g);
     let [cart_km, load] = me.fares.unwrap_or([g.get(&CART_HOURS), 0.0]);
-    Carting { walk_km: goes.map(|x| markets::walk_hours_a_km(x, g)), tonnes: goes.map(|x| x.tonnes), cart_km, load }
+    // Where people have wheels of their own the market may be further off. What these take is paid in the
+    // pounds of today, so it is held against an hour of today.
+    let common = today::common_trade(look);
+    let by_wheel = |t: TownId| {
+        let hour = common.map_or(0.0, |c| cost::wage(look, t, c));
+        if hour <= 0.0 { return 1.0; }
+        cost::about_km(look, t, hour) / (g.get(&cost::HOUR_WALKING) / g.get(&cost::WALKS_KMH) * hour)
+    };
+    let (sum, heads) = look.board.towns_alive().fold((0.0, 0.0), |(s, n), (t, l)| (s + by_wheel(t) * l.everybody() as f64, n + l.everybody() as f64));
+    let eased = if heads > 0.0 { sum / heads } else { 1.0 };
+    Carting { walk_km: goes.map(|x| markets::walk_hours_a_km(x, g) * eased), tonnes: goes.map(|x| x.tonnes), cart_km, load }
 }
 
 impl Towns {

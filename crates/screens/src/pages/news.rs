@@ -24,7 +24,7 @@ pub(crate) fn kind(what: What) -> &'static str {
         What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::Graduates | What::HousesBuilt | What::HousesFell => "towns",
         What::IdeaFirst | What::IdeaSpread | What::IdeaForgotten => "inventions",
         What::WorksOpened | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksClosed | What::WorksSold | What::WorksReopened => "works",
-        What::MineSunk | What::MineSpent | What::OreFound | What::HoleDry | What::WayOpened | What::WayBettered | What::WayClosed | What::ProjectStopped => "works",
+        What::MineSunk | What::MineSpent | What::OreFound | What::HoleDry | What::WayOpened | What::WayBettered | What::WayClosed | What::ProjectStopped | What::CostsMore => "works",
         What::LawChanged | What::TreasuryShort | What::PublicOpened => "laws",
         What::ByHand => "edits",
     }
@@ -37,7 +37,7 @@ pub(crate) fn rings(what: What) -> Option<&'static str> {
         What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::Graduates | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
         What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
         What::Hunger | What::Sickness | What::HarvestPoor | What::Flood | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
-        What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandTaken | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),
+        What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandTaken | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::CostsMore | What::ProjectStopped => Some("bad_news"),
         What::PriceRan | What::FirmFounded | What::TownOvertook | What::HousesFell | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::WoodKept | What::LandSold | What::ByHand => None,
     }
 }

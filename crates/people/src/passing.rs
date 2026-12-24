@@ -477,6 +477,7 @@ impl People {
         }
         g.kids.extend(old.kids.iter().copied());
         g.jobs.extend(old.jobs.iter().copied());
+        g.servants.extend(old.servants.iter().copied());
         g.leases.extend(old.leases.iter().copied());
         g.savings.extend(old.savings.iter().copied());
         g.lets.extend(old.lets.iter().copied().filter(|s| !g.lets.contains(s)).collect::<Vec<_>>());

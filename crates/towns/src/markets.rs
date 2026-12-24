@@ -66,7 +66,7 @@ pub(crate) fn goes(g: &Givens) -> [Goes; 2] {
 
 /// Hours a year that a head spends for each kilometre between it and its market, walking
 /// there and home. An hour's walk is worth less than an hour's pay.
-pub(crate) fn walk_hours_a_km(goes: Goes, g: &Givens) -> f64 { 2.0 * goes.trips / g.get(&WALKS_KMH) * g.get(&HOUR_WORTH) }
+pub(crate) fn walk_hours_a_km(goes: Goes, g: &Givens) -> f64 { 2.0 * goes.trips / g.get(&cost::WALKS_KMH) * g.get(&cost::HOUR_WALKING) }
 
 /// The same with the carting, before anything has a price.
 fn hours_a_km(goes: Goes, g: &Givens) -> f64 { walk_hours_a_km(goes, g) + goes.tonnes * g.get(&CART_HOURS) }

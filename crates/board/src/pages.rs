@@ -52,6 +52,9 @@ pub struct Board {
     /// By `building`: what is rising, and what is only planned. Founders read it, so
     /// that five of them do not answer one shortage.
     pub projects: Table<ProjectId, ProjectLine>,
+    /// What people tell of the lines, mines and large works that were built or given up in the last
+    /// years: how many times its bill one came to. By `building`, in the order of the sorts.
+    pub came_to: Vec<CameTo>,
     /// What lies in the streets: gas, current, telephone lines, water, drains.
     pub nets: Vec<NetLine>,
     /// Rails in the streets, with people on them.
@@ -144,6 +147,9 @@ impl Board {
         }
         out
     }
+    /// How many times its bill people expect such a thing to come to, by those they have seen. 1 where
+    /// nobody has seen any: the first ones are believed.
+    pub fn came_to(&self, sort: WorkSort) -> f64 { self.came_to.iter().find(|c| c.sort == sort).map_or(1.0, |c| c.times as f64) }
     /// What homes in a town would have, if they could.
     pub fn wishes(&self, town: TownId) -> &[WishLine] { self.wishes.get(town).map_or(&[], |w| w) }
     /// How much of somebody is out in the country, among the villages of a town's land and not
@@ -218,6 +224,9 @@ pub struct TownLine {
     /// many journeys there they make in a year, all together.
     pub way_km: f32,
     pub journeys: f32,
+    /// How many times as far as on foot its people come in an hour, all their ways together ([`About`]), as
+    /// `towns` last looked at it. 1 where everybody walks.
+    pub reach: f32,
     /// Square kilometres that sell here, and square metres built over in the town itself.
     pub area_km2: f32,
     pub built_m2: i64,
@@ -235,7 +244,8 @@ impl TownLine {
     /// A post trades like a town and is none: it is not counted, ranked or named among them.
     pub fn is_town(&self) -> bool { self.what == Market::Town }
     /// Is a spot so far from its last houses that whoever works there lives there too?
-    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > 2500.0 + maths::sqrt(self.built_m2.max(0) as f64) }
+    /// Half an hour's walk is far for every morning, and with a bicycle or a tram it is not.
+    pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > goes_to_work_m(self.reach as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
     /// Of what is made or dug out there for sale, the part that goes to the market place. The
@@ -243,6 +253,10 @@ impl TownLine {
     /// others work up goes to the town, where they are (treaty 59).
     pub fn sent_in(&self, good: &facts::Good) -> f64 { if good.serves.is_empty() { 1.0 } else { 1.0 - self.country as f64 / self.everybody().max(1) as f64 } }
 }
+
+/// Metres beyond the last houses from which hands still come home at night, where people come so many
+/// times as far in an hour as on foot.
+pub fn goes_to_work_m(reach: f64) -> f64 { 2500.0 * reach.max(1.0) }
 
 /// A place on a town's land where people live together. It has a name, lanes and perhaps a
 /// church, and no prices of its own: it trades at the town's, less or more by the carriage. A
@@ -617,8 +631,25 @@ pub struct LivingLine {
     pub away: u32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
+    /// How people here get about.
+    pub about: About,
     /// The share of all homes that are joined to the pipe or the wire for each such good.
     pub joined: Vec<(GoodId, f32)>,
+}
+
+/// How the people of a town and its country spend the hours in which they are out of the house on the
+/// way to somewhere. How many those are hardly ever changes; how far they lead does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct About {
+    /// Kilometres in an hour, over all of these hours, and in how many of them they ride, 0 to 1.
+    pub kmh: f32,
+    pub rides: f32,
+    /// Pounds for a kilometre, over all of them: seats, and what a horse or a car takes.
+    pub pays: f32,
+    /// Kilometres a head in a year.
+    pub km: f32,
+    /// Of the hours, those to work, to market, to school, and to kin and for pleasure.
+    pub goes: [f32; 4],
 }
 
 /// How many steps a wish has: from four times what the same comes to here now down to a
@@ -757,6 +788,14 @@ pub struct FirmLine {
     pub earned: Coin,
     pub owners: Vec<(Party, u32)>,
 }
+
+/// A sort of work whose bill nobody knows before it is done.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum WorkSort { Way(WayKindId), Mine, Works }
+
+/// How the bills of one sort came out, and how many of it were ever finished here.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CameTo { pub sort: WorkSort, pub times: f32, pub built: u32 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ProjectLine {
@@ -929,6 +968,9 @@ pub struct CarterLine {
     pub tonne: f32,
     /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
     pub a_month: f32,
+    /// Kilometres in an hour that somebody comes who buys a seat in the town, from door to door.
+    /// Nought where there is none that is faster than one's feet.
+    pub seat_kmh: f32,
     /// Where those pay who ride on the trams of the town. None where nobody drives.
     pub rides: Option<PurseId>,
 }

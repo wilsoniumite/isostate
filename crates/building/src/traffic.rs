@@ -69,10 +69,17 @@ pub struct Case {
     pub tonnes: f64,
     pub people: f64,
     pub worth_t: f64,
-    /// Pounds for a tonne and for a traveller, with their time, as they go now.
+    /// Pounds for a tonne and for a traveller, with their time, as they go now; and the hours it
+    /// takes him.
     pub now: [f64; 2],
+    pub hours: f64,
     pub hour: f64,
 }
+
+/// What it would be to go by a new way, before any toll: pounds for a tonne and for a traveller with
+/// his time, and his hours.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Goes { pub pays: [f64; 2], pub hours: f64 }
 
 /// What a new way would take in and save.
 #[derive(Clone, Copy, Debug, Default)]
@@ -98,7 +105,8 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     // Where nothing leads, over open ground with a pack animal.
     let open = &look.board.rates.open;
     let now_t = loads.map_or(open.tonne_km * km + 2.0 * open.tonne_load, |r| r.tonne);
-    let now_p = people.map_or((open.person_km + open.hours_km * hour) * km, |r| r.tonne);
+    let now_p = people.map_or(open.person(hour) * km, |r| r.tonne);
+    let hours = people.map_or(open.hours_km * km, |r| r.hours as f64);
     // What passes all along the present way, wherever it comes from, is what the quietest
     // stretch of it sees, but for the carts that go to market there. Those are on every stretch,
     // and nowhere the same ones.
@@ -113,12 +121,32 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     let tonnes = passes(loads, |l| (l.tonnes[0] + l.tonnes[1] - l.near[0]).max(0.0)).max(pair.tonnes as f64);
     let people = passes(people, |l| (l.people[0] + l.people[1] - l.near[1]).max(0.0));
     let worth_t = if pair.tonnes > 0.0 { (pair.coin / pair.tonnes) as f64 } else { now_t };
-    (now_t > 0.0 || now_p > 0.0).then_some(Case { tonnes, people, worth_t, now: [now_t, now_p], hour })
+    (now_t > 0.0 || now_p > 0.0).then_some(Case { tonnes, people, worth_t, now: [now_t, now_p], hours, hour })
 }
 
-/// The best toll and what comes of it, if a tonne and a traveller could go at these costs
-/// beside the toll. `more` says how many tonnes would begin to move at a price.
-pub fn takings(look: &Look, case: &Case, new: [f64; 2], km: f64, more: &dyn Fn(f64) -> f64) -> Takings {
+impl Case {
+    /// What goes only a part of the way, where so much goes all of it. On the road both pass by.
+    pub fn less(&self, whole: &Case) -> Case { Case { tonnes: (self.tonnes - whole.tonnes).max(0.0), people: (self.people - whole.people).max(0.0), ..*self } }
+}
+
+impl Takings {
+    pub fn add(&mut self, other: &Takings) {
+        self.tolls += other.tolls;
+        self.saves += other.saves;
+        self.tonnes = self.tonnes.max(other.tonnes);
+        self.people = self.people.max(other.people);
+    }
+}
+
+/// The best toll and what comes of it, if a tonne and a traveller could go so beside the toll. `more`
+/// says how many tonnes would begin to move at a price.
+///
+/// Travellers have the hours of the day and no more. A journey that takes a third of the time is
+/// made three times as often at the most: whoever is there sooner goes again, or further, and is
+/// not away from home for longer than before (`cost::hours_out`). That is what the first railways saw,
+/// two and a half to four times as many as had gone by coach.
+pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, more: &dyn Fn(f64) -> f64) -> Takings {
+    let (new, hours) = (new.pays, new.hours);
     let mut out = Takings::default();
     let bends = look.given(&given::TRADE_BENDS);
     let trips = look.given(&given::TRIPS_BEND);
@@ -126,7 +154,8 @@ pub fn takings(look: &Look, case: &Case, new: [f64; 2], km: f64, more: &dyn Fn(f
         if pays >= case.now[0] { return 0.0; }
         case.tonnes * maths::pow((case.worth_t + case.now[0]) / (case.worth_t + pays), bends) + more(pays)
     };
-    let people_at = |pays: f64| if pays >= case.now[1] { 0.0 } else { case.people * maths::pow(case.now[1] / pays.max(1e-9), trips) };
+    let as_often = if hours > 0.0 && case.hours > 0.0 { case.hours / hours } else { f64::INFINITY };
+    let people_at = |pays: f64| if pays >= case.now[1] { 0.0 } else { case.people * maths::pow(case.now[1] / pays.max(1e-9), trips).min(as_often) };
     let mut free = [0.0; 2];
     for (i, at) in [&tonnes_at as &dyn Fn(f64) -> f64, &people_at].into_iter().enumerate() {
         let off = case.now[i] - new[i];
@@ -178,7 +207,10 @@ impl Waiting {
             let weighs = if g.weight_t > 0.0 { g.weight_t } else { 1.0 };
             // What nobody has bought yet may be on sale all the same: a power station that stands
             // idle for want of a wire.
-            let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (la.price, lb.price) };
+            // What has usually been paid, each market by what was sold there, as in a bill: at the last mark
+            // somebody who gave a fortune for the last nail would call for a railway.
+            let usual = |l: &board::WareLine| l.going.or(l.slow).filter(|_| l.price.is_some());
+            let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (usual(la), usual(lb)) };
             let (cheap, dear, uses) = match (pa, pb) {
                 (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), lb.used.to_f64()),
                 (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), la.used.to_f64()),
@@ -216,7 +248,7 @@ impl Waiting {
     /// by any other means, so whoever wants it pays up to the gap between the prices.
     pub fn for_line(look: &Look, traffic: &Traffic, a: TownId, b: TownId, medium: Medium, case: &Case) -> (Case, Waiting) {
         let mut waits = Waiting::between(look, a, b, medium, case.now[0]);
-        let mut own = Case { tonnes: 0.0, people: 0.0, now: [waits.most(), 0.0], ..*case };
+        let mut own = Case { tonnes: 0.0, people: 0.0, now: [waits.most(), 0.0], hours: 0.0, ..*case };
         if medium == Medium::Pipe {
             let liquid = between(&traffic.liquids, a, b);
             own.tonnes = liquid.tonnes as f64;
@@ -228,19 +260,24 @@ impl Waiting {
     }
 }
 
-/// From town middle to town middle by a new way, with everything that is counted in what the
-/// journey costs now: loads are taken on at one end and off at the other, and travellers wait for
-/// their coach. A way that ends at stations needs a cart at each end besides, and there the load
-/// is taken off one and put on the other.
-pub fn with_ends(look: &Look, town: TownId, rate: &Rate, medium: Medium, km: f64, climb_m: f64, hour: f64, last_km: f64) -> [f64; 2] {
-    let mut cost = roads::over(rate, km, climb_m, hour);
-    if matches!(medium, Medium::Pipe | Medium::Wire) { return cost; }
-    cost[0] += 2.0 * rate.tonne_load;
-    cost[1] += 2.0 * rate.hours_load * hour;
-    if medium == Medium::Road { return cost; }
+/// From one end to the other by a new way, with everything that is counted in what the journey costs
+/// now: loads are taken on at one end and off at the other, and travellers wait for their coach. A way
+/// that ends at a station needs a cart from there into the town besides, over so many kilometres
+/// (`carts`), and there the load is taken off one and put on the other. Where the rails run into
+/// the yard of a works nothing is carted, and it goes from the wagon to where it is wanted.
+pub fn with_ends(look: &Look, town: TownId, rate: &Rate, medium: Medium, km: f64, climb_m: f64, hour: f64, carts: [Option<f64>; 2]) -> Goes {
+    let mut goes = Goes { pays: roads::over(rate, km, climb_m, hour), hours: rate.hours_km * km };
+    if matches!(medium, Medium::Pipe | Medium::Wire) { return goes; }
+    goes.pays[0] += 2.0 * rate.tonne_load;
+    goes.pays[1] += 2.0 * rate.hours_load * hour;
+    goes.hours += 2.0 * rate.hours_load;
+    if medium == Medium::Road { return goes; }
     if let Some(cart) = roads::cart_kind(look).and_then(|k| roads::rate(look, town, k)) {
-        cost[0] += 2.0 * (cart.tonne_km * last_km + 2.0 * cart.tonne_load);
-        cost[1] += 2.0 * (cart.person_km + cart.hours_km * hour) * last_km;
+        for last_km in carts.into_iter().flatten() {
+            goes.pays[0] += cart.tonne_km * last_km + 2.0 * cart.tonne_load;
+            goes.pays[1] += cart.person(hour) * last_km;
+            goes.hours += cart.hours_km * last_km;
+        }
     }
-    cost
+    goes
 }

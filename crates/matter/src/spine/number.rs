@@ -225,6 +225,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         uses: keys.goods(&g.uses),
         laid_as: g.laid_as.as_ref().and_then(|b| keys.builds.get(b)).copied(),
         novelty: g.novelty,
+        km_an_hour: g.km_an_hour,
         burns: burning::burns(g),
         turns: g.turns.as_ref().map(|t| Turns {
             by: t.by,
@@ -493,6 +494,7 @@ fn want(w: &raw::Want) -> Want {
         young: w.young,
         old: w.old,
         swaps: w.swaps,
+        hours: w.hours,
     }
 }
 

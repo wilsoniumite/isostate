@@ -62,7 +62,7 @@ pub struct Place {
 impl Place {
     pub fn town(look: &Look, town: TownId) -> Option<Place> {
         let line = look.board.towns.get(town).filter(|t| t.gone.is_none())?;
-        let river_kw = river(look, line.middle, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
+        let river_kw = river(look, line.middle, hands_come_from(look, town)).map_or(0.0, |r| r.1 as f64);
         Some(Place { town, towns: reach(look, town), at: line.middle, lode: None, cart: 0.0, river_kw })
     }
     /// Among the houses of a village, a cart's way from its town.
@@ -75,6 +75,11 @@ impl Place {
         let lode = mine::next_ore(look, bed, at, all.dug.near(look, bed, at))?;
         Some(Place { at, lode: Some(lode), cart: mine::cart(look, at, town), river_kw: 0.0, ..Place::town(look, town)? })
     }
+}
+
+/// Metres from a town to which hands go to work: a walk, or further where they have wheels.
+pub fn hands_come_from(look: &Look, town: TownId) -> f64 {
+    look.given(&PLOT_WITHIN) * look.board.towns.get(town).map_or(1.0, |t| t.reach.max(1.0) as f64)
 }
 
 /// A step before the main one, or beside it, begun with it because nobody sells what it makes.
@@ -140,6 +145,8 @@ pub struct Prospect {
     pub worth: f64,
     pub back: f64,
     pub patience: f64,
+    /// How many times its bill people expect such a thing to come to, by the last ones they saw.
+    pub wary: f64,
     /// New machines that are known here and that it goes without, because the founder does not
     /// think of them.
     pub without: Vec<IdeaId>,
@@ -162,12 +169,15 @@ impl Prospect {
         }
     }
     /// What the founder has to put up: a share of what stands, and the first stock whole.
-    pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.stock }
+    /// Where the last mines or mills came to more than their bills, whoever joins wants that to be in
+    /// hand as well, since no lender gives it.
+    pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.bill * (self.wary - 1.0) + self.stock }
 
     pub(crate) fn weigh_again(&mut self) {
         let hope = Hope { a_year: self.earns, grows: 0.0, years: self.years, wait: self.months / 12.0, scrap: 0.0, patience: self.patience };
-        self.worth = hope.worth() - self.outlay();
-        self.back = hope.earns_on(self.outlay().max(1e-9));
+        let outlay = self.outlay() + self.bill * (self.wary - 1.0);
+        self.worth = hope.worth() - outlay;
+        self.back = hope.earns_on(outlay.max(1e-9));
     }
 
     /// The sum as it stands on the card.
@@ -366,6 +376,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        wary: cost::comes_to(look, place.town, build, place.lode.map_or(0.0, |l| l.depth_m as f64), bill.coin),
         without: eye.unheard.clone(),
     };
     p.weigh_again();
@@ -561,6 +572,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         worth: 0.0,
         back: 0.0,
         patience: eye.mind.patience,
+        wary: 1.0,
         without: eye.unheard.clone(),
     };
     p.weigh_again();
@@ -606,7 +618,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let load = load_each(look, p.town, near, p.recipe);
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
     // A pit goes where the ore comes up, and only if there is no room there a little way off.
-    let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [look.given(&PLOT_WITHIN).max(4.0 * maths::sqrt(floor + yard)); 2] };
+    let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [hands_come_from(look, p.town).max(4.0 * maths::sqrt(floor + yard)); 2] };
     let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
     if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
     let best = plots

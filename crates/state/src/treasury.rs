@@ -116,6 +116,22 @@ pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 {
     (p.pensions + p.relief + p.care + p.grants + grants + house + s.hall.debts(look.books) - s.hall.took.of(Why::Share)).max(0.0)
 }
 
+/// The government of an old country on the evening on which it is laid out: its taxes are as high as they
+/// have to be, and its clerks and judges are at their desks.
+pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
+    if !s.stands { return; }
+    s.hall.forget_ruins(look);
+    let reach = reach(s, look, force);
+    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
+    chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
+    s.hall.as_ever(look, tray);
+    let laid = sums::laid(&s.sums, force, &s.wide);
+    let needs = needs(s, look, force);
+    s.level = sums::level(look, &laid, needs);
+    s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
+    s.hall.took.add(Why::Tax, needs.min(could));
+}
+
 fn set_taxes(s: &mut State, look: &Look, force: &InForce) {
     // Before the first round of counting is over there is nothing to go by.
     if s.sums.heads() <= 0.0 { return; }
@@ -135,7 +151,7 @@ fn reach(s: &State, look: &Look, force: &InForce) -> Reach {
     Reach {
         people: s.sums.heads(),
         income: s.sums.towns.rows().iter().map(|t| t.income).sum(),
-        dues: chores::dues(look, &s.sums, force),
+        dues: chores::dues(look, s.sums.heads(), force),
         ..Reach::default()
     }
 }

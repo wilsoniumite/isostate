@@ -107,7 +107,7 @@ impl Works {
             if coin < Coin(ONE) { continue; }
             let until = look.day + look.given(&LIST_OPEN) as i32;
             let why = Said::new("works.stake.handed_on").with(Arg::Firm(id));
-            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why });
+            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why, gains: None });
             self.firms[id].sells = Some(Sells { deal, to, whole, until });
         }
     }

@@ -175,6 +175,15 @@ base::givens! { pub GIVENS:
     /// The part of the hours a wife could hire out that stays at home when her pay is her husband's.
     WIFE_STAYS = 0.35, "share", Chosen, "a guess";
 
+    // Servants
+    /// Rooms of a house for each servant that it has work for.
+    ROOMS_A_SERVANT = 1.5, "rooms", Chosen, "design page 9: a landowner's twelve rooms and eight servants";
+    /// The part of its income that a household gives for servants who live in: wages, and their board
+    /// at the family's table, which is paid here with the wage.
+    SERVANTS_COST = 0.21, "share", Unchecked, "wages of 7 in 100 of an income of 150 to 700 pounds, 1888 to 1905 (comparison/reading/spending.md, checked), and twice as much again for their keep, from memory";
+    /// Of the day of one servant, so much has to be wanted and paid for before a household takes on any.
+    TAKES_ON = 0.5, "share", Chosen, "a guess: two houses may share a girl";
+
     // At one's own bench
     /// What an hour at home is reckoned at beside a labourer's hour for hire.
     HOME_HOUR = 0.6, "ratio", Chosen, "a guess: hours between meals, in one's own house";
@@ -463,6 +472,15 @@ base::givens! { pub GIVENS:
     WARM_FROM = 18.0, "degrees", Unchecked, "from memory: the usual base of heating days";
     /// Mean degrees below that in the cool country for which the wants were written.
     USUAL_COLD = 8.3, "degrees", Unchecked, "from memory: some 3,000 heating degree days in northern England";
+
+    // Getting about. How many hours it takes, how fast feet are and what an hour is worth: `cost`.
+    /// How much longer a way through streets is than a straight line.
+    STREETS_WIND = 1.25, "ratio", WorkedOut, "a net of square streets makes a way 1.27 times as long in the mean of all directions (4 over pi)";
+    /// Ways to the shops in a year, there and back, for each who lives in a town.
+    SHOPS_A_YEAR = 87.0, "journeys a head a year", ReadBefore, "174 journeys to shops, each way counted by itself, England 2014 (National Travel Survey, in comparison/reading/ways.md)";
+    /// Days of school in a year, and how far the nearest school is where no town is.
+    SCHOOL_DAYS = 190.0, "days", Unchecked, "as in England today, from memory";
+    VILLAGE_SCHOOL_KM = 1.0, "km", Chosen, "a guess: in the same village or the next";
 }
 
 /// How well the grown people of an old country know their trade on the first day.

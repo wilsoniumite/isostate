@@ -73,7 +73,8 @@ pub(crate) static SERVICES: [Service; 15] = [
     plain("market", "market_hall", Size::Heads(&STALLS), &WORTH_MARKET),
     plain("lamps", "lamp_posts", Size::Streets(&LAMPS_KM), &WORTH_LAMPS),
     plain("hall", "town_hall", Size::Clerks, &WORTH_HALL),
-    plain("church", "church", Size::Heads(&SEATS_IN_CHURCH), &WORTH_CHURCH),
+    // The parson has been to school longer than anybody else in the place, and mostly teaches there too.
+    Service { staff: Some((TEACHER, &PARSON_A_SEAT)), ..plain("church", "church", Size::Heads(&SEATS_IN_CHURCH), &WORTH_CHURCH) },
     plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK),
     plain("library", "library", Size::Heads(&READERS), &WORTH_LIBRARY),
     Service {

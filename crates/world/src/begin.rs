@@ -7,7 +7,9 @@
 //!
 //! The day on which it is laid out is no day like others: nobody acts and no market meets.
 //! What the parts ask for as they open (purses, streets, the first churches) is carried out
-//! and heard, and the board is written for the first time.
+//! and heard, and the board is written for the first time. An old country is a going concern, so
+//! its evening goes on until purses are full, houses have owners and tenants, and everybody is
+//! at work for whom the plan has a place (`standing`, `TREATIES.md`, 112).
 
 use crate::day::Bench;
 use crate::given::REMEMBERED;
@@ -158,10 +160,10 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 }
 
 /// What each part says of a usual year, at one set of prices.
-struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, carts: board::Takes }
+struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, mended: Vec<board::Takes>, carts: board::Takes }
 
 impl Asks {
-    fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, carts: &self.carts } }
+    fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, mended: &self.mended, carts: &self.carts } }
 }
 
 /// What a row of steps says at a place between two of them, by ratio; and the place where it says so
@@ -286,9 +288,10 @@ impl World {
         let look = look!(self);
         cost::make_ready(&look);
         let mut upkeep = state::usual(&look, opening);
-        for (all, more) in upkeep.iter_mut().zip(building::usual(&look, opening)) {
-            all.goods.extend(more.goods);
-            all.hours.extend(more.hours);
+        let mended = building::usual(&look, opening);
+        for (all, more) in upkeep.iter_mut().zip(&mended) {
+            all.goods.extend(&more.goods);
+            all.hours.extend(&more.hours);
         }
         let carts = trade::usual_carts(&look);
         for (all, town) in upkeep.iter_mut().zip(&opening.towns) {
@@ -296,7 +299,7 @@ impl World {
             all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, n * km)));
             all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, n * km)));
         }
-        Asks { folk: people::Folk::of(&look, opening), land: country.year(&look, wanted), upkeep, carts }
+        Asks { folk: people::Folk::of(&look, opening), land: country.year(&look, wanted), upkeep, mended, carts }
     }
 
     /// What is dug costs in each town what it costs to bring it there.
@@ -432,6 +435,7 @@ impl World {
             Parts::open(&look, opening)
         };
         self.parts = parts;
+        self.usual_months(opening);
         // From tonight on `towns` writes them itself.
         self.board.towns = Table::default();
         let mut news = Vec::new();
@@ -441,6 +445,12 @@ impl World {
         let mut done = Done::default();
         self.carry_out(&mut trays, &mut done);
         self.evening(done, tomorrow, &mut news, true);
+        // The purses are open now. What everybody puts into them, and the houses and yards that
+        // were asked for when the streets lay there, is carried out on the same evening.
+        self.once_more(&mut news);
+        // Then it is known who lives from property, and the houses that belong to them go up.
+        self.once_more(&mut news);
+        self.standing_jobs(opening, &mut news);
         self.before = news;
     }
 }

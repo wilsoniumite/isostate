@@ -26,7 +26,7 @@ impl Project {
         let rest = self.still_to_pay(look);
         self.bill = self.spent.to_f64() + rest;
         self.fresh = true;
-        let pays = self.worth(look) >= rest;
+        let pays = self.worth_to_owners(look) >= rest;
         match (self.phase, pays) {
             (Phase::Gathering, false) => {
                 self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));

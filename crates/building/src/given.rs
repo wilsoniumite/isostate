@@ -1,6 +1,6 @@
 //! What is given about building, keeping up, and the companies that lay ways.
 
-pub use cost::given::{DRY_DAYS, TOWN_TRIPS, WALKS_KMH};
+pub use cost::given::{DRY_DAYS, TOWN_TRIPS};
 
 base::givens! { pub GIVENS:
     // At work. Days in a week are the books' to say, and hours in a year `cost`'s.
@@ -86,6 +86,26 @@ base::givens! { pub GIVENS:
     /// The same for coin wanted after half a year.
     COIN_LAST = 0.5, "ratio", Chosen, "a guess";
 
+    // What nobody knew
+    /// How many times its bill a line, a mine or a large works comes to in the middle, where nobody
+    /// has built one before. Drawn for each, and told to nobody.
+    COMES_TO = 1.5, "ratio", ReadBefore, "cost over estimate: 2.04 for six railways of 1836 together (Reed in Odlyzko, table 6), 1.6 for the Leeds and Selby, about 1.5 for the lines of the 1840s, 1.4 for the Erie Canal, 1.67 for the first trunk lines of India (comparison/reading/ways.md, which takes 1.5 in the middle of 1.0 and 2.5)";
+    /// How far they differ, in logarithms.
+    COMES_TO_SPREAD = 0.31, "ratio", WorkedOut, "nine in ten between 1.0 and 2.5, the range of the same page";
+    /// By which power of how many of a sort have been built the error becomes smaller.
+    PRACTISED = 0.12, "power", WorkedOut, "from 2.04 times the bill in 1836 to 1.5 in the 1840s, when about a hundred lines lay between them (the same page; the hundred is from memory)";
+    /// A line of one's own counts for so many of other people's.
+    OWN_LINES = 5.0, "count", Chosen, "a guess: the same engineer and the same gangs";
+    /// Of that error, what is left where a mill or a hall is built: on ground that one can walk
+    /// over, after another that stands.
+    MILLS_SURER = 0.5, "share", Chosen, "a guess: nothing was read of mills";
+    /// How likely something above the ground is to go wrong, beside what lies in it.
+    SEEN_ABOVE = 0.4, "share", Chosen, "a guess: rails and walls can be counted, and a hill cannot be looked into";
+    /// One that was given up half built counts as if it had come to so much more of its bill.
+    LOST_COUNTS = 1.0, "times", Chosen, "a guess: whoever put coin into it has nothing, as if it had cost him twice as much";
+    /// Years for which people talk of what the last ones came to.
+    TALKED_OF = 8.0, "years", Chosen, "a guess: the lines of 1836 came to twice their bills, and in 1844 the lists were full again";
+
     // Ground
     /// How long a court takes to let somebody buy against the owner's will.
     COURT_DAYS = 240.0, "days", Chosen, "a guess, with notices, hearing and valuation";
@@ -115,8 +135,6 @@ base::givens! { pub GIVENS:
     WOULD_COME = 0.3, "share", Chosen, "a guess: makers at home lower their price too";
     /// Of all that passes on the present way, the part that would take a new one beside it.
     WOULD_TURN = 0.7, "share", Chosen, "a guess: some of it is only going to the next village";
-    /// What an hour on the road is worth to a traveller beside an hour's wage.
-    TIME_WORTH = 0.5, "share", Unchecked, "usual in reckonings of roads, a third to a half";
     /// How much longer a line is than the straight way.
     WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
     /// What a line costs beside its bare surface, before anybody has built one here.

@@ -321,6 +321,10 @@ pub struct Good {
     /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
     /// another way.
     pub bought_for: Option<String>,
+    /// Of what carries people: kilometres in an hour, from door to door. What serves the want for
+    /// getting about says by this how many hours its kilometres take. Nought for a seat that is
+    /// bought: how fast it goes, whoever sells it says.
+    pub km_an_hour: f64,
     /// Something a home keeps and uses for years: how many. Nought for what is used up.
     pub lasts_years: f64,
     /// What has to be in the home first: a stove, a pipe, a wire.
@@ -900,6 +904,9 @@ pub struct Want {
     pub old: f64,
     /// How readily one good stands in for another within it: 1 is little, 8 is freely.
     pub swaps: f64,
+    /// Is it time that is given to it? So many hours in a year then, and what they are filled with
+    /// decides how much comes of them; `enough` is what comes at the pace that the entry names.
+    pub hours: f64,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,

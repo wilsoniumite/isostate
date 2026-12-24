@@ -127,6 +127,8 @@ pub struct Good {
     pub at_most: f64,
     /// The want it is bought for, if that does not hang on what things cost.
     pub bought_for: Option<WantId>,
+    /// Of what carries people, from door to door.
+    pub km_an_hour: f64,
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
@@ -372,6 +374,8 @@ pub struct Want {
     pub young: f64,
     pub old: f64,
     pub swaps: f64,
+    /// Hours a year that are given to it, if it is a want for hours.
+    pub hours: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -161,6 +161,27 @@ fn hires(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, ou
     }
 }
 
+/// The hands of a farm in an old country, on the evening on which it is laid out: as many as there is
+/// work for in these weeks at the wage that is paid, those with work all the year round hired by the
+/// year. The families' own hands are not among them.
+pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
+    for (t, tf) in f.towns.iter().enumerate() {
+        let town = TownId(t as u32);
+        let Some(purse) = tf.purse.filter(|_| tf.alive) else { continue };
+        for h in &tf.hire {
+            let wage = cost::wage(look, town, h.trade) as f32;
+            let whole: f32 = h.steps.iter().filter(|s| s.0 >= wage * 0.98).map(|s| s.1).sum();
+            let steady = h.steady.min(whole);
+            for (hours, days) in [(steady, calendar::DAYS_IN_YEAR as f64), (whole - steady, look.given(&SEASON_JOB_DAYS))] {
+                let (hours, none) = (Amount::from_f64(hours as f64), (Price::default(), Amount::NONE));
+                if hours.is_none() { continue; }
+                let steps = [(Price::from_f64(wage as f64), hours), none, none, none];
+                out.bid(town, look.facts.ware(Ware::Hours(h.trade)), Bid { who: Party::Farms(town), purse, store: None, steps, spend: look.books.coin(purse), days: days as i32, pledge: None });
+            }
+        }
+    }
+}
+
 fn borrows(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, out: &mut Tray) {
     if tf.borrow < 1.0 { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));

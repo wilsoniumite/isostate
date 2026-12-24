@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
-use crate::{buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
+use crate::{about, buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine, YearOfWork};
 use serde::{Deserialize, Serialize};
@@ -281,6 +281,8 @@ pub(crate) struct Town {
     pub land: OwnLand,
     /// Those who ask for coin to begin something with.
     pub askers: Vec<Asker>,
+    /// Who holds the fields, as it was when somebody last asked for coin for a line that they would gain by.
+    pub ground: cost::Ground,
     /// People to a square kilometre of built ground, and how much of it has a main and a drain.
     pub crowd: f64,
     pub water: f64,
@@ -360,6 +362,7 @@ impl Town {
             untried: Vec::new(),
             land: OwnLand::default(),
             askers: Vec::new(),
+            ground: cost::Ground::default(),
             crowd: 0.0,
             water: 0.0,
             drains: 0.0,
@@ -421,11 +424,21 @@ impl Town {
         buying::goods(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
+        crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         lends::offer(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
+    }
+
+    /// On the evening on which an old country is laid out: what everybody in the town has long known of its
+    /// shops, its trades and its crafts. What they would do about it they do on their own days.
+    pub fn as_ever(&mut self, ctx: &Ctx) {
+        self.shelf.refresh(ctx, self.id, &self.warmth);
+        let groups = std::mem::take(&mut self.groups);
+        self.own_day(ctx, &groups, &mut Out::default());
+        self.groups = groups;
     }
 
     /// A group sits down over its own affairs, once a week.
@@ -436,9 +449,11 @@ impl Town {
         if g.recount {
             g.recount = false;
             working::hands(ctx, self, g);
-            purse::heads(ctx, self, g);
         }
+        // How much they want hangs on what is to be had here too, and that changes by the week.
+        purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
+        crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);
@@ -610,6 +625,7 @@ impl Town {
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
                 self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
             },
+            about: about::of(ctx, self, groups, &ages),
             joined: joined(ctx, groups),
         };
         self.kin.retain(|(_, n)| *n >= 1.0);

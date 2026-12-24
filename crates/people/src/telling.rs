@@ -188,8 +188,23 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
     let sundays = calendar::DAYS_IN_YEAR as f64 - cost::WORK_DAYS;
     let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
     blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w).with(Arg::Number(n.round(), Unit::Count)), n)).collect() });
+    blocks.extend(getting_about(town));
     blocks.extend(alive(ctx, town, id));
     Some(blocks)
+}
+
+/// The hours in which its people are on the way to somewhere, and how far these lead.
+fn getting_about(town: &Town) -> Vec<Block> {
+    let a = &town.line.about;
+    if a.kmh <= 0.0 { return Vec::new(); }
+    let to = ["people.about.work", "people.about.market", "people.about.school", "people.about.kin"];
+    vec![
+        Block::Heading(Word::new("people.card.about")),
+        number("people.card.about_km", a.km as f64, Unit::Kilometres),
+        number("people.card.about_pace", a.kmh as f64, Unit::Kilometres),
+        number("people.card.about_rides", a.rides as f64, Unit::Share),
+        Block::Shares { term: Word::new("people.card.about_hours"), parts: to.into_iter().zip(a.goes).filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n as f64)).collect() },
+    ]
 }
 
 /// What a group earns, eats, owns and lacks, and what it is thinking of.

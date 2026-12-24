@@ -5,6 +5,7 @@ use crate::account::Account;
 use crate::company::{Company, Standing};
 use crate::links::income;
 use crate::project::{Over, Project};
+use crate::unforeseen::CameOut;
 use crate::Building;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
@@ -87,16 +88,19 @@ impl Building {
                 beside: None,
                 unit: Unit::Pounds,
             },
+        ];
+        out.extend(thought_and_true(p.unforeseen.thought, p.spent.to_f64() + p.still_to_pay(look), &p.unforeseen.came_out));
+        out.extend([
             number("building.card.coin", coin, Unit::Pounds),
             number("building.card.brings", p.plan.a_year.to_f64(), Unit::PoundsAYear),
             number("building.card.return_on_rest", p.return_on_rest(look), Unit::ShareAYear),
-        ];
+        ]);
         if let Some(w) = &p.why { out.push(said("building.card.waits_for", w)); }
         if let Some(Over::GivenUp(w)) = &p.over { out.push(said("building.card.given_up", w)); }
         if let Some(g) = p.short_of(look) { out.push(fact("building.card.short_of", Value::Thing(Thing::Good(g)))); }
         // The whole work as one bar, in weeks: what is done of each part, and the rest.
         let mut bar: Vec<(Said, f64)> = p.stages.iter().filter(|s| s.done > 0.0).map(|s| (stage_name(&s.name), s.weeks * s.done)).collect();
-        bar.push((Said::new("building.stage.still_to_do"), p.weeks_left()));
+        bar.push((Said::new("building.stage.still_to_do"), p.stages.iter().map(|s| s.weeks * (1.0 - s.done).max(0.0)).sum()));
         out.push(Block::Shares { term: Word::new("building.card.stages"), parts: bar });
         let mut left: Vec<(GoodId, f64)> = Vec::new();
         for s in &p.stages { s.goods.iter().for_each(|(g, n)| crate::bill::put(&mut left, *g, n * (1.0 - s.done))); }
@@ -203,17 +207,54 @@ impl Building {
     }
 }
 
+/// What it was thought to cost on the day the first spade went in, beside what it comes to, and what
+/// nobody had known.
+fn thought_and_true(thought: f64, comes_to: f64, came_out: &[CameOut]) -> Vec<Block> {
+    if thought <= 0.0 { return Vec::new(); }
+    let more: f64 = came_out.iter().map(|c| c.coin.to_f64()).sum();
+    let mut out = vec![Block::Sum {
+        term: Word::new("building.card.thought_and_true"),
+        lines: vec![
+            (Word::new("building.card.thought"), thought),
+            (Word::new("building.card.more_than_thought"), more),
+            (Word::new("building.card.dearer"), comes_to - thought - more),
+            (Word::new("building.card.comes_to"), comes_to),
+        ],
+        beside: None,
+        unit: Unit::Pounds,
+    }];
+    out.extend(what_came_out(came_out));
+    out
+}
+
+fn what_came_out(came_out: &[CameOut]) -> Option<Block> {
+    // Each trouble once, however often it was met.
+    let mut parts: Vec<(Said, f64)> = Vec::new();
+    for c in came_out.iter().filter(|c| c.coin.is_some()) {
+        let (said, coin) = (c.what.said(), c.coin.to_f64());
+        match parts.iter_mut().find(|p| p.0 == said) { Some(p) => p.1 += coin, None => parts.push((said, coin)) }
+    }
+    (!parts.is_empty()).then(|| Block::Shares { term: Word::new("building.card.came_out"), parts })
+}
+
 fn of_account(a: &Account) -> Vec<Block> {
     let mut out = vec![
         said("building.card.why", &a.why),
         fact("building.card.for", whose(a.for_whom)),
-        number("building.card.cost", a.cost.to_f64(), Unit::Pounds),
-        number("building.card.first_bill", a.bill.to_f64(), Unit::Pounds),
+    ];
+    if a.thought.is_some() && a.state == board::ProjectState::Finished {
+        out.extend(thought_and_true(a.thought.to_f64(), a.cost.to_f64(), &a.came_out));
+    } else {
+        out.push(number("building.card.cost", a.cost.to_f64(), Unit::Pounds));
+        out.push(number("building.card.first_bill", if a.thought.is_some() { a.thought } else { a.bill }.to_f64(), Unit::Pounds));
+        out.extend(what_came_out(&a.came_out));
+    }
+    out.extend([
         fact("building.card.begun", Value::Said(Said::new("building.on_day").with(Arg::Day(a.since)))),
         fact("building.card.ended", Value::Said(Said::new("building.on_day").with(Arg::Day(a.ended)))),
         number("building.card.top_hands", a.top_hands as f64, Unit::Count),
         number("building.card.hours", a.hours as f64, Unit::Hours),
-    ];
+    ]);
     if let Some(b) = &a.because { out.push(said("building.card.given_up", b)); }
     out.extend(goods("building.card.went_in", a.used.iter().map(|(g, n)| (*g, *n as f64))));
     out.push(Block::Story);
