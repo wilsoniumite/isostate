@@ -6,11 +6,12 @@
 //! days on which nothing is under way are paid for here.
 
 use crate::carrier::Carrier;
-use crate::common::{Common, heads, usual_for, wage};
+use crate::common::{Common, heads, line, usual_for, wage};
 use crate::given::*;
+use crate::manger::Manger;
 use base::*;
 use board::{Look, Takes};
-use facts::{Carrier as Kind, Catalogue, Medium, Task};
+use facts::{Carrier as Kind, Catalogue, Medium, Task, Ware};
 use serde::{Deserialize, Serialize};
 use ways::{Rate, Rates};
 
@@ -65,6 +66,12 @@ pub(crate) struct Sees<'a> {
     pub time: f64,
     pub weary: f64,
     pub change_hours: f64,
+    /// Which part of the work each beast does ([`Manger::drawn`]). Nought of all of them: the yard is empty, and he
+    /// would buy whichever comes cheapest.
+    pub drawn: &'a [f64],
+    pub manger: &'a Manger,
+    /// Years for which a beast serves, and pounds that the butcher gives for it then.
+    pub beast: &'a dyn Fn(GoodId) -> Option<(f64, f64)>,
     /// Hours more that a kilometre between houses takes at some pace.
     pub among: &'a dyn Fn(f64) -> f64,
 }
@@ -78,15 +85,59 @@ pub(crate) struct Kilometre {
     pub waiting: f64,
     pub keeps: f64,
     pub hands_h: f64,
+    /// Hours, and days on the road.
+    pub hours: f64,
+    pub days: f64,
     pub sure: bool,
+    /// What of `burns` and of `waiting` is for the beasts themselves, and is it only their price that nobody knows?
+    pub beast: [f64; 2],
+    only_beast: bool,
 }
 impl Kilometre {
     pub fn whole(&self) -> f64 { self.hands + self.burns + self.vehicle + self.waiting + self.keeps }
+    fn add(&mut self, k: &Kilometre, part: f64) {
+        let mine = [&mut self.hands, &mut self.burns, &mut self.vehicle, &mut self.waiting, &mut self.keeps, &mut self.hands_h, &mut self.hours, &mut self.days];
+        for (x, y) in mine.into_iter().zip([k.hands, k.burns, k.vehicle, k.waiting, k.keeps, k.hands_h, k.hours, k.days]) { *x += y * part; }
+        self.beast = [0, 1].map(|n| self.beast[n] + k.beast[n] * part);
+        self.sure &= k.sure;
+    }
+    /// The same with beasts that cost less, so that all of it comes to no more than `most`. What they eat stays what it is.
+    fn beasts_for(mut self, most: f64, keeps: f64) -> Kilometre {
+        let beast = self.beast[0] + self.beast[1];
+        let less = ((self.whole() - most) / (1.0 + keeps)).clamp(0.0, beast);
+        if less <= 0.0 { return self; }
+        self.burns -= self.beast[0] * less / beast;
+        self.waiting -= self.beast[1] * less / beast;
+        self.keeps -= less * keeps;
+        self.beast = self.beast.map(|b| b * (1.0 - less / beast));
+        self.sure |= self.only_beast;
+        self
+    }
+}
+
+/// A kilometre of the carrier at this place in the facts, as this yard would drive it: with the beasts that stand there, each for its
+/// part of the way.
+pub(crate) fn driven(sees: &Sees, kind: usize, at: usize, c: &Kind) -> Kilometre {
+    let teams = sees.manger.teams(kind, at);
+    if teams.is_empty() { return kilometre(sees, c); }
+    let all = || teams.iter().map(|t| kilometre(sees, t));
+    let work: f64 = sees.drawn.iter().zip(teams).map(|w| w.0).sum();
+    if work <= 0.0 { return all().min_by(|a, b| b.sure.cmp(&a.sure).then(a.whole().total_cmp(&b.whole()))).unwrap_or_else(|| kilometre(sees, c)); }
+    // A horse that is past work is followed by whatever does its work for least by then. So the beast costs him no more than would make up for what
+    // the best of the others saves, though a horse should fetch a hundred pounds this week. What it eats it eats: as long as that was taken from
+    // the others too, oats seemed worth nothing to whoever had horses, and with oxen for sale in a town its horses stood before empty mangers.
+    let best = all().filter(|k| k.sure).min_by(|a, b| a.whole().total_cmp(&b.whole()));
+    let mut mean = Kilometre { sure: true, ..Kilometre::default() };
+    for (k, part) in all().zip(sees.drawn).filter(|x| *x.1 > 0.0) {
+        mean.add(&best.map_or(k, |b| k.beasts_for(b.whole(), sees.keeps)), part / work);
+    }
+    mean
 }
 
 pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
     let speed = c.km_an_hour.max(0.01);
-    let mut k = Kilometre { sure: true, ..Kilometre::default() };
+    let mut others = true;
+    let mut k = Kilometre { sure: true, hours: 1.0 / speed, days: 1.0 / (speed * c.hours_a_day.max(0.1)), ..Kilometre::default() };
     for (trade, n) in &c.crew {
         let hours = n / speed;
         k.hands_h += hours;
@@ -94,9 +145,18 @@ pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
         k.hands += hours / sees.under_way * (sees.wage)(*trade);
     }
     for (good, n) in &c.burns {
-        match (sees.price)(*good) {
-            Some(p) => k.burns += p * n,
-            None => k.sure = false,
+        match ((sees.price)(*good), (sees.beast)(*good)) {
+            // A beast is not burnt. It stands in the yard for years, half of what was paid for it is tied up in the mean, and
+            // when it is past work the butcher gives something for it: for an ox most of what it cost.
+            (Some(p), Some((years, killed))) => {
+                let [worn, waits] = [(p - killed.min(p)) * n, sees.patience * 0.5 * (p + killed.min(p)) * n * years];
+                k.beast = [k.beast[0] + worn, k.beast[1] + waits];
+                k.burns += worn;
+                k.waiting += waits;
+            }
+            (Some(p), None) => k.burns += p * n,
+            (None, Some(_)) => (k.sure, k.only_beast) = (false, true),
+            (None, None) => (k.sure, others) = (false, false),
         }
     }
     if let Some(vehicle) = c.vehicle {
@@ -105,14 +165,17 @@ pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
                 k.vehicle = p / c.life_km.max(1.0);
                 // On average it is half worn, and half of what was paid is still tied up.
                 let a_year = speed * c.hours_a_day.max(0.1) * sees.work_days * sees.under_way;
-                k.waiting = sees.patience * p * 0.5 / a_year;
+                k.waiting += sees.patience * p * 0.5 / a_year;
             }
-            None => k.sure = false,
+            None => (k.sure, others) = (false, false),
         }
     }
     if !k.sure {
         // What has no price yet is taken to cost as much again as everything else.
-        k.burns += (k.hands + k.burns + k.vehicle).max(sees.hour / speed);
+        let guess = (k.hands + k.burns + k.vehicle).max(sees.hour / speed);
+        k.burns += guess;
+        k.only_beast &= others;
+        if k.only_beast { k.beast[0] += guess; }
     }
     k.keeps = (k.hands + k.burns + k.vehicle + k.waiting) * sees.keeps;
     k
@@ -120,10 +183,10 @@ pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
 
 /// The best carrier for loads and the best for people, on every kind of way.
 pub(crate) fn fares(sees: &Sees, all: &Catalogue) -> Vec<Fare> {
-    all.way_kinds.iter().map(|(_, kind)| fare(sees, kind)).collect()
+    all.way_kinds.iter().map(|(id, kind)| fare(sees, id.index(), kind)).collect()
 }
 
-fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
+fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
     let (hour, hands) = (sees.load)(kind.medium);
     let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, km_day: 10.0, carries_t: 1.0, ..Fare::default() };
     let mut least = f64::INFINITY;
@@ -133,8 +196,8 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
         if !c.knows.iter().all(|i| (sees.knows)(*i)) || !(sees.may)(&c.spares) {
             continue;
         }
-        let k = kilometre(sees, c);
-        let speed = c.km_an_hour.max(0.01);
+        let k = driven(sees, place, at, c);
+        let speed = 1.0 / k.hours.max(1e-6);
         // Between houses the hands and the coin in the vehicle are out for longer.
         let longer = if kind.medium == Medium::Road { (sees.among)(speed) } else { 0.0 };
         let slower = (k.hands + k.waiting) * speed * longer * (1.0 + sees.keeps);
@@ -154,7 +217,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
                 best.rate.tonne_load = load;
                 best.rate.tonne_among = slower / c.carries_t;
                 best.sure = k.sure;
-                best.km_day = (speed * c.hours_a_day.max(0.1)) as f32;
+                best.km_day = (1.0 / k.days.max(1e-6)) as f32;
                 best.climb = c.climb.max(0.0) as f32;
                 best.carries_t = c.carries_t as f32;
                 best.hours_km = (k.hands_h / c.carries_t) as f32;
@@ -194,7 +257,7 @@ fn fare(sees: &Sees, kind: &facts::WayKind) -> Fare {
 }
 
 /// What the carriers of one town see. Calls `with` with it, because it borrows closures.
-pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience: f64, has: &dyn Fn(GoodId) -> bool, with: impl FnOnce(&Sees) -> R) -> R {
+pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience: f64, has: &dyn Fn(GoodId) -> bool, drawn: &[f64], with: impl FnOnce(&Sees) -> R) -> R {
     let hour = wage(look, common, town, common.labourer);
     let by_hand = |trade: Option<TradeId>| trade.map(|t| cost::hour(look, town, t, Task::Hauling, patience)).filter(|h| h.cost > 0.0);
     // One hour of loading, by whatever mixture of backs, cranes and forklifts is cheapest here.
@@ -205,7 +268,11 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         let times = times * (1.0 - look.given(&STALLS_SAVE) * hall);
         (pounds * times, hands * times)
     };
+    let butcher = |g: GoodId| common.manger.beast(g).map_or(0.0, |b| b.killed.iter().map(|(k, n)| line(look, town, look.facts.ware(Ware::Good(*k))).going.map_or(0.0, Price::to_f64) * n).sum());
     with(&Sees {
+        drawn,
+        manger: &common.manger,
+        beast: &|g| common.manger.beast(g).map(|_| (cost::works_years(look, g).unwrap_or(1.0), butcher(g))),
         price: &|g| common.manger.costs(g, |g| cost::to_have(look, town, g).filter(|p| *p > 0.0)),
         wage: &|t| wage(look, common, town, Some(t)),
         knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
@@ -228,7 +295,12 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
 /// Before the board is written for the first time: what is known to all, at a first wage.
 pub(crate) fn first(look: &Look) -> Rates {
     let hour = look.given(&cost::given::FIRST_WAGE);
+    // Such a plan knows horses alone.
+    let manger = Manger::default();
     let sees = Sees {
+        drawn: &[],
+        manger: &manger,
+        beast: &|_| None,
         price: &|_| None,
         wage: &|_| hour,
         knows: &|_| false,
@@ -259,7 +331,12 @@ pub(crate) fn first_rounds(look: &Look, villagers: f64) -> f64 { villagers * loo
 /// they wait for a load as well.
 pub(crate) fn usual_carts(look: &Look) -> Takes {
     let hour = look.given(&cost::given::FIRST_WAGE);
+    // Such a plan knows horses alone.
+    let manger = Manger::default();
     let sees = Sees {
+        drawn: &[],
+        manger: &manger,
+        beast: &|_| None,
         price: &|g| cost::to_have(look, TownId(0), g).filter(|p| *p > 0.0),
         wage: &|_| hour,
         knows: &|i| look.board.known.rows() > 0 && look.board.knows(TownId(0), i),
@@ -300,14 +377,22 @@ pub(crate) fn worn_road(look: &Look, fares: &[Fare]) -> Option<usize> {
 
 /// What carriers ask over the whole region, for the board: the carrier that most of them
 /// send, at the mean of what those ask who send it. A town counts by its people.
-pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates {
-    let ask: Vec<(f64, &Vec<Fare>)> = carriers
+///
+/// Or, `at_cost`, what it costs them, without what they ask more while carts are short. That is what a farmer goes by who takes his own corn
+/// and timber to market with his own team.
+pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier], at_cost: bool) -> Rates {
+    let plain = |c: &Carrier| c.fares.iter().zip(&c.work).map(|(f, w)| {
+        let (mut f, dear) = (*f, if at_cost && f.rate.tonne_km < NO_WAY { (w.dear as f64).max(1.0) } else { 1.0 });
+        (f.rate.tonne_km, f.rate.tonne_m_up) = (f.rate.tonne_km / dear, f.rate.tonne_m_up / dear);
+        f
+    }).collect::<Vec<Fare>>();
+    let ask: Vec<(f64, Vec<Fare>)> = carriers
         .iter()
         .filter(|c| c.gone.is_none() && !c.fares.is_empty())
-        .map(|c| (1.0 + heads(look, c.town), &c.fares))
+        .map(|c| (1.0 + heads(look, c.town), plain(c)))
         .collect();
     if ask.is_empty() {
-        return common.rates.clone();
+        return if at_cost { common.costs.clone() } else { common.rates.clone() };
     }
     let kinds = (0..look.facts.way_kinds.len())
         .map(|k| {

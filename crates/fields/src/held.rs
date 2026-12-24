@@ -195,11 +195,13 @@ pub fn on_common(look: &Look, tf: &TownFarm) -> f32 { if tf.common_open { look.g
 
 /// How well each of them has kept its ground. `asked` holds the hours of hands that their
 /// fields and their beasts wanted today.
-pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2]) {
+pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2], in_the_woods: f32) {
     let ha = s.holds().max(1e-6);
     for (mean, now) in s.asks.iter_mut().zip(asked) { *mean += (now - *mean) * 0.25; }
+    // A tree that nobody has felled yet is no field that is badly kept.
+    let fields = (asked[0] - in_the_woods).max(0.0);
     for h in &mut s.held {
-        let wants = asked[0] * h.ha / ha + asked[1] * h.beasts;
+        let wants = fields * h.ha / ha + asked[1] * h.beasts;
         if wants < 1.0 { continue; }
         h.care += ((h.gives * WORKING / wants).min(1.0) - h.care) / look.given(&CARE_DAYS) as f32;
     }
@@ -314,14 +316,15 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             }
         }
         s.pens[h] = (s.pens[h] + d.off[h] - d.placed[h]).max(0.0);
-        s.restock[h] = if d.short[h] > 0.0 { (s.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
+        s.restock[h] = if d.short[h] > 0.0 { s.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (s.pens[h] - d.short[h]).max(0.0) * 0.2;
         s.pens[h] -= sold;
-        if tf.kill[h] {
-            work(&mut s, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
-            for (k, n) in &herd.killed { from[1][*k as usize] += sold * n; }
-        } else {
-            from[1][herd.good as usize] += sold;
+        let sold = sold + d.sale[h];
+        from[1][herd.good as usize] += sold * tf.on_foot[h];
+        let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
+        if killed > 0.0 {
+            work(&mut s, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
+            for (k, n) in &herd.killed { from[1][*k as usize] += killed * n; }
         }
     }
 
@@ -337,6 +340,21 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         let done = tf.game * s.got[OTHER];
         if let Some(k) = lay.ids.meat { from[1][k as usize] += done; }
         if let Some(k) = lay.ids.hides { from[1][k as usize] += done * look.given(&GAME_HIDES) as f32; }
+    }
+
+    // And what the farms have marked in the woods and have no hands to fell ([`crate::gather::felled`]).
+    if s.shared && tf.felling + tf.cords > 0.0 {
+        let left = (1.0 - tf.got[FELLING]).max(0.0);
+        let hours = left * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32);
+        if hours > 0.0 {
+            work(&mut s, FELLING, hours, 0.8);
+            let done = left * s.got[FELLING];
+            if let Some(k) = lay.ids.timber { from[0][k as usize] += tf.felling * done; }
+            if let Some(k) = lay.ids.firewood { from[0][k as usize] += (tf.cords + tf.felling * look.given(&BRANCHES_T) as f32) * done; }
+            if let Some(k) = lay.ids.bark { from[0][k as usize] += tf.felling * look.given(&BARK_T) as f32 * done; }
+            let over = (tf.fell_pays - tf.wage).max(0.0);
+            s.owes += hours * s.got[FELLING] * over * look.given(&STUMPAGE) as f32;
+        }
     }
 
     // Clearing goes on in whatever weeks leave a hand free.
@@ -447,6 +465,12 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
         let hours = look.given(&GAME_HOURS) as f32;
         let hides = lay.ids.hides.map_or(0.0, |k| tf.price(k) * look.given(&GAME_HIDES));
         coming.push(((tf.price(meat) + hides) as f32 / hours, tf.game * hours));
+    }
+    // A day in the woods brings what the hired hands would have for it and a part of what is left over.
+    if tf.fell_pays > 0.0 && s.shared {
+        let over = (tf.fell_pays - tf.wage).max(0.0);
+        let hours = (1.0 - tf.got[FELLING]).max(0.0) * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32);
+        coming.push((tf.fell_pays - over * look.given(&STUMPAGE) as f32, hours));
     }
     // Clearing is worth what somebody hired for it would ask.
     let clears: f32 = s.held.iter().map(|h| h.clears).sum();

@@ -145,7 +145,14 @@ base::givens! { pub GIVENS:
 
     // Off the land, where no farm sells the thing yet
     /// A crop that weighs more than this is dug or lifted, and not picked.
-    HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots; as in fields";
+    HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots";
+    /// Dry feed in a tonne of roots.
+    ROOTS_DRY = 0.23, "share", Unchecked, "potatoes";
+    /// What spoils quicker than this is no winter feed.
+    SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
+    /// Days until a steer goes well under the yoke, and hours that it takes. Farms and carriers both do it.
+    YOKE_DAYS = 120.0, "days", Unchecked, "from memory: begun in autumn, beside an old ox, and at the plough in spring";
+    YOKE_HOURS = 60.0, "hours", Unchecked, "from memory: an hour on most days for some weeks, and then with the others";
     /// Rent of pasture and woodland beside ploughland.
     ROUGH = 0.3, "share", Unchecked, "from memory of rentals: a third, and less on hills";
     /// Dry fodder that a hectare of pasture gives in a year.
@@ -156,8 +163,6 @@ base::givens! { pub GIVENS:
     FELL = 2.5, "hours a cubic metre", Unchecked, "from memory, with axe and horse";
     /// Hours to kill a beast in the yard and cut it up.
     KILL = 25.0, "hours a tonne", Unchecked, "from memory: a man and a boy did an ox in half a day";
-    /// What a store of fodder may lose in a day and still feed a beast in spring.
-    KEEPS = 0.004, "a day", Chosen, "leaves half of it after six months";
     /// A month in which this is reached is one in which things grow.
     GROWS_C = 10.0, "°C", Unchecked, "growing season of the temperate crops; as in planet";
     /// How much further than the edge of its market a town's people would go to dig.

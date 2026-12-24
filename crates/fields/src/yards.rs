@@ -169,7 +169,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             only_run,
         };
         let brings: f64 = yard.gives.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum();
-        let wants = wanted_a_day(look, town, tf, good) / main.1.max(1e-6) as f64;
+        let wants = wanted_a_day(look, town, tf, good, tf.price(main.0)) / main.1.max(1e-6) as f64;
 
         if let Some(n) = has.filter(|n| tf.yards[*n].size > 0.0) {
             let cost = cost::run(look, &ask(true, size));

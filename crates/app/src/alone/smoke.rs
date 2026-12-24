@@ -491,7 +491,15 @@ fn a_heap() -> Result<String, String> {
     let sells = world.board().towns_alive().filter(|(t, _)| world.board().wares[(*t, facts.ware(facts::Ware::Good(good)))].going.is_some()).count();
     let said = world.card(board::Thing::Good(good)).map_or(0, |c| c.blocks.iter().map(|b| if let board::Block::Links { term, to } = b { if &*term.0 == "merchant.why_dear" { to.len() } else { 0 } } else { 0 }).sum::<usize>());
     if said != sells { return Err(format!("{sells} towns sell rye, and the page says of {said} why it is no cheaper there")); }
-    if world.yards().is_empty() { return Err("no carrier has done anything".to_string()); }
+    let yards = world.yards();
+    if yards.is_empty() { return Err("no carrier has done anything".to_string()); }
+    if yards.iter().flat_map(|y| [y.asks, y.dear, y.homeward, y.home_part, y.hurried, y.others]).any(|x| !x.is_finite() || x < 0.0) { return Err("a carrier's books hold something that is no number".to_string()); }
+    // What draws those carts stands in the facts, and so does what it eats.
+    let teams = cost::pullers(&facts);
+    let slower = teams.iter().skip(1).all(|p| p.does() > 0.0 && p.does() <= teams[0].does());
+    if teams.len() < 2 || !slower { return Err("the facts name no two beasts that draw, the better first".to_string()); }
+    let feed = cost::feed(&facts, world.givens());
+    if feed.rough.is_empty() || feed.corn.is_empty() { return Err("the facts name nothing that a beast could eat".to_string()); }
     Ok(format!("{most:.0} t of rye went from {name} to other towns in a month; {} gaps, each with its answers", gaps.len()))
 }
 

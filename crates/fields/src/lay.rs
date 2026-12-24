@@ -175,10 +175,14 @@ pub struct HerdLay {
     pub born: f32,
     pub reared: f32,
     pub life: f32,
+    /// Years until one of the young is grown.
+    pub grows: f32,
     pub hours: f32,
     pub weight: f32,
     pub walks_km: f32,
     pub limits: Limits,
+    /// The good of the beasts that can be broken to the same work: steers for oxen.
+    pub broken: u16,
     /// Gives something by the pail, so a milking machine can help with it.
     pub milked: bool,
     /// Lives mostly on what is brought to it, so it asks for no pasture.
@@ -395,6 +399,7 @@ impl Lay {
             for (g, n) in &h.gives {
                 if Some(*g) == manure { dung = *n as f32; } else { gives.push((put(self, *g), *n as f32)); }
             }
+            let broken = h.broken_from.map_or(NONE, |g| put(self, g));
             let killed = h.killed.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let calf = h.calf.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let young_eat = look.given(&YOUNG_EAT);
@@ -405,6 +410,7 @@ impl Lay {
                 dung,
                 killed,
                 calf,
+                broken,
                 eats: (h.eats_t * h.mouths(h.reared, young_eat)) as f32,
                 own: h.eats_t as f32,
                 brood: (h.mouths(1.0, young_eat) - 1.0) as f32,
@@ -413,6 +419,7 @@ impl Lay {
                 born: h.young_a_year as f32,
                 reared: h.reared as f32,
                 life: (h.grown_years * look.given(&LIVES_TIMES) + look.given(&LIVES_YEARS)) as f32,
+                grows: h.grown_years.max(0.1) as f32,
                 hours: h.hours_a_year as f32,
                 weight: all.goods[h.good].weight_t as f32,
                 walks_km: h.walks_km as f32,
@@ -478,25 +485,13 @@ impl Lay {
         crate::taking::learn(self, all);
     }
 
-    /// What a beast eats beside standing grass. Hay, straw and clover fill it as grass
-    /// does; whatever people could eat too, and what is sold as feed, stands in for corn.
+    /// What a beast eats beside standing grass, by the one list that everybody has ([`cost::feed`]).
     fn fodder(&mut self, look: &Look) {
         let all = look.facts;
-        let (heavy, roots, soon) = (look.given(&HEAVY_T_HA) as f32, look.given(&ROOTS_DRY), look.given(&SPOILS_SOON));
-        for (key, dry) in [("hay", 1.0), ("clover_roots", 1.0), ("straw", look.given(&STRAW_FEEDS))] {
-            if let Some(k) = all.good(key).and_then(|g| self.good(g)) { self.rough.push((k, dry as f32)); }
-        }
-        if let Some(k) = all.good("cattle_feed").and_then(|g| self.good(g)) { self.corn.push((k, 1.0)); }
-        for c in &self.crops {
-            let (k, _) = c.gives[0];
-            let g = &all.goods[self.goods[k as usize]];
-            let eaten = c.cover == PLOUGH && g.family == "food" && g.weight_t > 0.0;
-            let known = self.rough.iter().chain(&self.corn).any(|(o, _)| *o == k);
-            if !eaten || known { continue; }
-            // What weighs many tonnes a hectare is mostly water.
-            let dry = if c.yields > heavy { roots } else { 1.0 };
-            if g.spoils_a_day < soon { self.corn.push((k, (dry * g.weight_t) as f32)); }
-        }
+        let soon = look.given(&SPOILS_SOON);
+        let feed = cost::feed(all, look.givens);
+        let ours = |list: &[(GoodId, f64)]| list.iter().filter_map(|(g, dry)| Some((self.good(*g)?, *dry as f32))).collect::<Vec<_>>();
+        (self.rough, self.corn) = (ours(&feed.rough), ours(&feed.corn));
         // By what there is to live on in it, beside the best corn that they are fed.
         let food = cost::food_in(all);
         let of = |k: u16| food[self.goods[k as usize].index()];

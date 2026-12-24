@@ -10,7 +10,7 @@
 //! of the same mark. A game that went on and one that was saved and read back then reckon
 //! with the same pack, and so do not part.
 
-use crate::given::{BRIDGE_M, KEEPS, YEAR_HOURS};
+use crate::given::{BRIDGE_M, HEAVY_T_HA, ROOTS_DRY, SPOILS_SOON, YEAR_HOURS};
 use crate::power::{Mover, movers};
 use base::*;
 use facts::{Build, BuildKind, Catalogue, FarmWork, Grows, HAND_KW, Helper, Hours, Lies, Task};
@@ -205,7 +205,7 @@ impl Packed {
         // Asked twice a day of every recipe there is, so each number gets one turn of the
         // scramble and not four.
         let and = |mark: u64, n: u64| (mark ^ n).wrapping_mul(0xff51_afd7_ed55_8ccd).rotate_left(31);
-        let given = [&YEAR_HOURS, &KEEPS, &BRIDGE_M, &HAND_KW];
+        let given = [&YEAR_HOURS, &HEAVY_T_HA, &ROOTS_DRY, &SPOILS_SOON, &BRIDGE_M, &HAND_KW];
         let first = given.iter().fold(key_of("packed").0, |mark, g| and(mark, givens.get(g).to_bits()));
         let takes = |mark: u64, r: &facts::Recipe| {
             let begins = and(mark, r.takes.len() as u64);
@@ -432,17 +432,8 @@ pub(crate) fn burning(all: &Catalogue, goods: impl Iterator<Item = GoodId>) -> V
     goods.filter_map(|g| Some((g, all.goods.get(g)?.burns?.mj))).filter(|(_, mj)| *mj > 0.0).collect()
 }
 
-/// Whatever a field gives that keeps through a winter: grain, hay, roots in a clamp.
-fn fodder(all: &Catalogue, givens: &Givens) -> Vec<(GoodId, f64)> {
-    let mut goods: Vec<GoodId> = all.crops.rows().iter().filter_map(|c| c.gives.first()).map(|g| g.0).collect();
-    goods.sort_unstable();
-    goods.dedup();
-    goods.retain(|g| {
-        let good = &all.goods[*g];
-        good.family == "food" && good.weight_t > 0.0 && good.spoils_a_day < givens.get(&KEEPS)
-    });
-    goods.into_iter().map(|g| (g, 1.0 / all.goods[g].weight_t)).collect()
-}
+/// What a beast is fed beside grass and hay, by the farms' own list ([`crate::feed`]): measures for a dry tonne.
+fn fodder(all: &Catalogue, givens: &Givens) -> Vec<(GoodId, f64)> { crate::feed(all, givens).corn.into_iter().map(|(g, dry)| (g, 1.0 / dry)).collect() }
 
 /// The parts of a bridge that stand on the ground and carry the rest, by the names they have
 /// in the facts.

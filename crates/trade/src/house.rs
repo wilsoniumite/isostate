@@ -14,7 +14,12 @@ use serde::{Deserialize, Serialize};
 
 /// Who a merchant's id belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Seat { House(u32), Carrier(u32) }
+pub(crate) enum Seat {
+    House(u32),
+    Carrier(u32),
+    /// A house that has given up and whose books are closed.
+    Ended,
+}
 
 /// The tags on a carrier's week, whose answers matter: from here on, one for each kind of way.
 /// Everything below is the number of a trip.
@@ -47,8 +52,12 @@ pub(crate) struct House {
     pub first_coin: Coin,
     /// What lies on its shelves when a region begins, by desk: put in when each store is open.
     pub first_stock: Vec<(u8, GoodId, Amount)>,
-    /// The house it came out of, until it has got its share.
+    /// The house it came out of, or the carrier who set it up, until it has got its share.
     pub from: Option<MerchantId>,
+    /// What whoever set it up on his own thought it out to be, until somebody has put his coin in.
+    pub venture: Option<Venture>,
+    /// Who that was.
+    pub set_up: Option<Founder>,
     /// How it stands in trade, as it says on the board; and what it owes for goods, and others owe it.
     pub trust: TrustLine,
     pub owes: f32,
@@ -72,6 +81,14 @@ pub(crate) struct House {
     /// Who took over its goods when it ended.
     pub heir: Option<MerchantId>,
 }
+
+/// Who has opened a second shop ([`crate::rivals`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Founder { Clerk, Carrier, Drover }
+
+/// Pounds that a new house needs, and what each of them should bring in a year.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Venture { pub coin: f32, pub earns: f32, pub who: Founder }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Desk {
@@ -192,8 +209,8 @@ pub(crate) struct Out {
 }
 
 pub(crate) enum Event {
-    /// Handed to the carriers of one of the two towns.
-    Sent { from: TownId, to: TownId, by: TownId, good: GoodId, tonnes: f64 },
+    /// Handed to the carriers of one of the two towns, for this place on the cart.
+    Sent { from: TownId, to: TownId, way: crate::legs::Way, good: GoodId, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
     /// A merchant means to buy so much there today, at the price of last week.
     Bids { town: TownId, good: GoodId, much: f64 },
@@ -272,6 +289,8 @@ impl House {
             first_coin: Coin::NONE,
             first_stock: Vec::new(),
             from: None,
+            venture: None,
+            set_up: None,
             trust: TrustLine { since: look.day, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,
