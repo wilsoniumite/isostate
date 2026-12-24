@@ -81,13 +81,6 @@ impl Banks {
         }
     }
 
-    /// The nearest bank that is open, with its till.
-    fn nearest_open(&self, look: &Look, town: TownId) -> Option<(BankId, PurseId)> {
-        let here = look.board.towns.get(town)?.middle;
-        let far = |b: &Bank| look.board.towns.get(b.town).map_or(f64::MAX, |t| t.middle.far(here));
-        self.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door == Door::Open).filter_map(|(id, b)| Some((far(b), id, b.purse?))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|b| (b.1, b.2))
-    }
-
     /// Coin that came into the tills today, and what for: interest from banks that have some of
     /// theirs, a part of what is left over in what they own, and coin of new owners. Savings
     /// and what borrowers pay back stand in the ledgers and are counted there.
@@ -100,7 +93,12 @@ impl Banks {
                 Why::Interest | Why::Share => bank.earned += r.coin.to_f64(),
                 // The first coin of the old country comes from nobody. It was written down when
                 // it was put in.
-                Why::Founded if r.from != Party::Nobody => bank.put_in += r.coin,
+                Why::Founded if r.from != Party::Nobody => {
+                    bank.put_in += r.coin;
+                    let called = r.coin.min(bank.called_for);
+                    bank.called_for -= called;
+                    bank.good_for += r.coin - called;
+                }
                 // Something that was given up for lost comes back after all. While a house winds itself up it is
                 // its own owners who pay, and that is counted there.
                 Why::Called if bank.door == Door::Open => {
@@ -176,8 +174,8 @@ impl Part for Banks {
         self.become_banks(look, tray);
         self.fill_places(look, tray);
         papers::follow_plans(look, &mut self.waiting);
-        // Whoever would take over the debtors of a house that is wound up: the nearest that is open.
-        let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.nearest_open(look, b.town) } else { None }).collect();
+        // Whoever would take over the debtors of a house that is wound up.
+        let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
         let waiting = &self.waiting;
         let trays: Vec<Tray> = self

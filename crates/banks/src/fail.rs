@@ -139,6 +139,25 @@ pub(crate) fn name_of(who: Party) -> Arg {
     }
 }
 
+/// Whoever takes over a stranger's debtors pays for them what they would bring if they had to pay now.
+fn ledger_goes_for(look: &Look, good: Coin) -> Coin { good.share(1.0 - worth::haste(look, &given::HASTE_GOING)) }
+
+impl Banks {
+    /// Whoever would buy the ledger of a house that is wound up: the nearest open bank that has the coin for it lying
+    /// idle. None of them empties its till for a stranger's debtors, or his failure would be its own.
+    pub(crate) fn buyer_for(&self, look: &Look, shut: &Bank) -> Option<(BankId, PurseId)> {
+        let here = look.board.towns.get(shut.town)?.middle;
+        let price = ledger_goes_for(look, (shut.counted.all_lent() - shut.counted.all_doubt()).at_least_none()).to_f64();
+        let far = |b: &Bank| look.board.towns.get(b.town).map_or(f64::MAX, |t| t.middle.far(here));
+        self.banks
+            .iter()
+            .filter(|(_, b)| b.gone.is_none() && b.door == Door::Open && b.counted.own().is_some() && b.counted.free().to_f64() - b.restless() >= price)
+            .filter_map(|(id, b)| Some((far(b), id, b.purse?)))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|b| (b.1, b.2))
+    }
+}
+
 impl Bank {
     /// Looks into every borrower who has missed a payment, each about once a month.
     pub fn look_into(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
@@ -359,17 +378,20 @@ impl Bank {
         self.shuts(look, me, because, tray);
     }
 
-    /// Partners put in what the bank lacks, and as much as it needs to go on, if together they can and the law lets
-    /// anybody ask them. Those who can spare more pay more: each is good for all of it. It is their money in the bank from
-    /// then on, like what they began with.
+    /// Partners put in what the bank lacks, if together they can and the law lets anybody ask them; and beyond that as
+    /// much of what it needs to go on as they can spare. By the old law they are good for the last shilling, so no house shuts its
+    /// doors for want of a few pounds that its partners have in their pockets. Those who can spare more pay more: each
+    /// is good for all of it. It is their money in the bank from then on, like what they began with.
     fn partners_pay(&mut self, look: &Look, me: BankId, tray: &mut Tray) -> bool {
         let Some(purse) = self.purse else { return false };
         if cost::owners_owe(look) == OwnersOwe::TheirPart { return false; }
-        let mut lacks = Coin::from_f64(-self.counted.own().to_f64() + self.at_stake(look) / 2.0 + 1.0);
+        let hole = -self.counted.own() + Coin(ONE);
+        let mut lacks = hole + Coin::from_f64(self.at_stake(look) / 2.0);
+        if cost::owners_owe(look) == OwnersOwe::AsMuchAgain { lacks = lacks.min(self.good_for); }
         let can: Vec<(PurseId, Coin)> = look.books.owners(Party::Bank(me)).into_iter().filter_map(|o| can_spare(look, o.1)).filter(|o| o.1.is_some()).collect();
         let all: Coin = can.iter().map(|c| c.1).sum();
-        if cost::owners_owe(look) == OwnersOwe::AsMuchAgain && lacks > self.put_in { return false; }
-        if all < lacks { return false; }
+        lacks = lacks.min(all);
+        if lacks < hole { return false; }
         let asked = lacks;
         for (from, spares) in can {
             let pays = Coin((asked.0 as i128 * spares.0 as i128 / all.0.max(1) as i128) as i64 + 1).min(spares).min(lacks);
@@ -377,6 +399,8 @@ impl Bank {
             tray.book(Party::Bank(me), 0, BookAct::Pay { from, to: purse, most: pays, why: Why::Founded });
             lacks -= pays;
         }
+        self.called_for = asked - lacks;
+        self.good_for = (self.good_for - self.called_for).at_least_none();
         tray.tell(self.said_of(look, me, Said::new("banks.partners_pay").with(Arg::Town(self.town)).with(Arg::Coin(asked)), None, 1.5));
         true
     }
@@ -472,19 +496,19 @@ impl Bank {
         self.winding = Some(w);
 
         // The end: everybody is paid; or it has been long enough, and somebody buys what is left or there is hardly
-        // anything left to buy. Where no other bank is, the ledger stays open for as long as borrowers pay.
+        // anything left to buy. Where no other bank has the coin for it, the ledger stays open for as long as borrowers pay.
         let crumbs = good.to_f64() + c.to_banks.to_f64() < w.claims.to_f64() * look.given(&given::SHARED_FROM);
         let long = old >= look.given(&given::WINDS_UP) && (buyer.is_some() || crumbs);
         if !owes.is_some() || (crumbs && !till.is_some()) || long { self.close_the_ledger(look, me, purse, owes - (till - left), good, left, buyer, tray); }
     }
 
     /// Owners of a bank are called on for what it lacks, by the law of the day.
-    fn call_on_partners(&self, look: &Look, me: BankId, purse: PurseId, missing: Coin, w: &mut Winding, tray: &mut Tray) {
+    fn call_on_partners(&mut self, look: &Look, me: BankId, purse: PurseId, missing: Coin, w: &mut Winding, tray: &mut Tray) {
         let owners = look.books.owners(Party::Bank(me));
         let parts: u32 = owners.iter().map(|o| o.3).sum();
         let left = match cost::owners_owe(look) {
             OwnersOwe::AllTheyHave => missing,
-            OwnersOwe::AsMuchAgain => missing.min(self.put_in - w.called).at_least_none(),
+            OwnersOwe::AsMuchAgain => missing.min(self.good_for),
             OwnersOwe::TheirPart => return,
         };
         for (_, owner, _, part) in owners {
@@ -492,6 +516,7 @@ impl Bank {
             let pays = Coin::from_f64(left.to_f64() * part as f64 / parts.max(1) as f64).min(spares);
             if !pays.is_some() { continue; }
             w.called += pays;
+            self.good_for = (self.good_for - pays).at_least_none();
             tray.book(Party::Bank(me), 0, BookAct::Pay { from, to: purse, most: pays, why: Why::Called });
         }
     }
@@ -507,8 +532,7 @@ impl Bank {
         let mut w = self.winding.unwrap_or_default();
         let mut left = left;
         if let (true, true, Some((_, from))) = (good.is_some(), owes.is_some(), buyer) {
-            // He takes over a stranger's debtors, and pays for them what they would bring if they had to pay now.
-            let price = good.share(1.0 - worth::haste(look, &given::HASTE_GOING)).min(look.books.can_pay(from));
+            let price = ledger_goes_for(look, good).min(look.books.can_pay(from));
             if price.is_some() {
                 tray.book(who, 0, BookAct::Pay { from, to: purse, most: price, why: Why::WoundUp });
                 left += price;

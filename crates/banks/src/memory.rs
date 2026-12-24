@@ -37,6 +37,11 @@ pub(crate) struct Bank {
     /// Coin that its owners have put in, and coin that is still to come into its purse when
     /// the old country is laid out.
     pub put_in: Coin,
+    /// What a law that lets lenders ask owners for as much again as they put in still lets anybody ask of them. It
+    /// grows with what they put in of their own will, and is used up by what they pay when they are called on.
+    pub good_for: Coin,
+    /// Coin that partners who were called on are bringing. It is no new money put in of their own will.
+    pub called_for: Coin,
     pub to_come: Coin,
     /// What it means to own before it stops asking people for more, and the day until which it
     /// has asked them.
@@ -110,6 +115,8 @@ impl Bank {
             into: None,
             purse: None,
             put_in: Coin::NONE,
+            good_for: Coin::NONE,
+            called_for: Coin::NONE,
             to_come: Coin::NONE,
             wants: Coin::NONE,
             asks_until: None,

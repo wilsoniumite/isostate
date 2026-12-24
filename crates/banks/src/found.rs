@@ -150,7 +150,7 @@ impl Banks {
             let why = Said::new("banks.stake.begins").with(Arg::Town(town));
             tray.call(Call::Stake { by: who, purse, town, coin: own, earns, parts: 1000, until, why });
             let b = &mut self.banks[id];
-            (b.wants, b.put_in, b.asks_until) = (own, Coin::NONE, Some(until));
+            (b.wants, b.put_in, b.good_for, b.asks_until) = (own, Coin::NONE, Coin::NONE, Some(until));
         }
     }
 
@@ -200,6 +200,7 @@ impl Banks {
             if bank.to_come.is_some() {
                 tray.book(who, 0, BookAct::Coin { purse, coin: bank.to_come });
                 bank.put_in = std::mem::take(&mut bank.to_come);
+                bank.good_for = bank.put_in;
             }
         }
     }
@@ -207,6 +208,14 @@ impl Banks {
     /// Banks that own less than they want to begin with ask for it, once a month each and not
     /// while people are still thinking it over.
     pub(crate) fn find_founders(&mut self, look: &Look, tray: &mut Tray) {
+        // What was put in and is lost counts no more. Without this a bank that had lost nearly all would still seem to have
+        // what it began with, would ask nobody, and would lend to nobody for as long as it stood.
+        for b in self.banks.rows_mut() {
+            // Not before its first coin has been counted.
+            if b.gone.is_some() || b.door != Door::Open || b.counted.day <= b.since + 7 { continue; }
+            let own = b.counted.own().at_least_none();
+            if own.to_f64() < b.put_in.to_f64() * look.given(&given::LOST_MUCH) { b.put_in = own; }
+        }
         let seeking: Vec<BankId> = self
             .banks
             .iter()
