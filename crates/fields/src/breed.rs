@@ -92,17 +92,23 @@ pub struct Yoke {
 
 /// Once a week, when the farms know what teams they lack: where an ox fetches more than a steer and the hours it takes to break him, or
 /// where the farms want oxen for themselves, some of the steers that would have been sold are put to it.
+///
+/// Whoever lacks an ox asks for the same one every week, so what was asked for in vain on one market day is wanted once. What was sold is wanted again in each
+/// of the weeks until a steer that begins today is an ox. Those that stand there already or are learning are for both. As long as
+/// every week's want was put under the yoke anew, a carrier who lacked a hundred had seventeen hundred broken in for him.
 pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     for herd in lay.herds.iter().filter(|h| h.broken != NONE) {
         let good = lay.goods[herd.good as usize];
         let price = prices::now(look, lay, town, tf, herd.good);
         let takes = prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64;
         let own = tf.wants.iter().find(|w| w.good == good).map_or(0.0, |w| if w.worth as f64 > takes { w.amount as f64 - tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) } else { 0.0 });
-        let sold = if price > takes { crate::gather::wanted_a_day(look, town, tf, good, price) * 7.0 } else { 0.0 };
+        let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short.max(Amount(l.unmet.0 / 2)), price, None)].map(|n| n * 7.0 / 30.0);
+        let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([0.0; 2], |l| a_week(&l));
+        let unsold = (tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[herd.good as usize] as f64).max(0.0);
+        let sold = (sells * look.given(&YOKE_DAYS) / 7.0 + lacks - unsold).max(0.0);
         let at = tf.yokes.iter().position(|y| y.into == herd.good).unwrap_or_else(|| { tf.yokes.push(Yoke { from: herd.broken, into: herd.good, ..Yoke::default() }); tf.yokes.len() - 1 });
         let y = &mut tf.yokes[at];
-        // Those that are learning already are for the weeks until then.
-        y.wants = ((own + sold) as f32 - y.learns * 7.0 / look.given(&YOKE_DAYS) as f32).max(0.0);
+        y.wants = ((own + sold) as f32 - y.learns).max(0.0);
     }
 }
 
