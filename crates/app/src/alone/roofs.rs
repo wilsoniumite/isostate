@@ -1,7 +1,7 @@
 //! Whose roof is over whom: who rents, who lives in a house of his own on a farm or in a street, who has
 //! none at all, and what stands empty.
 
-use super::Command;
+use super::{Command, figures};
 use super::names::{self, written};
 use super::run;
 use super::setup::{Setup, setup_help};
@@ -29,8 +29,9 @@ are; and how many died in the last year because they had no roof.
   --kinds             a line for each way of living
   --give GOOD:N,...   puts so much of a good into every town each month, as the player could: to see what
                       a thing that nobody makes holds up
-  --people N --on DAY so many people more come to the largest town on that day, as the player could let
-                      them: to see what becomes of those for whom there is no room
+  --people N --on DAY [--into TOWN]
+                      so many people more come to a town on that day, as the player could let them (the largest,
+                      if none is named): to see what becomes of those for whom there is no room
   --where N           at the end, N places with the most cabins built since the first day, and N with the
                       most old farmhouses, in kilometres from the middle as `iso-run view --at` takes them
 ",
@@ -47,6 +48,7 @@ are; and how many died in the last year because they had no roof.
             Ok((setup.facts.good(good).ok_or_else(|| format!("there is no good {good}"))?, n.parse().map_err(|_| format!("{n} is no number"))?))
         }).collect::<Result<_, String>>()?;
         let people: i32 = args.number("people", 0)?;
+        let into = args.text("into")?;
         let on = args.text("on")?.map(|t| names::day(&t)).transpose()?;
         args.done()?;
         let mut world = run::begin(&setup)?;
@@ -56,7 +58,11 @@ are; and how many died in the last year because they had no roof.
         while world.today() + 1 < to {
             let day = world.today() + 1;
             let mut gives: Vec<Edit> = if world.today().is_month_end() { world.board().towns_alive().flat_map(|(town, _)| given.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect() } else { Vec::new() };
-            if on == Some(day) && let Some(town) = world.board().towns_alive().max_by_key(|(id, t)| (t.everybody(), std::cmp::Reverse(*id))).map(|t| t.0) { gives.push(Edit { day, what: EditWhat::People { town, people }, off: false }); }
+            if on == Some(day) {
+                let largest = || world.board().towns_alive().max_by_key(|(id, t)| (t.everybody(), std::cmp::Reverse(*id))).map(|t| t.0);
+                let town = match &into { Some(name) => figures::town(world.board(), name), None => largest() }.ok_or("there is no such town for them")?;
+                gives.push(Edit { day, what: EditWhat::People { town, people }, off: false });
+            }
             world.day(&gives).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
             if !world.today().is_month_end() { continue; }
             months += 1;
