@@ -136,6 +136,9 @@ pub struct LandYear {
     pub yards: Vec<(RecipeId, f64)>,
 }
 
+/// What is done on the land, as `fields` tells it apart.
+pub const LAND_JOBS: [&str; 13] = ["plough", "sow", "weed", "water", "reap", "lift", "pick", "hay", "thresh", "beasts", "fell", "cart", "other"];
+
 /// How the land that sells in a town lies in a usual year, and when it asks for hands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LiesYear {
@@ -149,6 +152,8 @@ pub struct LiesYear {
     pub months: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.
     pub beasts: f64,
+    /// Hours of hands and teams in the year by what is done, in the order of [`LAND_JOBS`].
+    pub jobs: [f64; LAND_JOBS.len()],
 }
 
 impl LiesYear {
@@ -156,6 +161,7 @@ impl LiesYear {
     pub fn add(&mut self, one: &LiesYear, times: f64) {
         for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.beasts, one.beasts)] { *a += x * times; }
         for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
+        for (a, x) in self.jobs.iter_mut().zip(one.jobs) { *a += x * times; }
     }
 }
 

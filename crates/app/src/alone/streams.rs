@@ -255,5 +255,6 @@ fn hands(world: &World, heads: &[f64]) {
             }
         }
     }
-    println!("  done on the land by hands and teams, hours a head and year as today, great farms and families: {}; {:.0} hours a head of clearing wait", jobs.iter().map(|(j, [a, b])| format!("{j} {a:.0} {b:.0}")).collect::<Vec<_>>().join("; "), clears / people);
+    let of_plan = |job: &str| board::LAND_JOBS.iter().position(|n| *n == job).map_or(0.0, |n| world.planned().iter().map(|y| y.lies.jobs[n]).sum::<f64>() / people);
+    println!("  done on the land by hands and teams, hours a head and year in the plan > as today, great farms and families: {}; {:.0} hours a head of clearing wait", jobs.iter().map(|(j, [a, b])| format!("{j} {:.0}>{a:.0} {b:.0}", of_plan(j))).collect::<Vec<_>>().join("; "), clears / people);
 }

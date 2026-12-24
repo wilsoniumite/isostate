@@ -387,6 +387,7 @@ impl Country {
                 for (k, dry, each) in costs { used.push((lay.goods[k as usize], corn / dry * part(each) / all)); }
             }
             for (job, hours) in jobs.iter().enumerate().filter(|j| *j.1 > 0.0) {
+                lies.jobs[job] = *hours;
                 let before = hands;
                 let spread = |hands: f64, lies: &mut LiesYear| {
                     let known: f64 = when[job].iter().sum();
