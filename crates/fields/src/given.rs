@@ -332,6 +332,8 @@ base::givens! { pub GIVENS:
     /// Farms that keep a machine between them, or have it from whoever goes with one from farm to
     /// farm, where none has enough work for it alone.
     SHARE_ONE = 4.0, "farms", Chosen, "a guess. In Germany a third of the farms of two to five hectares had their corn threshed by a machine in 1907 (comparison/reading/ideas.md), and none of them owned one";
+    /// What it costs to lay a farm out for another course of crops, in years of all that its land costs.
+    NEW_ROTATION = 1.0, "years", Chosen, "a guess: the hedges, the marl and the beasts to eat the turnips. A gain of a fifth is then taken up at 0.06 a year; turnips and clover went through Norfolk at 0.03 to 0.09 (our sums from Campbell and Overton 1993, in comparison/reading/ideas.md)";
     /// Of the land that families do not work for themselves, the part in farms of less than a hundred
     /// hectares.
     LAND_MIDDLING = 0.5, "share", Unchecked, "in the south Midlands early in the eighteenth century 22 in 100 of the open land lay in farms of 60 to 100 acres and 54 in larger ones (Allen 1992, table 4-4, in comparison/reading/holdings.md); how much of that was over 100 hectares is a guess";

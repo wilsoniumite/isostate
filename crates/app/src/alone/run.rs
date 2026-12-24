@@ -406,6 +406,21 @@ fn ideas(world: &World) {
             println!("      {who:?}: {}   not: {}", sizes.join("; "), why.join(", "));
         }
     }
+    // Works with a gate of their own differ in how well they are run. The small shops of a town are
+    // counted together, and there the good and the bad are one.
+    let mut trades: BTreeMap<GoodId, [Vec<f32>; 2]> = BTreeMap::new();
+    for w in board.works.rows().iter().filter(|w| w.site.is_some()) {
+        let Some(m) = w.makes.iter().max_by(|a, b| a.a_month.total_cmp(&b.a_month)) else { continue };
+        let runs = matches!(w.state, board::WorksState::Running | board::WorksState::Slack);
+        trades.entry(facts.recipes[m.recipe].main()).or_default()[usize::from(!runs)].push(m.skill);
+    }
+    println!("\nHow well works of one trade do it, 1 being as the recipe has it: those that run, and those that stand cold or are ruins");
+    for (good, [mut run, cold]) in trades.into_iter().filter(|t| t.1[0].len() + t.1[1].len() > 2) {
+        run.sort_by(f32::total_cmp);
+        let mean = |l: &[f32]| if l.is_empty() { "      -".to_string() } else { format!("{:>7.2}", l.iter().sum::<f32>() / l.len() as f32) };
+        let ends = run.first().zip(run.last()).map_or(String::new(), |(a, b)| format!("from {a:.2} to {b:.2}"));
+        println!("  {:<22} {:>3} run {} {ends:<18} {:>3} do not {}", facts.goods[good].name, run.len(), mean(&run), cold.len(), mean(&cold));
+    }
 }
 
 fn limits() {

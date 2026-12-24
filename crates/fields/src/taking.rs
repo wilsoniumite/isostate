@@ -64,7 +64,11 @@ pub fn goes_over(look: &Look, lay: &Lay, farm: &Farm, town: TownId, whole: f64, 
         let best = cost::pace(look, Some(town), &idea.branch, Gain { pays: f64::INFINITY, weighs: 0.0 });
         if luck >= cost::takes_to_it(look.givens, best, known.seen as f64, 1.0) { continue; }
         let Some(more) = more(n, took) else { continue };
-        let gain = Gain::of(look.givens, whole, whole - more, 0.0, 0.0);
+        // Better seed costs the seed. Another course of crops goes round in four years, wants fences and
+        // more beasts, and until it has gone round the farm lives on less.
+        let course = lay.new_crop.contains(&Some(n as u8)) || idea.effects.iter().any(|e| e.what.starts_with("soil."));
+        let laid_out = if course { whole * look.given(&NEW_ROTATION) } else { 0.0 };
+        let gain = Gain::of(look.givens, whole, whole - more, laid_out, 0.0);
         if gain.pays < 1.0 {
             dear |= 1 << n;
             continue;
