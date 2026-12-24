@@ -157,6 +157,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 
     told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
+    if beginning.start != board::Start::NewLand { world.a_month_of_old(&opening); }
     if beginning.is_later() {
         world.date_the_fields(&opening);
         told.laying(Said::new("world.begin.ways"), OPENING + (1.0 - OPENING) * 0.4)?;

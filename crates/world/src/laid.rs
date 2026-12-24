@@ -20,7 +20,6 @@ impl World {
     pub(crate) fn lay_ways_since(&mut self, opening: &Opening) {
         let mut since = self.years_of_traffic(opening);
         let mut news = std::mem::take(&mut self.before);
-        self.used_in_a_month(opening);
         for round in 0..ROUNDS {
             // The houses go up tomorrow, when it can be seen whose they are. Whoever looks for a place for a
             // station goes by how far the town reached in his year.
@@ -105,12 +104,22 @@ impl World {
         Since::new(opening.past.ideas.clone(), scale, roads, list(0), list(2), until)
     }
 
-    /// Before any market has met: what each town uses in a month, by the plan.
-    fn used_in_a_month(&mut self, opening: &Opening) {
+    /// Before any market has met: what each town used in the last month of the old country, and what of it
+    /// was sold. Everybody knows what a thing usually costs where it was sold a week ago, even when
+    /// nobody has any on the first market day. Without that a power station with its yard full of coal
+    /// would reckon with lamp oil, because no sum could say what coal costs, and sell the coal.
+    pub(crate) fn a_month_of_old(&mut self, opening: &Opening) {
         for (t, year) in opening.year.iter().enumerate() {
+            let mut at_home: std::collections::BTreeMap<GoodId, f64> = Default::default();
+            for w in year.work.iter().filter(|w| w.place == board::WorkPlace::Home) {
+                for (good, n) in &self.facts.recipes[w.recipe].makes { *at_home.entry(*good).or_default() += n * w.runs; }
+            }
             for (good, much) in &year.uses {
                 let line = &mut self.board.wares[(TownId::new(t), self.facts.find.good_ware[*good])];
                 if line.used.is_none() { line.used = Amount::from_f64(much / 12.0); }
+                // What people make at their own bench is mostly for themselves.
+                let sold = Amount::from_f64((much - at_home.get(good).copied().unwrap_or(0.0)).max(0.0) / 12.0);
+                if line.price.is_some() && !line.sold.is_some() { (line.sold, line.offered) = (sold, sold); }
             }
         }
     }

@@ -423,7 +423,9 @@ impl<'t> Town<'t> {
 
 impl Shelf for Town<'_> {
     /// Its price here; or else the lesser of what it costs to make here and what it costs to
-    /// fetch, and no more than usual if it is only sold out.
+    /// fetch, and no more than usual if it is only sold out. That holds as well where it is made nowhere
+    /// near and no other town has a price for it this week: a power station does not give up its gas
+    /// for petrol because the pipe was empty on one market day.
     fn had(&self, good: GoodId) -> Had {
         if let Some(price) = self.price(good) {
             return Had::here(price);
@@ -436,7 +438,7 @@ impl Shelf for Town<'_> {
             _ => least,
         };
         match self.lately(good) {
-            Some(usual) if least.can() && usual < least.each => Had::here(usual),
+            Some(usual) if usual < least.each => Had::here(usual),
             _ => least,
         }
     }
