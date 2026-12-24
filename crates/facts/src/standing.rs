@@ -530,6 +530,15 @@ fn crop(c: &mut raw::Crop, names: &Names, lost: &mut Vec<String>) -> Stands {
     if !(1..=12).contains(&c.sown) || !(1..=12).contains(&c.reaped) {
         return Err("it is sown and reaped in months from 1 to 12".to_string());
     }
+    names.keep_lines("good", &mut c.seed_t_ha, "its seed,", lost);
+    c.fears.retain(|f| {
+        let runs = f.months.iter().all(|m| (1..=12).contains(m)) && f.months.windows(2).all(|w| w[1] == w[0] % 12 + 1);
+        let stands = !f.months.is_empty() && f.months.len() <= 12 && runs && (0.0..1.0).contains(&f.costs);
+        if !stands {
+            lost.push("one of its fears: it wants months from 1 to 12 that follow one another, and a share of the crop".to_string());
+        }
+        stands
+    });
     Ok(())
 }
 

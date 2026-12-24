@@ -64,6 +64,13 @@ pub struct Small {
     /// Tonnes that stand ripe, and that lie reaped and not threshed, by crop.
     pub ripe: Vec<f32>,
     pub ricks: Vec<f32>,
+    /// By crop: tonnes of seed in their lofts, those that their fields still want, and the part of the
+    /// fields that there is seed for. And million kilocalories of it that the hungry have eaten since
+    /// anybody can remember.
+    pub seed: Vec<f32>,
+    pub sows: Vec<f32>,
+    pub seeded: Vec<f32>,
+    pub eaten: f32,
     /// Dry tonnes of hay and straw in their stacks, and of corn that they keep for the beasts.
     /// None of it ever leaves the farmyard, so the books do not know of it.
     pub rough: f32,
@@ -102,6 +109,10 @@ pub struct Held {
     /// How much of what its ground asked for it has done, over some months. It gets as much less
     /// of what the ground bears.
     pub care: f32,
+    /// The part of the seed for its ground that it has not eaten, and the part of its ground that it
+    /// has sown of late. It gets as much less of what is reaped.
+    pub seed: f32,
+    pub sown: f32,
     /// Hours of clearing, grubbing and marling that it still has before it.
     pub clears: f32,
     /// Pounds that have come of it in about a year.
@@ -117,6 +128,9 @@ impl Small {
             fed: [1.0; 2],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
+            seed: vec![0.0; lay.crops.len()],
+            sows: vec![0.0; lay.crops.len()],
+            seeded: vec![1.0; lay.crops.len()],
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
@@ -129,7 +143,7 @@ impl Small {
         let at = match self.held.binary_search_by_key(&group, |h| h.group) {
             Ok(at) => at,
             Err(at) => {
-                self.held.insert(at, Held { group, ha: 0.0, owned: 0.0, beasts: 0.0, care: 1.0, clears: 0.0, brings: 0.0, gives: 0.0 });
+                self.held.insert(at, Held { group, ha: 0.0, owned: 0.0, beasts: 0.0, care: 1.0, seed: 1.0, sown: 1.0, clears: 0.0, brings: 0.0, gives: 0.0 });
                 at
             }
         };
@@ -203,6 +217,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let year = DAYS as f32;
     (s.need, s.level) = (d.need, d.level);
     s.ripe.clone_from(&d.ripe);
+    crate::seed::rations_of_families(look, lay, &mut s, d);
     let mut from = [vec![0.0f32; lay.goods.len()], vec![0.0f32; lay.goods.len()]];
     let work = |s: &mut Small, job: usize, hours: f32, level: f32| {
         s.need[job] += hours;
@@ -228,6 +243,8 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         s.ricks[c] -= done;
         for (k, n) in &crop.gives {
             let mut n = done * n;
+            // First of all what is to be sown.
+            if *k == crop.seed.0 { n -= crate::seed::puts_by(lay, &mut s, c, n); }
             if let Some((_, dry)) = lay.rough.iter().find(|r| r.0 == *k) {
                 s.rough += n * dry;
                 continue;
@@ -336,7 +353,7 @@ fn home(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, 
     let goes: Vec<bool> = lay.goods.iter().map(|g| round || look.facts.goods[*g].spoils_a_day > soon).collect();
     if !s.barn.iter().any(|b| b.iter().zip(&goes).any(|(n, g)| *g && *n > 0.0)) { return; }
     let stores: Vec<Option<StoreId>> = s.held.iter().map(|h| look.books.store_at(Party::Group(h.group), town)).collect();
-    let parts = |h: &Held| [h.ha * h.care, h.beasts * h.care];
+    let parts = |h: &Held| [h.ha * h.care * h.sown, h.beasts * h.care];
     let mut all = [0.0f32; 2];
     for (h, _) in s.held.iter().zip(&stores).filter(|x| x.1.is_some()) { for (a, p) in all.iter_mut().zip(parts(h)) { *a += p; } }
     for (h, store) in s.held.iter_mut().zip(&stores) {
@@ -395,6 +412,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     let heads: u32 = s.held.iter().filter_map(|h| look.board.groups.get(h.group)).filter(|g| g.lives_on == LivesOn::Land).map(|g| g.women + g.men + g.children).sum();
     s.eats = if plough > 0.1 { heads as f32 * look.given(&cost::EATS) as f32 / plough } else { 0.0 };
 
+    crate::seed::eaten(look, lay, town, &mut s, out);
     // From the most pressing work down, in four parts of about the same length.
     for (c, crop) in lay.crops.iter().enumerate() {
         let hours = crop.hours[THRESHING] / crop.yields.max(1e-6) * (1.0 + look.given(&SMALL_HOURS) as f32);
@@ -723,9 +741,12 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
         let old = &mut s.held[at];
         let (ha, owned, clears) = (old.ha * share, old.owned * share, old.clears * share);
         (old.ha, old.owned, old.clears) = (old.ha - ha, old.owned - owned, old.clears - clears);
-        let care = old.care;
+        let (care, seed, sown) = (old.care, old.seed, old.sown);
         let new = s.row(to);
-        if new.ha + ha > 0.0 { new.care += (care - new.care) * ha / (new.ha + ha); }
+        if new.ha + ha > 0.0 {
+            let part = ha / (new.ha + ha);
+            (new.care, new.seed, new.sown) = (new.care + (care - new.care) * part, new.seed + (seed - new.seed) * part, new.sown + (sown - new.sown) * part);
+        }
         (new.ha, new.owned, new.clears) = (new.ha + ha, new.owned + owned, new.clears + clears);
     }
 }
@@ -758,7 +779,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32) {
     part(&mut old.owes, &mut new.owes);
     let [a, b] = &mut old.barn;
     let [c, d] = &mut new.barn;
-    for (from, to) in [(&mut old.ricks, &mut new.ricks), (&mut old.pens, &mut new.pens), (a, c), (b, d)] {
+    for (from, to) in [(&mut old.ricks, &mut new.ricks), (&mut old.seed, &mut new.seed), (&mut old.pens, &mut new.pens), (a, c), (b, d)] {
         for (x, y) in from.iter_mut().zip(to.iter_mut()) { part(x, y); }
     }
 }
@@ -946,7 +967,7 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
             let known = look.facts.crops[c.id].knows.is_empty();
             let keeps = look.facts.goods[lay.goods[c.gives[0].0 as usize]].spoils_a_day < look.given(&SPOILS_SOON);
             if !known || !keeps { return 0.0; }
-            c.gives.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] as f32 * n).sum::<f32>() * (1.0 - c.seed)
+            c.gives.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] as f32 * n).sum::<f32>() * (c.leaves_main(c.yields as f64, 1.0) as f32 / c.yields.max(1e-6))
         })
         .collect()
 }
@@ -958,13 +979,14 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
-        let ricks: f32 = s.ricks.iter().zip(&f.lay.feeds).map(|(t, x)| t * x).sum();
-        let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>().max(1e-6);
+        // What lies in the ricks, less what of it is still to go up into the loft for seed.
+        let ricks: f32 = (0..s.ricks.len()).map(|c| (s.ricks[c] - (s.sows[c] - s.seed[c]).max(0.0)).max(0.0) * f.lay.feeds[c]).sum();
+        let kept: f32 = s.held.iter().map(|h| h.ha * h.care * h.sown).sum::<f32>().max(1e-6);
         board.holdings.extend(s.held.iter().map(|h| {
             let mut work = s.work;
             for w in &mut work[..4] { w.1 *= h.ha / ha; }
             work[4].1 *= h.beasts;
-            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care / kept }
+            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care * h.sown / kept }
         }));
     }
     board.board_wages.clear();
@@ -977,7 +999,7 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.clears, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour]).chain(s.ricks.iter().copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.seed, h.sown, h.clears, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour]).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
     if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }

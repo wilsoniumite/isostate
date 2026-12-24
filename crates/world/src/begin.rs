@@ -224,7 +224,6 @@ impl World {
         let mut wanted = vec![0.0f64; goods];
         // What a thing costs to make of which there is only so much, but as many as anybody asked for.
         let mut alone = vec![0.0f64; goods];
-        let caught = country.caught(&look!(self));
         let mut closed = 0;
         for tried in 0..TRIED {
             let corn = self.put_worth(&here, &lets, &never, &fetch);
@@ -234,6 +233,8 @@ impl World {
             let last = if tried == 0 { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
+            // Of fish the water has only so many, and of beef and milk the grass.
+            let caught = country.caught(&look!(self));
             for (g, over) in year.wanted_over(&asks.with(), &country.beside(), &caught) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.

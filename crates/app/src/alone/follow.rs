@@ -609,7 +609,7 @@ fn towns(world: &World, setup: &Setup) {
         for (c, ha) in &t.crops {
             let crop = &facts.crops[*c];
             // At its best yield, so what it says is a measure of what was sown and no forecast.
-            grows[m] += *ha as f64 * crop.yields_t_ha * (1.0 - crop.seed) * crop.gives.iter().map(|(g, n)| on_table[g.index()] * n).sum::<f64>();
+            grows[m] += *ha as f64 * crop.leaves(crop.yields_t_ha).iter().map(|(g, n)| on_table[g.index()] * n).sum::<f64>();
         }
     }
     for (_, s) in books.stores() { stores[s.town.index()] += s.goods.iter().map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>(); }

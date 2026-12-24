@@ -8,16 +8,27 @@ base::givens! { pub GIVENS:
     // ------------------------------------------------ the sky
     /// Kilometres between the middles of two districts that have weather of their own.
     SKY_KM = 32.0, "km", Chosen, "a day's ride: one valley can fail while the next does well";
-    /// Weight of the year's weather that the whole region shares, of 1 for all three parts squared.
-    SKY_SHARED = 0.5, "weight", Chosen, "neighbouring counties' harvests go together about half of the way";
-    /// Weight of the year's weather that belongs to a district.
-    SKY_DISTRICT = 0.5, "weight", Chosen, "as much as the shared part; the months have the rest";
-    /// How far a month's rain strays where 700 mm fall in a year, as a share of the usual.
-    SKY_SWING = 0.17, "share", Unchecked, "gives a growing season a spread of 0.12, as in England; more where less falls";
-    /// Degrees by which a month strays from the usual warmth.
-    SKY_WARMTH = 1.3, "°C", Unchecked, "monthly means of central England stray by 1.3 to 2 degrees";
-    /// How much a crop suffers when the season's rain strays, squared.
-    RAIN_STRAYS = 4.0, "per share squared", Chosen, "a fifth more or less rain costs about a seventh of the crop";
+    /// How alike a month is in two districts of a region: the part of its straying, squared, that all
+    /// of them have together. The harvests of two districts go together about as far.
+    SKY_SHARED = 0.6, "likeness", WorkedOut, "any two of Saxony's hundred small districts went together at about 0.5 in 1792 to 1811, since pooling them all would have taken 25 to 30 in 100 from the swing (Uebele, Gruenebaum and Kopsidis 2013); rain gauges 50 km apart in Slovenia at 0.7 in summer (Kobal 2022). comparison/reading/weather.md, points 1 to 3";
+    /// How far a month's rain strays over a whole region where 900 mm fall in a year, as a share of the
+    /// usual. At one place it strays more, by what its district has of its own.
+    SKY_SWING = 0.43, "share", ReadBefore, "England and Wales 1766 to 1850: a month 0.38 to 0.52, and one says next to nothing about the next (Met Office, HadEWP; comparison/reading/weather.md, point 4)";
+    /// Degrees by which a month strays from the usual warmth in the warmest part of the year.
+    SKY_SUMMER = 1.15, "°C", ReadBefore, "central England 1750 to 1850: 1.0 to 1.3 in summer (Met Office, HadCET; comparison/reading/weather.md)";
+    /// The same in a month that is as much colder as an English winter.
+    SKY_WINTER = 1.75, "°C", ReadBefore, "as above: 1.5 to 2.0 in winter";
+    /// How much colder than summer an English winter is.
+    SKY_COLDER = 13.0, "°C", Unchecked, "central England: about 16 degrees in July and 3 in January";
+    /// The part of a month's warmth, squared, that lasts from one late autumn to the next.
+    SKY_LASTS = 0.13, "share", WorkedOut, "October to July together strayed by 0.68 degrees in central England, and ten months that knew nothing of each other would by 0.46 (comparison/reading/weather.md)";
+    /// How much faster the harm grows than the straying. At nought a season twice as dry would do
+    /// twice the harm, and one as wet as another is dry as much good as that does harm.
+    FEAR_BENDS = 0.5, "a half of the rain", Chosen, "a guess: bad years go deeper than good ones rise, but France's crop stood 12 in 100 over its trend in 17 years of 99 and 18 under it in 9 (comparison/reading/weather.md)";
+    /// How far a crop strays by what rain and warmth do not explain: rust, flies, one night's frost.
+    CROP_LUCK = 0.11, "share", WorkedOut, "rain and warmth by the month explain 32 to 39 in 100 of how yields swing (Ray and others 2015), and a district's wheat swung by about 0.15. comparison/reading/weather.md, point 3, says 0.10 to 0.12";
+    /// The part of that luck, squared, which crops sown in the same half of the year have together.
+    LUCK_OF_KIN = 0.75, "share", Chosen, "a guess: rye and wheat went together at 0.79 in Germany, 1878 to 1898, and autumn corn and spring corn only weakly in Saxony (comparison/reading/weather.md). At this they do so at about a half and a fifth";
     /// Rain that has to fall as snow to cover the ground.
     SNOW_MM = 25.0, "mm", Unchecked, "a foot of fresh snow is an inch of water";
     /// Share of a full cover that a degree above freezing melts in a day.
@@ -42,6 +53,13 @@ base::givens! { pub GIVENS:
     BACK_K = 19.0, "kg/ha a year", Unchecked, "Broadbalk, strips without potash; clay gives more and sand less";
     /// Share of the nitrogen in reach of roots that is washed out or lost to the air in a year.
     LOST_N = 0.25, "a year", Unchecked, "a quarter to a half in wet years";
+    /// The part of dung's nitrogen that comes free within the year.
+    DUNG_QUICK = 0.33, "share", WorkedOut, "with the two below it follows the barley of Hoosfield at Rothamsted, dunged from 1852 to 1871 and never again, for thirty years (A. D. Hall 1905, table XXXII; comparison/reading/herds.md, \"Dung is a savings bank\"). `iso-run harvests --dung` lays them side by side";
+    /// The part of what dung has left in a field that comes free in a year.
+    MOULD_FREES = 0.04, "a year", WorkedOut, "as above: 4 to 6 in 100 fit about equally well";
+    /// The part of what dung and mould set free that is washed out, or gone into the air, before a root
+    /// has it. What lies in reach goes on losing a quarter a year (`LOST_N`).
+    FREED_LOST = 0.57, "share", WorkedOut, "mangels dunged every year at Rothamsted took back 32 in 100 of its nitrogen (A. D. Hall 1905, table XLII). Of what comes in reach crops take three quarters, and 0.43 of that is 0.32";
     /// Share of the phosphorus in reach that is locked up in a year.
     LOST_P = 0.06, "a year", Unchecked, "it hardly moves, but turns into what roots cannot use";
     /// Share of the potassium in reach that is lost in a year.
@@ -74,6 +92,14 @@ base::givens! { pub GIVENS:
     DUNG_K = 5.5, "kg/t", Unchecked, "textbook";
     /// Share of the dung of a herd that comes onto the fields with its goodness in it.
     DUNG_KEPT = 0.6, "share", Unchecked, "the rest is lost in the heap and on the road";
+    /// Seed of which no more than this goes on a hectare is had of a pedlar, if the farm has none.
+    SEEDSMAN_T = 0.04, "t/ha", Chosen, "a guess: a sack for a hectare or two is carried on somebody's back from the next country. Clover, turnips, maize; not corn or potatoes";
+    /// Days before a field is sown at which whoever has no seed for it looks round for some.
+    SEED_SOUGHT_DAYS = 60.0, "days", Chosen, "a guess: two months of market days";
+    /// Months of hunger after which a family eats its seed.
+    SEED_EATEN_MONTHS = 1.0, "months", Chosen, "a guess: what is next year's bread is touched last, but before anybody starves beside it";
+    /// What is given back for lent seed, beside what was lent.
+    SEED_LENT = 0.25, "share", Chosen, "a guess: a peck on the bushel at the threshing, for half a year or more and the risk";
     /// Nitrogen in a tonne of fertiliser.
     FERT_N = 80.0, "kg/t", Chosen, "the facts give 200 kg of plant food a tonne for all of it; shared out evenly";
     /// Phosphorus in a tonne of fertiliser.

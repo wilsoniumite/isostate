@@ -392,11 +392,11 @@ impl Eye<'_> {
         if !gate.tf.crops[c] { return None; }
         let b = soil::bears(&self.rules, &self.f.lay, self.i, works, self.soil, c, gate.tf.yields[c] as f64);
         if b.tonnes <= crop.yields as f64 * 0.02 { return None; }
-        let seeded = b.tonnes * (1.0 - crop.seed as f64);
         let mut claim = Claim::default();
-        for (k, n) in &crop.gives {
-            claim.gross += seeded * *n as f64 * gate.sells[*k as usize];
-            claim.road += seeded * *n as f64 * gate.way[*k as usize];
+        // The seed of the next year is so much for a hectare, however little stands on this one.
+        for (k, n) in crop.leaves(b.tonnes, 1.0) {
+            claim.gross += n * gate.sells[k as usize];
+            claim.road += n * gate.way[k as usize];
         }
         let more = b.tonnes / (crop.yields as f64).max(1e-6);
         for job in 0..JOBS {
@@ -605,7 +605,8 @@ impl Eye<'_> {
     fn graze(&self, gate: &Gate, r: &mut Reckon) {
         let lay = &self.f.lay;
         let p = self.p;
-        let dung = soil::holds(self.look)[2];
+        let mut dung = soil::holds(self.look)[2];
+        dung[0] *= soil::dung_counts(&self.rules, self.patience);
         let on_fields = tilled(self.ground) > 0.5;
         let dung_t: f64 = if on_fields { (0..3).map(|j| r.food[j] * dung[j]).sum::<f64>() * self.look.given(&DUNG_KEPT) } else { 0.0 };
         let mut list: Vec<(u16, Claim, f64)> = Vec::new();
@@ -910,7 +911,9 @@ impl Eye<'_> {
 
         // Food out of a sack or from the town's stables, a little at a time until a little
         // more would not pay.
-        let holds = soil::holds(self.look);
+        let mut holds = soil::holds(self.look);
+        // Dung out of the town's stables is as slow as his own.
+        holds[2][0] *= soil::dung_counts(&self.rules, self.patience);
         let works = self.farm.works(tilled(self.ground));
         let mut pool = self.soil.food.map(|x| x as f64);
         let sources = [(1, self.sack(gate)), (2, lay.ids.manure.and_then(|k| self.brought(gate, lay.goods[k as usize])))];
@@ -921,7 +924,7 @@ impl Eye<'_> {
             let dose = g_(&DOSE_KG) / held;
             let mut spread = 0.0;
             for _ in 0..12 {
-                let soil = Soil { food: pool.map(|x| x as f32), sweet: self.soil.sweet };
+                let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
                 let mut gain = 0.0;
                 for j in 0..3 {
                     let (mut adds, mut taken) = (0.0, 0.0);

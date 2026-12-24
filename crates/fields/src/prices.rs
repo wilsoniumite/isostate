@@ -175,7 +175,7 @@ pub struct Lasts {
     pub days: f64,
 }
 
-/// `free` lies in the barn and is not kept for the beasts. The ricks are stock as well, and so
+/// `free` lies in the barn and is not kept for the beasts; the seed for the next sowing is still in it. The ricks are stock as well, and so
 /// is what stands ripe: all of it together has to last until there is new corn again.
 ///
 /// New corn is there when it is reaped, threshed and carted and not on the day it turns ripe.
@@ -185,6 +185,8 @@ pub struct Lasts {
 /// What comes in all year should last about a month, and what spoils cannot wait so long.
 pub fn lasts(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, free: f64) -> Lasts {
     let [ricks, ripe] = tf.to_come(lay, k as u16);
+    // What is to go into the ground again is no stock.
+    let seed = crate::seed::wanted(lay, tf, k as u16) as f64;
     let wait = match tf.comes[k] {
         NONE => look.given(&STOCK_DAYS),
         comes => {
@@ -198,5 +200,5 @@ pub fn lasts(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, free: f64) -> Last
     };
     let spoils = look.facts.goods[lay.goods[k]].spoils_a_day;
     let days = if spoils > 0.0 { wait.min((0.4 / spoils).max(1.0)) } else { wait };
-    Lasts { all: free + ricks + ripe, days: days.max(1.0) }
+    Lasts { all: (free + ricks + ripe - seed).max(0.0), days: days.max(1.0) }
 }

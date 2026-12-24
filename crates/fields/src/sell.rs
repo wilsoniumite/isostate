@@ -66,11 +66,14 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let mut offer = |amount: Amount, least: f64| {
             if amount.is_some() { out.ask(town, ware, Ask { who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), what: None }); }
         };
+        // The seed first, then the beasts.
+        let seed = Amount::from_f64(crate::seed::in_barn(lay, tf, k as u16) as f64).min(*there);
+        let there = &(*there - seed);
         let held = Amount::from_f64(tf.hold[k] as f64).min(*there);
         // What the farms would buy themselves they do not sell, but for what the beasts have.
         let spare = if tf.wants.iter().any(|w| w.good == *good) { Amount::NONE } else { *there - held };
         if spare.is_some() {
-            let lasts = prices::lasts(look, lay, tf, k, spare.to_f64());
+            let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
             let brings = market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare);
             // Kept until half of the wait is over: less for what spoils and for the wait.
             let kept = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
@@ -97,6 +100,8 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
             }
         }
         offer(held, tf.held_at[k] as f64);
+        // For more than it would bring in the ground a farmer lets even the seed go.
+        offer(seed, tf.seed_at[k] as f64);
     }
 }
 

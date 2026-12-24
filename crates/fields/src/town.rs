@@ -62,6 +62,13 @@ pub struct TownFarm {
     /// they would let it go after all.
     pub hold: Vec<f32>,
     pub held_at: Vec<f32>,
+    /// By crop: tonnes of seed that its fields still want, and the part of them that there is seed
+    /// for. By good, pounds a tonne for which they would let the seed go. And tonnes of it that they
+    /// have lent to families since anybody can remember.
+    pub sows: Vec<f32>,
+    pub seeded: Vec<f32>,
+    pub seed_at: Vec<f32>,
+    pub lent: f32,
     /// By herd that lives on corn: the part of it that is worth its feed at today's prices.
     pub pays: Vec<f32>,
     /// By herd: is a beast worth more killed in the yard than on its feet?
@@ -230,6 +237,9 @@ impl TownFarm {
             crowd: vec![1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
+            sows: vec![0.0; lay.crops.len()],
+            seeded: vec![1.0; lay.crops.len()],
+            seed_at: vec![0.0; lay.goods.len()],
             pays: vec![1.0; lay.herds.len()],
             comes: vec![u16::MAX; lay.goods.len()],
             gate: vec![0.0; lay.goods.len()],
@@ -476,8 +486,9 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
 
     let Some(store) = tf.store.filter(|_| tf.alive) else { return out };
 
-    // Feeding. The cheapest first, by what a dry tonne would fetch.
     let mut eaten = Load::default();
+    crate::seed::rations(look, lay, tf, store, &d, &mut eaten);
+    // Feeding. The cheapest first, by what a dry tonne would fetch. Not of the seed.
     let mut serve = |tf: &TownFarm, list: &[(u16, f32)], wanted: f32| -> f32 {
         if wanted <= 1e-6 { return 1.0; }
         let mut order: Vec<(f32, usize)> = list.iter().enumerate().map(|(n, (k, dry))| (tf.prices[*k as usize] / dry, n)).collect();
@@ -486,7 +497,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         for (_, n) in order {
             let (k, dry) = list[n];
             let good = lay.goods[k as usize];
-            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good);
+            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - crate::seed::in_barn(lay, tf, k);
             let takes = (lacks / dry).min(there).max(0.0);
             eaten.add(good, takes);
             lacks -= takes * dry;

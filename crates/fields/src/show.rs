@@ -36,11 +36,12 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         // Where it sells is told on the same night, and with it who works there: people go
         // along with their land.
         let sells = (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
-        if i % 7 == weekday || line.market != sells { write(f, lay, night.givens, &rules, i, line); }
+        if i % 7 == weekday || line.market != sells { write(f, lay, night, &rules, i, line); }
     });
 }
 
-fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, line: &mut TractLine) {
+fn write(f: &Fields, lay: &Lay, night: &Night, rules: &SoilRules, i: usize, line: &mut TractLine) {
+    let given = night.givens;
     let (farm, g, soil, live, p) = (&f.farms[i], &f.ground[i], &f.soils[i], &f.lives[i], &lay.place[i]);
     let town = f.town_of[i];
     line.market = (town != NOWHERE).then_some(TownId(town));
@@ -65,7 +66,7 @@ fn write(f: &Fields, lay: &Lay, given: &Givens, rules: &SoilRules, i: usize, lin
             }
         }
     }
-    line.harvest = harvest(f, lay, rules, i) as f32;
+    line.harvest = harvest(f, lay, night.day, i) as f32;
     line.soil = goodness(rules, p, soil) as f32;
     line.timber_m3 = timber(f, lay, i) as f32;
     line.wild = live.wild;
@@ -121,12 +122,12 @@ fn machines_do(lay: &Lay, tools: &[Tool; JOBS], level: f32) -> f32 {
 
 /// This year's harvest beside a usual one, as far as the weather has decided it, over all
 /// that stands on a tract. It can be seen before it is reaped.
-fn harvest(f: &Fields, lay: &Lay, rules: &SoilRules, i: usize) -> f64 {
+fn harvest(f: &Fields, lay: &Lay, day: Day, i: usize) -> f64 {
     let (mut sum, mut ha) = (0.0, 0.0);
     let works = f.farms[i].works(tilled(&f.ground[i]));
     for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.days > 20) {
-        let n = s.days as f64;
-        sum += s.ha as f64 * grow::weather(rules, &lay.crops[s.crop as usize].limits, &lay.place[i], s.rain as f64 / n, s.warm as f64 / n, works[1]);
+        let sky = if s.stage == Stage::Growing { grow::served(lay, day, i, works[1], s).map_or(1.0, |x| x.sky) } else { s.sky as f64 };
+        sum += s.ha as f64 * sky;
         ha += s.ha as f64;
     }
     if ha > 0.0 { sum / ha } else { 1.0 }
@@ -208,7 +209,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         let mut crops = crops;
         if fallow > 0.05 { crops.push((Said::new("fields.fallow"), fallow)); }
         out.push(Block::Shares { term: "fields.crops".into(), parts: crops });
-        out.push(number("fields.harvest", harvest(f, lay, &rules, i), Unit::Ratio));
+        out.push(number("fields.harvest", harvest(f, lay, look.day, i), Unit::Ratio));
     }
     let herds: Vec<Block> = f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads >= 0.5).map(|h| Block::Fact(Fact { term: format!("herd.{}", all.herds[lay.herds[h.kind as usize].id].name).into(), value: Value::Number(h.heads.round() as f64, Unit::Count), parts: Vec::new(), measure: None })).collect();
     if !herds.is_empty() {
@@ -269,6 +270,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
     out.push(Block::Heading("fields.soil".into()));
     let s = &f.soils[i];
     out.push(with_parts("fields.goodness", goodness(&rules, p, s), Unit::Share, vec![("fields.nitrogen".into(), s.food[0] as f64), ("fields.phosphorus".into(), s.food[1] as f64), ("fields.potassium".into(), s.food[2] as f64)]));
+    out.push(number("fields.mould", (s.mould * tilled(g)) as f64 / 1000.0, Unit::Tonnes));
     out.push(number("fields.sweet", s.sweet as f64, Unit::Share));
     for (term, ha) in [("fields.drained", farm.drained), ("fields.watered", farm.watered), ("fields.stepped", farm.stepped)] {
         if ha > 0.0 { out.push(number(term, ha as f64, Unit::Hectares)); }
@@ -377,6 +379,8 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("outlay", tf.outlay),
         ("backlog", tf.backlog),
         ("kept", tf.kept),
+        ("sows", tf.sows.iter().sum()),
+        ("seed_lent", tf.lent),
         ("fed.hay", tf.fed[0]),
         ("fed.corn", tf.fed[1]),
         ("felling", tf.felling),
@@ -395,7 +399,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     out.push(("lacks_beasts".to_string(), lacks));
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
-    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
         out.push((format!("small.{n}"), x as f64));
     }
     for (n, w) in s.work.iter().enumerate() {
@@ -443,6 +447,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("ground.wet_tilled", sum(&|i| if lay.place[i].wet > 0.45 { tilled(&f.ground[i]) } else { 0.0 })),
         ("ground.sweet", sum(&|i| f.soils[i].sweet * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
         ("ground.nitrogen", sum(&|i| f.soils[i].food[0] * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
+        ("ground.mould", sum(&|i| f.soils[i].mould * tilled(&f.ground[i])) / sum(&|i| tilled(&f.ground[i])).max(1.0)),
         ("woods.farmers", sum(&|i| if matches!(f.woods[i].keeper, Keeper::Farmers | Keeper::Unasked) { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
         ("woods.estate", sum(&|i| if f.woods[i].keeper == Keeper::Estate { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
         ("woods.state", sum(&|i| if f.woods[i].keeper == Keeper::State { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
