@@ -495,19 +495,6 @@ impl Carrier {
         teams.iter().zip(drawn).filter(|t| t.1 > 0.0).map(|(t, part)| (t, part / work)).collect()
     }
 
-    /// Tonne-kilometres a day on one kind of way: for which he lays in feed, for which he hires, and for which he keeps carts.
-    ///
-    /// The loads that wait at the inn count in all three. By what went last month alone a yard whose hay had run out once needed less of it
-    /// from week to week, with three thousand pounds in the purse and the barns next door full, until its horses did nothing at all for half a year.
-    /// And a new town that had a tenth of a cart carried next to nothing, so it never needed a whole one, while its loads waited for years.
-    fn drives(&self, look: &Look, kind: usize) -> [f64; 3] {
-        let w = &self.work[kind];
-        let grows = maths::pow((w.dear as f64).max(1.0), look.given(&BEND));
-        let waits = self.fares.get(kind).filter(|f| f.hours_km > 0.0).map_or(0.0, |f| w.waits_h as f64 / f.hours_km as f64 / look.given(&CLEARS_DAYS));
-        let clears = w.km as f64 + waits;
-        [clears, (w.km as f64 * grows).max(clears), (w.yard[0].max(w.km) as f64 * grows).max(clears)]
-    }
-
     fn needs(&self, look: &Look, common: &Common) -> Needs {
         let mut n = Needs::default();
         let under_way = look.given(&UNDER_WAY);
@@ -519,10 +506,13 @@ impl Carrier {
             // month's loads: for those that would come if he asked no more than that. Whoever did not would
             // see somebody else buy a horse.
             let grows = maths::pow((w.dear as f64).max(1.0), look.given(&BEND));
-            let [eats, goes, yard] = self.drives(look, k);
-            if yard > 0.0 {
+            // He lays in feed for the loads that wait at the inn as well. By what went last month alone a yard whose hay had run out once needed less of it
+            // from week to week, with three thousand pounds in the purse and the barns next door full, until its horses did nothing at all for half a year.
+            // (To keep carts and hands for them too was tried on 25 December 2026: the roads carried an eighth less.)
+            let waits = self.fares.get(k).filter(|f| f.hours_km > 0.0).map_or(0.0, |f| w.waits_h as f64 / f.hours_km as f64 / look.given(&CLEARS_DAYS));
+            if w.km > 0.0 || w.yard[0] > 0.0 || waits > 0.0 {
                 for (c, part) in self.teams(look, common, k, false) {
-                    let [eats, km, yard] = [eats, goes, yard].map(|km| part * km / c.carries_t.max(1e-6));
+                    let [eats, km, yard] = [w.km as f64 + waits, w.km as f64 * grows, (w.yard[0].max(w.km)) as f64 * grows].map(|km| part * km / c.carries_t.max(1e-6));
                     n.vehicles(look, &common.manger, c, [eats, km, yard], under_way, sound);
                 }
                 if let Some(t) = hand {
@@ -1005,9 +995,8 @@ impl Carrier {
     fn look_over(&mut self, look: &Look, common: &Common, needs: &Needs, store: StoreId) {
         let stands = |good: GoodId| needs.goods.iter().find(|g| g.0 == good && g.2 > 0.0).map(|g| common.manger.lies(good, |g| look.books.has(store, g).to_f64()) / g.2);
         let same = self.same_carts(look);
-        // The needs are those of the month's mean, or of the ice-free months, of what more he would carry and of what waits.
-        let lifts = |w: &Work| maths::pow((w.dear as f64).max(1.0), look.given(&BEND)) * w.loads as f64;
-        let usual: Vec<f64> = self.work.iter().enumerate().map(|(k, w)| self.fares.get(k).map_or(0.0, |f| self.drives(look, k)[2] * f.hours_km as f64 + lifts(w) * f.hours_load as f64)).collect();
+        // The needs are those of the month's mean, or of the ice-free months, and of what more he would carry.
+        let usual: Vec<f64> = self.work.iter().enumerate().map(|(k, w)| maths::pow((w.dear as f64).max(1.0), look.given(&BEND)) * self.fares.get(k).map_or(0.0, |f| w.yard[0].max(w.km) as f64 * f.hours_km as f64 + w.loads as f64 * f.hours_load as f64)).collect();
         for k in 0..self.work.len() {
             let part = match self.sends(look, k, false) {
                 Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(f64::INFINITY, f64::min),

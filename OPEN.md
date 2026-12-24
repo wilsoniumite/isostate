@@ -100,10 +100,10 @@ each in the code first: some were done by their owner in the same hour.
   nobody presses. (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It costs some two milliseconds a day on one thread, of about ninety (`people` 13.4 and 15.3 without and 15.0 and 16.3 with it, `works` 2.1 and 2.5 without and 2.8 and 3.1 with it).
   (j) *Two weeks of bread and rent* (`KEEPS_BACK_WEEKS`) are still kept back beside the drawer, a second answer to the same question, and what a house pays of its stock with coin of its own (`OWN_PART`) is a third. (k) *The memory of a works* fades in ten years, whoever works there. (l) *What works and benches ask for their
   stores* is counted by the market among those who went home without, so a town that fills its shelves takes that for a shortage.
-* **A new town with a sliver of a cart keeps loads waiting for years** (24 December, `trade/carrier.rs`). That a lane or a quay which nobody had used for some weeks was closed for good is
-  mended: what a yard can do comes from the carts, boats and beasts that stand in it, and they go wherever loads wait (`look_over`, `same_carts`), where each kind of way had only as much of them as it had been
-  used for of late. What is left are towns that have just been founded: a carrier with no cart at all hands his loads to the carters of the next town, and one who has a tenth of what he needs keeps them. Highcote
-  (planet 5, luck 1) said 9,500 days on the mean of 1753 with 2,000 pounds in the purse, and Cypresston 38,000 in 1754. Why carts are so slow to come there nobody has followed.
+* **What a yard cannot carry** (25 December, `trade/carrier.rs`). A carrier with a last plank of a barge kept his loads for fourteen years, where one without any handed them to the next town.
+  What his family itself can drive goes on any day now (`look_over`). That he buys carts and hires hands for what waits at his door, and not only for what he carried last month, sounds
+  right and was tried for five years on planets 5 and 7 with two kinds of luck: the roads carried an eighth less, so it is out again, and nobody has looked why. Towns just founded still
+  say that loads wait for hundreds of days (Broadholt and Eadforce on planet 5, up to 1,500 on the mean of a year).
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
