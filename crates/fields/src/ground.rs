@@ -11,6 +11,7 @@ use crate::choose::{self, Verdict};
 use crate::given::*;
 use crate::lay::Lay;
 use crate::plot::*;
+use crate::tools::PLOUGHING;
 use crate::town::*;
 use base::*;
 use board::{Call, Look, Tray};
@@ -275,10 +276,18 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
         let ha = ground[i][PLOUGH];
         if ha <= 0.0 && slots[..FIELDS_KEPT].iter().all(Slot::is_free) { return; }
         let plan = &farms[i].plan;
+        let parts = [1.0 - farms[i].own, farms[i].own];
+        // Ground that was opened for a crop which gets less of it now is open for whatever comes there.
+        let mut open = [0.0f32; 2];
         for s in slots[..FIELDS_KEPT].iter_mut().filter(|s| !s.is_free()) {
             let share = plan.iter().find(|p| p.0 == s.crop).map_or(0.0, |p| p.1);
             if s.stage == Stage::Bare {
                 s.ha = share * ha;
+                for n in 0..2 {
+                    let over = (s.opened[n] - s.ha * parts[n]).max(0.0);
+                    s.opened[n] -= over;
+                    open[n] += over;
+                }
                 if share <= 0.0 { *s = Slot::default(); }
             }
         }
@@ -287,6 +296,14 @@ pub(crate) fn fields_round(f: &mut Fields, look: &Look) {
             let Some(s) = slots[..FIELDS_KEPT].iter_mut().find(|s| s.is_free()) else { continue };
             let (_, [sow, reap]) = lay.crop_at(i, *crop as usize);
             *s = Slot { crop: *crop, sow, reap, ha: share * ha, ..Slot::default() };
+        }
+        if open[0] + open[1] <= 0.0 { return; }
+        for s in slots[..FIELDS_KEPT].iter_mut().filter(|s| !s.is_free() && s.stage == Stage::Bare && lay.crops[s.crop as usize].hours[PLOUGHING] > 0.0) {
+            for n in 0..2 {
+                let takes = open[n].min((s.ha * parts[n] - s.opened[n]).max(0.0));
+                s.opened[n] += takes;
+                open[n] -= takes;
+            }
         }
     });
 }
