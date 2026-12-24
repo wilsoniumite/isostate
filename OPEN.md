@@ -20,6 +20,9 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Seen on whole regions while 0.11.0 was made ready (24 December).** For `first_morning`: towns lose up to half of their
+  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750). For `money`: a bank with next to
+  nothing of its own breaks when it is a millionth of a pound short.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
@@ -107,6 +110,39 @@ What each mender said of their own work, before anything had been run. Check in 
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
+**pipes, water and floods** (23 and 24 December 2026)
+* In a hundred years of the small region of planet 7, with people living on it, nothing was laid in a
+  street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
+  take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
+  had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and about a
+  quarter of the homes before them were joined twelve years later. In a second such run no firm did.
+* River walls wait for coin as well. With 80,000 pounds a month given to each council and floods made five
+  times as frequent, some twenty to forty went up in two years, round villages and before towns; by
+  themselves four in eight years of planet 3 at one time, and none in twelve since the first day has its
+  plan. Each stretch of river asks for itself, so two walls may close round one village.
+* A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
+  Only homes are held to the net.
+* What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
+  houses go by the ground itself, so the hectares told are not quite those one sees under water.
+* A river is judged by the share of its water that falls inside the region; what comes from outside
+  never floods.
+* The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
+  no difference: a water works on a river too small for it lifts all it wants in August as well.
+* Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
+  within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
+  that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
+  pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
+  from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
+* No power dam has been seen to be built by a company. The rules for it have run only by hand.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
+  1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
+  of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
+* A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
+  the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
+* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
+  price has run away floods look dearer than they are, and walls along the fields go up for it.
+
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
   current, so it waits until a station stands. Nobody has watched that chain to its end.
@@ -119,8 +155,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no
   more in April. Trials with edits should give little coin and look early.
-* The wire into the house, the poles in the street and the gas main still cost nobody anything
-  (`building`, `towns`; the brief on water and mains has it).
+* What a founder of a gasworks or a power station expects of homes is what they would give for gas or
+  current. That they also pay for being joined, and that the mains are his to lay, he learns only when
+  the works stands (`works/demand.rs`, `building/nets.rs`).
 * A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
   kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
 * An evening that a park, a church or a library gives shows in how far people have what they want
@@ -146,8 +183,8 @@ What each mender said of their own work, before anything had been run. Check in 
   their trades has to give a few of them this one. Whoever writes the sale of land should have the
   notary paid there as well, and the court should buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
-  each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
-  (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
+  each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
+  it has a waterworks)
   and `car_park` (a council, once there are cars).
 * A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
   whether there is one.
@@ -275,17 +312,13 @@ well:
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
-* **A first game does not start in seconds, as page 18 wants.** A whole region (240 by 336 km, twenty
-  years lived before the first day) stood at 40 in 100 after ten minutes with 16 threads, while four
-  others were building on the same computer. The loading page says what one waits for and how one gets
-  about. What would help most: a packed copy brings each ready planet with a region already begun, kept
-  as a game of 1 January 1750.
-* **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
-  before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
-  23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
-  that had been merged by one o'clock on the 24th. With one or two years before the first day 74,000 to 198,000 are there, and three
-  in four of them are dead within a year or two. Until families have ground of their own and the first
-  day has one plan, a newcomer finds an empty country.
+* **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
+  first day, and what is left is the making of the planet, the first time only (one and a half to three
+  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
+  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
+  begun, kept as a game of 1 January 1750.
+* With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
+  had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.

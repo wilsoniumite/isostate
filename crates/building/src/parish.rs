@@ -196,17 +196,6 @@ impl Building {
         }
     }
 
-    /// Pipes and wires under a town's streets, by the kilometre.
-    pub(crate) fn mind_nets(&mut self, look: &Look, tray: &mut Tray) {
-        for i in prices::visited(look, "a look at the pipes", self.nets.len()) {
-            let n = self.nets[i];
-            if !prices::stands(look, n.town) { continue; }
-            let Some(one) = self.wear_of_one(look, n.town, n.build, true, n.owner) else { continue };
-            let at = self.menders_of(look, n.town, tray);
-            self.menders[at].offer(look, tray, n.owner, Minded::Net(i as u32), &one, n.metres, 1.0, 0.0, Vec::new());
-        }
-    }
-
     /// The menders have finished something.
     pub(crate) fn mended(&mut self, done: Vec<(Minded, f32)>) {
         for (what, years) in done {

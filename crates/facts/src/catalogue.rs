@@ -124,6 +124,8 @@ pub struct Good {
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
+    /// A metre of the pipe or wire through which it comes to the houses of a street.
+    pub laid_as: Option<BuildId>,
     pub novelty: bool,
     /// Megajoules in one measure and how hot it burns, if it is a fuel.
     pub burns: Option<Burns>,

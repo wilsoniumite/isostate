@@ -200,6 +200,8 @@ base::givens! { pub GIVENS:
     FENCED_FROM = 1000.0, "cubic metres", Chosen, "a guess: as large as a house, too large to be ploughed round";
     /// Metres of river that one works can lead to its wheels.
     LEAT = 800.0, "metres", Unchecked, "mill leats, from memory: some hundreds of metres";
+    /// How far from its town a company looks for a valley to dam.
+    VALLEY_WITHIN = 25_000.0, "metres", Chosen, "a guess: as far as the first lines at high tension went without a thought";
     /// What a wheel or turbine makes of the water.
     WHEEL = 0.6, "share", Unchecked, "breast and overshot wheels, from memory: 0.5 to 0.7";
     /// How far from the middle of its town a founder looks for a plot.

@@ -62,6 +62,9 @@ pub struct Workplace {
     /// The river at hand and the kilowatts its fall would give here. The small mills of a town
     /// have the best of its villages' streams, and the kilowatts of all they stand on.
     pub river: Option<(ReachId, f32)>,
+    /// The lake that is to stand behind a dam put up by hand, until its ground is had.
+    #[serde(default)]
+    pub fills: Option<(Ring, f32)>,
     /// How its loads get to the market of its town and back.
     pub road: Road,
     /// Tonnes that went out of the gate and came in since it was last told on the ways.

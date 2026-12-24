@@ -160,6 +160,9 @@ pub(crate) fn on_a_cart(g: &facts::Good) -> f64 {
     }
 }
 
+/// Does it come to a home only by something that lies in the street?
+fn by_a_net(g: &facts::Good) -> bool { g.laid_as.is_some() || matches!(g.travels, Travels::Pipe | Travels::Wire) }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Gate {
     /// The home owns one of these.
@@ -314,7 +317,7 @@ impl Kit {
             for need in &g.needs_at_home {
                 opened_by.push(Gate::Own(at[need.index()]));
             }
-            if matches!(g.travels, Travels::Pipe | Travels::Wire) {
+            if by_a_net(g) {
                 opened_by.push(Gate::Joined(h as u16));
             }
             let mut uses = Vec::new();
@@ -328,7 +331,7 @@ impl Kit {
                     }
                 };
                 uses.push((slot as u16, much));
-                if matches!(all.goods[used].travels, Travels::Pipe | Travels::Wire) {
+                if by_a_net(&all.goods[used]) {
                     opened_by.push(Gate::Joined(u));
                 }
             }

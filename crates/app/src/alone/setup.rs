@@ -36,7 +36,7 @@ macro_rules! setup_help {
     --full X            how full the old country is beside England in 1750 (default 1)
     --settlers          people may come by sea
     --luck N            another run of luck on the same ground (default 1)
-    --before YEARS      lived unseen before the first day (default 20)
+    --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
 "
     };

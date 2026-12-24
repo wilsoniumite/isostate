@@ -16,7 +16,6 @@
 //! whichever is cheapest there.
 
 use crate::Hired;
-use crate::given::*;
 use crate::packed::burning;
 use crate::sum::{NEVER, Sum};
 use crate::town::{Reckon, Shelf};

@@ -828,6 +828,7 @@ impl Project {
             ProjectWhat::Way { line, .. } => line.line.at(line.length_m / 2.0).map(|a| a.0),
             ProjectWhat::Homes { street: Some(s), .. } => look.land.streets.get(*s).and_then(|s| s.line.0.get(s.line.0.len() / 2)).copied(),
             ProjectWhat::Bore { at, .. } => Some(*at),
+            ProjectWhat::Net { streets, .. } => streets.first().and_then(|s| look.land.streets.get(*s)).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|a| a.0),
             _ => self.stakes.first().map(|s| s.gate).or_else(|| look.board.towns.get(self.town).map(|t| t.middle)),
         }
     }

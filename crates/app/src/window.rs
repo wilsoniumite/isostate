@@ -21,7 +21,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use ui::{Doing, KeyName, Words};
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalSize};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::ModifiersState;
@@ -100,18 +100,26 @@ impl Program {
     /// everything needs, unless the screen itself is.
     fn open(&mut self, events: &ActiveEventLoop) -> Result<(), String> {
         let screen = events.primary_monitor().or_else(|| events.available_monitors().next());
-        let room = screen.map_or([1600.0, 900.0], |m| {
+        let room = screen.as_ref().map_or([1600.0, 900.0], |m| {
             let size = m.size().to_logical::<f64>(m.scale_factor());
             [size.width, size.height]
         });
         let of = |i: usize, share: f64| (room[i] * share).max(LEAST[i]).min(room[i] * 0.96);
-        let attributes = Window::default_attributes()
+        let size = [of(0, 0.84), of(1, 0.82)];
+        let mut attributes = Window::default_attributes()
             .with_title(self.words.get("app.title"))
-            .with_inner_size(LogicalSize::new(of(0, 0.84), of(1, 0.82)))
+            .with_inner_size(LogicalSize::new(size[0], size[1]))
             .with_min_inner_size(LogicalSize::new(LEAST[0].min(room[0] * 0.9), LEAST[1].min(room[1] * 0.86)))
             .with_fullscreen(self.settings.full_screen.then_some(Fullscreen::Borderless(None)))
             // Shown when the first picture is on it, so that it does not begin with a flash.
             .with_visible(false);
+        // In the middle, and a little above it for the bar at the foot of most screens. Left to itself
+        // the system puts so large a window anywhere, and its lower edge with the buttons on it lay
+        // under that bar.
+        if let Some(m) = &screen {
+            let off = |i: usize, share: f64| ((room[i] - size[i]).max(0.0) * share * m.scale_factor()) as i32;
+            attributes = attributes.with_position(PhysicalPosition::new(m.position().x + off(0, 0.5), m.position().y + off(1, 0.25)));
+        }
         let window = Arc::new(events.create_window(attributes).map_err(|e| e.to_string())?);
         let painter = Painter::new(window.clone(), quality(&self.settings)).map_err(|e| e.0)?;
         self.painter = Some(painter);

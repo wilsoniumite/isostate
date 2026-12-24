@@ -219,6 +219,15 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let look = eye.look;
     let r = &look.facts.recipes[recipe];
     let b = &look.facts.builds[build];
+    // A dam makes its own fall: how much power there is depends on the valley that is found for it.
+    let dammed;
+    let place = if crate::water::is_dam(look, recipe, build) && place.lode.is_none() {
+        let a_mwh = buyers.best() - run_of(look, place.town, recipe, 1.0, r.runs_a_year, None, None, eye.mind.patience, f64::INFINITY, true).ok_or(Not::Lacks)?.each;
+        dammed = Place { river_kw: crate::water::valley(look, place.town, place.at, a_mwh, f64::INFINITY).ok_or(Not::River)?.kw, ..place.clone() };
+        &dammed
+    } else {
+        place
+    };
     let out = r.makes[0].1;
     let sky = cost::by_sky(look, place.at, recipe);
     if sky <= 0.0 { return Err(Not::Lacks); }
@@ -557,6 +566,20 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let look = eye.look;
     let facts = look.facts;
     let b = &facts.builds[p.build];
+    if p.buys.is_none() && crate::water::is_dam(look, p.recipe, p.build) {
+        // For as much as he has thought of, and no less.
+        let r = &facts.recipes[p.recipe];
+        let kw = p.size * r.runs_a_year * r.makes[0].1 * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
+        let Some(d) = crate::water::valley(look, p.town, near, p.price_left, kw).filter(|d| d.kw >= kw * 0.8) else { return false };
+        let work = land::GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..Default::default() };
+        let Some(tract) = look.land.tract_at(d.lake.gate) else { return false };
+        // A usual wall is in its bill; here is what this valley takes beyond that, and the land it drowns.
+        p.ground = d.drowned + cost::ground(look, p.town, &d.lake.beyond_the_bill(look, p.size)).coin;
+        p.at = d.lake.gate;
+        p.plot = Some(Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) });
+        p.weigh_again();
+        return p.worth > 0.0 && p.own(look) * eye.begins_with() <= eye.could_pay(p.back) * 1.05;
+    }
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();
