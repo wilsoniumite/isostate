@@ -469,6 +469,8 @@ base::givens! { pub GIVENS:
     FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Hectares of ploughland for each plough and team.
     HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
+    /// How far boats, and ponds, of one harbour differ in what they bring for the same work.
+    YARDS_DIFFER = 0.25, "share", Chosen, "a guess: the best skippers of a harbour land twice what the poorest do";
     /// Fish landed for each person of a town by the water.
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
     /// Coin in the farms' purse for each hectare they farm.

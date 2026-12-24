@@ -1087,6 +1087,11 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
             crate::yards::Yard { kind: kind as u16, size: if planned > 0.0 { planned as f32 } else { few }, ..Default::default() }
         })
         .collect();
+    // They have nets, ropes and salt for a month, as they always buy them.
+    for y in &yards {
+        let r = &look.facts.recipes[lay.yards[y.kind as usize].recipe];
+        for (g, n) in r.takes.iter().chain(&r.wears) { stores.add(*g, (n * r.runs_a_year) as f32 * y.size / 12.0); }
+    }
 
     let tf = &mut f.towns[town];
     tf.yearly = yearly;

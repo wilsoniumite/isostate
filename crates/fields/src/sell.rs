@@ -96,7 +96,12 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
 fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
-    for (good, there) in &look.books.store(store).goods {
+    // With what has come in this morning.
+    let mut goods = look.books.store(store).goods.clone();
+    for (good, n) in &tf.landed {
+        match goods.binary_search_by_key(good, |g| g.0) { Ok(at) => goods[at].1 += *n, Err(at) => goods.insert(at, (*good, *n)) }
+    }
+    for (good, there) in &goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
         if tf.meets.get(k) != Some(&weekday) { continue; }
         let facts = &look.facts.goods[*good];

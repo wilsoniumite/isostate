@@ -311,4 +311,8 @@ base::givens! { pub GIVENS:
     WATER_TAKES = 0.3, "share", Chosen, "a guess: the mills and the people below were there first";
     /// Water that springs and deep wells give a town.
     WELLS_M3_S = 0.02, "m3/s", WorkedOut, "a tenth of 600 mm of rain sinks into the ground, and a fifth of that can be had again: on the fifty square kilometres within an hour of a town that is 600,000 cubic metres a year, for some fifteen thousand people";
+    /// Weeks for which new tools and machines can be put off while the old ones hold, and how
+    /// much slower everything goes after that.
+    PUT_OFF = 26.0, "weeks", Chosen, "a guess";
+    BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
 }
