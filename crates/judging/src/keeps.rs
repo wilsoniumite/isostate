@@ -157,21 +157,27 @@ pub struct Costs {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Kept { pub weeks: f64, pub coin: f64 }
 
-/// Weeks' use that it pays to have lying. `worth` is what each week of it saves whoever is caught by a shortage, over what he pays for it.
-fn lies(l: &Lacks, worth: f64, costs: f64) -> f64 {
-    if worth <= 0.0 || l.times <= 0.0 { return 0.0; }
-    // What costs nothing to keep is kept for as long as anybody looks ahead.
-    (l.weeks * maths::ln(l.times * worth / costs.max(1e-3))).max(0.0)
+/// How many times more it saves in a year to have the first week's use of something lying than it costs. `worth` is what each
+/// week of it saves whoever is caught by a shortage, over what he pays for it. Whatever is over 1 is worth keeping, and
+/// each week more a little less so.
+fn pays(l: &Lacks, worth: f64, costs: f64) -> f64 { l.times.max(0.0) * worth.max(0.0) / costs.max(1e-3) }
+
+/// So many weeks until the next is no longer worth it. What costs nothing to keep is kept for as long as anybody looks ahead.
+fn until(l: &Lacks, pays: f64) -> f64 { if pays > 1.0 { l.weeks * maths::ln(pays) } else { 0.0 } }
+
+/// What pays of each of the three, for the first week: the thing itself beside nothing, coin beside nothing, and the thing itself
+/// beside the coin for it.
+fn three(l: &Lacks, hurt: f64, costs: Costs) -> [f64; 3] {
+    // A pound buys so much less in the middle of a shortage, but it does not rot.
+    let buys = 1.0 / l.dear.max(1.0);
+    [pays(l, hurt - 1.0, costs.waits + costs.wastes), pays(l, hurt * buys - 1.0, costs.waits), pays(l, hurt * (1.0 - buys), costs.wastes)]
 }
 
 /// How much of a thing to keep, and how much coin for the rest: the one sum.
 pub fn keeps(l: &Lacks, hurt: f64, costs: Costs) -> Kept {
-    let whole = lies(l, hurt - 1.0, costs.waits + costs.wastes);
-    // A pound buys so much less then, but it does not rot.
-    let coin = lies(l, hurt / l.dear.max(1.0) - 1.0, costs.waits);
-    // As far as this the thing itself is worth more than the coin for it.
-    let better = lies(l, hurt * (1.0 - 1.0 / l.dear.max(1.0)), costs.wastes);
-    if better >= coin { Kept { weeks: whole, coin: 0.0 } } else { Kept { weeks: better.min(whole), coin: coin - better.min(whole) } }
+    let [whole, coin, better] = three(l, hurt, costs);
+    let weeks = until(l, if better >= coin { whole } else { whole.min(better) });
+    Kept { weeks, coin: if better >= coin { 0.0 } else { (until(l, coin) - weeks).max(0.0) } }
 }
 
 /// The same at a price that stands so many times over or under the usual today: how many weeks' use it pays to
@@ -181,14 +187,20 @@ pub fn keeps_at(l: &Lacks, hurt: f64, costs: Costs, price: f64) -> f64 {
     if price >= 1.0 {
         // It will cost the usual again when the shortage is over.
         let dearer = (price - 1.0) * WEEKS / l.weeks.max(1.0);
-        return keeps(l, hurt, Costs { waits: costs.waits, wastes: costs.wastes + dearer }).weeks;
+        return weeks(l, hurt, Costs { waits: costs.waits, wastes: costs.wastes + dearer });
     }
     // What is used in n weeks could be bought then at the usual price. So long as what is left of it by then, when
     // the waiting and the waste have had their part, is worth more than it costs today. As often as a thing runs
     // short it is to be had cheaply again, and he need not lay in for longer than until then.
     let cheap = WEEKS * maths::ln(1.0 / price) / (costs.waits + costs.wastes + l.times).max(1e-3);
     // And nobody looks much further ahead than a year.
-    keeps(l, hurt, costs).weeks.max(cheap * WEEKS / (cheap + WEEKS))
+    weeks(l, hurt, costs).max(cheap * WEEKS / (cheap + WEEKS))
+}
+
+/// The weeks alone, for whoever asks it ten thousand times a day.
+fn weeks(l: &Lacks, hurt: f64, costs: Costs) -> f64 {
+    let [whole, coin, better] = three(l, hurt, costs);
+    until(l, if better >= coin { whole } else { whole.min(better) })
 }
 
 /// One of the things that somebody keeps, for [`divides`].
