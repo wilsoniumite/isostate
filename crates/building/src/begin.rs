@@ -346,6 +346,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         over: None,
         fresh: true,
         hire_days: 0,
+        sold: Vec::new(),
         also: extra.also,
         plan,
     }

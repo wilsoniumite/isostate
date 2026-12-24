@@ -173,7 +173,14 @@ pub struct Project {
     /// has been looked up. It follows from its stages.
     #[serde(skip)]
     pub hire_days: u8,
+    /// Which of its goods are sold on which weekday, looked up with it.
+    #[serde(skip)]
+    pub sold: Vec<Sold>,
 }
+
+/// A good of one of its stages, by the weekday on which it is sold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Sold { day: u8, stage: u16, wears: bool, at: u16 }
 
 /// What is the same today for all projects, of which there are tens of thousands: on whom it falls to
 /// look at what they owe and to read their plan again, and which goods are to be had in a town.
@@ -240,27 +247,61 @@ impl Project {
     }
 
     /// Everything the work asks for in the next weeks: what is laid, and what the machines
-    /// use up. Of the goods that `asked` says yes to: whoever goes to market needs to know it of the
-    /// few that are sold there today.
-    fn needs_soon(&self, asked: impl Fn(GoodId) -> bool) -> Vec<Need> {
+    /// use up.
+    fn needs_soon(&self) -> Vec<Need> {
+        let all = |(at, s): (usize, &'_ Stage)| s.goods.iter().map(move |g| (at, *g, true)).chain(s.wear.iter().map(move |g| (at, *g, false))).collect::<Vec<_>>();
+        self.needs_of(&self.stages.iter().enumerate().flat_map(all).collect::<Vec<_>>())
+    }
+
+    /// The same of what is sold in its town today, which is about a seventh of it.
+    fn needs_today(&self, look: &Look) -> Vec<Need> {
+        let today = look.day.of_week() as u8;
+        let from = self.sold.partition_point(|s| s.day < today);
+        let one = |s: &Sold| {
+            let stage = &self.stages[s.stage as usize];
+            (s.stage as usize, if s.wears { stage.wear[s.at as usize] } else { stage.goods[s.at as usize] }, !s.wears)
+        };
+        self.needs_of(&self.sold[from..].iter().take_while(|s| s.day == today).map(one).collect::<Vec<_>>())
+    }
+
+    /// Of these goods, each with its stage and whether the work stands still without it, in the order of
+    /// the stages.
+    fn needs_of(&self, goods: &[(usize, (GoodId, f64), bool)]) -> Vec<Need> {
         let mut out: Vec<Need> = Vec::new();
+        if goods.is_empty() { return out; }
         let shares = WEEKS_AHEAD.map(|weeks| self.shares(weeks));
-        for (at, stage) in self.stages.iter().enumerate() {
-            // The furthest look sees all that a nearer one does.
-            if !shares.iter().any(|s| s[at] > 0.0) { continue; }
-            let all = stage.goods.iter().map(|g| (g, true)).chain(stage.wear.iter().map(|g| (g, false)));
-            for ((g, n), holds_up) in all.filter(|x| asked(x.0.0)) {
-                let k = out.iter().position(|o| o.good == *g).unwrap_or_else(|| {
-                    out.push(Need { good: *g, soon: [0.0; 4], whole: *n, weeks_each: stage.weeks / n.max(UNIT), holds_up });
-                    out.len() - 1
-                });
-                let need = &mut out[k];
-                for (soon, share) in need.soon.iter_mut().zip(&shares) { if share[at] > 0.0 { *soon += n * share[at]; } }
-                need.whole = need.whole.min(*n);
-                need.holds_up |= holds_up;
+        // Whichever stage asks for a good soonest says how much of the work hangs on it.
+        for (soon, share) in shares.iter().enumerate() {
+            let first = |at: usize| share[at] > 0.0 && shares[..soon].iter().all(|s| s[at] <= 0.0);
+            for (at, (g, n), holds_up) in goods.iter().filter(|g| first(g.0)) {
+                if out.iter().any(|o| o.good == *g) { continue; }
+                out.push(Need { good: *g, soon: [0.0; 4], whole: *n, weeks_each: self.stages[*at].weeks / n.max(UNIT), holds_up: *holds_up });
             }
         }
+        for (at, (g, n), holds_up) in goods {
+            if !shares.iter().any(|s| s[*at] > 0.0) { continue; }
+            let Some(need) = out.iter_mut().find(|o| o.good == *g) else { continue };
+            for (soon, share) in need.soon.iter_mut().zip(&shares) { if share[*at] > 0.0 { *soon += n * share[*at]; } }
+            need.whole = need.whole.min(*n);
+            need.holds_up |= holds_up;
+        }
         out
+    }
+
+    /// On which weekdays its goods are sold and hands of its trades hired. Looked up once, and again
+    /// when its stages are drawn anew or it comes to another town.
+    fn look_up_days(&mut self, look: &Look) {
+        if self.hire_days != 0 { return; }
+        let hired = |t: TradeId| 1u8 << look.market_day(self.town, look.facts.ware(Ware::Hours(t)));
+        self.hire_days = self.stages.iter().flat_map(|s| s.hours.iter().chain(&s.by_hand)).fold(0x80, |days, (t, _)| days | hired(*t));
+        self.sold.clear();
+        for (stage, s) in self.stages.iter().enumerate() {
+            for (wears, list) in [(false, &s.goods), (true, &s.wear)] {
+                let day = |g: GoodId| look.market_day(self.town, look.facts.ware(Ware::Good(g))) as u8;
+                self.sold.extend(list.iter().enumerate().map(|(at, (g, _))| Sold { day: day(*g), stage: stage as u16, wears, at: at as u16 }));
+            }
+        }
+        self.sold.sort_unstable();
     }
 
     /// Hours of each trade in the next so many weeks, at each place.
@@ -611,19 +652,14 @@ impl Project {
     }
 
     /// Does anybody come to be hired today whom the work could use?
-    fn hires_today(&mut self, look: &Look) -> bool {
-        if self.hire_days == 0 {
-            let day = |t: TradeId| 1u8 << look.market_day(self.town, look.facts.ware(Ware::Hours(t)));
-            self.hire_days = self.stages.iter().flat_map(|s| s.hours.iter().chain(&s.by_hand)).fold(0x80, |days, (t, _)| days | day(*t));
-        }
-        self.hire_days & (1 << look.day.of_week()) != 0
-    }
+    fn hires_today(&self, look: &Look) -> bool { self.hire_days & (1 << look.day.of_week()) != 0 }
 
     fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }
 
     /// A day of the work itself: buying, hiring, borrowing, and once a week building.
     fn go_on(&mut self, look: &Look, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
+        self.look_up_days(look);
         if self.is_weekday(look.day) { self.look_at_machines(look); }
         let has = look.books.can_pay(purse).to_f64();
         let wages = self.wages_a_week();
@@ -637,8 +673,10 @@ impl Project {
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
         let lost = self.week_lost(look) * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_soon(|g| look.meets(self.town, look.facts.ware(Ware::Good(g)))), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, &self.needs_today(look), free, lost); }
         if free > 0.0 { self.ask_round(look, tray, free); }
+        // The rest may have been drawn again just now.
+        self.look_up_days(look);
 
         // Hands for a week, and for no more than the goods will keep busy.
         let (at_each, _, finishes) = if free > 0.0 && self.hires_today(look) { self.yard_allows(look, 1.5) } else { (Vec::new(), None, false) };
@@ -792,7 +830,7 @@ impl Project {
     /// The good that holds up the work: the one of which least is there.
     pub fn short_of(&self, look: &Look) -> Option<GoodId> {
         let yard = self.yard?;
-        self.needs_soon(|_| true)
+        self.needs_soon()
             .into_iter()
             .filter(|n| n.holds_up && n.soon[0] > UNIT)
             .map(|n| (n.good, look.books.has(yard, n.good).to_f64() / n.soon[0]))

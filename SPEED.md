@@ -4,7 +4,7 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 ## In short
 
-- **A year of a whole region takes 21 to 29 seconds** on an undisturbed computer, where it took 32 to 60 the same night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.
+- **A year of a whole region takes 20 to 30 seconds** on eight threads that nobody disturbs, where it took 32 to 60 the same night. That is 1.2 million people in 26 towns. What happens in it is the same to the last bit.
 - **A small region takes 6 to 8 seconds a year** and not 9 to 13. The aim is three, so it is halfway there; a whole region is far from it.
 - **Later years no longer get slower and slower.** The tenth year of a whole region took half as long again as the second. Half of that was one thing: whenever a household died out, every street of the region was asked whose houses stood in it.
 - **The wait before a game** is 17 to 22 seconds for a whole region, and was 31. (The making of the planet comes before it, the first time.)
@@ -25,7 +25,7 @@ Seconds a year on a coarse planet (`--quick --number 7 --before 0`), the same ga
 | | 1752 | 9.0 → **6.7** | 27.6 → **19.8** |
 | | 1759 | 10.9 → **8.2** | 28.9 → **22.6** |
 
-All ten years of both regions have the same mark before and after. The program holds 1.7 GB for the whole region after ten years, 2.2 at the most, and 0.5 for the small one.
+All ten years of both regions have the same mark before and after. Three small cuts came after this table (the dead left out of the lists, plans found by their number, the weekday of each good): with them the first three years of the whole region took 22.6, 19.1 and 26.7 seconds on eight threads. The program holds 1.7 GB for the whole region after ten years, 2.2 at the most, and 0.5 for the small one.
 
 ---
 
@@ -78,7 +78,7 @@ One commit for each, with its figures. The largest first.
 |---|---|
 | Whenever a household passed on what it had, every site and every street of the region was asked whose it was | `land::cells::Near`: who has what, kept beside the tracts |
 | Runs in the books one after another, though a run touches one store | `books::run_together` |
-| Every project reckoned every day what it needs of everything, to bid for the seventh that is sold today | `project.rs`, `Board::weekdays` |
+| Every project reckoned every day what it needs of everything, to bid for the seventh that is sold today | `project.rs` (`sold`), `Board::weekdays` |
 | All that lie behind a finished project moved up, a thousand bytes each | projects in boxes |
 | Fifty sums to close in on a return that could not be the least of three | `cost::Hope::earns_or` |
 | A large town let its rooms by one hand while the others waited | `towns/src/rooms.rs` |
