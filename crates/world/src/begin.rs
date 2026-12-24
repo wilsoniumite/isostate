@@ -92,11 +92,11 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     let mut told = Told { waiting, day, laid_out: if days > 0 { LIVING } else { 1.0 } };
 
     told.laying(Said::new("world.begin.cutting"), CUTTING)?;
-    let land = Land::cut(planet, region, &facts);
+    let land = { let _step = watch!("land cut"); Land::cut(planet, region, &facts) };
     told.laying(Said::new("world.begin.water"), WATER)?;
-    let ways = Ways::from_water(&land, &facts);
+    let ways = { let _step = watch!("water ways"); Ways::from_water(&land, &facts) };
     told.laying(Said::new("world.begin.planning"), PLANNING)?;
-    let mut opening = towns::plan(&land, &ways, &facts, &givens, beginning, Chance::new(beginning.seed));
+    let mut opening = { let _step = watch!("old country drawn"); towns::plan(&land, &ways, &facts, &givens, beginning, Chance::new(beginning.seed)) };
 
     let towns = opening.towns.len();
     let mut world = World {
@@ -192,6 +192,7 @@ impl World {
     /// hill of it, has no price, and nobody asks for it (design page 10).
     fn think_out(&mut self, opening: &Opening, told: &Told) -> Result<(Vec<board::TownYear>, board::LaidOut), Stopped> {
         told.laying(Said::new("world.begin.prices"), PRICES)?;
+        let _step = watch!("first day thought out");
         let goods = self.facts.goods.len();
         // Every sum of a day goes by one sheet of prices (`cost`). Here they are tried one after
         // another on the same day, so each trial is a night of its own, and the last of them is the
@@ -283,6 +284,7 @@ impl World {
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The
     /// farms grow what is `wanted`.
     fn asks(&self, opening: &Opening, country: &mut fields::Country, wanted: &[f64]) -> Asks {
+        let _step = watch!("first day thought out/a usual year asked for");
         let look = look!(self);
         cost::make_ready(&look);
         // Farmers need no answer from the others, and theirs takes as long as all of those together.
@@ -307,6 +309,7 @@ impl World {
     /// Where there is too little of it for everybody it costs what they will give. Tells what the
     /// digging and the cart alone come to, in hours, on the mean of the towns; nought for the rest.
     fn put_dug(&mut self, year: &works::OldYear, opening: &Opening, fetch: &[Option<f64>]) -> Vec<f64> {
+        let _step = watch!("first day thought out/what is dug");
         let dug = {
             let look = look!(self);
             year.dug_for(&look, opening, &trade::usual_carts(&look))
@@ -332,6 +335,7 @@ impl World {
     /// what a million kilocalories of corn cost at each step, in hours: of the kinds that cost
     /// least.
     fn put_worth(&mut self, here: &Catalogue, lets: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<f64> {
+        let _step = watch!("first day thought out/what all is worth");
         self.board.day = self.board.day + 1;
         let world = &*self;
         let stair: Vec<Vec<(WareId, Price)>> = (0..STEPS).into_par_iter().map(|n| world.first_prices(here, LET_FOR * maths::pow(A_STEP, n as f64), never, fetch)).collect();

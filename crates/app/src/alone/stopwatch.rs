@@ -68,6 +68,9 @@ fn worked() -> Option<u64> {
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn worked() -> Option<u64> { None }
 
+/// Prints what was measured while the region was made ready.
+pub(crate) fn beginning() { println!("{}", table("the beginning", &watch::take(), 1)); }
+
 #[derive(Clone, Copy, Default)]
 struct Sum { nanos: u64, times: u64, asked: u64 }
 

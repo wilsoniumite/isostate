@@ -48,7 +48,7 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --wishes
   --towns             at the end: every town
   --ideas             at the end, for every idea: who knows it, who goes by it and why the rest do not
-  --stopwatch         how long each step of a day took, how often it was taken and how often
+  --stopwatch         how long each step of the beginning and of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
                       them, how much memory the program held, how long the lists are and what
                       a kept year weighs. A year is then kept at its end, as the game keeps it.
@@ -161,11 +161,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     let asked = Asked::from(args, &setup.facts)?;
     args.done()?;
 
+    base::watch::set_apart(asked.apart);
+    if asked.stopwatch { stopwatch::start(asked.work); }
     let begun = now();
     let mut world = begin(&setup)?;
     let mut watched = Watched::default();
-    base::watch::set_apart(asked.apart);
-    if asked.stopwatch { stopwatch::start(asked.work); }
+    if asked.stopwatch { stopwatch::beginning(); }
     eprintln!("the region stands after {:.1} s: {} towns, {} people", begun.elapsed().as_secs_f64(), world.board().towns_alive().count(), people(world.board()));
 
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
