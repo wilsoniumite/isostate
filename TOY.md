@@ -64,7 +64,7 @@ that a market would pay there; the 12 that `iso-run towns` lists have hardly any
 in 7 nobody of their town has the coin for a hall. Nobody has looked at what keeps the other 8 from beginning, and
 only one run of luck was counted for so long.
 
-**What is bought once a year.** People go to a larger town for a clock, a coat or a plough, if that saves them more
+**What is bought once a year.** People go to another town for a clock, a coat or a plough, if that saves them more
 in a year than the journey costs (`people/journeys.rs`). Those who spend much go first.
 
 **Villages.** Some 2,400 in the settled half, 330 people each. Each has a name, a card and, where
