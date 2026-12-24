@@ -98,6 +98,13 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `sound` | how each sound is put together by rules, and mixing | why a train passes |
 | `app` | the window; everything that can be done by command | |
 
+**The nine are parts of the program, and not nine kinds of people.** `knowing` holds a system, what is known where and
+who hears whom, and decides one thing only, where to bore. `towns` speaks for landlords, for whoever founds a market
+and for those who lay streets, and keeps the register of places; nobody in it decides for a town. `state` holds the
+law and speaks for councils and the government. What is built is held by five parts today (`land` the houses, `ways` the
+lines, `works` the plants, `building` what is half risen and who mends, `state` its halls), each with a measure of
+wear of its own. No fault is known that came of it, so it stays so.
+
 ## A day
 
 1. **Morning.** Wages, rents and interest that fall due are paid, in a known order when a
