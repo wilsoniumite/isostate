@@ -230,7 +230,7 @@ fn people() -> Vec<Piece> {
     let mut all = Vec::new();
     use PersonState::*;
     for dress in 0..4 {
-        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting, Sowing, Hoeing, Flailing, Herding, Felling].into_iter().enumerate() {
+        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting, Sowing, Hoeing, Flailing, Herding, Felling, Sitting, Sitting].into_iter().enumerate() {
             all.push(piece(PieceWhat::Person { dress, state }, ((n * 3 + usize::from(dress)) % 8) as u8));
         }
     }

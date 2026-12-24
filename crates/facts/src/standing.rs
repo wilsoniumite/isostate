@@ -416,7 +416,7 @@ fn trade(t: &raw::Trade) -> Stands {
     if !t.does.values().any(|d| *d > 0.0) {
         return Err("it can do nothing".to_string());
     }
-    none_below(&[("school_years", t.school_years), ("work_years", t.work_years), ("study_years", t.study_years)])?;
+    none_below(&[("school_years", t.school_years), ("work_years", t.work_years), ("study_years", t.study_years), ("killed", t.killed.unwrap_or(0.0))])?;
     if t.study_years > t.school_years { Err("it studies for longer than it is at school".to_string()) } else { Ok(()) }
 }
 
@@ -428,7 +428,7 @@ fn sickness(s: &mut raw::Sickness, names: &Names, lost: &mut Vec<String>) -> Sta
     }
     // Without the idea the good would work from the first day.
     if s.held_from.as_ref().is_some_and(|key| !names.has("idea", key)) { s.held_by = None; }
-    none_below(&[("often", s.often), ("by_water", s.by_water), ("young", s.young), ("grown", s.grown), ("old", s.old), ("safe_years", s.safe_years)])
+    none_below(&[("often", s.often), ("by_water", s.by_water), ("by_hunger", s.by_hunger), ("young", s.young), ("grown", s.grown), ("old", s.old), ("safe_years", s.safe_years)])
 }
 
 fn want(w: &raw::Want) -> Stands {

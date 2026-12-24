@@ -210,8 +210,9 @@ pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat, Flying
 pub enum PersonState {
     Walking, Carrying, Working,
     /// With a spade, with a barrow before them, with a scythe or a rake, behind a table with something
-    /// to sell, a child at play, and somebody who waits with a bag.
-    Digging, Barrow, Reaping, Selling, Playing, Waiting,
+    /// to sell, a child at play, somebody who waits with a bag, and somebody who sits on the ground beside
+    /// all that they own.
+    Digging, Barrow, Reaping, Selling, Playing, Waiting, Sitting,
     /// With a basket of seed at the hip, a hoe, a flail, a crook and an axe.
     Sowing, Hoeing, Flailing, Herding, Felling,
 }

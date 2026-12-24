@@ -19,6 +19,7 @@
 //! each (five tasks, and machines that take some of them) is reckoned by `cost`.
 
 use crate::given::*;
+use crate::couples::Schooling;
 use crate::group::{Cell, Group, Kid, Kind, MEN, RENTS, SALES, SHARES, WAGES, WOMEN};
 use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
@@ -102,7 +103,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
 
 /// What two people who live by a trade have in a year: he works at it, and she too where it
 /// is open to her, or else at whatever pays her best of the work that anybody can do.
-fn couple(ctx: &Ctx, town: &Town, t: usize) -> f64 {
+pub(crate) fn couple(ctx: &Ctx, town: &Town, t: usize) -> f64 {
     let p = town.trades[t].pay;
     let hers = open_to_women(town, &ctx.kit.trades[t]);
     let plain = ctx.kit.common.map_or(0.0, |c| town.trades[c.index()].pay[WOMEN]);
@@ -313,9 +314,10 @@ pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) 
     g.tidy();
 }
 
-/// How long to keep children at school: until another year would cost more, in fees and in
-/// the wage the child does not bring home, than it adds to what it can become; no more than
-/// the family can spare, and seldom less than its parents had.
+/// How long to keep children at school, and how many to have: one choice from one purse
+/// ([`crate::couples::plan`]). Here every length of school is weighed for one child: what it can
+/// become with it, less what it costs, in fees and in the wage the child does not bring home. The
+/// schooling is no more than the family can spare, and seldom less than its parents had.
 ///
 /// What it can spare follows from what it really buys, beside a bare living and beside what
 /// its people had as children. Today's price of the cheapest loaf has no say: a dear year
@@ -328,16 +330,15 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     let year = |age: f64| -> Option<f64> {
         let free = paid(town, age);
         let fees = if free >= 1.0 { 0.0 } else { price(age)? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };
-        let earns = if age < town.times.work_from { 0.0 } else { common * ctx.given(&CHILD_EARNS) * ctx.ages.does(age, 0.5) };
+        // As much as it is strong for its age, where there is work to be found.
+        let earns = if age < town.times.work_from { 0.0 } else { common * ctx.ages.does(age, 0.5) };
         Some(fees + earns)
     };
     let from = ctx.given(&SCHOOL_FROM);
-    // Children in each year of age, on the mean of all who could be at school.
-    let ages = 20.0 - from;
-    let at_school = g.kids.iter().filter(|k| (from..20.0).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>() / ages.max(1.0);
     let spare = can_spare(ctx, g);
-    let (mut best, mut most) = (0.0, f64::MIN);
-    let (mut spent, mut burden) = (0.0, 0.0);
+    let mut kinds: Vec<Schooling> = Vec::with_capacity(19);
+    // Pounds a child has cost by then, at its first day of school, and simply added up.
+    let (mut spent, mut costs) = (0.0, 0.0);
     let mut can = 0.0;
     for s in 0..=18 {
         let had = s as f64;
@@ -347,17 +348,13 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
             .map(|t| worth(ctx, town, t, start, had, patience))
             .fold(0.0, f64::max)
             * maths::discount(patience, start - from);
-        if gives - spent > most {
-            (best, most) = (had, gives - spent);
-        }
+        kinds.push(Schooling { to: from + had, gives: gives - spent, costs: costs / crate::couples::GROWN });
         can = had;
-        let Some(costs) = year(from + had + 0.5) else { break };
-        burden += costs * at_school;
-        if burden > spare && costs > 0.0 {
-            break;
-        }
-        spent += costs * maths::discount(patience, had);
+        let Some(next) = year(from + had + 0.5) else { break };
+        spent += next * maths::discount(patience, had);
+        costs += next;
     }
+    let best = crate::couples::plan(ctx, town, g, &kinds, spare) - from;
     let wish = f64::max(best, g.school as f64 * ctx.given(&AS_PARENTS)).min(can);
     let to = f64::max(from + wish, town.times.school_to);
     // Habits of a family change over some years.

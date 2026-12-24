@@ -60,6 +60,8 @@ pub(crate) struct Kit {
     pub common: Option<TradeId>,
     /// Work on the land.
     pub field: Option<TradeId>,
+    /// The ideas by which somebody knows how a family is planned.
+    pub plans: Vec<IdeaId>,
     /// Whoever is hired to be there: servants in a house. What they do is this good, so many
     /// measures an hour.
     pub serves: Option<TradeId>,
@@ -159,6 +161,8 @@ pub(crate) struct HomeGood {
     pub by_hand: f64,
     /// It grows on the land.
     pub grown: bool,
+    /// Kilograms of one measure that go up in smoke, and into somebody's lungs.
+    pub smoked: f64,
     /// Of what carries people: kilometres in an hour. Nought for a seat, which goes as fast as whoever
     /// sells it (`seat`), and for all that carries nobody.
     pub kmh: f64,
@@ -198,6 +202,8 @@ pub(crate) struct TradeKit {
     /// Of the years at school, those at a university.
     pub study: f64,
     pub strength: f64,
+    /// Killed at it in a year, as a share. None: as many as in most work.
+    pub killed: Option<f64>,
     pub at_home: bool,
     /// Learnt in weeks, by anybody.
     pub quick: bool,
@@ -336,6 +342,7 @@ impl Kit {
                 tonnes: on_a_cart(g),
                 by_hand,
                 grown: grown[id.index()],
+                smoked: if g.smoked { g.weight_t * 1000.0 } else { 0.0 },
                 kmh: if about { g.km_an_hour } else { 0.0 },
                 seat: about && g.km_an_hour <= 0.0,
             });
@@ -412,6 +419,7 @@ impl Kit {
                 work: t.work_years,
                 study: t.study_years,
                 strength: t.strength,
+                killed: t.killed.map(|n| n / 1000.0),
                 at_home: t.at_home,
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
             })
@@ -455,6 +463,7 @@ impl Kit {
             digs,
             common,
             field,
+            plans: all.ideas.iter().filter(|(_, i)| i.effects.iter().any(|e| e.what == cost::PLANNED)).map(|(id, _)| id).collect(),
             serves,
             service: service.map(|s| s.0),
             service_an_hour: service.map_or(0.0, |s| s.1),

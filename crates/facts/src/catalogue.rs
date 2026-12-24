@@ -143,6 +143,8 @@ pub struct Good {
     /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
     pub left_of: Option<(Vec<GoodId>, f64)>,
     pub cure: Option<Cure>,
+    /// Leaf that is smoked.
+    pub smoked: bool,
     pub common: Option<i32>,
     pub wikipedia: Option<String>,
     pub mark: Mark,
@@ -159,6 +161,7 @@ pub struct Sickness {
     pub name: String,
     pub often: f64,
     pub by_water: f64,
+    pub by_hunger: f64,
     /// The young, the grown, the old.
     pub hits: [f64; 3],
     pub safe_years: f64,
@@ -358,6 +361,8 @@ pub struct Trade {
     pub study_years: f64,
     pub strength: f64,
     pub at_home: bool,
+    /// Killed at it in a year, of a thousand. None: as many as in most work.
+    pub killed: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

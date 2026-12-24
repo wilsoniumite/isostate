@@ -54,6 +54,9 @@ a key that stands twice.
 | a good | `burns` | megajoules in one measure, how hot a furnace gets with it, its soot; for a coal also what is in it. One more fuel is one more good with this line |
 | a good | `turns` | what an engine, a wheel or a beast gives at its shaft, and what it asks for that. One more engine is one more good with this line |
 | a good | `cure` | for what heals and is no hour of anybody's: measures a year for each person of which there is any use, by whose hours it is given, and for how long it holds. What it does to deaths is said by the ideas |
+| a good | `smoked` | it goes up in smoke and into somebody's lungs; its dead come a generation later |
+| a trade | `killed` | killed at it in a year, of a thousand. Left out: as many as in most work |
+| a sickness | `by_water`, `by_hunger` | how far it goes by the pump, and how far it is a sickness of those who starve, 0 to 1 |
 | a trade | `study_years` | how many of its years at school are at a university |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
@@ -134,7 +137,13 @@ this list does nothing: add it here together with the rule that reads it.
 | Name | `of` | Read by |
 |---|---|---|
 | `deaths.young`, `deaths.grown`, `deaths.old`, `births` | the good by which it reaches people: a cure, an hour of `treatment` or `ward_care`. Left out: what people do for themselves once they know | people |
+| `deaths.childbed` (mothers who die of a birth) | the same | people |
 | `deaths.crowding`, `water.clean` (how much of the good of clean water a main brings) | | people |
+| `deaths.work` (killed at work) | trade | people |
+| `care.saves` (the part of all deaths that enough hours of a nurse or a doctor prevent, by what they know) | | people |
+| `births.planned` (1: somebody here knows how a family is planned) | | people |
+| `smoke.inhaled` (how deep people draw the smoke of tobacco, a cigarette at 1) | | people |
+| `good.liked` (how much people like a good beside others that serve the same want) | good | people |
 | `learn.speed` | trade | people |
 | `home.hours` (hours the house takes) | | people |
 | `crop.yield` | crop | fields |

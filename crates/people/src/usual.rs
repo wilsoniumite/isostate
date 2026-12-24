@@ -111,9 +111,10 @@ impl Folk {
             }
             let mut n2 = [0u32; 2];
             (n2[WOMEN], n2[MEN]) = (((n - stay) / 2) as u32, ((n - stay) - (n - stay) / 2) as u32);
-            g.grown.push(Cell { born, n: n2 });
+            g.grown.push(Cell { born, n: n2, ..Cell::default() });
         }
         g.tidy();
+        crate::couples::as_ever(ctx, &mut g, |age| maths::ease(14.0, 27.0, age));
         g.school = school as f32;
         g.school_to = (ctx.given(&SCHOOL_FROM) + school * ctx.given(&AS_PARENTS)) as f32;
         g.learnt = knows(ctx, town, trade);

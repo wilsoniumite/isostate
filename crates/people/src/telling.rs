@@ -2,6 +2,7 @@
 //! add up.
 
 use crate::People;
+use crate::given::*;
 use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::kit::Kit;
 use crate::learning::pay_gap;
@@ -123,6 +124,19 @@ pub(crate) fn first_of_its_kind(look: &Look, town: TownId, group: GroupId, good:
     }
 }
 
+/// Hungry people come from other towns on foot.
+pub(crate) fn on_the_road(ctx: &Ctx, town: TownId, came: f64) -> Happening {
+    Happening {
+        day: ctx.day,
+        what: What::OnTheRoad,
+        of: vec![Thing::Town(town)],
+        at: ctx.look.board.towns.get(town).map(|l| l.middle),
+        said: Said::new("people.on_the_road").with(Arg::Town(town)).with(Arg::Number(came.round(), Unit::Count)),
+        because: Some(Said::new("people.on_the_road.because")),
+        weight: (came / 100.0) as f32,
+    }
+}
+
 pub(crate) fn by_hand(look: &Look, town: TownId, people: i32) -> Happening {
     let key = if people > 0 { "people.by_hand.came" } else { "people.by_hand.left" };
     Happening {
@@ -189,6 +203,9 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
     let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
     blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w).with(Arg::Number(n.round(), Unit::Count)), n)).collect() });
     blocks.extend(getting_about(town));
+    blocks.extend(homes(ctx, town));
+    blocks.extend(deaths(town));
+    blocks.extend(comings(town));
     blocks.extend(alive(ctx, town, id));
     Some(blocks)
 }
@@ -261,6 +278,22 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
 
+    if g.wed() > 0 {
+        let women = g.women().max(1) as f64;
+        blocks.push(Block::Heading(Word::new("people.card.homes")));
+        blocks.push(Block::Fact(Fact {
+            term: Word::new("people.card.couples"),
+            value: Value::Number(g.wed() as f64 / women, Unit::Share),
+            parts: if g.widows() > 0 { vec![(Word::new("people.card.widows"), g.widows() as f64 / women)] } else { Vec::new() },
+            measure: None,
+        }));
+        // Only as long as many of them are still to marry.
+        if g.mean_age(ctx.now) < 40.0 { blocks.push(number("people.card.ready", crate::couples::means(ctx, town, g), Unit::Ratio)); }
+        blocks.push(number("people.card.wish", g.wish as f64, Unit::Ratio));
+        blocks.push(number("people.card.child_costs", g.child_costs as f64, Unit::Share));
+        if g.plans > 0.005 { blocks.push(number("people.card.plans", g.plans as f64, Unit::Share)); }
+    }
+
     blocks.push(Block::Heading(Word::new("people.card.work")));
     let days = |hours: f32| hours as f64 / town.times.day_hours.max(1.0);
     let [own, other] = g.at_work();
@@ -269,7 +302,8 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         term: Word::new("people.card.hours"),
         parts: vec![
             (Said::new("people.hours.trade"), days(own)),
-            (Said::new("people.hours.other"), days(other)),
+            (Said::new("people.hours.other"), days((other as f64 - crate::season::at_work_away(ctx, g)).max(0.0) as f32)),
+            (Said::new("people.hours.away"), days(crate::season::at_work_away(ctx, g) as f32)),
             (Said::new("people.hours.bench"), days(bench)),
             (Said::new("people.hours.ground"), days(g.on_ground().iter().sum::<f64>() as f32)),
             (Said::new("people.hours.house"), days(g.able.house)),
@@ -361,6 +395,91 @@ fn in_goods(ctx: &Ctx, town: &Town, out: &LaidOut) -> Vec<(Said, f64)> {
     parts.truncate(NAMED);
     if rest > 0.0 { parts.push((Said::new("people.else"), rest)); }
     parts
+}
+
+/// Who lives with whom, how many children they have, and why not more or fewer than people had when a
+/// home was set up in the ordinary run of things.
+fn homes(ctx: &Ctx, town: &Town) -> Vec<Block> {
+    let h = &town.line.homes;
+    if h.wed <= 0.0 { return Vec::new(); }
+    let share = |term: &'static str, n: f32| number(term, n as f64, Unit::Share);
+    let mut blocks = vec![Block::Heading(Word::new("people.card.homes")), share("people.card.wed", h.wed)];
+    if town.line.in_a_year[8] > 0.0 { blocks.push(number("people.card.wed_at", h.wed_at as f64, Unit::Years)); }
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }));
+    if h.widows > 0.005 { blocks.push(share("people.card.widows", h.widows)); }
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.born"), value: Value::Number(h.born as f64, Unit::Ratio), parts: vec![(Word::new("people.card.wish"), h.wish as f64)], measure: Some(Word::new("born_to")) }));
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_born"), value: Value::Said(why_born(ctx, h, town.times.planned)), parts: Vec::new(), measure: None }));
+    blocks.push(share("people.card.child_costs", h.child_costs));
+    if h.plans > 0.005 { blocks.push(share("people.card.plans", h.plans)); }
+    blocks
+}
+
+/// Why people marry sooner or later than they used to.
+fn why_wed(h: &board::HomesLine) -> Said {
+    let r = h.ready as f64;
+    let key = if r < 0.5 { "people.wed.cannot" } else if r < 0.85 { "people.wed.waits" } else if r < 1.25 { "people.wed.ordinary" } else { "people.wed.easily" };
+    Said::new(key).with(Arg::Number(h.wed_at as f64, Unit::Years))
+}
+
+/// What of all that moves births has moved them most here, beside a country in which people marry as
+/// they did about 1700 and children come as they come.
+fn why_born(ctx: &Ctx, h: &board::HomesLine, known: bool) -> Said {
+    let usual = ctx.ages.lived[20..45].iter().map(|l| l[0]).sum::<f64>() / 25.0;
+    // Each as the part of the births it takes away or adds.
+    let put_off = h.put_off as f64;
+    let marries = 1.0 - (h.wed as f64 / usual).clamp(0.0, 2.0);
+    // What the couples who plan do without, of the children that would come and live.
+    let comes: f64 = ctx.ages.natural[25..].iter().sum::<f64>() * ctx.given(&LIVED_BEFORE);
+    let plans = h.plans as f64 * (1.0 - h.wish as f64 / comes).max(0.0);
+    let causes = [(put_off, "people.born.hungry"), (-put_off, "people.born.come_back"), (marries, "people.born.few_wed"), (-marries, "people.born.many_wed"), (plans, "people.born.plan")];
+    match causes.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)) {
+        Some((much, key)) if much > 0.07 => Said::new(key).with(Arg::Number(much, Unit::Share)),
+        _ => Said::new(if known { "people.born.as_they_come_known" } else { "people.born.as_they_come" }),
+    }
+}
+
+/// What people die of here, by cause, and how many of a thousand a year.
+fn deaths(town: &Town) -> Vec<Block> {
+    let l = &town.line;
+    let (all, people) = (l.dead_of.iter().map(|n| *n as f64).sum::<f64>(), l.ages.iter().flatten().map(|n| *n as f64).sum::<f64>());
+    if all < 1.0 || people <= 0.0 { return Vec::new(); }
+    let mut of: Vec<(Said, f64)> = board::DIES_OF.iter().zip(l.dead_of).filter(|(_, n)| *n > 0.0).map(|(d, n)| (Said::new(Word::from(format!("dies_of.{d}"))), n as f64)).collect();
+    of.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let mut blocks = vec![
+        Block::Heading(Word::new("people.card.deaths")),
+        Block::Fact(Fact { term: Word::new("people.card.died"), value: Value::Number(all / people, Unit::ShareAYear), parts: Vec::new(), measure: Some(Word::new("deaths")) }),
+        Block::Shares { term: Word::new("people.card.dies_of"), parts: of },
+    ];
+    if town.smoke > 50.0 { blocks.push(number("people.card.smoke", town.smoke, Unit::Tonnes)); }
+    blocks
+}
+
+/// Who came in the last year, from where and why, and who went.
+fn comings(town: &Town) -> Vec<Block> {
+    let [_, _, came, left, landed, sailed, back, by_road, _] = town.line.in_a_year;
+    if came + left + landed < 1.0 { return Vec::new(); }
+    let some = |parts: Vec<(&'static str, f32)>| parts.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w), n as f64)).collect::<Vec<_>>();
+    let mut blocks = vec![Block::Heading(Word::new("people.card.comings"))];
+    // Those who came home by ship are among those who landed.
+    let kin_back = back.min(came);
+    let came_parts = some(vec![("people.came.better", (came - kin_back - by_road).max(0.0)), ("people.came.back", back), ("people.came.by_road", by_road), ("people.came.settlers", (landed - (back - kin_back)).max(0.0))]);
+    if !came_parts.is_empty() {
+        blocks.push(number("people.card.came", (came + landed).round() as f64, Unit::Count));
+        blocks.push(Block::Shares { term: Word::new("people.card.came_why"), parts: came_parts });
+    }
+    let left_parts = some(vec![("people.left.towns", (left - sailed).max(0.0)), ("people.left.by_ship", sailed)]);
+    if !left_parts.is_empty() {
+        blocks.push(number("people.card.left", left.round() as f64, Unit::Count));
+        blocks.push(Block::Shares { term: Word::new("people.card.left_where"), parts: left_parts });
+    }
+    if town.line.homes.away >= 1.0 { blocks.push(number("people.card.away_for_work", town.line.homes.away as f64, Unit::Count)); }
+    let mut from: Vec<(TownId, f64)> = town.roots.clone();
+    from.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    from.truncate(4);
+    if !from.is_empty() {
+        blocks.push(Block::Links { term: Word::new("people.card.roots"), to: from.into_iter().map(|(t, n)| (Thing::Town(t), Some(Said::new("people.kin.many").with(Arg::Number(n, Unit::Count))))).collect() });
+    }
+    blocks
 }
 
 /// What keeps the people of a town alive, what goes about there, and who studies.
@@ -515,6 +634,21 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
         ("bench.an_hour".into(), g.bench_hour as f64),
         ("bare".into(), town.shelf.bare * mouths(g)),
+        ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
+        ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
+        ("lives_on".into(), town.living.cost().unwrap_or(0.0)),
+        ("ready".into(), {
+            let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+            crate::couples::means(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g)
+        }),
+        ("wish".into(), g.wish as f64),
+        ("child_costs".into(), g.child_costs as f64),
+        ("plans".into(), g.plans as f64),
+        ("put_off".into(), g.put_off as f64),
+        ("usual".into(), g.usual as f64),
+        ("fresh".into(), g.fresh as f64),
+        ("smoked".into(), g.smoked[1] as f64),
+        ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
     for (w, now) in g.wants.iter().enumerate() {
@@ -560,6 +694,12 @@ pub(crate) fn check(me: &People, look: &Look) -> Vec<String> {
             }
             if g.grown.iter().any(|c| c.born > year) || g.kids.iter().any(|k| k.born > year) {
                 faults.push(format!("people: somebody in group {} is not born yet", g.id.0));
+            }
+            if let Some(c) = g.grown.iter().find(|c| c.wed + c.widows > c.n[crate::group::WOMEN]) {
+                faults.push(format!("people: group {} has {} women born in {}, and {} wives and {} widows among them", g.id.0, c.n[crate::group::WOMEN], c.born, c.wed, c.widows));
+            }
+            if [g.usual, g.put_off, g.plans, g.wish, g.child_costs, g.fresh, g.smoked[0], g.smoked[1]].iter().any(|x| !x.is_finite()) {
+                faults.push(format!("people: what group {} thinks of its family came to nothing that is a number", g.id.0));
             }
             if !g.ln_worth.is_finite() || g.income.iter().any(|x| !x.is_finite()) || g.wants.iter().any(|w| !w.plan.is_finite() || !w.had.is_finite()) {
                 faults.push(format!("people: a sum of group {} came to nothing that is a number", g.id.0));

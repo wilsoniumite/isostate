@@ -31,6 +31,7 @@ mod small;
 pub mod smoke;
 mod sounds;
 mod stopwatch;
+mod lives;
 mod taking;
 mod towns;
 mod view;
@@ -60,6 +61,7 @@ static COMMANDS: &[Command] = &[
     follow::FOLLOW,
     same::SAME,
     towns::TOWNS,
+    lives::LIVES,
     mine::MINE,
     water::WATER,
     compare::COMPARE,
