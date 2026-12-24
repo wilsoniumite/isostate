@@ -236,6 +236,8 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
         // As the shelf runs low the dearer of these begin to count, and when it is cheap the shelf is never full.
         let store = RUNGS.map(|price| {
             let safe = if keeps { how.weeks(price) } else { 0.0 };
+            // An hour's walk is no reason to buy thread for half a year at twice what it costs.
+            let lot = if price > 1.0 { 1.0 } else { lot };
             if has >= need * (1.0 + safe + laid) + once && shelf.owed <= shelf.need { return 0.0; }
             (need * (safe + lot + laid) + once + shelf.owed - has - now).max(0.0)
         });
