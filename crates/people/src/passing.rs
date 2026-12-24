@@ -24,6 +24,10 @@ pub(crate) enum PassWhy {
     Rests,
     LivesOnOwn,
     MovedAway,
+    /// Back to the town they or their parents came from.
+    WentHome,
+    /// Hungry and on foot, to where there is bread.
+    ByRoad,
     /// To a university, and from there to wherever they take a place.
     Studies,
     Graduates,
@@ -167,6 +171,9 @@ pub(crate) fn some_houses(ctx: &Ctx, g: &Group, part: f64, luck: Chance) -> Vec<
     houses
 }
 
+/// Of the women who come over the sea, those who have a man.
+const SETTLERS_WED: f64 = 0.9;
+
 /// Thirty years between parents and children, in the tens of years that groups are cut by.
 const GENERATION_DECADES: i16 = 30;
 
@@ -184,6 +191,13 @@ struct Like {
     wants: Vec<WantNow>,
     heads: f32,
     healed: Vec<crate::cures::Healed>,
+    usual: f32,
+    put_off: f32,
+    plans: f32,
+    wish: f32,
+    child_costs: f32,
+    smoked: [f32; 2],
+    fresh: f32,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -252,13 +266,35 @@ impl People {
             wants: f.wants.clone(),
             heads: f.heads() as f32,
             healed: f.healed.clone(),
+            usual: f.usual,
+            put_off: f.put_off,
+            plans: f.plans,
+            wish: f.wish,
+            child_costs: f.child_costs,
+            // Whoever has only just left home has not smoked for long.
+            smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.smoked },
+            fresh: f.fresh,
         });
+        // In the country they have not met what goes about in streets, and beyond the sea it is
+        // another country's.
+        let from = self.places.get(p.from).map(|x| x.town);
+        let moved = from != Some(p.to.town);
+        let country = from.and_then(|t| look.board.towns.get(t)).map_or(look.given(&FRESH_BY_SEA), |t| t.out[p.to.lives as usize] as f64) as f32;
         let Some(g) = self.group_mut(id) else { return id };
         let (old, new) = (g.heads() as f32, p.heads() as f32);
         let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
+        let fresh = if moved { country } else { like.as_ref().map_or(0.0, |l| l.fresh) };
+        blend(&mut g.fresh, fresh, part);
+        let wives = p.grown.iter().map(|c| c.wed).sum::<u32>() as f32;
+        let of_wives = if wives > 0.0 { wives / (wives + g.wed() as f32) } else { 0.0 };
         if let Some(like) = like {
             crate::cures::blend(&mut g.healed, &like.healed, part);
+            // Whoever has only just married has put nothing off.
+            blend(&mut g.put_off, if p.why == PassWhy::LeftHome { 0.0 } else { like.put_off }, of_wives);
+            blend(&mut g.plans, like.plans, if old <= 0.0 { 1.0 } else { of_wives });
+            for (mine, theirs) in g.smoked.iter_mut().zip(like.smoked) { blend(mine, theirs, part); }
             if old <= 0.0 {
+                (g.usual, g.wish, g.child_costs) = (like.usual, like.wish, like.child_costs);
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
                 (g.school_to, g.school_got, g.gates, g.other) = (like.school_to, like.school_got, like.gates, like.other);
                 // Whoever leaves home knows how it was there. The rest know as much of their
@@ -280,7 +316,7 @@ impl People {
         }
         g.rent += p.rent;
         for c in &p.grown {
-            g.add_grown(c.born, c.n);
+            g.add_grown(c);
         }
         g.kids.extend(p.kids.iter().copied());
         blend(&mut g.skill, p.skill, part);
@@ -313,6 +349,10 @@ impl People {
         for (n, out) in outs.into_iter().enumerate() {
             self.towns[n].counted.add(Turn::Left, out.sailed as f64);
             self.towns[n].counted.add(Turn::ToSea, out.sailed as f64);
+            if out.sailed > 0 {
+                self.sea.gone.resize(self.towns.len(), 0.0);
+                self.sea.gone[n] += out.sailed as f64;
+            }
             tray.join(out.tray);
             for p in out.passes {
                 self.pass(look, kit, p, tray);
@@ -344,17 +384,28 @@ impl People {
         } else {
             self.join(look, kit, &p, tray)
         };
-        if matches!(p.why, PassWhy::MovedAway | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
+        if matches!(p.why, PassWhy::MovedAway | PassWhy::WentHome | PassWhy::ByRoad | PassWhy::LeftHome | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
             let n = p.heads() as f64;
-            let (from, into) = (&mut self.towns[home.index()], p.to.town);
+            let into = p.to.town;
+            let more = |list: &mut Vec<(TownId, f64)>, town: TownId, n: f64| match list.iter_mut().find(|(t, _)| *t == town) {
+                Some(x) => x.1 = (x.1 + n).max(0.0),
+                None if n > 0.0 => list.push((town, n)),
+                None => {}
+            };
+            let from = &mut self.towns[home.index()];
             from.counted.add(Turn::Left, n);
-            for list in [&mut from.went_to, &mut from.kin] {
-                match list.iter_mut().find(|(t, _)| *t == into) {
-                    Some(x) => x.1 += n,
-                    None => list.push((into, n)),
-                }
-            }
-            self.towns[into.index()].counted.add(Turn::Came, n);
+            more(&mut from.went_to, into, n);
+            // Whoever goes home is at home again. Everybody else has kin in two places now.
+            if p.why == PassWhy::WentHome { more(&mut from.roots, into, -n) } else { more(&mut from.kin, into, n) }
+            let fevers = from.fevers.clone();
+            let to_town = &mut self.towns[into.index()];
+            if p.why == PassWhy::WentHome { more(&mut to_town.kin, home, -n) } else { more(&mut to_town.roots, home, n) }
+            to_town.counted.add(Turn::Came, n);
+            if p.why == PassWhy::WentHome { to_town.counted.add(Turn::Back, n); }
+            if p.why == PassWhy::ByRoad { to_town.counted.add(Turn::ByRoad, n); }
+            let country = look.board.towns.get(home).map_or(0.0, |t| t.out[p.to.lives as usize] as f64);
+            let luck = look.luck(to_town.key, "who brought it").nth(p.from.0 as i64);
+            crate::sickness::brought(look, &fevers, to_town, n, country, luck);
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
         if to != p.from && p.ground > 0.0 { tray.call(Call::Ground { from: p.from, to, share: p.ground }); }
@@ -463,15 +514,18 @@ impl People {
             let part = b / (a + b);
             for (mean, new) in [
                 (&mut g.skill, old.skill), (&mut g.school, old.school), (&mut g.childhood, old.childhood), (&mut g.life, old.life), (&mut g.body, old.body),
+                (&mut g.usual, old.usual), (&mut g.put_off, old.put_off), (&mut g.plans, old.plans), (&mut g.wish, old.wish), (&mut g.child_costs, old.child_costs), (&mut g.fresh, old.fresh),
             ] {
                 blend(mean, new, part);
             }
             crate::cures::blend(&mut g.healed, &old.healed, part);
+            for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
+            g.smokes += old.smokes;
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
         }
         for c in &old.grown {
-            g.add_grown(c.born, c.n);
+            g.add_grown(c);
         }
         g.kids.extend(old.kids.iter().copied());
         g.jobs.extend(old.jobs.iter().copied());
@@ -611,7 +665,9 @@ impl People {
         for (i, n) in ups.into_iter().enumerate().filter(|(_, n)| *n > 0) {
             let born = year - 18 - i as i16;
             let women = luck.nth(i as i64).how_many(n as u64, 0.45) as u32;
-            let cell = Cell { born, n: [women, n as u32 - women] };
+            // Most of the men come alone. Of the women nine in ten come with theirs, or marry on
+            // the quay.
+            let cell = Cell { born, n: [women, n as u32 - women], wed: (women as f64 * SETTLERS_WED).round() as u32, widows: 0 };
             let ten = crate::group::decade(born);
             match by_decade.iter_mut().find(|d| d.0 == ten) {
                 Some(d) => d.1.push(cell),
@@ -668,10 +724,38 @@ impl People {
         }
     }
 
+    /// Of those who sailed some come home, with what they have put by: two in five in the time
+    /// of the steamers. The others stay where they are and grow roots there. Nobody comes back to a town
+    /// where people starve.
+    fn home_from_sea(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
+        const WEEK: f64 = 7.0 / 365.0;
+        self.sea.gone.resize(self.towns.len(), 0.0);
+        for t in 0..self.towns.len() {
+            let away = self.sea.gone[t];
+            if away < 0.5 { continue; }
+            let f = &self.faces[t];
+            let fed = (1.0 - look.given(&SHUNS_HUNGER) * f.hungry).max(0.0);
+            let luck = look.luck(self.towns[t].key, "home from over the sea");
+            let n = if self.towns[t].gone || !f.alive { 0 } else { whole(away * look.given(&SEA_BACK) * fed * WEEK, luck) };
+            self.sea.gone[t] = (away * (1.0 - WEEK / look.given(&SEA_ROOTS)) - n as f64).max(0.0);
+            if n == 0 { continue; }
+            let coin = (f.bare + f.room * 0.3) * look.given(&SETTLER_MONTHS) / 12.0;
+            let town = TownId::new(t);
+            self.newcomers(look, kit, town, n, kit.common, coin, tray);
+            self.towns[t].counted.add(Turn::FromSea, n as f64);
+            self.towns[t].counted.add(Turn::Back, n as f64);
+            tray.call(Call::Came { from: None, to: town, trade: kit.common, people: n });
+        }
+    }
+
     /// Settlers come by sea to a port that lives better than the country they leave, and the
     /// more so where others came before them. News of hunger keeps them away for years.
     pub(crate) fn sea(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
-        if !self.sea.open || look.day.0.rem_euclid(7) != 0 {
+        if look.day.0.rem_euclid(7) != 0 {
+            return;
+        }
+        self.home_from_sea(look, kit, tray);
+        if !self.sea.open {
             return;
         }
         let (mut hungry, mut heads) = (0.0, 0.0);

@@ -381,6 +381,36 @@ impl HoldLine {
     pub fn asks(&self) -> f32 { self.work.iter().map(|w| w.1).sum() }
 }
 
+/// How many figures [`LivingLine::in_a_year`] has.
+pub const TURNS: usize = 9;
+
+/// What people die of (`people::dying`). `small`, `sickness` and `age` are the dangers of a good life
+/// in open country in 1750, less what medicine has taken off them; the others are what a hard life
+/// adds.
+pub const DIES_OF: [&str; 13] = ["small", "sickness", "age", "thin", "hunger", "cold", "crowd", "water", "smoke", "fever", "childbed", "work", "tobacco"];
+
+/// Who lives with whom in a town, and how many children they have (`people::couples`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HomesLine {
+    /// Of the women from twenty to forty-five: the share who live with a man, and who have outlived
+    /// theirs. The mean age of those who married lately.
+    pub wed: f32,
+    pub widows: f32,
+    pub wed_at: f32,
+    /// How ready the unmarried are to set up a home, beside England about 1700 at 1.
+    pub ready: f32,
+    /// Children to a woman who lives through her bearing years, if every year were like the last.
+    pub born: f32,
+    /// Children a couple would like to see grow up, and what one costs beside what the couple has.
+    pub wish: f32,
+    pub child_costs: f32,
+    /// The part of the couples that has as many as it wants and no more.
+    pub plans: f32,
+    /// Of the children that would have come this year, the part that hunger and a bad year have
+    /// put off. Below nought: children come that were put off before.
+    pub put_off: f32,
+}
+
 /// The people of a town all together.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
@@ -392,9 +422,14 @@ pub struct LivingLine {
     /// Those who left the region by ship because there was nothing to live on. They are among
     /// those who left.
     pub to_sea: f32,
-    /// The same six over the last 365 days, counted head by head. Of a town that is younger,
+    /// The same six over the last 365 days, counted head by head; and behind them those who came home
+    /// again, those who came hungry and on foot, and couples who married. Those who came back are among
+    /// those who came or landed, and those from the road among those who came. Of a town that is younger,
     /// what it comes to in a year at the pace so far.
-    pub in_a_year: [f32; 6],
+    pub in_a_year: [f32; TURNS],
+    /// Of those who died in that year, how many of what, in the order of [`DIES_OF`].
+    pub dead_of: [f32; DIES_OF.len()],
+    pub homes: HomesLine,
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
     pub lives_to: f32,

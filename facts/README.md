@@ -131,7 +131,13 @@ this list does nothing: add it here together with the rule that reads it.
 | Name | `of` | Read by |
 |---|---|---|
 | `deaths.young`, `deaths.grown`, `deaths.old`, `births` | the good by which it reaches people: a cure, an hour of `treatment` or `ward_care`. Left out: what people do for themselves once they know | people |
+| `deaths.childbed` (mothers who die of a birth) | the same | people |
 | `deaths.crowding`, `water.clean` (how much of the good of clean water a main brings) | | people |
+| `deaths.work` (killed at work) | trade | people |
+| `care.saves` (the part of all deaths that enough hours of a nurse or a doctor prevent, by what they know) | | people |
+| `births.planned` (1: somebody here knows how a family is planned) | | people |
+| `smoke.inhaled` (how deep people draw the smoke of tobacco, a cigarette at 1) | | people |
+| `good.liked` (how much people like a good beside others that serve the same want) | good | people |
 | `learn.speed` | trade | people |
 | `home.hours` (hours the house takes) | | people |
 | `crop.yield` | crop | fields |

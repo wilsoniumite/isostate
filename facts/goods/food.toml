@@ -2060,6 +2060,7 @@ bulk_m3 = 2.5
 half_spoiled_days = 1500
 travels = "boxed"
 serves = { pleasure = 1500 }
+smoked = true
 wikipedia = "Tobacco"
 mark = "chosen"
 source = "a kilogram fills 400 pipes, a moderate smoker's year, and is set equal to one and a half evenings out: a small pleasure that is soon a habit. Comes cured from the farm (living/crops.toml)"

@@ -160,6 +160,9 @@ pub(crate) struct Shelf {
     /// What villagers bought of each good in about a quarter, and how much of it came out from
     /// the town. The rest was grown or made among them.
     fetched: Vec<[f32; 2]>,
+    /// How much people here like each good beside others that serve the same want, by what they
+    /// know of it: tobacco less, once somebody has counted its dead.
+    pub liked: Vec<f32>,
 }
 
 /// One good among all that serves a want, at one price: how strongly it pulls beside the rest,
@@ -318,7 +321,7 @@ impl Shelf {
             match self.unit(ctx, h, o.price + o.haul) {
                 Some(unit) => {
                     o.unit = unit;
-                    o.pull = self.pull(ctx, w, unit) * self.liking(ctx, &o, ctx.kit.goods[h].novelty);
+                    o.pull = self.pull(ctx, w, unit) * self.liking(ctx, &o, ctx.kit.goods[h].novelty) * self.liked.get(h).map_or(1.0, |n| *n as f64);
                 }
                 // What it runs on cannot be had here, so it is only a thing to look at.
                 None => o.sure = 0.0,

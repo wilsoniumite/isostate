@@ -22,7 +22,7 @@ pub(super) const LIST: &[Measure] = &[
         let all = sum_groups(s, |g| heads(g));
         living(s, put, |t, l| {
             let people = all[t.index()];
-            let [born, died, came, left, from_sea, _] = l.in_a_year;
+            let [born, died, came, left, from_sea, ..] = l.in_a_year;
             (people > 0.0).then(|| (born + came + from_sea - died - left) as f64 / people)
         });
     }),

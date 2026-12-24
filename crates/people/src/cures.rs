@@ -33,9 +33,11 @@ pub(crate) struct Healed {
     pub since: f32,
 }
 
-/// The young, the grown, the old, and births: what is left of each when all of a cure is had.
-pub(crate) type Leaves = [f64; 4];
-const WHAT: [&str; 4] = ["deaths.young", "deaths.grown", "deaths.old", "births"];
+/// The young, the grown, the old, births, and mothers in childbed: what is left of each when all of a
+/// cure is had.
+pub(crate) type Leaves = [f64; 5];
+const WHAT: [&str; 5] = ["deaths.young", "deaths.grown", "deaths.old", "births", "deaths.childbed"];
+const ALL_LEFT: Leaves = [1.0; 5];
 
 /// What every good that heals does here, by what is known in the town. Looked up once a week.
 pub(crate) fn known(ctx: &Ctx, town: TownId) -> Vec<Leaves> {
@@ -74,9 +76,9 @@ pub(crate) fn reach(ctx: &Ctx, g: &Group, heal: usize) -> f64 {
 
 /// What the cures a group has leave of the deaths and births that it would have without.
 pub(crate) fn leaves(ctx: &Ctx, town: &Town, g: &Group) -> Leaves {
-    let mut out = [1.0; 4];
+    let mut out = ALL_LEFT;
     for (n, does) in town.cures.iter().enumerate() {
-        if *does == [1.0; 4] { continue; }
+        if *does == ALL_LEFT { continue; }
         let reach = reach(ctx, g, n);
         for (all, left) in out.iter_mut().zip(does) { *all *= 1.0 - reach * (1.0 - left); }
     }

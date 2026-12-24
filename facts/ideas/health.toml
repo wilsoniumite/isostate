@@ -8,24 +8,50 @@
 # themselves once they know: boil the water and the milk, wash their hands, eat greens, give a
 # sick child sugar and salt. Water and drains are no ideas: they count where they are built.
 #
-# WHAT MEDICINE DID, BY LIFE TABLES. From the healthy districts of England about 1850 (life at
-# birth 49 years; W. Farr) to England and Wales in 1930-32, 1950-52 and 2017-19 (Office for
-# National Statistics), for people who were fed and lived in the open country at both ends, the
-# yearly danger of dying was multiplied by
+# WHAT MEDICINE DID, BY LIFE TABLES. The game parts the danger of dying into three: being small, being
+# alive at any age, and being old. Fitted to deaths by age in England and Wales (comparison/reading/
+# deaths.md, point 5; the best open country of 1750 is 1) and divided by what food, streets, smoke, tobacco
+# and nursing did in those years, the ideas alone have to leave about
 #
-#                          young, under 15    grown, 15 to 64    old, 65 and more
-#   ideas of 1851 to 1931       0.477              0.651               0.861
-#   ideas of 1932 to 1951       0.353              0.712               0.923
-#   ideas of 1952 to 2018       0.129              0.364               0.512
+#                 small    at any age    old
+#   by 1900       0.65        0.3        1.0
+#   by 1930       0.4         0.25       0.9
+#   by 1950       0.2         0.05       0.85
+#   by 1970       0.15        0.02       0.55
+#   by 2000       0.045       0.02       0.45
 #
-# Those nine numbers are taken from tables that the earlier version of the game cites
-# (comparison/numbers/world.csv). How much of each belongs to which idea nobody has measured: the
-# guesses that stood here first are all bent by one power, so that the ideas of a time come to its
-# number together and keep their order. The tables count people of 15 to 64 together, while the game
-# parts their dangers into one that is the same at every age and one that grows with it, so the
-# column of the grown fits only roughly; comparison/reading/deaths.md has a fit to the game's own three
-# dangers, for whoever works on dying next. A nurse or a doctor at the bed comes on top
-# (`people::given::CARE_SAVES`), and so do pipes, drains and room.
+# and that is what the entries below come to together, for people who have all of it. How much belongs to
+# which idea is known for few: where a source has a figure it is named, and the rest is shared out so
+# that the ideas of a time come to its number. Babies died as often about 1900 as in the 1840s, children from
+# one to five a third less, and the game has one number for both. Most of what was taken from the grown
+# was consumption and fevers, and went from town and country alike, so no main or ward did it: it stands
+# with what people learnt about germs. The old of 1900 died no less than those of the 1840s.
+#
+# Six things take their own part and stand elsewhere: food, room, mains and drains together, coal smoke,
+# tobacco, and hours of a nurse or a doctor times what is known by then (`care.saves`): next to nothing
+# in 1750, one death in ten about 1930, one in five today (people/given.rs, people/dying.rs).
+
+[[idea]]
+key = "planned_families"
+branch = "health"
+year = 1760
+craft = "hygiene"
+effects = [{ what = "births.planned", to = 1.0 }]
+wikipedia = "Demographic transition"
+mark = "chosen"
+marks = { year = "read_before" }
+source = "French women had 4.5 children about 1760 and 3.5 about 1800, before anybody else had fewer; elsewhere it was taken up from 1877 on (G. Blanc 2023; B. Beach and W. W. Hanlon 2019, in comparison/reading/children.md). A town that knows of it has a few couples who plan. It spreads as far as people have more children than they want (people/couples.rs)."
+
+[[idea]]
+key = "inoculation"
+branch = "health"
+year = 1762
+craft = "medicines"
+effects = [{ what = "deaths.young", of = "treatment", times = 0.95 }]
+wikipedia = "Inoculation"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "From memory: known in England since 1721; the Suttons made it cheap from 1762. It killed 2 in 100 where smallpox killed 8 to 15, and worked in villages that did it all at once; whether it did anything in the large towns is disputed (comparison/reading/deaths.md)."
 
 [[idea]]
 key = "smallpox_vaccine"
@@ -34,12 +60,24 @@ year = 1796
 in_use = [["cattle", "milk"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", of = "vaccines", times = 0.9 },
+  { what = "deaths.young", of = "vaccines", times = 0.8 },
   { what = "deaths.grown", of = "vaccines", times = 0.98 },
 ]
 wikipedia = "Smallpox vaccine"
 mark = "chosen"
-source = "From memory: Jenner, 1796. Smallpox was about one death in twelve, nearly all of them children, from memory of London's bills."
+marks = { effects = "worked_out" }
+source = "From memory: Jenner, 1796. Smallpox was 4 in 100 of all deaths in the villages of southern England, 8 in Sweden and in northern villages and over 20 in Manchester, nearly all of them children under ten but in the south (R. Davenport and others 2018 and 2016, in comparison/reading/deaths.md)"
+
+[[idea]]
+key = "trained_midwives"
+branch = "health"
+year = 1829
+craft = "medicine"
+effects = [{ what = "deaths.childbed", of = "treatment", times = 0.42 }]
+wikipedia = "Midwifery"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "12 mothers died of 1,000 births in England before 1800 and 5 in the 19th century (Cambridge Group 2024); twice as many trained midwives took off 20 to 40 in 100 in Sweden from 1830 to 1894 (P. Lorentzon and P. Pettersson-Lidbom 2021, abstract). Year from memory: Sweden's midwives were let use instruments from 1829."
 
 [[idea]]
 key = "anaesthetics"
@@ -47,7 +85,9 @@ branch = "health"
 year = 1846
 in_use = [["spirits"]]
 craft = "medicine"
-effects = [{ what = "deaths.grown", of = "treatment", times = 0.99 }]
+effects = [
+  { what = "deaths.grown", of = "treatment", times = 0.99 },
+]
 wikipedia = "Anesthesia"
 mark = "chosen"
 source = "From memory: Morton with ether, 1846. Effect a guess."
@@ -60,13 +100,14 @@ in_use = [["pipes", "cast_iron", "piped_water"]]
 craft = "hygiene"
 effects = [
   { what = "deaths.crowding", times = 0.75 },
-  { what = "deaths.young", times = 0.945 },
+  { what = "deaths.young", times = 0.97 },
+  { what = "deaths.grown", times = 0.85 },
   { what = "water.clean", to = 1.0 },
 ]
 wikipedia = "Water purification"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Snow and the Broad Street pump, 1854. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says. The pipes, filters and sewers count where they are built."
+source = "From memory: Snow and the Broad Street pump, 1854. Typhoid and typhus fell by nine tenths from the 1860s to 1901-10 in town and country alike (A. Hinde and B. Harris 2019). Its part of what the ideas of its time did together, as the head of this file says. The pipes, filters and sewers count where they are built."
 
 [[idea]]
 key = "trained_nursing"
@@ -74,13 +115,13 @@ branch = "health"
 year = 1860
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", of = "treatment", times = 0.945 },
+  { what = "deaths.grown", of = "treatment", times = 0.95 },
   { what = "learn.speed", of = "nurse", times = 1.2 },
 ]
 wikipedia = "Nursing"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Nightingale's school, 1860. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says."
+source = "From memory: Nightingale's school, 1860. Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "germ_theory"
@@ -89,14 +130,15 @@ year = 1865
 in_use = [["glass"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.young", times = 0.838 },
-  { what = "deaths.grown", of = "treatment", times = 0.841 },
+  { what = "deaths.young", times = 0.95 },
+  { what = "deaths.grown", times = 0.65 },
   { what = "deaths.crowding", times = 0.9 },
+  { what = "care.saves", to = 0.1 },
 ]
 wikipedia = "Germ theory of disease"
 mark = "chosen"
 marks = { year = "read_before", effects = "worked_out" }
-source = "From memory: Pasteur, about 1865. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says. Year: Lister's first antiseptic treatment, on Pasteur's germs: carbolic on a compound fracture at Glasgow Royal Infirmary on 12 August 1865, published in 1867 (Worboys, 'Joseph Lister and the performance of antiseptic surgery', Notes and Records of the Royal Society (2013))"
+source = "From memory: Pasteur, about 1865. English babies died as often about 1900 as in the 1840s, and children of one to four a third less, mostly after 1870. Care: a good hospital between the wars saved 8 to 11 in 100 of the babies who would have died (A. Hollingsworth and others 2022). Its part of what the ideas of its time did together, as the head of this file says. Year: Lister's first antiseptic treatment, on Pasteur's germs: carbolic on a compound fracture at Glasgow Royal Infirmary on 12 August 1865, published in 1867 (Worboys, 'Joseph Lister and the performance of antiseptic surgery', Notes and Records of the Royal Society (2013))"
 
 [[idea]]
 key = "antiseptic_surgery"
@@ -106,13 +148,70 @@ after = ["germ_theory"]
 in_use = [["surgical_tools", "coal_tar"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", of = "ward_care", times = 0.892 },
-  { what = "deaths.young", of = "ward_care", times = 0.972 },
+  { what = "deaths.grown", of = "ward_care", times = 0.99 },
 ]
 wikipedia = "Antiseptic"
 mark = "chosen"
 marks = { year = "read_before", effects = "worked_out" }
-source = "From memory: Lister, 1867. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says. Year: Lister's first antiseptic treatment, on Pasteur's germs: carbolic on a compound fracture at Glasgow Royal Infirmary on 12 August 1865, published in 1867 (Worboys, 'Joseph Lister and the performance of antiseptic surgery', Notes and Records of the Royal Society (2013))"
+source = "From memory: Lister, 1867. His amputations went from 16 dead in 35 to 6 in 40, a handful of people beside all who died. Year: Lister's first antiseptic treatment, on Pasteur's germs: carbolic on a compound fracture at Glasgow Royal Infirmary on 12 August 1865, published in 1867 (Worboys, 'Joseph Lister and the performance of antiseptic surgery', Notes and Records of the Royal Society (2013))"
+
+[[idea]]
+key = "cigarettes"
+branch = "making"
+year = 1881
+in_use = [["tobacco"], ["paper"]]
+craft = "machining"
+effects = [{ what = "smoke.inhaled", to = 1.0 }]
+wikipedia = "Cigarette"
+mark = "chosen"
+source = "From memory: Bonsack's machine, patented in 1881, rolled two hundred a minute. The smoke of a cigarette is drawn into the lungs, that of a pipe hardly ever. What it does is felt a generation later (people/dying.rs)."
+
+[[idea]]
+key = "consumption_spreads"
+branch = "health"
+year = 1882
+after = ["germ_theory"]
+craft = "hygiene"
+effects = [{ what = "deaths.grown", times = 0.6 }]
+wikipedia = "History of tuberculosis"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "From memory: Koch found the germ of consumption in 1882. People learnt to keep the sick apart, to open windows and not to spit. Consumption gave 2.25 of the 9.05 years of life that England won from the 1850s to 1901-10, more than anything else, and fell by half in town and country alike (A. Hinde and B. Harris 2019)."
+
+[[idea]]
+key = "serum"
+branch = "health"
+year = 1894
+after = ["germ_theory"]
+in_use = [["horse", "medicines"]]
+craft = "medicines"
+effects = [{ what = "deaths.young", of = "medicines", times = 0.97 }]
+wikipedia = "Diphtheria antitoxin"
+mark = "chosen"
+source = "Of children ill with diphtheria in London's fever hospitals 47.4 in 100 under five died in 1894 and 30.2 in 1896, two thirds of them with serum (Asylums Board, in comparison/reading/deaths.md). That this is 3 in 100 of all deaths of children is that page's guess."
+
+[[idea]]
+key = "care_of_babies"
+branch = "health"
+year = 1905
+after = ["germ_theory", "safe_milk"]
+craft = "hygiene"
+effects = [{ what = "deaths.young", times = 0.62 }]
+wikipedia = "Infant mortality"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "From about 1900 to about 1930 babies' deaths in England and Wales fell by 57 in 100, before any drug (comparison/reading/deaths.md). How much of that mother's milk, clean bottles and visiting nurses did no source says. Year from memory: Huddersfield sent visitors to every newborn from 1905."
+
+[[idea]]
+key = "safe_work"
+branch = "organising"
+year = 1913
+craft = "factory_order"
+effects = [{ what = "deaths.work", times = 0.15 }]
+wikipedia = "Occupational safety and health"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "Killed at work of 1,000 in Britain: 0.26 in 1900, 0.16 in the 1920s, 0.03 in the 1970s, 0.005 since 2010 (S. Roberts and others 2021). Guards, helmets and somebody whose job it is. Year from memory: the National Safety Council of the United States."
 
 [[idea]]
 key = "safe_milk"
@@ -121,11 +220,13 @@ year = 1893
 after = ["germ_theory"]
 in_use = [["milk"]]
 craft = "hygiene"
-effects = [{ what = "deaths.young", times = 0.905 }]
+effects = [
+  { what = "deaths.young", times = 0.97 },
+]
 wikipedia = "Pasteurization"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Straus's milk depots in New York, 1893. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says."
+source = "From memory: Straus's milk depots in New York, 1893. Rules for clean milk did nothing that could be measured in 25 American cities (D. M. Anderson and others 2018), so most of what is said of it stands with the care of babies."
 
 [[idea]]
 key = "xrays"
@@ -134,11 +235,13 @@ year = 1896
 after = ["dynamo"]
 in_use = [["electricity"], ["glass"]]
 craft = "medicine"
-effects = [{ what = "deaths.grown", of = "ward_care", times = 0.945 }]
+effects = [
+  { what = "deaths.grown", of = "ward_care", times = 0.95 },
+]
 wikipedia = "X-ray"
 mark = "chosen"
 marks = { year = "read_before", effects = "worked_out" }
-source = "From memory: Röntgen in 1895, in hospitals within a year. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says. Year: 1895; in hospitals from 1896 (Wikipedia or the maker's own page)"
+source = "From memory: Röntgen in 1895, in hospitals within a year. Its part of what the ideas of its time did together, as the head of this file says. Year: 1895; in hospitals from 1896 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "vitamins"
@@ -148,13 +251,14 @@ after = ["feed_science"]
 in_use = [["milk", "fruit", "vegetables"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.young", times = 0.932 },
-  { what = "deaths.old", times = 0.914 },
+  { what = "deaths.young", times = 0.95 },
+  { what = "deaths.grown", times = 0.95 },
+  { what = "deaths.old", times = 0.95 },
 ]
 wikipedia = "Vitamin"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Hopkins and Funk, 1912. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says."
+source = "From memory: Hopkins and Funk, 1912. Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "insulin"
@@ -164,13 +268,13 @@ after = ["germ_theory"]
 in_use = [["meat"], ["medicines"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", of = "medicines", times = 0.972 },
-  { what = "deaths.old", of = "medicines", times = 0.942 },
+  { what = "deaths.grown", of = "medicines", times = 0.97 },
+  { what = "deaths.old", of = "medicines", times = 0.96 },
 ]
 wikipedia = "Insulin"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Banting and Best, 1922. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says."
+source = "From memory: Banting and Best, 1922. Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "childhood_vaccines"
@@ -179,11 +283,13 @@ year = 1923
 after = ["germ_theory", "smallpox_vaccine"]
 in_use = [["medicines", "vaccines"]]
 craft = "medicines"
-effects = [{ what = "deaths.young", of = "vaccines", times = 0.735 }]
+effects = [
+  { what = "deaths.young", of = "vaccines", times = 0.8 },
+]
 wikipedia = "Vaccination"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Diphtheria 1923, whooping cough 1926, polio 1955, measles 1963, taken together. Effect on deaths: its part of what all ideas of 1851 to 1931 did together, as the head of this file says."
+source = "From memory: Diphtheria 1923, whooping cough 1926, polio 1955, measles 1963, taken together. These and scarlet fever made up 9 in 100 of the whole fall in deaths from 1901 to 1971, much of it before the vaccines (B. Baillie and E. Hawe 2012); 0.8 is comparison/reading/deaths.md's."
 
 [[idea]]
 key = "sulfa_drugs"
@@ -193,13 +299,14 @@ after = ["germ_theory", "coal_tar_dyes"]
 in_use = [["coal_tar_dyes"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", of = "medicines", times = 0.845 },
-  { what = "deaths.grown", of = "medicines", times = 0.932 },
+  { what = "deaths.young", of = "medicines", times = 0.96 },
+  { what = "deaths.grown", of = "medicines", times = 0.96 },
+  { what = "deaths.childbed", of = "medicines", times = 0.7 },
 ]
 wikipedia = "Sulfonamide (medicine)"
 mark = "chosen"
 marks = { year = "read_before", effects = "worked_out" }
-source = "From memory: Prontosil, 1935. Effect on deaths: its part of what all ideas of 1932 to 1951 did together, as the head of this file says. Year: 1935, Domagk's Prontosil, the first sulfonamide, published and in general use (tried on patients from 1932) (Science History Institute, 'Gerhard Domagk')"
+source = "From memory: Prontosil, 1935. In the United States it took 2 to 3 in 100 of all deaths and 24 to 36 in 100 of mothers' deaths, 1937 to 1943 (S. Jayachandran and others 2010, abstract). Year: 1935, Domagk's Prontosil, the first sulfonamide, published and in general use (tried on patients from 1932) (Science History Institute, 'Gerhard Domagk')"
 
 [[idea]]
 key = "antibiotics"
@@ -209,14 +316,15 @@ after = ["germ_theory"]
 in_use = [["electric_motor"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", of = "antibiotics", times = 0.418 },
-  { what = "deaths.grown", of = "antibiotics", times = 0.787 },
-  { what = "deaths.old", of = "antibiotics", times = 0.944 },
+  { what = "deaths.young", of = "antibiotics", times = 0.65 },
+  { what = "deaths.grown", of = "antibiotics", times = 0.2 },
+  { what = "deaths.old", of = "antibiotics", times = 0.92 },
+  { what = "deaths.childbed", of = "antibiotics", times = 0.4 },
 ]
 wikipedia = "Antibiotic"
 mark = "chosen"
 marks = { year = "read_before", effects = "worked_out" }
-source = "From memory: Penicillin, found in 1928 and made in stirred tanks from 1942. The design page has 1935, the year of the sulfa drugs, which stand by themselves here. Effect on deaths: its part of what all ideas of 1932 to 1951 did together, as the head of this file says. Year: 1941, the first courses that cured, at Oxford; made in deep tanks from 1943 (Wikipedia or the maker's own page)"
+source = "From memory: Penicillin, found in 1928 and made in stirred tanks from 1942; and the drugs against consumption that followed it from 1946, with which most of what still killed the young grown went. Deaths at twenty-five halved from 1930 to 1950 and again by 1970 (comparison/reading/deaths.md). Its part of what the ideas of its time did together, as the head of this file says. Year: 1941, the first courses that cured, at Oxford; made in deep tanks from 1943 (Wikipedia or the maker's own page)"
 
 [[idea]]
 key = "tobacco_and_lungs"
@@ -225,13 +333,12 @@ year = 1950
 in_use = [["tobacco"]]
 craft = "hygiene"
 effects = [
-  { what = "deaths.grown", times = 0.971 },
-  { what = "deaths.old", times = 0.978 },
+  { what = "good.liked", of = "tobacco", times = 0.5 },
 ]
 wikipedia = "Health effects of tobacco"
 mark = "chosen"
-marks = { effects = "worked_out" }
-source = "From memory: Doll and Hill, 1950. Effect a guess; the harm of smoking itself is nowhere in the game."
+marks = { effects = "chosen" }
+source = "From memory: Doll and Hill, 1950. About half of the fall in heart deaths in England and Wales from 1981 to 2000 was less smoking (B. Unal and others 2004, abstract); that half as many like it is a guess. The deaths follow a generation after the tobacco (people/dying.rs)."
 
 [[idea]]
 key = "modern_medicine"
@@ -241,14 +348,16 @@ after = ["antibiotics"]
 in_use = [["vacuum_tube", "transistor"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.young", of = "ward_care", times = 0.175 },
-  { what = "deaths.grown", of = "ward_care", times = 0.576 },
-  { what = "deaths.old", of = "ward_care", times = 0.811 },
+  { what = "deaths.young", of = "ward_care", times = 0.76 },
+  { what = "deaths.grown", of = "ward_care", times = 0.5 },
+  { what = "deaths.old", of = "ward_care", times = 0.7 },
+  { what = "deaths.childbed", of = "ward_care", times = 0.1 },
+  { what = "care.saves", to = 0.2 },
 ]
 wikipedia = "Intensive care medicine"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Copenhagen's wards for polio, 1952, and trials with drawn lots from 1948. Effect on deaths: its part of what all ideas of 1952 to 2018 did together, as the head of this file says."
+source = "From memory: Copenhagen's wards for polio, 1952, and trials with drawn lots from 1948. Care: the health service of 1948 saved 8 to 17 in 100 of the babies who would have died (M. Martin-Bassols and others 2026). Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "contraceptive_pill"
@@ -257,10 +366,13 @@ year = 1960
 after = ["modern_medicine"]
 in_use = [["medicines"]]
 craft = "medicines"
-effects = [{ what = "births", of = "medicines", times = 0.88 }]
+effects = [
+  { what = "births", of = "medicines", times = 0.95 },
+]
 wikipedia = "Combined oral contraceptive pill"
 mark = "chosen"
-source = "From memory: On sale in the United States from 1960. Effect a guess: most of the fall in births has other causes, which `people` reckons."
+marks = { effects = "worked_out" }
+source = "From memory: On sale in the United States from 1960. American women born in 1910 had 2.3 children without it (comparison/reading/children.md), so it does little for people who plan already."
 
 [[idea]]
 key = "heart_medicines"
@@ -270,13 +382,13 @@ after = ["modern_medicine"]
 in_use = [["medicines"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", of = "medicines", times = 0.814 },
-  { what = "deaths.old", of = "medicines", times = 0.75 },
+  { what = "deaths.grown", of = "medicines", times = 0.9 },
+  { what = "deaths.old", of = "medicines", times = 0.9 },
 ]
 wikipedia = "Beta blocker"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Propranolol 1964, statins 1987. Effect on deaths: its part of what all ideas of 1952 to 2018 did together, as the head of this file says."
+source = "From memory: Propranolol 1964, statins 1987. Treatment was 42 in 100 of the fall in heart deaths from 1981 to 2000 (B. Unal and others 2004, abstract); with strokes and the years before and after, 0.9 for the old is comparison/reading/deaths.md's."
 
 [[idea]]
 key = "oral_rehydration"
@@ -285,11 +397,26 @@ year = 1968
 after = ["germ_theory"]
 in_use = [["sugar"], ["salt"]]
 craft = "medicine"
-effects = [{ what = "deaths.young", times = 0.736 }]
+effects = [
+  { what = "deaths.young", times = 0.95 },
+]
 wikipedia = "Oral rehydration therapy"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Dhaka, 1968. Effect on deaths: its part of what all ideas of 1952 to 2018 did together, as the head of this file says."
+source = "From memory: Dhaka, 1968. Little where water is clean, and much where it is not. Its part of what the ideas of its time did together, as the head of this file says."
+
+[[idea]]
+key = "newborn_wards"
+branch = "health"
+year = 1971
+after = ["modern_medicine"]
+in_use = [["transistor", "integrated_circuit"]]
+craft = "medicine"
+effects = [{ what = "deaths.young", of = "ward_care", times = 0.32 }]
+wikipedia = "Neonatal intensive care unit"
+mark = "chosen"
+marks = { effects = "worked_out" }
+source = "From memory: Gregory held the lungs of early babies open with a little pressure from 1971. Babies' deaths in the United Kingdom fell from 19 to 5.6 of 1,000 between 1970 and 2000 (comparison/reading/deaths.md); what such wards did by themselves nobody could be found to say."
 
 [[idea]]
 key = "scanner"
@@ -299,13 +426,13 @@ after = ["xrays", "integrated_circuit"]
 in_use = [["integrated_circuit", "office_computer"]]
 craft = "medicine"
 effects = [
-  { what = "deaths.grown", of = "ward_care", times = 0.904 },
-  { what = "deaths.old", of = "ward_care", times = 0.936 },
+  { what = "deaths.grown", of = "ward_care", times = 0.95 },
+  { what = "deaths.old", of = "ward_care", times = 0.92 },
 ]
 wikipedia = "CT scan"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Hounsfield, 1972; magnetic scanners from 1980, which is the design page's year. Effect on deaths: its part of what all ideas of 1952 to 2018 did together, as the head of this file says."
+source = "From memory: Hounsfield, 1972; magnetic scanners from 1980, which is the design page's year. Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "aimed_medicines"
@@ -315,13 +442,13 @@ after = ["modern_medicine", "microprocessor"]
 in_use = [["medicines"], ["microprocessor", "processor", "server"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.grown", of = "medicines", times = 0.858 },
-  { what = "deaths.old", of = "medicines", times = 0.898 },
+  { what = "deaths.grown", of = "medicines", times = 0.95 },
+  { what = "deaths.old", of = "medicines", times = 0.85 },
 ]
 wikipedia = "Targeted therapy"
 mark = "chosen"
 marks = { effects = "worked_out" }
-source = "From memory: Trastuzumab, 1998. Effect on deaths: its part of what all ideas of 1952 to 2018 did together, as the head of this file says."
+source = "From memory: Trastuzumab, 1998. Its part of what the ideas of its time did together, as the head of this file says."
 
 [[idea]]
 key = "ageing_medicine"

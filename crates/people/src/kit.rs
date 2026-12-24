@@ -140,6 +140,8 @@ pub(crate) struct HomeGood {
     pub by_hand: f64,
     /// It grows on the land.
     pub grown: bool,
+    /// Kilograms of one measure that go up in smoke, and into somebody's lungs.
+    pub smoked: f64,
 }
 
 /// Measures a year for each person of which anybody has a use, hours of whoever gives it a year
@@ -172,6 +174,8 @@ pub(crate) struct TradeKit {
     /// Of the years at school, those at a university.
     pub study: f64,
     pub strength: f64,
+    /// Killed at it in a year, as a share. None: as many as in most work.
+    pub killed: Option<f64>,
     pub at_home: bool,
     /// Learnt in weeks, by anybody.
     pub quick: bool,
@@ -293,6 +297,7 @@ impl Kit {
                 tonnes: on_a_cart(g),
                 by_hand,
                 grown: grown[id.index()],
+                smoked: if g.smoked { g.weight_t * 1000.0 } else { 0.0 },
             });
         }
 
@@ -367,6 +372,7 @@ impl Kit {
                 work: t.work_years,
                 study: t.study_years,
                 strength: t.strength,
+                killed: t.killed.map(|n| n / 1000.0),
                 at_home: t.at_home,
                 quick: t.school_years <= 0.0 && t.work_years <= givens.get(&QUICK_YEARS),
             })

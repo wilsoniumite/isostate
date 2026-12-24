@@ -459,6 +459,20 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("bench.hours".into(), g.bench.as_ref().map_or(0.0, |b| b.hours)),
         ("bench.an_hour".into(), g.bench_hour as f64),
         ("bare".into(), town.shelf.bare * mouths(g)),
+        ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
+        ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
+        ("ready".into(), {
+            let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+            crate::couples::means(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g)
+        }),
+        ("wish".into(), g.wish as f64),
+        ("child_costs".into(), g.child_costs as f64),
+        ("plans".into(), g.plans as f64),
+        ("put_off".into(), g.put_off as f64),
+        ("usual".into(), g.usual as f64),
+        ("fresh".into(), g.fresh as f64),
+        ("smoked".into(), g.smoked[1] as f64),
+        ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
     for (w, now) in g.wants.iter().enumerate() {

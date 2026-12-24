@@ -106,7 +106,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
                 match cells.iter_mut().find(|c| c.born == born) {
                     Some(c) => c.n[sex] += n as u32,
                     None => {
-                        let mut c = Cell { born, n: [0; 2] };
+                        let mut c = Cell { born, ..Cell::default() };
                         c.n[sex] = n as u32;
                         cells.push(c);
                     }
@@ -150,6 +150,8 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         g.grew = false;
         (g.grown, g.kids) = (grown, kids);
         g.tidy();
+        // Who lives with whom, as people of the time have always married.
+        crate::couples::as_ever(ctx, &mut g, |age| maths::ease(14.0, 27.0, age));
         g.school = way.folk.school as f32;
         g.school_to = (ctx.given(&SCHOOL_FROM) + way.folk.school * ctx.given(&AS_PARENTS)) as f32;
         g.learnt = crate::learning::knows(ctx, town, kind.trade);

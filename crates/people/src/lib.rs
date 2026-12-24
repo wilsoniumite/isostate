@@ -22,7 +22,8 @@
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
-//! | `cures`, `sickness` | what keeps them alive, and what goes about from town to town |
+//! | `couples` | who lives with whom, and how many children they have |
+//! | `dying`, `cures`, `sickness` | what they die of, what keeps them alive, and what goes about from town to town |
 //! | `studies` | going away to a university, and where they settle afterwards |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
@@ -38,7 +39,9 @@
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
 mod buying;
+mod couples;
 mod cures;
+mod dying;
 mod frontier;
 mod given;
 mod group;
@@ -114,6 +117,8 @@ pub(crate) struct Sea {
     pub news: f64,
     /// Settlers who live in each port's country still, for their kin.
     pub came: Vec<f64>,
+    /// By the town they left: those who sailed and may still come home.
+    pub gone: Vec<f64>,
     pub told: Option<Day>,
 }
 
@@ -229,6 +234,19 @@ impl People {
     }
 }
 
+/// Tonnes of raw coal that would smoke as much as what somebody has bought to burn, as far as he burns
+/// it in the town itself. Merchants carry it on, and what a village burns blows over its fields.
+fn smoke_of(look: &Look, t: &board::TradeDone) -> f64 {
+    let Ware::Good(good) = look.facts.wares[t.ware] else { return 0.0 };
+    let g = &look.facts.goods[good];
+    let Some(burns) = g.burns.filter(|b| b.smoke > 0.0) else { return 0.0 };
+    if !matches!(t.buyer, Party::Group(_) | Party::Works(_) | Party::Council(_)) { return 0.0; }
+    // Raw coal has 27 gigajoules a tonne and is what a fuel's smoke is measured by
+    // (facts/goods/fuel.toml).
+    const COAL_MJ: f64 = 27_000.0;
+    t.amount.to_f64() * burns.mj / COAL_MJ * burns.smoke * (1.0 - look.board.out_there(t.buyer, look.land))
+}
+
 fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
     groups.binary_search_by_key(&id, |g| g.id).ok()
 }
@@ -299,6 +317,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             let g = &mut groups[n];
             match ware {
                 Ware::Good(good) => {
+                    if let Some(h) = kit.place(good) { g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32; }
                     if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) {
                         enjoy(kit, g, h, t.amount.to_f64());
                         if let Some(store) = g.store {
@@ -416,6 +435,7 @@ impl Part for People {
         // What came of today, sorted by town: a market serves only purses of its own.
         let mut trades: Vec<Vec<u32>> = vec![Vec::new(); self.towns.len()];
         for (n, t) in done.trades.iter().enumerate() {
+            if let Some(town) = self.towns.get_mut(t.town.index()) { town.burnt += smoke_of(look, t); }
             if (matches!(t.buyer, Party::Group(_)) || matches!(t.seller, Party::Group(_)))
                 && let Some(list) = trades.get_mut(t.town.index())
             {

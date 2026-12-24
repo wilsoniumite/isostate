@@ -10,11 +10,19 @@
 //! What goes by the pump ends with clean water and drains. What goes from mouth to mouth does not
 //! care about either, and is held off by a vaccine where people have had it. An antibiotic
 //! stops neither, and saves most of those who lie ill.
+//!
+//! **Hunger and fever go together** (`by_hunger`). Where many go hungry a fever begins sooner, in
+//! clothes that nobody has the strength to boil; it finds bodies that cannot fight it; and those who
+//! take to the roads for bread carry it from town to town ([`brought`]). Of those who died in the
+//! Irish famine about half died of such fevers and few of hunger itself.
+//!
+//! **Whoever comes from the country** has not had what the town had as a child, and is struck like
+//! one ([`crate::group::Group::fresh`]).
 
 use crate::given::*;
 use crate::group::Group;
 use crate::town::{Ctx, Out, Town};
-use crate::cures;
+use crate::{cures, dying};
 use base::*;
 use board::{Happening, Thing, What};
 use serde::{Deserialize, Serialize};
@@ -39,17 +47,17 @@ impl Fever {
 /// How far foul water carries it here beside a town with neither main nor drain, and how far it
 /// goes at all. What people do for themselves once they know why (`deaths.crowding`) counts for
 /// the water: they boil it.
-fn goes_about(ctx: &Ctx, town: &Town, by_water: f64) -> f64 { by_water * dirt(ctx, town) * town.times.crowding + 1.0 - by_water }
+fn goes_about(town: &Town, by_water: f64) -> f64 { by_water * dying::foul(town) * town.times.crowding + 1.0 - by_water }
 
-/// What water and drains leave of the sickness of crowds. Each takes its own part, and neither the
-/// other's.
-pub(crate) fn dirt(ctx: &Ctx, town: &Town) -> f64 {
-    (1.0 - ctx.given(&WATER_SAVES) * town.water * town.times.water_clean - ctx.given(&DRAINS_SAVES) * town.drains).max(0.0)
-}
+/// How much sooner it begins and how much faster it goes round where this part of a town is hungry,
+/// beside a town that is fed. A sickness that is all of hunger begins nowhere else.
+fn hunger_feeds(ctx: &Ctx, s: &facts::Sickness, hungry: f64) -> f64 { 1.0 - s.by_hunger + s.by_hunger * ctx.given(&HUNGER_BREEDS) * hungry }
 
-/// How much likelier the young, the grown and the old of a group die of what goes about now.
+/// How much likelier the young, the grown and the old of a group die of what goes about now, as a
+/// share of the dangers of a quiet year.
 pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
-    let mut out = [1.0; 3];
+    let mut out = [0.0; 3];
+    let short = (1.0 - g.body as f64).max(0.0);
     for (s, f) in ctx.look.facts.sicknesses.iter().zip(&town.fevers) {
         if f.now <= 0.0 { continue; }
         let has = |good: Option<GoodId>| good.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| cures::reach(ctx, g, n));
@@ -57,7 +65,11 @@ pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
         // It cures from the day somebody here knows how to make or to give it: before that nobody
         // has any.
         let left = (1.0 - held) * (1.0 - ctx.given(&CURED) * has(s.cured_by));
-        for (all, hits) in out.iter_mut().zip(s.hits) { *all += ctx.given(&FEVER_KILLS) * f.now * hits * left; }
+        // Whoever has never met it is struck like a child.
+        let fresh = g.fresh as f64;
+        let hits = s.hits.map(|n| maths::lerp(n, n.max(s.hits[0]), fresh));
+        let weak = 1.0 + ctx.given(&HUNGER_WEAKENS) * s.by_hunger * short;
+        for (all, hits) in out.iter_mut().zip(hits) { *all += ctx.given(&FEVER_KILLS) * f.now * hits * left * weak; }
     }
     out
 }
@@ -79,21 +91,25 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
         let mut f = town.fevers[n];
         f.immune *= 1.0 - 7.0 / (365.0 * s.safe_years.max(0.1));
         f.held = if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 };
-        let about = goes_about(ctx, town, s.by_water);
+        let feeds = hunger_feeds(ctx, s, town.face.hungry);
+        let about = goes_about(town, s.by_water);
         // What another town sent is here already ([`travels`]).
         let came = f.now > 0.0;
         if !came {
             // The more people, the likelier that it begins among them.
-            let a_year = ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * f.open();
+            let a_year = ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * f.open() * feeds;
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
             if !f.told { out.tray.tell(news(ctx, town, s, f.now, people, came)); }
             f.told = true;
-            travels(ctx, town, n, s, f.now, out);
+            travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * feeds), out);
             // It finds fewer every week who have not had it.
             f.immune = (f.immune + 0.12 * f.now * about.max(0.2) * (1.0 - f.held)).min(1.0);
-            f.now *= 1.0 - (1.0 - f.open()) * 0.6;
+            // While people starve there are always more whom it finds: a fever of hunger ends with
+            // the hunger.
+            let burns_out = 1.0 - (1.0 - f.open()) * 0.6;
+            f.now *= if s.by_hunger > 0.0 { maths::lerp(burns_out * (1.0 - 0.1 * s.by_hunger), 1.0, (s.by_hunger * town.face.hungry * 2.0).min(0.9)) } else { burns_out };
             if f.now < 0.03 { (f.now, f.told) = (0.0, false); }
         }
         town.fevers[n] = f;
@@ -110,7 +126,19 @@ fn travels(ctx: &Ctx, town: &Town, n: usize, s: &facts::Sickness, now: f64, out:
         if id == town.id || !face.alive || there.now > 0.0 || route.hours > 200.0 { continue; }
         let near = maths::exp(-(route.hours as f64) / 12.0);
         let likely = ctx.given(&FEVER_TRAVELS) * now * near * (face.people / (face.people + 5000.0)) * there.open();
-        if luck.nth(id.0 as i64).happens(likely) { out.fevers.push((id, n, now * 0.9)); }
+        if luck.nth(id.0 as i64).happens(likely) { out.fevers.push((id, n, now.min(1.0) * 0.9)); }
+    }
+}
+
+/// So many people came into a town from one where fevers go about. Some of them carry one. And those
+/// who have not met the town's own fevers make it that much readier for the next.
+pub(crate) fn brought(look: &board::Look, from: &[Fever], into: &mut Town, n: f64, fresh: f64, luck: Chance) {
+    let people = into.face.people.max(n).max(1.0);
+    for (i, f) in into.fevers.iter_mut().enumerate() {
+        f.immune *= people / (people + n * fresh);
+        let there = from.get(i).map_or(0.0, |f| f.now);
+        let carried = 1.0 - maths::exp(-n * there * look.given(&CARRY_IT) * look.facts.sicknesses[i].by_hunger);
+        if f.now <= 0.0 && there > 0.0 && luck.nth(i as i64).happens(carried * f.open()) { f.now = 0.5 * there; }
     }
 }
 

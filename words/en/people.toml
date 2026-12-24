@@ -161,6 +161,8 @@
 "tip.sickness.smallpox" = "It goes from mouth to mouth and takes mostly children. Whoever has had it is safe for life, and so is whoever has been vaccinated."
 "sickness.bowel_fever" = "Bowel fever"
 "tip.sickness.bowel_fever" = "Cholera, typhoid and the flux. It comes with foul water, and ends where water is clean and drains are laid."
+"sickness.famine_fever" = "Famine fever"
+"tip.sickness.famine_fever" = "Typhus and its kin, carried by lice where people are too poor to boil their clothes. It begins among the hungry, goes along the roads with those who look for bread, and ends with the hunger."
 "sickness.throat_fever" = "Throat fever"
 "tip.sickness.throat_fever" = "Diphtheria, scarlet fever, whooping cough and measles. It goes through the schools. Vaccines keep it off."
 "sickness.influenza" = "Influenza"
