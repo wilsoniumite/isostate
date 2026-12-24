@@ -220,9 +220,9 @@ impl Carrier {
     pub fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.rounds = [self.rounds[0] + (self.rounds[1] - self.rounds[0]) / 30.0, 0.0];
         // What waited is a day's work less, and yesterday's loads go into the month's mean. The
-        // hands go to every way by what waits there, and do as much on each as it has feed and
-        // vehicles for. Where half the boats are missing half as much gets away by water, and the
-        // carts go on as they did.
+        // hands go to every way by what waits there, and do as much on each as it has feed for; and no more
+        // gets away than the carts and boats can take that stand in the yard. Where half the boats are missing
+        // half of a usual day's work gets away by water, and the carts go on as they did.
         //
         // Droves go first, for beasts that wait eat all the same: they need nobody's cart, only hands, and
         // get up to half of them while carts are waiting too.
@@ -234,10 +234,11 @@ impl Carrier {
         let rest = 1.0 - walks / hands;
         let whole = carts;
         let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
-        for (w, able) in self.work.iter_mut().zip(able).filter(|(w, _)| w.waits_h > 0.0) {
-            // With no boat of his own a carrier hands the load to a boat of the next town.
-            let sound = if w.sound > 0.0 { w.sound.max(0.02) as f64 } else { f64::INFINITY };
-            let days = whole / able / sound;
+        for (k, (w, able)) in self.work.iter_mut().zip(able).enumerate().filter(|(_, (w, _))| w.waits_h > 0.0) {
+            // The yard is made for the month's mean. With no boat of his own a carrier hands the load to a boat of the next town.
+            let usual = self.fares.get(k).map_or(0.0, |f| w.km as f64 * f.hours_km as f64 + w.loads as f64 * f.hours_load as f64);
+            let by_carts = if w.sound > 0.0 && w.sound < 1.0 && usual > 0.0 { w.waits_h as f64 / (w.sound.max(0.02) as f64 * usual) } else { 0.0 };
+            let days = (whole / able).max(by_carts);
             w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
@@ -334,17 +335,19 @@ impl Carrier {
         let under_way = look.given(&UNDER_WAY);
         let hand = loader(look, common);
         for (k, w) in self.work.iter().enumerate() {
+            // Hands without a cart would only stand beside those who have one.
+            let sound = if w.sound > 0.0 { w.sound as f64 } else { 1.0 };
             if w.km > 0.0 {
                 if let Some(c) = self.sends(look, k, false) {
-                    n.vehicles(look, c, w.km as f64 / c.carries_t.max(1e-6), under_way);
+                    n.vehicles(look, c, w.km as f64 / c.carries_t.max(1e-6), under_way, sound);
                 }
                 if let Some(t) = hand {
-                    n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64);
+                    n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound);
                 }
             }
             if w.people > 0.0 {
                 if let Some(c) = self.sends(look, k, true) {
-                    n.vehicles(look, c, w.people as f64 / c.seats.max(1e-6), under_way);
+                    n.vehicles(look, c, w.people as f64 / c.seats.max(1e-6), under_way, 1.0);
                 }
             }
         }
@@ -379,7 +382,8 @@ impl Carrier {
         let under_way = look.given(&UNDER_WAY);
         // More than the month's mean while loads are waiting for hands. Where they wait for a
         // cart, more hands would only stand beside it.
-        let catch = 1.0 + self.waits_h as f64 / self.able(look, 1.0) / look.given(&CLEARS_DAYS);
+        let for_hands = self.work.iter().filter(|w| w.sound <= 0.0 || w.sound >= 0.9).map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64;
+        let catch = 1.0 + for_hands / self.able(look, 1.0) / look.given(&CLEARS_DAYS);
         let family = look.given(&FAMILY_HOURS) * under_way;
         let hired = (1.0 - family / (whole * catch).max(1e-9)).max(0.0);
         let mut trades: Vec<TradeId> = needs.hours.iter().map(|h| h.0).chain(self.jobs.iter().map(|j| j.trade)).collect();
@@ -669,10 +673,11 @@ impl Carrier {
 }
 
 impl Needs {
-    fn vehicles(&mut self, look: &Look, c: &Kind, km: f64, under_way: f64) {
+    /// For so many kilometres of a vehicle in a day, with hands for the part of them that can be driven now.
+    fn vehicles(&mut self, look: &Look, c: &Kind, km: f64, under_way: f64, sound: f64) {
         let speed = c.km_an_hour.max(0.01);
         for (trade, n) in &c.crew {
-            self.hours_of(*trade, km * n / speed);
+            self.hours_of(*trade, km * n / speed * sound);
         }
         for (good, n) in &c.burns {
             // Oats are used up. A horse stands in the yard and grows old there.
