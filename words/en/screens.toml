@@ -973,6 +973,7 @@
 "way.saves.nothing" = "Nothing: another way costs no more"
 "way.cost" = "Built for"
 "tip.way.cost" = "What was paid for it when it was laid and bettered, as it was told then: ground, hands and goods. What the old country laid nobody has written down."
+"way.by_hand" = "Nothing: put there by hand"
 "way.builder" = "Laid by"
 "way.bettered_here" = "A stretch made better"
 "way.opened_here" = "A stretch opened"

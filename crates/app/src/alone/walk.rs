@@ -551,7 +551,8 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
         "site" => Thing::Site(match number { Some(n) => SiteId(n), None => best(l.sites.iter().map(|(i, x)| (i, x.town, f64::from(i.0))), &within)?.ok_or_else(|| none("site"))? }),
         "link" => Thing::Link(match number {
             Some(n) => LinkId(n),
-            // The busiest way of all.
+            // The busiest of a kind, by the kind's name in the facts, or of all.
+            None if let Some(kind) = f.find.way_kind.get(name) => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none() && x.kind == *kind).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).map(|x| x.0).ok_or_else(|| none("way"))?,
             None => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none()).max_by(|a, b| (a.1.tonnes[0] + a.1.tonnes[1]).total_cmp(&(b.1.tonnes[0] + b.1.tonnes[1]))).map(|x| x.0).ok_or_else(|| none("way"))?,
         }),
         "bed" => Thing::Bed(BedId(match number { Some(n) => n, None => by_name(name, &mut l.beds.iter().map(|(i, x)| (i.0, f.ores[x.bed.ore].name.clone())), "bed of ore")? })),

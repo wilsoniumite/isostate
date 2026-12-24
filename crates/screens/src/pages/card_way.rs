@@ -98,7 +98,9 @@ pub(crate) fn whole(c: &Ctx, id: LinkId, out: &mut Vec<El<Act>>) -> bool {
         let all: f64 = built.iter().filter_map(|w| w.coin).map(|x| x.to_f64()).sum();
         let mut about = tip("way.cost");
         for w in built.iter().filter(|w| w.coin.is_some()).take(8) { about = about.part(Word::from(w.day.year().to_string()), w.coin.map_or(0.0, |x| x.to_f64()), Unit::Pounds); }
-        out.push(pair(term(c.w("way.cost"), TextLook::Body, about), El::Text { text: c.num(all, Unit::Pounds), look: TextLook::Number }));
+        // What the player's hand put there cost nobody anything.
+        let cost = if all > 0.0 { El::Text { text: c.num(all, Unit::Pounds), look: TextLook::Number } } else { small(c.w("way.by_hand")) };
+        out.push(pair(term(c.w("way.cost"), TextLook::Body, about), cost));
         let mut by: Vec<Thing> = Vec::new();
         for b in built.iter().filter_map(|w| w.by) { if !by.contains(&b) { by.push(b); } }
         out.extend(by.iter().take(3).map(|b| pair(small(c.w("way.builder")), thing_link(c, *b))));
