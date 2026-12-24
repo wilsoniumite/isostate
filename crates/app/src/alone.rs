@@ -32,6 +32,7 @@ mod small;
 pub mod smoke;
 mod sounds;
 mod stopwatch;
+mod streams;
 mod lives;
 mod taking;
 mod towns;

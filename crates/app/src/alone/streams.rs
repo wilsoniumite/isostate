@@ -1,0 +1,162 @@
+//! The plan of the first day beside what is lived, stream by stream (`iso-run morning --streams`).
+//!
+//! The plan says who uses how much of each good, who makes it, and where the hours of all hands go. Here
+//! the same is added up of what is really done, so it can be seen who did not buy, make or hire what
+//! the plan had, and what he did instead. Two tables for each stretch of days: the hours of a head,
+//! and the goods by who uses them.
+
+use super::setup::Setup;
+use base::*;
+use board::{LivesOn, TownYear, WorkPlace};
+use facts::Ware;
+use std::collections::BTreeMap;
+use world::World;
+
+const DAYS: f64 = 365.0;
+
+/// Who makes or uses something, as the plan tells them apart.
+const HOMES: usize = 0;
+const WORKS: usize = 1;
+const FARMS: usize = 2;
+const OTHERS: usize = 3;
+const WHO: [&str; 4] = ["homes", "works", "farms", "others"];
+
+/// Listens to nobody in particular, so that what everybody makes and uses is added up.
+pub(super) fn begin(world: &mut World) { world.listen(Some(world::Ear::default())); }
+
+/// What has been added up since it was last told, by good and by whom: made and used a year.
+struct Flows { made: Vec<[f64; 4]>, used: Vec<[f64; 4]>, spoiled: Vec<f64> }
+
+fn lived(world: &mut World, goods: usize, days: f64) -> Flows {
+    let mut out = Flows { made: vec![[0.0; 4]; goods], used: vec![[0.0; 4]; goods], spoiled: vec![0.0; goods] };
+    for ((who, why, good), n) in world.sums() {
+        let g = good.index();
+        let a_year = n * DAYS / days;
+        if why == "spoiled" { out.spoiled[g] -= a_year; continue; }
+        let at = match who { "people" => HOMES, "works" | "firms" => WORKS, "farms" => FARMS, _ => OTHERS };
+        if a_year > 0.0 { out.made[g][at] += a_year } else { out.used[g][at] -= a_year }
+    }
+    out
+}
+
+/// The same of the plan. What the plan does not say of whom it is, the farms, the menders and the carts have.
+fn planned(years: &[TownYear], heads: &[f64], facts: &facts::Catalogue) -> Flows {
+    let goods = facts.goods.len();
+    let mut out = Flows { made: vec![[0.0; 4]; goods], used: vec![[0.0; 4]; goods], spoiled: vec![0.0; goods] };
+    let (mut uses, mut makes) = (vec![0.0f64; goods], vec![0.0f64; goods]);
+    for (y, heads) in years.iter().zip(heads) {
+        for (g, n) in &y.uses { uses[g.index()] += n; }
+        for (g, n) in &y.makes { makes[g.index()] += n; }
+        for f in &y.folk { for (g, n) in &f.uses { out.used[g.index()][HOMES] += n * f.share * heads; } }
+        for w in &y.work {
+            let at = match w.place { WorkPlace::Home => HOMES, WorkPlace::Yard { .. } => FARMS, _ => WORKS };
+            for (g, n) in &w.takes { out.used[g.index()][at] += n * w.runs; }
+            for (g, n) in &facts.recipes[w.recipe].makes { out.made[g.index()][at] += n * w.runs; }
+        }
+    }
+    for g in 0..goods {
+        out.used[g][FARMS] += (uses[g] - out.used[g].iter().sum::<f64>()).max(0.0);
+        out.made[g][FARMS] += (makes[g] - out.made[g].iter().sum::<f64>()).max(0.0);
+    }
+    out
+}
+
+/// So many days have passed since the last time.
+pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f64, all: bool) {
+    let facts = &setup.facts;
+    let lived = lived(world, facts.goods.len(), days);
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let plan = planned(world.planned(), &heads, facts);
+    hands(world, &heads);
+
+    let mean = |g: usize| { let ware = facts.ware(Ware::Good(GoodId::new(g))).index(); first.iter().map(|t| t[ware]).sum::<f64>() / first.len().max(1) as f64 };
+    let now = |g: usize| {
+        let ware = facts.ware(Ware::Good(GoodId::new(g)));
+        let list: Vec<f64> = world.board().towns_alive().filter_map(|(t, _)| world.board().wares[(t, ware)].going).map(Price::to_f64).collect();
+        if list.is_empty() { 0.0 } else { list.iter().sum::<f64>() / list.len() as f64 }
+    };
+    let sum = |row: &[f64; 4]| row.iter().sum::<f64>();
+    let mut rows: Vec<(f64, usize)> = (0..facts.goods.len()).map(|g| (mean(g) * f64::max(sum(&plan.used[g]), sum(&lived.used[g]).min(3.0 * sum(&plan.used[g]))), g)).filter(|r| r.0 > 0.0).collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let people: f64 = heads.iter().sum::<f64>().max(1.0);
+    println!("  the streams of the last {days:.0} days beside the plan; pounds a head and year at the first prices, plan>lived; and how many times its first price a thing fetches");
+    println!("    {:<18}{:>7} |{:>15}{:>15}{:>15}{:>15} |{:>15}{:>15}{:>15}{:>15} | spoiled", "", "price x", "used homes", "works", "farms", "others", "made homes", "works", "farms", "others");
+    let mut lost = [0.0f64; 4];
+    let mut whole = 0.0;
+    for (_, g) in &rows {
+        for (k, l) in lost.iter_mut().enumerate() { *l += mean(*g) * (plan.used[*g][k] - lived.used[*g][k]).max(0.0) / people; }
+        whole += mean(*g) * sum(&plan.used[*g]) / people;
+    }
+    for (_, g) in rows.iter().take(if all { usize::MAX } else { 45 }) {
+        let p = mean(*g) / people;
+        let one = |a: &[f64; 4], b: &[f64; 4]| (0..4).map(|k| if a[k] * p < 5e-4 && b[k] * p < 5e-4 { format!("{:>15}", "-") } else { format!("{:>15}", format!("{:.3}>{:.3}", a[k] * p, b[k] * p)) }).collect::<String>();
+        println!("    {:<18}{:>7.2} |{} |{} | {:.3}", facts.goods[GoodId::new(*g)].name, now(*g) / mean(*g).max(1e-12), one(&plan.used[*g], &lived.used[*g]), one(&plan.made[*g], &lived.made[*g]), lived.spoiled[*g] * p);
+    }
+    println!("    of {whole:.2} pounds that the plan uses {} are not used", WHO.iter().zip(lost).map(|(w, l)| format!("{l:.2} by {w}")).collect::<Vec<_>>().join(", "));
+}
+
+/// What stands in the houses and what lies in the larders, beside the plan.
+pub(super) fn houses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
+    let facts = &setup.facts;
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let people: f64 = heads.iter().sum::<f64>().max(1.0);
+    let mean = |g: GoodId| { let ware = facts.ware(Ware::Good(g)).index(); first.iter().map(|t| t[ware]).sum::<f64>() / first.len().max(1) as f64 };
+    let mut rows: BTreeMap<GoodId, [f64; 2]> = BTreeMap::new();
+    for (y, n) in world.planned().iter().zip(&heads) { for f in &y.folk { for (g, much) in &f.stands { rows.entry(*g).or_default()[0] += much * f.share * n / people; } } }
+    for (_, s) in world.books().stores().filter(|(_, s)| matches!(s.owner, Party::Group(_))) { for (g, much) in &s.goods { if let Some(row) = rows.get_mut(g) { row[1] += much.to_f64() / people; } } }
+    let mut rows: Vec<(GoodId, [f64; 2])> = rows.into_iter().collect();
+    rows.sort_by(|a, b| (mean(b.0) * b.1[0]).total_cmp(&(mean(a.0) * a.1[0])).then(a.0.cmp(&b.0)));
+    println!("  what stands in the houses, pounds a head at first prices, plan>now: {}", rows.iter().take(24).map(|(g, [a, b])| format!("{} {:.3}>{:.3}", facts.goods[*g].name, a * mean(*g), b * mean(*g))).collect::<Vec<_>>().join("; "));
+}
+
+/// Where the hours of a head go: in the plan, and in the year that a day like today would make.
+fn hands(world: &World, heads: &[f64]) {
+    let board = world.board();
+    let people: f64 = heads.iter().sum::<f64>().max(1.0);
+    let days = books::WORKING_DAYS as f64 * DAYS / 7.0;
+    // The plan.
+    let years = world.planned();
+    let mut plan: BTreeMap<&str, f64> = BTreeMap::new();
+    let mut put = |what: &'static str, n: f64| *plan.entry(what).or_default() += n / people;
+    for (y, heads) in years.iter().zip(heads) {
+        for f in &y.folk {
+            let n = f.share * heads;
+            let own = f.lives == LivesOn::Land && f.trade.is_none();
+            put(if own { "ground of their own" } else { "hired by farms" }, f.hours.land * n);
+            put("hired by others", f.hours.hire * n);
+            put("at the bench", f.hours.bench * n);
+            put("left over", f.hours.left * n);
+        }
+    }
+    // As it is.
+    let mut now: BTreeMap<&str, f64> = BTreeMap::new();
+    let mut put = |what: &'static str, n: f64| *now.entry(what).or_default() += n * days / people;
+    for (id, _) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
+        let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
+        put("ground of their own", of("own.hours"));
+        let week = books::WORKING_DAYS as f64;
+        let (bench, ground) = (of("bench.hours") / week, of("own.hours"));
+        let free = of("free.own") + of("free.other") + of("kitchen") - ground;
+        put("at the bench", bench.min(free.max(0.0)));
+        put("left over", (free - bench).max(0.0));
+    }
+    for (_, d) in world.books().deals().filter(|(_, d)| d.ended.is_none()) {
+        if let books::Terms::Job { hours_a_day, .. } = d.terms { put(if matches!(d.from, Party::Farms(_)) { "hired by farms" } else { "hired by others" }, hours_a_day.to_f64()); }
+    }
+    println!("  hours of a head and year, plan>now: {}", plan.iter().map(|(k, n)| format!("{k} {n:.0}>{:.0}", now.get(k).copied().unwrap_or(0.0))).collect::<Vec<_>>().join("; "));
+    // What is done on the land with them, by hands and teams.
+    let mut jobs: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+    let mut clears = 0.0;
+    for (t, _) in board.towns_alive() {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
+        clears += has.get("small.clears").copied().unwrap_or(0.0);
+        for (name, need) in &has {
+            for (n, begins) in [(0, "need."), (1, "small.need.")] {
+                let Some(job) = name.strip_prefix(begins) else { continue };
+                jobs.entry(job.to_string()).or_default()[n] += need * has.get(&name.replace("need", "got")).copied().unwrap_or(0.0) * DAYS / people;
+            }
+        }
+    }
+    println!("  done on the land by hands and teams, hours a head and year as today, great farms and families: {}; {:.0} hours a head of clearing wait", jobs.iter().map(|(j, [a, b])| format!("{j} {a:.0} {b:.0}")).collect::<Vec<_>>().join("; "), clears / people);
+}

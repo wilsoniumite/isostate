@@ -31,6 +31,8 @@ can bring, and which prices have left their first value.
   --land              what the land is used for each time: crops, beasts, and grass for them
   --plan              first the plan of the first day: who lives by what, what a head uses in a
                       year, who makes it and where, and whether hours wanted and hours had meet
+  --streams           each time what was made, used and worked since the last one beside the plan: by whom
+                      each good is used and made, and where the hours of a head go
 ",
         setup_help!()
     ),
@@ -45,18 +47,24 @@ fn run(args: &mut Args) -> Result<(), String> {
     };
     let all = args.flag("all");
     let (shows_plan, shows_land) = (args.flag("plan"), args.flag("land"));
+    let streams = args.flag("streams");
     args.done()?;
     let mut world = begin(&setup)?;
     if shows_plan && setup.beginning.is_later() { between(&world, &setup, all); }
     if shows_plan { plan(&world, &setup, all); }
     let first = First::of(&world);
     let begun = world.today();
+    if streams { super::streams::begin(&mut world); }
+    let mut told = 0;
     for day in days {
         while world.today() - begun < day {
             world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         }
         tell(&world, &setup, &first, all);
         holds(&world, &setup, day, all);
+        if streams { super::streams::houses(&world, &setup, &first.price); }
+        if streams && day > told { super::streams::tell(&mut world, &setup, &first.price, f64::from(day - told), all); }
+        told = day;
         if shows_land { land(&world, &setup); }
     }
     Ok(())
