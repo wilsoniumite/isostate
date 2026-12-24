@@ -55,7 +55,8 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
         if each <= 0.0 { continue; }
         let ware = look.facts.ware(Ware::Good(g));
         let (here, there) = (&wares[(town, ware)], &wares[(other, ware)]);
-        let (Some(low), Some(high)) = (here.slow.or(here.price), there.slow.or(there.price)) else { continue };
+        let paid = |l: &board::WareLine| l.going.or(l.slow).or(l.price);
+        let (Some(low), Some(high)) = (paid(here), paid(there)) else { continue };
         let gap = (high.to_f64() - low.to_f64()) / each;
         // The price moves on the smaller market by most of what is saved, and hardly on the larger.
         let (own, theirs) = (here.used.to_f64(), there.used.to_f64());

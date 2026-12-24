@@ -91,7 +91,15 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                         // gives up each year, and the rest live.
                         steps.push(Step::Fewer { line: n, share: (idle - look.given(&IDLE_FEW)).max(0.0) * look.given(&IDLE_GO) });
                     }
+                    // And in good years and bad somebody dies without an heir, or takes a place in a counting
+                    // house. His shop is empty, and whoever sees that may open one.
+                    steps.push(Step::Fewer { line: n, share: look.given(&GIVES_UP) });
                     warm += 1;
+                } else if w.small && look.luck(w.key, "the last one gives up").nth(n as i64).happens(look.given(&GIVES_UP)) {
+                    steps.push(Step::Fewer { line: n, share: 1.0 });
+                } else if !w.small && n == 0 && look.luck(w.key, "nobody goes on with it").happens(look.given(&GIVES_UP_LARGE)) {
+                    steps.push(Step::Close { why: Said::new("works.closed.no_heir") });
+                    return steps;
                 } else if l.fit() <= 0.05 && !w.mends.iter().any(|m| m.line == n) && worth_mending(w, n, look).is_none() {
                     steps.push(Step::Cold { line: n, why: Said::new("works.closed.worn_out") });
                 } else if l.poor as f64 >= look.given(&POOR_WEEKS) {

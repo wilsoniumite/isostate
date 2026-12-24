@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
-use crate::memory::WEEKS_IN_YEAR;
+use crate::memory::{Sells, WEEKS_IN_YEAR};
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{LivesOn, Look, Tray};
@@ -85,6 +85,51 @@ impl Works {
         // Paid on the share itself, so that the books know what for.
         for ((deal, ..), part) in owners.iter().zip(shares) {
             if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
+        }
+    }
+
+    /// Once a year a keeper of a small shop may want to be out of it: he is old, or has seen a better living.
+    /// The shop stays and he goes. His part is offered to whoever in the town has the coin, at what the firm
+    /// is worth by its books, and whoever takes some of it pays him. What nobody wants he keeps.
+    pub(crate) fn hand_on(&mut self, look: &Look, tray: &mut Tray) {
+        for id in self.firms.ids().collect::<Vec<_>>() {
+            let f = &self.firms[id];
+            if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) { continue; }
+            let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small);
+            let Some(purse) = f.purse.filter(|_| small && f.sells.is_none() && f.worth > f.owes) else { continue };
+            let who = Party::Firm(id);
+            let owners = look.books.owners(who);
+            let whole: u32 = owners.iter().map(|o| o.3).sum();
+            let luck = look.luck(f.key, "an owner hands it on");
+            let Some((_, (deal, _, to, parts))) = owners.into_iter().enumerate().find(|(n, _)| luck.nth(*n as i64).happens(look.given(&HANDS_ON))) else { continue };
+            let worth = f.worth - f.owes;
+            let coin = Coin::from_f64(worth * parts as f64 / whole.max(1) as f64);
+            if coin < Coin(ONE) { continue; }
+            let until = look.day + look.given(&LIST_OPEN) as i32;
+            let why = Said::new("works.stake.handed_on").with(Arg::Firm(id));
+            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why, gains: None });
+            self.firms[id].sells = Some(Sells { deal, to, whole, until });
+        }
+    }
+
+    /// Whoever buys into a shop pays its firm, and that hands it to whoever goes. True if it was such coin.
+    pub(crate) fn bought_in(&mut self, id: FirmId, coin: Coin, tray: &mut Tray) -> bool {
+        let (Some(s), Some(purse)) = (self.firms[id].sells, self.firms[id].purse) else { return false };
+        tray.book(Party::Firm(id), 0, BookAct::Pay { from: purse, to: s.to, most: coin, why: books::Why::Moved });
+        true
+    }
+
+    /// When the list closes, as many parts as others have bought are his no more.
+    pub(crate) fn sold_out_of_it(&mut self, look: &Look, tray: &mut Tray) {
+        for (id, f) in self.firms.iter_mut() {
+            let Some(s) = f.sells.filter(|s| look.day > s.until + 2) else { continue };
+            f.sells = None;
+            let owners = look.books.owners(Party::Firm(id));
+            let Some(his) = owners.iter().find(|o| o.0 == s.deal).map(|o| o.3) else { continue };
+            let sold = owners.iter().map(|o| o.3).sum::<u32>().saturating_sub(s.whole);
+            if sold == 0 { continue; }
+            let act = if sold >= his { BookAct::End { deal: s.deal } } else { BookAct::Alter { deal: s.deal, terms: Terms::Owned { of: Party::Firm(id), parts: his - sold }, until: None } };
+            tray.book(Party::Firm(id), 0, act);
         }
     }
 

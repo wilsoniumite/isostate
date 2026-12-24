@@ -413,7 +413,7 @@ impl Building {
         let key = look.board.towns.get(town).map_or(key_of("nowhere"), |t| t.key);
         let luck = look.luck(key, "what founders think");
         let own = luck.around(look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD));
-        let asks: Vec<f64> = look.board.banks.iter().filter(|(_, b)| b.town == town && !b.stopped && b.gone.is_none()).map(|(_, b)| b.asks[1] as f64).filter(|a| *a > 0.0).collect();
+        let asks: Vec<f64> = look.board.banks.iter().filter(|(_, b)| b.town == town && b.gone.is_none() && !b.stopped && b.door != board::Door::Shut).map(|(_, b)| b.asks[1] as f64).filter(|a| *a > 0.0).collect();
         let lent = if asks.is_empty() { own } else { asks.iter().sum::<f64>() / asks.len() as f64 };
         let part = look.given(&given::OWNERS_PUT);
         cost::Hope {

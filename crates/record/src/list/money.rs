@@ -78,12 +78,14 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("lent", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.lent.to_f64())),
     // What lies there and what is lent out, together: how much of a bank it is.
     Measure::new("bank_moves", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.owes_savers.to_f64() + b.lent.to_f64())).two("deposits", "lent", together),
+    // What goes from hand to hand on their word alone.
+    Measure::new("bank_notes", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.notes.to_f64())),
     Measure::new("bank_own", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.own.to_f64())),
     Measure::new("bank_lost", Unit::PoundsAYear, Banks, Scale::Ratio, Mean, Add, |s, put| banks(s, put, |b| b.lost.to_f64() * MONTHS_A_YEAR)),
     // By the year: what savers get, what is asked for a safe loan and for a venture.
-    Measure::new("savings_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("deposits"), |s, put| banks(s, put, |b| b.pays as f64)),
-    Measure::new("loan_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| banks(s, put, |b| b.asks[0] as f64)),
-    Measure::new("venture_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| banks(s, put, |b| b.asks[1] as f64)),
+    Measure::new("savings_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("deposits"), |s, put| rates(s, put, |b| b.pays as f64)),
+    Measure::new("loan_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[0] as f64)),
+    Measure::new("venture_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[1] as f64)),
 ];
 
 fn beside(much: Option<f32>, many: Option<f32>) -> Option<f32> { both(much, many).filter(|v| v.1 > 0.0).map(|(v, n)| v / n) }
@@ -114,6 +116,11 @@ fn rising(s: &Sight, put: Put, of: impl Fn(&board::ProjectLine) -> f64) {
         if let Some(sum) = sums.get_mut(p.town.index()) { *sum += of(p); }
     }
     towns(s, put, |t, _| Some(sums[t.index()]).filter(|v| *v > 0.0));
+}
+
+/// Rates only of those who pay or ask any: an attorney does neither, and a bank may lend to nobody for a while.
+fn rates(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
+    for (id, b) in s.board.banks.iter().filter(|(_, b)| b.serves() && of(b) > 0.0) { put(At::Bank(id), of(b) as f32); }
 }
 
 fn banks(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {

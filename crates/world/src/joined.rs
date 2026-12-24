@@ -289,26 +289,24 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
     }
 
     let first = sq.board.towns[j.towns[0]].key;
-    let meeting = market::meet(&asks, &bids, sq.luck.who(first).who(sq.facts.ware_key(ware)).why("market"));
+    let meeting = crate::market_day::meet(sq.facts, facts::Ware::Good(good), &asks, &bids, sq.luck.who(first).who(sq.facts.ware_key(ware)).why("market"));
     let (mut sold, mut bought) = (vec![Amount::NONE; many], vec![Amount::NONE; many]);
     let mut sales: Vec<(usize, usize, Amount, Coin)> = Vec::with_capacity(meeting.trades.len());
-    if let Some(price) = meeting.price {
-        for t in &meeting.trades {
-            let (ask, bid) = (&asks[t.ask], &bids[t.bid]);
-            let (Some(from), Some(to)) = (ask.store, bid.store) else { continue };
-            let mut moved = shift(books, from, to, good, t.amount, day);
-            let costs = price.of(moved);
-            let paid = pay(books, bid.purse, ask.purse, costs, Why::Bought(ware), day);
-            if paid < costs {
-                let worth = price.buys(paid).min(moved);
-                shift(books, to, from, good, moved - worth, day);
-                moved = worth;
-            }
-            if moved.is_some() {
-                sold[asks_in[t.ask]] += moved;
-                bought[bids_in[t.bid]] += moved;
-                sales.push((t.ask, t.bid, moved, paid));
-            }
+    for t in &meeting.trades {
+        let (ask, bid) = (&asks[t.ask], &bids[t.bid]);
+        let (Some(from), Some(to)) = (ask.store, bid.store) else { continue };
+        let mut moved = shift(books, from, to, good, t.amount, day);
+        let costs = t.price.of(moved);
+        let paid = pay(books, bid.purse, ask.purse, costs, Why::Bought(ware), day);
+        if paid < costs {
+            let worth = t.price.buys(paid).min(moved);
+            shift(books, to, from, good, moved - worth, day);
+            moved = worth;
+        }
+        if moved.is_some() {
+            sold[asks_in[t.ask]] += moved;
+            bought[bids_in[t.bid]] += moved;
+            sales.push((t.ask, t.bid, moved, paid));
         }
     }
 
