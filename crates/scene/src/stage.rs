@@ -20,10 +20,10 @@ pub(crate) mod tree;
 
 use crate::ground::lay::{Laid, lay};
 use crate::ground::relief::Relief;
-use crate::ground::{Scope, Taken, detail_of, side_m};
+use crate::ground::{Scope, Taken, TakenRing, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
-use crate::{Eye, GroundMesh, Patch, PatchKey, Stage, When, fields, things, wild, woods};
+use crate::{Eye, GroundInk, GroundMesh, Patch, PatchKey, Stage, When, fields, things, wild, woods};
 use kit::{Kit, Piece};
 use land::Terrain;
 use record::Sight;
@@ -374,9 +374,16 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         taken: Vec::new(),
         shaped: GroundMesh::default(),
         trees: Vec::new(),
+        fronts: Vec::new(),
+        quays: Vec::new(),
+        towns: Vec::new(),
+        moved: None,
     };
     things::put_up(&mut bench);
     scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
+    let local = |list: &[base::Ring]| list.iter().map(|r| TakenRing::of(r, GroundInk::Masonry, scope.from)).collect::<Vec<_>>();
+    (scope.fronts, scope.quays) = (local(&bench.fronts), local(&bench.quays));
+    scope.towns = bench.towns.iter().map(|r| TakenRing::of(r, GroundInk::Town, scope.from)).collect();
 
     let mut out = Laid::new(key, scope.from);
     // In this order, because what is on the bench has these numbers already.

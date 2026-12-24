@@ -243,6 +243,9 @@ pub struct FirstTown {
     pub kept: Vec<OldYard>,
     /// How far from the market place nineteen rooms in twenty lie.
     pub reach_m: f64,
+    /// From bank to bank, where its streets go on over a river. They have stood for as long as the
+    /// streets beyond, and `building` puts them there with the roads of the old country.
+    pub bridges: Vec<Line>,
 }
 
 /// One street of an old town. Its houses have no owner yet.

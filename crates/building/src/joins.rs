@@ -34,6 +34,8 @@ pub struct Join {
     pub climbs: f32,
     pub asked: Day,
     pub tries: u8,
+    /// It goes over a river on a bridge, and wades it nowhere.
+    pub by_bridge: bool,
 }
 
 /// A join that found no track to where it was to go is tried once more to the nearest road, and
@@ -57,7 +59,13 @@ impl Building {
     pub(crate) fn join(&mut self, day: Day, from: Place, to: Place, climbs: f32) {
         if from == to { return; }
         self.joined += 1;
-        self.joins.push(Join { id: self.joined, from, to, climbs, asked: day - 100, tries: 0 });
+        self.joins.push(Join { id: self.joined, from, to, climbs, asked: day - 100, tries: 0, by_bridge: false });
+    }
+
+    /// Two spots on either bank, where a bridge has stood for as long as the streets beyond it.
+    pub(crate) fn join_by_bridge(&mut self, day: Day, from: Spot, to: Spot) {
+        self.join(day, Place::New(from, NodeWhat::Junction), Place::New(to, NodeWhat::Junction), 1.0);
+        if let Some(j) = self.joins.last_mut() { j.by_bridge = true; }
     }
 
     /// The nearest spot on a road, if it is a good deal nearer than any node.
@@ -82,7 +90,7 @@ impl Building {
     pub(crate) fn go_on_joining(&mut self, look: &Look, tray: &mut Tray) {
         let day = look.day;
         // Those whose two ends are nodes by now: their place among the acts on ways, and which.
-        let mut ready: Vec<(usize, [NodeId; 2], f32, u8)> = Vec::new();
+        let mut ready: Vec<(usize, [NodeId; 2], f32, u8, bool)> = Vec::new();
         self.joins.retain_mut(|j| {
             // One answer a day at most; a step that was not answered is asked again.
             if day - j.asked < 2 { return true; }
@@ -92,25 +100,26 @@ impl Building {
             let a = node_of(look, tray, &mut j.from, BASE + j.id * 4);
             let b = node_of(look, tray, &mut j.to, BASE + j.id * 4 + 1);
             let (Some(a), Some(b)) = (a, b) else { return true };
-            if a != b { ready.push((tray.ways.len(), [a, b], j.climbs, j.tries)); }
+            if a != b { ready.push((tray.ways.len(), [a, b], j.climbs, j.tries, j.by_bridge)); }
             false
         });
         // Looking for a line is the long part, and each looks for its own. They are put on the
         // tray where they would have lain had one looked after the other.
-        let track = |(_, ends, ..): &(usize, [NodeId; 2], f32, u8)| {
+        let track = |(_, ends, _, _, by_bridge): &(usize, [NodeId; 2], f32, u8, bool)| {
             let _step = watch!("act/building/tracks to new gates/one of them");
-            track(look, look.ways.nodes[ends[0]].at, look.ways.nodes[ends[1]].at)
+            let [a, b] = ends.map(|n| look.ways.nodes[n].at);
+            if *by_bridge { bridge(look, a, b) } else { track(look, a, b) }
         };
         let plans: Vec<Option<LinePlan>> = ready.par_iter().with_max_len(1).map(track).collect();
         // A station that its own yards shut in towards the middle of the town still has a road behind
         // it. Were it left without one, no cart would ever get to it.
-        for ((_, ends, climbs, tries), plan) in ready.iter().zip(&plans) {
-            if plan.is_some() || *tries >= TO_A_ROAD { continue; }
+        for ((_, ends, climbs, tries, by_bridge), plan) in ready.iter().zip(&plans) {
+            if plan.is_some() || *by_bridge || *tries >= TO_A_ROAD { continue; }
             let Some(to) = self.nearest_on_road(look, look.ways.nodes[ends[0]].at, 4000.0) else { continue };
             self.join(day, Place::Node(ends[0]), to, *climbs);
             if let Some(j) = self.joins.last_mut() { j.tries = TO_A_ROAD; }
         }
-        let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs, _), plan)| {
+        let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs, ..), plan)| {
             let mut plan = plan?;
             plan.climb_m = plan.climb_m.map(|c| c * climbs);
             Some((before, WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }))
@@ -170,6 +179,19 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
     look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
+}
+
+/// A bridge between two banks, and none if one would have to go round by somewhere else.
+fn bridge(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
+    let kind = roads::cart_kind(look)?;
+    let k = &look.facts.way_kinds[kind];
+    // So many go there every day that a metre further round, or an hour at a ford, is worse than any
+    // arch: that is why it was built.
+    const BUSY_KM: f64 = 1.0e6;
+    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: BUSY_KM, use_m_up: 0.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
+    let plan = look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))?;
+    let arches = plan.pieces.iter().any(|p| matches!(p.what, ways::PieceWhat::Bridge | ways::PieceWhat::Viaduct));
+    (arches && plan.length_m < 1.5 * from.far(to) + 10.0).then_some(plan)
 }
 
 /// What a carter who breaks a track minds: length, work with the spade, and other people's
