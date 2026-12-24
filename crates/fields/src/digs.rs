@@ -125,11 +125,21 @@ pub fn source(f: &Fields, look: &Look, i: usize) -> Option<(ReachId, f64)> {
     best
 }
 
-/// Hands' hours in a year to keep a hectare that has been dug as it is: ditches fill, and water behind a
-/// bank without a mill comes back. Of the first with a spade, and of the second with whatever lifts water.
-pub fn keeps(givens: &Givens, farm: &Farm) -> [f32; 2] {
-    let ditched = farm.watered + (farm.drained - farm.piped).max(0.0);
-    [ditched * givens.get(&SCOURS_HOURS) as f32, farm.pumped * givens.get(&LIFTS_HOURS) as f32]
+/// Hands' hours in a year to keep a hectare that has been dug as it is: ditches fill, somebody lives in a mill
+/// and turns it to the wind, and what pumps lift comes back. The last is done by whatever lifts water here.
+#[derive(Clone, Copy, Debug)]
+pub struct Keeps { scours: f32, minds: f32, lifts: f32 }
+
+impl Keeps {
+    pub fn of(givens: &Givens) -> Keeps { Keeps { scours: givens.get(&SCOURS_HOURS) as f32, minds: givens.get(&MILL_MINDS_HOURS) as f32, lifts: givens.get(&LIFTS_HOURS) as f32 } }
+
+    /// Hours with a spade and at the sails, and hours of lifting. Where the ground lies `low` a mill turns for
+    /// what is drained and not pumped.
+    pub fn hours(&self, farm: &Farm, low: bool) -> [f32; 2] {
+        let ditched = farm.watered + (farm.drained - farm.piped).max(0.0);
+        let milled = if low { (farm.drained - farm.pumped).max(0.0) } else { 0.0 };
+        [ditched * self.scours + milled * self.minds, farm.pumped * self.lifts]
+    }
 }
 
 // ---------------------------------------------------------------- the old country

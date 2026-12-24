@@ -238,6 +238,11 @@ fn nets(world: &World) {
     println!("\nFarmers would water {:.0} ha more along {} stretches of river that have no water for it in summer, and gain {:.0} pounds a year; {} lakes let water down to fields", thirst.0, board.thirst.len(), thirst.1, board.dams.len());
     let power = board.mills.iter().fold((0.0, 0.0), |s, (_, m)| (s.0 + m.kw, s.1 + m.taken_kw));
     println!("Mills share {:.0} kW of falling water and use {:.0} of it", power.0, power.1);
+    let mut public: BTreeMap<&str, usize> = BTreeMap::new();
+    for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none()) { if let land::SiteUse::Public(b) = s.what { *public.entry(facts.builds[b].name.as_str()).or_default() += 1; } }
+    println!("\nWhat is there for everybody: {}", public.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
+    let bridges: BTreeMap<&str, usize> = world.ways().links.iter().filter(|(_, l)| l.closed.is_none()).flat_map(|(_, l)| l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Bridge).filter_map(|p| p.by.or(facts.way_kinds[l.kind].bridge))).fold(BTreeMap::new(), |mut all, b| { *all.entry(facts.builds[b].name.as_str()).or_default() += 1; all });
+    println!("Bridges: {}", bridges.iter().map(|(name, n)| format!("{n} {name}")).collect::<Vec<_>>().join(", "));
     println!("\nWhat lies in the streets");
     if board.nets.is_empty() { println!("  nothing"); }
     for n in &board.nets {

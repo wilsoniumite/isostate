@@ -169,6 +169,8 @@ base::givens! { pub GIVENS:
     SCOURS_HOURS = 8.0, "h/ha a year", WorkedOut, "120 hours of digging that last fifteen years (facts/builds/ground.toml, field_ditch)";
     /// Hours by hand to lift a year's water off a hectare behind a bank.
     LIFTS_HOURS = 450.0, "h/ha a year", WorkedOut, "three thousand cubic metres that fall and seep in, lifted by a metre and a half; a man lifts 5 cubic metres an hour by two metres (facts/living/herds.toml, water_pump)";
+    /// Hours a year of the miller who lives in a drainage mill, for a hectare that it keeps dry.
+    MILL_MINDS_HOURS = 13.0, "h/ha a year", WorkedOut, "one man all the year to some 150 hectares (facts/builds/ground.toml, fen_windmill)";
     /// What lies beside the field that is dug, clay, stone and wood, as hours beside the digging.
     GOT_BESIDE = 0.3, "share", Chosen, "a guess";
     /// What those who dug an old country asked for waiting, a year.

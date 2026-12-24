@@ -237,6 +237,7 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
     let opens_ahead = look.given(&OPENS_AHEAD) as i32;
     let months_ahead = (opens_ahead / 30).max(1);
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
+    let keeps = crate::digs::Keeps::of(look.givens);
     for i in list {
         let i = *i as usize;
         let level = lay.place[i].level;
@@ -320,7 +321,7 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
             }
         }
         // Ditches are cleared and water is lifted out of the fens all the year round, before the corn is lost.
-        let [scours, lifts] = crate::digs::keeps(look.givens, &rows.farms[i]);
+        let [scours, lifts] = keeps.hours(&rows.farms[i], lay.place[i].low);
         if scours + lifts > 0.0 {
             let own = rows.farms[i].own;
             let hands = scours + lifts * by_hand(lay, tf, WATERING, 1.0);
