@@ -56,11 +56,12 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 | no single ore ends the light | `.../copies/every-need` | `piece/every-need` | builder |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 
-**Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. Nothing after it
-has been pushed: every push still needs Stella's word. **0.12.1** is packed for her alone (0.12.0
-of the same day starved whoever began in 1900), in
+**Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
+(tag `v0.12.1`, 24 December) followed it as a pre-release. Pushing `main` and putting out releases needs no asking any more (Stella, 24
+December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit
+that is on GitHub is rewritten, and nothing there is deleted. It is packed in
 `D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
-its notes are `packing/notes-0.12.0.md`, and the page What's new has its lines. Put it on GitHub only when she says so.
+its notes are `packing/notes-0.12.1.md`, and the page What's new has its lines.
 Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four minutes): 0.12.0 passed
 every smoke test and starved a country of 1900, since the test lives a month.
 
