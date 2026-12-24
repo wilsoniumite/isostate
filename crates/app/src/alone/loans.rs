@@ -1,0 +1,193 @@
+//! What a loan costs, month by month and town by town, beside what was lost on such loans and what was
+//! begun: does interest fall in calm years and rise after a crash (design pages 11 and 23)?
+
+use super::Command;
+use super::args::Args;
+use super::run::{begin, why_stopped};
+use super::setup::{Setup, setup_help};
+use base::*;
+use board::{ProjectState, ProjectWhat, What, Who, WorksState};
+use facts::LoanKind;
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use world::World;
+use world::books::{Deal, Terms, Why};
+
+pub(crate) const LOANS: Command = Command {
+    name: "loans",
+    short: "what loans cost and what was lost on them, month by month, and what was founded",
+    help: concat!(
+        "
+iso-run loans: lives some years and writes a sheet with a row for each town and month, and one for
+the whole region (its town is called \"all\"): what is owed on loans to banks and to neighbours, what
+was newly lent and at what rate, and what was given up for lost, each for safe loans and for ventures;
+and beside it the coin that people put into works, banks and lines, how many works opened and closed,
+and the bills of all plants that were begun. For a graph of interest beside losses.
+
+  iso-run loans --number 7 --quick --cut 120,160 --years 10 --luck 2 --out loans_2.csv
+
+  --years N           lives so many (default 10)
+  --out FILE          the sheet (default: printed)
+",
+        setup_help!()
+    ),
+    run,
+};
+
+/// Safe loans first, ventures second; and of each what banks lent, and what neighbours did.
+type ByLender = [[f64; 2]; 2];
+
+/// What happened in one town in one month.
+#[derive(Clone, Default)]
+struct Sums {
+    owed: ByLender,
+    /// Newly lent, and that times its rate.
+    new: ByLender,
+    rated: ByLender,
+    lost: ByLender,
+    opened: u32,
+    closed: u32,
+    failed: u32,
+    begun: u32,
+    bills: f64,
+}
+
+impl Sums {
+    fn add(&mut self, o: &Sums) {
+        for k in 0..2 { for l in 0..2 {
+            self.owed[k][l] += o.owed[k][l];
+            self.new[k][l] += o.new[k][l];
+            self.rated[k][l] += o.rated[k][l];
+            self.lost[k][l] += o.lost[k][l];
+        } }
+        self.opened += o.opened;
+        self.closed += o.closed;
+        self.failed += o.failed;
+        self.begun += o.begun;
+        self.bills += o.bills;
+    }
+}
+
+/// Of a loan: where the lender is at home, its kind, who lent it, what is owed, and its rate.
+fn loan(world: &World, d: &Deal) -> Option<(TownId, usize, usize, f64, f64)> {
+    let Terms::Loan { kind, owed, rate, .. } = d.terms else { return None };
+    let kind = if kind == LoanKind::Safe { 0 } else { 1 };
+    let town = world.books().get_purse(d.to_purse)?.home;
+    Some((town, kind, if matches!(d.to, Party::Bank(_)) { 0 } else { 1 }, owed.to_f64(), rate.to_f64()))
+}
+
+/// Loans that stood when it was last looked: whose place in the books is given to another tells by its key.
+type Stood = BTreeMap<DealId, Key>;
+
+fn run(args: &mut Args) -> Result<(), String> {
+    let setup = Setup::from(args)?;
+    let years: i32 = args.number("years", 10)?;
+    let out = args.text("out")?;
+    args.done()?;
+    let mut world = begin(&setup)?;
+    world.listen(Some(world::Ear::default()));
+
+    let mut sheet = String::from("year,month,town,people");
+    for kind in ["safe", "venture"] {
+        for by in ["bank", "people"] { for what in ["owed", "new", "rate", "lost"] { let _ = write!(sheet, ",{kind}_{by}_{what}"); } }
+        let _ = write!(sheet, ",{kind}_asked");
+    }
+    sheet.push_str(",opened,closed,failed,begun,bills,staked,dividends,called,hands\n");
+
+    let mut stood = Stood::new();
+    let mut works: Vec<(WorksState, u32)> = Vec::new();
+    let mut plans = world.board().projects.len();
+    let mut failed: Vec<TownId> = Vec::new();
+    let mut lost: BTreeMap<TownId, ByLender> = BTreeMap::new();
+    let last = Day::of(world.today().year() + years, world.today().date().month, 1);
+    while world.today() + 1 < last {
+        let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        for h in paper.happenings.iter().filter(|h| h.what == What::FirmFailed) {
+            if let Some(board::Thing::Town(t)) = h.of.iter().find(|t| matches!(t, board::Thing::Town(_))) { failed.push(*t); }
+        }
+        // Given up for lost while the borrower goes on.
+        for (id, coin) in world.let_go() {
+            let Some((town, kind, by, ..)) = world.books().get_deal(id).and_then(|d| loan(&world, d)) else { continue };
+            lost.entry(town).or_default()[kind][by] += coin.to_f64();
+        }
+        // And what was still owed when it ended.
+        let day = world.today();
+        if day.0 % 7 != 0 && !paper.month_end { continue; }
+        for (id, key) in &stood {
+            let Some(d) = world.books().get_deal(*id).filter(|d| d.key == *key && d.ended.is_some()) else { continue };
+            if let Some((town, kind, by, owed, _)) = loan(&world, d) { lost.entry(town).or_default()[kind][by] += owed; }
+        }
+        stood = world.books().deals().filter(|(_, d)| matches!(d.terms, Terms::Loan { .. })).map(|(id, d)| (id, d.key)).collect();
+        if !paper.month_end { continue; }
+
+        let board = world.board();
+        let mut rows: Vec<Sums> = vec![Sums::default(); board.towns.len()];
+        let first = day - (day.date().day as i32 - 1);
+        for (_, d) in world.books().deals() {
+            let Some((town, kind, by, owed, rate)) = loan(&world, d) else { continue };
+            let row = &mut rows[town.index()];
+            row.owed[kind][by] += owed;
+            if d.since >= first && let Terms::Loan { lent, .. } = d.terms {
+                row.new[kind][by] += lent.to_f64();
+                row.rated[kind][by] += lent.to_f64() * rate;
+            }
+        }
+        for (town, sums) in std::mem::take(&mut lost) { rows[town.index()].lost = sums; }
+        for town in failed.drain(..) { rows[town.index()].failed += 1; }
+        for (id, w) in board.works.iter() {
+            let was = works.get(id.index()).copied().unwrap_or((WorksState::Rising, 0));
+            let at_work = |s: WorksState| matches!(s, WorksState::Running | WorksState::Slack);
+            let (before, now) = (if at_work(was.0) { was.1 } else { 0 }, if at_work(w.state) { w.how_many } else { 0 });
+            let row = &mut rows[w.town.index()];
+            if !works.is_empty() || now < before { row.opened += now.saturating_sub(before); }
+            row.closed += before.saturating_sub(now);
+        }
+        works = board.works.rows().iter().map(|w| (w.state, w.how_many)).collect();
+        for p in board.projects.rows().iter().skip(plans).filter(|p| matches!(p.what, ProjectWhat::Plant { .. }) && p.state != ProjectState::GivenUp) {
+            let row = &mut rows[p.town.index()];
+            row.begun += 1;
+            row.bills += p.bill.to_f64();
+        }
+        plans = board.projects.len();
+
+        let mut all = Sums::default();
+        for row in &rows { all.add(row); }
+        let paid = |who: &dyn Fn(&board::PaidLine) -> bool| board.paid.iter().filter(|p| who(p)).map(|p| p.coin.to_f64()).sum::<f64>();
+        let into = |w: Who| matches!(w, Who::Works | Who::Banks | Who::Projects | Who::Merchants);
+        let whole = [
+            paid(&|p| p.why == Why::Founded && matches!(p.from, Who::People(_)) && into(p.to)),
+            paid(&|p| p.why == Why::Share && matches!(p.to, Who::People(_))),
+            paid(&|p| p.why == Why::Called && matches!(p.from, Who::People(_))),
+        ];
+        let asked = |town: Option<TownId>, kind: usize| {
+            let rates: Vec<f64> = board.banks.iter().filter(|(_, b)| b.serves() && town.is_none_or(|t| b.town == t)).map(|(_, b)| b.asks[kind] as f64).filter(|r| *r > 0.0).collect();
+            if rates.is_empty() { String::new() } else { format!("{:.4}", rates.iter().sum::<f64>() / rates.len() as f64) }
+        };
+        let hands = |town: Option<TownId>| board.works.rows().iter().filter(|w| town.is_none_or(|t| w.town == t)).map(|w| w.hands as f64).sum::<f64>();
+        let people = |town: TownId| board.towns[town].everybody() as f64;
+        let mut line = |name: &str, heads: f64, m: &Sums, town: Option<TownId>| {
+            let date = day.date();
+            let _ = write!(sheet, "{},{},{name},{heads:.0}", date.year, date.month.0 + 1);
+            for k in 0..2 {
+                for l in 0..2 {
+                    let rate = if m.new[k][l] > 0.0 { format!("{:.4}", m.rated[k][l] / m.new[k][l]) } else { String::new() };
+                    let _ = write!(sheet, ",{:.0},{:.0},{rate},{:.1}", m.owed[k][l], m.new[k][l], m.lost[k][l]);
+                }
+                let _ = write!(sheet, ",{}", asked(town, k));
+            }
+            let _ = write!(sheet, ",{},{},{},{},{:.0}", m.opened, m.closed, m.failed, m.begun, m.bills);
+            if town.is_none() { let _ = write!(sheet, ",{:.0},{:.0},{:.0}", whole[0], whole[1], whole[2]); } else { sheet.push_str(",,,"); }
+            let _ = writeln!(sheet, ",{:.0}", hands(town));
+        };
+        for (t, l) in board.towns_alive() { line(&l.name, people(t), &rows[t.index()], Some(t)); }
+        line("all", board.towns_alive().map(|(t, _)| people(t)).sum(), &all, None);
+        if day.is_year_end() {
+            let rate = |k: usize| all.owed[k][0] + all.owed[k][1];
+            eprintln!("  {}: {:.0} owed on safe loans, {:.0} on ventures; {:.0} people", day.year(), rate(0), rate(1), board.towns_alive().map(|(t, _)| people(t)).sum::<f64>());
+        }
+    }
+    match out {
+        Some(file) => std::fs::write(&file, sheet).map_err(|e| format!("{file}: {e}")),
+        None => { print!("{sheet}"); Ok(()) }
+    }
+}

@@ -16,6 +16,7 @@ mod follow;
 mod founding;
 mod harvests;
 mod landscapes;
+mod loans;
 mod made_ways;
 mod market;
 mod matter;
@@ -70,6 +71,7 @@ static COMMANDS: &[Command] = &[
     towns::TOWNS,
     lives::LIVES,
     schooling::SCHOOLING,
+    loans::LOANS,
     mine::MINE,
     water::WATER,
     compare::COMPARE,
