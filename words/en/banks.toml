@@ -30,6 +30,7 @@
 
 "banks.shut" = "The bank of {0} shuts its doors. It owes {1} to savers and to whoever has its notes, and {2} of that is not there"
 "banks.shut.lost_on_loans" = "It owed {0} more than it had, after losing {1} in a month on loans and at other banks"
+"banks.shut.worn_down" = "It owed {0} more than it had. What its partners once put in had gone little by little, on bad loans and clerks, and they had no more to give"
 "banks.shut.no_coin" = "People came for {0} and there were {1} in the till"
 "banks.partners_pay" = "The partners of the bank of {0} put {1} into it, for it owed more than it had"
 "banks.opens_again" = "The bank of {0} opens its doors again"
@@ -55,6 +56,10 @@
 "banks.card.asks_venture" = "Asks for a venture loan"
 "tip.banks.card.asks_safe" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. Borrowers pay that rate. When the bank has lent more it asks more of the next one."
 "tip.banks.card.asks_venture" = "What the bank wants for the next pound, as a rate for a year, and what that is made of. Borrowers pay that rate. When the bank has lent more it asks more of the next one."
+"banks.card.lends_no_safe" = "Makes no safe loans: it would have to ask"
+"tip.banks.card.lends_no_safe" = "More than the law allows, or than any sound borrower would pay. It has too little of its own beside what it has lent, or has lost too much."
+"banks.card.lends_no_venture" = "Lends on no plans: it would have to ask"
+"tip.banks.card.lends_no_venture" = "More than the law allows, or than any sound borrower would pay. It has too little of its own beside what it has lent, or has lost too much."
 "banks.card.to_savers" = "Savers"
 "tip.banks.card.to_savers" = "What savers want for their part of the pound, or what it would earn at another bank."
 "banks.card.to_owners" = "Owners"

@@ -62,11 +62,12 @@ impl Bank {
                 ],
             },
         ];
-        for (kind, term) in [(LoanKind::Safe, "banks.card.asks_safe"), (LoanKind::Venture, "banks.card.asks_venture")] {
+        for (kind, term, in_vain) in [(LoanKind::Safe, "banks.card.asks_safe", "banks.card.lends_no_safe"), (LoanKind::Venture, "banks.card.asks_venture", "banks.card.lends_no_venture")] {
             // The next pound, as if a tenth of the till had just been lent.
             let free = c.free().to_f64();
             if self.door != Door::Open { continue; }
-            let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
+            // What it would have to ask, where nobody may or would pay so much, says why it lends on none.
+            let (lends, term) = if self.lends[at(kind)] > 0.0 { (self.lends[at(kind)], term) } else { (1.0, in_vain) };
             let Some(rate) = self.rate(look, kind, free * 0.1, free * 0.1, lends) else { continue };
             blocks.push(Block::Sum {
                 term: Word::new(term),
@@ -102,19 +103,22 @@ impl Bank {
             blocks.push(fact("banks.card.metal", self.purse.map_or(0.0, |p| look.books.metal(p).to_f64()), Unit::Pounds));
             blocks.push(fact("banks.card.passes", look.books.paper(me).map_or(0.0, |p| p.passes.len() as f64), Unit::Count));
             for (kind, term) in [(LoanKind::Safe, "banks.card.lends_safe"), (LoanKind::Venture, "banks.card.lends_venture")] {
-                if self.lends[at(kind)] < 1.0 { blocks.push(fact(term, self.lends[at(kind)], Unit::Share)); }
+                if self.lends[at(kind)] > 0.0 && self.lends[at(kind)] < 1.0 { blocks.push(fact(term, self.lends[at(kind)], Unit::Share)); }
             }
         }
         if c.all_doubt().is_some() { blocks.push(fact("banks.card.doubt", c.all_doubt().to_f64(), Unit::Pounds)); }
-        let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some() && !n.minded).map(|(id, n)| match look.books.deal(*id).terms {
-            Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
-            _ => Coin::NONE,
-        }).sum();
-        blocks.push(fact("banks.card.promised", promised.to_f64(), Unit::Pounds));
-        blocks.push(fact("banks.card.asked_in_vain", c.claims.to_f64(), Unit::Pounds));
-        blocks.push(fact("banks.card.may_be_asked", self.restless(), Unit::Pounds));
-        blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));
-        blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
+        // A house that is shut promises nothing any more, and nobody can come for anything.
+        if self.door == Door::Open {
+            let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some() && !n.minded).map(|(id, n)| match look.books.deal(*id).terms {
+                Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
+                _ => Coin::NONE,
+            }).sum();
+            blocks.push(fact("banks.card.promised", promised.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.asked_in_vain", c.claims.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.may_be_asked", self.restless(), Unit::Pounds));
+            blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));
+            blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
+        }
 
         let mut owing: Vec<(Coin, Party, Coin)> = look.books.is_owed(who).into_iter().filter_map(|id| {
             let deal = look.books.deal(id);

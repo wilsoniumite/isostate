@@ -348,7 +348,10 @@ impl Bank {
         // why people took the paper of such a house.
         if hollow && !broke && self.partners_pay(look, me, tray) { return; }
         let missing = -c.own();
-        let because = if hollow {
+        let because = if hollow && self.lost_month < missing.to_f64() / 2.0 {
+            // No single blow: loan by loan, and year by year.
+            Said::new("banks.shut.worn_down").with(Arg::Coin(missing))
+        } else if hollow {
             Said::new("banks.shut.lost_on_loans").with(Arg::Coin(missing)).with(Arg::Coin(Coin::from_f64(self.lost_month)))
         } else {
             Said::new("banks.shut.no_coin").with(Arg::Coin(c.claims)).with(Arg::Coin(c.till))

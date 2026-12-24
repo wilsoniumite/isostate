@@ -85,8 +85,11 @@ fn bank(c: &Ctx, id: BankId, out: &mut Vec<El<Act>>) {
     if let Some(d) = b.gone { out.push(El::Text { text: c.say(&Said::new("bank.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
     out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Bank(id)))), body(c.num(b.lent.to_f64(), Unit::Pounds))));
     out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Bank(id)))), body(c.num(b.owes_savers.to_f64(), Unit::Pounds))));
-    out.push(fact(c, "bank.notes", b.notes.to_f64(), Unit::Pounds));
+    let shut = b.door == board::Door::Shut;
+    if !shut { out.push(fact(c, "bank.notes", b.notes.to_f64(), Unit::Pounds)); }
     out.push(fact(c, "bank.till", b.till.to_f64(), Unit::Pounds));
+    // It pays no interest any more, and turns away everybody.
+    if shut { return; }
     out.push(pair(term(c.w("bank.pays"), TextLook::Body, tip("bank.pays").figure(c.figure(figures::SAVINGS_RATE, At::Bank(id)))), body(c.num(f64::from(b.pays), Unit::ShareAYear))));
     if let Some((who, rate)) = &b.refused {
         out.push(pair(term(c.w("bank.refused"), TextLook::Body, tip("bank.refused").part("bank.refused.back", f64::from(*rate), Unit::ShareAYear)), thing_of_party(*who).map_or_else(|| small(c.say(&party(*who))), |t| thing_link(c, t))));
