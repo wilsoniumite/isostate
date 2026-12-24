@@ -153,7 +153,7 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
-    with(look, town, |t| t.wage(trade))
+    page::of(look).sheet(look, town).wages[trade.index()]
 }
 
 /// Days on which people work in a year, by custom: a price for hours is paid on six days of

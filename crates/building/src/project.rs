@@ -163,6 +163,14 @@ pub struct Project {
     pub fresh: bool,
 }
 
+/// On which projects it falls today to look at what they owe, and to read their plan again. There are
+/// tens of thousands of them.
+pub struct TheirTurns { owes: Turns, reads: Turns }
+
+impl TheirTurns {
+    pub fn of(look: &Look) -> TheirTurns { TheirTurns { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again") } }
+}
+
 /// A day of a week: for less work than that nobody comes.
 const LEAST_WEEKS: f64 = 0.2;
 
@@ -328,14 +336,14 @@ impl Project {
     }
 
     /// Everything it does of its own accord on one day.
-    pub fn act(&mut self, look: &Look, tray: &mut Tray) {
+    pub fn act(&mut self, look: &Look, turns: &TheirTurns, tray: &mut Tray) {
         if !prices::stands(look, self.town) { return; }
         if self.is_weekday(look.day) {
             let me = self.party();
             self.jobs.retain(|j| stands(look, me, j));
             self.debts = self.debts_a_week(look);
         }
-        if !matches!(self.phase, Phase::Ending(_)) && look.turn(self.key, 28, "what it owes") { self.count_debts(look); }
+        if !matches!(self.phase, Phase::Ending(_)) && turns.owes.is(self.key) { self.count_debts(look); }
         match self.phase {
             Phase::Opening => {
                 if self.purse.is_some() && self.yard.is_some() {
@@ -348,7 +356,7 @@ impl Project {
                 if look.day > self.asked { if let Some(why) = self.ground.elsewhere.take() { self.find_elsewhere(look, tray, why); } }
             }
             Phase::Gathering => {
-                if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
+                if turns.reads.is(self.key) { self.read_again(look, tray); }
                 if self.over.is_none() { self.gather(look, tray); }
             }
             Phase::Court { until } => {
@@ -356,7 +364,7 @@ impl Project {
             }
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {
-                if look.turn(self.key, 365, "read the plan again") { self.read_again(look, tray); }
+                if turns.reads.is(self.key) { self.read_again(look, tray); }
                 if self.over.is_none() && !self.halted { self.go_on(look, tray); }
             }
             Phase::Ending(step) => self.end_step(look, tray, step),

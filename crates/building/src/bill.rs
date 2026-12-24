@@ -15,6 +15,7 @@ use cost::{Bill, Hired};
 use facts::{Build, BuildPart, PartWay};
 use land::GroundWork;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use ways::{LinePlan, PieceWhat};
 
 pub const WEEKS_A_MONTH: f64 = 52.0 / 12.0;
@@ -59,10 +60,11 @@ impl Stage {
     fn is_empty(&self) -> bool { self.goods.is_empty() && self.hours.is_empty() }
 
     /// The hours of all of it as things stand: what the machines cannot do is done by hand.
-    pub fn hours_now(&self) -> Vec<(TradeId, f64)> {
+    pub fn hours_now(&self) -> Cow<'_, [(TradeId, f64)]> {
+        if self.lacks <= 0.0 { return Cow::Borrowed(&self.hours); }
         let mut all = self.hours.clone();
-        if self.lacks > 0.0 { self.by_hand.iter().for_each(|(t, h)| put(&mut all, *t, h * self.lacks)); }
-        all
+        self.by_hand.iter().for_each(|(t, h)| put(&mut all, *t, h * self.lacks));
+        Cow::Owned(all)
     }
 }
 
