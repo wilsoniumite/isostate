@@ -156,6 +156,9 @@ impl<'a> Scope<'a> {
         let s = Spot::from_m(at[0], at[1]);
         s.x >= self.bounds.lo.x && s.x < self.bounds.hi.x && s.y >= self.bounds.lo.y && s.y < self.bounds.hi.y
     }
+    /// Does a spot lie in this tract? The cuts of a tract run on beyond its edge, so whoever puts
+    /// something on one of its fields asks this as well.
+    pub fn is_of(&self, at: [f64; 2], tract: TractId) -> bool { self.sight.land.tract_at(Spot::from_m(at[0], at[1])) == Some(tract) }
     /// The field, wood or open ground a spot lies in.
     pub fn lot_at(&self, at: [f64; 2]) -> Option<(&Plan, &Lot)> {
         let s = Spot::from_m(at[0], at[1]);

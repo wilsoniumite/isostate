@@ -121,7 +121,7 @@ fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2
         // Near each other, but not in rows.
         let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
         let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
-        if !scope.is_mine(at) || !scope.is_free(at, 3.0) { continue; }
+        if !scope.is_mine(at) || !scope.is_free(at, 3.0) || !scope.is_of(at, tract) { continue; }
         let Some((_, natural)) = scope.natural(at) else { continue };
         if plan.lot(plan.uv(at, natural)).is_none_or(|l| l.key != lot) { continue; }
         let wanders = scope.size == 0 && unit(own, 22) < 0.35;

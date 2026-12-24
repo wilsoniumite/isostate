@@ -23,7 +23,7 @@ use crate::ground::{Scope, Taken};
 use crate::things::dress;
 use crate::{LARGER, Lit, Mover, Placed, Smoke, When};
 use base::*;
-use board::{AtWork, Growth, Standing, Thing, YardLine};
+use board::{AtWork, Growth, ProjectState, ProjectWhat, Standing, Thing, YardLine};
 use facts::{Catalogue, FarmWork};
 use kit::{AnimalState, FarmPart, FieldPart, Ink, Load, PersonState, Piece, PieceWhat, TreeState, Vehicle, VehicleWhat};
 use land::Use;
@@ -188,7 +188,7 @@ fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> b
         for i in 0..=many {
             let uv = [maths::lerp(u0 + 4.0, u1 - 4.0, i as f64 / many as f64), v];
             let at = plan.sheet(uv, natural);
-            if plan.lot(uv).is_some_and(|l| l.key == lot.key) && free(at, 3.0) { run.push(scope.stand(at, 0.0)); continue; }
+            if plan.lot(uv).is_some_and(|l| l.key == lot.key) && scope.is_of(at, plan.tract) && free(at, 3.0) { run.push(scope.stand(at, 0.0)); continue; }
             if run.len() > best.1.len() { best = (i - run.len(), std::mem::take(&mut run)); }
             run.clear();
         }
@@ -214,7 +214,7 @@ fn stumps(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) ->
             let uv = [maths::lerp(u0, u1, unit(lot.key, 300 + i)), maths::lerp(v0, v1, unit(lot.key, 500 + i))];
             if plan.lot(uv).is_none_or(|l| l.key != lot.key) { return None; }
             let at = plan.sheet(uv, natural);
-            free(at, 2.0).then(|| scope.stand(at, -0.05))
+            (scope.is_of(at, plan.tract) && free(at, 2.0)).then(|| scope.stand(at, -0.05))
         })
         .collect()
 }
@@ -669,6 +669,21 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
             continue;
         };
         if let Some(s) = year.state(here.crop) { crew.field(acre, &here, s, yard_of(acre.tract), when.day, snow); }
+    }
+    // Whoever digs drains, a ditch or the steps of a hillside is at it on one field of the tract after
+    // the other.
+    for (_, p) in board.projects.iter() {
+        let (ProjectState::Rising, ProjectWhat::Ground { tract, .. }) = (p.state, &p.what) else { continue };
+        let Some(fields) = laid.order.get(tract).filter(|_| snow(*tract) <= 0.4) else { continue };
+        let week = p.key.and(when.day.0.div_euclid(14) as u64);
+        // Which field it is every patch finds out for itself, and only one of them has the field.
+        let (what, of) = if fields[0].is_empty() { (Use::Meadow, &fields[1]) } else { (Use::Plough, &fields[0]) };
+        let Some((place, _)) = of.get(week.0 as usize % of.len().max(1)) else { continue };
+        let n = count(p.hands, 0.5, 9);
+        for acre in laid.acres.iter().filter(|a| n > 0 && a.tract == *tract && a.what == what && a.place == *place) {
+            crew.mark(week.0 ^ n as u64);
+            crew.abreast(acre, (unit(week, 2) * acre.bands() as f64) as usize, PersonState::Digging, n, week, Thing::Tract(*tract));
+        }
     }
     for s in &laid.steads {
         let Some(yard) = s.town.and_then(|t| board.yards.get(t)) else { continue };

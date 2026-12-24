@@ -248,6 +248,24 @@ well:
 
 ## Wishes for the picture
 
+**Work in the fields** (`fields/afield.rs`, `scene/fields/work.rs`, `crops.rs`), 24 December:
+
+* Wool comes in all the year in `fields`, so there is no week of shearing and nobody is seen at it.
+  The same holds for milking: the hours of it are in the day's work with the beasts, and one line of
+  cows on their way home stands for them. Hedging and spreading have hours in the farms' backlog and
+  no place, so nobody is seen at those either.
+* All crops of a tract are ripe on one day of the year (`Slot::reap`), and all tracts of a climate
+  within a few days, so the whole country is gold and then stubble at once. In life oats, wheat and
+  barley, and hill and valley, are some weeks apart.
+* A wagon goes from a field to the rick yard in a straight line and through the hedges on its way. If a
+  yard or a river lies in the way there is none.
+* What a tract holds is handed out to its fields afresh whenever a farmer changes his mind
+  (`fields/plan.rs`, `hand_out`). Woods stay now, but an orchard or a pasture may still change places.
+* When the calendar runs fast a field is ploughed in a few seconds and the team moves on by a band
+  at a time. It does not glide.
+* `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
+  later than horses has been seen in a game that came there by itself.
+
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
   makes.
