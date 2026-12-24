@@ -195,11 +195,12 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a
-        // year without any law, at what an hour of that pay comes to.
+        // year in which this law says nothing, and the other one what it says, at what an hour of that pay comes to.
         let custom = custom(look);
-        let hours = |f: &InForce| cost::under_law(custom, f.day_hours, Some(f.free_days)).all();
-        let paid_for = hours(&s.book.in_force(look.facts)).max(1e-9);
-        let lost = (custom.all() - hours(&then)) / paid_for;
+        let hours = |day: Option<f64>, free: f64| cost::under_law(custom, day, Some(free)).all();
+        let now = s.book.in_force(look.facts);
+        let without = if about("law.day_hours") { hours(None, then.free_days) } else { hours(then.day_hours, 0.0) };
+        let lost = (without - hours(then.day_hours, then.free_days)) / hours(now.day_hours, now.free_days).max(1e-9);
         for i in 0..KINDS {
             pays[i] -= kinds[i].wages * lost;
             moves += kinds[i].wages * lost.abs();
