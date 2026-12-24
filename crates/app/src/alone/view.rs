@@ -58,7 +58,10 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --maps            lists every map view
   --hills X         how many times too tall the land is drawn (default 1.6)
   --season X        holds the season at a share of the year, 0 to 1
-  --night           with its lamps lit
+  --night           in the evening, with its lamps lit
+  --hour H          at this hour of the day, 0 to 24 (default: the light of an afternoon)
+  --focus           with only what is looked at sharp, like a photographed model
+  --dark, --apart   the pages on dark paper; and in inks told apart without red and green
   --cut X           cuts the land open across the middle of the view, its depth drawn X times
                     too large, with the ores nobody has found
   --bare            without the names of towns and the figures of a map
@@ -95,7 +98,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -126,7 +129,10 @@ impl Camera {
             maps: args.texts("map")?,
             hills: args.number("hills", 1.6)?,
             season: args.numbers("season")?.and_then(|s| s.first().map(|s| s.rem_euclid(1.0) as f32)),
-            night: args.flag("night"),
+            hour: args.numbers("hour")?.and_then(|h| h.first().map(|h| h.rem_euclid(24.0) as f32)).or(args.flag("night").then_some(screens::EVENING)),
+            focus: args.flag("focus"),
+            dark: args.flag("dark"),
+            apart: args.flag("apart"),
             bare: args.flag("bare"),
             page: args.text("page")?.map(|p| walk::known(&p).map(|_| p)).transpose()?,
             choose: args.texts("choose")?,
@@ -323,7 +329,7 @@ fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String>
 
 pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Player, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
     let eye = eye_of(sight, camera, [wide, high])?;
-    let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: camera.night };
+    let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: camera.hour };
 
     if camera.fields {
         let at = Spot::from_m(eye.at[0], eye.at[1]);
@@ -335,6 +341,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
             eprintln!("   felled {:.2} cleared {:.2} yard {:?}", a.felled, a.cleared, l.market.map(|m| &sight.board.yards[m]));
         }
     }
+    painter.quality(draw::Quality { narrow_focus: camera.focus, ..fine() });
     let begun = now();
     stage.hills(camera.hills);
     stage.look(sight, &eye, when);
@@ -386,7 +393,14 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
 /// something chosen, or after a walk of several steps.
 pub(crate) fn with_pages(painter: &mut Painter, player: Option<(Player, Arc<Sight>)>, shelf: game::Shelf, cameras: &[&Camera], size: [u32; 2], file_of: &dyn Fn(&str) -> PathBuf) -> Result<(), String> {
     let first = cameras.first();
-    let settings = Settings { hills: first.map_or(1.6, |c| c.hills), text: first.map_or(1.0, |c| c.text), ..Settings::default() };
+    let settings = Settings {
+        hills: first.map_or(1.6, |c| c.hills),
+        text: first.map_or(1.0, |c| c.text),
+        papers: if first.is_some_and(|c| c.dark) { "dark" } else { "day" }.to_string(),
+        apart: first.is_some_and(|c| c.apart),
+        narrow_focus: first.is_some_and(|c| c.focus),
+        ..Settings::default()
+    };
     let mut walk = Walk::begin(painter, shelf, settings, size, file_of)?;
     let place = player.map(|(player, sight)| {
         let back = player.standing().looking_at.map(|_| sight.day);

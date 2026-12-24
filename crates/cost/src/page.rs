@@ -26,7 +26,7 @@ use crate::given::{FIRST_WAGE, LEARNING};
 use crate::packed::Packed;
 use crate::town::{Sheet, line, paid};
 use base::*;
-use board::{Board, Look, WareLine};
+use board::{Board, Look, WareLine, WorksState};
 use facts::{Medium, Travels};
 use land::Terrain;
 use rayon::prelude::*;
@@ -67,6 +67,9 @@ pub(crate) struct Page {
     /// had, and at what.
     towns_by_ware: OnceLock<Lists>,
     works_at: OnceLock<Vec<(SiteId, WorksId)>>,
+    /// What is made in which town by a works that stands, whether it is at work today or cold;
+    /// and what its villages dig.
+    done: OnceLock<(Vec<Vec<RecipeId>>, Vec<Vec<GoodId>>)>,
     /// Whether a pipe stands anywhere, and whether a wire does.
     led: [OnceLock<bool>; 2],
     /// One for every town on the board, and one for places that are no town yet.
@@ -189,6 +192,7 @@ impl Page {
             common: OnceLock::new(),
             towns_by_ware: OnceLock::new(),
             works_at: OnceLock::new(),
+            done: OnceLock::new(),
             led: Default::default(),
             towns: slots(look.board.towns.len() + 1),
         }
@@ -204,6 +208,28 @@ impl Page {
             && self.packed.built_of.len() == look.facts.goods.len()
             && self.givens == *look.givens
             && self.watched.iter().all(|(town, ware, was)| line(look, *town, *ware) == Some(was))
+    }
+
+    /// Has anybody ever sold anything? Not on the first morning.
+    pub fn has_traded(&self, look: &Look) -> bool { !self.towns_by_ware(look).sellers.towns.is_empty() }
+
+    /// What the works of a town do, those that are at work and those that stand cold; and what its
+    /// villages dig for themselves.
+    pub fn done_in(&self, look: &Look, town: TownId) -> (&[RecipeId], &[GoodId]) {
+        let (made, dug) = self.done.get_or_init(|| {
+            let towns = look.board.towns.len();
+            let (mut made, mut dug) = (vec![Vec::new(); towns], vec![Vec::new(); towns]);
+            for (_, w) in look.board.works.iter().filter(|(_, w)| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Cold)) {
+                if let Some(list) = made.get_mut(w.town.index()) { list.extend(w.makes.iter().map(|m| m.recipe)); }
+            }
+            for c in &look.board.commons {
+                let good = look.land.beds.get(c.bed).and_then(|b| look.facts.ores.get(b.bed.ore)).map(|o| o.good);
+                if let (Some(good), Some(list)) = (good, dug.get_mut(c.town.index())) { list.push(good); }
+            }
+            made.iter_mut().for_each(|l: &mut Vec<RecipeId>| { l.sort_unstable(); l.dedup(); });
+            (made, dug)
+        });
+        (made.get(town.index()).map_or(&[], |l| l), dug.get(town.index()).map_or(&[], |l| l))
     }
 
     pub fn sheet(&self, look: &Look, town: TownId) -> &Sheet {

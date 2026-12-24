@@ -20,8 +20,8 @@ pub(crate) fn kind(what: What) -> &'static str {
     match what {
         What::Hunger | What::Sickness => "hunger",
         What::HarvestPoor | What::HarvestGood => "harvests",
-        What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort => "markets",
-        What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::HousesBuilt => "towns",
+        What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost => "markets",
+        What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::HousesBuilt | What::HousesFell => "towns",
         What::IdeaFirst | What::IdeaSpread | What::IdeaForgotten => "inventions",
         What::WorksOpened | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksClosed | What::WorksSold | What::WorksReopened => "works",
         What::MineSunk | What::MineSpent | What::OreFound | What::HoleDry | What::WayOpened | What::WayBettered | What::WayClosed | What::ProjectStopped => "works",
@@ -37,8 +37,8 @@ pub(crate) fn rings(what: What) -> Option<&'static str> {
         What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
         What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
         What::Hunger | What::Sickness | What::HarvestPoor | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
-        What::FirmFailed | What::BankFailed | What::BankShort | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),
-        What::PriceRan | What::FirmFounded | What::TownOvertook | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::ByHand => None,
+        What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),
+        What::PriceRan | What::FirmFounded | What::TownOvertook | What::HousesFell | What::IdeaSpread | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksSold | What::LawChanged | What::ByHand => None,
     }
 }
 
@@ -64,7 +64,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     for i in &shown {
         if year != Some(i.day.year()) {
             year = Some(i.day.year());
-            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Bar { parts: vec![(1.0, inks::PALE, None)], high: 1.0 })]));
+            list.push(row(8.0, vec![El::Link { text: i.day.year().to_string(), kind: LinkKind::Term, act: Act::ChooseDay(Some(i.day)), tip: Some(tip("card.to_year")) }, fill(El::Bar { parts: vec![(1.0, inks::pale(), None)], high: 1.0 })]));
         }
         list.push(item(c, i));
     }
@@ -76,7 +76,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     ];
     if let Some(t) = c.town() { top.push(toggle(c.thing(board::Thing::Town(t)), here, Act::Put("news.here".to_string(), if here { String::new() } else { "yes".to_string() }), None)); }
     column(8.0, vec![
-        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.run.game.name.clone())))),
+        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.sight.land.names().region.clone())))),
         row(6.0, top),
         fill(scroll("news", column(8.0, list))),
     ])
@@ -95,8 +95,12 @@ fn item(c: &Ctx, i: &Item) -> El<Act> {
 /// goes to the place and the year.
 pub(crate) fn slides(c: &Ctx, right: f32, top: f32) -> Vec<Place<Act>> {
     const WIDE: f32 = 320.0;
-    const HIGH: f32 = 78.0;
     let k = c.st.settings.text.max(1.0);
+    // Each is as high as its lines are many, and the next stands under it. Words break before the
+    // edge, so a line holds a little less than it is wide.
+    let ruler = &c.st.ruler;
+    let lines = |text: &str, look: TextLook| (ruler.wide(text, look) * k / ((WIDE * k.sqrt() - 24.0) * 0.93)).ceil().max(1.0) * ruler.high(look) * k;
+    let mut under = top;
     c.run
         .slides
         .iter()
@@ -113,13 +117,19 @@ pub(crate) fn slides(c: &Ctx, right: f32, top: f32) -> Vec<Place<Act>> {
             let when = i.day.date();
             let line = format!("{} · {}", c.w(&word), c.say(&Said::new("date.month").with(Arg::Year(when.year)).with(Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[when.month.0 as usize % 12]))))));
             let act = i.to.map(Act::GoTo).or(i.at.map(Act::GoToSpot)).unwrap_or(Act::Open(crate::Page::News));
-            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::FirmFailed | What::BankFailed | What::HarvestPoor) { inks::FALLS } else { inks::ORANGE };
+            let mark_ink = if matches!(i.what, What::Hunger | What::Sickness | What::FirmFailed | What::BankFailed | What::HarvestPoor) { inks::falls() } else { inks::orange() };
             let mut kids = vec![
                 row(6.0, vec![wide(4.0, El::Bar { parts: vec![(1.0, mark_ink, None)], high: 12.0 }), fill(faint(line)), mark(c.icon("close"), 12.0, Act::Unslide(n), tip("news.let_go"))]),
                 El::Term { text: c.say(&i.head), look: TextLook::Heading, tip: tip(word).says(i.earned.clone()), act: Some(act) },
             ];
-            if let Some(b) = &i.body { kids.push(faint(c.say(b))); }
-            place(Rect { x: right - WIDE * k.sqrt() + off, y: top + n as f32 * (HIGH * k + 6.0), w: WIDE * k.sqrt(), h: HIGH * k }, El::Panel { pad: 9.0, kid: Box::new(column(2.0, kids)) })
+            let mut high = 18.0 + 16.0 * k + 4.0 + lines(&c.say(&i.head), TextLook::Heading);
+            if let Some(b) = &i.body {
+                high += 2.0 + lines(&c.say(b), TextLook::Faint);
+                kids.push(faint(c.say(b)));
+            }
+            let y = under;
+            under += high + 6.0;
+            place(Rect { x: right - WIDE * k.sqrt() + off, y, w: WIDE * k.sqrt(), h: high }, El::Panel { pad: 9.0, kid: Box::new(column(2.0, kids)) })
         })
         .collect()
 }

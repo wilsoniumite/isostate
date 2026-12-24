@@ -54,7 +54,10 @@ fn matters(what: What) -> (f32, f32) {
         WayClosed => (0.6, 0.0),
         PublicOpened => (0.6, 1.8),
         HousesBuilt => (0.3, 0.0),
-        ProjectStopped => (0.5, 0.0),
+        HousesFell => (0.2, 0.0),
+        // Something that was not built changes nothing one could see. Only the largest, such as a
+        // tunnel given up half way, is a piece of news.
+        ProjectStopped => (0.15, 0.0),
         MineSunk => (0.6, 1.2),
         MineSpent => (0.8, 0.0),
         OreFound => (0.7, 0.0),
@@ -67,6 +70,7 @@ fn matters(what: What) -> (f32, f32) {
         FirmFailed => (0.7, 0.0),
         BankFailed => (1.0, 1.0),
         BankShort => (0.6, 0.0),
+        BankLost => (0.8, 0.0),
         LawChanged => (1.1, 0.0),
         TreasuryShort => (0.8, 0.0),
         ByHand => (1.0, 0.0),
@@ -190,6 +194,7 @@ fn heads(what: What) -> Option<(&'static str, u64)> {
         GoodFirst => ("news.head.good_first", 2),
         BankFailed => ("news.head.bank_failed", 2),
         BankShort => ("news.head.bank_short", 1),
+        BankLost => ("news.head.bank_lost", 2),
         _ => return None,
     })
 }
@@ -227,7 +232,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     use What::*;
     let first = |is: fn(&Thing) -> bool| h.of.iter().find(|t| is(t)).and_then(|t| arg_of(*t));
     Some(match h.what {
-        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | BankFailed | BankShort => vec![town(h)?],
+        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | BankFailed | BankShort | BankLost => vec![town(h)?],
         WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
         MineSunk => vec![good(h)?, town(h)?],
         GoodFirst => vec![good(h)?, town(h)?],
@@ -239,7 +244,9 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
 }
 
 fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
-    let own = match (heads(h.what), head_args(h)) {
+    // What the record tells of deaths is a headline as it stands.
+    let as_it_stands = h.said.word.0.starts_with("record.died");
+    let own = match (heads(h.what).filter(|_| !as_it_stands), head_args(h)) {
         // The first of its kind has a headline of its own where that is worth one.
         (Some(_), Some(args)) if first && matches!(h.what, What::WayOpened | What::WayBettered) => Some(Said { word: Word::new("news.head.way_first"), args }),
         (Some(_), Some(args)) if first && h.what == What::PublicOpened => Some(Said { word: Word::new("news.head.public_first"), args }),
@@ -304,6 +311,9 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
     if first && !matches!(h.what, PriceRan | TownOvertook | GoodGone) { return Said::new("news.earned.first"); }
     let by_size = || number("news.earned.size", h.weight as f64, Unit::Ratio);
     match h.what {
+        // How many it killed is told when it is over, by the record and not by the town.
+        Hunger | Sickness if h.said.word.0.starts_with("record.died") => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.deaths", n, Unit::Count)),
+        TownOvertook if h.said.word.0.starts_with("record.once.town_f") => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.people", n, Unit::Count)),
         Hunger => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.hungry", n, Unit::Count)),
         Settlers => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.settlers", n, Unit::Count)),
         HarvestPoor | HarvestGood => said(Unit::Share).map_or_else(by_size, |n| number("news.earned.harvest", n, Unit::Share)),

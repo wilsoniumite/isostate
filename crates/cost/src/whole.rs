@@ -18,7 +18,9 @@
 //! Of the others each bears the part of the cost that it has in the sales, so that a
 //! founder who looks at tar and one who looks at coke see the same gain. What was never
 //! sold anywhere has no part in the sales; it bears its part of the weight, which is only a
-//! place to begin, and goes as soon as somebody pays for it.
+//! place to begin, and goes as soon as somebody pays for it. That is for slag and offcuts. What is
+//! also gone for by itself costs what that takes: a thousandth part of gold in the copper does not
+//! make gold as cheap as copper, and nobody can count on it for a roof.
 
 use crate::acres;
 use crate::bill::{choices, ground_for, stands_on};
@@ -198,7 +200,7 @@ impl<'c> Closing<'c> {
         let town = self.town;
         let build = &town.facts().builds[id];
         let size = Size::new(1.0);
-        let raised = choices(self, |kind| town.hired(kind), town, id)?.by(&town.waiting);
+        let raised = choices(self, |kind| town.hired(kind), town, id, None)?.by(&town.waiting);
         let mut sum = Sum::default();
         (sum.wear, sum.waiting) = raised.a_year(&size, &town.waiting, build.months);
         let mut hands = 0.0;
@@ -305,7 +307,7 @@ impl<'c> Closing<'c> {
                 left
             } else if brings(one) > 0.0 {
                 all * brings(one) / (main + beside)
-            } else if weight > 0.0 && weighs(one) > 0.0 {
+            } else if weight > 0.0 && weighs(one) > 0.0 && !(recipe.is_some() && town.packed.sought[one.0.index()]) {
                 all * weighs(one) / weight
             } else {
                 continue;
@@ -379,8 +381,9 @@ impl<'c> Closing<'c> {
             let known = town.hours_in(good);
             if known > 0.0 { known } else { self.had[good.index()].each * a_pound }
         };
-        let line = |made: &Option<Made>| {
-            let Some(m) = made else { return CostLine::default() };
+        let soon = town.within_a_season(&|g| self.made[g.index()].is_some());
+        let line = |(made, soon): (&Option<Made>, bool)| {
+            let Some(m) = made else { return CostLine { soon, ..CostLine::default() } };
             let goods = match m.recipe {
                 Some(id) => facts.recipes[id].takes.iter().map(|(g, n)| n * hours_in(*g)).sum::<f64>() * m.share,
                 None => m.sum.goods * a_pound,
@@ -391,9 +394,10 @@ impl<'c> Closing<'c> {
                 recipe: m.recipe,
                 parts: m.sum.parts(),
                 hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
+                soon,
             }
         };
-        self.made.iter().map(line).collect()
+        self.made.iter().zip(soon).map(line).collect()
     }
 }
 

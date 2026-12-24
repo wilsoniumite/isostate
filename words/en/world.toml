@@ -16,7 +16,7 @@
 
 # ------------------------------------------------------------------ what happened
 
-"world.price_ran" = "{0} in {1} costs {2}. People are used to {3}"
+"world.price_ran" = "The price of {0} in {1} is {2}. People are used to {3}"
 "world.because.short" = "{0} more would have been bought at the old price"
 
 # ------------------------------------------------------------------ changed by the player

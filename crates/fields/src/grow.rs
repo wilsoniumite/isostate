@@ -12,6 +12,7 @@
 use crate::Fields;
 use crate::afield::{heavy, reaps_a_day, sows_a_day};
 use crate::given::*;
+use crate::held;
 use crate::lay::*;
 use crate::plot::*;
 use crate::sky::Sky;
@@ -24,10 +25,17 @@ use rayon::prelude::*;
 
 const CHUNK: usize = 1024;
 
-/// What the tracts of one town needed and brought in today.
+/// What the tracts of one town needed and brought in today: the great farm's part of them, and
+/// the families'.
 #[derive(Clone, Debug, Default)]
 pub struct TownDay {
     pub town: u32,
+    pub sides: [Side; 2],
+}
+
+/// One of the two.
+#[derive(Clone, Debug, Default)]
+pub struct Side {
     /// Hand hours wanted for each job, and those of them on ground level enough for machines.
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
@@ -53,9 +61,23 @@ impl TownDay {
     fn of(town: u32, lay: &Lay) -> Self {
         let herds = || vec![0.0; lay.herds.len()];
         let crops = || vec![0.0; lay.crops.len()];
-        Self { town, reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), ..Self::default() }
+        let side = || Side { reaped: crops(), ripe: crops(), heads: herds(), off: herds(), short: herds(), placed: herds(), ..Side::default() };
+        Self { town, sides: [side(), side()] }
     }
-    fn add(&mut self, o: &TownDay) {
+    /// `own` is the families' part of it, in hours of a great farm; `more` how many it takes them.
+    fn work(&mut self, job: usize, hours: f32, level: f32, own: f32, more: f32) {
+        self.sides[0].work(job, hours * (1.0 - own), level);
+        self.sides[1].work(job, hours * own * more, level);
+    }
+    /// So much of something, a part of it the families'.
+    fn part(&mut self, own: f32, n: f32, of: impl Fn(&mut Side) -> &mut f32) {
+        *of(&mut self.sides[0]) += n * (1.0 - own);
+        *of(&mut self.sides[1]) += n * own;
+    }
+}
+
+impl Side {
+    fn add(&mut self, o: &Side) {
         let sum = |a: &mut [f32], b: &[f32]| a.iter_mut().zip(b).for_each(|(a, b)| *a += b);
         sum(&mut self.need, &o.need);
         sum(&mut self.level, &o.level);
@@ -102,6 +124,7 @@ struct Rules {
     killed_off: f32,
     snow_mm: f32,
     melts: f32,
+    more: f32,
 }
 
 impl Rules {
@@ -132,6 +155,7 @@ impl Rules {
             killed_off: g(&KILLED_OFF_DAYS).max(1.0),
             snow_mm: g(&SNOW_MM),
             melts: g(&SNOW_MELTS),
+            more: 1.0 + g(&SMALL_HOURS),
         }
     }
 }
@@ -170,6 +194,8 @@ pub(crate) fn day(f: &mut Fields, look: &Look, sky: &Sky) -> Vec<TownDay> {
     let Fields { farms, town_of, ground, soils, slots, lives, woods, towns, lay, .. } = f;
     let (farms, town_of, ground, towns, lay) = (&*farms, &*town_of, &*ground, &*towns, &*lay);
 
+    let on_common: Vec<f32> = towns.iter().map(|tf| held::on_common(look, tf)).collect();
+    let on_common = &on_common;
     let parts: Vec<Vec<TownDay>> = (soils.par_chunks_mut(CHUNK), slots.par_chunks_mut(CHUNK), lives.par_chunks_mut(CHUNK), woods.par_chunks_mut(CHUNK))
         .into_par_iter()
         .enumerate()
@@ -210,17 +236,42 @@ pub(crate) fn day(f: &mut Fields, look: &Look, sky: &Sky) -> Vec<TownDay> {
                     }
                 };
                 let sum = &mut sums[at];
+                let both = Both::of(tf, farms[i].own, g, on_common[t as usize]);
                 rests(&rules, p, g, tf, &mut soils[n]);
-                crops(&rules, lay, i, &farms[i], g, tf, &mut soils[n], &mut slots[n], &now, sum);
-                beasts(&rules, lay, p, g, tf, &mut soils[n], &slots[n], live, &now, sum);
+                crops(&rules, lay, i, &farms[i], g, &both, &mut soils[n], &mut slots[n], &now, sum);
+                beasts(&rules, lay, p, g, &both, &mut soils[n], &slots[n], live, &now, sum);
             }
             sums
         })
         .collect();
 
     let mut whole: Vec<TownDay> = (0..towns.len()).map(|t| TownDay::of(t as u32, lay)).collect();
-    for sum in parts.iter().flatten() { whole[sum.town as usize].add(sum); }
+    for sum in parts.iter().flatten() {
+        for (all, some) in whole[sum.town as usize].sides.iter_mut().zip(&sum.sides) { all.add(some); }
+    }
     whole
+}
+
+/// The two who farm a tract between them, the great farm and its families, and how much of each
+/// job gets done there today with the hands of both.
+struct Both<'a> {
+    tf: &'a TownFarm,
+    /// The families' part of the fields, and of the beasts.
+    own: f32,
+    cows: f32,
+    got: [f32; JOBS],
+    fed: [f32; 2],
+}
+
+impl<'a> Both<'a> {
+    fn of(tf: &'a TownFarm, own: f32, g: &Ground, common: f32) -> Self {
+        let cows = held::part_of_beasts(own, g, common);
+        let mut got = tf.got;
+        for (a, b) in got.iter_mut().zip(&tf.small.got) { *a += (b - *a) * own; }
+        let mut fed = tf.fed;
+        for (a, b) in fed.iter_mut().zip(&tf.small.fed) { *a += (b - *a) * cows; }
+        Both { tf, own, cows, got, fed }
+    }
 }
 
 /// The weather over one tract today.
@@ -288,11 +339,14 @@ fn rests(r: &Rules, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm, soil: &mut Soil, slots: &mut [Slot; SLOTS], now: &Today, sum: &mut TownDay) {
+fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, soil: &mut Soil, slots: &mut [Slot; SLOTS], now: &Today, sum: &mut TownDay) {
     let p = &lay.place[i];
+    let tf = both.tf;
     let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
     for n in 0..SLOTS {
+        // Coppice stands in the great farm's woods.
+        let own = if n == COPPICE { 0.0 } else { both.own };
         let s = &mut slots[n];
         if s.is_free() { continue; }
         let crop = &lay.crops[s.crop as usize];
@@ -311,10 +365,10 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
                 let since = (now.day - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
                 // A quarter quicker than it has to be, so that a wet week can be made up.
                 let pace = sows_a_day(s, r.sow_days as f32);
-                sum.work(PLOUGHING, crop.hours[PLOUGHING] * pace, p.level);
-                sum.work(SOWING, crop.hours[SOWING] * pace, p.level);
+                sum.work(PLOUGHING, crop.hours[PLOUGHING] * pace, p.level, own, r.more);
+                sum.work(SOWING, crop.hours[SOWING] * pace, p.level, own, r.more);
                 let ploughs = crop.hours[PLOUGHING] > 0.0;
-                let done = pace * if ploughs { tf.got[PLOUGHING].min(tf.got[SOWING]) } else { tf.got[SOWING] };
+                let done = pace * if ploughs { both.got[PLOUGHING].min(both.got[SOWING]) } else { both.got[SOWING] };
                 s.todo -= done;
                 s.stands += done;
                 if s.todo <= 0.01 || since >= r.sow_days {
@@ -331,9 +385,9 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
                 let long = days_between(s.sow, s.reap) as f32;
                 let upkeep = if yearly { 0.0 } else { (crop.hours[PLOUGHING] + crop.hours[SOWING]) / DAYS as f32 };
                 let (weed, water) = (crop.hours[WEEDING] / long + upkeep, crop.hours[WATERING] / long);
-                sum.work(WEEDING, weed * s.stands, p.level);
-                sum.work(WATERING, water * s.stands, p.level);
-                s.care += if weed + water > 0.0 { (weed * tf.got[WEEDING] + water * tf.got[WATERING]) / (weed + water) } else { 1.0 };
+                sum.work(WEEDING, weed * s.stands, p.level, own, r.more);
+                sum.work(WATERING, water * s.stands, p.level, own, r.more);
+                s.care += if weed + water > 0.0 { (weed * both.got[WEEDING] + water * both.got[WATERING]) / (weed + water) } else { 1.0 };
                 let since = (now.day - s.reap as i32).rem_euclid(DAYS);
                 if since < 45 && s.days >= if yearly { 30 } else { 60 } {
                     let share = if yearly { s.stands / g[PLOUGH].max(0.1) } else { 0.0 };
@@ -348,24 +402,28 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
                 let pace = reaps_a_day(s, r.reap_days);
                 // A thin crop is sooner cut, and asks for fewer hands.
                 let heavy = heavy(s, crop);
-                let mut got = 1.0f32;
+                let mut got = [1.0f32; 2];
                 for job in [REAPING, LIFTING, PICKING, HAYING] {
                     if crop.hours[job] <= 0.0 { continue; }
-                    sum.work(job, crop.hours[job] * heavy * pace, p.level);
-                    got = got.min(tf.got[job]);
+                    sum.work(job, crop.hours[job] * heavy * pace, p.level, own, r.more);
+                    got = [got[0].min(tf.got[job]), got[1].min(tf.small.got[job])];
                 }
-                let done = pace * got;
+                // Each reaps its own, and has what it reaped.
+                let [ours, own] = [got[0] * (1.0 - own), got[1] * own];
+                let done = pace * (ours + own);
+                let own = if ours + own > 0.0 { own / (ours + own) } else { 0.0 };
                 let tonnes = done * s.gives;
                 s.todo -= done;
                 for j in 0..3 {
                     // Only what was sown on fed ground is taken from it; a wood feeds itself.
                     if n != COPPICE { soil.food[j] = (soil.food[j] - tonnes * crop.npk[j] / ha_fed).max(0.0); }
                 }
-                sum.reaped[s.crop as usize] += tonnes * (1.0 - crop.seed);
+                let c = s.crop as usize;
+                sum.part(own, tonnes * (1.0 - crop.seed), |x| &mut x.reaped[c]);
                 let price = tf.prices.get(crop.gives[0].0 as usize).copied().unwrap_or(0.0);
                 let usual = tonnes as f64 / weather(&r.soil, &crop.limits, p, s.rain as f64 / s.days.max(1) as f64, s.warm as f64 / s.days.max(1) as f64, farm.works(tilled(g))[1]).max(0.05);
-                sum.harvest[0] += tonnes * price;
-                sum.harvest[1] += usual as f32 * price;
+                sum.part(own, tonnes * price, |x| &mut x.harvest[0]);
+                sum.part(own, usual as f32 * price, |x| &mut x.harvest[1]);
                 // Every day it stands it sheds, and in a wet week it sprouts and rots.
                 s.gives *= 1.0 - r.sheds * (0.4 + 0.6 * now.rain * now.rain);
                 if s.todo <= 0.01 || since > 75 {
@@ -382,12 +440,16 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, tf: &TownFarm,
             }
         }
         // What stands ready is as good as in the rick to whoever reckons how long it must last.
-        if s.stage == Stage::Ripe { sum.ripe[s.crop as usize] += s.todo * s.gives * (1.0 - crop.seed); }
+        if s.stage == Stage::Ripe {
+            let c = s.crop as usize;
+            sum.part(own, s.todo * s.gives * (1.0 - crop.seed), |x| &mut x.ripe[c]);
+        }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {
+fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {
+    let (tf, cows) = (both.tf, both.cows);
     // Grass on pastures and commons, a little on stubble and fallow, in open woods, and on
     // the meadow after the hay is in.
     let under_crop: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
@@ -415,8 +477,8 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     corn -= scraps;
     let eaten = if ha > 0.0 { grass.min(ha * live.sward * r.bite) } else { 0.0 };
     if ha > 0.0 { live.sward -= eaten / ha; }
-    sum.hay += grass - eaten;
-    sum.corn += corn;
+    sum.part(cows, grass - eaten, |x| &mut x.hay);
+    sum.part(cows, corn, |x| &mut x.corn);
     // Bitten to the ground the turf goes, and it is slow to come back.
     if ha > 0.0 && live.sward < r.worn {
         live.turf = (live.turf - r.heals * 2.0 * (1.0 - live.sward / r.worn)).max(0.05);
@@ -424,7 +486,7 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
         live.turf = (live.turf + (1.0 - live.turf) * r.heals).min(1.0);
     }
     let whole = grass + corn + scraps;
-    let fed = if whole > 0.0 { (eaten + scraps + (grass - eaten) * tf.fed[0] + corn * tf.fed[1]) / whole } else { 1.0 };
+    let fed = if whole > 0.0 { (eaten + scraps + (grass - eaten) * both.fed[0] + corn * both.fed[1]) / whole } else { 1.0 };
 
     let mut dung = 0.0;
     for h in live.herds.iter_mut().filter(|h| h.kind != NONE) {
@@ -441,16 +503,18 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
         let want = if pays < 1.0 { (h.want * pays).max(h.want.min(falls / (k.eats * (1.0 - k.grass)).max(1e-3))) } else { h.want };
         let lacks = (want - h.heads).max(0.0);
         let keep = (born - old).min(lacks / 45.0).max(0.0);
-        let bought = lacks * tf.restock.get(kind).copied().unwrap_or(0.0);
+        let restock = |of: &[f32]| of.get(kind).copied().unwrap_or(0.0);
+        let [ours, theirs] = [restock(&tf.restock) * (1.0 - cows), restock(&tf.small.restock) * cows];
+        let bought = lacks * (ours + theirs);
         // A farmer who wants fewer lets them go over some months and not on one day, and
         // over some weeks where they eat more than they are worth.
         let spare = (h.heads - want).max(0.0) / if pays < 1.0 { r.killed_off } else { 120.0 };
         let off = old + (born - old - keep).max(0.0) + spare + unfed;
         h.heads = (h.heads + born - lost - off.min(h.heads + born) + bought).max(0.0);
-        sum.heads[kind] += h.heads;
-        sum.off[kind] += off;
-        sum.short[kind] += lacks;
-        sum.placed[kind] += bought;
+        sum.part(cows, h.heads, |x| &mut x.heads[kind]);
+        sum.part(cows, off, |x| &mut x.off[kind]);
+        sum.part(cows, lacks, |x| &mut x.short[kind]);
+        (sum.sides[0].placed[kind], sum.sides[1].placed[kind]) = (sum.sides[0].placed[kind] + lacks * ours, sum.sides[1].placed[kind] + lacks * theirs);
         dung += h.heads * k.dung / year * r.kept;
         if h.want <= 0.0 && h.heads < 0.05 { *h = Beasts::default(); }
     }
@@ -458,6 +522,6 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, tf: &TownFarm, soil: &mut
     if fields > 0.5 {
         for j in 0..3 { soil.food[j] += dung * r.dung[j] / fields; }
     } else {
-        sum.dung += dung;
+        sum.sides[0].dung += dung;
     }
 }

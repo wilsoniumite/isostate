@@ -11,7 +11,7 @@ use crate::look::{Look, blend, rect};
 use crate::marks::mark;
 use crate::pen::Side;
 use crate::{Icon, TextLook};
-use draw::{Picture, Rect, Rgba, Shape};
+use draw::{Painted, Rect, Rgba, Shape};
 use std::sync::OnceLock;
 
 /// Whoever paints the things of the world small.
@@ -40,7 +40,7 @@ impl Icons {
             return icon;
         }
         let letter = last.chars().find(|c| c.is_alphanumeric()).and_then(|c| c.to_uppercase().next()).unwrap_or('?');
-        let tint = (mark(3, key) % Look::KINDS.len() as u64) as u32;
+        let tint = (mark(3, key) % Look::KINDS_THERE_ARE as u64) as u32;
         Icon(STANDS_IN | tint << 21 | letter as u32)
     }
     /// Has somebody drawn it?
@@ -167,12 +167,12 @@ impl<Act: Clone> Show<'_, Act> {
         }
         if icon.0 & STANDS_IN != 0 {
             let tint = Look::kind((icon.0 >> 21 & 7) as usize);
-            self.pen.fill(at, blend(tint, Look::CREAM, 0.66), at.w * 0.22);
+            self.pen.fill(at, blend(tint, Look::cream(), 0.66), at.w * 0.22);
             let letter = char::from_u32(icon.0 & LETTER).unwrap_or('?');
             let look = if at.w >= 20.0 * self.z { TextLook::Body } else { TextLook::Small };
             // A letter may stand out over a very small square, but never be cut.
             let room = rect(at.x - at.w * 0.5, at.y, at.w * 2.0, at.h);
-            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::BROWN, 0.6), room, Side::Middle);
+            self.pen.label(letter.encode_utf8(&mut [0; 4]), look, blend(tint, Look::brown(), 0.6), room, Side::Middle);
             return;
         }
         if icon.0 & PAINTED != 0 {
@@ -181,10 +181,10 @@ impl<Act: Clone> Show<'_, Act> {
             // As many dots as it covers, so that each is painted for its own size and stays sharp.
             let dots = ((at.w.min(at.h) / self.pen.hair()).round() as u32).clamp(8, 255);
             let id = number << 8 | dots;
-            if self.painted.insert(id) { self.pen.sheet.new_pictures.push(Picture { id, wide: dots, high: dots, dots: painter.paint(number, dots) }); }
+            if self.painted.insert(id) { self.pen.sheet.new_painted.push(Painted { id, wide: dots, high: dots, dots: painter.paint(number, dots) }); }
             let side = dots as f32 * self.pen.hair();
             let solid = self.pen.pale;
-            self.pen.sheet.shapes.push(Shape::Picture { id, at: [at.x + (at.w - side) / 2.0, at.y + (at.h - side) / 2.0], solid });
+            self.pen.sheet.shapes.push(Shape::Painted { id, at: [at.x + (at.w - side) / 2.0, at.y + (at.h - side) / 2.0], solid });
             return;
         }
         let Some((_, bits)) = DRAWN.get(icon.0 as usize) else { return };

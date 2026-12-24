@@ -19,6 +19,26 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    // Banks, as whoever has something there sees them
+    /// Of what a bank owns, the part that one month has to take before anybody comes for his
+    /// savings because of it. When it takes all of it everybody comes.
+    FEARS_FROM = 0.5, "share", Chosen, "a guess: another such month, and savers lose";
+
+    // Shafts
+    /// Of what the shafts and roads of a mine are lined with, and of the hands that build it all, the
+    /// part that goes into the shafts.
+    SHAFT_SHARE = 0.43, "share", WorkedOut, "the shaft mine of the facts: two shafts of 100 m at 130 hours a metre (SINK in matter) are 26,000 of its 60,200 hours";
+    /// Of what a rope can bear, the part that its own weight may take up. With more there is
+    /// little left to lift, and it wears out before it has earned what it cost.
+    ROPE_BEARS = 0.5, "share", Unchecked, "from memory: round ropes of hemp were given up near 500 to 600 m, and beyond that a rope was made to taper; the strengths in the facts have a margin off already";
+
+    // What nobody mends
+    /// How long a roof keeps the rain out when nobody goes up after a storm, beside one that is
+    /// looked after.
+    UNMENDED = 0.35, "share", Unchecked, "from memory of farms left empty: thatch lets water in after some eight years, tiles after twenty";
+    /// Years that a house stands once its roof lets the rain in.
+    OPEN_YEARS = 12.0, "years", Unchecked, "from memory of the same: rafters rot and fall within ten to fifteen years, and the tops of the walls after them";
+
     // People
     /// Food grown for each head in a year, with drink, seed for the garden and feed for the
     /// working beasts.
@@ -105,6 +125,17 @@ base::givens! { pub GIVENS:
     DRAIN_HOURS = 0.05, "h/m2", Unchecked, "five hundred hours a hectare";
     /// How thick a retaining wall is, over its whole height, beside that height.
     WALL_THICK = 0.33, "ratio", Unchecked, "the old rule of thumb: a third";
+
+    // Wild ground. `people` reckons with it when they think of going, `fields` when it is done.
+    /// Hours to fell the trees of a hectare, burn them where they lie and fence it. Corn is sown
+    /// among the stumps.
+    CLEAR_FOREST = 420.0, "h/ha", Read, "some 17 days an acre: Strickland's and Danhof's prices, Upper Canada and the United States, 1820 to 1860 (comparison/reading/holdings.md)";
+    /// Hours to grub the stumps out when they have rotted.
+    CLEAR_STUMPS = 450.0, "h/ha", Read, "what Primack's 32 days an acre leave over (the same page)";
+    /// Years until then.
+    STUMPS_ROT = 9.0, "years", Read, "seven to twelve (the same page)";
+    /// Hours to break and fence a hectare of open grass, the team hired.
+    CLEAR_GRASS = 130.0, "h/ha", Read, "Primack: 12 to 40 for the first turning of the sod, 60 to 120 for the fence (the same page)";
 
     /// How many hands find work at once on so much ground: this times the hours of the
     /// whole job to the two thirds.

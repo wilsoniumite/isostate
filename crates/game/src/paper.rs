@@ -92,6 +92,19 @@ fn open(path: &Path, kind: Kind) -> Result<(File, Cover), Unreadable> {
     Ok((file, cover))
 }
 
+/// Which version of the game wrote a file. None if it is no file of this game, or one so old
+/// that not even that can be read.
+pub(crate) fn written_by(path: &Path) -> Option<String> {
+    let mut file = File::open(path).ok()?;
+    let mut start = [0u8; 12];
+    file.read_exact(&mut start).ok()?;
+    let long = u32::from_le_bytes([start[8], start[9], start[10], start[11]]);
+    if start[..8] != MAGIC || long > LONGEST_HEAD { return None; }
+    let mut cover = vec![0u8; long as usize];
+    file.read_exact(&mut cover).ok()?;
+    from_bytes::<Cover>(&cover).ok().map(|c| c.version)
+}
+
 /// Only the head, and what the body is known by. Quick, however long the body.
 pub(crate) fn head<H: DeserializeOwned>(path: &Path, kind: Kind) -> Result<(H, u64), Unreadable> {
     let (_, cover) = open(path, kind)?;

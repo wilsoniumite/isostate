@@ -76,7 +76,7 @@ impl Layouts {
                 (Stage::FRAGMENT, texture(false, true)),
                 (Stage::FRAGMENT, sampler()),
             ]),
-            sheet: layout("sheet", &[(both, numbers(Kind::Uniform, false)), (Stage::FRAGMENT, texture(false, true)), (Stage::FRAGMENT, sampler())]),
+            sheet: layout("sheet", &[(both, numbers(Kind::Uniform, false)), (Stage::FRAGMENT, texture(false, true)), (Stage::FRAGMENT, sampler()), (Stage::FRAGMENT, texture(false, true))]),
             ball: layout("ball", &[(both, numbers(Kind::Uniform, false))]),
         }
     }

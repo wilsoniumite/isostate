@@ -54,6 +54,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     let ready = lay.place.len().min(f.farms.len());
     let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
     let day_hours = cost::usual_day(night.givens) as f32;
+    let more = 1.0 + night.givens.get(&SMALL_HOURS) as f32;
     board.afield.grow_to(ready, AfieldLine::default());
     board.afield.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
         line.crops.clear();
@@ -62,7 +63,8 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         if f.farms[i].gone { return; }
         let tf = f.towns.get(f.town_of[i] as usize).filter(|t| t.alive);
         let level = lay.place[i].level;
-        line.crops.extend(f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01).map(|s| standing(lay, tf, level, s, sow_days, reap_days, day_hours)));
+        let own = f.farms[i].own;
+        line.crops.extend(f.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01).map(|(n, s)| standing(lay, tf, level, [if n == COPPICE { 0.0 } else { own }, more], s, sow_days, reap_days, day_hours)));
     });
 
     board.yards.grow_to(f.towns.len(), YardLine::default());
@@ -82,9 +84,10 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     for (sum, line) in sums.into_iter().zip(board.yards.rows_mut()) { [line.tilled_ha, line.felled_ha] = sum; }
 }
 
-/// So many hours of a job, as if all of them were done by hand, in people and teams.
-fn at_work(lay: &Lay, tf: &TownFarm, job: usize, hours: f32, level: f32, day_hours: f32) -> Option<AtWork> {
-    let hours = hours * tf.got[job];
+/// So many hours of a job, as if all of them were done by hand, in people and teams: those of the farm
+/// that hires, and those of the families on ground of their own.
+fn at_work(lay: &Lay, tf: &TownFarm, job: usize, [ours, own]: [f32; 2], level: f32, day_hours: f32) -> Option<AtWork> {
+    let hours = ours * tf.got[job] + own * tf.small.got[job];
     if hours <= 1.0e-3 { return None; }
     let t = tf.teams[job];
     let (mut hands, mut teams) = (hours, 0.0);
@@ -98,7 +101,8 @@ fn at_work(lay: &Lay, tf: &TownFarm, job: usize, hours: f32, level: f32, day_hou
     Some(AtWork { kind: KINDS[job], hands: hands / day_hours, teams: teams / day_hours })
 }
 
-fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, s: &Slot, sow_days: f32, reap_days: f32, day_hours: f32) -> Standing {
+#[allow(clippy::too_many_arguments)]
+fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, [own, more]: [f32; 2], s: &Slot, sow_days: f32, reap_days: f32, day_hours: f32) -> Standing {
     let crop = &lay.crops[s.crop as usize];
     let whole = (s.stands + s.todo).max(1.0e-3);
     let (growth, done) = match s.stage {
@@ -108,7 +112,8 @@ fn standing(lay: &Lay, tf: Option<&TownFarm>, level: f32, s: &Slot, sow_days: f3
         Stage::Ripe => (Growth::Ripe, 1.0 - s.todo / s.stands.max(1.0e-3)),
     };
     let work = tf.map_or([None; 2], |tf| {
-        let at = |job: usize, hours: f32| at_work(lay, tf, job, hours, level, day_hours);
+        // The families' part of it takes them more hours than it would take a great farm.
+        let at = |job: usize, hours: f32| at_work(lay, tf, job, [hours * (1.0 - own), hours * own * more], level, day_hours);
         match s.stage {
             Stage::Bare => [None; 2],
             Stage::Sowing => {
@@ -133,11 +138,14 @@ fn yard(night: &Night, lay: &Lay, tf: &TownFarm, day_hours: f32, line: &mut Yard
     for (job, with) in line.with.iter_mut().enumerate() {
         *with = lay.helpers.get(tf.teams[job].helper as usize).filter(|_| tf.teams[job].part > 0.0).map(|h| h.helper as u16);
     }
-    line.ricks_t = tf.ricks.iter().sum();
+    line.ricks_t = tf.ricks.iter().chain(&tf.small.ricks).sum();
     let hay = lay.ids.hay.map(|k| lay.goods[k as usize]);
-    line.hay_t = match (tf.store, hay) { (Some(s), Some(g)) => night.books.has(s, g).to_f64() as f32, _ => 0.0 };
+    line.hay_t = match (tf.store, hay) { (Some(s), Some(g)) => night.books.has(s, g).to_f64() as f32, _ => 0.0 } + tf.small.rough;
     line.farmed_ha = tf.farmed_ha;
-    let at = |job: usize, kind: FarmWork| at_work(lay, tf, job, tf.need[job], if tf.need[job] > 0.0 { tf.level[job] / tf.need[job] } else { 0.0 }, day_hours).unwrap_or(AtWork { kind, ..AtWork::default() });
+    let at = |job: usize, kind: FarmWork| {
+        let (needs, level) = ([tf.need[job], tf.small.need[job]], tf.level[job] + tf.small.level[job]);
+        at_work(lay, tf, job, needs, level / (needs[0] + needs[1]).max(1.0e-3), day_hours)
+    }.unwrap_or(AtWork { kind, ..AtWork::default() });
     line.threshing = at(THRESHING, FarmWork::Thresh);
     line.beasts = at(BEASTS, FarmWork::Beasts);
     line.felling = at(FELLING, FarmWork::Fell);

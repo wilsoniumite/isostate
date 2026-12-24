@@ -460,7 +460,7 @@ impl Town<'_> {
                 if freed < new.front_m() * 0.8 { break; }
                 let built = (year - (luck.why("in which year").nth(k).unit() * years) as i32).min(latest);
                 r.used_m += new.front_m();
-                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody });
+                r.houses.push(Houses { build: new.build, material: new.wall, built, storeys: new.storeys, count: 1, empty: 0, owner: Party::Nobody, worn: [0; 2] });
             }
         }
     }
@@ -490,7 +490,7 @@ impl Town<'_> {
             let n = go.round().max(1.0).min(fits).min(((left - put) / home.rooms as f64).ceil());
             if n < 1.0 { break; }
             let built = (year - (luck.why("in which year").unit() * (year - before) as f64) as i32).min(self.a.day.year());
-            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, owner: Party::Nobody };
+            let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: n as u32, empty: 0, owner: Party::Nobody, worn: [0; 2] };
             let row = &mut self.rows[i];
             row.used_m += n * home.front_m();
             match row.houses.iter_mut().find(|h| h.build == houses.build && h.built == built && h.storeys == houses.storeys && h.material == houses.material) {

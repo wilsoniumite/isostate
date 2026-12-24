@@ -145,6 +145,7 @@ impl Works {
             // From this evening on everybody who looks about counts it.
             w.coming.push(Coming { recipe: p.recipe, build: p.build, size: p.size, since: look.day, project: None, edge: p.plot.as_ref().map(|x| x.edge.clone()), change, halted: false });
         }
+        if new_works { self.name_mine(works, look); }
         let (mines, inside): (Vec<Before>, Vec<Before>) = std::mem::take(&mut p.before).into_iter().partition(|b| b.lode.is_some());
         for step in &inside {
             self.works[works].coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
@@ -163,6 +164,7 @@ impl Works {
                 m.lode = step.lode;
                 if m.has_ground() { m.road = road::look_up(look, step.at, town, step.good); }
                 m.coming.push(Coming { recipe: step.recipe, build: step.build, size: step.size, since: look.day, project: None, edge: None, change: false, halted: false });
+                self.name_mine(id, look);
                 (id, step)
             })
             .collect();
@@ -324,7 +326,7 @@ impl Works {
             m.pledged += own;
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: own, why: Why::Moved });
             let onto = (!m.has_ground()).then_some(*id);
-            let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), onto };
+            let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: step.lode.map(|l| l.bed), deep_m: step.lode.map_or(0.0, |l| l.depth_m), onto };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             let plan = Plan { for_whom: Party::Works(*id), purse: theirs, town: p.town, what, plot: None, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
             tray.call(Call::Build(Box::new(plan)));
@@ -342,7 +344,7 @@ impl Works {
         let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
         if p.waits > 0.0 { w.lean = Some(Lean { coin: p.lean + first, years: look.given(&FILLS), since: None }); }
         let why = p.why(if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" });
-        let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), onto };
+        let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), deep_m: p.lode.map_or(0.0, |l| l.depth_m), onto };
         // Every part of it is worth its share of what the whole earns. A lender who was told all of
         // it for each would lend twice on the same coin.
         let earns = |cost: f64| Coin::from_f64(p.earns * cost / bill.max(1e-9));
@@ -365,7 +367,7 @@ impl Works {
             to_river_m: None,
         });
         for l in std::mem::take(&mut w.later) {
-            let what = ProjectWhat::Plant { build: l.step.build, size: l.step.size as f32, recipes: vec![l.step.recipe], lode: None, onto: Some(id) };
+            let what = ProjectWhat::Plant { build: l.step.build, size: l.step.size as f32, recipes: vec![l.step.recipe], lode: None, deep_m: 0.0, onto: Some(id) };
             let why = Said::new(if l.step.along { "works.why.along" } else { "works.why.for_itself" }).with(Arg::Good(l.step.good)).with(Arg::Good(w.good));
             let cost = Coin::from_f64(l.step.bill);
             let plan = Plan { for_whom: Party::Works(id), purse, town: w.town, what, plot: plot.clone(), cost, a_year: l.a_year, own: l.own, why };
@@ -480,6 +482,13 @@ impl Works {
         let id = self.firms.add(firm);
         tray.book(Party::Firm(id), tag::of(tag::OPEN, 0), BookAct::Open { owner: Party::Firm(id), town: home });
         id
+    }
+
+    /// A works that turns out to be a mine gets the name of a mine.
+    pub(crate) fn name_mine(&mut self, id: WorksId, look: &Look) {
+        let w = &self.works[id];
+        if w.small || w.lode.is_none() || w.name.is_empty() { return; }
+        if let Some(name) = names::of_mine(look, w.at, w.key, &|n| self.works.rows().iter().any(|o| o.name == n)) { self.works[id].name = name; }
     }
 
     #[allow(clippy::too_many_arguments)]
