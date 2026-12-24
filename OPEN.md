@@ -315,5 +315,5 @@ well:
   does not get.
 * Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
 * Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
-* A council whose coin lies with a bank that has none goes on planning with it, and hires nobody.
+* How far old walls, students and work by wire slow a year down has not been measured against a program without them.
 * `iso-run view --edits` does not live the same history twice; without edits it does.
