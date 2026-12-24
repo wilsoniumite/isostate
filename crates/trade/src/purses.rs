@@ -78,7 +78,7 @@ impl House {
         let pressed = maths::ln(needs.max(1.0) / whole.max(1.0)).clamp(-1.0, 1.0);
         self.pinch = if pressed > 0.0 { self.pinch + (self.habit.step.max(0.0) * pressed) as f32 } else { self.pinch * (1.0 - look.given(&FOLLOWS) as f32) };
         // Borrow what is short, on goods that are there; never in place of the owners' part.
-        self.borrows = ((needs - whole).min(look.given(&LEND_ON) * stock - owes)).max(0.0) as f32;
+        self.borrows = ((needs - whole).min(look.given(&judging::IN_A_HURRY) * stock - owes)).max(0.0) as f32;
         let worth = whole + stock + owed - owes - owes_for_goods;
         // What everybody can see of the house, and how much more it lets stand out with its customers this week. Half of what it
         // likes to keep in the purse is enough to live on.

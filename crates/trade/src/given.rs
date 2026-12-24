@@ -21,8 +21,6 @@ base::givens! { pub GIVENS:
     LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";
     /// The part of its largest stock that a house pays for with its own coin. The rest it borrows.
     OWN_PART = 0.5, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, with room to spare";
-    /// How much is borrowed on goods, beside what was paid for them.
-    LEND_ON = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price";
     /// How long a loan on goods runs.
     LOAN_DAYS = 180.0, "days", Unchecked, "from memory: bills ran three to six months";
     /// The part of its coin that a house lays out on one market day, so that tomorrow's

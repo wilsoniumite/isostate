@@ -98,6 +98,10 @@ fn a_shortage_is_learnt() -> Result<String, String> {
     // A short purse keeps less of everything, and a full one is not asked twice.
     let need = [Need { lacks, hurt: 6.0, wastes: 0.1, a_week: 1.0 }, Need { lacks: heard, hurt: 3.0, wastes: 0.0, a_week: 1.0 }];
     if !(divides(&givens, &need, waits, 5.0, 0.0).0 > divides(&givens, &need, waits, 20.0, 0.0).0 && divides(&givens, &need, waits, 1000.0, 0.0).0 == 0.0) { return Err("a short purse is not felt".to_string()); }
+    // What lies there can be sold for the rent, and what he only means to have cannot.
+    let one = [Need { lacks: Lacks { dear: 1.0, ..heard }, hurt: 6.0, wastes: 0.0, a_week: 1.0 }];
+    let [bare, full] = [0.0, 5.0].map(|goods| divides(&givens, &one, waits, 1000.0, goods).1);
+    if !(bare > full && full > 0.0) { return Err(format!("{bare:.1} pounds in the drawer of an empty house and {full:.1} in that of a full one")); }
     Ok(format!("thread for {thread:.0} weeks, leather for {leather:.0}; corn for {calm:.0} weeks in calm years, {after:.0} after a hunger, {later:.0} forty years on"))
 }
 

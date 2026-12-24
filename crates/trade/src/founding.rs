@@ -334,7 +334,7 @@ impl Trade {
             }
             // The heir pays for the goods what is lent on them.
             if let (Some(from), Some(to)) = (self.houses[heir].desks[0].purse, desks[0].purse) {
-                tray.book(self.houses[heir].party(), 0, BookAct::Pay { from, to, most: Coin::from_f64(stock * look.given(&LEND_ON)), why: Why::WoundUp });
+                tray.book(self.houses[heir].party(), 0, BookAct::Pay { from, to, most: Coin::from_f64(stock * look.given(&judging::IN_A_HURRY)), why: Why::WoundUp });
             }
         }
         let heir = heir.map(|i| self.houses[i].id);

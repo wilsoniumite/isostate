@@ -58,8 +58,8 @@ base::givens! { pub GIVENS:
     SHORT_WEEKS = 3.0, "weeks", Chosen, "a guess: the next cart, or the one after it";
     /// And what it costs meanwhile, beside the usual.
     SHORT_DEAR = 1.5, "ratio", Chosen, "a guess: what the last sack in town goes for";
-    /// What a store of goods brings that has to be sold this week, beside what it usually costs.
-    IN_A_HURRY = 0.6, "share", Unchecked, "what a lender would lose by selling a pledge in a hurry, from memory";
+    /// What a store of goods brings that has to be sold this week, beside what it usually costs; and so much of that is lent on it.
+    IN_A_HURRY = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price, and a lender leaves room for what he would lose by selling the pledge in a hurry";
     /// Whoever gets less than this part of what he needs has run short.
     ENOUGH = 0.75, "share", Chosen, "a guess: with a quarter less one makes do";
 }
