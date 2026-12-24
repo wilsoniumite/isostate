@@ -103,6 +103,8 @@
 "building.card.thought" = "Thought at first"
 "building.card.more_than_thought" = "More to do than thought"
 "building.card.dearer" = "Since then dearer or cheaper"
+"building.card.comes_to" = "All together"
+"tip.building.card.comes_to" = "What has been paid out for it, with what is still to pay at the prices of today."
 "building.card.came_out" = "What nobody had known"
 "building.card.begun" = "Planned"
 "building.card.ended" = "Finished"

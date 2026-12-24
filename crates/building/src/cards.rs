@@ -218,6 +218,7 @@ fn thought_and_true(thought: f64, comes_to: f64, came_out: &[CameOut]) -> Vec<Bl
             (Word::new("building.card.thought"), thought),
             (Word::new("building.card.more_than_thought"), more),
             (Word::new("building.card.dearer"), comes_to - thought - more),
+            (Word::new("building.card.comes_to"), comes_to),
         ],
         beside: None,
         unit: Unit::Pounds,
