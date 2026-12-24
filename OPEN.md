@@ -206,10 +206,28 @@ What each mender said of their own work, before anything had been run. Check in 
 * On a bettered track the few metres in front of a works' gate are left out of the road's ground as well, since they lie within the margin of its yard.
 
 **world, record and game**
+* An earlier day is told in two steps (treaty on the day on show). Until its month has been lived again, which takes as
+  long as the days from the kept year before it do, only what the record keeps by the month is of that month: how income
+  is made up, how well each want is met, what a works has in its yard and why people die are of the end of the year, and the
+  line over the panel says so. `record/src/then.rs` lists what is put back.
+* A month looked at in a year long gone (more than ten years back) is held only while somebody looks back. The map of
+  another year beside the one on show is always told from the record alone.
+* What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each
+  good, and not who bought it. So the card tells what its town gave up (`record/src/turned.rs`). For the group itself
+  `people` would have to keep the goods of each want for a year or two.
+* Which trades the children of a group took up later is not kept either. Its card says what they are learning now.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
 * A town founded after the parting on another spot, or a works, way or group begun on another day, has another key and so counts as another thing. Such figures get no shade, even where a person would call them the same.
 
 **ui, views, screens and app**
+* Who lives in which street is shared out by the screens, the dearest rooms to those who have most a head
+  (`screens/src/pages/card_street.rs`), because families rent at the market of their town and not in a street. The sums are
+  those of the town. If `people` ever chooses a street, the card should read that.
+* A road is told as one thing between the two towns whose shortest route leads over it. What it saves is reckoned by a tonne of
+  sacks from market place to market place, with it and without it, times all that passes; whoever only uses a part of it saves
+  less than that.
+* A film takes about a second for each year at 1280 by 720, so one of three hundred years takes some minutes, in which the
+  window answers slowly.
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 

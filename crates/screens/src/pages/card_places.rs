@@ -141,7 +141,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
             rows.push(row(6.0, vec![
                 fill(pictured::good(c, *g)),
                 most.map_or(El::Nothing, |t| thing_link(c, Thing::Town(t))),
-                wide(44.0, row(0.0, vec![spring(), small(share)])),
+                wide(58.0, row(0.0, vec![spring(), small(share)])),
             ]));
         }
         column(2.0, rows)
