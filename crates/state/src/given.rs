@@ -111,6 +111,13 @@ base::givens! { pub GIVENS:
     /// People to one university in the old countries of 1750.
     UNIVERSITY_FOR = 1_000_000.0, "people", Unchecked, "from memory: some 140 universities for some 140 million people in Europe";
 
+    /// How full schools, hospitals and pumps are in a usual year.
+    USUALLY_FULL = 0.8, "share", Chosen, "a guess";
+    /// Metres of street for each head in a town of a later year, before its streets are drawn, and the
+    /// part of its people who have nothing in a usual year.
+    STREET_A_HEAD = 1.4, "m", Chosen, "what the towns of the game have on their first day, by eye";
+    POOR_SHARE = 0.03, "share", Unchecked, "from memory: some three in a hundred of the people of England were on relief about 1870 to 1900, fewer than one of them in a workhouse";
+
     // The mint
     /// Pounds that the mint strikes from a tonne of silver.
     MINT_PRICE = 8977.0, "pounds a tonne", WorkedOut, "a pound sterling of 1750 was 111.4 grams of fine silver: 62 shillings from a troy pound of 0.925";

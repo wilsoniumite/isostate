@@ -100,7 +100,7 @@ impl Line {
 
 /// The world of a game on the evening before its first day.
 pub(crate) fn begin(game: &Game, waiting: &dyn Waiting) -> Result<World, Stopped> {
-    guard(Day::FIRST, || World::begin(&game.planet, &game.region, game.facts.clone(), &game.beginning, game.givens.clone(), waiting))
+    guard(game.beginning.first_day(), || World::begin(&game.planet, &game.region, game.facts.clone(), &game.beginning, game.givens.clone(), waiting))
 }
 
 /// A part that breaks down in the middle of a day stops the world as books do that do not

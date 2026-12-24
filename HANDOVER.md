@@ -45,12 +45,12 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests and households. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households and a start in a later year. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 07:20 |
+| Piece | Copy | Branch | State at 08:00 |
 |---|---|---|---|
 | goods on credit | `.../copies/on-credit` | `piece/on-credit` | builder |
-| a start in a later year | `.../copies/start-later` | `piece/start-later` | second reader |
+| why the country leaves its plan | `.../copies/leaves-its-plan` | `piece/leaves-its-plan` | builder |
 | towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
 | the past told truly | `.../copies/told-truly` | `piece/told-truly` | builder |
 | learning that lives | `.../copies/schooling` | `piece/schooling` | builder |
@@ -62,7 +62,7 @@ game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no com
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
 zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `leaves_its_plan`, `schooling`, `few_markets`, `told_truly`,
-`every_need`, `water_rest`, `ways_rest`, `law_and_offices`; row 18 once `start_later` is in; `OPEN.md` sorted
+`every_need`, `water_rest`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

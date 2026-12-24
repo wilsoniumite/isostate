@@ -12,6 +12,7 @@
 //! What stands where:
 //!
 //! * `coming`: how an idea is had for the first time, and in which town.
+//! * `past`: what came to be known in the years before a game that opens later than 1750.
 //! * `skill`: how well a town can do it: learning by doing, and forgetting.
 //! * `spread`: from town to town.
 //! * `gain`: what an idea would bring a town, so that it comes sooner to where it pays.
@@ -31,6 +32,7 @@ mod coming;
 mod effects;
 mod gain;
 mod given;
+mod past;
 mod search;
 mod seen;
 mod skill;
@@ -38,6 +40,7 @@ mod spread;
 mod using;
 
 pub use given::GIVENS;
+pub use past::Years;
 
 use base::keep::Unreadable;
 use base::*;
@@ -92,16 +95,19 @@ impl Knowing {
         k.learn_the_list(look);
         k.make_room(look, opening.towns.len());
         // What is old everybody knows. What was new in their fathers' time has got to some towns and
-        // not to others, and settlers bring it to new land in the same way.
-        for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= look.day.year()) {
+        // not to others, and settlers bring it to new land in the same way. For a later year the ideas
+        // since are gone through one by one (`past`).
+        let old = if opening.beginning.is_later() { calendar::FIRST_YEAR } else { look.day.year() };
+        for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= old) {
             for t in (0..opening.towns.len()).map(TownId::new) {
                 let Some(years) = cost::had_for(look, id, t) else { continue };
-                let skill = skill::of_old(look, years) as f32;
+                let skill = skill::of_old(look.givens, years) as f32;
                 let since = look.day - (years * calendar::DAYS_IN_YEAR as f64) as i32;
                 k.set(look.day, t, id, Known { skill, since, ..Known::default() });
                 k.used[(t, id)] = cost::share_after(look.givens, cost::first_pace(look, idea), years) as f32;
             }
         }
+        if opening.beginning.is_later() { k.as_it_spread(look, opening); }
         below::first_day(&mut k, look, opening);
         effects::region(&mut k, look, true);
         for t in (0..opening.towns.len()).map(TownId::new) { effects::town(&mut k, look, t); }

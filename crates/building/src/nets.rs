@@ -232,6 +232,43 @@ impl Building {
         }
     }
 
+    /// What lies in the streets of a country of a later year on its first day: the mains and sewers of its
+    /// councils, and whatever else somebody there sells that has to be led to a door, as far as the
+    /// streets paid for it. By the same sum by which it goes on afterwards.
+    pub(crate) fn nets_of_old(&mut self, look: &Look, towns: &[board::FirstTown], came: &dyn Fn(&[IdeaId]) -> i32) {
+        let by = led(look.facts);
+        for (i, first) in towns.iter().enumerate() {
+            let town = TownId::new(i);
+            if !prices::stands(look, town) { continue; }
+            let fronts = fronts(look, town);
+            let everybody = fronts.iter().map(|f| f.homes).sum::<f64>().max(1.0);
+            let mut builds: Vec<BuildId> = by.keys().copied().chain(first.nets.iter().map(|n| n.0)).filter(|b| prices::knows(look, town, &look.facts.builds[*b].knows)).collect();
+            builds.sort_unstable();
+            builds.dedup();
+            for build in builds {
+                let since = Day::of(came(&look.facts.builds[build].knows), Month(5), 1);
+                let mut net = Net { town, build, owner: Party::Council(town), since: since.min(look.day), metres: 0.0, streets: Vec::new(), reach: [0.0; 2], homes: 0.0, charge: 0.0, a_home_m: 0.0 };
+                let wave = if first.nets.iter().any(|n| n.0 == build) {
+                    // The council's: everybody pays by the rates, so it goes to every street of the town.
+                    let own: Vec<Front> = fronts.iter().filter(|f| !f.lane).cloned().collect();
+                    next(&own, &tree(&own, &[], first.at), f64::INFINITY, Worth { metre: 0.0, home: 1.0 })
+                } else {
+                    let Some((owner, gate)) = by.get(&build).and_then(|goods| self.source(look, town, goods)) else { continue };
+                    let Some(metre) = metre_a_year(look, town, build, owner) else { continue };
+                    let near: Vec<Front> = fronts.iter().filter(|f| !f.lane || f.middle.far(gate) < look.given(&given::NET_FAR_M)).cloned().collect();
+                    first_charge(look, town, &near, gate, f64::INFINITY, &metre, everybody).map(|(wave, _, charge)| {
+                        (net.owner, net.a_home_m) = (owner, (charge / metre.asks.max(1e-9)) as f32);
+                        wave
+                    })
+                };
+                let Some(wave) = wave else { continue };
+                (net.metres, net.streets) = (wave.metres, wave.streets);
+                self.nets.push(net);
+            }
+            self.reckon_nets(look, town, &fronts);
+        }
+    }
+
     /// Where it lies now, and how many homes that is.
     fn reckon_nets(&mut self, look: &Look, town: TownId, fronts: &[Front]) {
         let all = [false, true].map(|lane| fronts.iter().filter(|f| f.lane == lane).map(|f| f.homes).sum::<f64>());

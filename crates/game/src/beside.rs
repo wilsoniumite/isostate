@@ -68,14 +68,14 @@ impl Waiting for Quiet<'_> {
 
 /// Fetches each history from the kept year before it parts, or from where it was left.
 fn begin(inside: &Arc<Inside>, histories: Vec<History>) -> Vec<Side> {
-    let by = inside.end_of(inside.played()).unwrap_or(Day::FIRST);
+    let by = inside.end_of(inside.played()).unwrap_or(inside.first_day());
     let told = inside.told();
     // Read before the work is split: several threads of one lot must not wait for each other
     // over the one ground they all need.
     inside.cellar.ground();
     let one = |history: History| {
         if inside.is_ending() { return None; }
-        let line = match inside.cellar.start(inside.root, &history, by, &told) {
+        let line = match inside.cellar.start(inside.root, inside.first_day(), &history, by, &told) {
             Some(start) => Line::go_on(inside, history, start),
             None => Line::begin(inside, history, &Quiet(inside)).ok()?,
         };

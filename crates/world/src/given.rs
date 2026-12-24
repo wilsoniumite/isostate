@@ -11,6 +11,14 @@ base::givens! { pub GIVENS:
     /// How much of everything a town spends on goods a thing has to be for its price to be
     /// news there.
     MATTERS = 0.005, "share", Chosen, "a guess: a shilling in ten pounds";
+    /// For a game that opens later than the calendar begins (`between`): years over which a thing that
+    /// feeds fields goes from the first of them to two thirds of all; and how near a whole country
+    /// comes to what a crop bears that has all it can use.
+    SPREADS = 40.0, "years", Unchecked, "from memory of Britain: some 60 kg of plant food a hectare about 1939 and over 200 in 1975, a century after superphosphate was first sold";
+    FED_REALLY = 0.8, "share", Chosen, "a guess: farms get about a fifth less than trial fields";
+    /// Of the people out in the country, the part that lives from the land in a year in which few do.
+    /// The rest are smiths, publicans, carriers and their families.
+    LIVE_FROM_LAND = 0.55, "share", Unchecked, "from memory of the English counts of 1851 to 1901: about half of the families of a farming county were not on the land";
     /// How large a happening of the years before the first day has to be, beside an
     /// ordinary one of its kind, to be handed on to the record.
     REMEMBERED = 1.0, "times", Chosen, "whatever is ordinary or more; smaller things nobody asks about later";

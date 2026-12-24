@@ -70,7 +70,11 @@ pub(crate) fn without_the_last(inside: &Inside) -> Option<Without> {
 /// A number for all that a game begins with, apart from the planet's own points, of which
 /// the folder of the game holds one copy only.
 pub(crate) fn root_of(game: &Game) -> u64 {
-    fingerprint(&to_bytes(&(&game.planet.name, &game.planet.settings, &game.region, &game.beginning, &game.givens)))
+    let b = &game.beginning;
+    // What was kept before a game could open in another year is known by the same number as ever.
+    let mut bytes = to_bytes(&(&game.planet.name, &game.planet.settings, &game.region, &(b.start, b.full, b.settlers, b.seed, b.years_before), &game.givens));
+    if b.year != calendar::FIRST_YEAR { bytes.extend(to_bytes(&b.year)); }
+    fingerprint(&bytes)
 }
 
 pub(crate) fn next_id(game: &Game) -> HistoryId { HistoryId(game.histories.iter().map(|h| h.id.0 + 1).max().unwrap_or(0)) }

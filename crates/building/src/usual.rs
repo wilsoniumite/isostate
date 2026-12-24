@@ -27,7 +27,8 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
             for s in &first.streets {
                 for h in &s.houses { houses(town, h.build, h.count as f64, h.storeys, &mut out, times); }
             }
-            for k in &first.kept {
+            // What inns and stages take is counted with their work.
+            for k in first.kept.iter().filter(|k| !matches!(all.builds[k.what].kind, facts::BuildKind::Shop | facts::BuildKind::Office)) {
                 let b = &all.builds[k.what];
                 let size = (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0]));
                 let Some(one) = wear(look, town, k.what, size, false, look.given(&cost::PUBLIC_WAITS)) else { continue };

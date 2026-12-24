@@ -406,6 +406,9 @@ base::givens! { pub GIVENS:
     CHILDREN_WISHED = 4.2, "children", Chosen, "a guess at human nature; what each costs takes most of it away";
     /// What a child may cost of a couple's income before the wish falls to about a third.
     CHILD_WEIGHS = 0.42, "share", Chosen, "a guess; American laws and Prussian schools say births answer more strongly (comparison/reading/children.md)";
+    /// What a child cost a couple of 1750 over the years beside what they had, where it worked from nine on:
+    /// for the years before a game that opens later (`cohorts`).
+    COST_IN_1750 = 0.17, "share", WorkedOut, "what `couples::child_costs` comes to in the first quarter of a game: 0.08 for those with ground of their own to 0.27 for those who rent in a town";
     /// What a child has of the living of a grown person in its home, food, clothes and all, without its bed and its school.
     CHILD_LIVES = 0.48, "share", WorkedOut, "0.8 of what it eats beside a grown person, which is 0.6: from the 0.64 to 0.70 of American families of 2015, less their part of the home, school and care (USDA 2017; comparison/reading/children.md). It was counted twice, once here and once as a smaller mouth";
     /// The part of a room that it takes beside what one of the wants counts for a child.

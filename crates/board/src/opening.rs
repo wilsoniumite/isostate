@@ -3,8 +3,11 @@
 //! `towns` says where the towns stand. Then a usual year of that country is worked out once, with
 //! its prices ([`TownYear`]), and the parts open to it: whoever has trades, benches, plants, crops
 //! or carts reads there how many. After that `world` lets the region live for some years before
-//! 1750, if it is asked to, until what the plan has wrong has been put right by the region's own
-//! rules.
+//! the first day, if it is asked to, until what the plan has wrong has been put right by the region's
+//! own rules.
+//!
+//! A game can open later than 1750. Then the years between are gone through first, and what came of
+//! them stands in [`Past`] (`TREATIES.md`, 128 and 129).
 
 use base::*;
 use crate::LivesOn;
@@ -25,11 +28,28 @@ pub struct Beginning {
     /// that has fed and clothed itself for centuries, so there is nothing left for them to put right,
     /// and whoever begins a game wants to see it. `iso-run ... --before YEARS` asks for some.
     pub years_before: i32,
+    /// The year in which it opens. A country of a later year than the first of the calendar is a
+    /// guess at how it would stand ([`Past`]), and the player is told so; the honest history is the
+    /// one that is lived.
+    pub year: i32,
+}
+
+impl Beginning {
+    /// The latest year in which a game can open: after it nobody knows how a country stood.
+    pub const LAST_YEAR: i32 = 2020;
+    /// The first day that anybody plays.
+    pub fn first_day(&self) -> Day { Day::of(self.year, Month(0), 1) }
+    /// The day before the first that is lived, seen or unseen: on it the country is laid out.
+    pub fn eve(&self) -> Day { self.first_day() - (self.years_before.max(0) * calendar::DAYS_IN_YEAR + 1) }
+    /// The year as whose country it is laid out.
+    pub fn as_of(&self) -> i32 { self.year - self.years_before.max(0) }
+    /// Is that later than the calendar begins, so that what happened until then is a guess?
+    pub fn is_later(&self) -> bool { self.as_of() > calendar::FIRST_YEAR }
 }
 
 impl Default for Beginning {
     fn default() -> Self {
-        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 0 }
+        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 0, year: calendar::FIRST_YEAR }
     }
 }
 
@@ -45,6 +65,42 @@ pub struct Opening {
     pub year: Vec<TownYear>,
     /// How the ground lies for that.
     pub laid_out: LaidOut,
+    /// What came about in the years before it, for a game that opens later than the calendar begins.
+    pub past: Past,
+}
+
+/// What had come about in a country by the year in which a game opens there, as far as it can be
+/// reckoned without living it: the years are gone through one after another by the rates that the
+/// ideas, births and deaths of the game itself go by, for the country as one place (`world`,
+/// between). A game that opens in the first year of the calendar has the same page, with nothing on
+/// it but what was old by then.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Past {
+    /// By idea: the year in which it was first had here. None for what nobody has yet.
+    pub ideas: Table<IdeaId, Option<i32>>,
+    /// People in the country, by year from the first of the calendar to the one in which it opens;
+    /// and as many as its land would have fed in each.
+    pub people: Vec<f64>,
+    pub fed: Vec<f64>,
+    /// By age in years: how many there are beside the others on the first day.
+    pub ages: Vec<f64>,
+    /// The part of the children that parents expect to live.
+    pub lives: f64,
+    /// Of the couples, those who plan how many children they have.
+    pub plans: f64,
+    /// Land beyond the old country that was taken up since, and in which year.
+    pub settled: Vec<(TractId, i32)>,
+    /// Years at school of the grown, by the laws under which they were children.
+    pub schooled: f64,
+    /// Beds of ore that show nowhere and were bored into, and the year of it.
+    pub found: Vec<(BedId, i32)>,
+}
+
+impl Past {
+    /// Was it known here in a year?
+    pub fn knew(&self, idea: IdeaId, year: i32) -> bool { self.ideas.get(idea).copied().flatten().is_some_and(|y| y <= year) }
+    /// How many times as many people there are as when the calendar began.
+    pub fn grown(&self) -> f64 { match (self.people.first(), self.people.last()) { (Some(a), Some(b)) if *a > 0.0 => b / a, _ => 1.0 } }
 }
 
 /// How far the plough has gone in the old country, how much of its grass is mown and how much of it is
@@ -134,6 +190,9 @@ pub struct Basket {
     /// What has to stand in the house for that.
     pub stands: Vec<(GoodId, f64)>,
     pub rooms: f64,
+    /// Pipes and wires that lead into such homes, by what comes through them, and into which part of
+    /// them.
+    pub joined: Vec<(GoodId, f64)>,
     /// Pounds a year for all of it, and what of that is rent.
     pub costs: f64,
     pub rent: f64,
@@ -239,6 +298,8 @@ pub struct FolkYear {
     /// Measures a head that they use up in a year, and things that stand in their houses.
     pub uses: Vec<(GoodId, f64)>,
     pub stands: Vec<(GoodId, f64)>,
+    /// The part of their homes into which a pipe or a wire leads, by what comes through it.
+    pub joined: Vec<(GoodId, f64)>,
     /// Rooms a head, and hours a year a head of servants who live in the house.
     pub rooms: f64,
     pub servants: f64,
@@ -283,11 +344,39 @@ pub struct FirstTown {
     pub streets: Vec<FirstStreet>,
     /// Ground among them that has long been taken for what a town has in common.
     pub kept: Vec<OldYard>,
+    /// What it keeps for everybody beside the churches and halls of old, in a later year than the first
+    /// of the calendar: said by `state`, which chose it by the sum of its councils, and given ground
+    /// with the streets. And pipes under those, in metres.
+    pub public: Vec<PublicHouse>,
+    pub nets: Vec<(BuildId, f64)>,
     /// How far from the market place nineteen rooms in twenty lie.
     pub reach_m: f64,
     /// From bank to bank, where its streets go on over a river. They have stood for as long as the
     /// streets beyond, and `building` puts them there with the roads of the old country.
     pub bridges: Vec<Line>,
+}
+
+/// A house that a town keeps for everybody.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PublicHouse {
+    pub what: BuildId,
+    pub size: f64,
+    /// The year since which somebody here knew how to build it, or since which the law asks for it.
+    pub since: i32,
+    pub stands: Stands,
+}
+
+/// Where people would have it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stands {
+    /// By the market place.
+    Middle,
+    /// Among the houses of a quarter that has none yet.
+    Quarter,
+    /// Where the last houses stood when it was built, and ground was cheap.
+    Edge,
+    /// The same, by the water.
+    Water,
 }
 
 /// One street of an old town. Its houses have no owner yet.

@@ -230,7 +230,7 @@ fn comes_by_itself(ctx: &Ctx, town: &Town) -> f64 { (town.wed_at as usize..50).m
 
 /// Of all the children such a woman might bear, those born to couples who plan come early: they stop
 /// when they have enough.
-fn early(age: f64) -> f64 { 1.0 - maths::ease(26.0, 42.0, age) }
+pub(crate) fn early(age: f64) -> f64 { 1.0 - maths::ease(26.0, 42.0, age) }
 
 // ---------------------------------------------------------------- births
 

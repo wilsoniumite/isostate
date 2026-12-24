@@ -38,6 +38,8 @@ pub(crate) struct Bench {
     /// What the first day was planned by, for whoever asks what became of it. A game that was read
     /// back has forgotten it.
     pub planned: Vec<board::TownYear>,
+    /// And what had come about before it, for a game that opens later than the calendar begins.
+    pub past: board::Past,
     /// Whom somebody listens to, and what was heard today.
     pub ear: Option<Ear>,
     pub heard: Heard,
@@ -211,6 +213,14 @@ impl World {
         let at = self.board.towns[new].middle;
         let nearest = || self.board.towns_alive().filter(|t| t.0 < new).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
         most.or_else(nearest)
+    }
+
+    /// Lets every part write its pages again on an evening on which no market was held.
+    pub(crate) fn post_quietly(&mut self) {
+        self.board.day = self.day;
+        let night = Night { day: self.day, facts: &self.facts, givens: &self.givens, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(self.seed) };
+        self.parts.post(&night, &mut self.board);
+        self.wake();
     }
 
     /// Writes the board for tomorrow.

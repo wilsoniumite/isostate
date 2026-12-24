@@ -387,6 +387,13 @@ impl Project {
         }
     }
 
+    /// For the lines of old, which are laid on one evening: what was asked for was asked for a day sooner,
+    /// and no court sits any more.
+    pub fn time_goes_by(&mut self, today: Day) {
+        self.asked = self.asked - 1;
+        if let Phase::Court { until } = &mut self.phase { *until = today; }
+    }
+
     /// Coin first. Whoever puts up all of it begins at once.
     fn gather(&mut self, look: &Look, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };

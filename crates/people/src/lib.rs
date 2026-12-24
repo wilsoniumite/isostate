@@ -43,6 +43,7 @@
 
 mod about;
 mod buying;
+mod cohorts;
 mod couples;
 mod cures;
 mod dying;
@@ -82,6 +83,7 @@ use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
+pub use cohorts::{Cohorts, Times};
 pub use given::GIVENS;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use kit::Kit;
