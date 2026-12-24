@@ -48,6 +48,12 @@ each in the code first: some were done by their owner in the same hour.
   neither), and for 76 a run did not pay. The old line-up paid whoever had anything to sell what the most hurried buyer would give, and that was the coin
   with which a shop bought its next hides. Now it has to come from somewhere else. A shop without coin has nothing to pledge, its firm helps it by what it spends, which is nothing, and nobody orders
   a pair of shoes and pays half of it beforehand. That last one is how it was done, and what I would try first.
+* **What a family asks for the corn it sells (24 December, for whoever merges `harvests`).** Watched with `iso-run ways --quick
+  --number 7 --cut 120,160 --before 0 --to 1751 --quiet --stall maize,Stenwood` after `money`: 5.93 pounds a tonne on 4 January, 1.53 on the
+  25th, 0.25 in May, with 5,760 t offered and 160 sold in the month. `people/own.rs` `sell` asks parts of the last price. `harvests`
+  puts the work of threshing and carting under it. What is still lacking is what the great farm has (`fields/sell.rs`): what the
+  sack is worth if it is kept until new corn comes, less what spoils and what waiting costs, or fed to a beast of its own. And
+  whether anybody would rather eat maize at a pound than oats at twenty is for `households`.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
