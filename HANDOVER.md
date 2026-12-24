@@ -61,6 +61,8 @@ has been pushed: every push still needs Stella's word. **0.12.1** is packed for 
 of the same day starved whoever began in 1900), in
 `D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
 its notes are `packing/notes-0.12.0.md`, and the page What's new has its lines. Put it on GitHub only when she says so.
+Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four minutes): 0.12.0 passed
+every smoke test and starved a country of 1900, since the test lives a month.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
 zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `own_masters` after `leaves_its_plan`, `gaps_close`,
