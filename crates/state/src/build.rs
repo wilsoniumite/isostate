@@ -137,13 +137,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     if spare < wish.cost * look.given(&PUT_UP) { return; }
     let (what, plot, cost, why) = match wish.what {
         Wished::House { service, build, size } => {
-            let Some((plot, ground)) = ground_for(hall, look, town, build, size, force) else {
-                // Nowhere is there room for one so large. Next month it looks for half of it, and for the rest
-                // when that stands.
-                let half = size / 2.0;
-                if let Some(w) = hall.wish.as_mut().filter(|_| half >= look.facts.builds[build].sizes[0]) { (w.what, w.cost) = (Wished::House { service, build, size: half }, w.cost / 2.0); }
-                return;
-            };
+            let Some((plot, ground)) = ground_for(hall, look, town, build, size, force) else { return };
             let Some(bill) = bill(look, town, build, size) else { return };
             let s = &SERVICES[service as usize];
             let met = (hall.has(service as usize) / chores::enough(look, hall, s, force, reach).max(1e-9)).min(1.0);
