@@ -129,7 +129,10 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;
-        tf.kill[h] = !herd.killed.is_empty() && yard > tf.price(herd.good);
+        // What one brings alive if it is sold: of those that stand at the market only so many are.
+        let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
+        let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
+        tf.kill[h] = !herd.killed.is_empty() && yard > tf.price(herd.good) * goes;
     }
     if monthly { learn(look, lay, town, tf); }
 }

@@ -348,14 +348,22 @@ pub(crate) fn worn_road(look: &Look, fares: &[Fare]) -> Option<usize> {
 
 /// What carriers ask over the whole region, for the board: the carrier that most of them
 /// send, at the mean of what those ask who send it. A town counts by its people.
-pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier]) -> Rates {
-    let ask: Vec<(f64, &Vec<Fare>)> = carriers
+///
+/// Or, `at_cost`, what it costs them, without what they ask more while carts are short. That is what a farmer goes by who takes his own corn
+/// and timber to market with his own team.
+pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier], at_cost: bool) -> Rates {
+    let plain = |c: &Carrier| c.fares.iter().zip(&c.work).map(|(f, w)| {
+        let (mut f, dear) = (*f, if at_cost && f.rate.tonne_km < NO_WAY { (w.dear as f64).max(1.0) } else { 1.0 });
+        (f.rate.tonne_km, f.rate.tonne_m_up) = (f.rate.tonne_km / dear, f.rate.tonne_m_up / dear);
+        f
+    }).collect::<Vec<Fare>>();
+    let ask: Vec<(f64, Vec<Fare>)> = carriers
         .iter()
         .filter(|c| c.gone.is_none() && !c.fares.is_empty())
-        .map(|c| (1.0 + heads(look, c.town), &c.fares))
+        .map(|c| (1.0 + heads(look, c.town), plain(c)))
         .collect();
     if ask.is_empty() {
-        return common.rates.clone();
+        return if at_cost { common.costs.clone() } else { common.rates.clone() };
     }
     let kinds = (0..look.facts.way_kinds.len())
         .map(|k| {

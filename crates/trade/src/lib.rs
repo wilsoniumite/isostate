@@ -122,7 +122,8 @@ impl Trade {
             c.repriced = true;
             c.reckon_fares(look, common);
         });
-        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        self.common.rates = fares::usual(look, &self.common, &self.carriers, false);
+        self.common.costs = fares::usual(look, &self.common, &self.carriers, true);
         let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
         if named != self.common.named {
             tray.way(Party::Nobody, 0, WayAct::Carriers { on: named.iter().enumerate().map(|(k, c)| (WayKindId::new(k), *c)).collect() });
@@ -210,7 +211,8 @@ impl Trade {
             })
             .collect();
         self.gather(look, outs, tray);
-        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        self.common.rates = fares::usual(look, &self.common, &self.carriers, false);
+        self.common.costs = fares::usual(look, &self.common, &self.carriers, true);
         // How much a road can pass depends on who goes there, so the ways are told of it.
         let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
         if named != self.common.named {

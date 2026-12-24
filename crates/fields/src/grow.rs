@@ -599,9 +599,12 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         let k = &lay.herds[h.kind as usize];
         let kind = h.kind as usize;
         let rears = tf.rears.get(kind).copied().unwrap_or(k.reared);
-        let all_born = h.heads * k.born * r.lives * fed * fed / year;
-        let born = all_born * rears;
-        sum.part(cows, all_born - born, |x| &mut x.calves[kind]);
+        // Those that are killed in their first weeks are of this year; those that are grown today were born when the herd was as it stood
+        // some years ago.
+        let one = k.born * r.lives * fed * fed / year;
+        let born = h.bred * one * rears;
+        sum.part(cows, h.heads * one * (1.0 - rears), |x| &mut x.calves[kind]);
+        h.bred += (h.heads - h.bred) / (k.grows * year);
         let old = h.heads / k.life / year;
         let lost = h.heads * (0.85 - fed).max(0.0) * r.starves;
         // Nobody lets a pig starve in its sty: what cannot be fed there is killed for its meat.

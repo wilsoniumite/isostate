@@ -27,6 +27,7 @@ impl Trade {
     pub(crate) fn begin(look: &Look, opening: &Opening, tray: &mut Tray) -> Trade {
         let mut trade = Trade { common: Common::new(look), ..Trade::default() };
         trade.common.rates = fares::first(look);
+        trade.common.costs = trade.common.rates.clone();
         trade.common.seeks_owners = true;
         for (at, plan) in opening.towns.iter().enumerate() {
             let town = TownId::new(at);

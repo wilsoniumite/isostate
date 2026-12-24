@@ -150,9 +150,12 @@ pub struct Beasts {
     /// Grown animals there are, and how many the farmer wants.
     pub heads: f32,
     pub want: f32,
+    /// How many there were, on the mean, in the years in which those were born that are growing up now. A herd that was bought last
+    /// month has calves in spring and no young cow for sale for three years.
+    pub bred: f32,
 }
 impl Default for Beasts {
-    fn default() -> Self { Self { kind: NONE, heads: 0.0, want: 0.0 } }
+    fn default() -> Self { Self { kind: NONE, heads: 0.0, want: 0.0, bred: 0.0 } }
 }
 
 /// What moves about or comes and goes with the seasons.

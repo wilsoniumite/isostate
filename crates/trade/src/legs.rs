@@ -464,6 +464,9 @@ pub(crate) fn person_toll(look: &Look, common: &Common, town: TownId) -> f64 {
 /// Which market lies nearest to every field. One sweep outward from all towns at once. And
 /// what goes over each lane and road between the farms and villages and their towns in a day:
 /// the farms' own carts, the carriers' round, and whoever walks to market.
+///
+/// By what a way costs and not by what carriers ask: a farmer has a cart and a team of his own. While carts were short and freight stood at three
+/// times its cost, timber stayed in the woods because of it, and without timber nobody made a cart.
 pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reaching>>, Vec<Carted>) {
     let towns: Vec<(TownId, NodeId)> = look.board.towns_alive().map(|(id, t)| (id, t.node)).collect();
     let year = base::calendar::DAYS_IN_YEAR as f64;
@@ -484,6 +487,6 @@ pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reachin
         let [brought, walk] = each[town.index()].map(|x| x * live);
         Some((town, [line.carts as f64 / year, brought, walk]))
     };
-    let (reach, carted) = look.ways.reaching(look.land, &towns, &common.rates, look.facts, &sends);
+    let (reach, carted) = look.ways.reaching(look.land, &towns, &common.costs, look.facts, &sends);
     (Arc::new(reach), carted)
 }

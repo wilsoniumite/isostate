@@ -175,6 +175,8 @@ pub struct HerdLay {
     pub born: f32,
     pub reared: f32,
     pub life: f32,
+    /// Years until one of the young is grown.
+    pub grows: f32,
     pub hours: f32,
     pub weight: f32,
     pub walks_km: f32,
@@ -413,6 +415,7 @@ impl Lay {
                 born: h.young_a_year as f32,
                 reared: h.reared as f32,
                 life: (h.grown_years * look.given(&LIVES_TIMES) + look.given(&LIVES_YEARS)) as f32,
+                grows: h.grown_years.max(0.1) as f32,
                 hours: h.hours_a_year as f32,
                 weight: all.goods[h.good].weight_t as f32,
                 walks_km: h.walks_km as f32,

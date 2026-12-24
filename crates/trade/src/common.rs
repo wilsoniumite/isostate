@@ -91,6 +91,8 @@ pub(crate) struct Common {
     /// Goods that were for sale or asked for anywhere last month.
     pub stirs: Table<GoodId, bool>,
     pub rates: Rates,
+    /// The same without what carriers ask more while carts are short: for whoever goes with a cart of his own.
+    pub costs: Rates,
     /// What goes in a day between the towns and their own country, link by link, as it was when
     /// the ways to market were last looked over.
     pub carted: Vec<ways::Carted>,

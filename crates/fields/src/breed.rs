@@ -3,8 +3,8 @@
 //! One sum for every beast, so nothing here names a horse. Whoever has a mare whose foal is grown can keep it, to have more foals of it
 //! in the years to come, or sell it. Kept, it gives what it gives living, and young that are grown after some years; and he
 //! knows that his neighbours are doing the same sum. When a horse costs ten times what it takes to rear one, everybody rears, and by the
-//! time his own foals draw a plough there are many more of them. So he does not count on today's price for them but on what is left of it
-//! by then: what is above the cost of rearing goes as fast as herds can grow. Sold, it brings
+//! time his own foals draw a plough there are more of them. So he does not count on today's price for them but on what is left of it
+//! by then: what is above the cost of rearing goes as fast as the herds round about are growing. Sold, it brings
 //! today's price today. At a price far above its cost it is sold, and at one that hardly pays the hay it is kept, or not reared.
 //!
 //! What it costs to rear one is hay, corn and hours for the years in which it grows, the wait for them, and the keep of its mother as far as
@@ -53,8 +53,9 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
         let living = sum(&herd.gives) * tf.gives[h] as f64 - herd.hours as f64 * wage - feed(herd.own as f64);
         let costs = (rears * maths::exp(own * years / 2.0) + (-living).max(0.0) / born).max(killed);
         let price = prices::now(look, lay, town, tf, herd.good);
-        // How fast herds grow while everybody keeps what is born, and by how much the price falls for that.
-        let falls = (herd.born as f64 * live - 1.0 / herd.life as f64).max(0.0) / look.given(&BEASTS_BEND).max(0.05);
+        // How fast the herds round about grow, with as many of their young sold as today, and by how much the price will fall for that. If
+        // everybody sells it does not fall, and then somebody keeps one: so there are always some who do either.
+        let falls = (herd.born as f64 * live * (1.0 - tf.breed[h].sells as f64) - 1.0 / herd.life as f64).max(0.0) / look.given(&BEASTS_BEND).max(0.05);
         let hopes = |after: f64| costs + (price - costs) * maths::exp(-falls * after);
         // In the herd: what it gives living and its young, and the butcher at the end.
         let life = herd.life as f64;

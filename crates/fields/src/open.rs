@@ -980,7 +980,7 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     let live = &mut f.lives[i];
     for (n, (kind, heads)) in v.herds.iter().enumerate() {
         if *kind == NONE || *heads <= 0.05 { continue; }
-        live.herds[n] = Beasts { kind: *kind, heads: *heads, want: *heads };
+        live.herds[n] = Beasts { kind: *kind, heads: *heads, want: *heads, bred: *heads };
     }
     live.sward = 0.8;
 }

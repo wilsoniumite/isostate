@@ -66,8 +66,9 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let good = lay.goods[timber as usize];
     let weight = look.facts.goods[good].weight_t;
     let hour = by_tool(rows, tf);
-    // With a price only half believed nobody fells at a loss, nor stops for a penny.
-    let price = tf.price(timber);
+    // What is felled this week is sold next week, so he goes by what is paid now as much as by what it has cost for years. By the second alone nobody
+    // took an axe to a wood while timber fetched thirty times what it used to, for he waited three years to believe it.
+    let price = prices::now(look, lay, town, tf, timber);
     let want = wanted_a_day(look, town, tf, good) * 7.0;
     if want <= 0.0 && lay.ids.firewood.is_none() { return; }
 
@@ -109,7 +110,7 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let Some(fire) = lay.ids.firewood else { return };
     let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize]) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
     if want <= 0.0 { return; }
-    let price = tf.price(fire);
+    let price = prices::now(look, lay, town, tf, fire);
     let goes = 1.0 - tf.stays(fire as usize);
     let mut cords: Vec<Source> = Vec::new();
     for i in list {
