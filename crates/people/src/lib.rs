@@ -20,6 +20,7 @@
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `season` | hours for hire in another town, for some weeks |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
 //! | `couples` | who lives with whom, and how many children they have |
@@ -56,6 +57,7 @@ mod own;
 mod passing;
 mod purse;
 mod rooms;
+mod season;
 mod shelf;
 mod sickness;
 mod stakes;

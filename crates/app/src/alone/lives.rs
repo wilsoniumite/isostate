@@ -66,11 +66,12 @@ struct Year {
     homes: [f64; 9],
     hungry: f64,
     lives_to: f64,
+    away: f64,
 }
 
 impl Year {
     fn of(world: &World, town: Option<u32>, year: i32, hungry: f64) -> Year {
-        let mut y = Year { year, people: 0.0, turns: [0.0; TURNS], dead_of: [0.0; DIES_OF.len()], homes: [0.0; 9], hungry, lives_to: 0.0 };
+        let mut y = Year { year, people: 0.0, turns: [0.0; TURNS], dead_of: [0.0; DIES_OF.len()], homes: [0.0; 9], hungry, lives_to: 0.0, away: 0.0 };
         for l in lines_of(world, town) {
             let n: f64 = l.ages.iter().flatten().map(|n| *n as f64).sum();
             y.people += n;
@@ -79,6 +80,7 @@ impl Year {
             let h = l.homes;
             for (all, x) in y.homes.iter_mut().zip([h.wed, h.widows, h.wed_at, h.ready, h.born, h.wish, h.child_costs, h.plans, h.put_off]) { *all += x as f64 * n; }
             y.lives_to += l.lives_to as f64 * n;
+            y.away += h.away as f64;
         }
         let n = y.people.max(1.0);
         for x in y.turns.iter_mut().chain(&mut y.dead_of) { *x *= 1000.0 / n; }
@@ -100,7 +102,7 @@ fn tell(years: &[Year]) {
     println!("\nWhat they died of.");
     println!("year   died {}", DIES_OF.map(|d| format!("{d:>9}")).join(""));
     for y in years { println!("{} {:>6.1} {}", y.year, y.turns[1], y.dead_of.map(|d| format!("{d:>9.2}")).join("")); }
-    println!("\nWho came and who went. Those who came home and those from the road are among those who came.");
-    println!("year    came  came home  by road  settlers    left  by ship");
-    for y in years { println!("{} {:>7.1} {:>10.2} {:>8.2} {:>9.2} {:>7.1} {:>8.2}", y.year, y.turns[2], y.turns[6], y.turns[7], y.turns[4], y.turns[3], y.turns[5]); }
+    println!("\nWho came and who went. Those who came home and those from the road are among those who came. `away for work`: people, on the last day.");
+    println!("year    came  came home  by road  settlers    left  by ship  away for work");
+    for y in years { println!("{} {:>7.1} {:>10.2} {:>8.2} {:>9.2} {:>7.1} {:>8.2} {:>14.0}", y.year, y.turns[2], y.turns[6], y.turns[7], y.turns[4], y.turns[3], y.turns[5], y.away); }
 }

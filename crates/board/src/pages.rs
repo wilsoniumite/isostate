@@ -440,6 +440,8 @@ pub struct HomesLine {
     /// Of the children that would have come this year, the part that hunger and a bad year have
     /// put off. Below nought: children come that were put off before.
     pub put_off: f32,
+    /// People of this town who are at work in another one for some weeks.
+    pub away: f32,
 }
 
 /// The people of a town all together.

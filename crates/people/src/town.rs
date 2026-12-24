@@ -14,7 +14,7 @@ use crate::shelf::Shelf;
 use crate::stakes::Asker;
 use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
-use crate::{buying, couples, cures, dying, life, making, own, purse, rooms, sickness, stakes, using, working};
+use crate::{buying, couples, cures, dying, life, making, own, purse, rooms, season, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
@@ -242,6 +242,9 @@ pub(crate) struct Face {
     pub people: f64,
     /// By trade, women and men: pounds a year.
     pub pay: Vec<[f64; 2]>,
+    /// By trade: pounds an hour, and hours a day that nobody is found for.
+    pub hour: Vec<f64>,
+    pub short: Vec<f64>,
     /// Pounds a year for a man who works his own new ground.
     pub land: f64,
     /// Pounds a year for a bare living without its room, and for a room.
@@ -496,6 +499,7 @@ impl Town {
         buying::goods(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
+        season::offer(ctx, &groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
@@ -514,6 +518,7 @@ impl Town {
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
+        season::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
         rooms::week(ctx, g, &mut out.tray);
         // Not before its first coin is there: it would take itself for poor.
@@ -702,6 +707,8 @@ impl Town {
             harbour: town.harbour,
             people: heads,
             pay: self.trades.iter().map(|t| t.pay).collect(),
+            hour: self.trades.iter().map(|t| if t.seen { t.hour } else { 0.0 }).collect(),
+            short: self.trades.iter().map(|t| t.short).collect(),
             land: self.land.hour * self.land.place * working::year(self),
             bare: (self.shelf.bare - least_room).max(0.0),
             room,

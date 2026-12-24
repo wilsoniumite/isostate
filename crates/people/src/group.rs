@@ -252,6 +252,8 @@ pub(crate) struct Group {
     pub other: Option<TradeId>,
     /// Weeks that hands have been looking for work.
     pub idle_weeks: f32,
+    /// The town to which some of them mean to go for work ([`crate::season`]).
+    pub away: Option<crate::season::Away>,
     pub bench: Option<Bench>,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
@@ -358,6 +360,7 @@ impl Group {
             lets: Vec::new(),
             other: kit.common,
             idle_weeks: 0.0,
+            away: None,
             bench: None,
             bench_hour: 0.0,
             own: Own::default(),

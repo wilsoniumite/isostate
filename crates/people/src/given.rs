@@ -439,6 +439,14 @@ base::givens! { pub GIVENS:
     TAKE_THE_ROAD = 0.2, "a year", WorkedOut, "100,000 were on the roads in the Finnish famine of the 1860s (M. Voutilainen 2016, p. 183), which is one in eighteen of all Finns; with some four in ten of them hungry, at about 0.6 of what one can hope with (both from memory), that is this";
     /// Months of a labourer's living that the cheapest passage over the sea costs.
     PASSAGE_MONTHS = 5.0, "months", ReadBefore, "4 to 6 months of an unskilled man's pay from Ireland in the 1840s (C. Ó Gráda and K. O'Rourke 1997, p. 4)";
+    /// Weeks without work after which somebody looks for some in another town.
+    IDLE_BEFORE_AWAY = 2.0, "weeks", Chosen, "a guess: for less nobody packs his bag";
+    /// Of the hands of a household kind that stands idle, the part that would go away for a season.
+    GOES_AWAY = 0.34, "share", ReadBefore, "34 in 100 households of Rangpur in Bangladesh sent somebody away to work in the hungry months of 2008 (A. M. Mobarak and others 2011)";
+    /// The part of a wage away from home that people give up to stay.
+    WORTH_OF_HOME = 0.35, "share", ReadBefore, "35 in 100 of the pay, western India, 2009 to 2010 (C. Imbert and J. Papp 2020)";
+    /// Hours on the road beyond which nobody goes for a season.
+    WALKS_TO_WORK = 40.0, "hours", Chosen, "a guess: four or five days on foot";
     /// Hours on the road beyond which nobody walks for bread.
     WALKS_FOR = 80.0, "hours", Chosen, "a guess: a week or two on foot";
     /// Of those who sailed and have not grown roots there, the part that comes home in a year.

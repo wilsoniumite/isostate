@@ -262,7 +262,8 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         term: Word::new("people.card.hours"),
         parts: vec![
             (Said::new("people.hours.trade"), days(own)),
-            (Said::new("people.hours.other"), days(other)),
+            (Said::new("people.hours.other"), days((other as f64 - crate::season::at_work_away(ctx, g)).max(0.0) as f32)),
+            (Said::new("people.hours.away"), days(crate::season::at_work_away(ctx, g) as f32)),
             (Said::new("people.hours.bench"), days(bench)),
             (Said::new("people.hours.ground"), days(g.on_ground().iter().sum::<f64>() as f32)),
             (Said::new("people.hours.house"), days(g.able.house)),
@@ -395,6 +396,7 @@ fn comings(town: &Town) -> Vec<Block> {
     if !came_parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.came"), parts: came_parts }); }
     let left_parts = some(vec![("people.left.towns", (left - sailed).max(0.0)), ("people.left.by_ship", sailed)]);
     if !left_parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.left"), parts: left_parts }); }
+    if town.line.homes.away >= 1.0 { blocks.push(number("people.card.away_for_work", town.line.homes.away as f64, Unit::Count)); }
     let mut from: Vec<(TownId, f64)> = town.roots.clone();
     from.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     from.truncate(4);

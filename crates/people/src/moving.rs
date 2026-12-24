@@ -268,7 +268,7 @@ fn where_bread_is(ctx: &Ctx, town: &Town, luck: Chance) -> Option<TownId> {
 }
 
 /// Is it a way that somebody can walk from end to end?
-fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
+pub(crate) fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
     let kind = |link: LinkId| ctx.look.ways.links.get(link).map(|l| ctx.look.facts.way_kinds[l.kind].medium);
     route.links.iter().all(|(link, _)| !matches!(kind(*link), None | Some(Medium::River | Medium::Canal | Medium::Sea | Medium::Air)))
 }
