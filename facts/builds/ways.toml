@@ -738,6 +738,26 @@ mark = "unchecked"
 source = "Taken from its nearest kin, the water main, ten centimetres wide."
 
 [[build]]
+key = "heat_main_metre"
+kind = "way_piece"
+size_is = "one metre, there and back"
+parts = [
+  { key = "pipes", goods = { pipes = 0.055 }, grows = "volume", years = 45 },
+  { key = "duct and coat", goods = { cement = 0.03, sand_gravel = 0.15, glass_wool = 0.003 }, instead = { cement = { takes = { bricks = 0.16, lime = 0.01 } }, glass_wool = { takes = { rags = 0.012 } } }, grows = "volume", years = 45 },
+]
+hours = { hauling = 5, tending = 1.8, judging = 0.1 }
+craft = "fitter"
+floor_m2 = 1.5
+yard_m2 = 0
+steepest = 0.4
+weighs_t_m2 = 2
+months = 0.03
+sizes = [1, 100000]
+knows = ["district_heating"]
+mark = "unchecked"
+source = "From memory: two pipes of eight centimetres, wrapped and laid in a duct. Nearest kin: the gas main, twice."
+
+[[build]]
 key = "sewer_metre"
 kind = "way_piece"
 size_is = "one metre"

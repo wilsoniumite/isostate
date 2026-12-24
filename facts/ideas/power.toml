@@ -189,6 +189,17 @@ mark = "unchecked"
 source = "From memory: Boilers and turbines at much higher pressure and heat, from about 1922."
 
 [[idea]]
+key = "flue_gas_washing"
+branch = "power"
+year = 1972
+after = ["high_steam"]
+in_use = [["electricity"], ["limestone"], ["coal", "brown_coal"]]
+craft = "steam"
+wikipedia = "Flue-gas desulfurization"
+mark = "unchecked"
+source = "Battersea washed its smoke from 1931; stations in numbers did so only from the 1970s on, 42 of them by June 1973 (Wikipedia, 'Flue-gas desulfurization', read 24 December 2026). The year is the one from which it was usual."
+
+[[idea]]
 key = "gas_turbine"
 branch = "power"
 year = 1939

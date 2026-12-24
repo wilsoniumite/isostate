@@ -267,6 +267,22 @@ burns = { mj = 36000, reaches_c = 1650, smoke = 0.0 }
 mark = "unchecked"
 source = "one measure is a thousand cubic metres, 36 GJ, of which a boiler gives the rooms four fifths. As a fuel, from memory: a thousand cubic metres. Boilers as they stood in British homes gave 0.49 of it in 1970 and 0.825 in 2011 (UK housing energy fact file 2013, p. 47); one number has to do for all years here"
 
+[[good]]
+key = "warm_water"
+family = "fuel"
+measure = "tonne"
+weight_kg = 0.01
+bulk_m3 = 1
+half_spoiled_days = 1
+travels = "pipe"
+serves = { warmth = 0.16 }
+needs_at_home = ["radiators"]
+laid_as = "heat_main_metre"
+common = 1960
+wikipedia = "District heating"
+mark = "worked_out"
+source = "a tonne of water that comes at 95 C and goes back at 50 leaves 0.19 gigajoules. The water itself goes round, so hardly anything of it is weighed. One part in eight is lost in the ground, from memory; what is left gives the rooms as much for a gigajoule as natural gas does through a boiler"
+
 [[recipe]]
 key = "town_gas.retort"
 makes = { town_gas = 1.0, coke = 1.55, coal_tar = 0.16, ammonia = 0.005 }
@@ -909,6 +925,22 @@ mark = "unchecked"
 source = "18 in 100 of the heat, 0.75 t of coal, as good stations did about 1920; stoked by chain grate"
 
 [[recipe]]
+key = "electricity.steam_turbine_warm"
+makes = { electricity = 1.0, warm_water = 48, slag = 0.11 }
+hours = { tending = 1.3, hauling = 0.35, judging = 0.1 }
+moves = [{ tonnes = 1.1, along_m = 80, up_m = 10 }]
+craft = "fitter"
+heat_mj = 22000
+heat_c = 1000
+plant = "coal_power_station"
+runs_a_year = 32000
+wears = { lubricating_oil = 0.0003, steel = 0.0003 }
+water_m3 = 1
+knows = ["power_station", "steam_turbine", "transformer", "district_heating"]
+mark = "unchecked"
+source = "the steam leaves the turbine while it is still hot and warms water for the town, where electricity.steam_turbine warms the river: a tenth more coal, and more than half of its heat is sold. From memory"
+
+[[recipe]]
 key = "electricity.pulverised"
 makes = { electricity = 1.0, slag = 0.05 }
 hours = { tending = 0.12, judging = 0.03 }
@@ -923,6 +955,40 @@ water_m3 = 2
 knows = ["steam_turbine", "transformer", "high_steam"]
 mark = "unchecked"
 source = "coal blown in as dust, steam at 160 airs and 550 degrees heated twice: 37 in 100, about 0.36 t. The crew stands in the plant"
+
+[[recipe]]
+key = "electricity.pulverised_washed"
+makes = { electricity = 1.0, gypsum = 0.021, slag = 0.05 }
+takes = { limestone = 0.0125, water = 0.0045, air = 0.0045 }
+hours = { tending = 0.14, judging = 0.035 }
+moves = [{ tonnes = 0.46, along_m = 150, up_m = 40 }]
+craft = "fitter"
+heat_mj = 9800
+heat_c = 1300
+fuels = ["coal", "brown_coal"]
+plant = "coal_power_station"
+runs_a_year = 54000
+wears = { steel = 0.0003, lubricating_oil = 0.0001 }
+water_m3 = 2.2
+knows = ["steam_turbine", "transformer", "high_steam", "flue_gas_washing"]
+mark = "worked_out"
+source = "the smoke goes up through a rain of limestone and water, which holds its sulphur: CaCO3 + SO2 + half O2 + 2 H2O gives CaSO4.2H2O and carbon dioxide, so 0.36 t of coal with 12 kg of sulphur in a tonne leave 21 kg of gypsum. That the washing takes some 2 in 100 of the current is from memory"
+
+[[recipe]]
+key = "electricity.pulverised_warm"
+makes = { electricity = 1.0, warm_water = 24, slag = 0.055 }
+hours = { tending = 0.13, judging = 0.03 }
+moves = [{ tonnes = 0.46, along_m = 150, up_m = 40 }]
+craft = "fitter"
+heat_mj = 10700
+heat_c = 1300
+plant = "coal_power_station"
+runs_a_year = 50000
+wears = { steel = 0.0002, lubricating_oil = 0.0001 }
+water_m3 = 1
+knows = ["steam_turbine", "transformer", "high_steam", "district_heating"]
+mark = "unchecked"
+source = "steam taken out of the turbine half way for the water of a town: a ninth more coal for the same current, and three quarters of all the heat is of use. From memory of Danish and Finnish stations"
 
 [[recipe]]
 key = "electricity.gas_engine"
@@ -994,6 +1060,53 @@ instead = { cobalt = { takes = { nickel = 0.000001 } } }
 mark = "worked_out"
 marks = { hours = "unchecked", "wears.nickel" = "unchecked", "wears.cobalt" = "unchecked" }
 source = "62.22 in 100 at Bouchain in France on 17 June 2016 (General Electric, press release, read 24 December 2026), beside the 55 of electricity.gas_and_steam. Blades cast as one crystal, cooled through holes and coated with fired clay"
+
+[[recipe]]
+key = "warm_water.boiler_house"
+makes = { warm_water = 53.0 }
+hours = { tending = 0.3, hauling = 0.2, judging = 0.02 }
+moves = [{ tonnes = 0.5, along_m = 60, up_m = 8 }]
+craft = "fitter"
+heat_mj = 12500
+heat_c = 250
+power_kwh = 45
+plant = "heat_house"
+runs_a_year = 21000
+wears = { steel = 0.0004 }
+water_m3 = 0.3
+knows = ["district_heating"]
+mark = "unchecked"
+source = "one great boiler for a quarter of a town in place of a stove in each room, burning whatever is cheap, eight tenths of the heat into the water; pumps push it round. Twenty megawatts for some 2,900 hours. From memory"
+
+[[recipe]]
+key = "warm_water.beside_current"
+makes = { warm_water = 53.0, electricity = 1.1, slag = 0.08 }
+hours = { tending = 0.9, hauling = 0.3, judging = 0.08 }
+moves = [{ tonnes = 0.75, along_m = 80, up_m = 10 }]
+craft = "fitter"
+heat_mj = 17000
+heat_c = 1000
+plant = "coal_power_station"
+runs_a_year = 32000
+wears = { lubricating_oil = 0.0003, steel = 0.0003 }
+water_m3 = 0.5
+knows = ["district_heating", "power_station", "steam_turbine", "transformer"]
+mark = "unchecked"
+source = "a station by the town that is run for its warmth in winter: a quarter of the heat becomes current and six tenths go to the houses. Frederiksberg had the first in Denmark in 1903, which burnt the refuse of the town (Danish Energy Agency, as quoted by a search of 24 December 2026). The shares from memory"
+
+[[recipe]]
+key = "warm_water.beside_gas"
+makes = { warm_water = 53.0, electricity = 2.6 }
+takes = { natural_gas = 0.63 }
+hours = { tending = 0.12, judging = 0.04 }
+craft = "fitter"
+plant = "gas_power_station"
+runs_a_year = 110000
+wears = { nickel = 0.000008, steel = 0.0003 }
+water_m3 = 0.5
+knows = ["district_heating", "gas_turbine", "steam_turbine", "high_steam", "jet_airliner"]
+mark = "unchecked"
+source = "what is left of the steam behind a gas turbine and a steam turbine: of all the gas 85 in 100 is of use. From memory"
 
 [[recipe]]
 key = "electricity.gas_boiler"
@@ -1653,6 +1766,30 @@ crew = { tending = 400 }
 knows = ["dynamo"]
 mark = "unchecked"
 source = "from memory. What turns the dynamo stands under power, or is the engine whose fuel the recipe names"
+
+[[build]]
+key = "heat_house"
+kind = "plant"
+size_is = "boilers and pumps for twenty megawatts of warmth"
+parts = [
+  { key = "walls", asks = { wall_mill = 620 }, grows = "skin", years = 80 },
+  { key = "roof", asks = { roof_hall = 520 }, grows = "volume", years = 50 },
+  { key = "boilers", goods = { steel = 75, pipes = 45, firebrick = 60, cast_iron = 20 }, grows = "skin", years = 30 },
+  { key = "pumps and valves", goods = { pumps = 8, machinery = 12, copper = 1 }, grows = "volume", years = 25 },
+  { key = "chimney", goods = { bricks = 420, lime = 30, sand_gravel = 90 }, grows = "skin", years = 60 },
+]
+hours = { hauling = 7000, tending = 15000, judging = 1500 }
+craft = "fitter"
+floor_m2 = 560
+yard_m2 = 3500
+steepest = 0.04
+weighs_t_m2 = 7
+months = 10
+sizes = [0.05, 30]
+crew = { tending = 9000, judging = 1200 }
+knows = ["district_heating"]
+mark = "unchecked"
+source = "from memory; nearest kin: the boilers of a power station, for a tenth of its pressure"
 
 [[build]]
 key = "coal_power_station"

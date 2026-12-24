@@ -122,6 +122,17 @@ mark = "unchecked"
 source = "From memory: Webber's cellar, about 1948."
 
 [[idea]]
+key = "district_heating"
+branch = "house"
+year = 1877
+after = ["high_pressure_engine"]
+in_use = [["pipes", "cast_iron"], ["coal", "firewood", "town_gas", "fuel_oil", "natural_gas"]]
+craft = "gas"
+wikipedia = "District heating"
+mark = "worked_out"
+source = "Birdsill Holly at Lockport, New York, 1877: the landmark of the American Society of Mechanical Engineers names place and year (read 24 December 2026). The first in Denmark followed in 1903 and led the warmth of a power station to a hospital (Danish Energy Agency, as quoted by a search on that day)."
+
+[[idea]]
 key = "microwave"
 branch = "house"
 year = 1967

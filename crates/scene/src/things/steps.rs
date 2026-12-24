@@ -86,6 +86,7 @@ pub(super) fn of(all: &Catalogue, build: &Build, recipes: &[RecipeId], year: i32
         "oil_still" => vec![each(Vat, 0.33, 5.0, 5.0, 5.0).hot(), each(Tank, 0.5, 8.0, 8.0, 7.0), stack(y, 20.0)],
         "refinery" => vec![each(Tank, 0.12, 22.0, 22.0, 12.0), each(Column, 0.2, 4.0, 4.0, 38.0), each(Furnace, 0.5, 8.0, 7.0, 12.0).hot(), one(PipeBridge, 30.0, 2.5, 6.0), each(Tank, 0.2, 14.0, 14.0, 10.0), one(CoolingTower, 24.0, 24.0, 30.0), one(Flare, 2.0, 2.0, 46.0).hot()],
         "generator_house" => vec![floor(EngineHouse, 1.0, 7.0), stack(y, 16.0)],
+        "heat_house" => vec![floor(BoilerHouse, 1.0, 9.0), one(Tank, 9.0, 9.0, 11.0), one(PipeBridge, 14.0, 2.5, 5.0), stack(y, 34.0)],
         "coal_power_station" => {
             let mut all = vec![one(Conveyor, 34.0, 2.6, 22.0), floor(PaleFactory, 0.5, if late { 42.0 } else { 26.0 }), hall(y, 0.5, 18.0)];
             // The river cools what is small; what is large needs towers.

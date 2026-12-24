@@ -19,7 +19,7 @@ says what becomes of the entry that names it.
 **stone** `building_stone` `clay` `limestone` `gypsum` `sand_gravel` `quartz_sand` `lime` `cement` `bricks` `roof_tiles` `drainpipes`
 `plasterboard` `concrete_parts` `firebrick` `glass` `bottles` `glass_wool` `pottery` `porcelain` `baths_basins` `slag`
 
-**fuel** `coal`(any that burns; made from the coals that are dug) `coking_coal` `brown_coal` `peat` `charcoal` `coke` `town_gas`(m3 x 1000) `natural_gas`(m3 x 1000)
+**fuel** `coal`(any that burns; made from the coals that are dug) `coking_coal` `brown_coal` `peat` `charcoal` `coke` `town_gas`(m3 x 1000) `natural_gas`(m3 x 1000) `warm_water`
 `crude_oil` `lamp_oil` `lubricating_oil` `petrol` `fuel_oil` `diesel` `asphalt` `candles` `electricity`(mwh) `uranium_fuel` `hydrogen`
 
 **metal** `cast_iron` `wrought_iron` `steel` `tool_steel` `high_speed_steel` `carbide` `magnet_steel` `stainless_steel` `copper` `tin`
@@ -63,7 +63,7 @@ says what becomes of the entry that names it.
 `slaughterhouse` `dairy` `cannery` `freezing_works` `salt_pans` `sugar_house` `oil_mill` `farmyard` `greenhouse` · cloth: `spinning_mill_water` `spinning_mill_steam`
 `weaving_shed` `dye_house` `tannery` `clothing_factory` `shoe_factory` `rope_walk` `fibre_works` · wood: `saw_pit` `sawmill` `joinery` `paper_mill` `pulp_mill` `printing_works` ·
 stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` `cement_kilns` `cement_works` `concrete_yard` · fuel: `charcoal_clamp` `coke_ovens` `gasworks` `oil_still` `refinery`
-`coal_power_station` `gas_power_station` `nuclear_station` `dam_power` `wind_farm` `solar_field` `electrolyser` · metal: `bloomery` `charcoal_furnace` `coke_furnace` `hot_blast_furnace` `forge` `puddling_furnace`
+`heat_house` `coal_power_station` `gas_power_station` `nuclear_station` `dam_power` `wind_farm` `solar_field` `electrolyser` · metal: `bloomery` `charcoal_furnace` `coke_furnace` `hot_blast_furnace` `forge` `puddling_furnace`
 `crucible_steelworks` `converter_mill` `open_hearth` `arc_steelworks` `hydrogen_steelworks` `rolling_mill` `copper_smelter` `lead_smelter` `tin_smelter` `zinc_retorts` `aluminium_works` `carbon_works` `refinery_electric`
 `wire_works` `tube_works` `magnet_works` · mines: `diggings` `quarry` `shaft_mine` `open_pit` `oil_well` `brine_well` `sluice` · chemical: `soap_works` `alkali_works` `acid_works` `nitrogen_works`
 `plastics_works` `rubber_works` `dye_works` `drug_works` `explosives_works` · machine and the rest: `smithy` `millwright_shop` `engine_works` `machine_shop` `electrical_works` `car_factory`
@@ -75,13 +75,13 @@ Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_
 `semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house` `flats_in_old_walls`
 Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
-`gas_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
+`gas_main_metre` `heat_main_metre` `sewer_metre` `street_wire_metre` `telephone_line_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
 `tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)
 Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a hectare) `river_wall_metre` `borehole_metre`
 
 ## Ideas, by craft (design page 13 has the years)
 
-power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `long_running_reactor` `hot_gas_turbine`
+power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `flue_gas_washing` `long_running_reactor` `hot_gas_turbine`
 metal `coke_iron` `crucible_steel` `puddling` `rolling_mill` `hot_blast` `cheap_steel` `basic_steel` `aluminium_electric` `high_speed_steel` `arc_furnace` `stainless_steel` `cemented_carbide` `neodymium_magnet` `zinc_condenser` `electric_refining` `hydrogen_iron`
 cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `iron_power_loom` `sewing_machine` `nylon` `polyester`
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
@@ -91,7 +91,7 @@ fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `mil
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`
-house `narrow_fireplace` `gas_cooker` `filament_lamp` `tungsten_lamp` `vacuum_cleaner` `washing_machine` `refrigerator` `canning` `air_conditioner` `heat_pump` `microwave` `led_lamp`
+house `narrow_fireplace` `gas_cooker` `filament_lamp` `tungsten_lamp` `vacuum_cleaner` `washing_machine` `refrigerator` `canning` `air_conditioner` `heat_pump` `microwave` `led_lamp` `district_heating`
 messages `telegraph` `penny_post` `sea_cable` `telephone` `gramophone` `radio_telegraph` `vacuum_tube` `cinema` `broadcasting` `television` `colour_television` `flat_screen` `satellite` `optical_fibre` `mobile_telephone` `web` `smartphone`
 reckoning `typewriter` `punched_cards` `valve_computer` `transistor` `integrated_circuit` `microprocessor` `desk_computer` `rented_computing` `ai_accelerator` `ai_models` `fine_chips` `wide_wafers` `short_light` `stacked_chips` `ai_long_tasks` `ai_every_trade` `ai_own_research`
 health `smallpox_vaccine` `germ_theory` `clean_water` `xrays` `antibiotics` `modern_medicine` `scanner`
