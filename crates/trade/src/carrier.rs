@@ -93,6 +93,8 @@ pub(crate) struct Work {
     /// Which part of the horses and vehicles for it stands in the yard. Nought: not one of the
     /// vehicles.
     pub sound: f32,
+    /// Hands' hours a day of such loads for which it has vehicles and beasts. Nought where that is not known.
+    pub could_h: f32,
     /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
     pub dear: f32,
     /// Hands' hours of loads that he would still promise today to take within [`CLEARS_DAYS`].
@@ -240,20 +242,21 @@ impl Carrier {
         let rest = 1.0 - walks / hands;
         let whole = carts;
         let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
-        for (k, (w, able)) in self.work.iter_mut().zip(able).enumerate().filter(|(_, (w, _))| w.waits_h > 0.0) {
-            // The yard is made for the month's mean. With no boat of his own a carrier hands the load to a boat of the next town.
-            let usual = self.fares.get(k).map_or(0.0, |f| w.km as f64 * f.hours_km as f64 + w.loads as f64 * f.hours_load as f64);
-            let by_carts = if w.sound > 0.0 && w.sound < 1.0 && usual > 0.0 { w.waits_h as f64 / (w.sound.max(0.02) as f64 * usual) } else { 0.0 };
-            let days = (whole / able).max(by_carts);
-            w.room_h = (w.waits_h as f64 / days.max(1e-9) * (look.given(&CLEARS_DAYS) - days).max(0.0)) as f32;
+        let clears = look.given(&CLEARS_DAYS);
+        for (w, able) in self.work.iter_mut().zip(able) {
+            // With no boat of his own a carrier hands the load to a boat of the next town.
+            let could = if w.sound > 0.0 && w.could_h > 0.0 { w.could_h as f64 } else { f64::INFINITY };
+            if w.waits_h <= 0.0 {
+                (w.wait_days, w.room_h) = (0.0, ((able - whole / clears).max(0.0).min(could) * clears) as f32);
+                continue;
+            }
+            let days = (whole / able).max(w.waits_h as f64 / could);
+            w.room_h = (w.waits_h as f64 / days.max(1e-9) * (clears - days).max(0.0)) as f32;
             w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
         self.waits_h = (self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64) as f32;
         self.wait_days = (self.waits_h as f64 / self.able(look, self.fed as f64)) as f32;
-        // Where nothing waits: what the hands that are there, or those carts, can do in as many days.
-        let free = (self.able(look, self.fed as f64) * rest - carts / look.given(&CLEARS_DAYS)).max(0.0) * look.given(&CLEARS_DAYS);
-        for w in self.work.iter_mut().filter(|w| w.waits_h <= 0.0) { w.room_h = free as f32; }
         for k in 0..self.work.len() {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
@@ -278,7 +281,7 @@ impl Carrier {
             // stay at home whom it would hardly pay; and less again when they stand idle.
             for w in &mut self.work {
                 let weeks = w.wait_days as f64 / 7.0;
-                w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(look.given(&CLEARS_DAYS) / 7.0))).max(1.0) as f32;
+                w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(1.0))).max(1.0) as f32;
             }
             let now = self.fares_now(look, common);
             let used = self.work.iter().map(|w| w.km > 0.0 || w.people > 0.0);
@@ -681,11 +684,14 @@ impl Carrier {
     fn look_over(&mut self, look: &Look, needs: &Needs, store: StoreId) {
         let stands = |good: GoodId| needs.goods.iter().find(|g| g.0 == good && g.2 > 0.0).map(|g| look.books.has(store, good).to_f64() / g.2);
         for k in 0..self.work.len() {
-            let sound = match self.sends(look, k, false) {
-                Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(1.0, f64::min),
+            let part = match self.sends(look, k, false) {
+                Some(c) => c.vehicle.into_iter().chain(c.burns.iter().map(|b| b.0)).filter_map(stands).fold(f64::INFINITY, f64::min),
                 None => 1.0,
             };
-            self.work[k].sound = sound as f32;
+            // The needs are those of the month's mean.
+            let usual = self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
+            self.work[k].sound = part.min(1.0) as f32;
+            self.work[k].could_h = if part.is_finite() { (part * usual).min(1e9) as f32 } else { 0.0 };
         }
     }
 

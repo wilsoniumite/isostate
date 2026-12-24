@@ -147,8 +147,11 @@ impl House {
         let margin = self.habit.margin.max(0.0);
         let have = self.lies(look, at);
 
-        // Where nobody else sells it and nobody wants it at this price, it was bought too dear.
-        if have > 0.0 && s.sold <= 0.0 && line.price.is_none() {
+        // Where nobody else sells it and nobody wants it at this price, it was bought too dear. And so it was if
+        // it goes so slowly that it will lie there for half a year yet, while others sell for less: what it cost
+        // is spent, and he takes a little off that in his own mind every week.
+        let dead = have > s.sold as f64 / 7.0 * look.given(&GIVES_UP_DAYS) && line.price.is_none_or(|p| p.to_f64() < s.paid as f64);
+        if have > 0.0 && dead && (s.sold <= 0.0 || line.price.is_some()) {
             s.paid *= (1.0 - self.habit.step.clamp(0.0, 1.0)) as f32;
         }
         // What this house sells here in a week. An empty shelf does not say how much would
