@@ -739,6 +739,7 @@ impl<'a> Plan<'a> {
                     larder,
                     lies: self.asks.land[t].lies,
                     rent: self.asks.land[t].rent,
+                    mended: self.asks.mended[t].clone(),
                     comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
                     hauls: hauls[t],
                 }

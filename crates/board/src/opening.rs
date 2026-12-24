@@ -175,6 +175,8 @@ pub struct YearAsks<'a> {
     pub land: &'a [LandYear],
     /// What halls, houses and roads take to stay as they are, and those who are paid by all.
     pub upkeep: &'a [Takes],
+    /// Of that, what the menders of houses and halls do.
+    pub mended: &'a [Takes],
     /// What a tonne takes for each kilometre from town to town.
     pub carts: &'a Takes,
 }
@@ -211,6 +213,8 @@ pub struct TownYear {
     /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
     pub lies: LiesYear,
     pub rent: f64,
+    /// What the menders of its houses and halls take.
+    pub mended: Takes,
     /// What is brought from other towns.
     pub comes: Vec<(GoodId, TownId, f64)>,
     /// Tonnes and kilometres that the carriers of this town go for others.
