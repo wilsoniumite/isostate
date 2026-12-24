@@ -240,8 +240,9 @@ fn leave(w: &mut Ways, id: LinkId, day: Day) {
     let kind = w.kinds.iter().find(|(_, k)| trodden(k)).map(|k| k.0);
     if let (Some(what), Some(kind)) = (what, kind) {
         let mut strip = l.strip();
-        // A lock is a wall with a plank over it, and one walks round it.
-        for p in &mut strip.pieces { if p.what == PieceWhat::Lock { p.what = PieceWhat::Level; } }
+        // A lock is a wall with a plank over it, and one walks round it. Up a slope where wagons went on a
+        // rope one walks as well, and nobody waits there for the engine any more.
+        for p in &mut strip.pieces { if matches!(p.what, PieceWhat::Lock | PieceWhat::Rope) { p.what = PieceWhat::Level; } }
         if what.locks { strip = beside(strip, what.wide_m / 2.0 + 2.0); }
         let first = w.links.len();
         let length_m = strip.long();
