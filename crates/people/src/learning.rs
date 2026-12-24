@@ -183,11 +183,12 @@ pub(crate) fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
 }
 
 /// The most that parents give for a month of a child's school: what the family can spare, shared among all the
-/// months that its children should have. Students live on what was agreed with their people.
+/// months that its children should have. Nobody buys lessons who has not enough to eat, or whose purse does not reach
+/// for the least of everything. Students live on what was agreed with their people.
 pub(crate) fn would_give(ctx: &Ctx, g: &Group, level: usize) -> f64 {
     if level == STUDY { return f64::INFINITY; }
     let months = (g.school_need[FIRST] + g.school_need[HIGH_SCHOOL]) as f64;
-    if months > 0.0 { can_spare(ctx, g) / months } else { 0.0 }
+    if months > 0.0 && !g.poor && g.body >= 1.0 && g.hungry_months <= 0.0 { can_spare(ctx, g) / months } else { 0.0 }
 }
 
 /// How strongly a trade draws, which part of those it draws goes to a university for it, and where.

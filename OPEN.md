@@ -122,10 +122,10 @@ each in the code first: some were done by their owner in the same hour.
   living far better than as children in the first years. (l) By 1930 the ideas leave 0.31 for the small if people have all of them, where the head of
   facts/ideas/health.toml aims at 0.4: the childhood vaccines stand under one date, 1923, and most of them came after 1950.
 * **School, and the learned half of the country** (24 December, `schooling`; `iso-run schooling` prints lessons, trades and who pays for
-  study, month by month; all on the small region of planet 7, `--cut 120,160 --before 0`). Lessons are sold in every month now under four kinds of luck, 600 to 2,400 pupil months
-  in thirty days, where they ended within a year; the plan of the first day has 3,000. What is left: (a) **They come and go.** A whole group sits at one bench and holds it, after its first four
+  study, month by month; all on the small region of planet 7, `--cut 120,160 --before 0`). Lessons are sold in every month now under four kinds of luck, mostly 1,000 to 5,000 pupil months
+  in thirty days with about as many asked for in vain, where they ended within a year; the plan of the first day has 3,000. What is left: (a) **They come and go.** A whole group sits at one bench and holds it, after its first four
   months, against the best that might be hoped for elsewhere, which is ten times what anybody really gets (`making.rs`, `choose`, the branch by the cube). So a dame teaches for some months and the next
-  one begins some weeks later, and in August 1750 only 90 to 850 months were sold. Who keeps a bench is `leaves_its_plan`'s. (b) **A school act builds slowly.** With the act of
+  one begins some weeks later, and in May 1750 only 330 to 2,000 months were sold. Who keeps a bench is `leaves_its_plan`'s. (b) **A school act builds slowly.** With the act of
   1921 (free to fourteen) set in 1750 the first two schools opened in 1761 and five stood in 1769. At the end of 1774 11 in 100 children had a place, 659 people lived by teaching where 39 had, and 25 in 100 could read where
   16 could. What holds the building up is not coin any more but timber, lime, nails and iron that nobody sells. No high school was begun: a hall builds one thing at a time, and the first schools need more. From 1870 on no school of an act was finished in sixteen years: builders bid 4,000 pounds a tonne for timber that was 1.46 on the first day,
   25,000 tonnes a market, and the farms bring a quarter of a tonne a month (`fields`, forest; not looked into). (c) **Nothing values reading for itself.** Parents weigh what trades pay
