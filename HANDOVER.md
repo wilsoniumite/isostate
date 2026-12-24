@@ -47,13 +47,12 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, and a second way for every need. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, and what was left of the ways. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 16:06 |
+| Piece | Copy | Branch | State at 16:11 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | three investigators, a builder after them |
 | merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
-| ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 | who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | whoever loses learns, and the home of judgements | `.../copies/learned-losses` | `piece/learned-losses` | builder |
