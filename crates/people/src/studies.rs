@@ -20,8 +20,8 @@
 //! **Where there are fewer places than students, whoever came first has one.** If a few teachers
 //! were shared out among everybody, all of them would learn a little and nobody would ever finish.
 //! So the others wait, and while anybody waits nobody else sets out for that town. The council sees
-//! in the market how many asked in vain, and looks for more teachers. Somebody who has waited for
-//! a year goes home.
+//! in the market how many asked in vain, and looks for more teachers. Somebody who has had
+//! none for a year goes home.
 
 use crate::given::*;
 use crate::group::{Cell, Group, Kind, MEN, WAGES, WOMEN, decade};
@@ -65,6 +65,8 @@ pub(crate) struct Study {
     pub since: Day,
     /// Which part of them had a place last week.
     pub place: f32,
+    /// Years since they had one.
+    pub waited: f32,
     /// Pounds a year that their family sends for each.
     pub each: f32,
 }
@@ -165,6 +167,7 @@ impl People {
             had: 0.0,
             since: look.day,
             place: 0.0,
+            waited: 0.0,
             each: each as f32,
         });
     }
@@ -195,6 +198,7 @@ impl People {
             *left -= has;
             s.place = (has / wants) as f32;
             s.had += (WEEK * has / wants) as f32;
+            s.waited = if s.place > 0.5 { 0.0 } else { s.waited + WEEK as f32 };
             let years = look.day.years_since(s.since);
             let home = self.group(s.home);
             let want = home.is_none_or(|h| h.poor || h.body < 1.0);
@@ -202,7 +206,7 @@ impl People {
             if s.had >= s.needs {
                 done.push((*s, true));
                 s.n = [0; 2];
-            } else if years > 2.0 * s.needs as f64 + 1.0 || (years > 1.0 && s.had <= 0.0) || (want && luck.happens(1.0 / 26.0)) {
+            } else if years > 2.0 * s.needs as f64 + 1.0 || s.waited > 1.0 || (want && luck.happens(1.0 / 26.0)) {
                 done.push((*s, false));
                 s.n = [0; 2];
             } else if let (Some(from), Some(to)) = (home.and_then(|h| h.purse), there.purse) {
