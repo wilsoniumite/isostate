@@ -136,7 +136,14 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let times = |n: &mut u32, of: Option<&(f64, f64)>| if let Some((was, is)) = of && *was > 0.0 { *n = (f64::from(*n) * is / was).round() as u32; };
     for l in b.groups.rows_mut() {
         if let Some(k) = l.trade { times(&mut l.at_work, at_work.get(&(l.town, k))); }
-        times(&mut l.looking, looking.get(&l.town));
+    }
+    // Shared out among them, so that they come to what is written down. Where each of a hundred groups is
+    // rounded by itself a town is a dozen people out.
+    for (t, (was, is)) in looking {
+        if was <= 0.0 { continue; }
+        let mut these: Vec<&mut board::GroupLine> = b.groups.rows_mut().iter_mut().filter(|l| l.town == t && l.looking > 0).collect();
+        let weights: Vec<f64> = these.iter().map(|l| f64::from(l.looking)).collect();
+        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.looking = n as u32; }
     }
 
     // ------------------------------------------------------------ works, firms and banks
