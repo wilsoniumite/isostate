@@ -62,7 +62,7 @@ impl Towns {
             let (mut villages, mut heads, mut way, mut known, mut road) = (0u32, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
             for v in self.villages_of(id) {
                 let v = &self.villages[v];
-                let n = v.people as f64;
+                let n = v.everybody() as f64;
                 villages += 1;
                 heads += n;
                 way += n * v.at.far(t.at) / 1000.0 * winds;

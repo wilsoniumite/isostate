@@ -292,6 +292,8 @@ pub(crate) struct Group {
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,
     pub lasting: f32,
+    /// Houses of its own among them, and those of its people who have no roof ([`crate::roofs`]).
+    pub roofs: crate::roofs::Roofs,
     /// Streets in which it lets rooms to others.
     pub lets: Vec<StreetId>,
     /// The trade it takes up when its own has no place, and for whoever has none.
@@ -418,6 +420,7 @@ impl Group {
             goes: 0.0,
             rooms: 0.0,
             lasting: 0.0,
+            roofs: Default::default(),
             lets: Vec::new(),
             other: kit.common,
             hers: None,
@@ -493,6 +496,9 @@ impl Group {
         let (grown, wed) = (self.grown_ups() as f64, self.wed() as f64);
         wed.min(grown) + (grown - 2.0 * wed).max(0.0) / ALONE_TO_A_HOME
     }
+    /// Households that live and eat under one roof: a couple with its children, its old and whoever has not
+    /// married yet. Those who are all unmarried share a house by the six.
+    pub fn hearths(&self) -> f64 { (self.wed() as f64).max(self.heads() as f64 / ROUND_ONE_HEARTH) }
     /// How much more there is to clean, heat and carry in its homes than in a usual one.
     pub fn large_house(&self, usual_rooms: f64) -> f64 {
         (self.rooms as f64 / (self.homes() * usual_rooms).max(1e-6)).max(1.0)
@@ -637,6 +643,10 @@ impl Group {
 /// Those who live alone, to a home. Of women over eighteen some six in ten have a man; with this
 /// there are then 1.8 grown people to a home, as there were before couples were counted.
 const ALONE_TO_A_HOME: f64 = 1.6;
+
+/// Seldom do more live round one hearth: 4.75 was the mean of England from 1574 to 1821 (P. Laslett 1972, from
+/// memory), servants and lodgers counted in.
+const ROUND_ONE_HEARTH: f64 = 6.0;
 
 /// A whole number of people from a fraction, the odd one by luck, so that small groups are
 /// treated on the whole like large ones.

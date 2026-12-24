@@ -117,7 +117,7 @@ fn sort_of(look: &Look, town: TownId, what: &ProjectWhat, bill: f64) -> Option<W
         ProjectWhat::Way { line, .. } => (!line.in_place && years >= 1.0).then_some(WorkSort::Way(line.kind)),
         ProjectWhat::Plant { build, deep_m, onto, .. } => cost::unsure_plant(look, town, *build, *deep_m as f64, onto.is_none(), bill),
         ProjectWhat::Public { .. } | ProjectWhat::Dam { .. } => (years >= cost::LARGE).then_some(WorkSort::Works),
-        ProjectWhat::Homes { .. } | ProjectWhat::Ground { .. } | ProjectWhat::Net { .. } | ProjectWhat::Bore { .. } => None,
+        ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } | ProjectWhat::Ground { .. } | ProjectWhat::Net { .. } | ProjectWhat::Bore { .. } => None,
     }
 }
 

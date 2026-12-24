@@ -17,6 +17,7 @@
 //! | childbed ([`crate::couples`]) | somebody who knows how to help |
 //! | work in mines and on ships | another trade |
 //! | hunger itself | bread |
+//! | no roof in the frost ([`crate::roofs`]) | a house |
 //!
 //! So every death can be put down to its cause as far as the cause made it likelier, and the card of a
 //! town can say why people die there.
@@ -38,8 +39,9 @@ pub(crate) struct Danger {
     pub base: [f64; 3],
     /// What each cause adds to those three, as a share.
     pub adds: [[f64; 3]; ADDS.len()],
-    /// Hunger itself, a year, for somebody of twenty-five.
+    /// Hunger itself, a year, for somebody of twenty-five; and the frost, for those who sleep in the open.
     pub starving: f64,
+    pub freezing: f64,
     /// Killed at work in a year, of the women and of the men of an age to work.
     pub work: [f64; 2],
 }
@@ -50,7 +52,7 @@ impl Danger {
     /// The same, with hunger as the fourth: what a town remembers.
     pub fn usual(&self) -> [f64; 4] {
         let [a, b, c] = self.times();
-        [a, b, c, self.starving]
+        [a, b, c, self.starving + self.freezing]
     }
 }
 
@@ -87,7 +89,8 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     // The town: what its streets and its rooms do together was fitted to English towns, and shared
     // out among its three causes.
     let street = in_town(ctx, town, g.kind.lives) * town.crowd / (town.crowd + ctx.given(&CROWDED));
-    let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / 8.0).max(1e-6);
+    // Nobody lies closer than people can lie: who finds no place in a room is not in it.
+    let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / ctx.given(&LIE_IN_A_ROOM)).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
     let (kills, by_water, by_smoke) = (ctx.given(&CROWDING_KILLS), ctx.given(&WATER_PART), ctx.given(&SMOKE_PART));
     // Whoever washes and sweeps keeps a part of the street's sicknesses and of its water outside the door.
@@ -112,6 +115,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
         base: [times.young * healed[0] * care, times.grown * healed[1] * care, times.old * healed[2] * care],
         adds: [[thin, thin_grown * thin, thin], [cold, 0.0, cold], town_harm(crowd), town_harm(water), town_harm(smoke), fevers, [0.0, tobacco, tobacco]],
         starving,
+        freezing: crate::roofs::freezes(ctx, town, g),
         work: at_work(ctx, town, g),
     }
 }
@@ -158,12 +162,15 @@ fn by_cause(ages: &Ages, age: f64, sex: usize, d: &Danger) -> [f64; Cause::ALL] 
     (out[Cause::Small as usize], out[Cause::Sickness as usize], out[Cause::Age as usize]) = (base[0], base[1], base[2]);
     for (cause, add) in ADDS.iter().zip(&d.adds) { out[*cause as usize] += base.iter().zip(add).map(|(b, a)| b * a).sum::<f64>(); }
     out[Cause::Hunger as usize] = d.starving * Ages::at(&ages.weak, age);
+    out[Cause::NoRoof as usize] = d.freezing * Ages::at(&ages.weak, age);
     if AT_WORK.contains(&age) { out[Cause::Work as usize] = d.work[sex]; }
     out
 }
 
 pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
-    let danger = dangers(ctx, town, g);
+    let mut danger = dangers(ctx, town, g);
+    // Of the nights without a roof all are counted, and not those of today alone.
+    danger.freezing = std::mem::take(&mut g.roofs.froze) as f64 / years.max(1.0e-6);
     let luck = ctx.luck(g.key, "death");
     let mut of = [0.0; Cause::ALL];
     // How many of so many of one age and sex die.

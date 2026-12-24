@@ -18,6 +18,7 @@ pub(crate) fn card(me: &Towns, look: &Look, thing: Thing) -> Option<Card> {
         Thing::Town(id) => town(me, look, id)?,
         Thing::Village(id) => village(me, look, id)?,
         Thing::Street(id) => street(me, look, id)?,
+        Thing::Tract(id) => farmhouses(look, id)?,
         _ => return None,
     };
     Some(Card { of: thing, blocks })
@@ -25,6 +26,19 @@ pub(crate) fn card(me: &Towns, look: &Look, thing: Thing) -> Option<Card> {
 
 fn fact(term: &'static str, value: Value) -> Block { Block::Fact(Fact { term: term.into(), value, parts: Vec::new(), measure: None }) }
 fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+
+/// The houses that stand among the fields of a tract, and in how many somebody lives.
+fn farmhouses(look: &Look, id: TractId) -> Option<Vec<Block>> {
+    let homes = &look.land.tracts.get(id)?.homes;
+    let all: u32 = homes.iter().map(|h| h.count).sum();
+    if all == 0 { return None; }
+    let empty: u32 = homes.iter().map(|h| h.empty).sum();
+    let mut out = vec![Block::Heading("towns.card.farmhouses".into())];
+    out.push(Block::Fact(Fact { term: "towns.card.farmhouses.are".into(), value: Value::Number(all as f64, Unit::Count), parts: vec![("towns.card.farmhouses.lived_in".into(), (all - empty) as f64), ("towns.card.farmhouses.empty".into(), empty as f64)], measure: None }));
+    let parts = homes.iter().map(|h| (Said::new("towns.card.build_of").with(Arg::Number(h.count as f64, Unit::Count)).with(Arg::Build(h.build)).with(Arg::Year(h.built)), h.count as f64)).collect();
+    out.push(Block::Shares { term: "towns.card.farmhouses.kinds".into(), parts });
+    Some(out)
+}
 
 fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     let t = me.towns.get(id)?;
@@ -44,6 +58,15 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
         ],
         measure: None,
     }));
+    if let Some(l) = look.board.living.get(id) {
+        out.push(Block::Fact(Fact {
+            term: "towns.card.own_roof".into(),
+            value: Value::Number(l.own_roof as f64, Unit::Share),
+            parts: vec![("towns.card.own_roof.farms".into(), l.on_farms as f64), ("towns.card.own_roof.streets".into(), (l.own_roof - l.on_farms).max(0.0) as f64)],
+            measure: None,
+        }));
+        if l.roofless > 0 { out.push(number("towns.card.roofless", l.roofless as f64, Unit::Count)); }
+    }
     if t.most.0 > t.people {
         out.push(fact("towns.card.most", Value::Said(Said::new("towns.card.most.when").with(Arg::Number(t.most.0 as f64, Unit::Count)).with(Arg::Year(t.most.1.year())))));
     }
@@ -136,7 +159,11 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         out.push(Block::Story);
         return Some(out);
     }
-    out.push(number("towns.card.village.people", v.people as f64, Unit::Count));
+    // Counted where they sleep: in the lanes, on the farms round about, and those who have nothing over them.
+    out.push(number("towns.card.village.people", v.everybody() as f64, Unit::Count));
+    out.push(number("towns.card.village.lanes_hold", v.people as f64, Unit::Count));
+    if v.on_farms > 0 { out.push(number("towns.card.village.on_farms", v.on_farms as f64, Unit::Count)); }
+    if v.roofless > 0 { out.push(number("towns.card.village.roofless", v.roofless as f64, Unit::Count)); }
     if v.began.year() > calendar::FIRST_YEAR { out.push(number("towns.card.village.began", v.began.year() as f64, Unit::Year)); }
 
     let today = Today::of(me, look);
@@ -160,7 +187,7 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         let word = match (r.pays(), shut, r.what) {
             _ if v.ready.is_some() => "towns.card.village.market.ready",
             (_, true, _) => "towns.card.village.market.shut",
-            (true, _, _) if v.people == 0 => "towns.card.village.market.nobody",
+            (true, _, _) if v.everybody() == 0 => "towns.card.village.market.nobody",
             (true, _, _) if hands < look.given(&FIRST_HANDS) => "towns.card.village.market.no_hands",
             (true, _, _) => "towns.card.village.market.soon",
             (false, _, Market::Town) => "towns.card.village.market.not_yet",
@@ -323,6 +350,8 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
         .map(|h| (Said::new("towns.card.build_of").with(Arg::Number(h.count as f64, Unit::Count)).with(Arg::Build(h.build)).with(Arg::Year(h.built)), h.count as f64))
         .collect();
     if !parts.is_empty() { out.push(Block::Shares { term: "towns.card.by_kind".into(), parts }); }
+    let own: u32 = s.houses.iter().map(|h| h.own).sum();
+    if own > 0 { out.push(number("towns.card.owner_lives", own as f64, Unit::Count)); }
     // Of all its houses, how far the usual one is on the way from sound to fallen.
     let (gone, houses) = s.houses.iter().fold((0.0, 0u32), |n, h| (n.0 + h.worn[0] as f64 * (h.count - h.empty) as f64 + h.worn[1] as f64 * h.empty as f64, n.1 + h.count));
     if gone > 0.0 { out.push(number("towns.card.worn", gone / 1000.0 / houses.max(1) as f64, Unit::Share)); }

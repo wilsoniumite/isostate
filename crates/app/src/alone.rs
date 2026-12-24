@@ -17,6 +17,7 @@ mod follow;
 mod food;
 mod founding;
 mod gaps;
+mod roofs;
 mod harvests;
 mod landscapes;
 mod made_ways;
@@ -72,6 +73,7 @@ static COMMANDS: &[Command] = &[
     founding::FOUNDING,
     gaps::GAPS,
     chains::CHAINS,
+    roofs::ROOFS,
     harvests::HARVESTS,
     same::SAME,
     towns::TOWNS,
