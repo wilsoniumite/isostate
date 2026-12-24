@@ -20,6 +20,15 @@ each in the code first: some were done by their owner in the same hour.
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
+  (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
+  asked for every good and town it would take a tenth of a day. (b) A pit or a mill that was closed since the news left is not
+  counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them. (c) Who does not pay is known everywhere
+  at once (`Books::name`), and so are a university's fees and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`). (d) A telephone or telegraph
+  needs an office or a set at both ends and no line between the towns: nobody pays for one but by the wear of the wire. (e) Homes of 1900 hardly buy telegrams (0.01 a head
+  in a year, where Britain sent two), so news is older there than in the region of 1850, where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`,
+  `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND` and `afar` in the facts. `HEARS_IT` and what a letter costs are worked out. (g) Works and offices buy no telegrams and no
+  papers, so what a merchant hears by wire he has from his family's own.
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
