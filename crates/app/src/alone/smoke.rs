@@ -307,7 +307,13 @@ pub fn side_by_side() -> bool {
 /// Runs all of them with a word in their name, with a line for each. True if every one passed.
 pub fn all(word: &str) -> bool {
     let begun = now();
-    let well = each(ALL.iter().filter(|s| s.name.contains(word)));
+    let these: Vec<&Smoke> = ALL.iter().filter(|s| s.name.contains(word)).collect();
+    // Whoever misspells a word has tried nothing, and should not read that all of it passed.
+    if these.is_empty() {
+        println!("No test has \"{word}\" in its name. There are:\n  {}", ALL.iter().map(|s| s.name).collect::<Vec<_>>().join("\n  "));
+        return false;
+    }
+    let well = each(these.into_iter());
     println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
     well
 }
