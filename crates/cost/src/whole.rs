@@ -126,12 +126,27 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
     }
     closing.settle();
     let mut lines = closing.lines();
+    // What a thing would cost in earnest hangs on the ground and on what people can do, and not on this week's market. So it is
+    // reckoned once in four weeks, and stands as it was meanwhile, but for what has no cost any more.
+    let was = town.last_week();
+    let this_week = look_up_week(town);
+    if !this_week && was.iter().any(|c| c.earnest.is_some()) {
+        for (line, was) in lines.iter_mut().zip(was).filter(|(line, _)| line.cost.is_some()) { (line.earnest, line.earnest_by) = (was.earnest, was.earnest_by); }
+        return lines;
+    }
     closing.in_earnest();
     for (line, made) in lines.iter_mut().zip(&closing.made) {
         let Some(made) = made else { continue };
         (line.earnest, line.earnest_by) = (Some(Price::from_f64(made.cost)), made.recipe);
     }
     lines
+}
+
+/// Is it the week in which this town reckons what things would cost in earnest?
+fn look_up_week(town: &Town) -> bool {
+    const WEEKS: u64 = 4;
+    let own = town.look.board.towns.get(town.id).map_or(0, |t| t.key.0 % WEEKS);
+    town.look.day.0.div_euclid(7) as i64 as u64 % WEEKS == own
 }
 
 impl<'c> Closing<'c> {

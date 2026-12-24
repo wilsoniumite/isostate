@@ -273,6 +273,9 @@ impl<'t> Town<'t> {
         if line.price.is_none() { line.next.map(Price::to_f64) } else { None }
     }
 
+    /// The page of costs as it stands on the board.
+    pub fn last_week(&self) -> &'t [CostLine] { self.costs }
+
     /// What it costs to make here, as the board had it this week.
     pub fn own(&self, good: GoodId) -> f64 {
         self.costs.get(good.index()).and_then(|c| c.cost).map_or(NEVER, Price::to_f64)
