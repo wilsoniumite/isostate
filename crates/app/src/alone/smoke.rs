@@ -290,10 +290,16 @@ pub fn side_by_side() -> bool {
     let begun = now();
     let Ok(program) = std::env::current_exe() else { return all("") };
     let threads = std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| THREADS.to_string());
+    // Beside the program and not among the scratch files of the computer: a world is some tens of megabytes.
+    let shared = program.with_file_name(format!("smoke-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&shared);
+    // All of them begin on the same planet, so it is made before they are called.
+    if let Ok(common) = common() { let _ = std::fs::write(shared.join(PLANET), keep::to_bytes(&(&*common.setup.planet, common.took))); }
     let copies: Vec<_> = (0..COPIES)
-        .map(|n| std::process::Command::new(&program).args(["check", "--part", &format!("{},{COPIES}", n + 1)]).env("RAYON_NUM_THREADS", &threads).spawn())
+        .map(|n| std::process::Command::new(&program).args(["check", "--part", &format!("{},{COPIES}", n + 1)]).env("RAYON_NUM_THREADS", &threads).env(SHARED, &shared).spawn())
         .collect();
     let well = copies.into_iter().map(|c| c.and_then(|mut c| c.wait())).fold(true, |well, c| well & c.is_ok_and(|c| c.success()));
+    let _ = std::fs::remove_dir_all(&shared);
     println!("{} of the {} passed, in {:.0} s", if well { "All" } else { "Not all" }, ALL.len(), begun.elapsed().as_secs_f64());
     well
 }
@@ -581,8 +587,11 @@ fn common() -> Result<&'static Common, String> {
             let facts = Arc::new(work_out(&mut Args::new(Vec::new()))?.catalogue);
             let begun = now();
             let settings = Settings { seed: NUMBER, spacing_km: 2.8, ..Settings::default() };
-            let planet = planet::make(&settings, &matter::Here::default(), &facts, &Quiet);
-            let took = begun.elapsed().as_secs_f64();
+            let made: Option<(Planet, f64)> = std::env::var_os(SHARED).and_then(|folder| std::fs::read(PathBuf::from(folder).join(PLANET)).ok()).and_then(|bytes| keep::from_bytes(&bytes).ok());
+            let (planet, took) = made.unwrap_or_else(|| {
+                let planet = planet::make(&settings, &matter::Here::default(), &facts, &Quiet);
+                (planet, begun.elapsed().as_secs_f64())
+            });
             let region = Region::rectangle(planet.offer(&facts).middle, SMALL.0, SMALL.1);
             // The unseen years only take time here.
             let beginning = Beginning { years_before: 0, ..Beginning::default() };
@@ -609,7 +618,31 @@ impl world::Waiting for Quiet {
     fn stage(&self, _: Said, _: f32) {}
 }
 
+/// Where the copies of the program that share the tests put first mornings away for one another.
+const SHARED: &str = "ISO_SMOKE_SHARED";
+const PLANET: &str = "first.planet";
+
+/// Half of the tests begin with the same country on the same morning, and to think that out takes longer than
+/// most of what they try. So whoever comes to it first puts it away, and the others take it up from there: it
+/// is the same world to the last bit, as `put_away` and `saved` hold against worlds that nobody ever kept.
+/// Whoever asks for something of the first evening that is not kept, or tries the beginning itself, begins
+/// anew ([`begun_anew`]).
 fn begun(setup: &Setup) -> Result<World, String> {
+    let name = |s: &Setup| keep::fingerprint(&keep::to_bytes(&(&s.beginning, &s.region, &s.givens)));
+    let usual = common()?;
+    let is_usual = [Start::HalfSettled, Start::Settled].iter().any(|start| name(&usual.starting(*start)) == name(setup));
+    let Some(folder) = std::env::var_os(SHARED).map(PathBuf::from).filter(|_| is_usual) else { return begun_anew(setup) };
+    let file = folder.join(format!("{:016x}.world", name(setup)));
+    if let Ok(bytes) = std::fs::read(&file) { return World::fetch(&bytes).map_err(|e| e.to_string()); }
+    let world = begun_anew(setup)?;
+    // Under a name of its own until all of it is there, so that nobody reads half a world. Where there is no
+    // room for it the next one thinks it out again.
+    let own = file.with_extension(std::process::id().to_string());
+    if std::fs::write(&own, world.keep()).is_ok() { let _ = std::fs::rename(&own, &file); }
+    Ok(world)
+}
+
+fn begun_anew(setup: &Setup) -> Result<World, String> {
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
 }
 
@@ -665,7 +698,7 @@ fn a_planet() -> Result<String, String> {
 
 fn lives(start: Start) -> Result<String, String> {
     let setup = common()?.starting(start);
-    let mut world = begun(&setup)?;
+    let mut world = begun_anew(&setup)?;
     // Whoever lands on new land has brought what a year takes, and has no field yet.
     if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
     live(&mut world, DAYS, &setup)?;
@@ -679,7 +712,7 @@ fn later() -> Result<String, String> {
     const YEAR: i32 = 1900;
     let mut setup = common()?.starting(Start::HalfSettled);
     setup.beginning.year = YEAR;
-    let mut world = begun(&setup)?;
+    let mut world = begun_anew(&setup)?;
     let fed = fed_by_its_fields(&world, &setup)?;
     if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
@@ -772,7 +805,7 @@ fn kept_work() -> Result<String, String> {
 /// no end of a month and no end of a year.
 fn put_away() -> Result<String, String> {
     let setup = &common()?.setup;
-    let mut world = begun(setup)?;
+    let mut world = begun_anew(setup)?;
     live(&mut world, 40, setup)?;
     let mut again = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
     live(&mut world, 50, setup)?;
@@ -796,7 +829,7 @@ fn saved() -> Result<String, String> {
     let sight = wait(&player, "the last day", |p| p.sight().filter(|s| s.day >= end))?;
     player.end();
 
-    let mut world = begun(setup)?;
+    let mut world = begun_anew(setup)?;
     let days = end - world.today();
     live(&mut world, days, setup)?;
     // A player shows the land, the ways and the board, and no more. Whatever else differed would
@@ -1071,7 +1104,7 @@ fn threads() -> Result<String, String> {
     let setup = &common()?.setup;
     let on = |many: usize| {
         Hands::new(many).work(|| {
-            let mut world = begun(setup)?;
+            let mut world = begun_anew(setup)?;
             live(&mut world, 60, setup)?;
             Ok::<World, String>(world)
         })

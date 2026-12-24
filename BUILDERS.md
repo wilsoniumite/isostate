@@ -67,8 +67,11 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    side means. A treaty you add has a name and no number, and you leave
    `world::FORM` alone and say in your report that you changed what is kept: whoever merges gives both numbers. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`, never on drive C).
-   A plain fault that blocks everybody goes into a
-   commit of its own, named at the top of your report.
+   **What is of use to others now does not wait for the rest.** A plain fault that blocks everybody, a quicker way to
+   the same history, a tool, a check: put it into a commit of its own that stands on `main` alone, prove it (the smoke tests; and `run --marks` before
+   and after, where it says that no history changes), and tag it `ready/PIECE-1`, `ready/PIECE-2` (`git tag ready/PIECE-1 HASH`).
+   Whoever merges looks for these tags each time and takes such commits in by themselves; name them at the top of your report too. On 24 December
+   2026 a commit that made everybody's builds three times cheaper lay finished for two and a half hours because nobody knew of it.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
    fault: on 24 December 2026 it took a fresh build of ours for a trojan by a machine's guess and put it away
    in the middle of a run. Its log says so (PowerShell: `Get-WinEvent` on `Microsoft-Windows-Windows
