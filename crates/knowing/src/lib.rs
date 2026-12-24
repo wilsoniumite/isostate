@@ -11,6 +11,7 @@
 //! What stands where:
 //!
 //! * `coming`: how an idea is had for the first time, and in which town.
+//! * `past`: what came to be known in the years before a game that opens later than 1750.
 //! * `skill`: how well a town can do it: learning by doing, and forgetting.
 //! * `spread`: from town to town.
 //! * `effects`: what ideas change that is no way of making something.
@@ -25,12 +26,14 @@ mod cards;
 mod coming;
 mod effects;
 mod given;
+mod past;
 mod search;
 mod seen;
 mod skill;
 mod spread;
 
 pub use given::GIVENS;
+pub use past::Years;
 
 use base::keep::Unreadable;
 use base::*;
@@ -81,11 +84,12 @@ impl Knowing {
         k.make_room(look, opening.towns.len());
         // Settlers bring to new land what is known in the country they come from.
         for (id, idea) in look.facts.ideas.iter().filter(|(_, i)| i.year <= calendar::FIRST_YEAR) {
-            let skill = skill::of_old(look, idea.year) as f32;
+            let skill = past::able(look.givens, idea.year, idea.year, look.day.year()) as f32;
             for t in (0..opening.towns.len()).map(TownId::new) {
                 k.set(look.day, t, id, Known { skill, since: look.day, from: None });
             }
         }
+        if opening.beginning.is_later() { k.as_it_spread(look, opening); }
         below::first_day(&mut k, look, opening);
         effects::region(&mut k, look, true);
         for t in (0..opening.towns.len()).map(TownId::new) { effects::town(&mut k, look, t); }

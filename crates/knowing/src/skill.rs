@@ -12,10 +12,10 @@ pub(crate) struct Heard {
     pub by_hand: bool,
 }
 
-/// Skill in an idea that was old when the game began.
-pub(crate) fn of_old(look: &Look, year: i32) -> f64 {
-    let young = look.given(&YOUNG_IN_1750);
-    let age = (calendar::FIRST_YEAR - year).max(0) as f64 / look.given(&OLD_AFTER).max(1.0);
+/// Skill, as the calendar begins, in an idea that was old by then.
+pub(crate) fn of_old(g: &Givens, year: i32) -> f64 {
+    let young = g.get(&YOUNG_IN_1750);
+    let age = (calendar::FIRST_YEAR - year).max(0) as f64 / g.get(&OLD_AFTER).max(1.0);
     young + (1.0 - young) * age.min(1.0)
 }
 

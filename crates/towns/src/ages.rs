@@ -74,17 +74,28 @@ pub(crate) struct Ages<'a> {
 }
 
 /// What goods cost in hours in each age, worked out once for all towns.
-pub(crate) struct Known { by_year: Vec<(i32, Vec<f64>)> }
+pub(crate) struct Known {
+    by_year: Vec<(i32, Vec<f64>)>,
+    /// When each idea was had: for a town that is looked at in its own year, and in a country with a
+    /// past of its own when it came there.
+    came: Table<IdeaId, Option<i32>>,
+}
 
 impl Known {
-    pub fn of(all: &Catalogue, years: impl Iterator<Item = i32>) -> Known {
+    pub fn of(all: &Catalogue, years: impl Iterator<Item = i32>) -> Known { Known::since(all, Table::from_vec(all.ideas.rows().iter().map(|i| Some(i.year)).collect()), years) }
+    /// In a country that had its ideas in years of its own.
+    pub fn here(all: &Catalogue, opening: &board::Opening, years: impl Iterator<Item = i32>) -> Known { if opening.past.ideas.is_empty() { Known::of(all, years) } else { Known::since(all, opening.past.ideas.clone(), years) } }
+
+    fn since(all: &Catalogue, came: Table<IdeaId, Option<i32>>, years: impl Iterator<Item = i32>) -> Known {
         use rayon::prelude::*;
         // Nobody wrote down what was known before the first year. It is taken to be the same.
         let mut years: Vec<i32> = years.map(|y| y.max(calendar::FIRST_YEAR)).collect();
         years.sort_unstable();
         years.dedup();
-        Known { by_year: years.into_par_iter().map(|y| (y, feeds::hours_in(all, y))).collect() }
+        let by_year = years.into_par_iter().map(|y| (y, feeds::hours_in(all, &|i| came[i].is_some_and(|c| c <= y)))).collect();
+        Known { by_year, came }
     }
+    fn knew(&self, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| self.came.get(i).copied().flatten().is_some_and(|c| c <= year) }
     fn at(&self, year: i32) -> Option<&(i32, Vec<f64>)> { self.by_year.iter().rev().find(|k| k.0 <= year.max(calendar::FIRST_YEAR)).or(self.by_year.first()) }
 }
 
@@ -176,7 +187,7 @@ impl Ages<'_> {
     }
 
     fn homes(&self, year: i32, tract: TractId, sky: &Sky, close: bool) -> Vec<Home> {
-        self.known.at(year).map_or_else(Vec::new, |(y, hours)| homes::of_old(self.all, hours, *y, &self.land.tracts[tract], sky, close, self.g))
+        self.known.at(year).map_or_else(Vec::new, |(y, hours)| homes::of_old(self.all, hours, &self.known.knew(*y), &self.land.tracts[tract], sky, close, self.g))
     }
 }
 
@@ -687,7 +698,7 @@ impl Town<'_> {
         let g = self.a.g;
         let known_by = year - (w.behind)(year) as i32;
         let Some((_, hours)) = self.a.known.at(known_by) else { return };
-        let kinds = premises::known(self.a.all, hours, known_by, rate, g);
+        let kinds = premises::known(self.a.all, hours, &self.a.known.knew(known_by), rate, g);
         let (floor, at_once) = ((w.floor)(year), (w.at_once)(year));
         let is_shop = |all: &Catalogue, b: BuildId| all.builds.get(b).is_some_and(|b| b.kind == facts::BuildKind::Shop);
         let luck = luck.why("shops and offices");

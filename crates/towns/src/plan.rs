@@ -3,11 +3,11 @@
 //! and in hours, because nothing has a price yet.
 
 use crate::ages::{Ages, Heart, Known, Past, Where, Yard};
-use crate::feeds::{self, Feeds};
+use crate::feeds::{self, Feeds, Harvest};
 use crate::given::*;
 use crate::markets::{self, Chosen};
 use crate::place::{self, Cause, Place};
-use crate::{halves, name};
+use crate::{halves, name, sample};
 use base::*;
 use board::{Beginning, FirstTown, Market, Opening, Start};
 use facts::Catalogue;
@@ -22,14 +22,13 @@ fn first_full(all: &Catalogue, g: &Givens) -> f64 {
 
 pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginning, chance: Chance) -> Opening {
     let chance = chance.why("the old country");
-    let feeds = feeds::whole_land(land, all);
+    let feeds = feeds::whole_land(land, all, &Harvest::of_old(all));
     let mut opening = Opening { beginning: beginning.clone(), ..Opening::default() };
     let old = match beginning.start {
         Start::HalfSettled => halves::old_half(land, &feeds, g, chance),
         Start::Settled => land.tracts.rows().iter().map(|t| t.into.is_empty() && !t.is_water()).collect(),
         Start::NewLand => {
             land_in_a_corner(land, &feeds, all, beginning.full, g, chance, &mut opening);
-            streets(land, all, g, chance, true, &mut opening);
             return opening;
         }
     };
@@ -55,42 +54,54 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
         // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));
         if let Some(i) = best { settle(land, &tracts, &country, &places, &[Chosen { tract: tracts[i], what: Market::Post, next_km: g.get(&FAR_KM) }], full, in_towns, g, chance, &mut opening); }
-        streets(land, all, g, chance, false, &mut opening);
         return opening;
     }
     settle(land, &tracts, &country, &places, &markets, full, in_towns, g, chance, &mut opening);
-    streets(land, all, g, chance, false, &mut opening);
     opening
 }
 
-/// The day before the first, on which all this is drawn.
-fn eve(beginning: &Beginning) -> Day { Day::FIRST - (beginning.years_before.max(0) * calendar::DAYS_IN_YEAR + 1) }
-
 /// Draws the streets of every town and the houses along them, and keeps ground among them for
-/// what a town has in common.
-fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, new_land: bool, opening: &mut Opening) {
-    let day = eve(&opening.beginning);
+/// what a town has in common. In a later year than the first of the calendar they have grown since as
+/// the whole country did, and more and more of its people came to live in them.
+pub(crate) fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, opening: &mut Opening) {
+    let chance = chance.why("the old country");
+    let new_land = opening.beginning.start == Start::NewLand;
+    let day = opening.beginning.eve();
     let to = day.year();
-    let known = Known::of(all, std::iter::once(to));
+    let later = opening.beginning.is_later() && !new_land;
+    // Nobody wrote down what was known before the calendar begins.
+    let known = if later { Known::here(all, opening, crate::ages::steps(calendar::FIRST_YEAR - 1, to).into_iter().map(|y| y - sample::behind(y) as i32)) } else { Known::here(all, opening, std::iter::once(to)) };
     let spots: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
+    let past = &opening.past;
+    let whole: f64 = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
+    let in_towns = opening.towns.iter().map(|t| t.people as f64).sum::<f64>() / whole.max(1.0);
+    // Of all that a town has now, the part it had in a year since the calendar began.
+    let had = |y: i32| {
+        let through = ((y - calendar::FIRST_YEAR) as f64 / (to - calendar::FIRST_YEAR).max(1) as f64).clamp(0.0, 1.0);
+        let moved = maths::lerp(g.get(&IN_TOWNS).min(in_towns), in_towns, through) / in_towns.max(1e-9);
+        let of_all = past.people.get((y - calendar::FIRST_YEAR).max(0) as usize).copied().unwrap_or(1.0) / past.people.last().copied().unwrap_or(1.0).max(1e-9);
+        (moved * of_all).min(1.0)
+    };
     let grown: Vec<_> = opening
         .towns
         .par_iter()
         .map(|t| {
             let luck = chance.who(crate::first::key_of_town(land, t.at)).why("its past");
             // Nobody remembers when the old ones began; their market charters say so.
-            let from = if new_land { to - 1 } else { to - luck.why("how old it is").between(250.0, 700.0) as i32 };
+            let from = if new_land { to - 1 } else { to.min(calendar::FIRST_YEAR) - luck.why("how old it is").between(250.0, 700.0) as i32 };
             let people = t.people as f64;
             let a_head = g.get(&ROOMS_A_HEAD);
+            let old = to.min(calendar::FIRST_YEAR);
+            // Slowly at first, and with the setbacks of centuries left out.
+            let slowly = |y: i32| 0.12 + 0.88 * maths::pow(((y - from) as f64 / (old - from).max(1) as f64).clamp(0.0, 1.0), 1.5);
             let past = Past {
                 from,
                 to,
-                // Slowly at first, and with the setbacks of centuries left out.
-                people: &|y| people * (0.12 + 0.88 * maths::pow(((y - from) as f64 / (to - from).max(1) as f64).clamp(0.0, 1.0), 1.5)),
-                rooms_a_head: &|_| a_head,
-                pace: &|_| 1.0,
-                at_once: &|_| 2.6,
-                behind: &|_| 0.0,
+                people: &|y| people * slowly(y) * if later { had(y) } else { 1.0 },
+                rooms_a_head: &|y| a_head * sample::rooms(y),
+                pace: &sample::pace,
+                at_once: &|y| sample::at_once(y).max(2.6),
+                behind: &|y| if later { sample::behind(y) } else { 0.0 },
             };
             let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land };
             let heart = Heart::new(t.at, roads_out(t.at, &spots, luck), true, place::has_landing(land, t.at));
@@ -274,4 +285,113 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         reach_m: 0.0,
         bridges: Vec::new(),
     });
+}
+
+/// People that so many tracts feed in a year.
+pub(crate) fn fed(land: &Land, all: &Catalogue, year: &Harvest, tracts: &[TractId]) -> f64 {
+    let feeds = feeds::whole_land(land, all, year);
+    tracts.iter().map(|t| feeds[t.index()].people).sum()
+}
+
+/// Land beyond the old country to which its people can go, the nearest to one of its markets first.
+/// Where they landed yesterday there is nobody yet who could.
+pub(crate) fn beyond(land: &Land, opening: &Opening) -> Vec<TractId> {
+    if opening.beginning.start != Start::HalfSettled { return Vec::new(); }
+    let mut old = vec![false; land.tracts.len()];
+    for t in &opening.old_country { old[t.index()] = true; }
+    let dry = |t: TractId| land.tracts[t].into.is_empty() && !land.tracts[t].is_water();
+    let mut list: Vec<(f32, TractId)> = markets::areas(land, &hearts(land, opening), &|t| land.tracts[t].into.is_empty()).into_iter().enumerate().filter_map(|(i, n)| n.map(|n| (n.1, TractId::new(i)))).filter(|x| !old[x.1.index()] && dry(x.1)).collect();
+    list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    list.into_iter().map(|x| x.1).collect()
+}
+
+/// The tracts on which the towns stand.
+fn hearts(land: &Land, opening: &Opening) -> Vec<TractId> { opening.towns.iter().map(|t| land.tract_at(t.at).or(t.tracts.first().copied()).unwrap_or(TractId(0))).collect() }
+
+/// The old country in the year in which the game opens. Its towns stand where they always stood. Where
+/// it has come to have more people than its land feeds they have gone on to the nearest empty land and
+/// have founded markets there.
+pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, year: &Harvest, chance: Chance, opening: &mut Opening) {
+    let chance = chance.why("the old country");
+    let people = opening.past.people.last().copied().unwrap_or(0.0);
+    let full = opening.beginning.full.max(0.05);
+    let feeds = feeds::whole_land(land, all, year);
+    let mut room: f64 = opening.old_country.iter().map(|t| feeds[t.index()].people).sum::<f64>() * full;
+    let mut new: Vec<TractId> = Vec::new();
+    for t in beyond(land, opening) {
+        if room >= people { break; }
+        room += feeds[t.index()].people * full;
+        new.push(t);
+    }
+    if new.is_empty() { return; }
+    new.sort_unstable();
+    // They found markets by the same sum as those who came before them.
+    let offers = place::offers(land, all);
+    let places: Vec<Place> = new
+        .par_iter()
+        .map(|id| {
+            let mut p = offers.get(id).copied().unwrap_or_default();
+            if land.tracts[*id].by_sea { p.harbour = place::harbour(land, land.tracts[*id].middle); }
+            p
+        })
+        .collect();
+    let old = feeds::whole_land(land, all, &Harvest::of_old(all));
+    let country: Vec<f64> = new.iter().map(|t| old[t.index()].people * full * (1.0 - g.get(&IN_TOWNS))).collect();
+    let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
+    let there: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
+    for m in markets::choose(land, &new, &country, &places, first_full(all, g), g, chance) {
+        let here = &land.tracts[m.tract];
+        // None beside one that stands: people there have gone to that one all the time.
+        if there.iter().any(|t| t.far(here.middle) < g.get(&AT_THE_DOOR_KM) * 2000.0) { continue; }
+        let at = new.binary_search(&m.tract).unwrap_or(0);
+        let cause = markets::why(&places[at], here.soil as f64, here.soil as f64, m.next_km, g);
+        let spot = place::stand(land, m.tract, cause);
+        let name = name::name(land, spot, &|n| names.contains(n), chance.who(here.key));
+        names.insert(name.clone());
+        opening.towns.push(FirstTown { at: spot, name, why: cause.said_at(land, spot), what: m.what, people: 0, country_people: 0, tracts: Vec::new(), streets: Vec::new(), kept: Vec::new(), reach_m: 0.0, bridges: Vec::new() });
+    }
+    opening.old_country.extend(new);
+}
+
+/// Shares the people of a later year out between the country and its towns. `in_towns` is the part of
+/// them that lives in towns, and `pits` says how many of these have to live in each because ore is dug
+/// there. The rest go where trade is, as on the first day of the calendar.
+pub(crate) fn settle_later(land: &Land, all: &Catalogue, g: &Givens, year: &Harvest, chance: Chance, in_towns: f64, pits: &[f64], opening: &mut Opening) {
+    let chance = chance.why("the old country");
+    let people = opening.past.people.last().copied().unwrap_or(0.0);
+    let feeds = feeds::whole_land(land, all, year);
+    let mut settled = vec![false; land.tracts.len()];
+    for t in &opening.old_country { settled[t.index()] = true; }
+    let hearts = hearts(land, opening);
+    let near = markets::areas(land, &hearts, &|t| land.tracts[t].into.is_empty());
+    for t in &mut opening.towns { t.tracts.clear(); }
+    let all_fed: f64 = opening.old_country.iter().map(|t| feeds[t.index()].people).sum::<f64>().max(1e-9);
+    let mut round = vec![0.0f64; opening.towns.len()];
+    let tracts = opening.old_country.clone();
+    for t in &tracts {
+        let Some((m, _)) = near[t.index()] else { continue };
+        opening.towns[m as usize].tracts.push(*t);
+        round[m as usize] += people * (1.0 - in_towns) * feeds[t.index()].people / all_fed;
+    }
+    let offers = place::offers(land, all);
+    let draws: Vec<f64> = hearts
+        .iter()
+        .zip(&round)
+        .map(|(t, n)| {
+            let mut p = offers.get(t).copied().unwrap_or_default();
+            if land.tracts[*t].by_sea { p.harbour = place::harbour(land, land.tracts[*t].middle); }
+            let luck = chance.who(land.tracts[*t].key).why("how a town has fared").around(1.0, 0.25);
+            maths::pow(n.max(1.0) * (1.0 + p.pull(g)) * luck, g.get(&LARGE_DRAWS))
+        })
+        .collect();
+    let all_draws: f64 = draws.iter().sum::<f64>().max(1e-9);
+    let whole = people * in_towns;
+    let dug = pits.iter().sum::<f64>().min(whole * 0.5);
+    let dug = dug / pits.iter().sum::<f64>().max(1e-9);
+    let left = whole - pits.iter().sum::<f64>() * dug;
+    for (i, t) in opening.towns.iter_mut().enumerate() {
+        t.country_people = round[i] as u32;
+        t.people = (left * draws[i] / all_draws + pits.get(i).copied().unwrap_or(0.0) * dug) as u32;
+        if (t.people + t.country_people) as f64 >= g.get(&FEEDS_A_MARKET) { t.what = Market::Town; }
+    }
 }

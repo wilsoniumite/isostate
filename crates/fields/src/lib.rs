@@ -69,7 +69,7 @@ mod town;
 mod week;
 mod yards;
 
-pub use given::GIVENS;
+pub use given::{FED, GIVENS};
 pub use open::Country;
 
 use base::keep::Unreadable;

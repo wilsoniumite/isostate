@@ -36,6 +36,7 @@
 //! drawn afresh. To market it goes when a good meets there and its turn has come for it.
 
 mod buying;
+mod cohorts;
 mod frontier;
 mod given;
 mod group;
@@ -65,6 +66,7 @@ use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
+pub use cohorts::{Cohorts, Times};
 pub use given::GIVENS;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use kit::Kit;

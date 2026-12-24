@@ -23,11 +23,26 @@ pub struct Beginning {
     pub seed: u64,
     /// Years lived before the first day, unseen.
     pub years_before: i32,
+    /// The year in which it opens. A country of a later year than the first of the calendar is a
+    /// guess at how it would stand ([`Past`]), and the player is told so; the honest history is the
+    /// one that is lived.
+    pub year: i32,
+}
+
+impl Beginning {
+    /// The first day that anybody plays.
+    pub fn first_day(&self) -> Day { Day::of(self.year, Month(0), 1) }
+    /// The day before the first that is lived, seen or unseen: on it the country is laid out.
+    pub fn eve(&self) -> Day { self.first_day() - (self.years_before.max(0) * calendar::DAYS_IN_YEAR + 1) }
+    /// The year as whose country it is laid out.
+    pub fn as_of(&self) -> i32 { self.year - self.years_before.max(0) }
+    /// Is that later than the calendar begins, so that what happened until then is a guess?
+    pub fn is_later(&self) -> bool { self.as_of() > calendar::FIRST_YEAR }
 }
 
 impl Default for Beginning {
     fn default() -> Self {
-        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 20 }
+        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 20, year: calendar::FIRST_YEAR }
     }
 }
 
@@ -43,6 +58,38 @@ pub struct Opening {
     pub year: Vec<TownYear>,
     /// How the ground lies for that.
     pub laid_out: LaidOut,
+    /// What came about in the years before it, for a game that opens later than the calendar begins.
+    pub past: Past,
+}
+
+/// What had come about in a country by the year in which a game opens there, as far as it can be
+/// reckoned without living it: the years are gone through one after another by the rates that the
+/// ideas, births and deaths of the game itself go by, for the country as one place (`world`,
+/// between). A game that opens in the first year of the calendar has the same page, with nothing on
+/// it but what was old by then.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Past {
+    /// By idea: the year in which it was first had here. None for what nobody has yet.
+    pub ideas: Table<IdeaId, Option<i32>>,
+    /// People in the country, by year from the first of the calendar to the one in which it opens;
+    /// and as many as its land would have fed in each.
+    pub people: Vec<f64>,
+    pub fed: Vec<f64>,
+    /// By age in years: how many there are beside the others on the first day.
+    pub ages: Vec<f64>,
+    /// The part of the children that parents expect to live.
+    pub lives: f64,
+    /// Years at school of the grown, by the laws under which they were children.
+    pub schooled: f64,
+    /// Beds of ore that show nowhere and were bored into, and the year of it.
+    pub found: Vec<(BedId, i32)>,
+}
+
+impl Past {
+    /// Was it known here in a year?
+    pub fn knew(&self, idea: IdeaId, year: i32) -> bool { self.ideas.get(idea).copied().flatten().is_some_and(|y| y <= year) }
+    /// How many times as many people there are as when the calendar began.
+    pub fn grown(&self) -> f64 { match (self.people.first(), self.people.last()) { (Some(a), Some(b)) if *a > 0.0 => b / a, _ => 1.0 } }
 }
 
 /// How far the plough has gone in the old country, how much of its grass is mown and how much of it is

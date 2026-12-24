@@ -52,6 +52,7 @@ mod visits;
 mod would;
 
 pub use given::GIVENS;
+pub use laws::{laws_of, set_by};
 pub use usual::usual;
 
 /// Does this belong into a building that a council or the government keeps? By the list of

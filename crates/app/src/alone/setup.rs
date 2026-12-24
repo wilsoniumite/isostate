@@ -36,12 +36,17 @@ macro_rules! setup_help {
     --full X            how full the old country is beside England in 1750 (default 1)
     --settlers          people may come by sea
     --luck N            another run of luck on the same ground (default 1)
+    --from YEAR         opens in a later year than 1750, up to 2020: a guess at how a country of
+                        that year stands, since nobody has lived the years before
     --before YEARS      lived unseen before the first day (default 20)
     --given KEY=VALUE   changes a given number. Can be given several times
 "
     };
 }
 pub(crate) use setup_help;
+
+/// The latest year in which a game can open.
+pub(crate) const LAST_START: i32 = 2020;
 
 pub(crate) struct Setup {
     pub words: Words,
@@ -151,7 +156,7 @@ fn beginning(args: &mut Args) -> Result<Beginning, String> {
         Some("new") => Start::NewLand,
         Some(other) => return Err(format!("--start {other}: there is half, settled and new")),
     };
-    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)? })
+    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)?, year: args.number("from", usual.year)?.clamp(calendar::FIRST_YEAR, LAST_START) })
 }
 
 pub(crate) fn givens(args: &mut Args) -> Result<Givens, String> {

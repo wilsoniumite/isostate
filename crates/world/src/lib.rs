@@ -20,6 +20,7 @@
 //!
 //! | File | Holds |
 //! |---|---|
+//! | `between` | what came about before a game that opens later than the calendar begins |
 //! | `begin` | cutting a region, opening the parts, the years before the first day |
 //! | `day` | the order above, and nothing else |
 //! | `parts` | doing something with all nine |
@@ -69,6 +70,7 @@ macro_rules! look {
 
 mod acts;
 mod begin;
+mod between;
 mod cards;
 mod check;
 mod day;

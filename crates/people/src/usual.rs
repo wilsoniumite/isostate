@@ -7,7 +7,7 @@ use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
-use crate::opening::{self, ages};
+use crate::opening;
 use crate::purse::{heads, set_worth, units};
 use crate::shelf::cube;
 use crate::town::{Ages, Ctx, Town, year_of};
@@ -21,6 +21,10 @@ const CROWD: i64 = 20_000;
 pub struct Folk {
     kit: Kit,
     ages: Ages,
+    /// How many there are of each age.
+    by_age: Vec<f64>,
+    /// Years at school of everybody grown, whatever they live by.
+    schooled: f64,
     towns: Vec<Town>,
 }
 
@@ -44,7 +48,7 @@ impl Folk {
                 })
                 .collect()
         };
-        Folk { kit, ages, towns }
+        Folk { kit, ages, by_age: opening::ages(look, opening), schooled: opening.past.schooled, towns }
     }
 
     /// A crowd of people of all ages who live in one way, with their children.
@@ -52,7 +56,7 @@ impl Folk {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
         let mut g = Group::new(GroupId(0), kind, key_of("the usual household"), ctx.look.chance, ctx.day, ctx.look.givens, &self.kit);
         let this_year = year_of(ctx.day).floor() as i16;
-        for (age, n) in share_out(CROWD, &ages(ctx)).into_iter().enumerate() {
+        for (age, n) in share_out(CROWD, &self.by_age).into_iter().enumerate() {
             let born = this_year - 1 - age as i16;
             let stay = (n as f64 * (1.0 - maths::ease(14.0, 27.0, age as f64))).round() as i64;
             if stay > 0 {
@@ -177,7 +181,7 @@ impl Households for Folk {
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.
-        (t.lives, if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) })
+        (t.lives, f64::max(if Some(trade) == self.kit.field { 0.8 } else { f64::max(t.school, 1.0) }, self.schooled))
     }
     fn quick(&self, trade: TradeId) -> bool { self.kit.trade(trade).quick }
     fn slowness(&self, trade: TradeId) -> Option<f64> {
