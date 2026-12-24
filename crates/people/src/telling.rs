@@ -574,6 +574,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("bare".into(), town.shelf.bare * mouths(g)),
         ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
         ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
+        ("lives_on".into(), town.living.cost().unwrap_or(0.0)),
         ("ready".into(), {
             let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
             crate::couples::means(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g)

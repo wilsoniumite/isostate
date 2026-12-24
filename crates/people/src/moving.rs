@@ -21,7 +21,6 @@
 //! nothing, as a labourer, and may bring the fever along. And the weakest stay.
 
 use crate::TAG_KIN;
-use crate::couples::bare_home;
 use crate::given::*;
 use crate::group::{Group, Kind, MEN, WOMEN};
 use crate::kit::Kit;
@@ -45,6 +44,10 @@ fn earns(ctx: &Ctx, face: &Face, trade: Option<TradeId>) -> f64 {
     let his = pay(trade, MEN).max(anybody(MEN) * ctx.given(&STRANGE_WORK)).max(face.land);
     his + anybody(WOMEN) * ctx.given(&HER_PART)
 }
+
+/// Pounds a year for a bare living of a home in a town: two grown people and a child or two, in a
+/// room and a half.
+fn bare_home(ctx: &Ctx, face: &Face) -> f64 { (face.bare * ctx.given(&HOME_EATS) + face.room * ctx.given(&HOME_ROOMS)).max(1e-9) }
 
 /// What a group's own basket costs there beside here. What cannot be had in one of the two
 /// towns is left out: nobody knows what it would cost.

@@ -23,23 +23,22 @@
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, MEN, WOMEN, whole};
 use crate::kit::{FIRST, HIGH_SCHOOL};
-use crate::town::{Ages, Cause, Ctx, Face, Town, Turn};
+use crate::town::{Ages, Cause, Ctx, Town, Turn};
 use crate::{cures, dying, learning, working};
 use base::*;
 use board::LivesOn;
-
-/// Pounds a year for a bare living of a young home: two grown people and a child or two, in a room
-/// and a half.
-pub(crate) fn bare_home(ctx: &Ctx, face: &Face) -> f64 { (face.bare * ctx.given(&HOME_EATS) + face.room * ctx.given(&HOME_ROOMS)).max(1e-9) }
 
 /// How a home that has so many pounds a year stands beside one that people of 1700 set up in the
 /// ordinary run of things: 1 is that, and nobody marries where it is nought.
 ///
 /// Below a plain living every pound tells. Far above it nobody waits for a pound more, and what is
-/// left is whether one lives better or worse than at home.
-fn stands(ctx: &Ctx, face: &Face, has: f64, better: f64) -> f64 {
-    let r = has / (bare_home(ctx, face) * ctx.given(&PLAIN_LIVING));
-    2.0 * r * r / (1.0 + r * r) * maths::pow(better, ctx.given(&HOPE_BENDS))
+/// left is whether one lives better or worse than at home. What the pounds buy goes by the cost of
+/// living, rent and all, and not by the cheapest loaf of the week (treaty 37). Where nothing was ever
+/// for sale nobody can tell, and people do as they always did.
+fn stands(ctx: &Ctx, town: &Town, has: f64, better: f64) -> f64 {
+    let Some(lives) = town.living.buys(has, ctx.given(&HOME_EATS)) else { return 1.0 };
+    let r = lives / ctx.given(&PLAIN_LIVING);
+    2.0 * r * r / (1.0 + r * r) * maths::pow(better, ctx.given(&HOPE_BENDS)) * (1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town))
 }
 
 /// How free land calls the young to it: as far as a farm there would feed those who begin it.
@@ -50,21 +49,18 @@ pub(crate) fn farm(ctx: &Ctx, town: &Town) -> f64 { town.land.place * (town.land
 /// They look at what such homes here really have, ground and all, and at what the trade is said to
 /// pay, with the likelihood of a place in it.
 pub(crate) fn means(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    if town.face.bare <= 0.0 { return 1.0; }
     let have = g.net() / g.homes().max(1e-6);
     let has = match g.kind.trade {
         Some(t) => 0.5 * (have + learning::couple(ctx, town, t.index())),
         None => have,
     };
-    stands(ctx, &town.face, has, g.better()) * (1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town))
+    stands(ctx, town, has, g.better())
 }
 
 /// The same for children who still live at home, by the trade they know. They cannot live on what
 /// their parents have.
 pub(crate) fn means_of_young(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, done: f64) -> f64 {
-    if town.face.bare <= 0.0 { return 1.0; }
-    let has = learning::couple(ctx, town, trade.index()) * working::grade(ctx, done);
-    stands(ctx, &town.face, has, g.better()) * (1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town))
+    stands(ctx, town, learning::couple(ctx, town, trade.index()) * working::grade(ctx, done), g.better())
 }
 
 /// How likely somebody finds a match, beside a town with as many single men as single women: for
