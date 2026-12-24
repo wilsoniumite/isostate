@@ -44,7 +44,8 @@
 //! * **One gain bid twice.** What a run leaves over is shared among all that goes into it, so
 //!   two short inputs are not both bought too dear (`market_day`).
 //! * **A chain that waits for its first link.** Whoever asks in vain is seen on the board;
-//!   what nobody sells a founder makes too, down to the ore (`prospect::steps_before`); and
+//!   what nobody sells a founder makes too, down to the ore (`prospect::steps_beside`), and of what is sold he thinks of making the one or
+//!   two things that cost him most (`prospect::otherwise`); some are wrong and begin with what ought not to pay; and
 //!   every maker keeps a little in the window, or it would never hear of a buyer.
 //! * **Everybody changing over at once.** That a town knows a thing makes nobody use it. Each works
 //!   comes to it in a year of its own, by its gain and by what it sees at its neighbours'
