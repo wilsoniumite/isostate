@@ -35,6 +35,8 @@ base::givens! { pub GIVENS:
     CUSHION_YEARS = 0.5, "years", Chosen, "a guess: a winter without work";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
+    /// What people ask a year for coin that they put into farmland, beside what they ask of a venture.
+    GROUND_ASKS = 0.45, "ratio", Unchecked, "English land sold for twenty to thirty years' rent while a trader asked ten in a hundred: design page 11, what ten in a hundred does to things that last";
     /// Years over which a purse that is too full or too thin is brought back to what it should be.
     CATCH_UP_YEARS = 1.5, "years", Chosen, "a guess: quick enough to matter, slow enough not to swing";
     /// How much of the way to a new worth of a coin a group goes each time it reckons.

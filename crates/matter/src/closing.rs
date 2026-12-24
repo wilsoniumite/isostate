@@ -919,14 +919,20 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         }
     };
     for herd in all.herds.rows().iter().filter(|h| knows(&h.knows)) {
-        // Whoever keeps a grown beast keeps its young until they are grown.
-        let mouths = 1.0 + herd.young_a_year * herd.grown_years * YOUNG.value;
-        let eats = herd.eats_t * mouths;
+        let eats = herd.eats_t * herd.mouths(herd.reared, YOUNG.value);
         // It is kept for what it gives alive, and if that is nothing but dung, for its young.
         let mut gives = herd.gives.clone();
         let for_young = gives.iter().all(|(good, _)| Some(*good) == manure);
         heaviest_first(&mut gives);
-        gives.insert(if for_young { 0 } else { gives.len() }, (herd.good, herd.young_a_year));
+        gives.insert(if for_young { 0 } else { gives.len() }, (herd.good, herd.young_a_year * herd.reared));
+        // The others go to the butcher in their first weeks. What each good comes to is one line.
+        for (good, n) in &herd.calf {
+            let n = n * herd.young_a_year * (1.0 - herd.reared);
+            match gives.iter_mut().find(|g| g.0 == *good) {
+                Some(g) => g.1 += n,
+                None => gives.push((*good, n)),
+            }
+        }
         let run = Run {
             work: vec![kinds.on_farm(farmhand, FarmWork::Beasts, herd.hours_a_year)],
             fodder_t: eats * (1.0 - herd.grass),

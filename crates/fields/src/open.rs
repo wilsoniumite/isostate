@@ -21,6 +21,7 @@ use crate::lay::{HerdLay, Lends, YardLay};
 use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING};
 use crate::town::*;
+use crate::winter;
 use base::*;
 use board::{LaidOut, LandYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
 use books::BookAct;
@@ -178,7 +179,7 @@ impl Country {
         for (h, herd) in lay.herds.iter().enumerate() {
             let here = |i: &usize| f.towns[f.town_of[*i] as usize].herds[h] && choose::suits(&lay.place[*i], herd);
             if some.par_iter().any(here) {
-                for g in herd.gives.iter().chain(&herd.killed) { out[lay.goods[g.0 as usize].index()] = true; }
+                for g in herd.gives.iter().chain(&herd.killed).chain(&herd.calf) { out[lay.goods[g.0 as usize].index()] = true; }
                 out[lay.goods[herd.good as usize].index()] = true;
             }
         }
@@ -190,7 +191,7 @@ impl Country {
     pub fn beside(&self) -> Vec<GoodId> {
         let lay = &self.f.lay;
         let for_itself = |k: u16| lay.crops.iter().any(|c| c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k));
-        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0);
+        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
         let mut out: Vec<GoodId> = falls.filter(|k| !for_itself(*k)).map(|k| lay.goods[k as usize]).collect();
         out.sort_unstable();
         out.dedup();
@@ -320,6 +321,7 @@ impl Country {
                 jobs[tools::BEASTS] += (herd.hours * heads) as f64;
                 for (k, n) in &herd.gives { gives[*k as usize] += (n * heads) as f64; }
                 let grown = (heads * herd.young * live) as f64;
+                for (k, n) in &herd.calf { gives[*k as usize] += (heads * (herd.born - herd.young) * live * n) as f64; }
                 // What is bred to draw or to be ridden goes to whoever wants it, and the others are
                 // killed in the yard when they are grown.
                 if herd.killed.is_empty() || draws[herd.good as usize] { gives[herd.good as usize] += grown; } else {
@@ -527,14 +529,19 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     // Herds that nobody thought of, on the farms with grass for them.
     let gives = |herd: &HerdLay| -> Vec<(usize, f64)> {
         let grown = herd.young as f64 * live;
-        let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64));
+        // And those that are not brought up are veal.
+        let small = (herd.born - herd.young) as f64 * live;
+        let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64)).chain(herd.calf.iter().map(|g| (g.0 as usize, small * g.1 as f64)));
         if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, grown)]).collect(); }
         alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
     };
+    // A beast has to live through the winter as well: as many as the hay and straw of the farm will
+    // carry to the next grass, with what its neighbours have to spare.
+    let carries = winter::first(f, look, rules, minds);
     // Grass in summer on the pasture and the common of a farm, and on stubble and mown meadows.
     let grass = |v: &choose::Verdict| {
         let g = &f.ground[v.tract];
-        (g[PASTURE] + g[COMMON] + 0.2 * g[PLOUGH] + 0.3 * g[MEADOW]) as f64 * lay.place[v.tract].grass as f64 * look.given(&GRASS_EATEN)
+        (g[PASTURE] + g[COMMON] + 0.2 * g[PLOUGH] + 0.3 * g[MEADOW]) as f64 * lay.place[v.tract].grass as f64 * look.given(&GRASS_EATEN) * carries[v.tract] as f64
     };
     let grazes = |v: &choose::Verdict, herd: &HerdLay| (herd.eats * herd.grass) as f64 * (1.0 - lay.place[v.tract].winter as f64).max(0.1);
     for (h, herd) in lay.herds.iter().enumerate() {

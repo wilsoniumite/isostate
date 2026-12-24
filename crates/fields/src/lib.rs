@@ -22,6 +22,11 @@
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `winter` | what the herds live on while no grass grows, and where they go for it |
+//! | `forest` | who holds a wood, and for how long he can wait |
+//! | `dairy` | what is made up at the farm because it would not keep |
+//! | `range` | herders and hunters beyond the last field |
+//! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
 //! | `open`, `show` | the first day; the board and the cards |
 //!
@@ -49,6 +54,9 @@
 //! the wage; no two promises of work run out together.
 
 mod choose;
+mod dairy;
+mod estates;
+mod forest;
 mod gather;
 mod given;
 mod grow;
@@ -60,6 +68,7 @@ mod open;
 mod owners;
 mod plot;
 mod prices;
+mod range;
 mod sell;
 mod show;
 mod sky;
@@ -67,6 +76,7 @@ mod soil;
 mod tools;
 mod town;
 mod week;
+mod winter;
 mod yards;
 
 pub use given::GIVENS;
@@ -80,11 +90,15 @@ use facts::{GroundKind, Ware};
 use land::{GroundAct, Use};
 use plot::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use town::*;
 
-/// Could the farms of a town ever do this, in a yard of their own? By the rule they go by.
-pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool { facts.recipes.get(recipe).is_some_and(|r| lay::yard_of(facts, r).is_some()) }
+/// Could the farms of a town ever do this, in a yard or a kitchen of their own? By the rule they go
+/// by.
+pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool {
+    facts.recipes.get(recipe).is_some_and(|r| lay::yard_of(facts, r).is_some() || dairy::made_at_the_farm(facts, r, given::SPOILS_SOON.value).is_some())
+}
 
 /// Is this something that a farmer has done to the ground, or a yard of a farm?
 pub fn could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
@@ -180,7 +194,8 @@ impl Fields {
             tf.pays = old.pays.clone();
             tf.kill = old.kill.clone();
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
-            (tf.yields, tf.gives) = (old.yields.clone(), old.gives.clone());
+            (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
+            (tf.rears, tf.churned, tf.land_rent, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_rent, old.land_years);
             (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
             // As large a part of its corn as there will stay in the villages here.
             (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
@@ -292,6 +307,7 @@ impl Part for Fields {
         ground::turns(self, look, tray);
         ground::fields_round(self, look);
         week::rounds(self, look, tray);
+        for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
         sell::markets(self, look, tray);
     }
 
@@ -317,6 +333,8 @@ impl Part for Fields {
                 tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
+        // What becomes of the leases of each town tonight.
+        let mut leases: BTreeMap<TownId, owners::Notary> = BTreeMap::new();
         // Hands hired today are at work tomorrow.
         for t in 0..self.towns.len() {
             let tf = &mut self.towns[t];
@@ -325,7 +343,7 @@ impl Part for Fields {
                 let kind = match look.facts.wares.get(trade.ware).copied() {
                     Some(Ware::Hours(kind)) => kind,
                     Some(Ware::Ground(GroundKind::Farm)) => {
-                        owners::let_afresh(look, town, trade, tray);
+                        owners::let_afresh(look, town, trade, leases.entry(town).or_default());
                         continue;
                     }
                     _ => continue,
@@ -346,6 +364,12 @@ impl Part for Fields {
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
+                Call::GroundSold { by, to, to_purse, town, m2, coin } => {
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_default(), tray); }
+                }
+                Call::GroundTaken { by, purse, town, coin, .. } => {
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, *by, *purse, *coin, leases.entry(*town).or_default(), tray); }
+                }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
@@ -353,6 +377,9 @@ impl Part for Fields {
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
                 _ => {}
             }
+        }
+        for (town, notary) in leases {
+            if let Some(tf) = self.towns.get(town.index()) { notary.write(look, town, tf, tray); }
         }
     }
 
@@ -420,6 +447,8 @@ impl Part for Fields {
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
             if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
+            let shares = tf.rears.iter().chain(&tf.churned).chain([&tf.winters.carries, &tf.winters.lent, &tf.winters.finds, &tf.winters.visited, &tf.let_share]);
+            if let Some(x) = shares.clone().find(|x| !(0.0..=1.0001).contains(*x)) { out.push(format!("fields: a share on the farms of town {t} is {x}")); }
             held::check(t, tf, &mut out);
             if tf.store.is_some_and(|s| look.books.store(s).town != TownId(t as u32)) { out.push(format!("fields: the barn of town {t} stands in another town")); }
         }

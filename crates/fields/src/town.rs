@@ -13,6 +13,7 @@ use crate::given::*;
 use crate::grow::{Side, TownDay};
 use crate::held::{self, Small};
 use crate::lay::*;
+use crate::plot::DEAD_WEIGHT;
 use crate::tools::*;
 use crate::yards::Yard;
 use base::*;
@@ -65,6 +66,14 @@ pub struct TownFarm {
     pub pays: Vec<f32>,
     /// By herd: is a beast worth more killed in the yard than on its feet?
     pub kill: Vec<bool>,
+    /// By herd: the part of the young that is brought up and not killed in its first weeks.
+    pub rears: Vec<f32>,
+    /// What the herds live on while no grass grows.
+    pub winters: crate::winter::Winters,
+    /// The part of each thing that would spoil which the farms make up themselves, by its place in
+    /// `Lay::churns`, and what a measure of it leaves them so.
+    pub churned: Vec<f32>,
+    pub made_worth: Vec<f32>,
     pub tools: [Tool; JOBS],
     /// Hours of hands' work in a year, by job, on ground level enough for teams.
     pub yearly: [f32; JOBS],
@@ -75,6 +84,8 @@ pub struct TownFarm {
     /// farm.
     pub road: f32,
     pub road_h: f32,
+    /// Kilometres of it, for what goes on its own feet.
+    pub road_km: f32,
     /// Tonnes that go to town in a day, gliding over a month.
     pub carted: f32,
     pub farmed_ha: f32,
@@ -91,6 +102,9 @@ pub struct TownFarm {
     pub herds: Vec<bool>,
     pub yields: Vec<f32>,
     pub gives: Vec<f32>,
+    /// By herd: how many of the beasts of 1750 one that is sold now counts for. Milk and meat were
+    /// bettered apart, by different people and in different beasts.
+    pub meat: Vec<f32>,
     pub rest: f32,
     pub back: f32,
     pub grows: f32,
@@ -122,8 +136,11 @@ pub struct TownFarm {
     /// nobody has bought anything yet.
     pub villagers: f32,
     pub heads: Vec<f32>,
-    /// Beasts parted with and not yet sold or put to another flock.
+    /// Beasts parted with and not yet sold or put to another flock; those that farmers would put on
+    /// their grass and have not got; and pounds that one of them leaves in a year.
     pub pens: Vec<f32>,
+    pub short: Vec<f32>,
+    pub earns: Vec<f32>,
     pub restock: Vec<f32>,
     /// Share of the hay and of the corn that the beasts wanted and got, and dry tonnes of
     /// corn that they want in a day.
@@ -133,6 +150,12 @@ pub struct TownFarm {
     pub felling: f32,
     pub cords: f32,
     pub game: f32,
+    /// Pounds that this week's felling leaves in the state's forests, and hectares that the state has
+    /// taken into keeping round here since it was last told of.
+    pub stumpage: f32,
+    pub kept_ha: f32,
+    /// Hectares that they keep.
+    pub forest_ha: f32,
     /// Hours of clearing, hedging and spreading that wait for hands, and the wage at which
     /// they were found worth doing.
     pub backlog: f32,
@@ -154,6 +177,11 @@ pub struct TownFarm {
     pub best_ground: Option<TractId>,
     /// Share of the farmed land that belongs to landlords.
     pub let_share: f32,
+    /// What a hectare leaves its owner in a year, as the last years tell it; how many years of that a
+    /// field sells for; and what is up for sale now.
+    pub land_rent: f32,
+    pub land_years: f32,
+    pub sale: Option<crate::estates::Sale>,
     /// Hectares won from the wild since the owners last shared out.
     pub won: f32,
     /// This year's harvest and a usual one, in pounds, and when it was last told of.
@@ -208,13 +236,19 @@ impl TownFarm {
             went: vec![[0.0; 2]; lay.goods.len()],
             villagers: 1.0,
             kill: vec![false; lay.herds.len()],
+            rears: lay.herds.iter().map(|h| h.reared).collect(),
+            churned: vec![0.0; lay.churns.len()],
+            made_worth: vec![0.0; lay.churns.len()],
             fleet: vec![0.0; lay.tool_goods.len()],
             crops: vec![false; lay.crops.len()],
             herds: vec![false; lay.herds.len()],
             yields: vec![1.0; lay.crops.len()],
             gives: vec![1.0; lay.herds.len()],
+            meat: vec![1.0; lay.herds.len()],
             heads: vec![0.0; lay.herds.len()],
             pens: vec![0.0; lay.herds.len()],
+            short: vec![0.0; lay.herds.len()],
+            earns: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
@@ -460,6 +494,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         }
         1.0 - (lacks / wanted).clamp(0.0, 1.0)
     };
+    crate::winter::walk(tf, &d);
     let hay = serve(tf, &lay.rough, d.hay);
     let corn = serve(tf, &lay.corn, d.corn);
     // What the barn gave today is what they have in them tomorrow.
@@ -476,9 +511,21 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             let fed = hay * herd.grass + corn * (1.0 - herd.grass);
             let gives = heads * tf.gives[h] / year * (0.3 + 0.7 * fed) * (0.3 + 0.7 * tf.got[BEASTS]);
             for (k, n) in &herd.gives { comes[*k as usize] += gives * n; }
+            if d.calves[h] > 0.0 {
+                let tonnes: f32 = herd.calf.iter().map(|(k, n)| n * look.facts.goods[lay.goods[*k as usize]].weight_t as f32).sum();
+                work(tf, BEASTS, d.calves[h] * tonnes * DEAD_WEIGHT as f32 * look.given(&KILL_HOURS) as f32, 0.0);
+                for (k, n) in &herd.calf { comes[*k as usize] += d.calves[h] * n * tf.meat[h]; }
+            }
         }
         tf.pens[h] = (tf.pens[h] + d.off[h] - d.placed[h]).max(0.0);
         let good = lay.goods[herd.good as usize];
+        tf.short[h] = d.short[h];
+        // A heifer off the hill makes a cow: what one kind of herd parts with can go to another.
+        for o in (0..lay.herds.len()).filter(|o| *o != h && lay.herds[*o].good == herd.good) {
+            let takes = (d.short[h] - tf.pens[h]).min(tf.pens[o] - d.short[o]).max(0.0);
+            tf.pens[o] -= takes;
+            tf.pens[h] += takes;
+        }
         // New flocks are made up from what others part with, and bought where that is not
         // enough.
         let lacks = d.short[h] - tf.pens[h];
@@ -491,6 +538,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.restock[h] = if d.short[h] > 0.0 { (tf.pens[h] / d.short[h]).min(1.0) * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
+        let sold = sold * tf.meat[h];
         if tf.kill[h] {
             work(tf, BEASTS, sold * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { comes[*k as usize] += sold * n; }
@@ -510,7 +558,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         if let Some(k) = lay.ids.firewood { comes[k as usize] += done * look.given(&BRANCHES_T) as f32; }
         if let Some(k) = lay.ids.bark { comes[k as usize] += done * look.given(&BARK_T) as f32; }
     }
-    if tf.game > 0.0 {
+    // Hunters are their own masters where families have hands to spare (`held`).
+    if tf.game > 0.0 && !tf.small.shared {
         work(tf, OTHER, tf.game * look.given(&GAME_HOURS) as f32, 0.0);
         let done = tf.game * tf.got[OTHER];
         if let Some(k) = lay.ids.meat { comes[k as usize] += done; }
@@ -523,6 +572,10 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         tf.backlog = (tf.backlog - done).max(0.0);
     }
 
+    // Milk does not wait for a cart that comes on Friday.
+    let hours = crate::dairy::churn(look, lay, tf, store, &mut comes, &mut eaten);
+    if hours > 0.0 { work(tf, BEASTS, hours, 0.0); }
+
     // A year is forgotten bit by bit.
     for l in &mut tf.went { *l = l.map(|x| x * (1.0 - 1.0 / year)); }
     for (g, n) in &eaten.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
@@ -533,13 +586,23 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     // the villages, and only the rest has to wait for a cart.
     let mut brought = Load::default();
     let mut tonnes = 0.0;
+    let mut droves = 0.0;
+    let (drove_t, thins) = (look.given(&DROVE_T) as f32, look.given(&WALK_THINS) as f32);
+    let day_hours = cost::day_hours(look, town) as f32;
     for (k, n) in comes.iter().enumerate() {
         tf.gate[k] += n;
         if tf.gate[k] <= 0.0 { continue; }
         let g = &look.facts.goods[lay.goods[k]];
         let stays = tf.stays(k) as f32;
         let (weight, moved) = match g.travels {
-            Travels::OnFoot => (0.0, 1.0),
+            // A drove is some days on the road, with a man and a dog behind it, and is thinner for
+            // every day of it. Until it is there it is counted with what waits at the gates.
+            Travels::OnFoot => {
+                let days = (tf.road_km / lay.walks[k].max(1.0)).max(1.0);
+                droves += tf.gate[k] * g.weight_t as f32 / drove_t * day_hours;
+                tf.gate[k] *= 1.0 - thins;
+                (0.0, 1.0 / days)
+            }
             _ => (g.weight_t as f32 * (1.0 - stays), stays + (1.0 - stays) * tf.got[CARTING]),
         };
         tonnes += tf.gate[k] * weight;
@@ -548,6 +611,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         brought.add(lay.goods[k], goes);
     }
     work(tf, CARTING, tonnes * tf.road_h, 0.9);
+    if droves > 0.0 { work(tf, OTHER, droves, 0.0); }
     tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / 30.0;
 
     let takes = eaten.whole();
