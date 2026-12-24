@@ -182,9 +182,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         tray.book(Party::Group(id), TAG_OPEN, BookAct::Open { owner: Party::Group(id), town: town.id });
         town.groups.push(g);
     }
-    // What of its hours for hire the plan has no hirer for, by group: those of the slack months.
-    let left: Vec<f64> = town.groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.left / (f.hours.left + f.hours.land + f.hours.hire).max(1e-9))).collect();
-    seat(ctx, year, town, &left);
+    seat(ctx, year, town);
 }
 
 /// The hours that everybody in a town has for hire on the evening on which the country is laid out:
@@ -240,14 +238,17 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) {
         g.rooms = (folk.rooms * g.heads() as f64) as f32;
         if g.kind.lives != LivesOn::Property { g.rent = (g.rooms as f64 * town.shelf.rent * 12.0) as f32; }
-        // Whoever has had so many idle hours for years has rest enough, and asks less for an hour than
-        // somebody who is at work all the year ([`crate::hours::how_busy`]).
-        let h = &folk.hours;
-        let busy = 1.0 - h.left / (h.left + h.land + h.hire + h.bench).max(1e-9);
-        g.rests = maths::pow(busy.clamp(0.0, 1.0), ctx.given(&REST_BENDS)) as f32;
     }
     crate::purse::heads(ctx, town, g);
     crate::purse::reckon(ctx, town, g, tray);
+    // He has long worked for what the plan pays him, so an hour of rest is worth no more to him than the worst paid
+    // hour of it. Those with fewer mouths to feed would ask a fifth more than anybody gives, and with them
+    // half of the yarn of a town would stay on its shelves.
+    let full = town.times.rest * maths::exp(-g.ln_worth);
+    let hours = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map(|f| f.hours);
+    let hired = g.kind.trade.filter(|_| hours.is_some_and(|h| h.hire + h.land > 0.0)).map(|t| cost::wage(&ctx.look, town.id, t));
+    let least = g.benches.iter().map(|b| b.pays(ctx, town)).filter(|p| *p > 0.0).chain(hired).fold(f64::INFINITY, f64::min);
+    if least.is_finite() && full > 0.0 { g.rests = (least / full).min(1.0) as f32; }
     g.reckoned = ctx.day - (ctx.look.chance.who(g.key).why("first reckoning").unit() * ctx.given(&RECKONS_DAYS)) as i32;
     for w in &mut g.wants { w.had = w.plan; }
     // Its own day of the week comes in so many days. Of the week that ends then, this part lies before the first
@@ -323,7 +324,7 @@ struct AtHome {
 ///
 /// First those whose trade a thing is: a smith makes the ploughs, and all that smiths make has its part of them.
 /// Then everybody else who has hours for it, for whatever is still to be done, the largest first.
-fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
+fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let mut open: Vec<AtHome> = year
         .work
@@ -337,17 +338,9 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
         .collect();
     open.sort_by(|a, b| b.hours.total_cmp(&a.hours).then(a.recipe.cmp(&b.recipe)));
     let mut groups = std::mem::take(&mut town.groups);
-    // Hours a week that each has for it: between meals, of its own trade as far as that is done at a
-    // bench, and those that nobody hires.
-    // Whom the plan gives none does not sit down at one: a landlord's wife does not spin for a weaver.
-    let mut spare: Vec<f64> = groups
-        .iter()
-        .zip(left)
-        .map(|(g, left)| {
-            let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade && f.hours.bench > 0.0) else { return 0.0 };
-            folk.hours.bench * g.heads() as f64 / weeks + (g.able.own + g.able.other) as f64 * left * books::WORKING_DAYS as f64
-        })
-        .collect();
+    // Hours a week that each has for it: as many as the plan gives him, and those that he would rather rest
+    // stay his own. A landlord's wife does not spin for a weaver.
+    let mut spare: Vec<f64> = groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.bench * g.heads() as f64 / weeks)).collect();
     let slow = |g: &Group, w: &AtHome| making::hours_of(ctx, g, w.recipe).map(|h| h / w.practised);
     // Sits down for no more than so many hours of practised hands.
     let sit = |n: usize, w: &mut AtHome, most: f64, groups: &mut [Group], spare: &mut [f64]| -> bool {

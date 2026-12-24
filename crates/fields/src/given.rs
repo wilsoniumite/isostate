@@ -448,7 +448,7 @@ base::givens! { pub GIVENS:
     /// Fish landed for each person of a town by the water.
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
     /// Coin in the farms' purse for each hectare they farm.
-    FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+    FIRST_COIN = 0.5, "years", Chosen, "a guess: what a farm pays its hands from one sale of corn to the next, and with it the rent of a quarter";
 
     // ------------------------------------------------ who has something new first
     /// Farms that keep a machine between them, or have it from whoever goes with one from farm to

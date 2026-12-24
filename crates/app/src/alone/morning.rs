@@ -354,6 +354,7 @@ fn concern(world: &World, setup: &Setup, first: &First) {
     println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
     // What households have in a year, a head, by how they live.
     let mut lives: BTreeMap<String, ([f64; 5], f64, f64)> = BTreeMap::new();
+    let mut coin: BTreeMap<String, f64> = BTreeMap::new();
     for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
         let name = if g.lives_on == board::LivesOn::Land { if g.trade.is_some() { "land, for hire" } else { "land, a farm" }.to_string() } else { format!("{:?}", g.lives_on).to_lowercase() };
         let heads = f64::from(g.women + g.men + g.children);
@@ -361,7 +362,9 @@ fn concern(world: &World, setup: &Setup, first: &First) {
         for (a, x) in row.0.iter_mut().zip(g.income) { *a += f64::from(x) * heads; }
         row.1 += heads;
         row.2 += f64::from(g.rooms);
+        *coin.entry(if g.lives_on == board::LivesOn::Land && g.trade.is_none() { "land, a farm".to_string() } else { format!("{:?}", g.lives_on).to_lowercase() }).or_default() += g.coin.to_f64();
     }
+    println!("  pounds in the purses of all of them: {}", coin.iter().map(|(k, x)| format!("{k} {}", n(*x))).collect::<Vec<_>>().join("; "));
     println!("  pounds a head and year (wages, sales, rents, shares, relief): {}", lives.iter().map(|(k, (i, n, _))| format!("{k} {}", i.iter().map(|x| format!("{:.2}", x / n.max(1.0))).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join("; "));
     for (who, r) in rows { println!("  {who:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", n(r[0] / world.usual_day()), n(r[1]), n(r[2]), n(r[3]), n(r[4])); }
 }

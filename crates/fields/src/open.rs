@@ -1091,5 +1091,10 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     tf.farmed_ha = ha;
     tf.barns = ha / look.given(&BARN_HA) as f32;
     tf.yards = yards;
-    tf.first = Some(First { coin: ha * look.given(&FIRST_COIN) as f32, stores: stores.0 });
+    // The coin for its hands and for the next quarter day. By the hectare it was three pounds a head where
+    // cattle graze on wide land, more than half of all coin, and by March it lay with the landlords.
+    let hired: f64 = year.into_iter().flat_map(|y| &y.folk).filter(|w| w.lives == board::LivesOn::Land && w.trade.is_some()).map(|w| w.hours.land * w.share).sum::<f64>() * people as f64;
+    let wages = hired * tf.wage as f64 * look.given(&FIRST_COIN);
+    let rents = year.map_or(0.0, |y| y.rent) / 4.0;
+    tf.first = Some(First { coin: (wages + rents) as f32, stores: stores.0 });
 }
