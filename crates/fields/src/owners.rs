@@ -402,16 +402,19 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
 
 /// Has the law fenced the commons since last month, or opened them? Fenced ground has an
 /// owner, and it is seldom the man whose cow stood there. The fences themselves go up
-/// tract by tract, each on its own day.
+/// tract by tract, each on its own day. What was shared out once and has no fence yet when the judges are
+/// gone, and with them the law, is not shared out again when there are judges again.
 pub fn law_of_commons(look: &Look, town: TownId, tf: &mut TownFarm, commons_ha: f32) {
     let open = common_open(look, town);
     if open == tf.common_open { return; }
     tf.common_open = open;
     if open || tf.farmed_ha <= 0.0 || tf.let_share <= 0.0 { return; }
-    let share = (commons_ha / tf.farmed_ha).min(1.0);
+    let new = (commons_ha - tf.shared_out).max(0.0);
+    tf.shared_out = commons_ha;
+    let share = (new / tf.farmed_ha).min(1.0);
     let to_lords = look.board.effects.to(Some(town), "law.common_to_lords", None).unwrap_or(0.0).clamp(0.0, 1.0) as f32;
     tf.let_share += (1.0 - tf.let_share) * share * to_lords;
     // Whoever had the right to graze a cow there has the rest of it, once it is hedged.
-    tf.small.awards += commons_ha * (1.0 - to_lords);
+    tf.small.awards += new * (1.0 - to_lords);
 }
 pub fn common_open(look: &Look, town: TownId) -> bool { look.board.effects.to(Some(town), "law.common", None).unwrap_or(1.0) > 0.5 }
