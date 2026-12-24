@@ -454,6 +454,13 @@ impl Lot {
         let deep = self.reach[3] - self.reach[1];
         match self.strips { Some([_, wide]) => (deep / wide).ceil().max(1.0) as usize, None => ((deep / each_m).round() as usize).clamp(1, 12) }
     }
+    /// The strip of an open field at this `v`, if somebody has another crop on it than the rest of the
+    /// field: where that crop stands among those of the tract.
+    pub fn odd(&self, v: f64) -> Option<f64> {
+        let [from, wide] = self.strips?;
+        let key = self.key.and(900).and(((v - from) / wide).floor() as i64 as u64);
+        (unit(key, 1) < 0.14).then(|| unit(key, 2))
+    }
     /// How far through the field the work has come when it is at this `v`: in half of the fields it
     /// begins at the other side.
     pub fn within(&self, v: f64) -> f64 {

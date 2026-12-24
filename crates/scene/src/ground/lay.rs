@@ -622,8 +622,9 @@ impl Cutting<'_, '_> {
                 let Some(r) = rest else { continue };
                 s = r;
             }
-            let place = if unit(key, 1) < 0.14 { unit(key, 2) } else { lot.place };
-            let within = (lot.within(from + (k as f64 + 0.5) * wide) * 255.0) as u8;
+            let middle = from + (k as f64 + 0.5) * wide;
+            let place = lot.odd(middle).unwrap_or(lot.place);
+            let within = (lot.within(middle) * 255.0) as u8;
             self.stand(&s, Cloth::Plough { tract: plan.tract, place: (place * 65535.0) as u16, within }, plan.tract, out);
         }
     }

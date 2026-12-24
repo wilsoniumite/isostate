@@ -53,8 +53,8 @@ fn ground(ink: GroundInk) -> Shades {
         // More weeks of a field. Weeds and thin grass on ground at rest; corn that lets the soil through
         // and corn that begins to turn; dark leaves in rows; and hay.
         Furrow => rows(bare(0x93694D, 0.85), 0.13),
-        Fallow => alive(0xB3A578, 0xAEB273, 0xB4B472, 0xBBAC74, 0xCDBB83),
-        Blades => rows(alive(0xB3B07C, 0xA8BF77, 0xA3C26F, 0xB5B27B, 0xC3BC7C), 0.09),
+        Fallow => alive(0xB9AC83, 0xB4B27E, 0xBCB781, 0xC0B181, 0xD0BF8A),
+        Blades => rows(alive(0x9DB565, 0x9AC567, 0x97C565, 0xA3B768, 0xBDBB74), 0.11),
         Turning => rows(bare(0xC6CA6C, 1.0), 0.045),
         Roots => rows(alive(0x8CA765, 0x7FAE5B, 0x78A856, 0x8FA35C, 0xA5A867), 0.14),
         Bloom => rows(bare(0x9FB4D6, 1.0), 0.03),

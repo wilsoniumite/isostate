@@ -9,6 +9,7 @@
 //! | `farms`, `public`, `stations` | farmsteads; churches, schools, markets, parks, dams; stations and harbours |
 //! | `ways`, `course`, `bridges` | roads, rails and canals on the ground, in it and over it |
 //! | `traffic`, `people`, `scaffolds` | what goes along the ways; who walks about; what is going up |
+//! | `errands` | a shift at its gate, porters on a quay, builders, children on the way to school |
 //! | `around`, `index`, `seen` | what stands near a place; a sight looked up once; figures in steps |
 //! | `put`, `inks`, `given` | standing a piece; what stuff looks like; by how much all of it exaggerates |
 //!
@@ -31,6 +32,7 @@
 mod around;
 mod bridges;
 mod course;
+mod errands;
 mod farms;
 mod given;
 mod houses;
@@ -99,6 +101,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
     ways::being_built(b, &here);
     bridges::wires(b, &here);
     traffic::put(b, &here);
+    errands::put(b, &here);
     let lights = lights(&here, &b.bounds);
     let from = b.from;
     for p in &mut b.placed { p.lit = lit_at(&lights, Spot::from_m(from[0] + p.at[0] as f64, from[1] - p.at[2] as f64)); }
@@ -201,6 +204,7 @@ fn project(here: &Here, id: ProjectId, n: &mut Number) {
     n.id(id);
     n.add(p.ready.year());
     n.put(seen::done(p.share_done).to_bits() as u64 | (p.state as u64) << 32);
+    n.steps(p.hands as f64);
 }
 
 fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {

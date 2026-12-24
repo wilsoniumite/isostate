@@ -55,6 +55,8 @@ pub(crate) struct Acre {
     /// Lines along its rows, from the side where the work begins to the other, each with how far
     /// through the field it lies. In the patch's own metres.
     rows: Vec<(f64, Vec<At>)>,
+    /// Between which two of them the ground is somebody else's strip, with another crop.
+    odd: Vec<bool>,
     /// By which way a wagon goes from here to the nearest farmstead.
     home: Option<Arc<Vec<At>>>,
     /// The last ground that was won here, since when, and where its stumps stand.
@@ -110,12 +112,12 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
         let near = |p: [f64; 2]| steads.iter().filter(|s| s.tract == *id).map(|s| { let (x, y) = s.at.m(); ([x, y], maths::hypot(x - p[0], y - p[1])) }).min_by(|a, b| a.1.total_cmp(&b.1)).map(|s| s.0);
         for lot in &plan.lots {
             if !scope.is_mine(lot.middle) || lot.m2 < 1200.0 || !matches!(lot.what, Use::Plough | Use::Meadow) { continue; }
-            let rows = rows(scope, plan, lot, &free);
+            let (rows, odd) = rows(scope, plan, lot, &free);
             if rows.len() < 2 { continue; }
             let won = if lot.newest { t.held.iter().filter(|h| h.what == Use::Plough).map(|h| h.since).max().filter(|d| d.year() > 1750) } else { None };
             let stumps = if won.is_some() { stumps(scope, plan, lot, &free) } else { Vec::new() };
             let home = near(lot.middle).and_then(|s| way(lot.middle, s));
-            out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, home, won, stumps });
+            out.acres.push(Acre { tract: *id, what: lot.what, place: lot.at(), key: lot.key, m2: lot.m2, rows, odd, home, won, stumps });
         }
         posts(scope, *id, plan, &free, out);
     }
@@ -131,7 +133,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
 }
 
 /// The lines along the rows of a field on which one can walk.
-fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> bool) -> Vec<(f64, Vec<At>)> {
+fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> bool) -> (Vec<(f64, Vec<At>)>, Vec<bool>) {
     let natural = |p: [f64; 2]| scope.natural(p).map_or(0.0, |n| n.1);
     let [u0, v0, u1, v1] = lot.reach;
     let step = if scope.size == 0 { 9.0 } else { 14.0 };
@@ -144,9 +146,9 @@ fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> b
         None => (0..=n).map(|k| maths::lerp(v0, v1, k as f64 / n as f64)).collect(),
     };
     if lot.within(v0) > 0.5 { cuts.reverse(); }
-    let mut out = Vec::with_capacity(cuts.len());
+    let (mut out, mut at): (Vec<(f64, Vec<At>)>, Vec<f64>) = (Vec::with_capacity(cuts.len()), Vec::new());
     for v in cuts {
-        let within = lot.within(v);
+        let (within, line) = (lot.within(v), v);
         // Not on the hedge.
         let v = v.clamp(v0 + 3.0, (v1 - 3.0).max(v0 + 3.0));
         let (mut best, mut run): (Vec<At>, Vec<At>) = (Vec::new(), Vec::new());
@@ -159,9 +161,13 @@ fn rows(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> b
             run.clear();
         }
         if run.len() > best.len() { best = run; }
-        if best.len() >= 2 { out.push((within, best)); }
+        if best.len() >= 2 {
+            out.push((within, best));
+            at.push(line);
+        }
     }
-    out
+    let odd = at.windows(2).map(|w| lot.odd((w[0] + w[1]) / 2.0).is_some()).collect();
+    (out, odd)
 }
 
 fn stumps(scope: &Scope, plan: &Plan, lot: &Lot, free: &dyn Fn([f64; 2], f64) -> bool) -> Vec<At> {
@@ -440,7 +446,7 @@ impl Crew<'_> {
         for (j, pair) in acre.rows.windows(2).enumerate() {
             let middle = (pair[0].0 + pair[1].0) / 2.0;
             let since = (here.gone - middle) * here.days;
-            if here.gone < middle || !days.contains(&since) { continue; }
+            if here.gone < middle || !days.contains(&since) || acre.odd[j] { continue; }
             self.mark(j as u64 ^ 0x700);
             let (a, b) = (&pair[0].1, &pair[1].1);
             let long = Self::long(a);

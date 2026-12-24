@@ -36,6 +36,9 @@ pub struct AtWork {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Standing {
     pub crop: CropId,
+    /// Which of the farm's parts of its land it has. Whatever comes after it there has the same, and
+    /// it keeps it when another crop goes.
+    pub part: u8,
     /// Hectares that it stands on or is meant for.
     pub ha: f32,
     pub growth: Growth,
@@ -51,11 +54,22 @@ pub struct Standing {
     pub work: [Option<AtWork>; 2],
 }
 
+/// What was last brought in from one part of the ploughland, and has left its stubble there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Stubble {
+    pub crop: CropId,
+    pub part: u8,
+    pub ha: f32,
+    /// The day of the year from which on it was brought in.
+    pub reap: u16,
+}
+
 /// The fields and woods of one tract tonight.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AfieldLine {
-    /// In the order in which the farm keeps them. That order holds as long as they stand.
     pub crops: Vec<Standing>,
+    /// The last harvest of each part of the ploughland.
+    pub left: Vec<Stubble>,
     /// Hectares of wood that were felled for timber and for the hearth, and hectares of wild ground
     /// that were made into fields, in the last thirty days, gliding.
     pub felled: f32,
