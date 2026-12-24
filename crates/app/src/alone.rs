@@ -106,6 +106,6 @@ fn find(name: &str) -> Option<&'static Command> { COMMANDS.iter().find(|c| c.nam
 
 fn overview() -> String {
     let mut text = String::from("iso-run: Isolated State without a person.\n\n  iso-run COMMAND --help   says what a command takes\n\n");
-    for c in &COMMANDS { text.push_str(&format!("  {:<10} {}\n", c.name, c.short)); }
+    for c in COMMANDS { text.push_str(&format!("  {:<10} {}\n", c.name, c.short)); }
     text
 }
