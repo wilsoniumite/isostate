@@ -110,8 +110,7 @@
 //! * **What it did to loans.** With one lender in a town and coin for half the plans, builders bid one
 //!   another up to 165 in a hundred. A bank does not hold an auction. It says what it asks, and when
 //!   its till runs low it asks more of the next. So loans have a posted price too.
-//! * **What is lost.** Where shelves are empty it is no longer the keenest who are served but the
-//!   first. A shortage is told by `short` and by queues before it is told by the price, and the price
+//! * **What is lost.** A shortage is told by `short` and by queues before it is told by the price, and the price
 //!   follows as fast as the maker walks. Founders read `short`, so they hear of it as soon as before.
 //!   In a famine that matters little: the corn itself is still sold in the first way.
 //! * **What stays the same.** The cheapest source still sells first, and a dear one is still paid
@@ -126,7 +125,7 @@
 //! | Price | one for all, of the day | each seller's own, paid as it stands |
 //! | Moves | at every market | when it is about a tenth off |
 //! | Goes by | the last price, the same week last year, the slow mean | cost, one's own last price, the slow mean |
-//! | Too little of it | the price climbs until some go without | first come, first served |
+//! | Too little of it | the price climbs until some go without | the most pressing wants come first, and the rest go without |
 //!
 //! **What to measure first,** before any number in here is changed, over a few histories:
 //!
@@ -256,20 +255,22 @@ pub struct Meeting {
 /// ground. What stands on a shelf with a price on it is sold by [`posted`].
 pub fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::meet(asks, bids, luck) }
 
-/// Sellers have written their price on the door, and nobody haggles. Buyers come one after
-/// another in the order of `luck`, each with the same list as in [`meet`]. Each buys where it is
-/// cheapest and still to be had, and then at the next door, for as long as the price there is
-/// one they would give. Whoever comes when the shelves are empty goes home with nothing, whatever they
-/// would have given; how much that was is told as `short`, and the seller thinks about his price
-/// before the next market.
-pub fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::posted(asks, bids, luck, None) }
+/// Sellers have written their price on the door, and nobody haggles. Buyers bring the same list as to [`meet`], and
+/// go where it is cheapest and still to be had, and then to the next door, for as long as the price there is one they
+/// would give. Those come first to whom it matters most, and among equals `luck` decides: whoever has no bread in the house
+/// stands there at dawn, a maker whose works stands still for want of leather sends his boy before breakfast, and
+/// whoever fills his larder comes in the afternoon. Whoever comes when the shelves are empty goes home with nothing; how much
+/// that was is told as `short`, and the seller thinks about his price before the next market.
+///
+/// (Design page 10 recommends "whoever comes first, in an order that changes every market day". It was built so, and
+/// lost a fifth of all small works in a year: leather went to whoever happened to be there, shoemakers
+/// among them no more often than others, and they stood idle beside people who had some to spare.)
+pub fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::posted(asks, bids, luck) }
 
-/// The same where the law lets nobody take more than `most`, as it was with loans. Whoever would
-/// ask more brings nothing. So more is wanted than is there, no price sorts out the buyers, and the
-/// seller does: those come first whom he likes best, by `likes`, one number for each bid.
-pub fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting {
-    meet::posted(asks, bids, luck, Some((most, likes)))
-}
+/// The same for loans, which a lender does not give to whoever is keenest: that is mostly somebody who will not pay. Those
+/// come first whom he likes best, by `likes`, one number for each bid. Nobody may take more than `most`, by law; whoever would ask
+/// more brings nothing.
+pub fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting { meet::chosen(asks, bids, most, likes, luck) }
 
 /// How many times the usual margin somebody adds who sells so large a part of all that is sold of a thing in a
 /// town, between nought and 1.

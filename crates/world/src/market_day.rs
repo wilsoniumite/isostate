@@ -229,7 +229,7 @@ impl Hall {
 
         let luck = luck.who(sq.facts.ware_key(ware));
         let meeting = match (kind, sq.interest) {
-            (Ware::Loan(_), Some(most)) => market::chosen(&self.asks, &self.bids, most, &self.likes, luck.why("market")),
+            (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, luck.why("market")),
             _ => meet(sq.facts, kind, &self.asks, &self.bids, luck.why("market")),
         };
         let mut met = Met {
