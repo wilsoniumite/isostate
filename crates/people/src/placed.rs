@@ -56,11 +56,12 @@ fn hears(givens: &Givens, on: On) -> f64 {
 }
 
 impl Group {
-    /// All it owns as far as it can say: coin, savings, and what is out with others.
+    /// All the coin it owns: at hand, with a bank, and out with others.
     pub fn owns_in_all(&self) -> f64 { (self.last_coin.at_least_none() + self.placed.iter().map(|p| p.coin).sum::<Coin>()).to_f64() }
 
-    /// Of every pound that is out for a year, what it reckons to lose.
-    pub fn fears(&self, givens: &Givens, day: Day, on: On) -> f64 { self.lived.loses(givens, day, on, hears(givens, on), self.owns_in_all()) }
+    /// Of every pound that is out for a year, what it reckons to lose. A loss is measured by all it owns, or, by whoever
+    /// has put by nothing, by what comes in in a year: twenty pounds are no fright to people who earn five thousand.
+    pub fn fears(&self, givens: &Givens, day: Day, on: On) -> f64 { self.lived.loses(givens, day, on, hears(givens, on), self.owns_in_all().max(self.yearly())) }
 
     /// Somebody has given back coin that was put into something of his: he had too little together, or somebody else
     /// bought the share.
