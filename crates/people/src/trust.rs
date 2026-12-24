@@ -20,7 +20,7 @@ use board::{LivesOn, TrustLine, Tray};
 pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let (Some(purse), Some(store)) = (g.purse, g.store) else { return };
     let look = &ctx.look;
-    let (stuff, stock) = g.bench.as_ref().map_or((0.0, 0.0), |b| b.in_trade(ctx, g.kind.town, store));
+    let (stuff, stock) = crate::making::in_trade(ctx, g, store);
     let slate = pays_in(ctx, g);
     // What comes in until then, and the part of it that shops count on.
     let earns = g.net() * slate as f64 / 365.0 * ctx.given(&ON_THE_SLATE);
@@ -41,6 +41,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     // What the finished things bring belongs to whoever sold the stuff, from the first day and not only when he comes for it. Whoever
     // took it for his own would have eaten it by then.
     g.bound = (owes - comes).max(0.0) as f32;
+    g.turns = crate::making::turns_over(ctx, g, store) as f32;
     for act in cost::pays_late(look, g.party(), look.books.can_pay(purse).to_f64() / 2.0) { tray.book(g.party(), 0, act); }
 }
 
@@ -64,11 +65,11 @@ fn pays_in(ctx: &Ctx, g: &Group) -> i32 {
     (if days < MONTH as f64 { days + 365.0 } else { days }) as i32
 }
 
-/// What stuff a bench has bought in a usual month, on the evening on which a country is laid out: for whoever writes down whom it owes.
+/// What stuff its benches have bought in a usual month, on the evening on which a country is laid out: for whoever writes down whom it owes.
 pub(crate) fn trades(ctx: &Ctx, g: &Group, tray: &mut Tray) {
-    let (Some(b), Some(purse), Some(store)) = (&g.bench, g.purse, g.store) else { return };
+    let (Some(purse), Some(store)) = (g.purse, g.store) else { return };
     let none = (Price::default(), Amount::NONE);
-    for (good, a_month) in b.uses_a_month() {
+    for (good, a_month) in g.benches.iter().flat_map(|b| b.uses_a_month()) {
         let ware = ctx.look.facts.ware(facts::Ware::Good(good));
         let Some(price) = ctx.look.board.wares[(g.kind.town, ware)].price else { continue };
         let amount = Amount::from_f64(a_month);

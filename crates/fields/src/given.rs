@@ -248,6 +248,8 @@ base::givens! { pub GIVENS:
     SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
     /// Feed that falls off a hectare of ploughland for pigs and hens.
     SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
+    /// How far apart the costs of pigs and hens lie from yard to yard, on either side of the middle one.
+    SHEDS_DIFFER = 0.15, "share", Chosen, "a guess: by so much some farmers feed a pig for less than others";
     /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// Days in which beasts go to the butcher that eat more than they bring.
@@ -446,8 +448,8 @@ base::givens! { pub GIVENS:
     HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
     /// Fish landed for each person of a town by the water.
     FISH_A_HEAD = 0.006, "t a year", Unchecked, "";
-    /// Coin in the farms' purse for each hectare they farm.
-    FIRST_COIN = 1.0, "pounds/ha", Chosen, "some months of wages";
+    /// For so long the farms' purse can pay their hands on the first day.
+    FIRST_COIN = 0.5, "years", Chosen, "a guess: what a farm pays its hands from one sale of corn to the next, and with it the rent of a quarter";
 
     // ------------------------------------------------ who has something new first
     /// Farms that keep a machine between them, or have it from whoever goes with one from farm to

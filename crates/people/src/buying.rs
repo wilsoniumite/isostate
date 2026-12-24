@@ -49,12 +49,11 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             if g.ln_worth == 0.0 {
                 continue;
             }
-            let benched = |have: f64| g.bench.as_ref().map_or(0.0, |b| b.holds(k.good, have));
             let have = if k.fresh {
                 0.0
             } else {
                 let there = books.has(store, k.good).to_f64();
-                (there - benched(there)).max(0.0)
+                (there - g.benched(k.good, there)).max(0.0)
             };
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
@@ -101,7 +100,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
 /// Pounds that a group does not touch for anything that can wait: some weeks of bread and rent, and what the bench
 /// has to pay for its stuff.
 pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    g.bound as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS)
+    g.bound.max(g.turns) as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS)
 }
 
 /// How much a group would carry home of one good at each of the four prices, in measures. `round`

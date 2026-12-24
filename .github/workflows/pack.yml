@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev pkg-config
       - run: rustup toolchain install stable --profile minimal
       - run: sh packing/linux.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4

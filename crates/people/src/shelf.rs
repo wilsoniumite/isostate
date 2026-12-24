@@ -151,6 +151,44 @@ pub(crate) fn parts(goods: &[(f64, f64)]) -> Vec<f64> {
     parts
 }
 
+/// What comes off the fields is there at the harvest, and whoever wants it later has to have kept it. For
+/// each month of the year, how many of what was laid in it takes to have one left: 1 in the month in which
+/// it is reaped, next to nothing more for corn all the year, and eight for an apple in January. As much
+/// dearer it is by then, or nobody would keep any (`half_spoiled_days` in the facts).
+pub(crate) type Keeps = Option<[f64; 12]>;
+
+/// For every good of a home, how it keeps from one harvest to the next in a climate. None for what is made
+/// or milked all the year.
+pub(crate) fn keeps(ctx: &Ctx, warmth: &[f32; 12]) -> Vec<Keeps> {
+    let facts = ctx.look.facts;
+    let cold = warmth.iter().copied().fold(f32::MAX, f32::min) as f64;
+    let warm = warmth.iter().copied().fold(f32::MIN, f32::max) as f64;
+    let grows = |c: &facts::Crop| {
+        let ([a, b], [x, y]) = (c.limits.coldest_month_c, c.limits.warmest_month_c);
+        c.knows.iter().all(|i| ctx.look.board.knows(TownId(0), *i)) && (a..=b).contains(&cold) && (x..=y).contains(&warm)
+    };
+    let one = |k: &HomeGood| {
+        let of_it = facts.crops.rows().iter().filter(|c| c.gives.first().is_some_and(|g| g.0 == k.good));
+        let reaped: Vec<i32> = of_it.filter(|c| grows(c)).map(|c| c.reaped.0 as i32).collect();
+        if reaped.is_empty() || k.lasts > 0.0 { return None; }
+        let a_day = 1.0 / (1.0 - k.spoils).max(0.01);
+        // From the middle of the month of the harvest to the middle of this one.
+        Some(std::array::from_fn(|m| {
+            let months = reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0);
+            maths::pow(a_day, months as f64 * 30.4)
+        }))
+    };
+    ctx.kit.goods.iter().map(one).collect()
+}
+
+/// How much less strongly something pulls over the year than at its harvest, and how much more a unit of it costs
+/// on the mean of all that is had of it.
+pub(crate) fn over_the_year(keeps: &[f64; 12], swaps: f64) -> (f64, f64) {
+    let pulls: f64 = keeps.iter().map(|k| maths::pow(*k, -swaps)).sum();
+    let costs: f64 = keeps.iter().map(|k| maths::pow(*k, 1.0 - swaps)).sum();
+    (pulls / 12.0, costs / pulls)
+}
+
 /// Everything that serves one want.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Aisle {
@@ -278,8 +316,8 @@ impl Shelf {
     }
 
     /// The shops of an old town before any market has met: whatever stands on the board can be
-    /// had, and a room for a month is `rent`.
-    pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: f64) {
+    /// had, and a room for a month is `rent`. `year` says how what was reaped keeps ([`keeps`]).
+    pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: f64, year: &[Keeps]) {
         let kit = ctx.kit;
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
         self.fetched = vec![[0.0; 2]; kit.goods.len()];
@@ -287,12 +325,23 @@ impl Shelf {
         self.rent = rent;
         // What runs on something is judged when it is known what that costs, and what serves two
         // wants when it is known what each is worth.
+        let read = |me: &mut Shelf| {
+            for h in 0..me.offers.len() {
+                me.read(ctx, town, h);
+                // What is there in autumn only is worth so much less to whoever thinks of the whole year.
+                let (Some(Some(k)), Some((w, _))) = (year.get(h), me.main(kit, h)) else { continue };
+                let (less, dearer) = over_the_year(k, kit.wants[w].swaps);
+                let o = &mut me.offers[h];
+                (o.pull, o.unit) = (o.pull * less, o.unit * dearer);
+            }
+        };
         for _ in 0..4 {
-            for h in 0..self.offers.len() { self.read(ctx, town, h); }
+            read(self);
             self.weather(ctx, warmth);
             self.add_up(ctx, town);
             for h in 0..self.offers.len() { self.bought_for(ctx, h); }
         }
+        read(self);
         self.add_up(ctx, town);
     }
 
@@ -842,6 +891,12 @@ pub(crate) fn would_cost(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
 pub(crate) fn price_of(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
     let line = &ctx.look.board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))];
     line.price.or(line.next).filter(|p| p.0 > 0).map(|p| p.to_f64())
+}
+
+/// The same, and where nobody had any at the last market what it has cost here at other times. A thing that is not to
+/// be had today is not to be had for nothing.
+pub(crate) fn costs_here(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
+    price_of(ctx, town, good).or_else(|| ctx.look.board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))].slow.filter(|p| p.0 > 0).map(Price::to_f64))
 }
 
 /// What a group cannot use yet of what is on sale: for each want the share of the pull

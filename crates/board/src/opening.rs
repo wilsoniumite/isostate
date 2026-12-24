@@ -63,8 +63,10 @@ pub struct Opening {
     /// What a usual year of the old country takes and gives, in the order of the towns. Worked
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
-    /// How the ground lies for that.
-    pub laid_out: LaidOut,
+    /// What the old fields hold for that year to come back every year: of some tracts, kilograms a hectare
+    /// of the three foods of plants and of slow dung, and how sweet they are. The tracts between them are like
+    /// them.
+    pub holds: Vec<(TractId, [f32; 5])>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
 }
@@ -103,20 +105,6 @@ impl Past {
     pub fn grown(&self) -> f64 { match (self.people.first(), self.people.last()) { (Some(a), Some(b)) if *a > 0.0 => b / a, _ => 1.0 } }
 }
 
-/// How far the plough has gone in the old country, how much of its grass is mown and how much of it is
-/// orchards, beside what one farmer by himself would do at the first prices: as much as there were
-/// buyers for. Found with the plan, and `fields` lays the ground out by it.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct LaidOut {
-    pub ploughed: f64,
-    pub mown: f64,
-    /// Of ground that is settled as closely as can be and is not under the plough, so large a part
-    /// bears trees, vines or cane, where any that are asked for grow.
-    pub planted: f64,
-}
-
-impl Default for LaidOut { fn default() -> Self { LaidOut { ploughed: 1.0, mown: 1.0, planted: 0.02 } } }
-
 /// So much of each good and so many hours of each trade, in a year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Takes { pub goods: Vec<(GoodId, f64)>, pub hours: Vec<(TradeId, f64)> }
@@ -127,20 +115,29 @@ pub struct LandYear {
     /// Seed and what its own beasts eat of it taken off.
     pub gives: Vec<(GoodId, f64)>,
     pub takes: Takes,
-    /// Pounds that it leaves whoever holds it.
+    /// Pounds that it leaves whoever holds it, and those of them that stay with families who own the
+    /// ground that they work.
     pub rent: f64,
+    pub owned: f64,
     /// Which part of its fields, and so of their work and of what they bear, is in the hands of
     /// families.
     pub own: f64,
     /// Hours that felling a measure of each good of the woods takes. They grow whether or not
     /// anybody fells them, so what is felled is what is wanted.
     pub felled: Vec<(GoodId, f64)>,
+    /// Cubic metres of wood in a measure of each of those, and cubic metres that grow in a year on its waste and in
+    /// its woods.
+    pub wood_m3: Vec<(GoodId, f64)>,
+    pub grows_m3: f64,
     /// How it lies, and when it asks for hands.
     pub lies: LiesYear,
     /// What can be made in a yard of its farms, and for how many runs a year nature gives enough: no
     /// more fish is landed than grows again, and none where there is no water near.
     pub yards: Vec<(RecipeId, f64)>,
 }
+
+/// What is done on the land, as `fields` tells it apart.
+pub const LAND_JOBS: [&str; 13] = ["plough", "sow", "weed", "water", "reap", "lift", "pick", "hay", "thresh", "beasts", "fell", "cart", "other"];
 
 /// How the land that sells in a town lies in a usual year, and when it asks for hands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -155,6 +152,8 @@ pub struct LiesYear {
     pub months: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.
     pub beasts: f64,
+    /// Hours of hands and teams in the year by what is done, in the order of [`LAND_JOBS`].
+    pub jobs: [f64; LAND_JOBS.len()],
 }
 
 impl LiesYear {
@@ -162,6 +161,7 @@ impl LiesYear {
     pub fn add(&mut self, one: &LiesYear, times: f64) {
         for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.beasts, one.beasts)] { *a += x * times; }
         for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
+        for (a, x) in self.jobs.iter_mut().zip(one.jobs) { *a += x * times; }
     }
 }
 
@@ -196,12 +196,17 @@ pub struct Basket {
     /// Pounds a year for all of it, and what of that is rent.
     pub costs: f64,
     pub rent: f64,
+    /// Pounds that an hour of rest is worth to somebody who has so much, if he is at work all the year.
+    pub rest: f64,
 }
 
 /// The households of a country that nobody has moved into yet, for whoever plans it. `people`
 /// answers by the rules its groups will live by.
 pub trait Households: Sync {
     fn hours(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours;
+    /// Of those hours, the ones that they give for so much an hour in their own trade, in work that anybody can
+    /// do and at home, when an hour of rest is worth so much to them ([`Basket::rest`]).
+    fn offers(&self, look: &crate::Look, hours: HandHours, pays: [f64; 3], rest: f64) -> HandHours;
     /// With so many pounds a year, at the prices on the board.
     fn basket(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket;
     /// Of those who live from the land, the part that has ground enough to live from. The others hire
@@ -217,6 +222,12 @@ pub trait Households: Sync {
     /// Hours that hands from another trade need for an hour of practised ones at their own bench.
     /// None where they could not do it at all.
     fn slowness(&self, trade: TradeId) -> Option<f64>;
+    /// Pounds that an hour of somebody who knows a trade is worth at a bench at home, where one for hire is paid
+    /// `wage` and a labourer's `common`. Work that anybody can do between meals brings no more than those
+    /// hours are worth, and he who lives by it sells beside them.
+    fn at_home(&self, look: &crate::Look, trade: TradeId, wage: f64, common: f64) -> f64 { self.slowness(trade).map_or(wage, |s| (s * common * self.home_hour(look)).min(wage)) }
+    /// The hours of one run of something made at home, as whoever makes it does all of it himself.
+    fn by_one(&self, hours: &[(TradeId, f64)]) -> Vec<(TradeId, f64)>;
     /// Can this be made with what stands in every house?
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
     /// What lies in a larder on the first day, a head.
@@ -274,6 +285,9 @@ pub struct TownYear {
     /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
     pub lies: LiesYear,
     pub rent: f64,
+    /// Which part that is of what its farmers reckon, each by the best that he could grow himself. No more is
+    /// paid than is left over in the country.
+    pub pays_rent: f64,
     /// What the menders of its houses and halls take.
     pub mended: Takes,
     /// What is brought from other towns.
