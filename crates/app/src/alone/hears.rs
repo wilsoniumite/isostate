@@ -128,6 +128,22 @@ fn together(world: &World) {
     let lies: f64 = world.books().stores().filter(|(_, s)| matches!(s.owner, Party::Merchant(_)) && s.town.index() < board.wares.rows()).map(|(_, s)| s.goods.iter().map(|(g, n)| n.to_f64() * price(s.town, *g)).sum::<f64>()).sum();
     let sold: f64 = towns.iter().map(|t| facts.goods.ids().map(|g| board.wares[(*t, ware(g))].sold.to_f64() * price(*t, g)).sum::<f64>()).sum::<f64>() * 7.0 / 30.0;
     println!("  merchants have {lies:.0} pounds of goods in store, {:.2} weeks of all that is sold; {:.0} pounds a month go from town to town", lies / sold.max(1e-9), board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>());
+    // How long they mean a shelf to last that is filled from another town, beside what is laid in for a season, each weighed by what it sells.
+    let (mut means, mut sells) = (0.0, 0.0);
+    let mut houses: Vec<Party> = world.books().stores().map(|(_, s)| s.owner).filter(|o| matches!(o, Party::Merchant(_))).collect();
+    houses.sort_unstable();
+    houses.dedup();
+    for house in houses {
+        let mind = world.thinks(house);
+        for (name, want) in mind.iter().filter(|m| m.0.ends_with(".want")) {
+            let of = |what: &str| { let key = name.replace(".want", what); mind.iter().find(|m| m.0 == key).map_or(0.0, |m| m.1) };
+            let week = of(".sells") * of(".worth");
+            if of(".buys") > 0.0 || week <= 0.0 { continue; }
+            means += (want - of(".laid")).max(0.0) * of(".worth");
+            sells += week;
+        }
+    }
+    println!("  what they fetch from other towns they mean to last {:.2} weeks", means / f64::max(sells, 1e-9));
     println!("  oldest news anywhere {:.0} days; what each market said is kept in {} sheets", board.hearing.oldest(), board.hearing.sheets.rows().iter().map(Vec::len).sum::<usize>());
 }
 

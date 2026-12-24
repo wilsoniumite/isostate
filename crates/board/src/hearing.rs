@@ -186,6 +186,7 @@ impl Hearing {
     /// Writes down what was asked and paid today, for whoever is told of it later.
     pub fn note(&mut self, day: Day, wares: &Cross<TownId, WareId, WareLine>) {
         let began = *self.began.get_or_insert(day);
+        let had = self.sheets.len();
         self.sheets.grow_to(wares.rows(), Vec::new());
         // One more week, since each ware meets on one day of it.
         let until = day - (self.oldest().ceil() as i32 + 8);
@@ -193,7 +194,8 @@ impl Hearing {
             let here = &mut self.sheets[t];
             // The first day has several evenings.
             if day == began { here.clear(); }
-            let new = here.is_empty();
+            // A town that is new says all at once what it goes by.
+            let new = day == began || t.index() >= had;
             let met = wares.row(t).iter().enumerate().filter(|(_, l)| l.met == day || new);
             let wares: Vec<(WareId, Quote)> = met.map(|(w, l)| (WareId::new(w), Quote::of(l))).filter(|q| !q.1.is_empty()).collect();
             if !wares.is_empty() || new { here.push(Arc::new(Sheet { day, wares })); }

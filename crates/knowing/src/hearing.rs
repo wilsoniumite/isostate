@@ -253,7 +253,7 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
             let mut days = p.way.filter(|_| met > 0.0).map_or(f64::INFINITY, |way| way + look.given(&TOLD_WITHIN) / met);
             // By what he reads and has in the house, the slowest first: who has the quicker one too has it by that.
             let mut read: Vec<(f64, f64)> = Vec::new();
-            for (((hours, w), parts), _) in ways.iter().zip(&parts).zip(0..) {
+            for ((hours, w), parts) in ways.iter().zip(&parts) {
                 // The paper has it from others itself: see `from_market_to_market`.
                 if w.tells.to_all && !w.tells.by_wire { continue; }
                 let much = hours[l] as f64 * parts[n];
