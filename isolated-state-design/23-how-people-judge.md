@@ -37,7 +37,9 @@ A bank is described by these four, by the tools it uses, and by the places where
 
 | The question | Who asks it | Where it stands |
 |---|---|---|
+| What does it cost, and what will it earn? | whoever makes, builds, buys or lends | there, and shared |
 | What price do I reckon with? | whoever buys or sells | there, and shared |
+| When do I take up something new? | works, farms, homes | there, and mostly shared |
 | How much do I keep? | whoever has a store or a purse | below |
 | How likely am I to lose this? | whoever lends, or puts coin into a venture | below |
 | What is a thing worth that nobody sells? | founders, homes, builders, merchants | in many forms. Most go by what the few keenest would pay, as if all would |
