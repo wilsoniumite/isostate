@@ -94,6 +94,7 @@ impl Account {
             ready: self.ended,
             share_done: if self.state == ProjectState::Finished { 1.0 } else { 0.0 },
             bill: if self.cost.is_some() { self.cost } else { self.bill },
+            spent: self.cost,
             a_year: Coin::NONE,
             hands: 0.0,
             state: self.state,
@@ -111,7 +112,7 @@ fn small(what: &ProjectWhat) -> ProjectWhat {
             l.work = land::GroundWork::default();
             ProjectWhat::Way { line: Box::new(l), lanes: *lanes, ends: *ends }
         }
-        ProjectWhat::Plant { build, size, lode, onto, .. } => ProjectWhat::Plant { build: *build, size: *size, recipes: Vec::new(), lode: *lode, onto: *onto },
+        ProjectWhat::Plant { build, size, lode, deep_m, onto, .. } => ProjectWhat::Plant { build: *build, size: *size, recipes: Vec::new(), lode: *lode, deep_m: *deep_m, onto: *onto },
         other => other.clone(),
     }
 }

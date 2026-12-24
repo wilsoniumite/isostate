@@ -183,7 +183,7 @@ fn town_on_hill(g: &mut Ground) -> Result<(), String> {
         other => return Err(format!("the street could not be laid: {other:?}")),
     };
     let house = g.facts.builds.iter().find(|(_, b)| b.rooms > 0.0).map(|(id, _)| id).ok_or("there is no house among the facts")?;
-    let houses = Houses { build: house, material: None, built: 1700, storeys: 2, count: 30, empty: 0, owner: Party::State };
+    let houses = Houses { build: house, material: None, built: 1700, storeys: 2, count: 30, empty: 0, owner: Party::State, worn: [0; 2] };
     g.land.act(GroundAct::House { street, houses }, LONG_AGO).map_err(|e| format!("no house could be built: {e:?}"))?;
     g.line("a made road", "gravel_road", (-4000.0, -1500.0), (-150.0, 0.0), QUIET, 1.5)?;
     Ok(())

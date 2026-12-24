@@ -43,17 +43,19 @@ impl Bank {
                 Terms::Loan { kind, owed, rate, .. } => {
                     now.lent[at(kind)] += owed;
                     now.loans[at(kind)] += 1;
-                    // Interest counts as earned while a borrower keeps up. On a plant that is
-                    // still rising it is added to the debt, and nobody can be paid with it yet.
-                    if deal.missed == 0 && deal.until.is_some() {
-                        self.earned += owed.to_f64() * rate.to_f64() * days / 365.0;
-                    }
                     let note = self.loans.entry(id).or_default();
                     if note.key != deal.key {
                         // Not lent by this bank: it came with another that has gone. Its papers
                         // were read long ago.
                         let project = if let Party::Project(p) = deal.from { Some(p) } else { None };
-                        *note = Note { key: deal.key, read: true, most: owed, project, looked: look.day, ..Note::default() };
+                        *note = Note { key: deal.key, agreed: rate, read: true, most: owed, project, looked: look.day, ..Note::default() };
+                    }
+                    now.doubt[at(kind)] += owed - note.good(owed);
+                    // Interest counts as earned while a borrower keeps up, on a debt that the bank
+                    // expects to see again. On a plant that is still rising it is added to the
+                    // debt, and nobody can be paid with it yet.
+                    if deal.missed == 0 && deal.until.is_some() && !note.waits && note.counts.is_none() {
+                        self.earned += owed.to_f64() * rate.to_f64() * days / 365.0;
                     }
                 }
                 // What it earns there is counted when it is paid.
@@ -70,6 +72,7 @@ impl Bank {
         // Coin put into a young bank counts as long as its shares do, and is lost with them.
         let lost: Coin = self.stakes.iter().filter(|s| !stakes.contains(&s.0)).map(|s| s.1).sum();
         self.lost_month += lost.to_f64();
+        self.lost_there += lost.to_f64();
         self.stakes.retain(|s| stakes.contains(&s.0));
         now.to_banks += self.stakes.iter().map(|s| s.1).sum::<Coin>();
 
@@ -105,8 +108,10 @@ impl Bank {
 
     /// Loans that ended with something still owed on them: the borrower was wound up, and a
     /// claim on an empty purse is worth nothing. What is written off while a borrower goes on
-    /// is heard on the day itself (`fail`).
+    /// is heard on the day itself (`fail`). Of either only that is lost now which the bank had
+    /// still counted on.
     fn went_under(&mut self, look: &Look, who: Party) {
+        let mut lost = Vec::new();
         for (id, note) in &self.loans {
             let deal = look.books.deal(*id);
             if let Terms::Loan { kind, owed, .. } = deal.terms
@@ -114,19 +119,21 @@ impl Bank {
                 && deal.to == who
                 && deal.ended.is_some()
             {
-                self.lost[at(kind)] += owed.to_f64();
-                self.lost_month += owed.to_f64();
+                lost.push((kind, note.good(owed).to_f64()));
             }
         }
+        for (kind, coin) in lost { self.loses_on(kind, coin); }
     }
 
     /// Pounds of savings that may well be asked for in a month.
     pub fn restless(&self) -> f64 { self.counted.savers.to_f64() * maths::sqrt(self.unrest * 30.0 / 7.0) }
 
-    /// Closes the month: savers and owners are paid, and the bank learns from its losses.
+    /// Closes the month: the ledger is gone through, savers and owners are paid, and the bank
+    /// learns from its losses.
     pub fn close_month(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         let who = Party::Bank(me);
         let Some(purse) = self.purse else { return };
+        self.look_through(look, me, tray);
         let days = (look.day - self.paid_on).max(1) as f64;
         let (savers, own) = (self.counted.savers.to_f64(), self.counted.own().to_f64().max(0.0));
 
@@ -151,15 +158,19 @@ impl Bank {
         self.earned = 0.0;
         self.paid_on = look.day;
         if own > 0.0 {
-            let got = (left - part - self.lost[0] - self.lost[1]) / own * 365.0 / days;
+            let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * 365.0 / days;
             self.owners_got += (got - self.owners_got) * (days / 365.0).min(1.0);
         }
+        self.lost_there = 0.0;
 
         for kind in 0..2 {
-            let lent = self.counted.lent[kind].to_f64();
-            if lent > 0.0 {
-                let share = self.lost[kind] / lent * 365.0 / days;
-                self.loses[kind] += (share - self.loses[kind]) * (days / (365.0 * look.given(&given::LEARNS_YEARS).max(0.1))).min(1.0);
+            // Beside what there was to lose: what is counted on today, and what is gone since.
+            let had = (self.counted.lent[kind] - self.counted.doubt[kind]).to_f64() + self.lost[kind].max(0.0);
+            if had > 0.0 {
+                let share = self.lost[kind] / had * 365.0 / days;
+                let learnt = self.loses[kind] + (share - self.loses[kind]) * (days / (365.0 * look.given(&given::LEARNS_YEARS).max(0.1))).min(1.0);
+                // A year in which old debts are paid after all teaches nobody to expect a gain.
+                self.loses[kind] = learnt.max(0.0);
             }
             self.lost[kind] = 0.0;
         }
@@ -227,11 +238,23 @@ impl Bank {
         let (till, held) = all(self.counted.till, self.counted.savers, self.counted.own());
         let cost = look.given(&given::SENDING);
 
+        // From a house of which people begin to talk another bank fetches its coin like any saver.
+        let mut fled = false;
+        for id in look.books.is_owed(who) {
+            let deal = look.books.deal(id);
+            let (Terms::Savings { owed }, Party::Bank(there)) = (&deal.terms, deal.from) else { continue };
+            if owed.is_some() && look.luck(self.key, "is it safe there").who(books::key_of_party(deal.from)).happens(cost::fear_for(look, there)) {
+                tray.book(who, 0, BookAct::Settle { deal: id, coin: -*owed });
+                fled = true;
+            }
+        }
+        if fled { return; }
+
         self.elsewhere = 0.0;
         let mut known: Vec<(BankId, PurseId, f64)> = Vec::new();
         let mut weights: Vec<f64> = Vec::new();
         for (there, l) in look.board.banks.iter() {
-            if there == me || l.gone.is_some() || l.stopped {
+            if there == me || l.gone.is_some() || l.stopped || cost::fear_for(look, there) > 0.0 {
                 continue;
             }
             let Some(nearness) = nearness(look, self.town, l.town) else { continue };

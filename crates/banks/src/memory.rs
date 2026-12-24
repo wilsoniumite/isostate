@@ -3,6 +3,9 @@
 //!
 //! A bank goes by its own last count, a few days old at most, as a banker goes by the
 //! ledger. The coin itself is in the books.
+//!
+//! The books say what somebody owes, and the bank notes beside it how much of that it still
+//! counts on (`Note::counts`). The rest it has lost already, though the borrower owes it as before.
 
 use base::*;
 use books::Pledge;
@@ -51,9 +54,11 @@ pub(crate) struct Bank {
     pub unrest: f64,
     /// What it expects to lose in a year, as a share of what is lent, by kind.
     pub loses: [f64; 2],
-    /// Pounds lost since the month was last closed, by kind; and in the last thirty days,
-    /// gliding.
+    /// Pounds lost since the month was last closed, by kind, and at other banks. What comes back of
+    /// a debt that was given up for lost is taken off, so it can be below nothing. And pounds
+    /// lost in the last thirty days, gliding.
     pub lost: [f64; 2],
+    pub lost_there: f64,
     pub lost_month: f64,
 
     /// Interest earned since savers were last paid, and that day.
@@ -95,6 +100,7 @@ impl Bank {
             unrest: unrest * unrest,
             loses,
             lost: [0.0; 2],
+            lost_there: 0.0,
             lost_month: 0.0,
             bought: 0.0,
             today: 0.0,
@@ -111,6 +117,12 @@ impl Bank {
             failed: None,
         }
     }
+
+    /// So many pounds of loans of a kind are lost, or below nothing: have come back.
+    pub fn loses_on(&mut self, kind: LoanKind, coin: f64) {
+        self.lost[at(kind)] += coin;
+        self.lost_month = (self.lost_month + coin).max(0.0);
+    }
 }
 
 /// One count of the till and the ledgers.
@@ -118,8 +130,10 @@ impl Bank {
 pub(crate) struct Counted {
     pub day: Day,
     pub till: Coin,
-    /// Owed by borrowers, by kind, and how many loans that is.
+    /// Owed by borrowers, by kind, how much of that the bank no longer counts on, and how many
+    /// loans that is.
     pub lent: [Coin; 2],
+    pub doubt: [Coin; 2],
     pub loans: [u32; 2],
     /// Owed by other banks, with what it put into young ones.
     pub to_banks: Coin,
@@ -137,9 +151,12 @@ pub(crate) struct Counted {
 
 impl Counted {
     pub fn all_lent(&self) -> Coin { self.lent[0] + self.lent[1] }
-    /// What would be left for its owners if everybody paid and everybody were paid. It can
-    /// be below nothing, and then the bank has failed.
-    pub fn own(&self) -> Coin { self.till + self.all_lent() + self.to_banks - self.savers }
+    pub fn all_doubt(&self) -> Coin { self.doubt[0] + self.doubt[1] }
+    /// Of what is owed by borrowers of a kind, what the bank counts on.
+    pub fn good(&self, kind: LoanKind) -> Coin { self.lent[at(kind)] - self.doubt[at(kind)] }
+    /// What would be left for its owners if everybody paid as much as the bank counts on, and
+    /// everybody were paid. It can be below nothing, and then the bank has failed.
+    pub fn own(&self) -> Coin { self.till + self.all_lent() - self.all_doubt() + self.to_banks - self.savers }
     /// Coin that is nobody's yet: savers who ask come first, then plants already rising.
     pub fn free(&self) -> Coin { (self.till - self.claims - self.soon).at_least_none() }
 }
@@ -153,6 +170,17 @@ pub(crate) struct Note {
     pub read: bool,
     /// What was paid for the thing, where the bank knows.
     pub paid: Option<f64>,
+    /// How good custom was when the plan was read (`worth::custom`).
+    pub custom: Option<f64>,
+    /// The yearly rate that was agreed. While a debt that rises with a building stands higher
+    /// than the building will ever be worth no interest is counted, and later it is again.
+    pub agreed: Price,
+    /// The borrower has missed a payment and was given time, and has not paid once in full since.
+    /// In the books such a debt has nothing behind, because it was agreed anew.
+    pub waits: bool,
+    /// How much of the debt the bank still counts on, by its last look through the ledger. None:
+    /// all of it.
+    pub counts: Option<Coin>,
     /// Lent on something that is still rising.
     pub project: Option<ProjectId>,
     /// The most that is lent on this thing in all, by every loan on it. Until a plant
@@ -168,6 +196,11 @@ pub(crate) struct Note {
     /// stands there now.
     pub over: bool,
     pub looked: Day,
+}
+
+impl Note {
+    /// Of so much that is owed on it, what the bank counts on.
+    pub fn good(&self, owed: Coin) -> Coin { self.counts.map_or(owed, |c| c.min(owed)) }
 }
 
 /// Plans on the board that have not begun. Projects are never taken off the board, so

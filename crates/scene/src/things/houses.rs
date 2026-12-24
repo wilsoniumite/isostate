@@ -153,7 +153,7 @@ pub(super) fn may_have_shop(all: &Catalogue, build: BuildId) -> bool {
 }
 
 /// What a street tells of its houses today.
-pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
+pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, worn: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
 
 impl Today {
     pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
@@ -166,15 +166,22 @@ impl Today {
                 None => empty.push((k, (h.empty, h.count))),
             }
         }
+        let worn = s.houses.iter().filter(|h| h.empty > 0).map(|h| ((h.build, h.built, h.storeys), seen::share(h.worn[1] as f32 / 1000.0) as f64)).collect();
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
-        Today { empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
+        Today { worn, empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
     }
     pub fn is_empty(&self, p: &Plot) -> bool {
         let share = self.empty.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
-        p.rising.is_none() && luck(p.key, "nobody lives there").unit() < share
+        p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < share
+    }
+    /// How far gone an empty house is, from sound to fallen: the middle of its row, and it is a
+    /// little better or worse than that.
+    fn worn(&self, p: &Plot, own: Chance) -> f64 {
+        let row = self.worn.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
+        row + own.why("how it is falling in").between(-1.0, 1.0) * land::Houses::UNLIKE / 1000.0
     }
     /// The shops of a street are in the houses nearest to the market place.
-    fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
+    fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.fell.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
 }
 
 /// Puts up a house, so many times as large as from near by.
@@ -190,7 +197,14 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     let wall = inks::wall(all, p.material, under, p.built, place, of_row);
     let wall = if p.body.style == Style::WhiteLowTile { kit::Ink::Limewash } else { wall };
     let empty = today.is_empty(p);
-    let state = state_of(here.year, p, empty, own);
+    let state = if empty { state_of(today.worn(p, own)) } else { State::InUse };
+    if let Some(fell) = p.fell {
+        // Two walls and a chimney at first, and in the end a rim under the nettles.
+        let left = 1.0 - ((here.year - fell) as f64 / 60.0).clamp(0.0, 1.0);
+        let high = (0.4 + 2.8 * left * left) * own.why("how much of the walls stands").between(0.35, 1.0);
+        let what = PieceWhat::Ruin { wide: dm(p.body.wide, 0.5), deep: dm(p.body.deep, 0.5), tall: dm(high.max(0.4), 0.4) };
+        return Item::new(what, at, p.angle - p.side * QUARTER, Thing::Street(p.street)).turn(turn_of(own)).scaled(larger).put(b);
+    }
     // In the kit the side of x comes first towards the right as one looks at the front; that
     // is towards the beginning of the street for houses on its left.
     let joined = if p.side > 0.0 { [p.joined[1], p.joined[0]] } else { p.joined };
@@ -224,13 +238,9 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
 }
 
 /// A street empties before its houses go, and a house that nobody has lived in for long
-/// loses its windows and then its roof. How long is not kept, so its age stands in for it.
-fn state_of(year: i32, p: &Plot, empty: bool, own: Chance) -> State {
-    if !empty { return State::InUse; }
-    let old = year - p.built;
-    let falls = own.why("how it is falling in").unit();
-    if old > 90 && falls < 0.08 { State::Roofless } else if old > 60 && falls < 0.3 { State::Broken } else { State::Empty }
-}
+/// loses its windows and then its roof. How far gone it is the land knows (`land::Houses::worn`):
+/// where somebody mends it, it only stands empty.
+fn state_of(worn: f64) -> State { if worn > 0.8 { State::Roofless } else if worn > 0.4 { State::Broken } else { State::Empty } }
 
 /// A house stands level with its door. Uphill it is dug in, downhill it has a plinth.
 fn floor_level(b: &Bench, p: &Plot) -> f32 {

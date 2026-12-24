@@ -165,6 +165,9 @@ pub(crate) struct Packed {
     /// By good: the builds it goes into. By build: the recipes done in it.
     pub built_of: Vec<Vec<BuildId>>,
     pub done_in: Vec<Vec<RecipeId>>,
+    /// By good: is there a way that is gone for its own sake? Gold is dug, though a little falls
+    /// off beside copper; slag is not.
+    pub sought: Vec<bool>,
     pub movers: Vec<Mover>,
     /// Goods that are electricity.
     pub current: Vec<GoodId>,
@@ -229,6 +232,8 @@ impl Packed {
 
         packed.built_of = vec![Vec::new(); all.goods.len()];
         packed.done_in = vec![Vec::new(); all.builds.len()];
+        packed.sought = vec![false; all.goods.len()];
+        for (_, r) in all.recipes.iter() { if let Some((g, _)) = r.makes.first() { packed.sought[g.index()] = true; } }
         for (id, build) in all.builds.iter() {
             for (good, _) in build.parts.iter().flat_map(|p| &p.ways).flat_map(|w| &w.goods) {
                 let of = &mut packed.built_of[good.index()];

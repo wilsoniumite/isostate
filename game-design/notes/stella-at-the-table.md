@@ -201,3 +201,22 @@ The slip read: *To Sir Henry Loxley, of Skell: the old low pit is dry by January
 - **What she hunts for: two things made far apart that could be made side by side.**
 
 **To be mended after the game,** all from the same fault: bill 4 (corn sent abroad), 14 (raw wool leaving the region), 15 (a duty on foreign iron and cloth), 23 (corn stays in the region) and perhaps 8 in [the thirty bills](../table/3-thirty-bills.md); the iron with foreign stamps, and what Uncle Simon hears about it; Silas Rook's trade in [the others](../table/4-the-others.md). People and news may still come over the sea, so [page 14](../14-getting-ahead.md) holds, if somebody goes there and no goods come back.
+
+## The last turn
+
+> Okay, I'm getting a bit bored of this D&D session, so I think this will be the last turn. I'll tell you, though, my thoughts. For the canal, I'd probably check the trade between those two regions. I personally prefer the thing where it's not like a smorgasbord that you're presented to a player, but it's kind of the other way around. You can always build a canal from anywhere to anywhere. That's kind of the OpenTTD thing. But the thing with the player then is sort of the game loop is checking sort of the trade screen and seeing like, okay, there's actually this big trade over here. And so a canal built between the two would probably be a good idea. And then, of course, the next step is, okay, how best to do that? Do I pay out of pocket? Do I try and like convince people to do it if we're doing the politics thing more?
+>
+> And then, yeah, choosing between a canal and a road is going to be like, the canal's going to be better, but I might know that railways are coming in the future, so I might not do that. But then I might also, because I think it's going to be worth it in the short term. Even if I own it, and when the railroads come, I'll lose money on it almost surely.
+>
+> The other two, I don't know. I'd probably want a free school in every town because I'm going to be like, that's going to somehow improve my works because my workers are going to be smarter. And I don't know exactly how, or like I'll get techs earlier or something. That's what I'd want to get out of that one. Like me, as a pure rational industrialist, will never choose the no child under 10 one unless that buys me something else like goodwill, right? Or near the late game when I'm just so unbearably rich that I'd pick that just to role play.
+>
+> I hope you've had some good information. Probably, I mean, there's lots more we could talk about, but this has actually been surprisingly fun. I have enjoyed it and stuff. Oh yeah, and there's sour coal on the heaps. Right, I mean, that's kind of also the other thing. Like, if the heaps are growing, then that is what I mean by an oversupply, right? So it's like, okay, clearly if we don't build some use for that thing, then at some point the profitability of the industries that are producing that good is gonna start going down quite a lot. [...] So I'd be like, okay, it's the heaps are filling up. Let's get more iron mines and iron refineries going.
+
+**What Claude takes from it**
+
+- **The loop, in her words:** look at the trade, find something, decide to build, and only then ask *how*: out of pocket, or by getting others to pay. Politics is a way to get a thing built. It is not where the wish comes from.
+- **No menus of deeds.** Anything can be built anywhere. What is offered is what can be *seen*.
+- **Knowing history is part of the skill.** She would build a canal knowing that the railway kills it. So things must be allowed to become worthless, and to have been worth it.
+- **A law needs a reason that an industrialist can feel.** The school: hands that learn sooner. Children out of the pit: goodwill, or the pleasure of being rich enough to be kind. A law without one is scenery.
+- **Heaps are the third number,** beside made and used, with an arrow: growing or shrinking. Claude had said the evening before that oversupply could not be seen. It can, and she saw it.
+- **A bit bored after four months of 1750.** One hour and more for a single winter, and most of it reading.

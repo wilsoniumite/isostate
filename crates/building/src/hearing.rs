@@ -22,6 +22,7 @@ impl Building {
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
+            Call::MendHouses(m) => self.mend_houses(look, tray, m),
             Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
             Call::MayForce { who: Party::Project(id), .. } => {
                 if let Some(p) = self.project_mut(*id) { p.ground.may_force = true; }
@@ -175,7 +176,7 @@ impl Building {
         let each = links::price_of(look, town, &one);
         if each <= 0.0 { return; }
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0);
+        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0, Vec::new());
     }
 
     /// Somebody owes more than they have. Whoever takes over gets their ways and what was

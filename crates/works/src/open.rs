@@ -14,7 +14,7 @@ use crate::edit::{stand_up, take_free_ground};
 use crate::found::mind;
 use crate::given::*;
 use crate::memory::*;
-use crate::mine;
+use crate::{mine, roofs};
 use base::*;
 use board::{Look, Opening, Tray, WorkPlace, WorkYear};
 use facts::load::suits;
@@ -125,8 +125,13 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;
     for k in 0..rows {
         let key = key.and(k as u64);
+        if !small && lode.is_none() && let Some(host) = roofs::host(all, look, town, recipe) {
+            roofs::add(all, host, recipe, build, one, key, a_week, look);
+            continue;
+        }
         let mind = mind(look, key);
-        let firm = all.new_firm(town, key, mind.patience, look, tray);
+        let with = if small { None } else { roofs::firm_of(all, look, town, recipe) };
+        let firm = with.unwrap_or_else(|| all.new_firm(town, key, mind.patience, look, tray));
         let at = lode.map_or(opening.towns[n].at, |l| l.1);
         let id = all.new_works(firm, town, good, at, small, key, mind, look, tray);
         let size = if small { one * many as f64 } else { one };

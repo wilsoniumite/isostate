@@ -31,6 +31,9 @@ base::givens! { pub GIVENS:
     /// How many years of its own books a banker goes by.
     LEARNS_YEARS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year";
 
+    /// Of what a bank owns, what it has to lose in one month before the town hears of it.
+    TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";
+
     // The till
     /// How much of all savings usually comes or goes in a week, before a bank knows its town.
     UNREST = 0.02, "share a week", Chosen, "a guess";
@@ -57,6 +60,10 @@ base::givens! { pub GIVENS:
     KEEP_UP = 0.25, "share", Unchecked, "from memory: repairs took a fifth to a third of house rents and of tolls";
     /// The rate at which land is bought by its rent.
     GROUND_AT = 0.045, "a year", Unchecked, "from memory: English land sold for twenty to thirty years' rent";
+    /// Of what a harvest is sold for, the part that is left for whoever has the land.
+    RENT_OF_HARVEST = 0.35, "share", Unchecked, "from memory: English rents of the eighteenth century were a third of what a farm sold, and the tithe a tenth";
+    /// For how many years a lender who has got a barn full of something would go on selling it.
+    TAKES_YEARS = 1.0, "years", Chosen, "a guess: a grain merchant lent until the next harvest";
     /// How long it takes to sell what was pledged from a shelf.
     SELLING_DAYS = 14.0, "days", Chosen, "a guess: two market days";
 

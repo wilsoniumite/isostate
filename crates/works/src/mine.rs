@@ -95,6 +95,7 @@ pub fn ways_to_dig(look: &Look, town: TownId, lode: &Working) -> Vec<(RecipeId, 
             r.digs == Some(ore) && suits(r, lode.depth_m as f64, lode.grade as f64)
         })
         .filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b)))
+        .filter(|(_, b)| lode.depth_m as f64 <= cost::winds_to(look, town, *b))
         .collect()
 }
 
@@ -103,7 +104,8 @@ pub fn from_above(look: &Look, build: BuildId) -> bool { look.facts.builds.get(b
 
 /// Has the ore near the shaft gone down or grown poorer? Then the same plant digs by the
 /// recipe that belongs to where the ore is now. One that has no such recipe stands still from
-/// today: nobody gets at that ore with it any more.
+/// today, and so does one from which no rope of the day would reach down there: nobody gets at that
+/// ore with it any more.
 pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
     let Some(old) = w.lode else { return };
     let ore = look.land.beds[old.bed].bed.ore;
@@ -116,6 +118,10 @@ pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
     for line in &mut w.lines {
         let r = &look.facts.recipes[line.recipe];
         if r.digs != Some(ore) { continue; }
+        if !cost::winds_on(look, w.town, line.build, old.depth_m as f64, now.depth_m as f64) {
+            stop(line, look);
+            continue;
+        }
         if suits(r, now.depth_m as f64, now.grade as f64) { continue; }
         // The same way of digging, written out for another depth or richness. One with powder
         // and one without are two ways, and nobody goes from one to the other unasked.
@@ -147,7 +153,7 @@ pub fn too_deep(w: &Workplace, dug: &Workings, look: &Look) -> bool {
     let Some(lode) = w.lode else { return false };
     let ore = look.land.beds[lode.bed].bed.ore;
     let digs = |l: &Line| look.facts.recipes[l.recipe].digs == Some(ore);
-    let serves = |l: &Line| suits(&look.facts.recipes[l.recipe], lode.depth_m as f64, lode.grade as f64);
+    let serves = |l: &Line| suits(&look.facts.recipes[l.recipe], lode.depth_m as f64, lode.grade as f64) && cost::winds_on(look, w.town, l.build, lode.depth_m as f64, lode.depth_m as f64);
     !is_spent(w, dug, look) && w.lines.iter().any(digs) && !w.lines.iter().any(|l| digs(l) && serves(l))
 }
 

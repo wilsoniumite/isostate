@@ -19,6 +19,7 @@
 //! | `homes`, `worth` | what each home costs to build, keep and warm; what being near is worth |
 //! | `round` | a town looked at afresh, four times a year |
 //! | `rooms` | letting homes and shops |
+//! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
@@ -72,6 +73,7 @@ mod streets;
 mod tally;
 mod today;
 mod villages;
+mod wear;
 mod worth;
 
 pub use given::GIVENS;
@@ -311,7 +313,7 @@ impl Towns {
         let Some(id) = street.filter(|s| stands(s)).or_else(nearest) else { return };
         let same = |h: &&homes::Home| h.build == *build && h.storeys == *storeys;
         let material = t.homes.iter().find(same).or_else(|| t.homes.iter().find(|h| h.build == *build)).and_then(|h| h.wall);
-        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner };
+        let houses = Houses { build: *build, material, built: look.day.year(), storeys: *storeys, count: *count, empty: *count, owner, worn: [0; 2] };
         tray.ground(owner, NO_ANSWER, GroundAct::House { street: id, houses });
         let line = &look.land.streets[id].line;
         // A row that one builder puts up at once is an ordinary piece of news.
