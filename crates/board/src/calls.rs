@@ -138,8 +138,9 @@ pub enum Halt {
     Stop,
     GoOn,
     GiveUp,
-    /// A law wants it. It goes on, and from now on nobody asks whether it is worth what it costs:
-    /// whoever pays for it finds more, or it is drawn up again of what is cheaper.
+    /// A law wants it. It goes on, and nobody asks whether it is worth what it costs: whoever pays for it
+    /// finds more, or it is drawn up again of what is cheaper. Said again each month for as long as the law
+    /// stands; when nobody has said it for two months it is weighed like anything else.
     Must,
 }
 

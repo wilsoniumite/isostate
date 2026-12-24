@@ -117,6 +117,14 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
     put_up / look.given(&SAVES_FOR).max(0.1)
 }
 
+/// A law that is no more pays for nothing that was ordered while it stood: what is only wished for is wished for no
+/// more, unless it is worth its cost, and what is going up is the town's own to finish.
+pub(crate) fn as_the_law_stands(hall: &mut Hall, force: &InForce) {
+    let of = |w: &Wish| &SERVICES[match w.what { Wished::House { service, .. } | Wished::Net { service, .. } => service } as usize];
+    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).paid(force)); }
+    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).worth.is_none()) { hall.wish = None; }
+}
+
 /// What the law asks for whole and nobody can pay for whole is begun with a half of it: when half of the years
 /// have gone by in which the coin for it should have come together and it is not there, a school for
 /// half as many children is wished for, and the rest when that one stands.

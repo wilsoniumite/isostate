@@ -198,6 +198,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
 
     // What the government owes it: the chores the law asks for, what it still pays on houses
     // built for them, and what it saves for the next.
+    build::as_the_law_stands(&mut c.hall, force);
     let saving = build::saving(&c.hall, look);
     let of_wish = c.hall.wish.as_ref().map_or(0.0, |w| w.paid);
     let law_loans = law_loans(c, look, force);

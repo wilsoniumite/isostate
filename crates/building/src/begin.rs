@@ -344,7 +344,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         debts: 0.0,
         why: None,
         halted: false,
-        must: false,
+        must: None,
         nodes: [None, None],
         link: None,
         links: Vec::new(),
