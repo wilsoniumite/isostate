@@ -13,6 +13,7 @@ use crate::given::MERCHANTS_KEEP;
 use base::*;
 use board::{Gains, Look};
 use facts::Ware;
+use serde::{Deserialize, Serialize};
 
 /// Pounds a year.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -75,7 +76,7 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
 
 /// Who holds the fields of a town: families their own, and those who own the great farm their share of
 /// it. Looked up once for whoever goes through all groups.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Ground { town: Option<TownId>, all: f64, of_the_farm: f64, parts: Vec<(Party, f64)> }
 
 impl Ground {

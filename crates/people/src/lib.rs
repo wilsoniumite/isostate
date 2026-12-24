@@ -486,6 +486,8 @@ impl Part for People {
                         && *parts > 0
                     {
                         let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
+                        // Whose the ground is goes through all the land, so it is asked once for all of them.
+                        if along > 0.0 { t.ground = cost::Ground::of(look, *town); }
                         t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, heard: look.day, until: *until });
                     }
                 }

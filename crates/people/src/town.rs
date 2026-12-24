@@ -270,6 +270,8 @@ pub(crate) struct Town {
     pub land: OwnLand,
     /// Those who ask for coin to begin something with.
     pub askers: Vec<Asker>,
+    /// Who holds the fields, as it was when somebody last asked for coin for a line that they would gain by.
+    pub ground: cost::Ground,
     /// People to a square kilometre of built ground, and how much of it has a main and a drain.
     pub crowd: f64,
     pub water: f64,
@@ -344,6 +346,7 @@ impl Town {
             untried: Vec::new(),
             land: OwnLand::default(),
             askers: Vec::new(),
+            ground: cost::Ground::default(),
             crowd: 0.0,
             water: 0.0,
             drains: 0.0,

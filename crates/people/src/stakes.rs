@@ -70,7 +70,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
-    let ground = if town.askers.iter().any(|a| a.along > 0.0) { cost::Ground::of(&ctx.look, town.id).part(&ctx.look, g.id) } else { 0.0 };
+    let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
             return;

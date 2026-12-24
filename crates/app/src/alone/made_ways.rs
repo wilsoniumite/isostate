@@ -153,7 +153,7 @@ fn loads(world: &World, setup: &Setup) {
     for (a, from) in board.towns_alive() {
         for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
             let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
-            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum();
+            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
             let mut by: Vec<(WayKindId, f64)> = Vec::new();
             for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
                 match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
