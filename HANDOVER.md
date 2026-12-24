@@ -62,6 +62,9 @@ December: "The general rule for basically everything is that if I don't like som
 that is on GitHub is rewritten, and nothing there is deleted. It is packed in
 `D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
 its notes are `packing/notes-0.12.1.md`, and the page What's new has its lines.
+GitHub builds all three packs since 24 December (`gh workflow run pack.yml`, about twenty minutes; the archives hang on the run for two
+weeks). Nobody has started the Mac or the Linux one: try Linux in the Ubuntu of this computer (WSL) before the next release, and offer the Mac one
+only when somebody has opened it on a real Mac. The Linux archive is four times the size of the Windows one; look why.
 Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four minutes): 0.12.0 passed
 every smoke test and starved a country of 1900, since the test lives a month.
 
