@@ -282,10 +282,12 @@ impl Building {
         let best = traffic::takings(look, &case, own, km, &|p| waits.at(p)).toll;
         [0, 1].map(|i| {
             if !come[i] {
-                Some(Price::from_f64(best[i]))
+                // Between these two towns nobody would come at any toll. But somebody from further off may
+                // for whom it is only a part of the way, so he does not ask nothing at once: he asks half.
+                Some(if best[i] > 0.0 { Price::from_f64(best[i]) } else { l.toll[i].times(0.5) })
             } else if l.toll[i].0 == 0 && own.pays[i].is_finite() {
-                // As much again as the journey costs him, to begin with.
-                Some(Price::from_f64(own.pays[i] / km))
+                // A tenth of what the journey costs him, to begin with.
+                Some(Price::from_f64(own.pays[i] / km * 0.1))
             } else {
                 None
             }
@@ -317,7 +319,8 @@ impl Building {
         let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, 0.0, [None, Some(last_km)]);
         own.pays[0] += tolls[0];
         let case = Case { tonnes, people: 0.0, worth_t: coin / tonnes, now: [route.tonne, 0.0], hours: 0.0, hour: 0.0 };
-        [Some(Price::from_f64(traffic::takings(look, &case, own, km.max(0.001), &|_| 0.0).toll[0])), None]
+        let best = traffic::takings(look, &case, own, km.max(0.001), &|_| 0.0).toll[0];
+        [Some(if best > 0.0 { Price::from_f64(best) } else { l.toll[0].times(0.5) }), None]
     }
 
     /// Its toll was reckoned when the line was planned, and by the time it opens carting may cost half as

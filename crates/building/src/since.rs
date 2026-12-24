@@ -34,6 +34,8 @@ const STEP: i32 = 10;
 const PATIENT: usize = 14;
 /// Lines that are drawn up in one round.
 const DRAWN: usize = 16;
+/// So often in ten years the owner of a line on which nobody goes asks less, half each time.
+const ASKED: u8 = 4;
 /// What a line has to be worth by the pencil, beside its cost, before it is drawn up. A promoter who walks
 /// one a year can look at less likely ones; here every pair of towns is asked in every ten years.
 const BY_THE_PENCIL: f64 = 0.5;
@@ -61,8 +63,8 @@ pub struct Since {
     tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
     /// The year in which somebody last thought of a road round a town.
     rounds: BTreeMap<TownId, i32>,
-    /// The year in which the owners of the lines last thought about what they ask.
-    asked: i32,
+    /// The year in which the owners of the lines last thought about what they ask, and how often in it.
+    asked: (i32, u8),
     /// By the first piece of a line: in how many looks one after another it did not take in what its repair
     /// cost.
     lean: BTreeMap<LinkId, u8>,
@@ -71,7 +73,7 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: 0, lean: BTreeMap::new(), done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), lean: BTreeMap::new(), done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -135,9 +137,11 @@ impl Building {
         self.traffic = Traffic { pairs: times(&since.pairs), liquids: times(&since.liquids) };
         // Ten years on carting may cost half as much, and whoever has a line asks what people would pay now.
         // The carriers look again before anybody thinks of a new one.
-        if since.asked != since.year {
-            since.asked = since.year;
+        if since.asked.0 != since.year { since.asked = (since.year, 0); }
+        if since.asked.1 < ASKED {
+            since.asked.1 += 1;
             if self.ask_anew_of_old(look, tray) { return true; }
+            since.asked.1 = ASKED;
         }
         let legs = self.worth_laying(look, since);
         for (payer, leg) in &legs {
