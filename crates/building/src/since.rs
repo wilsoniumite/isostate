@@ -286,18 +286,24 @@ impl Building {
             .facts
             .way_kinds
             .iter()
-            .filter(|(_, k)| !k.worn && !k.metre.is_empty())
+            .filter(|(_, k)| !k.worn && !k.metre.is_empty() || k.medium == Medium::Air)
             .map(|k| k.0)
             .collect();
         let payer = |kind: WayKindId| match look.facts.way_kinds[kind].medium {
             Medium::Road => match roads { 1 => Some(Payer::Company), 2 => Some(Payer::State), _ => None },
             Medium::Rail | Medium::Canal | Medium::Pipe | Medium::Wire => Some(Payer::Company),
-            Medium::Air | Medium::River | Medium::Sea => None,
+            // The county that lays the great roads lays the airfields.
+            Medium::Air => (roads == 2).then_some(Payer::State),
+            Medium::River | Medium::Sea => None,
         };
+        let is_air = |k: WayKindId| look.facts.way_kinds[k].medium == Medium::Air;
+        // Nobody flies to the next town, and whoever flies does not ask what lies between.
+        let far_apart: Vec<(TownId, TownId)> = if kinds.iter().any(|k| is_air(*k)) { apart(look) } else { Vec::new() };
         let ideas: Vec<(TownId, TownId, WayKindId, Payer)> = since
             .near
             .iter()
-            .flat_map(|(a, b)| kinds.iter().map(move |k| (*a, *b, *k)))
+            .flat_map(|(a, b)| kinds.iter().filter(|k| !is_air(**k)).map(move |k| (*a, *b, *k)))
+            .chain(far_apart.iter().flat_map(|(a, b)| kinds.iter().filter(|k| is_air(**k)).map(move |k| (*a, *b, *k))))
             .filter_map(|(a, b, k)| Some((a, b, k, payer(k)?)))
             .filter(|(a, b, k, _)| roads::known_kinds(look, *a).iter().any(|x| x.0 == *k) && !self.has_one(look, *k, *a, *b))
             .collect();
@@ -400,6 +406,15 @@ impl Building {
         let new = &look.facts.way_kinds[kind];
         self.link_towns.iter().any(|(l, t)| t.contains(&a) && t.contains(&b) && look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| Some((l.kind, look.facts.way_kinds.get(l.kind)?))).is_some_and(|(id, k)| k.medium == new.medium && (id == kind || !new.betters.contains(&id) && k.medium != Medium::Road)))
     }
+}
+
+/// Towns so far from one another that one might fly, as far as promoters look.
+fn apart(look: &Look) -> Vec<(TownId, TownId)> {
+    const FLIES_M: f64 = 80_000.0;
+    let towns: Vec<(TownId, Spot)> = look.board.towns_alive().map(|(id, t)| (id, t.middle)).collect();
+    let mut out = Vec::new();
+    for (i, a) in towns.iter().enumerate() { out.extend(towns[i + 1..].iter().filter(|b| (FLIES_M..look.given(&given::LOOKS_KM) * 1000.0).contains(&a.1.far(b.1))).map(|b| (a.0, b.0))); }
+    out
 }
 
 /// Two towns between which no third lies nearer to both.
