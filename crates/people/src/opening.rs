@@ -298,7 +298,11 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
         wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
         line.push((g, rooms, part));
     }
-    let share = [0, 1].map(|n| (there[n] / wanted[n].max(1e-9)).min(1.0));
+    // What one of the two leaves empty the other has: a weaver walks in from the next village rather than have three
+    // in a room beside a dark house. Kept apart, a fifth of all rooms stood empty on the first morning, and too few
+    // were there for all.
+    let over = [0, 1].map(|n| (there[n] - wanted[n]).max(0.0));
+    let share = [0, 1].map(|n| ((there[n] + over[1 - n]) / wanted[n].max(1e-9)).min(1.0));
     for (g, rooms, part) in line {
         let (rooms, Some(purse)) = (Amount::from_f64(rooms * maths::lerp(share[1], share[0], part)), g.purse) else { continue };
         if !rooms.is_some() { continue; }

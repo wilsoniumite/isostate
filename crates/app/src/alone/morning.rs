@@ -355,6 +355,23 @@ fn concern(world: &World, setup: &Setup, first: &First) {
     }
     let rooms = board.towns.iter().fold([0.0; 2], |s, (_, t)| [s[0] + f64::from(t.rooms), s[1] + f64::from(t.rooms_empty)]);
     println!("\n{}  rooms {}, empty {} ({:.0} in 100); projects under way {}", written(world.today()), n(rooms[0]), n(rooms[1]), 100.0 * rooms[1] / rooms[0].max(1.0), board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)).count());
+    // Where the coin of the builders lies: what is being built for whom, how many, what the bills come to, what is spent, and
+    // the coin that waits in their purses.
+    let mut rising: BTreeMap<String, [f64; 5]> = BTreeMap::new();
+    for (id, p) in board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)) {
+        use board::ProjectWhat as What;
+        let build = match &p.what {
+            What::Plant { build, .. } | What::Homes { build, .. } | What::Public { build, .. } | What::Ground { build, .. } | What::Dam { build, .. } | What::Net { build, .. } => facts.builds[*build].name.clone(),
+            What::Way { .. } => "way".to_string(),
+            What::Bore { .. } => "bore".to_string(),
+        };
+        let row = rising.entry(format!("{build} for {}", world::kind(p.for_whom))).or_default();
+        let lies: f64 = world.books().purses_of(Party::Project(id)).into_iter().map(|q| world.books().coin(q).to_f64()).sum();
+        for (a, x) in row.iter_mut().zip([1.0, p.bill.to_f64(), p.spent.to_f64(), lies, f64::from(p.hands)]) { *a += x; }
+    }
+    let mut rising: Vec<_> = rising.into_iter().collect();
+    rising.sort_by(|a, b| b.1[3].total_cmp(&a.1[3]).then(a.0.cmp(&b.0)));
+    println!("  being built (how many, bills, spent, coin that waits, hands): {}", rising.iter().take(14).map(|(k, [a, b, c, d, e])| format!("{k} {a:.0} {} {} {} {e:.0}", n(*b), n(*c), n(*d))).collect::<Vec<_>>().join("; "));
     println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
     // What households have in a year, a head, by how they live.
     let mut lives: BTreeMap<String, ([f64; 5], f64, f64)> = BTreeMap::new();
