@@ -85,6 +85,12 @@ impl Folk {
         (rows, hour)
     }
 
+    /// What an hour of somebody does by his age ([`crate::hours::an_hour_at`]), and what a home takes
+    /// ([`crate::hours::a_home`]).
+    pub fn an_hour_at(&self, look: &Look, age: f64, strength: f64) -> [f64; 2] { crate::hours::an_hour_at(&Ctx::new(*look, &self.kit, &[], &[], &self.ages), age, strength) }
+    pub fn through_the_years(&self, look: &Look, pay: &[(f64, f64)], agree_from: f64, tell: &[f64]) -> Vec<board::YearOfWork> { crate::hours::through_the_years(&Ctx::new(*look, &self.kit, &[], &[], &self.ages), pay, agree_from, tell) }
+    pub fn a_home(&self, look: &Look, hour: f64, spared: f64) -> [f64; 2] { crate::hours::a_home(&Ctx::new(*look, &self.kit, &[], &[], &self.ages), hour, spared) }
+
     /// A crowd of people of all ages who live in one way, with their children.
     fn crowd(&self, ctx: &Ctx, town: &Town, lives: LivesOn, trade: Option<TradeId>, school: f64) -> Group {
         let kind = Kind { town: town.id, lives, trade, born: 0 };

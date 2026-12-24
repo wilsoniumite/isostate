@@ -53,6 +53,8 @@ base::givens! { pub GIVENS:
     /// somebody can keep at in a day, the house and the children counted. The mean day of the year is
     /// shorter, since there are days on which nobody works.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// How much longer a day in the fields is at midsummer than on the mean, for as much sun as stands over a place where the day has no end then. It is less the nearer the equator.
+    DAYLIGHT = 0.18, "share", Unchecked, "from memory: eleven hours in summer and nine in winter at 52 degrees, where this comes to a tenth";
     /// Days beside the Sundays that the church keeps in a year.
     CHURCH_DAYS = 27.0, "days a year", Unchecked, "from memory: the act of 1552 names 27 holy days, and bids people rest on them";
     /// Rooms that a student has. Most share one.

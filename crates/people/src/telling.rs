@@ -223,6 +223,8 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
 
     if let Some(food) = kit.food {
         blocks.push(number("people.card.food", g.body as f64, Unit::Ratio));
+        let fit = crate::using::fit(ctx, g);
+        if fit < 0.995 { blocks.push(number("people.card.fit", fit, Unit::Share)); }
         if g.body < 1.0 {
             let lacks = kit.wants[food].least * mouths(g) * (1.0 - g.body as f64);
             blocks.push(number("people.card.lacks", lacks / heads, Unit::PerHead));

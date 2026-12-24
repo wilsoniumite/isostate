@@ -335,7 +335,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let whole = left[0];
             let mut asked = [0.0f32; 2];
             // A team and a machine work as long as whoever minds them.
-            let day_hours = cost::day_hours(look, TownId(t as u32)) as f32;
+            let day_hours = (cost::day_hours(look, TownId(t as u32)) * cost::by_daylight(look)) as f32;
             let mut machines: Vec<f32> = tf.fleet.iter().map(|n| n * day_hours).collect();
             let mut used = Load::default();
             for job in FIRST {

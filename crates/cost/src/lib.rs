@@ -56,7 +56,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
-pub use year::{WORK_DAYS, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
+pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 
 use base::*;
 use board::{CostLine, CostParts, Look};

@@ -99,6 +99,20 @@ fn house(ctx: &Ctx, hour: f64, spared: f64) -> House {
     House { hours: much / goes, kept: (much / enough).min(1.0) }
 }
 
+/// What the rules above come to, for whoever wants to hold them against what was read: hours a day that
+/// a home gives to itself and how well it is kept by that, where an hour is worth so many hours of rest
+/// elsewhere and things do such a part of the work.
+pub(crate) fn a_home(ctx: &Ctx, hour: f64, spared: f64) -> [f64; 2] {
+    let h = house(ctx, hour * ctx.given(&REST), spared);
+    [h.hours, h.kept]
+}
+/// And what somebody of an age does in an hour of work that asks so much for strength beside a man in his
+/// best years, a boy or a man, and a girl or a woman while the doors are closed to her.
+pub(crate) fn an_hour_at(ctx: &Ctx, age: f64, strength: f64) -> [f64; 2] {
+    let his = ctx.ages.does(age, strength);
+    [his, his * by_strength(ctx, strength) * (1.0 - ctx.given(&KEPT_DOWN) * maths::ease(15.0, 25.0, age))]
+}
+
 /// Counts the hours a group has. Asked whenever its people are counted.
 ///
 /// Two days are meant here. A long one is all that somebody can do from morning to night, at
@@ -113,6 +127,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         return;
     }
     let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
+    let day = if g.kind.lives == LivesOn::Land { day * out_of_doors(ctx, town) } else { day };
     let own = g.kind.trade.map(|t| ctx.kit.trade(t));
     let other = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
     let own_asks = own.map_or(other, |t| t.strength);
@@ -197,6 +212,16 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
 }
 
+/// How much more than on the mean of the year people on the land do in a day at this time of it: by
+/// daylight, and where hands are lacking, as in the harvest, on Mondays and holy days as well.
+fn out_of_doors(ctx: &Ctx, town: &Town) -> f64 {
+    let field = ctx.kit.field.map(|t| town.trades[t.index()]).unwrap_or_default();
+    let lacks = maths::ease(0.0, 0.2, field.short / field.hands.max(1.0));
+    let year = cost::year(&ctx.look, town.id);
+    let days = maths::lerp(1.0, cost::WORK_DAYS / year.days().max(1.0), lacks);
+    cost::by_daylight(&ctx.look) * days
+}
+
 /// How much of the dirt of a street comes into the house of a group, beside one of 1750: a house that is
 /// swept and washed keeps a part of the sicknesses out that crowding brings.
 pub(crate) fn lets_in(ctx: &Ctx, g: &Group) -> f64 { 1.0 - ctx.given(&CLEAN_SAVES) * (g.able.kept as f64 - ctx.given(&KEPT_THEN)) }
@@ -214,9 +239,14 @@ pub(crate) fn would_work(ctx: &Ctx, town: &Town, g: &Group) -> Option<f64> {
     if g.ln_worth == 0.0 || g.able.hands <= 0.0 { return None; }
     let most = cost::WORK_DAYS * ctx.given(&LONGEST_DAY);
     if g.poor || g.body < 1.0 { return Some(most); }
-    let pay = maths::exp(g.ln_worth) * town.trades[trade.index()].hour;
+    Some(wishes(ctx, maths::exp(g.ln_worth) * town.trades[trade.index()].hour))
+}
+
+/// The same for whoever is paid so much worth for an hour.
+fn wishes(ctx: &Ctx, pay: f64) -> f64 {
     let one = ctx.given(&REST) * ctx.given(&TOIL);
-    Some((ctx.given(&cost::YEAR_HOURS) * maths::pow((pay / one).max(1e-6), 1.0 / ctx.given(&REST_BENDS).max(0.1))).min(most))
+    let hours = ctx.given(&cost::YEAR_HOURS) * maths::pow((pay / one).max(1e-6), 1.0 / ctx.given(&REST_BENDS).max(0.1));
+    hours.min(cost::WORK_DAYS * ctx.given(&LONGEST_DAY))
 }
 
 /// Once a week the custom of a town goes a little way towards what those who work there would like.
@@ -227,12 +257,18 @@ pub(crate) fn custom(ctx: &Ctx, town: &Town, groups: &[Group]) -> YearOfWork {
         if let Some(hours) = would_work(ctx, town, g) { (sum, hands) = (sum + hours * g.able.hands as f64, hands + g.able.hands as f64); }
     }
     if hands <= 0.0 { return year; }
-    let wish = sum / hands;
+    moves(ctx, &mut year, sum / hands, town.times.union >= 1.0);
+    year
+}
+
+/// A week in the life of a custom: people would like to work so many hours in a year, and they may agree
+/// with one another or not.
+fn moves(ctx: &Ctx, year: &mut YearOfWork, wish: f64, agree: bool) {
     let week = 7.0 / calendar::DAYS_IN_YEAR as f64;
     // The length of the day. Whoever may agree with others asks for a shorter one, as long as he does not
     // want more hours than he has; and nobody needs to ask to be kept longer.
     let short = ctx.given(&SHORT_DAY).min(year.hours as f64);
-    if wish < year.all() && town.times.union >= 1.0 {
+    if wish < year.all() && agree {
         year.hours += ((short - year.hours as f64) * week / ctx.given(&AGREES_YEARS)) as f32;
     } else if wish > cost::WORK_DAYS * year.hours as f64 {
         year.hours += ((wish / cost::WORK_DAYS - year.hours as f64) * week / ctx.given(&CUSTOM_YEARS)) as f32;
@@ -261,7 +297,24 @@ pub(crate) fn custom(ctx: &Ctx, town: &Town, groups: &[Group]) -> YearOfWork {
         year.saturdays += more;
         year.holidays += left - more;
     }
-    year
+}
+
+/// What would become of the custom of 1750 if an hour's pay were worth so many hours of rest in one year
+/// and another (points on a line, by ratio), and people might agree from a year on. For whoever wants to
+/// hold the rule against what was read.
+pub(crate) fn through_the_years(ctx: &Ctx, pay: &[(f64, f64)], agree_from: f64, tell: &[f64]) -> Vec<YearOfWork> {
+    let mut year = cost::usual_year(ctx.look.givens);
+    let mut out = Vec::new();
+    let (first, last) = (pay.first().map_or(0.0, |p| p.0), tell.last().copied().unwrap_or(0.0));
+    let weeks = 365.0 / 7.0;
+    for n in 0..=((last - first) * weeks) as i64 {
+        let now = first + n as f64 / weeks;
+        while out.len() < tell.len() && now + 1.0 / weeks > tell[out.len()] { out.push(year); }
+        let worth = pay.windows(2).find(|w| now < w[1].0).map_or(pay[pay.len() - 1].1, |w| w[0].1 * maths::pow(w[1].1 / w[0].1, (now - w[0].0) / (w[1].0 - w[0].0)));
+        let wish = wishes(ctx, worth * ctx.given(&REST));
+        moves(ctx, &mut year, wish, now >= agree_from);
+    }
+    out
 }
 
 impl Ages {

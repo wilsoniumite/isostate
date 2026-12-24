@@ -79,6 +79,8 @@
 "people.good" = "{0}"
 "people.card.food" = "Food, beside the least"
 "tip.people.card.food" = "What they ate over the last two months, beside the least a body can live on. Under 1 the weakest begin to die."
+"people.card.fit" = "Strength for a day's work"
+"tip.people.card.fit" = "On the least that keeps a body alive nobody can do a full day. From a quarter more it is no longer felt."
 "people.card.lacks" = "Food they lack"
 "tip.people.card.lacks" = "A million kilocalories a year for each head, to come up to the least."
 

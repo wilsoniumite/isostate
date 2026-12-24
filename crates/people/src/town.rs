@@ -423,6 +423,9 @@ impl Town {
 
     /// A group sits down over its own affairs, once a week.
     fn week_of(&mut self, ctx: &Ctx, g: &mut Group, out: &mut Out) {
+        // Out in the fields the days are longer or shorter with every month.
+        let month = g.kind.lives == board::LivesOn::Land && ctx.day.date().day <= 7;
+        if month { working::hands(ctx, self, g); }
         if g.recount {
             g.recount = false;
             working::hands(ctx, self, g);

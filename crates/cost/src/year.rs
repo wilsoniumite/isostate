@@ -12,10 +12,13 @@
 //! * **the law** can shorten both, from the day on which it is in force ([`under_law`]). It makes no day
 //!   longer: nobody has to stay as long as they may be kept.
 //!
+//! Whoever works by daylight has more hours in June than in December ([`by_daylight`]), and in the
+//! harvest nobody keeps his Mondays (`people`, hours.rs).
+//!
 //! The books pay by the hour a day on six days of every week, whatever the days are. So most who ask want
 //! the hours of the whole year, or its mean day ([`day_hours`]).
 
-use crate::given::{WORKED_DAY, YEAR_HOURS};
+use crate::given::{DAYLIGHT, WORKED_DAY, YEAR_HOURS};
 use base::*;
 use board::{Board, Look, YearOfWork};
 
@@ -61,6 +64,22 @@ pub fn year_hours(look: &Look, town: TownId) -> f64 { year(look, town).all().max
 /// nobody works are in it. The books pay by it.
 pub fn day_hours(look: &Look, town: TownId) -> f64 { year(look, town).all() / WORK_DAYS }
 pub fn day_hours_on(givens: &Givens, board: &Board, town: TownId) -> f64 { year_on(givens, board, town).all() / WORK_DAYS }
+
+/// How much longer than on the mean of the year a day is for whoever works by daylight, on this day in
+/// this land: about eleven hours in an English summer and nine in winter, where the mean is ten.
+pub fn by_daylight(look: &Look) -> f64 {
+    // How high the sun stands at noon goes by the day of the year, and how long it is up by that and by
+    // the latitude.
+    const TILT: f64 = 23.44;
+    const EQUINOX: f64 = 80.0;
+    let lat = (look.land.region.middle.lat as f64).clamp(-65.0, 65.0).to_radians();
+    let sun = TILT.to_radians() * maths::sin(maths::TAU * (look.day.of_year() as f64 - EQUINOX) / calendar::DAYS_IN_YEAR as f64);
+    let tan = |x: f64| maths::sin(x) / maths::cos(x);
+    // The part of the day beyond half of it that the sun is up. The arc of a half day by its sine, which
+    // is as good as exact for all but the last degrees of the pole.
+    let over = (tan(lat) * tan(sun)).clamp(-1.0, 1.0);
+    1.0 + look.given(&DAYLIGHT) * over
+}
 
 /// The same for the whole region: the mean of its people. For whoever reckons for all towns at once.
 pub fn usual_day(givens: &Givens, board: &Board) -> f64 {
