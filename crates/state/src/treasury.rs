@@ -149,10 +149,15 @@ fn goes_out(s: &State, look: &Look) -> f64 {
 /// bring in.
 pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 {
     let p = sums::promised(look, &s.sums, force, &s.wide);
-    let grants: f64 = s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant).sum();
+    let grants = grants(s, look);
     let house = s.hall.need + s.hall.mending(look) + build::saving(&s.hall, look);
     (p.pensions + p.relief + p.care + p.grants + grants + house + s.hall.debts(look.books) - s.hall.took.of(Why::Share)).max(0.0)
 }
+
+/// What the towns are paid in a year for what the law asks of them. What a school that is going up still wants is found once, and
+/// stands for a hundred years: so the chest pays it, or lenders do, and the taxes no more than what that comes to by the year.
+/// Taken in one year it had them at five times and at a quarter of what they were, by turns.
+fn grants(s: &State, look: &Look) -> f64 { s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant - c.once + build::by_the_year(look, c.once)).sum() }
 
 /// The government of an old country on the evening on which it is laid out: its taxes are as high as they
 /// have to be, its clerks and judges are at their desks, and in its chest lies coin for the months that it
@@ -185,7 +190,7 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), sums::level(look, &laid, needs + chest));
     s.level += (wants - s.level) * look.given(&MOVES);
     let p = sums::promised(look, &s.sums, force, &s.wide);
-    let grants: f64 = s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant).sum();
+    let grants = grants(s, look);
     let brings: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * sums::brings(look, rate * s.level)).sum();
     let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest, brings * (1.0 / s.hall.comes_in() - 1.0)];
     s.told.moved(look, tray, None, s.level, brings, parts);

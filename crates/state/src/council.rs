@@ -29,6 +29,8 @@ pub(crate) struct Council {
     pub base: f64,
     /// Pounds a year that the government owes it for what the law asks of it.
     pub grant: f64,
+    /// Pounds of that which are owed once and not every year: what is wanting for a house of the law that is going up.
+    pub once: f64,
     /// Pounds that the government has laid by for the house of the law that this town wishes for next. They
     /// lie in its chest and not here, where a road would be mended with them.
     pub claim: f64,
@@ -229,6 +231,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let rest = wanting.map_or(0.0, |w| w.1);
     let kept = saving * of_wish;
     c.grant = c.hall.done_for_law() + of_law + law_loans + kept + rest;
+    c.once = rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, the poor, a chest for some months, and what it saves for.
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
@@ -320,7 +323,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
         c.hall.chores.clear();
         c.rate = 0.0;
-        c.grant = 0.0;
+        (c.grant, c.once) = (0.0, 0.0);
         c.claim = 0.0;
         c.shown = Shown::default();
     }
