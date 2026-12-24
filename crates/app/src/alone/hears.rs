@@ -114,7 +114,17 @@ fn together(world: &World) {
     println!("  most of it: {}", ways.iter().map(|(w, n)| format!("{w} in {n:.0} pairs")).collect::<Vec<_>>().join(", "));
     // What lies with merchants, beside what is sold of the same goods in a week.
     let ware = |g: GoodId| facts.find.good_ware[g];
-    let price = |t: TownId, g: GoodId| { let l = &board.wares[(t, ware(g))]; l.price.or(l.slow).map_or(0.0, Price::to_f64) };
+    // At one price for each good, the middle one of its towns over the years: a sack that is dear today is no more goods.
+    let middle: Vec<f64> = facts
+        .goods
+        .ids()
+        .map(|g| {
+            let mut all: Vec<f64> = towns.iter().filter_map(|t| { let l = &board.wares[(*t, ware(g))]; l.slow.or(l.going).map(Price::to_f64) }).collect();
+            all.sort_by(f64::total_cmp);
+            all.get(all.len() / 2).copied().unwrap_or(0.0)
+        })
+        .collect();
+    let price = |_: TownId, g: GoodId| middle[g.index()];
     let lies: f64 = world.books().stores().filter(|(_, s)| matches!(s.owner, Party::Merchant(_)) && s.town.index() < board.wares.rows()).map(|(_, s)| s.goods.iter().map(|(g, n)| n.to_f64() * price(s.town, *g)).sum::<f64>()).sum();
     let sold: f64 = towns.iter().map(|t| facts.goods.ids().map(|g| board.wares[(*t, ware(g))].sold.to_f64() * price(*t, g)).sum::<f64>()).sum::<f64>() * 7.0 / 30.0;
     println!("  merchants have {lies:.0} pounds of goods in store, {:.2} weeks of all that is sold; {:.0} pounds a month go from town to town", lies / sold.max(1e-9), board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>());
