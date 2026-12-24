@@ -512,7 +512,15 @@ fn standing(world: &World, setup: &Setup) {
                 let by_road = |l: &LinkId| { let l = &world.ways().links[*l]; l.closed.is_none() && world.facts().way_kinds[l.kind].medium == Medium::Road };
                 let stops = matches!(other, ways::NodeWhat::Station(_) | ways::NodeWhat::Quay(_));
                 let alone = if stops && !world.ways().nodes[n].links.iter().any(by_road) { ", to which no road leads" } else { "" };
-                format!("{other:?}{alone}").to_lowercase()
+                // Whose yard it runs into, what goes in and out there, and whether that goes by this line.
+                let yard = match other {
+                    ways::NodeWhat::Gate(site) => world.board().works.iter().find(|(_, w)| w.site == Some(site)).map(|(w, line)| match world.by_the_gate(w) {
+                        Some((t, r)) => format!(" of W{} {} ({:.1} t a day{})", w.0, line.name, t / 365.0, if r.links.iter().any(|x| x.0 == id) { ", by it" } else { ", by another way" }),
+                        None => format!(" of W{} {} (at rest)", w.0, line.name),
+                    }),
+                    _ => None,
+                };
+                format!("{}{alone}{}", format!("{other:?}").to_lowercase(), yard.unwrap_or_default())
             }
         };
         let per_day = |x: [f32; 2]| x[0] + x[1];

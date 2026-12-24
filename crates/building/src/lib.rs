@@ -88,7 +88,7 @@ pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::of_ways;
 pub use round::among_houses;
-pub use promote::{EndOfIt, Thought};
+pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
 pub use traffic::Pair;
 pub use usual::usual;
