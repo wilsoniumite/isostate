@@ -21,7 +21,7 @@ use crate::kit::{comes, haggles};
 use crate::shelf::{RUNGS, UP_TO, cube};
 use crate::town::{Ctx, Town};
 use base::*;
-use board::Tray;
+use board::{LivesOn, Tray};
 use books::{BookAct, Why};
 use market::Bid;
 use serde::{Deserialize, Serialize};
@@ -79,9 +79,9 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
         let mut lacks: Vec<(WantId, f64)> = Vec::new();
         for &h in &lasting {
             let k = &ctx.kit.goods[h];
-            let line = &board.wares[(there, k.ware)];
-            // Nobody walks two days for what was sold there last winter.
-            if line.offered.is_none() || ctx.day - line.met > 14 { continue; }
+            // What is told here of the last market there.
+            let line = board.ware_heard(town.id, LivesOn::Shopwork, there, k.ware);
+            if line.offered.is_none() { continue; }
             let Some(price) = line.price.or(line.next).map(|p| p.to_f64()).filter(|p| *p > 0.0) else { continue };
             let Some(way) = cost::carriage(&ctx.look, there, town.id, k.good) else { continue };
             let (home, own) = (&town.shelf.offers[h], &board.wares[(town.id, k.ware)]);

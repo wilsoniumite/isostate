@@ -7,7 +7,7 @@ use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
 use base::*;
-use board::{Board, Look, WareLine};
+use board::{Board, LivesOn, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
 use facts::{BuildKind, Catalogue, Task, Travels, TurnsBy};
@@ -22,6 +22,14 @@ pub fn ware_line(board: &Board, town: TownId, ware: WareId) -> WareLine {
 pub fn good_line(look: &Look, town: TownId, good: GoodId) -> WareLine {
     ware_line(look.board, town, look.facts.find.good_ware[good])
 }
+
+/// A good in another town, as whoever lives on a business has heard of it here: the last market of which news has
+/// come. The price may have changed since, and whoever builds a mill on it can lose by that. In his own town he sees
+/// it for himself, and so does everybody who has gone to a place to found something there.
+pub fn heard_line(look: &Look, here: TownId, town: TownId, good: GoodId) -> WareLine { look.board.ware_heard(here, LivesOn::Business, town, look.facts.find.good_ware[good]) }
+
+/// The day up to which he has heard here of whatever was begun there.
+pub fn heard_until(look: &Look, here: TownId, town: TownId) -> Day { look.board.knows_until(here, LivesOn::Business, town) }
 
 /// What somebody expects a good to fetch here, in pounds. None where nobody sells it and
 /// they have no cost of their own to go by.

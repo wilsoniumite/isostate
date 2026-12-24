@@ -51,6 +51,32 @@ fn line(c: &Ctx, word: &'static str, value: String, names: &[&str], at: At) -> E
     pair(term(c.w(word), TextLook::Body, tip(word).figure(c.figure(names, at))), El::Text { text: value, look: TextLook::Number })
 }
 
+/// Of whom people here hear, how old it is when it comes, and by whom (design page 22). The two of whom most is told, and the
+/// one from whom news takes longest.
+fn hears(c: &Ctx, id: TownId) -> El<Act> {
+    let Some(line) = c.board().hearing.towns.get(id).filter(|l| !l.from.is_empty()) else { return El::Nothing };
+    // As whoever trades has it: he hears of everything first.
+    let trades = board::LivesOn::Business as usize;
+    let days = |e: &board::Ear| f64::from(e.days[trades]);
+    let told: Vec<&board::Ear> = line.from.iter().filter(|e| days(e).is_finite()).collect();
+    let Some(last) = told.iter().copied().max_by(|a, b| days(a).total_cmp(&days(b))) else { return El::Nothing };
+    let by = |e: &board::Ear| match e.first {
+        board::By::Passed => c.w("town.hears.passed"),
+        board::By::Road => c.w("town.hears.road"),
+        board::By::Trade => c.w("town.hears.trade"),
+        board::By::Movers => c.w("town.hears.movers"),
+        board::By::Told(g) => c.say(&Said::new("town.hears.told").with(Arg::Good(g))),
+        board::By::Wire(g) => c.say(&Said::new("town.hears.wire").with(Arg::Good(g))),
+    };
+    let one = |e: &board::Ear| pair(thing_link(c, Thing::Town(e.town)), small(format!("{} · {}", c.num(days(e).round().max(1.0), Unit::Days), by(e))));
+    let mut shown: Vec<&board::Ear> = told.iter().copied().take(2).collect();
+    if !shown.iter().any(|e| e.town == last.town) { shown.push(last); }
+    let mut rows = vec![pair(term(c.w("town.hears"), TextLook::Body, tip("town.hears")), small(c.num(c.board().hears_of_others(id), Unit::Share)))];
+    rows.extend(shown.into_iter().map(one));
+    if let Some(day) = line.wired { rows.push(faint(c.say(&Said::new("town.hears.wired").with(Arg::Year(day.year()))))); }
+    column(1.0, rows)
+}
+
 // ---------------------------------------------------------------- a town
 
 fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
@@ -81,6 +107,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
             out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));
         }
     }
+    out.push(hears(c, id));
     if let Some(f) = people { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.people"), figure: f, ink: town_ink(c, id), behind: false }], c.run.span, c.run.by_ratio), high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
 
     // The page of each thing about it, one click away.

@@ -10,7 +10,7 @@ use crate::parts::{MANY, take_calls};
 use crate::wares::Met;
 use crate::{DayPaper, Stopped, World};
 use base::*;
-use board::{Call, CostLine, Done, Edit, Happening, Night, Received, TradeDone, Tray};
+use board::{Board, Call, CostLine, Done, Edit, Happening, Night, Received, TradeDone, Tray};
 use rayon::prelude::*;
 use std::cmp::Reverse;
 
@@ -272,6 +272,11 @@ impl World {
             if let Some(old) = self.mother_of(new, moved) {
                 self.figures.go_by(&mut self.board.wares, new, old);
             }
+        }
+        {
+            let _step = watch!("night/told elsewhere later");
+            let Board { hearing, wares, .. } = &mut self.board;
+            hearing.note(day, wares);
         }
         {
             let _step = watch!("night/known by heart");

@@ -85,6 +85,7 @@ impl House {
                 s.paid = if s.paid > 0.0 { ((s.paid as f64 * before + landed * amount) / (before + amount)) as f32 } else { landed as f32 };
                 s.lead = (p.weeks + 1.0 / 7.0) as f32;
                 s.road += amount;
+                s.sent += amount;
             }
             self.shelves[at].stirred = look.day;
             self.desks[here.desk as usize].meant += freight.to_f64() as f32;

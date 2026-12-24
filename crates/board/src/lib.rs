@@ -25,6 +25,7 @@ pub mod calls;
 pub mod cards;
 pub mod edits;
 pub mod happenings;
+pub mod hearing;
 pub mod opening;
 pub mod pages;
 
@@ -33,6 +34,7 @@ pub use calls::*;
 pub use cards::*;
 pub use edits::*;
 pub use happenings::*;
+pub use hearing::*;
 pub use opening::*;
 pub use pages::*;
 

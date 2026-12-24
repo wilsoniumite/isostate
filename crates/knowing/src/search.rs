@@ -31,7 +31,7 @@ pub(crate) struct Wanted {
     pub price: f64,
     pub need_t: f64,
     /// Where it is known to lie.
-    pub known: Vec<Spot>,
+    pub known: Vec<(BedId, Spot)>,
 }
 
 /// A hole of which nobody has heard for so long, neither that it is done nor that it was
@@ -61,13 +61,13 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
     let ores = &look.facts.ores;
     let mut dug: Table<OreId, f64> = Table::filled(ores.len(), 0.0);
     let mut sight = dug.clone();
-    let mut known: Table<OreId, Vec<Spot>> = Table::filled(ores.len(), Vec::new());
+    let mut known: Table<OreId, Vec<(BedId, Spot)>> = Table::filled(ores.len(), Vec::new());
     for bed in k.below.known() {
         let Some(lode) = look.land.beds.get(bed) else { continue };
         if ores.get(lode.bed.ore).is_none() { continue; }
         dug[lode.bed.ore] += k.below.dug_t(bed);
         sight[lode.bed.ore] += k.below.known_t(look.land, bed);
-        known[lode.bed.ore].push(lode.edge.middle());
+        known[lode.bed.ore].push((bed, lode.edge.middle()));
     }
     let mut out = Vec::new();
     for (id, ore) in ores.iter() {
@@ -178,7 +178,9 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         let pit = w.price - line.reach as f64;
         let deepest = ore.formed.iter().map(|f| f.depth_m[1]).fold(0.0, f64::max).min(limit);
         if pit <= 0.0 || deepest < 1.0 { continue; }
-        let near = w.known.iter().map(|s| s.far(at) / 1000.0).fold(f64::INFINITY, f64::min);
+        // Whoever has not heard of a find thinks no better of his own ground for it: the rush begins next door. A
+        // dry hole says something only of the ground round it, and there everybody has seen the derrick.
+        let near = w.known.iter().filter(|k| look.board.has_heard_of_bed(town, board::LivesOn::Property, k.0)).map(|k| k.1.far(at) / 1000.0).fold(f64::INFINITY, f64::min);
         let field = 1.0 + look.given(&LIKELIER_NEAR) * maths::exp(-near / look.given(&FIELD_KM).max(1e-6));
         let others: f64 = k.below.boring.iter().filter(|b| b.ore == w.ore).map(|b| b.likely as f64).sum();
         for part in [1.0 / 3.0, 2.0 / 3.0, 1.0] {

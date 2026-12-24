@@ -233,6 +233,7 @@ fn unit_key(unit: Unit) -> &'static str {
         Unit::CubicMetresASecond => "unit.cubic_metres_a_second",
         Unit::Degrees => "unit.degrees",
         Unit::Millimetres => "unit.millimetres",
+        Unit::Days => "unit.days",
         Unit::Weeks => "unit.weeks",
         Unit::Years => "unit.years",
         Unit::Year => "unit.year",
@@ -257,7 +258,7 @@ fn on_the_axis(unit: Unit) -> Unit {
         Unit::CubicMetresAYear => Unit::CubicMetres,
         Unit::OfGoodAYear => Unit::OfGood,
         Unit::ShareAYear => Unit::Share,
-        Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::Years | Unit::Weeks => Unit::OfGood,
+        Unit::PerHead | Unit::PerHectare | Unit::PerSquareKm | Unit::Years | Unit::Weeks | Unit::Days => Unit::OfGood,
         unit => unit,
     }
 }
