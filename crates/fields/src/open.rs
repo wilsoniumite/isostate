@@ -17,7 +17,7 @@ use crate::given::*;
 use crate::ground;
 use crate::plot::*;
 use crate::prices;
-use crate::lay::{HerdLay, Lends, YardLay};
+use crate::lay::{HerdLay, Lay, Lends, YardLay};
 use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING, THRESHING};
 use crate::town::*;
@@ -38,7 +38,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     // The plan has found what the old fields hold. Without one it is looked for here.
     if opening.holds.is_empty() { for _ in 0..SOILS_ASKED { c.asked(look, 1, &wanted, |_, _| ()); } } else { c.look_round(look); }
     let lies = c.lies(look, 1);
-    let (new_land, mouths) = (c.new_land, c.mouths);
+    let (new_land, mouths, people) = (c.new_land, c.mouths, c.people);
     let mut f = c.f;
     for (i, shares) in &lies { settle(&mut f, look, *i, *shares, tray); }
     for (i, _) in &lies { crate::digs::as_ploughed(&mut f, look, *i); }
@@ -52,7 +52,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     };
     if new_land { for v in &mut thoughts { (v.would, v.own) = (1.0, 1.0); } }
     // And all of them together grow what is wanted, when each house has sown its bread. Without a plan that is all there is to go by.
-    if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &mouths, &wanted, 1.0); } else {
+    if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, (&mouths, people), &wanted, 1.0); } else {
         let eats = eats_a_hectare(&f, look, &thoughts, &mouths, 1.0);
         for v in &mut thoughts { crate::held::bread_first(&f, v.tract, v.would, eats[v.town] as f32, &mut v.plan); }
     }
@@ -83,8 +83,9 @@ pub struct Country {
     yields: Vec<(CropId, f64)>,
     /// Nobody has farmed here before, and every field is in the hands of the family that broke it.
     new_land: bool,
-    /// People in the villages of each town, who live from the land.
+    /// People in the villages of each town, who live from the land, and all people of the country.
     mouths: Vec<f64>,
+    people: f64,
 }
 
 /// Hectares of ploughland that may be sown, and those that would have to be for all that is wanted.
@@ -157,7 +158,7 @@ impl Country {
             })
             .collect();
         for (i, [a, b, c, mould, sweet]) in tracts.iter().zip(old) { (f.soils[*i].food, f.soils[*i].mould, f.soils[*i].sweet) = ([a, b, c], mould, sweet); }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect() }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum() }
     }
 
     /// What the ground of the tracts that were asked has come to hold ([`Opening::holds`]).
@@ -481,7 +482,7 @@ impl Country {
     fn asked<T: Send>(&mut self, look: &Look, every: usize, wanted: &[f64], tells: impl Fn(&Fields, &choose::Verdict) -> T + Sync) -> Vec<T> {
         self.look_round(look);
         let lies = self.lies(look, every);
-        let (new_land, mouths) = (self.new_land, &self.mouths);
+        let new_land = self.new_land;
         let f = &mut self.f;
         let before: Vec<Ground> = lies.iter().map(|(i, _)| f.ground[*i]).collect();
         for (i, shares) in &lies {
@@ -494,7 +495,8 @@ impl Country {
         let (told, ground, bears): (Vec<(usize, Soil, T)>, Taken, _) = {
             let f = &*f;
             let mut minds: Vec<choose::Verdict> = lies.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).map(|v| if new_land { choose::Verdict { would: 1.0, own: 1.0, ..v } } else { v }).collect();
-            let (ground, bears) = as_wanted(f, look, &rules, &mut minds, mouths, wanted, every as f64);
+            // The tables of the plan buy all that they eat, so nobody has sown bread of his own in it.
+            let (ground, bears) = as_wanted(f, look, &rules, &mut minds, (&[], 0.0), wanted, every as f64);
             (minds.par_iter().map(|v| (v.tract, old_ground(f, look, &rules, v), tells(f, v))).collect(), ground, bears)
         };
         for ((i, _), ground) in lies.iter().zip(before) { f.ground[*i] = ground; }
@@ -520,7 +522,13 @@ const AT_ONCE: f64 = 4.0;
 fn eats_a_hectare(f: &Fields, look: &Look, minds: &[choose::Verdict], mouths: &[f64], each: f64) -> Vec<f64> {
     let mut theirs = vec![0.0f64; f.towns.len()];
     for v in minds { theirs[v.town] += (v.would * f.ground[v.tract][PLOUGH]) as f64 * each; }
-    theirs.iter().zip(mouths).map(|(ha, n)| if *ha > 0.1 { n * look.given(&cost::EATS) / ha } else { 0.0 }).collect()
+    theirs.iter().enumerate().map(|(t, ha)| if *ha > 0.1 { mouths.get(t).map_or(0.0, |n| n * look.given(&cost::EATS) / ha) } else { 0.0 }).collect()
+}
+
+/// Million kilocalories that a tonne of a crop comes to in the house of whoever has reaped it and taken off the seed.
+fn fills_a_tonne(lay: &Lay, c: u16) -> f64 {
+    let crop = &lay.crops[c as usize];
+    (lay.feeds[c as usize] * crop.yields) as f64 / crop.leaves_main(crop.yields as f64, 1.0).max(1e-6)
 }
 
 /// What families sow before anything else: the bread of their own house until the next harvest, and the seed for it
@@ -532,7 +540,7 @@ fn own_bread(f: &Fields, look: &Look, minds: &[choose::Verdict], yields: &[Vec<f
     let eats = eats_a_hectare(f, look, minds, mouths, each);
     minds.iter().zip(yields).map(|(v, y)| {
         let mut out = [(NONE, 0.0); 2];
-        let fills = |c: u16| { let crop = &f.lay.crops[c as usize]; y[c as usize] * (f.lay.feeds[c as usize] * crop.yields) as f64 / crop.leaves_main(crop.yields as f64, 1.0).max(1e-6) };
+        let fills = |c: u16| y[c as usize] * fills_a_tonne(&f.lay, c);
         let kinds: Vec<u16> = crate::held::best_food(&f.lay, v.tract).into_iter().map(|c| c.1).filter(|c| fills(*c) > 0.0).take(2).collect();
         for (slot, c) in out.iter_mut().zip(&kinds) { *slot = (*c, v.would * (eats[v.town] / fills(*c)).min(crate::held::FED_FROM as f64) as f32 / kinds.len() as f32); }
         out
@@ -540,8 +548,9 @@ fn own_bread(f: &Fields, look: &Look, minds: &[choose::Verdict], yields: &[Vec<f
 }
 
 /// Turns what each farmer thought best for himself into what the country lives on. What families eat of
-/// their own they sow first ([`own_bread`]; `mouths` says how many they are in each town). The other fields go to
-/// the crops by how many hectares of each are still wanted, to each farm those that bear best there; if
+/// their own they sow first ([`own_bread`]; `mouths` says how many they are in each town, and how many people there are in all). They
+/// buy so much less, and of everything that is eaten so much less is asked of the other fields: the towns want what they
+/// want. The other fields go to the crops by how many hectares of each are still wanted, to each farm those that bear best there; if
 /// there is not ground enough for all, each has so much less. Of every herd that grazes there are so
 /// much more or fewer, on all farms alike and no more than find grass, until as much comes of them as
 /// is wanted. Pigs and hens beyond those that live on what falls off a farm make up what the grass
@@ -550,7 +559,7 @@ fn own_bread(f: &Fields, look: &Look, minds: &[choose::Verdict], yields: &[Vec<f
 /// is would be wanted for all of it, and what each crop bears here.
 ///
 /// Left to themselves on one morning they would all sow the crop that pays a hundredth more.
-fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Verdict], mouths: &[f64], wanted: &[f64], each: f64) -> (Taken, Vec<(CropId, f64)>) {
+fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Verdict], mouths: (&[f64], f64), wanted: &[f64], each: f64) -> (Taken, Vec<(CropId, f64)>) {
     let lay = &f.lay;
     let again = look.given(&SAME_AGAIN);
     let live = look.given(&YOUNG_LIVE);
@@ -591,20 +600,32 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         if ground > 0.0 && tonnes > 0.0 { usual[c] * ground / tonnes } else { 1.0 }
     };
     let takes = |cover: usize, to_sow: &[f64]| (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == cover).map(|c| to_sow[c] * whole(c)).sum::<f64>();
-    // What the families sow for themselves is a part of what is wanted, or more than that.
-    let bread = own_bread(f, look, minds, &yields, mouths, each);
+    let bread = own_bread(f, look, minds, &yields, mouths.0, each);
     // Hectares of the usual kind that so large a part of a farm comes to under one crop. The more of a farm one crop has the
     // less it bears there.
     let bears = |field: f64, y: &[f64], c: usize, share: f64| share * field * y[c] * (1.0 - again * share) / usual[c];
-    let mut sown_for_bread = vec![0.0f64; crops];
-    for ((v, y), own) in minds.iter().zip(&yields).zip(&bread) { for (c, share) in own.iter().filter(|b| b.0 != NONE) { sown_for_bread[*c as usize] += bears(ha(v), y, *c as usize, *share as f64); } }
-    let more_than_wanted: f64 = (0..crops).map(|c| (sown_for_bread[c] - to_sow[c]).max(0.0) * whole(c)).sum();
-    let fields = takes(PLOUGH, &to_sow) + more_than_wanted;
+    // Million kilocalories that they sow for themselves, and hectares of the usual kind; and what is asked of all fields that comes on
+    // a table at last. Their part of that, by heads, is what their own bread takes the place of.
+    let (mut fills, mut theirs) = (0.0f64, vec![0.0f64; crops]);
+    for ((v, y), own) in minds.iter().zip(&yields).zip(&bread) {
+        for (c, share) in own.iter().filter(|b| b.0 != NONE) {
+            let ha = bears(ha(v), y, *c as usize, *share as f64);
+            theirs[*c as usize] += ha;
+            fills += ha * usual[*c as usize] * fills_a_tonne(lay, *c);
+        }
+    }
+    let on_table = cost::food_in(look.facts);
+    let feeds = |c: usize| on_table[lay.goods[lay.crops[c].gives[0].0 as usize].index()];
+    let asked: f64 = (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == PLOUGH).map(|c| to_sow[c] * usual[c] * lay.crops[c].gives[0].1 as f64 * feeds(c)).sum();
+    let part = (mouths.0.iter().sum::<f64>() / mouths.1.max(1.0)).min(1.0);
+    let less_bought = if asked > 0.0 { (fills / asked).min(part) } else { 0.0 };
+    for c in (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && feeds(*c) > 0.0) { to_sow[c] *= 1.0 - less_bought; }
+    let fields = takes(PLOUGH, &to_sow) + (0..crops).map(|c| theirs[c] * whole(c)).sum::<f64>();
     let would_take = fields;
     // Of the ploughland so much can be sown as the farmers' own rule lets them: the more is hoed, the
     // less has to rest.
     let ploughed: f64 = minds.iter().map(ha).sum();
-    let hoed: f64 = (0..crops).filter(|c| to_sow[*c] > 0.0 && lay.crops[*c].cover == PLOUGH && lay.crops[*c].rests).map(|c| to_sow[c] * whole(c)).sum();
+    let hoed: f64 = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && lay.crops[*c].rests).map(|c| (to_sow[c] + theirs[c]) * whole(c)).sum();
     let hoed = hoed / fields.max(ploughed).max(1e-9);
     let may: f64 = minds.iter().map(|v| ha(v) * (1.0 - choose::lies_fallow(look, &f.towns[v.town], hoed, (fields / ploughed.max(1e-9)).min(1.0)))).sum();
     let mut order: Vec<usize> = (0..minds.len()).collect();
@@ -622,33 +643,32 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     // bear best there. Tells what of each is left unsown.
     type Sown = Vec<[(u16, f32); FIELDS_KEPT]>;
     let share_out = |full: f64, less: f64| -> (Sown, Vec<f64>) {
-        let mut left: Vec<f64> = to_sow.iter().zip(&sown_for_bread).map(|(n, own)| (n * less - own).max(0.0)).collect();
+        let mut left: Vec<f64> = to_sow.iter().map(|n| n * less).collect();
         let mut plans: Sown = vec![[(NONE, 0.0); FIELDS_KEPT]; minds.len()];
         for n in &order {
             let (v, y, own) = (&minds[*n], &yields[*n], &bread[*n]);
             let field = ha(v);
             if field <= 0.0 { continue; }
-            let mut slots = 0;
-            for b in own.iter().filter(|b| b.0 != NONE && b.1 > 0.0) { plans[*n][slots] = *b; slots += 1; }
-            let full = full - own.iter().map(|b| b.1 as f64).sum::<f64>();
-            if full <= 0.0 { continue; }
+            let full = (full - own.iter().map(|b| b.1 as f64).sum::<f64>()).max(0.0);
             let has = |c: usize| own.iter().find(|b| b.0 as usize == c).map_or(0.0, |b| b.1 as f64);
             let mut best: Vec<(f64, usize)> = (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH && left[*c] > 0.0 && y[*c] > 0.0).map(|c| (left[c] * maths::pow(y[c] / usual[c], 2.0), c)).collect();
             best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-            // A field for each kind, and those of their bread are taken.
-            let mut free = FIELDS_KEPT - slots;
-            best.retain(|b| { let room = has(b.1) > 0.0 || free > 0; if room && has(b.1) <= 0.0 { free -= 1; } room });
+            best.truncate(FIELDS_KEPT);
             let all: f64 = best.iter().map(|b| b.0).sum();
-            for (part, c) in best {
+            for (slot, (part, c)) in plans[*n].iter_mut().zip(best) {
                 // No more than is still wanted of it.
                 let more = |share: f64| bears(field, y, c, has(c) + share) - bears(field, y, c, has(c));
                 let share = part / all * full;
                 let share = share * (left[c] / more(share).max(1e-9)).min(1.0);
                 left[c] = (left[c] - more(share)).max(0.0);
-                match plans[*n].iter_mut().find(|p| p.0 as usize == c) {
-                    Some(p) => p.1 += share as f32,
-                    None => { plans[*n][slots] = (c as u16, share as f32); slots += 1; }
-                }
+                *slot = (c as u16, share as f32);
+            }
+            // Their bread stands beside what else is sown of the same corn, or takes the place of what least is sown of.
+            for (c, share) in own.iter().filter(|b| b.0 != NONE && b.1 > 0.0) {
+                let of_bread = |p: &(u16, f32)| own.iter().any(|b| b.0 == p.0 && b.0 != NONE);
+                let plan = &mut plans[*n];
+                let at = plan.iter().position(|p| p.0 == *c).or_else(|| plan.iter().position(|p| p.0 == NONE)).or_else(|| (0..FIELDS_KEPT).filter(|m| !of_bread(&plan[*m])).min_by(|a, b| plan[*a].1.total_cmp(&plan[*b].1)));
+                if let Some(at) = at { plan[at] = (*c, share + plan[at].1); }
             }
         }
         (plans, left)
@@ -975,9 +995,11 @@ fn settle(f: &mut Fields, look: &Look, i: usize, lies: Lies, tray: &mut Tray) {
 
 /// Puts a farmer's first plan into the ground as it stands on this day of the year.
 fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
+    // The plan wants what a year eats that goes as planned, and may want less than the ploughland of the country could bear. Nobody
+    // leaves half his field bare for that and has nothing over: on the rest he sows corn, for the barn, the beasts and a worse year.
+    crate::held::sows_the_rest(f, i, &mut v.plan);
     if v.plan.iter().all(|p| p.0 == NONE) {
-        // Nothing seemed to pay at guessed prices. People eat all the same: the crops that
-        // do best here.
+        // No corn does well here. Then whatever does best.
         let mut best: Vec<(u8, u16)> = (0..f.lay.crops.len())
             .filter(|c| f.lay.crops[*c].cover == PLOUGH && f.towns[f.town_of[i] as usize].crops[*c])
             .map(|c| (f.lay.crop_at(i, c).0[0], c as u16))

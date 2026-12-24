@@ -1008,6 +1008,24 @@ pub(crate) fn eats_first(f: &Fields, i: usize) -> [(u16, f32); FIELDS_KEPT] {
     plan
 }
 
+/// Sows with what feeds best there the part of a field that nobody has a plan for, as far as a field can be sown.
+pub(crate) fn sows_the_rest(f: &Fields, i: usize, plan: &mut [(u16, f32); FIELDS_KEPT]) {
+    let rest = FED_FROM - plan.iter().filter(|p| p.0 != NONE).map(|p| p.1).sum::<f32>();
+    let corn = eats_first(f, i);
+    let all: f32 = corn.iter().map(|c| c.1).sum();
+    if rest <= 0.02 || all <= 0.0 { return; }
+    let mut left = rest;
+    for (c, share) in corn.into_iter().filter(|c| c.0 != NONE) {
+        let Some(p) = plan.iter().position(|p| p.0 == c).or_else(|| plan.iter().position(|p| p.0 == NONE)) else { continue };
+        let more = rest * share / all;
+        plan[p] = (c, more + if plan[p].0 == NONE { 0.0 } else { plan[p].1 });
+        left -= more;
+    }
+    // For what has no field of its own left there is more of the others.
+    let is_food = |c: u16| c != NONE && f.lay.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
+    if left > 0.01 && let Some(p) = plan.iter_mut().filter(|p| is_food(p.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { p.1 += left; }
+}
+
 /// Sees to it that so much of a tract's plan is food as the families on it eat. Whoever lives from
 /// a field sows his bread first and tobacco on what is left: he cannot wait to see what the market
 /// will have for him in March.
