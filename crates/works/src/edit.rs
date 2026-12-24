@@ -121,7 +121,8 @@ fn first_of_its_kind(w: &mut Workplace, build: BuildId, size: f64, look: &Look) 
 }
 
 /// Puts a plant into a works as if it had always stood there, or so many small ones that are
-/// so large together, with coin and stock for the first weeks to come when its purse is open.
+/// so large together, with the coin and the stuff that such a works keeps at any other time ([`crate::stores`]), to come
+/// when its purse is open.
 #[allow(clippy::too_many_arguments)]
 pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, size: f64, count: u32, cost: f64, lode: Option<Working>, a_week: Option<f64>, look: &Look) {
     let facts = look.facts;
@@ -151,16 +152,15 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
             machine::as_ever(&mut w.lines[n]);
         }
     }
-    let weeks = look.given(&FIRST_STOCK);
-    let l = &w.lines[n];
-    let runs = l.wished;
-    let gift = w.gift.get_or_insert_with(Gift::default);
-    gift.coin += (l.sum.gross * runs * weeks).max(1.0);
-    for (g, a) in &l.sum.takes {
-        if !quick(&facts.goods[*g]) { put(&mut gift.goods, *g, a * runs * weeks * 0.5); }
-    }
     w.change(WorksState::Running, look.day);
     crate::week::set_out(w, look);
+    let l = &w.lines[n];
+    let runs = l.wished;
+    let coin = (l.sum.gross * runs * w.purse_weeks).max(1.0);
+    let stuff: Vec<(GoodId, f64)> = l.sum.takes.iter().filter(|t| !quick(&facts.goods[t.0])).filter_map(|(g, a)| w.shelf(*g).map(|s| (*g, a * runs * (1.0 + crate::stores::stands(w, s, w.shelves[s].usual, look).weeks(1.0))))).collect();
+    let gift = w.gift.get_or_insert_with(Gift::default);
+    gift.coin += coin;
+    for (g, a) in stuff { put(&mut gift.goods, g, a); }
     let (main, sells) = (w.lines[n].main(facts), runs * w.lines[n].out(facts));
     if let Some(s) = w.shelf(main) { w.shelves[s].flow += sells; }
 }

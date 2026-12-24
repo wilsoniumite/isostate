@@ -161,7 +161,7 @@ base::givens! { pub GIVENS:
     /// The share of a plant that a founder counts on borrowing.
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
-    FIRST_STOCK = 8.0, "weeks", Chosen, "the same as is kept in the purse later";
+    FIRST_STOCK = 8.0, "weeks", Chosen, "a guess: until its own sales pay for the next stuff; what it keeps later is another matter (`works::stores`)";
     /// What it made lies on its shelf on the first day of the old country.
     FIRST_SHELF = 2.0, "weeks", Chosen, "a guess: made last week and the week before";
     /// A machine or a part that nobody sells yet needs a maker first, and before that
