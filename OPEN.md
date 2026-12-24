@@ -489,7 +489,7 @@ well:
   head is said to eat in a year 0.35 leave a larder. Two thirds of all food cost nobody anything, and every figure of hunger,
   of the price of corn and of what a wage buys has been read in a country that eats for nothing. The mend is one commit on the branch
   `piece/leaves-its-plan-dinner`. With it the small region goes from 190,000 to 175,000 to 187,000 at the end of 1750 and 141,000 to 165,000 a year
-  later (four lucks), and of 480,000 in 1900 PD1900 are left after a year. It waits because the country of 1900 has to live, and
+  later (four lucks), and of 480,000 in 1900 275,000 are left after a year. It waits because the country of 1900 has to live, and
   it ought to be the first thing that the next piece on food takes in. What the country lacks, on the small region in 1750 with the dinner, million
   kilocalories a head and year: 1.25 come off the land and the plan has 1.43; 0.25 rot, of which the plan knows the fruit only; and oil, bacon, butter, flour,
   sugar and fish are pressed, salted, churned, ground and landed at a third of the plan, so people eat twice its corn, and corn is five times as dear by July.
