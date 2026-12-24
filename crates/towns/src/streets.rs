@@ -487,7 +487,7 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     let rooms = hands * g.get(&HEADS_A_HAND) * g.get(&ROOMS_A_HEAD);
     // There and back on every working day, for each hand; shared by the rooms its family
     // lives in.
-    let walked = 2.0 * cost::WORK_DAYS * near / 1000.0 * g.get(&WINDS) / g.get(&WALKS_KMH) * hour * g.get(&HOUR_WORTH) * hands / rooms;
+    let walked = 2.0 * cost::WORK_DAYS * near / 1000.0 * g.get(&WINDS) * cost::about_km(look, town, hour) * hands / rooms;
     let luck = look.luck(land.tracts[tract].key, "a lane among the fields");
     let who = builder(look, today, town, t, luck)?;
     let under = land.under(at)?;

@@ -148,7 +148,7 @@ impl Banks {
             if earns <= b.patience { continue; }
             let (town, until) = (b.town, look.day + look.given(&given::ASKS_DAYS) as i32);
             let why = Said::new("banks.stake.begins").with(Arg::Town(town));
-            tray.call(Call::Stake { by: who, purse, town, coin: own, earns, parts: 1000, until, why });
+            tray.call(Call::Stake { by: who, purse, town, coin: own, earns, parts: 1000, until, why, gains: None });
             let b = &mut self.banks[id];
             (b.wants, b.put_in, b.good_for, b.asks_until) = (own, Coin::NONE, Coin::NONE, Some(until));
         }
@@ -250,7 +250,7 @@ impl Banks {
             if lacks.is_some() {
                 let until = look.day + look.given(&given::ASKS_DAYS) as i32;
                 let why = Said::new("banks.stake.own").with(Arg::Town(town));
-                tray.call(Call::Stake { by: who, purse, town, coin: lacks, earns: self.owners_get(look, child), parts: parts(lacks), until, why });
+                tray.call(Call::Stake { by: who, purse, town, coin: lacks, earns: self.owners_get(look, child), parts: parts(lacks), until, why, gains: None });
                 self.banks[child].asks_until = Some(until);
             }
         }

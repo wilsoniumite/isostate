@@ -107,7 +107,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
     let (home_weeks, shop_weeks) = (slow_to_go(today.wares.home), slow_to_go(today.wares.shop));
     // Pounds a year for each room and each kilometre that its people have to market.
     let trips = markets::goes(look.givens)[0].trips;
-    let a_km = 2.0 * trips / look.given(&WALKS_KMH) * look.given(&HOUR_WORTH) * hour / look.given(&ROOMS_A_HEAD);
+    let a_km = 2.0 * trips * cost::about_km(look, id, hour) / look.given(&ROOMS_A_HEAD);
     // A town has thousands of rows of houses and a handful of kinds: rooms in one, and for each
     // room what it takes to keep, to warm and to pay for.
     let kind_of = |h: &Houses| {

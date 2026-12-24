@@ -126,6 +126,11 @@ impl Parts {
         self.each().into_par_iter().zip(trays.par_iter_mut()).zip(&HEAR).with_max_len(1).for_each(one);
     }
 
+    /// Whom everybody has in his pay when an old country is laid out, and who goes out to work.
+    pub(crate) fn engage(&mut self, look: &Look, opening: &Opening, trays: &mut [Tray]) {
+        self.each().into_par_iter().zip(trays.par_iter_mut()).with_max_len(1).for_each(|(part, tray)| part.engage(look, opening, tray));
+    }
+
     /// Everybody's pages, one after another, because they share one board. Laws and ideas
     /// come first, since works look up how long the law lets people work, and towns second,
     /// since merchants need a row for each.

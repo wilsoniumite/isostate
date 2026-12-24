@@ -23,7 +23,10 @@ pub enum Call {
     /// share of what will be left over. Each group decides for itself, on what it has to
     /// spare and how patient it is. Whoever joins pays (`Why::Founded`) and agrees a
     /// `Terms::Owned` for its part of `parts`, both on the same day.
-    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said },
+    ///
+    /// Of a line `gains` says what it would save. Whoever holds ground along it or trades there may join
+    /// for that, though it earns too little for anybody else: each by his own sum (`cost::along`).
+    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said, gains: Option<Gains> },
 
     /// Farmland is for sale: so much of what is worked round a town, for so much coin, and whoever
     /// has it is paid so much rent a year by the farms there. Each group of the town decides for
@@ -95,6 +98,11 @@ pub enum Call {
     /// A purse or a store asked for is open.
     Opened { owner: Party, purse: PurseId, store: StoreId },
 }
+
+/// What a line between two towns would save whoever sends something by it: pounds that a tonne and a
+/// traveller cost less than now when the toll is paid, and what a tonne costs now.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Gains { pub towns: [TownId; 2], pub tonne: f64, pub person: f64, pub was: f64 }
 
 /// Houses of one owner in one street, with what a year or more of rain has done to them.
 #[derive(Clone, Debug, Serialize, Deserialize)]

@@ -224,6 +224,8 @@ pub(crate) struct Group {
 
     pub able: Able,
     pub jobs: Vec<Held>,
+    /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
+    pub servants: Vec<Held>,
     pub leases: Vec<DealId>,
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,
@@ -317,6 +319,7 @@ impl Group {
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),
+            servants: Vec::new(),
             leases: Vec::new(),
             rooms: 0.0,
             lasting: 0.0,

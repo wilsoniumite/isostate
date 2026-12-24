@@ -24,6 +24,10 @@ pub const WEEKS_A_MONTH: f64 = 52.0 / 12.0;
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Stage {
     pub name: String,
+    /// Where it is: 0 for the thing itself, and each station or basin that belongs to it a place of its
+    /// own. What is at one place is done one after another, and gangs at two places are not in each
+    /// other's way.
+    pub place: u8,
     /// All that is laid in it, done or not.
     pub goods: Vec<(GoodId, f64)>,
     /// The hours of all of it, if the builders have the machines they were reckoned with.
@@ -37,6 +41,8 @@ pub struct Stage {
     pub by_hand: Vec<(TradeId, f64)>,
     /// Which part of the machines' work falls to hands, as last looked at.
     pub lacks: f64,
+    /// By how much it has turned out larger than it was drawn. All that stands above has it in it.
+    pub more: f64,
 }
 
 impl Stage {
@@ -55,7 +61,7 @@ impl Stage {
             }
         }
         let by_hand = by_hand(look, town, &bill.hired);
-        Stage { name: name.to_string(), goods: keep(&goods), hours: keep(&bill.hours), weeks: weeks.max(1.0), done: 0.0, wear: keep(&wear), by_hand, lacks: 0.0 }
+        Stage { name: name.to_string(), place: 0, goods: keep(&goods), hours: keep(&bill.hours), weeks: weeks.max(1.0), done: 0.0, wear: keep(&wear), by_hand, lacks: 0.0, more: 0.0 }
     }
     fn is_empty(&self) -> bool { self.goods.is_empty() && self.hours.is_empty() }
 
@@ -66,6 +72,12 @@ impl Stage {
         self.by_hand.iter().for_each(|(t, h)| put(&mut all, *t, h * self.lacks));
         Cow::Owned(all)
     }
+}
+
+/// Weeks until all of it is done, if nothing is wanting: as many as the place takes that takes longest.
+pub fn weeks_left(stages: &[Stage]) -> f64 {
+    let places = stages.iter().map(|s| s.place).max().unwrap_or(0);
+    (0..=places).map(|p| stages.iter().filter(|s| s.place == p).map(|s| s.weeks * (1.0 - s.done).max(0.0)).sum::<f64>()).fold(0.0, f64::max)
 }
 
 /// The smallest amount that can be bought or laid. What is wanted below that is not there

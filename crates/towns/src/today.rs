@@ -53,7 +53,7 @@ pub(crate) fn posted(look: &Look, town: TownId) -> bool { town.index() < look.bo
 pub(crate) fn seen(look: &Look, town: TownId, ware: WareId) -> Seen { if posted(look, town) { look.board.seen(town, ware) } else { Seen::default() } }
 
 /// Whoever carries and digs, which nearly anybody can do.
-fn common_trade(look: &Look) -> Option<TradeId> {
+pub(crate) fn common_trade(look: &Look) -> Option<TradeId> {
     let years = |t: &facts::Trade| t.school_years + t.work_years;
     let of = |usual: bool| {
         look.facts
