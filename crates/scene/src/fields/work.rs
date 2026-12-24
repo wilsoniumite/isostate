@@ -3,7 +3,14 @@
 //! The farms say on the board, crop by crop, how many people and teams were out today, with what, and
 //! how far they have come ([`board::Standing`]); and for each town how much lies in the ricks and who
 //! threshes, feeds and fells ([`board::YardLine`]). This puts them there: one drawn figure is one of
-//! those people, one drawn team is one team. Where the farms say that nobody was out, nobody is.
+//! those people, one drawn team is one team, up to a budget for each field ([`MOST_HANDS`] and the
+//! like). Where the farms say that nobody was out, nobody is.
+//!
+//! Machines that are through with a farm in an hour or a day would hardly ever be seen, so they are
+//! drawn so many times as often as they are there ([`WEEDS_SEEN`], [`THRESHES_SEEN`]). And some
+//! are there with what the farms have told of something else: a wagon where a field is brought in,
+//! somebody with the cows and with a flock, somebody at a fire where ground was cleared, and four
+//! round a threshing machine.
 //!
 //! It is done in two steps, as everything that changes with the week is. `survey` goes over the
 //! ground once, when a patch is laid: along which lines one can walk on each field, where the rick
@@ -29,6 +36,7 @@ use kit::{AnimalState, FarmPart, FieldPart, Ink, Load, PersonState, Piece, Piece
 use land::Use;
 use record::Sight;
 use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 type At = [f32; 3];
@@ -43,6 +51,9 @@ pub(crate) const CLEARS_HA: f32 = 0.05;
 const CLEARING_M: f64 = 19.0;
 /// Hours that go into one drawn stump before it is out of the ground. It stands for several.
 const A_STUMP_H: f32 = 12.0;
+/// So many small beasts have somebody with them. His place is looked out for some fewer, since a patch
+/// is not laid anew for every lamb (`stage::marks`).
+const A_FLOCK: f32 = 25.0;
 /// Metres a second at which a team, a sower and a mower go, as they are drawn: larger than life they
 /// take larger steps.
 const TEAM: f32 = 1.7;
@@ -51,9 +62,6 @@ const MOWS: f32 = 0.45;
 
 /// A field on which somebody may be seen.
 pub(crate) struct Acre {
-/// So many small beasts have somebody with them. His place is looked out for some fewer, since a patch
-/// is not laid anew for every lamb (`stage::marks`).
-const A_FLOCK: f32 = 25.0;
     pub tract: TractId,
     what: Use,
     place: u16,
@@ -281,14 +289,60 @@ pub(crate) struct Work {
     pub movers: Vec<Mover>,
     pub smoke: Vec<Smoke>,
     pub pieces: Vec<Piece>,
-    /// Two days on which the same people do the same have the same mark.
-    pub mark: u64,
+}
+
+impl Work {
+    /// Two days on which the same people do the same in the same places have the same mark. It is
+    /// taken from what is there and not from the reasons for it, so that nothing can be forgotten: a
+    /// patch that has been looked at all spring shows what one shows that is laid today.
+    pub fn mark(&self) -> u64 {
+        let mut n = DefaultHasher::new();
+        let at = |n: &mut DefaultHasher, p: &At| p.iter().for_each(|x| n.write_u32(x.to_bits()));
+        self.pieces.hash(&mut n);
+        for p in &self.placed {
+            n.write_u32(p.piece);
+            at(&mut n, &p.at);
+            n.write_u32(p.turn.to_bits());
+            n.write_u32(p.risen.to_bits());
+        }
+        for m in &self.movers {
+            (&m.pieces, &m.home, m.begins.to_bits(), m.metres_a_second.to_bits(), m.back).hash(&mut n);
+            m.line.iter().for_each(|p| at(&mut n, p));
+        }
+        for s in &self.smoke {
+            at(&mut n, &s.at);
+            n.write_u32(s.much.to_bits());
+        }
+        n.finish()
+    }
 }
 
 struct Crew<'a> { all: &'a Catalogue, out: Work, rows: BTreeMap<Piece, u32>, first: u32, year: i32, size: u8 }
 
 /// So many of something, when there is half of one now and then: over many places the sum is right.
 fn count(x: f32, luck: f64, most: usize) -> usize { ((x.max(0.0) as f64 + luck) as usize).min(most) }
+
+/// More than so many are not drawn on one field, whatever the farm has out there: the budget of the
+/// picture. A tract has up to four fields in hand for each crop, so it comes to this only on the
+/// largest, where hundreds lift roots.
+const MOST_TEAMS: usize = 3;
+const MOST_SOWERS: usize = 4;
+const MOST_HANDS: usize = 14;
+/// A machine that hoes or sprays, and one that threshes, is drawn so many times as often as it is there.
+const WEEDS_SEEN: f32 = 3.0;
+const THRESHES_SEEN: f64 = 4.0;
+
+/// Those of a crop, dealt out among the gangs at work on it. If they cannot be shared evenly, the odd
+/// ones are on one field this week and on another the next.
+fn dealt(all: usize, here: &Here, day: Day, most: usize) -> usize {
+    let gangs = here.gangs.max(1);
+    let turn = (here.gang as i64 + day.0.div_euclid(7) as i64).rem_euclid(gangs as i64) as usize;
+    (all / gangs + usize::from(turn < all % gangs)).min(most)
+}
+/// Whoever was out for half a day or so counts as one.
+fn people(hands: f32) -> usize { count(hands, 0.6, usize::MAX) }
+/// Somebody was out with a team, if only for a part of the day.
+fn teams(of: &AtWork) -> usize { of.teams.round().max(1.0) as usize }
 
 fn lerp(a: At, b: At, t: f32) -> At { [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t] }
 
@@ -311,7 +365,6 @@ impl Crew<'_> {
         self.rows.insert(piece, n);
         n
     }
-    fn mark(&mut self, with: u64) { self.out.mark = Key(self.out.mark).and(with).0; }
     /// Turned as the drawing has it: at nought its front looks north.
     fn put(&mut self, what: PieceWhat, turn: u8, at: At, angle: f32, of: Thing) { self.risen(what, turn, at, angle, 1.0, of); }
     fn risen(&mut self, what: PieceWhat, turn: u8, at: At, angle: f32, risen: f32, of: Thing) {
@@ -380,23 +433,20 @@ impl Crew<'_> {
         let is_on = (0.0..1.0).contains(&here.gone);
         // The band that the work has come to.
         let band = acre.rows.iter().rposition(|r| r.within <= here.gone).unwrap_or(0).min(bands - 1);
-        let gangs = here.gangs as f32;
         match here.growth {
             Growth::Sowing if is_on => {
-                self.mark(band as u64 ^ 0x50);
                 let lane = Self::lane(acre, band, 0.22, 0.78);
                 if let Some(w) = s.work[0] {
                     match self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.005) {
-                        // Somebody was out with every team, if only for a part of the day.
-                        Some(team) => { let v = self.vehicle(team, Load::Empty); self.file(v, (w.teams / gangs).ceil().min(3.0) as usize, &lane, TEAM, 44.0, key, of) }
-                        None => self.abreast(acre, band, PersonState::Digging, count(w.hands / gangs, 0.6, 12), key, of),
+                        Some(team) => { let v = self.vehicle(team, Load::Empty); self.file(v, dealt(teams(&w), here, day, MOST_TEAMS), &lane, TEAM, 44.0, key, of) }
+                        None => self.abreast(acre, band, PersonState::Digging, dealt(people(w.hands), here, day, MOST_HANDS), key, of),
                     }
                 }
                 if let Some(w) = s.work[1] && band > 0 {
                     let lane = Self::lane(acre, band - 1, 0.3, 0.7);
                     match self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.005) {
-                        Some(team) => { let v = self.vehicle(team, Load::Empty); self.file(v, 1, &lane, TEAM, 40.0, key.and(1), of) }
-                        None => { let p = self.person(PersonState::Sowing); self.file(p, count(w.hands / gangs, 0.7, 4), &lane, STROLL, 16.0, key.and(1), of) }
+                        Some(team) => { let v = self.vehicle(team, Load::Empty); self.file(v, dealt(teams(&w), here, day, 1), &lane, TEAM, 40.0, key.and(1), of) }
+                        None => { let p = self.person(PersonState::Sowing); self.file(p, dealt(people(w.hands), here, day, MOST_SOWERS), &lane, STROLL, 16.0, key.and(1), of) }
                     }
                 }
             }
@@ -407,24 +457,20 @@ impl Crew<'_> {
                 let share = (acre.m2 / 10_000.0 / s.ha.max(0.1) as f64).min(1.0) as f32;
                 let at = (unit(week, 3) * bands as f64) as usize;
                 match self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.0) {
-                    Some(team) => if count(w.teams * share * 3.0, unit(week, 4), 1) > 0 {
-                        self.mark(week.0);
+                    Some(team) => if count(w.teams * share * WEEDS_SEEN, unit(week, 4), 1) > 0 {
                         let v = self.vehicle(team, Load::Empty);
                         self.file(v, 1, &Self::lane(acre, at, 0.3, 0.7), TEAM * 1.3, 40.0, week, of);
                     },
                     None => {
                         let n = count(w.hands * share, unit(week, 4), 8);
-                        if n > 0 { self.mark(week.0); self.abreast(acre, at, PersonState::Hoeing, n, week, of); }
+                        if n > 0 { self.abreast(acre, at, PersonState::Hoeing, n, week, of); }
                     }
                 }
             }
             Growth::Ripe => {
                 let Some(w) = s.work[0] else { return self.left_over(acre, here, None, FarmWork::Reap, key, of) };
                 let team = self.team(with(w.kind), w.kind).filter(|_| w.teams > 0.005);
-                if is_on {
-                    self.mark(band as u64 ^ 0x9e);
-                    self.bring_in(acre, here, year, w, team, band, key, of);
-                }
+                if is_on { self.bring_in(acre, here, year, w, team, band, key, day, of); }
                 self.left_over(acre, here, team, w.kind, key, of);
             }
             _ => {}
@@ -451,22 +497,20 @@ impl Crew<'_> {
     /// Mowers in a slanting line with those who gather and bind behind them, or a machine; and the
     /// wagon.
     #[allow(clippy::too_many_arguments)]
-    fn bring_in(&mut self, acre: &Acre, here: &Here, year: &Year, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, of: Thing) {
-        let gangs = here.gangs as f32;
+    fn bring_in(&mut self, acre: &Acre, here: &Here, year: &Year, w: AtWork, team: Option<VehicleWhat>, band: usize, key: Key, day: Day, of: Thing) {
         // They walk where it has just been cut, along what is still standing.
         let middle = acre.middle(band);
         let begun = band > 0 || here.gone >= middle;
         let edge = if here.gone >= middle { band } else { band.saturating_sub(1) };
         let along_it = if begun { [0.7, 0.93] } else { [0.0, 0.12] };
-        let mut hands = w.hands / gangs;
+        // Whoever drives is drawn with his machine.
+        let hands = if team.is_some() { w.hands - w.teams } else { w.hands };
         if let Some(team) = team {
-            let n = (w.teams / gangs).ceil().min(3.0) as usize;
             let v = self.vehicle(team, Load::Empty);
-            self.file(v, n, &Self::lane(acre, edge, along_it[0], along_it[1]), TEAM, 40.0, key, of);
-            hands -= w.teams / gangs;
+            self.file(v, dealt(teams(&w), here, day, MOST_TEAMS), &Self::lane(acre, edge, along_it[0], along_it[1]), TEAM, 40.0, key, of);
         }
         let state = if matches!(w.kind, FarmWork::Lift | FarmWork::Pick) { PersonState::Digging } else { PersonState::Reaping };
-        let n = count(hands, 0.6, 14);
+        let n = dealt(people(hands), here, day, MOST_HANDS);
         if state == PersonState::Digging { return self.abreast(acre, band, state, n, key, of); }
         // An even one has the scythe and an odd one the rake.
         let (cut, gather) = if team.is_some() { (0, n) } else { (n.div_ceil(2), n / 2) };
@@ -516,7 +560,6 @@ impl Crew<'_> {
             let middle = acre.middle(j);
             let since = (here.gone - middle) * here.days;
             if here.gone < middle || !days.contains(&since) || acre.odd[j] { continue; }
-            self.mark(j as u64 ^ 0x700);
             let (a, b) = acre.band(j);
             let long = Self::long(a);
             let n = (long / apart).floor() as usize;
@@ -541,13 +584,11 @@ impl Crew<'_> {
         if acre.stumps.is_empty() || stumps <= 0.0 { return; }
         let of = Thing::Tract(acre.tract);
         let left = ((stumps / A_STUMP_H).ceil() as usize).min(acre.stumps.len());
-        self.mark(left as u64 ^ 0x3700);
         for (i, at) in acre.stumps.iter().take(left).enumerate() {
             if !self.seen(i) { continue; }
             self.put(PieceWhat::Tree { key: Key(0), shape: facts::PlantShape::Conifer, tall: 180, hard: false, state: TreeState::Stump }, (i % 8) as u8, *at, i as f32, of);
         }
         if cleared < CLEARS_HA { return; }
-        self.mark(0xf12e);
         // Whoever cleared a hectare in the last month was at it for all of the month.
         for (i, at) in acre.stumps.iter().rev().take((cleared * 2.0).ceil().clamp(1.0, 4.0) as usize).enumerate() {
             self.put(PieceWhat::Heap { ink: Ink::DarkTimber, wide: 30 }, i as u8, *at, i as f32 * 1.7, of);
@@ -559,7 +600,6 @@ impl Crew<'_> {
 
     /// Sheep on ground that rests.
     fn flock(&mut self, acre: &Acre, herd: Key, many: usize) {
-        self.mark(many as u64 ^ 0x5ee9);
         let of = Thing::Tract(acre.tract);
         for i in 0..many {
             if !self.seen(i) { continue; }
@@ -589,7 +629,6 @@ impl Crew<'_> {
                 let up = left.min(1.0);
                 let (at, angle) = s.ricks[n];
                 let up = (up * 6.0).ceil() / 6.0;
-                self.mark(n as u64 ^ (up * 6.0) as u64 * 97);
                 self.risen(PieceWhat::Farm(FarmPart::Rick), (unit(s.key, 200 + n as u64) * 8.0) as u8, at, angle, up as f32, of);
                 left -= 1.0;
                 n += 1;
@@ -599,7 +638,6 @@ impl Crew<'_> {
         // Of the machines of a town each farm has its share, one farm in twelve a reaper.
         let has = |good: &str| yard.owns.iter().find(|o| self.all.goods[o.0].name == good).is_some_and(|o| unit(s.key, key_of(good).0) < o.1 as f64 * mine);
         let left = [("combine", VehicleWhat::Combine), ("tractor", VehicleWhat::Tractor), ("reaper", VehicleWhat::Reaper), ("seed_drill", VehicleWhat::Drill)].into_iter().find(|m| has(m.0)).map_or(VehicleWhat::Cart, |m| m.1);
-        self.mark(left as u64);
         let loaded = left == VehicleWhat::Cart && unit(s.key, 62) < 0.4;
         let left = self.vehicle(left, if loaded { Load::Sacks } else { Load::Empty });
         self.put(left, (unit(s.key, 63) * 8.0) as u8, s.cart, s.turn + std::f32::consts::FRAC_PI_2, of);
@@ -610,8 +648,7 @@ impl Crew<'_> {
         let engine = self.team(yard.with[FarmWork::Thresh as usize], FarmWork::Thresh);
         let step = |a: f32, along: f32, out: f32| [s.beside[0] + a.cos() * along - a.sin() * out, s.beside[1], s.beside[2] - a.sin() * along - a.cos() * out];
         match engine {
-            Some(VehicleWhat::Thresher) => if count((t.teams as f64 * mine * 4.0) as f32, unit(week, 1), 1) > 0 {
-                self.mark(week.0);
+            Some(VehicleWhat::Thresher) => if count((t.teams as f64 * mine * THRESHES_SEEN) as f32, unit(week, 1), 1) > 0 {
                 let machine = self.vehicle(VehicleWhat::Thresher, Load::Empty);
                 // Its nose, where the strap goes round, is to the engine.
                 self.put(machine, 0, step(s.turn, -10.0, 0.0), s.turn - std::f32::consts::FRAC_PI_2, of);
@@ -626,7 +663,6 @@ impl Crew<'_> {
             Some(_) => {}
             None => {
                 let n = count((t.hands as f64 * mine) as f32, unit(week, 1), 4);
-                if n > 0 { self.mark(week.0 ^ n as u64); }
                 for i in 0..n {
                     let a = i as f32 * 6.28 / n as f32 + 0.4;
                     let at = [s.floor[0] + a.cos() * 3.6, s.floor[1], s.floor[2] - a.sin() * 3.6];
@@ -639,7 +675,6 @@ impl Crew<'_> {
             let own = heads / s.many.max(1) as f64;
             if own < 1.5 || snow > 0.4 { return; }
             let n = (own.round() as usize).clamp(2, if self.size == 0 { 9 } else { 4 });
-            self.mark(n as u64 ^ 0xc0);
             let mut pieces: Vec<u32> = (0..n).map(|i| self.row(PieceWhat::Animal { key, male: false, state: AnimalState::Walking }, ((s.key.0 >> i) % 8) as u8)).collect();
             pieces.push(self.row(self.person(PersonState::Herding), ((s.key.0 >> 9) % 8) as u8));
             self.go(pieces, line.clone(), 0.9, unit(s.key, 61), true, Vec::new(), of);
@@ -651,7 +686,6 @@ impl Crew<'_> {
         let week = key.and(day.0.div_euclid(7) as u64);
         let n = count(hands, unit(week, 1), 6);
         if n == 0 { return; }
-        self.mark(week.0 ^ n as u64);
         for i in 0..n {
             let a = (i as f32 + unit(week, 30 + i as u64) as f32 * 0.6) * 6.28 / n as f32;
             let far = 6.0 + 7.0 * unit(week, 40 + i as u64) as f32;
@@ -667,7 +701,7 @@ impl Crew<'_> {
 /// Everybody who is out in the fields and yards of a patch on a day.
 pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<TractId, Option<Year>>, snow: &dyn Fn(TractId) -> f32) -> Work {
     let size = laid.patch.key.size;
-    let mut crew = Crew { all: &sight.facts, out: Work { mark: 0x3a11d, ..Work::default() }, rows: BTreeMap::new(), first: laid.pieces.len() as u32, year: when.day.year(), size };
+    let mut crew = Crew { all: &sight.facts, out: Work::default(), rows: BTreeMap::new(), first: laid.pieces.len() as u32, year: when.day.year(), size };
     if size > SEEN { return crew.out; }
     let board = &sight.board;
     let yard_of = |t: TractId| board.tracts.get(t).and_then(|l| l.market).and_then(|m| board.yards.get(m));
@@ -701,7 +735,6 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
         let Some((place, _)) = of.get(week.0 as usize % of.len().max(1)) else { continue };
         let n = count(p.hands, 0.5, 9);
         for acre in laid.acres.iter().filter(|a| n > 0 && a.tract == *tract && a.what == what && a.place == *place) {
-            crew.mark(week.0 ^ n as u64);
             crew.abreast(acre, (unit(week, 2) * acre.bands() as f64) as usize, PersonState::Digging, n, week, Thing::Tract(*tract));
         }
     }
@@ -738,11 +771,6 @@ pub(crate) fn resting_m2(sight: &Sight, tract: TractId) -> f64 {
     (sight.land.tracts.get(tract).map_or(0.0, |t| t.m2_of(Use::Plough) as f64) - sown * 10_000.0).max(0.0)
 }
 
-/// The small beasts that live on the grass of a tract, if it has any.
-fn grazes(sight: &Sight, tract: TractId) -> Option<(Key, f64)> {
-    let all = &sight.facts;
-    sight.board.tracts.get(tract)?.herds.iter().filter_map(|(h, heads)| all.herds.get(*h).filter(|k| is_minded(all, k)).map(|k| (k.key, *heads as f64))).max_by(|a, b| a.1.total_cmp(&b.1))
-}
 /// The same in eighths of the ploughland, for what is only laid anew when it has changed by a step.
 pub(crate) fn resting_eighths(sight: &Sight, tract: TractId) -> u8 {
     let whole = sight.land.tracts.get(tract).map_or(0.0, |t| t.m2_of(Use::Plough) as f64);
@@ -753,3 +781,8 @@ pub(crate) fn resting_eighths(sight: &Sight, tract: TractId) -> u8 {
 /// live on what grows there as well.
 fn is_minded(all: &Catalogue, k: &facts::Herd) -> bool { k.grass > 0.4 && k.walks_km > 0.0 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t)) }
 
+/// The small beasts that live on the grass of a tract, if it has any.
+fn grazes(sight: &Sight, tract: TractId) -> Option<(Key, f64)> {
+    let all = &sight.facts;
+    sight.board.tracts.get(tract)?.herds.iter().filter_map(|(h, heads)| all.herds.get(*h).filter(|k| is_minded(all, k)).map(|k| (k.key, *heads as f64))).max_by(|a, b| a.1.total_cmp(&b.1))
+}

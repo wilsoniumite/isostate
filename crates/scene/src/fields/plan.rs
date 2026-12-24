@@ -459,7 +459,8 @@ impl Lot {
     /// The strip of an open field at this `v`, if somebody has another crop on it than the rest of the
     /// field: where that crop stands among those of the tract.
     pub fn odd(&self, v: f64) -> Option<f64> {
-        let [from, wide] = self.strips?;
+        // The last ground that was won goes to nobody by himself yet: its trees are still burning.
+        let [from, wide] = self.strips.filter(|_| !self.newest)?;
         let key = self.key.and(900).and(((v - from) / wide).floor() as i64 as u64);
         (unit(key, 1) < 0.14).then(|| unit(key, 2))
     }

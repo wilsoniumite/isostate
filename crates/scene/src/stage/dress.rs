@@ -151,7 +151,7 @@ pub(crate) fn clothes(laid: &Laid, sight: &Sight, when: When) -> Clothes {
     let weather = weather(laid, sight, when);
     let snows = |id: TractId| sight.land.tracts.get(id).map_or(0.0, |t| snow(sight, id, t, when));
     let work = work::hands(laid, sight, when, &years, &snows);
-    let mut mark = stir(0x5ce2e, work.mark);
+    let mut mark = stir(0x5ce2e, work.mark());
     for (i, h) in inks.iter().zip(&highs) { mark = stir(mark, *i as u64 | (h.to_bits() as u64) << 8); }
     for (p, c) in pieces.iter().zip(&laid.pieces) { mark = stir(mark, state_of(p, c)); }
     for s in seasonal.iter().chain(&roaming) { mark = stir(mark, *s as u64); }

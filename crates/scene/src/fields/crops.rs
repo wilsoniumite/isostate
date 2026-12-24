@@ -88,9 +88,10 @@ fn after(from: i32, to: i32) -> i32 { (to - from).rem_euclid(DAYS) }
 /// kind) and how much of it each is.
 pub(crate) type Order = Vec<(u16, f32)>;
 
-/// One field: whose it is, and what part of a gang's round over its crop it takes, from where to where.
+/// One field: whose it is, which gang goes over it, and what part of that gang's round over the crop it
+/// takes, from where to where.
 #[derive(Clone, Copy, Debug)]
-struct Turn { place: u16, from: f64, to: f64 }
+struct Turn { place: u16, gang: usize, from: f64, to: f64 }
 
 /// One crop as it stands on the day that is drawn.
 #[derive(Clone, Debug)]
@@ -105,8 +106,10 @@ pub(crate) struct Here {
     /// How far the work has gone over this field: from 0 to 1 while a gang is on it, below nought
     /// before, above one after. One more is as long as this field took.
     pub gone: f64,
-    /// Days that one such round over the field takes, and gangs at work on this crop.
+    /// Days that one such round over the field takes.
     pub days: f64,
+    /// Which of the gangs at work on this crop has the field, and how many gangs there are.
+    pub gang: usize,
     pub gangs: usize,
 }
 
@@ -360,14 +363,15 @@ impl Now {
         }
         self.own = lists
             .into_iter()
-            .flat_map(|list| {
+            .enumerate()
+            .flat_map(|(gang, list)| {
                 let whole: f64 = list.iter().map(|l| l.1).sum::<f64>().max(1.0e-9);
                 let mut gone = 0.0;
                 list.into_iter()
                     .map(|(place, wide)| {
                         let from = gone / whole;
                         gone += wide;
-                        Turn { place, from, to: gone / whole }
+                        Turn { place, gang, from, to: gone / whole }
                     })
                     .collect::<Vec<_>>()
             })
@@ -377,11 +381,11 @@ impl Now {
     fn here(&self, crop: usize, place: u16) -> Here {
         // A strip that is not sown with the rest of its field is worked when the field is in which its
         // place lies. So is ground that is seen from too far off to have fields.
-        let turn = self.own.iter().min_by_key(|t| t.place.abs_diff(place)).copied().unwrap_or(Turn { place, from: 0.0, to: 1.0 });
-        let turn = if turn.place == place { turn } else { let at = (turn.from + turn.to) / 2.0; Turn { place, from: at, to: at + 0.02 } };
+        let turn = self.own.iter().min_by_key(|t| t.place.abs_diff(place)).copied().unwrap_or(Turn { place, gang: 0, from: 0.0, to: 1.0 });
+        let turn = if turn.place == place { turn } else { let at = (turn.from + turn.to) / 2.0; Turn { from: at, to: at + 0.02, ..turn } };
         let wide = (turn.to - turn.from).max(1.0e-6);
         let days = match self.of.growth { Growth::Sowing => SOWN_IN, _ => REAPED_IN } as f64 * wide;
-        Here { crop, growth: self.of.growth, gone: (self.of.done as f64 - turn.from) / wide, days, gangs: self.gangs }
+        Here { crop, growth: self.of.growth, gone: (self.of.done as f64 - turn.from) / wide, days, gang: turn.gang, gangs: self.gangs }
     }
 
     /// Standing, from sown to ripe.
