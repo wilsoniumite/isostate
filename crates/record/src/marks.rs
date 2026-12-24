@@ -237,9 +237,10 @@ fn why_fewer(r: &Record, t: TownId, day: Day) -> Option<Said> {
     Some(Said::new("story.why.told_then").with(Arg::Year(last.day.year())).with(Arg::Phrase(Word::new(if last.what == What::Hunger { "story.word.hunger" } else { "story.word.fever" }))))
 }
 
-/// Those who died of a hunger or a fever: how many more than usual within twelve months. The
-/// towns say when hunger begins; only somebody with a memory can say what it cost. It is told
-/// when it is over, and while it lasts each time that it has taken a larger share of the people.
+/// Those who died of a hunger or a fever within twelve months. The towns say when hunger begins, and
+/// count what each of their dead died of (`board::DIES_OF`); only somebody with a memory can say when
+/// it is over. It is told then, and while it lasts each time that it has taken a larger share of the
+/// people.
 fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     /// It is over when a month's deaths are down to this many times the usual.
     const OVER: f32 = 1.25;
@@ -257,18 +258,23 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     if n < 4 { return; }
     let (earlier, late) = r.months.split_at(n.saturating_sub(YEAR));
     let earlier = &earlier[earlier.len().saturating_sub(USUAL)..];
-    // More than usual in these months, as a number and a share of the people; and is it over?
-    let judge = |at: At| -> Option<(f32, f32, bool)> {
+    // Is it over? By all who die in a month beside the usual.
+    let over = |at: At| -> Option<bool> {
         let of = |p: &Page, key: &str| Figure::of(key, at).map(|f| ask::on_page(r, f, p)).filter(|v| !v.is_nan());
         let people = of(late.first()?, "all_people").filter(|v| *v > 0.0)?;
         // The middle one, so that a bad year before this one is not taken for the usual.
         let mut before: Vec<f32> = earlier.iter().filter_map(|p| of(p, "deaths")).collect();
         before.sort_by(f32::total_cmp);
         let usual = before.get(before.len() / 2).filter(|_| before.len() >= 6).copied().unwrap_or(f32::INFINITY).min(people * USUAL_AT_MOST).max(1.0);
-        // The figure is told by the year, so a month has a twelfth of it.
-        let more: f32 = late.iter().filter_map(|p| of(p, "deaths")).map(|v| (v - usual).max(0.0) / 12.0).sum();
-        Some((more, more / people, of(late.last()?, "deaths")? <= usual * OVER))
+        Some(of(late.last()?, "deaths")? <= usual * OVER)
     };
+    // How many hunger took in the last twelve months, and how many the fevers that went about, of so
+    // many people.
+    let took = |l: &board::LivingLine| {
+        let of = |cause: &str| board::DIES_OF.iter().position(|d| *d == cause).map_or(0.0, |n| l.dead_of[n]);
+        [of("hunger"), of("fever"), l.ages.iter().flatten().map(|n| *n as f32).sum()]
+    };
+    let mostly = |[hunger, fever, people]: [f32; 3]| if hunger >= fever { (What::Hunger, hunger, hunger / people.max(1.0)) } else { (What::Sickness, fever, fever / people.max(1.0)) };
     // What share was told last, if that was not long ago.
     let told = |thing: Thing| {
         r.told.about(thing).iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).find(|h| h.said.word.0.starts_with("record.died")).map(|h| {
@@ -282,30 +288,38 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
             Some(t) => MARKS.iter().any(|m| t < *m && share >= *m),
         }
     };
-    let cause = |t: TownId| {
+    // Why it came, as the town said when it began.
+    let because = |t: TownId, what: What| {
         let about = r.told.about(Thing::Town(t));
-        about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).filter(|h| matches!(h.what, What::Hunger | What::Sickness) && !h.said.word.0.starts_with("record.died")).max_by(|a, b| a.weight.total_cmp(&b.weight)).map(|h| (h.what, h.because.clone()))
+        about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).filter(|h| h.what == what && !h.said.word.0.starts_with("record.died")).max_by(|a, b| a.weight.total_cmp(&b.weight)).and_then(|h| h.because.clone())
     };
     let number = |more: f32| Arg::Number(more.round() as f64, Unit::Count);
     // A game that has only begun has no twelve months to tell of yet.
     let months = Arg::Number(late.len() as f64, Unit::Count);
-    let mut worst: Option<(f32, What, Option<Said>)> = None;
+    let mut all = [0.0f32; 3];
+    // Of each of the two the town that lost most by it.
+    let mut worst: [(f32, Option<TownId>); 2] = [(0.0, None); 2];
     for (t, line) in s.board.towns_alive() {
-        let (Some((what, because)), Some(judged)) = (cause(t), judge(At::Town(t))) else { continue };
-        let (more, share, _) = judged;
-        if worst.as_ref().is_none_or(|w| more > w.0) { worst = Some((more, what, because.clone())); }
-        if !worth(judged, told(Thing::Town(t))) { continue; }
+        let Some(took) = s.board.living.get(t).map(took) else { continue };
+        for (a, n) in all.iter_mut().zip(took) { *a += n; }
+        for (w, n) in worst.iter_mut().zip(took) { if n > w.0 { *w = (n, Some(t)); } }
+        let (what, more, share) = mostly(took);
+        let Some(over) = over(At::Town(t)) else { continue };
+        if !worth((more, share, over), told(Thing::Town(t))) { continue; }
+        let because = because(t, what);
         let word = if what == What::Hunger { "record.died.hunger" } else { "record.died.fever" };
         let said = Said::new(word).with(Arg::Town(t)).with(number(more)).with(Arg::Number(share as f64, Unit::Share)).with(months.clone());
         new.push(tell(s, what, vec![Thing::Town(t)], Some(line.middle), said, because, (more / 60.0).max(0.7)));
     }
     // The whole region together.
-    if let (Some((_, what, because)), Some(judged)) = (worst, judge(At::Region))
-        && worth(judged, told(Thing::Region))
+    let (what, more, share) = mostly(all);
+    if let Some(over) = over(At::Region)
+        && worth((more, share, over), told(Thing::Region))
     {
+        let because = worst[(what == What::Sickness) as usize].1.and_then(|t| because(t, what));
         let word = if what == What::Hunger { "record.died.region.hunger" } else { "record.died.region.fever" };
-        let said = Said::new(word).with(number(judged.0)).with(Arg::Number(judged.1 as f64, Unit::Share)).with(months);
-        new.push(tell(s, what, vec![Thing::Region], None, said, because, (judged.0 / 100.0).max(2.0)));
+        let said = Said::new(word).with(number(more)).with(Arg::Number(share as f64, Unit::Share)).with(months);
+        new.push(tell(s, what, vec![Thing::Region], None, said, because, (more / 100.0).max(2.0)));
     }
 }
 
