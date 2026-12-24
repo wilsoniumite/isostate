@@ -337,6 +337,14 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
         .sum();
     out.push(("lacks_beasts".to_string(), lacks));
+    // How far small, middling and large farms are with each new machine, and what it would bring them.
+    for t in &tf.newer {
+        let name = &look.facts.ideas[t.idea].name;
+        for (s, size) in ["small", "middling", "large"].iter().enumerate() {
+            out.push((format!("{name}.{size}"), t.share[s] as f64));
+            out.push((format!("{name}.pays.{size}"), t.pays[s] as f64));
+        }
+    }
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
     for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
