@@ -130,6 +130,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let day = if g.kind.lives == LivesOn::Land { day * out_of_doors(ctx, town) } else { day };
     let own = g.kind.trade.map(|t| ctx.kit.trade(t));
     let other = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let her_other = g.hers.map_or(other, |t| ctx.kit.trade(t).strength);
     let own_asks = own.map_or(other, |t| t.strength);
     // Whoever has too little to eat cannot work a full day.
     let fit = using::fit(ctx, g);
@@ -142,7 +143,8 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
             let place = |asks: f64| if sex == MEN { 1.0 } else { by_strength(ctx, asks) * let_do(ctx, town, age) };
             there[sex] += n * ctx.ages.does(age, 0.5);
             mine_by[sex] += n * ctx.ages.does(age, own_asks) * place(own_asks);
-            any_by[sex] += n * ctx.ages.does(age, other) * place(other);
+            let any = if sex == MEN { other } else { her_other };
+            any_by[sex] += n * ctx.ages.does(age, any) * place(any);
         }
     }
     // Children earn from about ten, until school or the law keeps them. Those who are still
@@ -203,7 +205,8 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         }
         any += any_by[sex] * day * out[sex] * (1.0 - knows);
     }
-    (able.own, able.other) = (mine as f32, any as f32);
+    let her_any = any_by[WOMEN] * day * out[WOMEN] * (1.0 - if own.is_some() { g.learnt[WOMEN] as f64 } else { 0.0 });
+    (able.own, able.other, able.her_part) = (mine as f32, any as f32, if any > 0.0 { (her_any / any) as f32 } else { 0.0 });
     g.able = able;
     // A hot dinner out of what is in the house is worth something beside it, and nobody buys it.
     if let Some(t) = ctx.kit.table {

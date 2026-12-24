@@ -280,6 +280,10 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             measure: None,
         }));
     }
+    // What they turn to where their own trade has no place, or who have none.
+    let turns_to = |t: TradeId| Value::Said(Said::new("people.trade_is").with(Arg::Trade(t)));
+    if let Some(t) = g.other.filter(|t| g.able.other > 0.0 && Some(*t) != g.kind.trade) { blocks.push(Block::Fact(Fact { term: Word::new("people.card.falls_back"), value: turns_to(t), parts: Vec::new(), measure: None })); }
+    if let Some(t) = g.hers.filter(|t| g.able.her_part > 0.0 && Some(*t) != g.other) { blocks.push(Block::Fact(Fact { term: Word::new("people.card.hers_falls_back"), value: turns_to(t), parts: Vec::new(), measure: None })); }
     blocks.push(number("people.card.kept", g.able.kept as f64, Unit::Share));
     blocks.push(number("people.card.rest", crate::working::rest(town.times.rest, g), Unit::Pounds));
     if town.land.place > 0.0 {

@@ -38,8 +38,9 @@ each in the code first: some were done by their owner in the same hour.
   read; the rest are from memory. The shares in a game follow what things cost there: drink is a sixteenth of its true
   price in work and takes one in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
   memory of Fogel, and it makes hunger worse: whoever eats too little earns less. (d) The split of the gap in women's
-  pay between strength and closed doors (`WEAKER`, `KEPT_DOWN`) is half and half by choice. (e) A group's men and women have one trade
-  between them to fall back on, so nobody sees women crowd into the few that are open to them. (f) What a clean house does for health
+  pay between strength and closed doors (`WEAKER`, `KEPT_DOWN`) is half and half by choice. (e) The women of a group fall back
+  on a trade of their own now (`Group::hers`) and crowd into those that ask for little strength; that this presses the pay there has not been
+  looked at over years, nor how much of `KEPT_DOWN` it makes needless. (f) What a clean house does for health
   (`CLEAN_SAVES`), a hot dinner for the table (`HOT_DINNERS`) and a good table for the sick (`TABLE_HELPS`) are guesses; no run has
   been long enough to show them. (g) No stove but those three takes a fuel of its own; peat and brown coal have only the open fire. (h) The year of work has been watched through three centuries on its own
   (`iso-run purse --hours`) and in a region for five years.

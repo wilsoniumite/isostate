@@ -105,7 +105,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     // What an hour brings that is not taken up yet: hire if a place is to be had, or the bench;
     // and next to nothing where many of them are idle.
-    let place = [ctx.kit.common, g.kind.trade, g.other].into_iter().flatten().map(|t| &town.trades[t.index()]).map(|t| t.hour * t.place.min(1.0)).fold(0.0, f64::max);
+    let place = [ctx.kit.common, g.kind.trade, g.other, g.hers].into_iter().flatten().map(|t| &town.trades[t.index()]).map(|t| t.hour * t.place.min(1.0)).fold(0.0, f64::max);
     let place = if place > 0.0 { place } else { common_hour(ctx, town) };
     let idle = g.idle();
     let able = (g.able.own + g.able.other) as f64;

@@ -89,27 +89,25 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let idle = if able > 0.0 { (free[0] + free[1] - g.on_ground()[1] as f32) / able } else { 0.0 };
     g.idle_weeks = if idle < 0.05 { g.idle_weeks * 0.5 } else { g.idle_weeks * 0.97 + idle };
 
-    // Which of the trades that anybody can take up goes best here. Looked at a few times a
-    // year, and not changed for a trifle.
-    if g.other.is_none() || ctx.luck(g.key, "other work").happens(1.0 / 13.0) {
-        let women = g.women() as f64;
-        let part = women / (women + g.men() as f64).max(1.0);
+    // Which of the trades that anybody can take up goes best here, for the men and for the women.
+    // Looked at a few times a year, and not changed for a trifle.
+    if g.other.is_none() || g.hers.is_none() || ctx.luck(g.key, "other work").happens(1.0 / 13.0) {
         // By what is paid for hire and the likelihood of a place, for these are hours to be hired
         // out. What the trade brings at a bench of one's own is no reason to stand where nobody
         // hires: a bench is chosen by what is made there.
-        let pays = |t: usize| {
-            let (now, strength) = (&town.trades[t], ctx.kit.trades[t].strength);
-            now.hour * now.place * (part * effect(ctx, town, WOMEN, strength) + (1.0 - part) * effect(ctx, town, MEN, strength))
+        let best = |sex: usize, now: Option<TradeId>, luck: Chance| -> Option<TradeId> {
+            let pays = |t: usize| town.trades[t].hour * town.trades[t].place * effect(ctx, town, sex, ctx.kit.trades[t].strength);
+            let (t, pay) = (0..ctx.kit.trades.len())
+                .filter(|&t| ctx.kit.trades[t].quick)
+                .map(|t| (t, pays(t) * luck.nth(t as i64).between(0.85, 1.15)))
+                .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
+            if now.is_none_or(|o| pay > 1.15 * pays(o.index())) { Some(TradeId::new(t)) } else { now }
         };
-        let best = (0..ctx.kit.trades.len())
-            .filter(|&t| ctx.kit.trades[t].quick)
-            .map(|t| (t, pays(t) * ctx.luck(g.key, "eye for work").nth(t as i64).between(0.85, 1.15)))
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
-        if let Some((t, pay)) = best
-            && (g.other.is_none() || pay > 1.15 * g.other.map_or(0.0, |o| pays(o.index())))
-        {
-            g.other = Some(TradeId::new(t));
-        }
+        let was = g.hers;
+        g.other = best(MEN, g.other, ctx.luck(g.key, "eye for work"));
+        g.hers = best(WOMEN, g.hers, ctx.luck(g.key, "her eye for work"));
+        // At a wheel an hour of hers is worth more than at a spade.
+        if g.hers != was { g.recount = true; }
     }
 }
 
@@ -141,17 +139,21 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         }
         let id = TradeId::new(t);
         for g in groups {
-            let (own, other) = (g.kind.trade == Some(id), g.other == Some(id));
+            let (own, other, hers) = (g.kind.trade == Some(id), g.other == Some(id), g.hers.or(g.other) == Some(id));
             let Some(purse) = g.purse else { continue };
-            if !own && !other {
+            if !own && !other && !hers {
                 continue;
             }
             let free = g.free();
+            let her = g.free_hers();
+            let anybody = if other { free[1] - her } else { 0.0 } + if hers { her } else { 0.0 };
             let hours = if own {
-                free[0] + if other { free[1] } else { 0.0 }
-            } else {
+                free[0] + anybody
+            } else if other {
                 // Skilled people with no place take up a spade in the end.
-                free[1] + free[0] * (1.0 - maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) as f32
+                anybody + free[0] * (1.0 - maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) as f32
+            } else {
+                anybody
             };
             // Less than an hour a day of one person is no use to anybody who hires.
             if hours < 1.0 {
@@ -228,9 +230,9 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         if let Some(t) = g.kind.trade {
             now[t.index()].hands += g.able.own as f64;
         }
-        if let Some(t) = g.other {
-            now[t.index()].hands += g.able.other as f64;
-        }
+        let her = (g.able.other * g.able.her_part) as f64;
+        if let Some(t) = g.other { now[t.index()].hands += g.able.other as f64 - her; }
+        if let Some(t) = g.hers.or(g.other) { now[t.index()].hands += her; }
         for k in &g.kids {
             if let Some(t) = k.trade {
                 now[t.index()].learners += (k.n[0] + k.n[1]) as f64 * day;

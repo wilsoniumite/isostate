@@ -181,6 +181,7 @@ struct Like {
     school_got: [f32; crate::kit::LEVELS],
     gates: Vec<f32>,
     other: Option<TradeId>,
+    hers: Option<TradeId>,
     wants: Vec<WantNow>,
     heads: f32,
     healed: Vec<crate::cures::Healed>,
@@ -249,6 +250,7 @@ impl People {
             school_got: f.school_got,
             gates: f.gates.clone(),
             other: f.other,
+            hers: f.hers,
             wants: f.wants.clone(),
             heads: f.heads() as f32,
             healed: f.healed.clone(),
@@ -260,7 +262,7 @@ impl People {
             crate::cures::blend(&mut g.healed, &like.healed, part);
             if old <= 0.0 {
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
-                (g.school_to, g.school_got, g.gates, g.other) = (like.school_to, like.school_got, like.gates, like.other);
+                (g.school_to, g.school_got, g.gates, g.other, g.hers) = (like.school_to, like.school_got, like.gates, like.other, like.hers);
                 // Whoever leaves home knows how it was there. The rest know as much of their
                 // childhood as before.
                 (g.grew, g.since) = (like.grew || p.why == PassWhy::LeftHome, like.since);

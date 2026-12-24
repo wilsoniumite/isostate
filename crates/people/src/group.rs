@@ -179,6 +179,8 @@ pub(crate) struct Able {
     /// hire beside a man's ([`crate::hours`]).
     pub kept: f32,
     pub hers: f32,
+    /// Of the hours in work that anybody can do (`other`), the part that is women's.
+    pub her_part: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -260,6 +262,9 @@ pub(crate) struct Group {
     pub lets: Vec<StreetId>,
     /// The trade it takes up when its own has no place, and for whoever has none.
     pub other: Option<TradeId>,
+    /// And the one that its women take up: not always the same, for a wheel asks for no strength and
+    /// nobody keeps them from it.
+    pub hers: Option<TradeId>,
     /// Weeks that hands have been looking for work.
     pub idle_weeks: f32,
     pub bench: Option<Bench>,
@@ -351,6 +356,7 @@ impl Group {
             lasting: 0.0,
             lets: Vec::new(),
             other: kit.common,
+            hers: None,
             idle_weeks: 0.0,
             bench: None,
             bench_hour: 0.0,
@@ -426,6 +432,14 @@ impl Group {
         // Whoever took other work than they were taught cannot do both.
         let over = (other - self.able.other).max(0.0);
         [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]
+    }
+    /// Of the hours still to be hired out in work that anybody can do, those that the women have for the
+    /// trade they take up. The rest are the men's and the children's.
+    pub fn free_hers(&self) -> f32 {
+        let free = self.free()[1];
+        if self.hers.is_none() || self.hers == self.other { return free * self.able.her_part; }
+        let taken: f32 = self.jobs.iter().filter(|j| Some(j.trade) == self.hers && Some(j.trade) != self.kind.trade).map(|j| j.hours).sum();
+        (self.able.other * self.able.her_part - taken).clamp(0.0, free)
     }
     /// How much better its people live than they did as children. 1 is as well.
     pub fn better(&self) -> f64 {
