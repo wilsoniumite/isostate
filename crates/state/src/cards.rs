@@ -104,6 +104,10 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
     put("of_law", hall.of_law);
     put("mending", hall.mending(look));
     put("cut", hall.cut as f64);
+    put("asks", hall.asks);
+    put("comes_in", hall.comes_in());
+    for (why, much) in hall.took.0.iter().filter(|x| x.1 > 1.0) { put(&format!("took.{why:?}").to_lowercase(), *much); }
+    for (why, much) in hall.spent.0.iter().filter(|x| x.1 > 1.0) { put(&format!("spent.{why:?}").to_lowercase(), *much); }
     if let Some(w) = &hall.wish { put("wish.costs", w.cost); put("wish.days", (look.day - w.since) as f64); }
     if let Some((w, since)) = &hall.rising { put("rising.costs", w.cost); put("rising.days", (look.day - *since) as f64); }
     for p in &hall.places {

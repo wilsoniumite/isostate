@@ -161,6 +161,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
     if let Some((trade, hours)) = s.staff.and_then(|(t, h)| Some((look.facts.trade(t)?, look.given(h)))) {
         let full = (enough(look, hall, s, force, reach) / hall.has(p.service as usize).max(1e-9)).min(1.0);
         add(&mut hands, trade, hours * build.rooms * size * full / days);
+        if let Some((good, each)) = s.buys.and_then(|(g, each)| Some((look.facts.good(g)?, look.given(each)))) { add(&mut goods, good, hours * build.rooms * size * full * each / 12.0); }
         needs.push(trade);
     }
     // A house in which nobody does anything but mind it needs whoever minds it.

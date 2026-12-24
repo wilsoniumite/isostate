@@ -37,7 +37,8 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     }
     if !s.stands { return; }
     s.hall.ask_for_purse(look, tray);
-    if look.day.is_turn_of(me, QUARTER, "sets the taxes") { set_taxes(s, look, force); }
+    if look.day.is_turn_of(me, QUARTER, "sets the taxes") { set_taxes(s, look, tray, force); }
+    if look.day.is_turn_of(me, MONTH, "lends to towns") { lend(s, look, tray); }
     if look.day.is_turn_of(me, MONTH, "sees to its house") { keep_house(s, look, tray, force); }
     if look.day.is_turn_of(me, calendar::DAYS_IN_YEAR, "thinks of building") {
         if let Some(t) = s.hall.town { s.hall.places.iter_mut().for_each(|p| build::look_after(p, look, t)); }
@@ -170,7 +171,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
     if let (Some(purse), true) = (s.hall.purse, more.is_some()) { tray.book(Party::State, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: more }); }
 }
 
-fn set_taxes(s: &mut State, look: &Look, force: &InForce) {
+fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // Before the first round of counting is over there is nothing to go by.
     if s.sums.heads() <= 0.0 { return; }
     let needs = needs(s, look, force);
@@ -180,6 +181,11 @@ fn set_taxes(s: &mut State, look: &Look, force: &InForce) {
     let chest = needs / 12.0 * look.given(&IN_HAND) - s.hall.at_hand(look);
     let wants = sums::level(look, &laid, needs + chest);
     s.level += (wants - s.level) * look.given(&MOVES);
+    let p = sums::promised(look, &s.sums, force, &s.wide);
+    let grants: f64 = s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant).sum();
+    let brings: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * sums::brings(look, rate * s.level)).sum();
+    let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest.max(0.0), brings * (1.0 / s.hall.comes_in() - 1.0)];
+    s.told.moved(look, tray, None, s.level, brings, parts);
     // What cannot be had at any height is not paid out: everybody it was promised to gets
     // the same share of it.
     let could = sums::most(look, &laid);
@@ -214,7 +220,45 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     }
 }
 
-/// Borrows when the chest runs low, against the taxes; pays back when it is full. The
+/// Once a month it looks at what the towns wish for that keeps their people from falling ill or teaches their children: water,
+/// drains, schools. A town would save for years, or find no lender who waits thirty of them for his coin. The government
+/// waits as long, and is lent to by people who would not lend to a town: so it lends what lies idle in its chest, and what it
+/// can borrow for them it passes on at what it pays itself. The town pays it back out of its rate like any debt.
+fn lend(s: &mut State, look: &Look, tray: &mut Tray) {
+    s.to_lend = 0.0;
+    let Some(chest) = s.hall.purse else { return };
+    let mut idle = (s.hall.at_hand(look) - goes_out(s, look) / 12.0 * (look.given(&IN_HAND) + 1.0)).max(0.0);
+    let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
+    // What it pays itself on what it owes, or what a public body asks for waiting.
+    let pays = s.hall.loans(look.books).into_iter().filter_map(|d| match look.books.deal(d).terms { Terms::Loan { rate, .. } => Some(rate.to_f64()), _ => None }).fold(look.given(&cost::PUBLIC_WAITS), f64::max);
+    let mut order: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
+    order.sort_by_key(|t| (look.chance.who(look.board.towns[*t].key).why("whose papers are read first").nth(look.day.0 as i64).draw(), *t));
+    for t in order {
+        let Some(c) = s.councils.get_mut(t).filter(|c| c.stands) else { continue };
+        let (Some(theirs), Some(wish)) = (c.hall.purse, c.hall.wish.as_ref()) else { continue };
+        let service = build::service_of(wish);
+        // What the law orders it pays for whole anyway.
+        if wish.paid > 0.0 || !services::SERVICES[service].is_for_health_or_school() { continue; }
+        // From the hall it has what is laid by for it. The rest is a loan, if the town can bear it beside all else.
+        let lacks = wish.cost - c.hall.laid_by;
+        let could = sums::most(look, &[(c.base, 1.0)]);
+        let free = could - (c.hall.need - c.hall.of_law) - c.hall.mending(look) - c.hall.debts(look.books);
+        if lacks < 1.0 || build::by_the_year(look, lacks) > free / 2.0 { continue; }
+        // All of it or nothing: half a loan builds no waterworks.
+        if lacks > idle { s.to_lend += lacks; continue; }
+        idle -= lacks;
+        let coin = Coin::from_f64(lacks);
+        tray.book(Party::State, NO_ANSWER, BookAct::Pay { from: chest, to: theirs, most: coin, why: Why::Lent });
+        let terms = Terms::Loan { kind: LoanKind::Safe, lent: coin, owed: coin, rate: Price::from_f64(pays), days, against: Pledge::Taxes };
+        let key = look.board.towns[t].key.and(look.day.0 as u64);
+        tray.book(Party::Council(t), NO_ANSWER, BookAct::Agree(books::Deal { key, from: Party::Council(t), from_purse: theirs, to: Party::State, to_purse: chest, terms, since: look.day, until: Some(look.day + days), every: MONTH, behind: Coin::NONE, missed: 0, ended: None }));
+        c.hall.laid_by += lacks;
+        let years = lacks / build::saving(&c.hall, look).max(1e-9);
+        crate::told::lent(look, tray, t, coin, service, years);
+    }
+}
+
+/// Borrows when the chest runs low, against the taxes, and for what towns would have of it; pays back when it is full. The
 /// lenders decide whether they trust it.
 fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
     let (Some(town), Some(purse)) = (s.hall.town, s.hall.purse) else { return };
@@ -222,7 +266,7 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
     // What is held for the schools of the law is not there to pay lenders with.
     let coin = s.hall.at_hand(look);
     let hand = look.given(&IN_HAND);
-    if coin > month * (hand + 2.0) {
+    if coin > month * (hand + 2.0) && s.to_lend <= 0.0 {
         // One loan at a time, the oldest first, and not every day.
         if !look.day.is_turn_of(look.chance.who(s.hall.key), MONTH, "pays back") { return; }
         if let Some(d) = s.hall.loans(look.books).first() {
@@ -234,9 +278,10 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
         return;
     }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
-    if month <= 0.0 || coin > month || !look.meets(town, ware) { return; }
-    // What brings the chest back to where it should be. It takes less when it is dear.
-    let lacks = month * hand - coin;
+    if month <= 0.0 || !look.meets(town, ware) { return; }
+    // What brings the chest back to where it should be, and what towns ask for that is not there. It takes less when it is dear.
+    let lacks = if coin > month { 0.0 } else { month * hand - coin } + s.to_lend;
+    if lacks < 1.0 { return; }
     tray.bid(town, ware, Bid {
         who: Party::State,
         purse,
@@ -249,7 +294,7 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
 }
 
 /// The mint buys silver at its seat at a price that never changes, because a pound is so
-/// many grams of it. So coin grows as long as digging silver costs less than a pound a
+/// many grams of it. Everybody knows that price ([`board::Board::mints`]), so nobody sells there for less. So coin grows as long as digging silver costs less than a pound a
 /// pound, and stops by itself when it costs more.
 fn mint(s: &mut State, look: &Look, tray: &mut Tray) {
     let (Some(town), Some(purse), Some(store)) = (s.hall.town, s.hall.purse, s.hall.store) else { return };
@@ -262,7 +307,7 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray) {
     }
     let ware = look.facts.find.good_ware[silver];
     if !look.meets(town, ware) { return; }
-    let pays = Price::from_f64(coin_in(look, silver) * (1.0 - look.given(&MINT_KEEPS)));
+    let pays = mint_pays(look.givens, look.facts, silver);
     // It pays out of the chest and has it back in two days, so it can buy with all of it
     // but what the wages of the week need.
     let spend = Coin::from_f64(s.hall.coin(look) - goes_out(s, look) / 52.0).at_least_none();
@@ -274,6 +319,11 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray) {
 
 /// Pounds struck from one measure of silver.
 fn coin_in(look: &Look, silver: GoodId) -> f64 { look.given(&MINT_PRICE) * look.facts.goods[silver].weight_t }
+
+/// What of that whoever brings it is paid.
+pub(crate) fn mint_pays(givens: &Givens, all: &facts::Catalogue, silver: GoodId) -> Price {
+    Price::from_f64(givens.get(&MINT_PRICE) * all.goods[silver].weight_t * (1.0 - givens.get(&MINT_KEEPS)))
+}
 
 /// The silver is melted: now there is that much more coin in the region.
 pub(crate) fn struck(s: &State, look: &Look, tray: &mut Tray, silver: Amount, share: f64) {

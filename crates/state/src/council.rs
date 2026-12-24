@@ -41,6 +41,7 @@ pub(crate) struct Council {
     pub shown: Shown,
     /// Whether it was short of money when it last met, so that it is told once.
     pub short: bool,
+    pub told: crate::told::Told,
     /// How far people count on its clerks and constables, and which laws nobody upholds here.
     pub order: crate::order::Order,
 }
@@ -167,6 +168,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         if c.stands {
             if thinks { year(s, &mut c, look, force, t); }
             c.hall.to_market(look, tray);
+            crate::deeds::week(&c.hall, look, tray);
             let roads = std::mem::take(&mut c.roads);
             c.hall.work(look, tray, &roads);
             c.roads = roads;
@@ -232,6 +234,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
     let wants = sums::level(look, &[(c.base, 1.0)], need);
     c.rate += (wants - c.rate) * moves;
+    let parts = [0.0, c.hall.spent.of(Why::Relief), 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest.max(0.0), base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
+    c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
     let had = c.claim;

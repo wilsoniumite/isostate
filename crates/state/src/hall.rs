@@ -35,6 +35,12 @@ pub(crate) struct Hall {
     /// the houses that the law has ordered of the towns ([`crate::council::Council::claim`]). Nobody is hired
     /// with them, they lower no rate and no tax, and no loan is paid back with them.
     pub laid_by: f64,
+    /// Hours of others that it has bought and that no shelf keeps, an advocate's in court: what of them has not been
+    /// counted for its work yet.
+    pub had: Vec<(GoodId, f64)>,
+    /// Pounds in the chest that others have paid for something that it has done for them, and that is not done yet
+    /// ([`crate::deeds`]).
+    pub held: f64,
     /// What it sold in the last thirty days, gliding.
     pub sold: Vec<(GoodId, f64)>,
     /// What was paid into its purse and out of it, by whom and why as the world noted it.
@@ -176,7 +182,7 @@ impl Hall {
 
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
     /// What of it is there for the needs of the day.
-    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by).max(0.0) }
+    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.held).max(0.0) }
     /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
     /// that was built on credit.
     pub fn loans(&self, books: &Books) -> Vec<DealId> {
@@ -343,7 +349,7 @@ impl Hall {
         let mut spend = coin / 4.0;
         for want in self.goods.iter().filter(|g| g.on == today && g.month > 0.0) {
             // Two weeks' use on the shelf, bought back every week.
-            let gap = want.month / WEEKS * 2.0 - look.books.has(store, want.good).to_f64();
+            let gap = want.month / WEEKS * 2.0 - look.books.has(store, want.good).to_f64() - self.had.iter().find(|h| h.0 == want.good).map_or(0.0, |h| h.1);
             if gap <= 0.0 { continue; }
             let Some(p) = price(look, town, want.good) else { continue };
             tray.bid(town, look.facts.find.good_ware[want.good], Bid {
@@ -377,6 +383,14 @@ impl Hall {
         }
     }
 
+    /// Hours were bought at the market. They are used on the spot, and count in the week's work.
+    pub fn served(&mut self, look: &Look, good: GoodId, much: Amount, tray: &mut Tray) {
+        const A_DAY: f64 = 0.5;
+        if look.facts.goods[good].spoils_a_day < A_DAY { return; }
+        match self.had.iter_mut().find(|h| h.0 == good) { Some(h) => h.1 += much.to_f64(), None => self.had.push((good, much.to_f64())) }
+        if let Some(store) = self.store { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::UsedUp }); }
+    }
+
     /// Somebody took a post.
     pub fn took_on(&mut self, trade: TradeId, deal: DealId, hours: f64, wage: f64) {
         self.posts.push(Post { deal, trade, hours, wage });
@@ -394,7 +408,7 @@ impl Hall {
             let minding = c.hands.iter().filter(|h| !c.needs.contains(&h.0)).fold((0.0, 0.0), |(all, filled), (t, h)| (all + h, filled + h * self.filled(*t)));
             let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
             let week = |month: f64| month / WEEKS * hands;
-            let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
+            let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64()) + self.had.iter().find(|h| h.0 == g).map_or(0.0, |h| h.1);
             let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
             // What is handed over as a thing is never more than what went into it. A school without
             // paper still teaches, half as well, and a nurse without linen still sits by the bed.
@@ -402,7 +416,8 @@ impl Hall {
             let share = hands * if is_thing { fed } else { 0.5 + 0.5 * fed };
             if let Some(store) = self.store {
                 let takes: Vec<(GoodId, Amount)> =
-                    c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(lies(*g))))).filter(|t| t.1.is_some()).collect();
+                    c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(look.books.has(store, *g).to_f64())))).filter(|t| t.1.is_some()).collect();
+                for (g, m) in &c.goods { if let Some(h) = self.had.iter_mut().find(|h| h.0 == *g) { h.1 = (h.1 - week(*m)).max(0.0); } }
                 let made = c.gives.map(|(g, m, least)| (g, Amount::from_f64(m / WEEKS * share), least)).filter(|m| m.1.is_some());
                 let gives: Vec<(GoodId, Amount)> = made.iter().map(|m| (m.0, m.1)).collect();
                 if !takes.is_empty() || !gives.is_empty() {

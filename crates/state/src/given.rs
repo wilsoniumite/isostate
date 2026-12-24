@@ -28,6 +28,12 @@ base::givens! { pub GIVENS:
     /// Whoever makes more than this share of all there is of a good has no rival.
     ALONE = 0.6, "share", Chosen, "a guess, somewhat above half";
 
+    /// What whoever buys land pays to have it written in his name, of the price.
+    DEED_COSTS = 0.015, "share", Unchecked, "from memory of conveyances of the 18th and 19th century: one to two in the hundred of a small estate, more of a smaller one";
+    /// Hours of advocates and attorneys for each hour of a judge, where the court itself has to find them: for the crown, and
+    /// for whoever has nobody.
+    COUNSEL = 1.0, "ratio", Chosen, "a guess. What others spend on their suits is theirs";
+
     // Work and pay
     /// How long a public post lasts before it is agreed anew.
     POST_DAYS = 365.0, "days", Chosen, "a hiring by the year; each a little longer or shorter";

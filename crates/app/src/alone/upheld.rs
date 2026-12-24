@@ -82,6 +82,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     for r in &rows {
         println!("{:<11}{:>8.0} {:>6}{:>7.2}{:>7.2}{:>7.0}{:>9.0}{:>9.0}{:>8.0}{:>8.0}  {:>8}{:>7.2}{:>7.2}{:>9.0}{:>9.0}", written(r.day), r.people, if r.state[0] > 0.0 { "yes" } else { "no" }, r.state[1], r.state[2], r.state[3], r.state[4], r.state[5], r.state[6], r.state[7], r.councils, r.watch, r.order, r.chests, r.hungry);
     }
+    println!("\nWhere all coin lies, in thousands of pounds: {}, and the part of the families that have less than a month's bread and rent", HOLDERS.join(", "));
+    for r in &rows { println!("{:<11}{}{:>8.2}", written(r.day), r.coin.iter().map(|x| format!("{:>9.1}", x / 1000.0)).collect::<String>(), r.bare); }
     println!("\nWhat offices make: hours sold in thirty days, asked for in vain, and pounds for one");
     println!("{:<11}{}", "", goods.iter().map(|g| format!("{:>30}", facts.goods[*g].name)).collect::<String>());
     for r in &rows { println!("{:<11}{}", written(r.day), r.offices.iter().map(|o| format!("{:>10.0}{:>9.0}{:>11.4}", o[0], o[1], o[2])).collect::<String>()); }
@@ -110,14 +112,32 @@ fn buyer(who: Party) -> usize {
     }
 }
 
-struct Row { day: Day, people: f64, state: [f64; 8], councils: usize, watch: f64, order: f64, chests: f64, hungry: f64, offices: Vec<[f64; 3]> }
+const HOLDERS: [&str; 10] = ["land", "shopwork, offices", "business", "property", "savings and students", "farms", "works and firms", "merchants and banks", "building", "state and councils"];
+fn holder(world: &World, who: Party) -> usize {
+    match who {
+        Party::Group(g) => match world.board().groups.get(g).map(|g| g.lives_on) {
+            Some(board::LivesOn::Land) => 0,
+            Some(board::LivesOn::Shopwork | board::LivesOn::Office) => 1,
+            Some(board::LivesOn::Business) => 2,
+            Some(board::LivesOn::Property) => 3,
+            _ => 4,
+        },
+        Party::Farms(_) => 5,
+        Party::Works(_) | Party::Firm(_) => 6,
+        Party::Merchant(_) | Party::Bank(_) => 7,
+        Party::State | Party::Council(_) => 9,
+        _ => 8,
+    }
+}
+
+struct Row { coin: [f64; HOLDERS.len()], bare: f64, day: Day, people: f64, state: [f64; 8], councils: usize, watch: f64, order: f64, chests: f64, hungry: f64, offices: Vec<[f64; 3]> }
 
 impl Row {
     fn of(world: &World, goods: &[GoodId]) -> Row {
         let (board, t) = (world.board(), &world.board().treasury);
         let month = |l: &[(books::Why, Coin)]| l.iter().map(|x| x.1.to_f64()).sum::<f64>();
         let taxes = t.took.iter().filter(|x| x.0 == books::Why::Tax).map(|x| x.1.to_f64()).sum::<f64>();
-        let mut r = Row { day: world.today(), people: 0.0, state: [f64::from(u8::from(t.seat.is_some())), t.clerks as f64, t.court as f64, t.hands as f64, t.coin.to_f64(), t.owes.to_f64(), taxes, month(&t.spent)], councils: 0, watch: 0.0, order: 0.0, chests: 0.0, hungry: 0.0, offices: Vec::new() };
+        let mut r = Row { coin: [0.0; HOLDERS.len()], bare: 0.0, day: world.today(), people: 0.0, state: [f64::from(u8::from(t.seat.is_some())), t.clerks as f64, t.court as f64, t.hands as f64, t.coin.to_f64(), t.owes.to_f64(), taxes, month(&t.spent)], councils: 0, watch: 0.0, order: 0.0, chests: 0.0, hungry: 0.0, offices: Vec::new() };
         for (id, line) in board.towns_alive() {
             let n = line.everybody() as f64;
             r.people += n;
@@ -130,6 +150,15 @@ impl Row {
             r.chests += c.coin.to_f64();
         }
         (r.watch, r.order) = (r.watch / r.people.max(1.0), r.order / r.people.max(1.0));
+        for (_, p) in world.books().purses() { r.coin[holder(world, p.owner)] += p.coin.to_f64(); }
+        let (mut poor, mut all) = (0.0, 0.0);
+        for (id, g) in board.groups_alive() {
+            let n = (g.women + g.men + g.children) as f64;
+            let has: f64 = world.books().purses_of(Party::Group(id)).into_iter().map(|p| world.books().coin(p).to_f64()).sum();
+            all += n;
+            if has < g.income.iter().map(|x| x.max(0.0) as f64).sum::<f64>() * n / 12.0 { poor += n; }
+        }
+        r.bare = poor / f64::max(all, 1.0);
         for g in goods {
             let mut o = [0.0; 3];
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {

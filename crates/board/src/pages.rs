@@ -171,6 +171,10 @@ impl Board {
     /// What will be dear to bring to a town by water soon.
     pub fn dear_ahead(&self, town: TownId, good: GoodId) -> Option<&AheadLine> { self.ahead.binary_search_by_key(&(town, good), |l| (l.town, l.good)).ok().map(|i| &self.ahead[i]) }
 
+    /// What somebody gives for all of a good that is brought to him in this town, today and always: the mint for silver.
+    pub fn mints(&self, town: TownId, good: GoodId) -> Option<Price> {
+        self.treasury.mint.filter(|m| m.0 == good && self.treasury.seat == Some(town)).map(|m| m.1)
+    }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
@@ -1267,6 +1271,9 @@ pub struct TreasuryLine {
     pub court: f32,
     /// The part of all taxes and payments that its own clerks see to: 1 where it has as many as it needs.
     pub clerks: f32,
+    /// What its mint gives for a measure of silver, at the seat: a pound is so many grams of it, so that never
+    /// changes, and whoever has silver there asks no less ([`Board::mints`]).
+    pub mint: Option<(GoodId, Price)>,
 }
 
 /// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and

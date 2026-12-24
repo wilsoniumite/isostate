@@ -18,7 +18,9 @@
 //! * `chores`: what a hall has to do this month. `build`: what it has built. `roads`.
 //! * `sums`: what is known of everybody's means. `visits`: taxes, pensions, relief.
 //! * `council`: a town's month. `treasury`: the government's, with the mint.
+//! * `deeds`: the register of sold land, and the notaries who write it.
 //! * `firms`: what the government takes over where the law says so.
+//! * `told`: what the News says of taxes, loans and cuts, and why.
 //! * `order`: how far the laws are heeded, by who is there to uphold them.
 //!
 //! # Why it should hold still
@@ -38,6 +40,7 @@ mod build;
 mod cards;
 mod chores;
 mod council;
+mod deeds;
 mod estates;
 mod firms;
 mod given;
@@ -50,6 +53,7 @@ mod roads;
 mod services;
 mod slips;
 mod sums;
+mod told;
 mod treasury;
 mod usual;
 mod visits;
@@ -95,6 +99,9 @@ pub struct State {
     /// Share of what it promised that it can pay.
     pub(crate) able: f64,
     pub(crate) short: bool,
+    /// Pounds that towns would have of it for their water, drains and schools, beyond what lies idle in its chest.
+    pub(crate) to_lend: f64,
+    pub(crate) told: told::Told,
     /// Since when nobody has sat at the desks of the government.
     pub(crate) empty: Option<Day>,
     /// How far people count on its court ([`TreasuryLine::court`]).
@@ -247,7 +254,7 @@ impl State {
 
     /// What people bought, for the tax on it and for care that is paid back; and what public
     /// bodies sold and agreed.
-    fn trades(&mut self, look: &Look, done: &Done) {
+    fn trades(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         self.bought.grow_to(look.board.groups.len(), [Coin::NONE; 2]);
         let care: &[GoodId] = match look.facts.want(services::CARE) {
             Some(w) => &look.facts.find.serves[w],
@@ -271,7 +278,15 @@ impl State {
         }
         // Councils and the government stand behind everybody else in that order, together.
         let first = done.trades.partition_point(|t| t.buyer < Party::Council(TownId(0)));
+        let law = look.facts.good(deeds::LAW).map(|g| look.facts.find.good_ware[g]);
         for t in done.trades[first..].iter().take_while(|t| t.buyer <= Party::State) {
+            if let Ware::Good(good) = look.facts.wares[t.ware] && let Some(h) = self.hall_of(t.buyer) {
+                if Some(t.ware) == law && matches!(t.buyer, Party::Council(_)) { h.held = (h.held - t.coin.to_f64()).max(0.0); } else { h.served(look, good, t.amount, tray); }
+            }
+            if let (Ware::Loan(_), Party::State) = (look.facts.wares[t.ware], t.buyer) {
+                let rate = t.deal.and_then(|d| look.books.get_deal(d)).and_then(|d| if let Terms::Loan { rate, .. } = d.terms { Some(rate) } else { None });
+                told::borrowed(look, tray, Coin(t.amount.0), rate.unwrap_or_default(), self.to_lend > 0.0);
+            }
             let (Ware::Hours(trade), Some(deal)) = (look.facts.wares[t.ware], t.deal) else { continue };
             let Some(Terms::Job { wage, .. }) = look.books.get_deal(deal).map(|d| &d.terms) else { continue };
             if let Some(h) = self.hall_of(t.buyer) { h.took_on(trade, deal, t.amount.to_f64(), wage.to_f64()); }
@@ -373,7 +388,8 @@ impl Part for State {
         self.answers(look, done, tray);
         self.received(look, done);
         self.passed.hear(look, done);
-        self.trades(look, done);
+        deeds::hear(self, look, done, tray);
+        self.trades(look, done, tray);
     }
 
     fn post(&self, night: &Night, board: &mut Board) {
@@ -399,6 +415,7 @@ impl Part for State {
             spent: self.hall.spent.a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
+            mint: night.facts.good(services::SILVER).filter(|_| self.stands).map(|g| (g, treasury::mint_pays(night.givens, night.facts, g))),
             clerks: if self.stands { self.seen_to() as f32 } else { 0.0 },
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
