@@ -191,7 +191,7 @@ impl Bank {
 
     /// The smallest loan of a kind that is worth its papers, where no more than so much can be asked for it. Whoever
     /// wants less goes to a neighbour.
-    fn least(&self, look: &Look, kind: LoanKind, rate: Rate, most: f64) -> f64 {
+    fn smallest(&self, look: &Look, kind: LoanKind, rate: Rate, most: f64) -> f64 {
         let over = most - (rate.whole() - rate.clerks);
         if over > 0.0 && most.is_finite() { self.papers(look, kind) / over } else { look.given(&given::LOAN_USUAL) }
     }
@@ -249,7 +249,7 @@ impl Bank {
                 let Some(rate) = self.rate(look, kind, lent.to_f64(), notes(lent), lends) else { break };
                 if i == 1 {
                     self.asks[at(kind)] = rate.whole();
-                    self.least[at(kind)] = self.least(look, kind, rate, most);
+                    self.least[at(kind)] = self.smallest(look, kind, rate, most);
                 }
                 let least = self.least[at(kind)];
                 if rate.whole() > most + 1e-9 { break; }
