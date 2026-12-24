@@ -70,6 +70,9 @@ pub struct Knowing {
     pub(crate) came: Table<TownId, Vec<(TownId, f32)>>,
     /// The lines on who hears whom that were written today.
     pub(crate) hears: Vec<(TownId, board::HearLine)>,
+    /// What went from town to town in a month before the first day, by the plan of it: from, to, what and how much. Emptied when
+    /// the first month is over and what goes there has been counted.
+    pub(crate) went: Vec<(TownId, TownId, GoodId, f32)>,
     /// Days until the first in a town have news from each other town, if nobody between them told it.
     pub(crate) edges: Table<TownId, Vec<f32>>,
     pub(crate) said: effects::Posted,
@@ -115,6 +118,7 @@ impl Knowing {
             }
         }
         if opening.beginning.is_later() { k.as_it_spread(look, opening); }
+        for (to, year) in opening.year.iter().enumerate() { k.went.extend(year.comes.iter().map(|(good, from, much)| (*from, TownId::new(to), *good, (much / 12.0) as f32))); }
         below::first_day(&mut k, look, opening);
         effects::region(&mut k, look, true);
         for t in (0..opening.towns.len()).map(TownId::new) { effects::town(&mut k, look, t); }

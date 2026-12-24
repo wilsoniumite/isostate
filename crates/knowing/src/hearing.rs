@@ -99,11 +99,12 @@ impl Made {
 /// listens to them today.
 pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray, towns: &[TownId]) {
     k.hears.clear();
-    let new = |t: &TownId| look.board.hearing.towns.get(*t).is_none_or(|l| l.day.is_none());
+    // And a town to which no way led yesterday: on the first morning nobody has looked up the ways.
+    let new = |t: &TownId| look.board.hearing.towns.get(*t).is_none_or(|l| l.day.is_none() || !l.from.iter().any(|e| e.days.iter().any(|d| d.is_finite())));
     let mut all: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| t.index() < k.known.rows() && (towns.contains(t) || new(t))).collect();
     all.sort_unstable();
     if all.is_empty() { return; }
-    let trade = trade_with(look, &all);
+    let trade = trade_with(k, look, &all);
     let made = Made::today(look);
     let size = look.board.towns.len();
     k.edges.grow_to(size, Vec::new());
@@ -142,19 +143,28 @@ fn first_wire(look: &Look, tray: &mut Tray, t: TownId, line: &HearLine) {
 }
 
 /// Pounds' worth of goods a month between each of these towns and every other, both ways:
-/// whoever sells in a strange town looks about there too.
-fn trade_with(look: &Look, towns: &[TownId]) -> Vec<Vec<f64>> {
+/// whoever sells in a strange town looks about there too. The board counts what went in the last thirty days. In
+/// the first month of a game the rest of those days lies before it, and is told by the plan of the first day.
+fn trade_with(k: &mut Knowing, look: &Look, towns: &[TownId]) -> Vec<Vec<f64>> {
     let all = look.board.towns.len();
     let mut slot = vec![usize::MAX; all];
     for (n, t) in towns.iter().enumerate() {
         if let Some(s) = slot.get_mut(t.index()) { *s = n; }
     }
     let mut out = vec![vec![0.0; all]; towns.len()];
-    for f in &look.board.flows {
-        let (a, b) = (f.from.index(), f.to.index());
-        if a >= all || b >= all || a == b { continue; }
-        if slot[b] != usize::MAX { out[slot[b]][a] += f.coin.to_f64(); }
-        if slot[a] != usize::MAX { out[slot[a]][b] += f.coin.to_f64(); }
+    let mut goes = |from: TownId, to: TownId, pounds: f64| {
+        let (a, b) = (from.index(), to.index());
+        if a >= all || b >= all || a == b { return; }
+        if slot[b] != usize::MAX { out[slot[b]][a] += pounds; }
+        if slot[a] != usize::MAX { out[slot[a]][b] += pounds; }
+    };
+    for f in &look.board.flows { goes(f.from, f.to, f.coin.to_f64()); }
+    let before = 1.0 - look.board.hearing.began.map_or(0.0, |d| (look.day - d) as f64 / ROUND as f64);
+    if before <= 0.0 { k.went.clear(); }
+    for (from, to, good, much) in &k.went {
+        let line = crate::row(&look.board.wares, *to).get(look.facts.find.good_ware[*good].index());
+        let price = line.and_then(|l| l.price.or(l.going).or(l.slow)).map_or(0.0, Price::to_f64);
+        goes(*from, *to, *much as f64 * price * before);
     }
     out
 }
