@@ -438,6 +438,14 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
 /// all that is their own is still lived in.
 fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
+    // The lane of a house of theirs sells in another town by now, and they have stayed with this one, as landlords do
+    // ([`crate::along`]). Within some months somebody else can have it.
+    if ctx.luck(g.key, "a house where another market is").happens(1.0 / 13.0) {
+        for street in ctx.look.land.houses_of(g.party()) {
+            let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none() && s.town != town.id) else { continue };
+            for h in s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0) { tray.ground(g.party(), TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: 0 }); }
+        }
+    }
     // More than they have homes for, and more rooms than they would live in: some are let from now on, or sold by
     // whoever sells houses. A landlord's own house is as large as some of those that he lets, and stands in the row as
     // so many; by the same wish he moves into one that is empty ([`into_his_own`]).

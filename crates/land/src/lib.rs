@@ -608,8 +608,12 @@ pub enum GroundAct {
     /// Something becomes of the farmhouses and cabins on a tract.
     OnFarm { tract: TractId, what: OnFarm },
     EndStreet { street: StreetId },
+    /// So many houses of a row in which their owner lives himself become those of somebody else who lives there from
+    /// now on: an heir, or those of a group who go another way and keep their roof.
+    HomesPass { street: StreetId, row: Row, count: u32, to: Party },
     /// So many houses of one kind, year and owner get another owner, and with them their
-    /// share of those that stand empty. As many as `from` has there, if that is fewer.
+    /// share of those that stand empty. As many as `from` has there, if that is fewer. Those in which he lives
+    /// himself go last.
     HandHouses { street: StreetId, build: BuildId, built: i32, count: u32, from: Party, to: Party },
     /// A street comes under another town, with everything along it: its houses, and the sites
     /// whose gate stands there.

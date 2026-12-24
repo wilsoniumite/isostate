@@ -149,6 +149,9 @@ fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, 
     for (n, what) in ["streets of the towns", "lanes of the villages"].into_iter().enumerate() {
         println!("    {what}: {:.0} rooms, {:.1} in 100 of them empty, in {:.1} the owner lives", rooms[n], 100.0 * empty[n] / rooms[n].max(1.0), 100.0 * own[n] / rooms[n].max(1.0));
     }
+    // A house in which its owner is said to live, and he belongs to another market: nobody would live there.
+    let elsewhere: u32 = land.streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| s.houses.iter().map(move |h| (s.town, h))).filter(|(town, h)| h.own > 0 && !matches!(h.owner, Party::Group(g) if board.groups.get(g).is_some_and(|l| l.gone.is_none() && l.town == *town))).map(|x| x.1.own).sum();
+    if elsewhere > 0 { println!("    in {elsewhere} houses of the streets their owner is said to live and belongs to another market"); }
     let mut built: BTreeMap<BuildId, [u32; 3]> = BTreeMap::new();
     for h in land.tracts.iter().flat_map(|(_, t)| &t.homes) {
         let x = built.entry(h.build).or_default();

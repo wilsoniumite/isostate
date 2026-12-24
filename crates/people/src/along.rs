@@ -17,7 +17,7 @@ use crate::given::*;
 use crate::group::{Group, Kind};
 use crate::kit::Kit;
 use crate::making::Bench;
-use crate::passing::{EARNED, Moved, Pass, PassWhy, Will};
+use crate::passing::{EARNED, Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
 use base::*;
 use board::{Call, LivesOn, Look, Tray};
@@ -112,14 +112,21 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
     let homes = homes_of(look, &was, to, share);
-    let pass = Pass { grown, kids, coin, goods, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
+    let houses = own_homes(look, &was, to).into_iter().map(|(street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
+    let pass = Pass { grown, kids, coin, goods, homes, houses, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, was, share })
+}
+
+/// Houses in the streets and lanes of a town in which a group lives as its own landlord.
+fn own_homes(look: &Look, g: &Group, town: TownId) -> Vec<(StreetId, land::Houses)> {
+    let here = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none() && s.town == town);
+    look.land.houses_of(g.party()).into_iter().filter_map(|id| Some((id, here(&id)?))).flat_map(|(id, s)| s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0).map(move |h| (id, *h))).collect()
 }
 
 /// The rooms of those who go. Nobody leaves his bed because his field sells its corn elsewhere from today:
 /// they rent on in the lane where they have lived, until the lease is over. A lane that comes along brings
-/// all its tenants; of the leases in the other lanes so many go with them as they still need. Who owns the house
-/// he lives in is among those who stay, if it does.
+/// all its tenants, and those who live there in a house of their own; of the leases in the other lanes so many go with
+/// them as they still need. Who owns the house he lives in is among those who stay, if it does.
 fn homes_of(look: &Look, g: &Group, to: TownId, share: f64) -> Vec<DealId> {
     let mut all: Vec<(DealId, f64, bool)> = g.leases.iter().filter_map(|id| {
         let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
@@ -128,7 +135,9 @@ fn homes_of(look: &Look, g: &Group, to: TownId, share: f64) -> Vec<DealId> {
     all.sort_by_key(|l| l.0);
     let sum = |comes: bool| all.iter().filter(|l| l.2 == comes).map(|l| l.1).sum::<f64>();
     let (comes, stays) = (sum(true), sum(false));
-    let part = ((share * (comes + stays + g.roofs.street[0] as f64) - comes) / stays.max(1e-9)).clamp(0.0, 1.0);
+    let own = |town: TownId| own_homes(look, g, town).into_iter().map(|(_, h)| cost::rooms_in(look.facts, h.build, h.storeys) * h.own as f64).sum::<f64>();
+    let (own_comes, own_stays) = (own(to), own(g.kind.town));
+    let part = ((share * (comes + stays + own_comes + own_stays) - comes - own_comes) / stays.max(1e-9)).clamp(0.0, 1.0);
     // Leases are not cut in two: one goes when so much is due.
     let mut due = 0.0;
     all.into_iter().filter(|(_, rooms, comes)| {
