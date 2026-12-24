@@ -16,7 +16,6 @@ use crate::pipes::{Finals, PUFFS};
 use crate::ready::Region;
 use crate::sun::{self, SHADES};
 use crate::{Frame, Shown};
-use glam::Vec3;
 use std::time::{Duration, Instant};
 
 /// The camera, the shadows, then the maps from above.
@@ -96,9 +95,8 @@ impl Inside {
         // shapes are made at once, and the first picture of a town wants hundreds.
         for _ in 0..200 {
             let (view, _) = self.bring(frame, dots, true);
-            if let (Some(view), Shown::Region { chosen, .. }) = (&view, &frame.what) {
-                let sun = Vec3::Y;
-                let shades = sun::shades(view, sun, self.shades.dots);
+            if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
+                let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
                 self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), &self.quality, frame.seconds as f64, *chosen, self.count);
             }
             if !self.pieces.is_waiting() { break; }

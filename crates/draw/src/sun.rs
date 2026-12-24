@@ -183,13 +183,16 @@ pub(crate) struct Shade {
     middle: Vec3,
     round: f32,
     deep: f32,
+    /// How low the land lies anywhere, measured from the eye: no shadow goes on below that.
+    low: f32,
 }
 
 pub(crate) const SHADES: usize = 4;
 /// Which part of the view each map is made for, in distances to the point looked at.
 const SLICES: [[f32; 2]; SHADES] = [[0.30, 1.30], [0.9, 2.7], [1.8, 6.5], [4.0, 18.0]];
 
-pub(crate) fn shades(view: &View, sun: Vec3, dots: u32) -> [Shade; SHADES] {
+/// `low` is where the lowest of the land lies, measured from the eye.
+pub(crate) fn shades(view: &View, sun: Vec3, low: f32, dots: u32) -> [Shade; SHADES] {
     let side = if sun.y.abs() > 0.999 { Vec3::X } else { Vec3::Y };
     let right = side.cross(sun).normalize();
     let up = sun.cross(right);
@@ -216,7 +219,7 @@ pub(crate) fn shades(view: &View, sun: Vec3, dots: u32) -> [Shade; SHADES] {
             (-sun / (2.0 * deep)).extend(0.5 + at.z / (2.0 * deep)),
             Vec4::W,
         );
-        Shade { to_map, dot, slack: 0.6 * dot / (2.0 * deep), right, up, sun, middle: at, round, deep }
+        Shade { to_map, dot, slack: 0.6 * dot / (2.0 * deep), right, up, sun, middle: at, round, deep, low }
     })
 }
 
@@ -224,20 +227,30 @@ impl Shade {
     /// Does all of the shadow of such a ball fall where only this map is asked? As the sun sees it a
     /// thing lies where its shadow does, and each spot of the land asks the smallest map it lies in, but
     /// for the rim, where the next one is asked as well (`in_sun` in `common.wgsl`). A wider map asks some
-    /// dots to every side, `dot` metres each.
-    pub fn serves(&self, middle: Vec3, round: f32, dot: f32) -> bool {
+    /// dots to every side, `dot` metres each. But a map ends in the direction of the light as well, and what
+    /// lies behind that end asks the next: with a low sun that is half of the land one sees.
+    fn serves(&self, middle: Vec3, round: f32, dot: f32) -> bool {
         const RIM: f32 = 0.82;
         let reach = RIM * self.round - round - 8.0 * dot;
-        (middle.dot(self.right) - self.middle.x).abs() < reach && (middle.dot(self.up) - self.middle.y).abs() < reach
+        let long = (middle.y + round - self.low).max(0.0) / self.sun.y.max(0.01);
+        middle.dot(self.sun) - self.middle.z - round - long - 8.0 * dot > -self.deep
+            && (middle.dot(self.right) - self.middle.x).abs() < reach
+            && (middle.dot(self.up) - self.middle.y).abs() < reach
+    }
+
+    /// Does this ball belong into this map? It does if its shadow falls into it and may lie on something in
+    /// view, and if no smaller map serves it.
+    pub fn wants(&self, view: &View, smaller: &[Shade], middle: Vec3, round: f32) -> bool {
+        // The edge of a shadow is softened over some dots of the map.
+        self.takes(middle, round) && view.sees_shadow(middle, round + 8.0 * self.dot, self.sun) && !smaller.iter().any(|s| s.serves(middle, round, self.dot))
     }
 
     /// Could a ball of this size, measured from the eye, throw a shadow into this map?
-    pub fn takes(&self, middle: Vec3, round: f32) -> bool {
+    fn takes(&self, middle: Vec3, round: f32) -> bool {
         let reach = self.round + round;
         let toward = middle.dot(self.sun) - self.middle.z;
         (middle.dot(self.right) - self.middle.x).abs() < reach
             && (middle.dot(self.up) - self.middle.y).abs() < reach
-            && toward > -reach
-            && toward < self.deep + round
+            && toward.abs() < self.deep + round
     }
 }
