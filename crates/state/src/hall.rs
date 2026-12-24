@@ -233,10 +233,19 @@ impl Hall {
         });
     }
 
+    /// What came in for something it owns in another town goes into the chest at home.
+    fn send_home(&self, look: &Look, tray: &mut Tray, home: PurseId) {
+        for from in look.books.purses_of(self.who).into_iter().filter(|p| *p != home) {
+            let most = look.books.coin(from);
+            if most.is_some() { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Pay { from, to: home, most, why: Why::Moved }); }
+        }
+    }
+
     /// Goes to the markets that meet today, for hands and for goods.
     pub fn to_market(&mut self, look: &Look, tray: &mut Tray) {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return };
         let today = look.day.of_week();
+        if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
         self.still_here(look, today);
         // Nobody is promised a wage that is not in the chest for the next weeks.
         let coin = self.coin(look);
