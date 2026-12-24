@@ -313,24 +313,8 @@ const STEPS_OF_ONE: u32 = 8;
 /// takes to be known.
 const NEW_BENCH: i32 = 120;
 
-/// What those would give who go without something here: pounds for a measure, and the part of them that would
-/// take it at that.
-///
-/// Their offers run from what a tenth of them would give (`WareLine::turned_away`) down to what it costs here,
-/// or has cost, at which all of them would buy. Whoever thinks of making it reckons with the middle of that.
-/// Where it has never been sold only the first of the two is known, and only a tenth is sure to buy.
-fn would_pay(line: &board::WareLine) -> Option<(f64, f64)> {
-    const SURE: f64 = market::IN_EARNEST;
-    let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-    let was = pounds(line.price.or(line.next)).or(pounds(line.slow));
-    match (pounds(line.turned_away), was) {
-        (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
-        (most, was) => most.or(was).map(|p| (p, SURE)),
-    }
-}
-
-/// The same, where more people go without the thing than get it. None where most who ask for it have it.
-fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { would_pay(line) } else { None } }
+/// What those would give who go without ([`board::WareLine::would_pay`]), where more people go without the thing than get it. None where most who ask for it have it.
+fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { line.would_pay(None) } else { None } }
 
 /// What the hands of this town could make, once a week.
 pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {

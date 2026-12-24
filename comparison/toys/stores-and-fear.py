@@ -5,7 +5,7 @@ import numpy as np, sys, time
 T,M,Y=64,30,120; side=8
 xy=np.array([(i,j) for i in range(side) for j in range(side)]); d=np.abs(xy[:,None]-xy[None]); d=np.minimum(d,side-d).sum(2)
 near=(d==1)*1.0; near/=near.sum(1,keepdims=True)
-def live(rule,a=0.0,when=True,kind=False,trade=0.0,fixed=0.0,seed=1,fade_years=10,carry=0.0,mean=1.06,local=.18,region=.10,full=False):
+def live(rule,a=0.0,when=True,kind=False,born=0.0,weight=5.0,trade=0.0,fixed=0.0,seed=1,fade_years=10,carry=0.0,mean=1.06,local=.18,region=.10,full=False):
     r=np.random.default_rng(seed)
     b=np.exp(r.normal(0,.45,(T,M))); b/=b.mean(1,keepdims=True); b.sort(1)         # purses, uneven
     s=np.full((T,M),.5); usual=np.full(T,.7); barn=np.zeros(T)
@@ -18,6 +18,7 @@ def live(rule,a=0.0,when=True,kind=False,trade=0.0,fixed=0.0,seed=1,fade_years=1
                 k5=often.reshape(T,5,M//5).mean(2); heard=np.repeat(near@k5,M//5,1)       # those who live as one does, in the towns next door
             else: heard=np.repeat((near@often.mean(1))[:,None],M,1)
             felt=(1-a)*often+a*heard
+            if born>0: felt=(weight*3.0/born+fade_years*felt)/(weight+fade_years)     # what one is born expecting, once in so many years for three months, weighed against what one has lived
             if rule=="fixed": want=np.full((T,M),fixed)
             else: want=np.maximum(0,3.0*np.log(np.maximum(felt*9/.30,1e-9)))   # months; shortages last 3 months on the mean, a month without bread hurts ten times its price
             gap=np.maximum(want-s,0)
@@ -48,8 +49,9 @@ if __name__=="__main__":
     t=time.time(); C=[]
     for c,tr in ((0.0,0.0),(0.0,.25),(.6,.25)):
         w=f"farmers keep {c:.1f}, carts {'go' if tr else 'none'} | "
-        C+=[(w+"nobody keeps anything",dict(rule="fixed",fixed=0,carry=c,trade=tr)),(w+"all keep 4 months",dict(rule="fixed",fixed=4,carry=c,trade=tr)),(w+"learnt from own shortages",dict(rule="own",carry=c,trade=tr))]
-        for a in (.1,.2,.4): C+=[(w+f"and {int(a*10)} in 10 from everybody next door",dict(rule="own",a=a,carry=c,trade=tr)),(w+f"and {int(a*10)} in 10 from one's own kind next door",dict(rule="own",a=a,kind=True,carry=c,trade=tr))]
+        C+=[(w+"nobody keeps anything",dict(rule="fixed",fixed=0,carry=c,trade=tr)),(w+"all keep 4 months",dict(rule="fixed",fixed=4,carry=c,trade=tr)),(w+"learnt from own shortages, born without fear",dict(rule="own",carry=c,trade=tr))]
+        for n in (10,20,50,100): C+=[(w+f"born expecting one in {n} years",dict(rule="own",born=n,carry=c,trade=tr))]
+        C+=[(w+"born expecting one in 20 years, counts for 20 years",dict(rule="own",born=20,weight=20.,carry=c,trade=tr))]
     jobs=[(n,k,q) for n,k in C for q in range(1,9)]; out={}
     with ProcessPoolExecutor(10) as ex:
         for n,r in ex.map(job,jobs): out.setdefault(n,[]).append(r)
