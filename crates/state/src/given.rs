@@ -74,6 +74,9 @@ base::givens! { pub GIVENS:
     HEEDED_FROM = 0.4, "share", Chosen, "a guess: one constable in two is still seen";
     HEEDED_SPREAD = 0.3, "share", Chosen, "a guess: some laws people keep by themselves for long, others not for a week";
 
+    /// What a child learns in a church on weekdays beside one who has a desk.
+    TAUGHT_IN_CHURCH = 0.7, "share", Chosen, "a guess. Parish schools were held in the porch, the nave or the vestry for centuries";
+
     // How much of it a thousand people use
     BEDS = 3.0, "a thousand", Unchecked, "from memory: Britain had five in 1900 and three in 2000";
     CARE_BEDS = 5.0, "a thousand", Unchecked, "from memory: Britain 2000, about seven";

@@ -6,10 +6,10 @@
 //! smallholders came through a bad spring, and how a second bad year made labourers of them: whoever lent has as much of the
 //! field as the debt was short by (`banks`, `Call::GroundTaken`), and they work it on as his tenants (`fields`).
 //!
-//! Whoever eats well does not mortgage his field to eat better, and nobody has two such loans at once.
+//! Whoever still has something in his purse does not go to a lender, and nobody has two such loans at once.
 
 use crate::given::*;
-use crate::group::Group;
+use crate::group::{Group, WAGES};
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Tray};
@@ -29,11 +29,13 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
         // Until there is new corn, or for half a year where nobody can say when that is.
         let left = if h.reaps == u16::MAX { 0.5 } else { (h.reaps as i32 - ctx.day.of_year() as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 / calendar::DAYS_IN_YEAR as f64 };
         let needs = town.shelf.bare * crate::purse::mouths(g) * left;
-        // What lies in the loft and in the purse, and what comes in meanwhile.
-        let has = needs * (g.own.food as f64).min(1.0) + g.last_coin.to_f64().max(0.0) + (g.net() * left).max(0.0);
+        // What lies in the loft and in the purse, and the wages of those of them who go out to work. What the field brings comes
+        // when it is reaped.
+        let has = needs * (g.own.food as f64).min(1.0) + g.last_coin.to_f64().max(0.0) + (g.income[WAGES].max(0.0) as f64 * left);
         let lacks = needs - has;
-        let hungry = g.hungry_months > 0.0 || g.poor;
-        if !hungry || lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
+        // As long as there is something in the purse nobody goes to a lender.
+        let thin = g.hungry_months > 0.0 || g.poor || g.last_coin.to_f64() < town.shelf.bare * crate::purse::mouths(g) * ctx.given(&PURSE_YEARS);
+        if !thin || lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }
         // The hungry do not haggle, and what they cannot have at a neighbour's price they take at another's.

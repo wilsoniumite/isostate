@@ -52,6 +52,8 @@ pub(crate) struct Hall {
     /// Pounds a year that all chores cost, and how much of it the law asks for.
     pub need: f64,
     pub of_law: f64,
+    /// How many children are to be taught in the church until there are desks for them, in sizes of a school.
+    pub in_church: f64,
     /// Chores left out for want of money, at the last reckoning.
     pub cut: u16,
 }
@@ -74,7 +76,11 @@ pub(crate) struct Place {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Doing { Clerks, Watch, Roads, Place(SiteId) }
+pub(crate) enum Doing {
+    Clerks, Watch, Roads, Place(SiteId),
+    /// Lessons in the nave of the church on weekdays, for children whom the law sends to school before one stands.
+    Lessons,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Chore {
