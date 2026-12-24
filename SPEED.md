@@ -129,6 +129,8 @@ A whole region on eight threads, some 18 seconds. Nothing of it is unseen years;
 
 Next to go would be the cutting (`land/src/pieces.rs`, `drain.rs`), and the same bill reckoned in each of the forty rounds for things whose price has not moved. A packed copy could bring its ready planets with the region already begun: then there is no wait at all.
 
+**A beginning in a later year** takes much longer, and most of it for one thing. The small region of planet 7 stands after 4 seconds in 1750, after some 18 in 1850 and after 42 in 1950, and 26 of these 42 go to the ways that were laid since: 167 rounds, one after another, in each of which every two neighbouring towns are asked anew which line would have paid (`building/src/since.rs`, `lay_since`). The first day is thought out twice, 11 seconds. Years from there on take 11 seconds in 1850 and 16 to 19 in 1950, against 15 and 21 to 23 without the cuts, on a computer on which others were at work. The marks are the same.
+
 ### What unseen years would give
 
 Since the first day has a plan, none are lived unless `--before` asks for them. Is the country another one if they are? Small regions (`--cut 120,160`) of three planets at the end of 1750, with no year, one and two lived before it:
@@ -174,7 +176,7 @@ Whoever changes what goes into a sheet: hold the pictures against each other wit
 
 What is left could be halved again by a coarser shape: a tree whose shadow is six dots wide is still the tree that is drawn from afar. **Telling the card** takes too long as well: things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth of a second: it is handed over patch by patch, and a large patch is not cut in two.
 
-A town of 1950 has not been measured: no game begins so late yet.
+**A town of 1950** (small region of planet 7, 700,000 people in 8 towns, `--from 1950`), the same flight: 10 in the middle, 49 for one in twenty, 75 at the worst; a third take longer than a sixtieth of a second. The shadows of its pieces are no trouble (4 million triangles from 900 m). What is out of proportion is the **ground**: 14 million triangles in the 280 patches that are there after one turn round the place, 50,000 each, where a town of 1750 has 28,000 to a patch. The slow pictures are those in which it is handed over (16 for one in twenty, 28 at the worst) and drawn (32 and 48). That comes next in the picture, before the coarser trees.
 
 ## Slips seen while measuring
 
