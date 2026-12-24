@@ -219,21 +219,21 @@ pub struct Need {
 }
 
 /// Pounds for all that he would keep if a pound could earn so much elsewhere: in things, and in coin. One purse
-/// serves for whatever comes first. And what lies there can be sold when the rent is due: so much of it as it
-/// `brings` in a hurry he need not have in the drawer.
+/// serves for whatever comes first. And what lies there can be sold when the rent is due: he need not have in the
+/// drawer what the goods that he has would bring in a hurry. What he only means to have brings nothing.
 fn takes(needs: &[Need], waits: f64, brings: f64) -> (f64, f64) {
     let (things, coin) = needs.iter().fold((0.0, 0.0f64), |(things, coin), n| {
         let k = keeps(&n.lacks, n.hurt, Costs { waits, wastes: n.wastes });
         (things + k.weeks * n.a_week, coin.max(k.coin * n.a_week * n.lacks.dear))
     });
-    (things, (coin - brings * things).max(0.0))
+    (things, (coin - brings).max(0.0))
 }
 
-/// Whoever has only so many pounds, in coin and in what lies there already, puts each where it prevents the most.
+/// Whoever has only so many pounds, in `coin` and in `goods` that lie there already, puts each where it prevents the most.
 /// What a pound more would then save him in a year, beside his patience: nought for whoever has plenty. And
 /// pounds of coin that he keeps in the drawer.
-pub fn divides(givens: &Givens, needs: &[Need], patience: f64, has: f64) -> (f64, f64) {
-    let brings = givens.get(&IN_A_HURRY).clamp(0.0, 1.0);
+pub fn divides(givens: &Givens, needs: &[Need], patience: f64, coin: f64, goods: f64) -> (f64, f64) {
+    let (has, brings) = (coin.max(0.0) + goods.max(0.0), givens.get(&IN_A_HURRY).clamp(0.0, 1.0) * goods.max(0.0));
     let (things, coin) = takes(needs, patience, brings);
     if things + coin <= has { return (0.0, coin); }
     // By steps of the logarithm, to a fiftieth: between a hundredth and what nobody ever made of a pound.

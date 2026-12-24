@@ -56,7 +56,7 @@ pub(crate) fn lived(look: &Look, s: &mut Shelf, line: &WareLine) {
 pub(crate) fn coin(look: &Look, broke: &Short, patience: f64, brings: f64) -> f64 {
     let lacks = Lacks { dear: 1.0, ..broke.expects(look.givens, &Lacks { dear: 1.0, ..Lacks::of_anything(look.givens) }) };
     let need = Need { lacks, hurt: 1.0 + brings.max(0.0), wastes: 0.0, a_week: 1.0 };
-    1.0 + divides(look.givens, &[need], patience.max(0.0), f64::INFINITY).1
+    1.0 + divides(look.givens, &[need], patience.max(0.0), f64::INFINITY, 0.0).1
 }
 
 /// Once a week: was there coin for what he laid out?

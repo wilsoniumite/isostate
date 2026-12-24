@@ -57,7 +57,7 @@ pub struct Workplace {
     pub mind: Habit,
     /// Weeks of sales it likes to have on the shelf.
     pub cover: f64,
-    /// Weeks of its outlay that stay in the purse, how often that ran dry, and what a pound more would save it in a year
+    /// Weeks of its outlay that stay in the purse, the week that comes among them, how often that ran dry, and what a pound more would save it in a year
     /// beside what it asks for waiting, if there is not enough of them for all that it would keep
     /// ([`crate::stores`]).
     pub purse_weeks: f64,

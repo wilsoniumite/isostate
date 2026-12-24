@@ -152,7 +152,8 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
         if pulls <= 0.0 { continue; }
         needs.push(Need { lacks, hurt, wastes: wastes / pulls, a_week: bills[w] / WEEKS });
     }
-    let mut has = g.last_coin.to_f64().max(0.0) + g.turns as f64 + g.own.beyond as f64 * unit;
+    let coin = g.last_coin.to_f64().max(0.0) + g.turns as f64;
+    let mut lies = g.own.beyond as f64 * unit;
     if let Some(store) = g.store {
         for &(good, n) in &ctx.look.books.store(store).goods {
             let price = crate::shelf::price_of(ctx, town.id, good).unwrap_or(0.0);
@@ -160,11 +161,11 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
             if k.is_some_and(|k| k.lasts > 0.0) { continue; }
             // The corn of his own field is on its way to the table, and what is beyond that has been counted.
             let eaten = k.is_some_and(|k| k.serves.iter().any(|s| Some(s.0) == ctx.kit.food));
-            has += n.to_f64() * price * if !eaten { 1.0 } else if own > 0.0 { 0.0 } else { 1.0 };
+            lies += n.to_f64() * price * if !eaten { 1.0 } else if own > 0.0 { 0.0 } else { 1.0 };
         }
     }
     for b in &g.benches { b.asks_for(ctx, town, g, |good, a_week, hurt, wastes| needs.push(Need { lacks: lacks(ctx, g, Of::Good(good)), hurt, wastes, a_week })); }
-    let (tight, drawer) = divides(ctx.look.givens, &needs, patience, has);
+    let (tight, drawer) = divides(ctx.look.givens, &needs, patience, coin, lies);
     (g.tight, g.drawer) = (tight as f32, drawer as f32);
 }
 

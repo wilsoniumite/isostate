@@ -97,7 +97,7 @@ fn a_shortage_is_learnt() -> Result<String, String> {
     if !(cheap >= usual && dear < 0.5 * usual) { return Err(format!("{cheap:.1} weeks when it is cheap, {usual:.1} at the usual price and {dear:.1} when it is dear")); }
     // A short purse keeps less of everything, and a full one is not asked twice.
     let need = [Need { lacks, hurt: 6.0, wastes: 0.1, a_week: 1.0 }, Need { lacks: heard, hurt: 3.0, wastes: 0.0, a_week: 1.0 }];
-    if !(divides(&givens, &need, waits, 5.0).0 > divides(&givens, &need, waits, 20.0).0 && divides(&givens, &need, waits, 1000.0).0 == 0.0) { return Err("a short purse is not felt".to_string()); }
+    if !(divides(&givens, &need, waits, 5.0, 0.0).0 > divides(&givens, &need, waits, 20.0, 0.0).0 && divides(&givens, &need, waits, 1000.0, 0.0).0 == 0.0) { return Err("a short purse is not felt".to_string()); }
     Ok(format!("thread for {thread:.0} weeks, leather for {leather:.0}; corn for {calm:.0} weeks in calm years, {after:.0} after a hunger, {later:.0} forty years on"))
 }
 
