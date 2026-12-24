@@ -893,7 +893,7 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
 pub(crate) fn food_hour(lay: &Lay, i: usize) -> f32 { best_food(lay, i).first().map_or(0.0, |c| c.0) }
 
 /// Food crops that do well on a tract, the best for an hour's work first.
-fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
+pub(crate) fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
     let good = 0.35 + 1.1 * lay.place[i].good;
     let mut list: Vec<(f32, u16)> = lay
         .crops
@@ -1013,7 +1013,7 @@ pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut 
     }
 }
 /// The most of a field that bears food in a year: the rest has to lie fallow.
-const FED_FROM: f32 = 0.7;
+pub(crate) const FED_FROM: f32 = 0.7;
 
 /// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it: what a kitchen makes of it, and
 /// nothing that has to go to a press first.
