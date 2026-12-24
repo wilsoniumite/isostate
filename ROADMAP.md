@@ -46,7 +46,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 12 | Sourced numbers from `comparison/numbers`, those of 1750 to 1800 first; thirty real things beside what the game says they cost | facts, app | in (24 Dec): 32 real things within three times. Goods still weigh too little against wages: with `true_bills` |
 | 13 | A year takes 7 to 20 seconds, the first one longest (lanes) | SPEED.md | brief written (`quick`), when the first twelve are in |
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | being built (`start_later`) |
-| 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | after the first day |
+| 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | in (24 Dec): none are lived any more unless `--before` asks for them |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
 | 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money` and `true_bills` being built; `harvests`, `lives` and `households` wait for the pieces they touch |
 

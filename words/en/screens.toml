@@ -51,7 +51,8 @@
 "start.physics.broken" = "The facts of the world do not fit together"
 
 "loading.begins" = "Opening the region"
-"loading.why" = "{0} years are lived before the first day, so that barns are filled, debts are old and people know their trades. It takes some minutes, and only once."
+"loading.why" = "One usual year of the whole country is worked out first: who works at what, what every town makes and buys, and what it all costs. It takes a minute or so, and only once."
+"loading.why.years" = "{0} years are lived before the first day. It takes some minutes, and only once."
 "loading.down" = "Down to the ground"
 "loading.game" = "A game"
 
@@ -392,7 +393,7 @@
 "begin.rules.own" = "The game's own"
 "begin.rules.changed" = "{0} changed"
 "begin.go" = "Begin"
-"tip.begin.go" = "The region lives some years unseen, until prices and stores have settled. Then it is 1750."
+"tip.begin.go" = "The towns, farms and trades of the old country are worked out. Then it is the first of January 1750."
 
 # ------------------------------------------------------------------ surprise me
 
@@ -1842,7 +1843,12 @@
 # ------------------------------------------------------------------ what's new
 
 "new.version" = "Version"
-"tip.new.version" = "The first draft of the whole game."
+"tip.new.version" = "The first version of the new game."
+"new.first" = "This is a new game, written from its first line on. What you knew of 0.10 is mostly somewhere else now, and the old version still works for whoever misses it."
+"new.ground" = "Families work ground of their own and eat what it bears. Before, one purse in each town owned every field, and in February it forgot to feed anybody."
+"new.first_day" = "The first day has a plan. An earlier one gave a town a whole street of clog makers and nobody who could make a plough."
+"new.ferry" = "Towns have courts, gardens, quays and sea walls, at their true size. One ferry was 225 m long and lay across the houses. It has been asked to move."
+"new.still" = "Still to come: the country shrinks a little every year, and about half of the hands look for work. They are not the only ones who would like to know why."
 "new.names" = "Rivers, hills, bays and woods have names. Several towns turn out to have been called after a river all along, and never said so."
 "new.ready" = "Ten worlds stand ready on the first page. Seventy others were looked at and not chosen, and took it well."
 "new.night" = "Night is a switch. Until a town pays for lamps it is very dark."

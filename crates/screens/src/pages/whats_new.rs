@@ -8,17 +8,22 @@ use ui::{Place, TextLook};
 
 /// The version each item came with, and the key of its words. The newest stand first, and a
 /// new one is put at the top.
-pub(crate) const ITEMS: [(&str, &str); 10] = [
-    ("0.1", "new.names"),
-    ("0.1", "new.ready"),
-    ("0.1", "new.night"),
-    ("0.1", "new.older"),
-    ("0.1", "new.planet"),
-    ("0.1", "new.everything_costs"),
-    ("0.1", "new.locks"),
-    ("0.1", "new.why"),
-    ("0.1", "new.two_histories"),
-    ("0.1", "new.no_squares"),
+pub(crate) const ITEMS: [(&str, &str); 15] = [
+    ("0.11", "new.first"),
+    ("0.11", "new.ground"),
+    ("0.11", "new.first_day"),
+    ("0.11", "new.ferry"),
+    ("0.11", "new.still"),
+    ("0.11", "new.names"),
+    ("0.11", "new.ready"),
+    ("0.11", "new.night"),
+    ("0.11", "new.older"),
+    ("0.11", "new.planet"),
+    ("0.11", "new.everything_costs"),
+    ("0.11", "new.locks"),
+    ("0.11", "new.why"),
+    ("0.11", "new.two_histories"),
+    ("0.11", "new.no_squares"),
 ];
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
