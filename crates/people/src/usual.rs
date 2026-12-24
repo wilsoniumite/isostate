@@ -137,10 +137,13 @@ impl Folk {
         let n = g.heads().max(1) as f64;
         let income = pounds.max(0.0) * n;
         g.income[crate::group::SALES] = income as f32;
-        // Those who are of an age to learn, for as long as their parents did.
-        let pupils: f64 = g.kids.iter().filter(|k| (ctx.given(&SCHOOL_FROM)..g.school_to as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum();
-        let lessons = kit.schools[crate::kit::FIRST].map(|h| (h as usize, pupils * ctx.given(&SCHOOL_MONTHS))).filter(|s| shelf.price(s.0).is_some());
-        let fees = lessons.map_or(0.0, |(h, months)| months * shelf.price(h).unwrap_or(0.0));
+        // Those who are of an age to learn, for as long as their parents did: the small ones with a dame, and
+        // a surgeon's son of thirteen with a tutor.
+        let high = ctx.given(&HIGH_FROM);
+        let pupils = |from: f64, to: f64| g.kids.iter().filter(|k| (from..to).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>();
+        let levels = [(crate::kit::FIRST, pupils(ctx.given(&SCHOOL_FROM), high.min(g.school_to as f64))), (crate::kit::HIGH_SCHOOL, pupils(high, g.school_to as f64))];
+        let lessons: Vec<(usize, f64)> = levels.into_iter().filter_map(|(level, n)| Some((kit.schools[level]? as usize, n * ctx.given(&SCHOOL_MONTHS)))).filter(|s| s.1 > 0.0 && shelf.price(s.0).is_some()).collect();
+        let fees: f64 = lessons.iter().map(|&(h, months)| months * shelf.price(h).unwrap_or(0.0)).sum();
 
         let mut out = Basket::default();
         let mut spend = income;
@@ -159,10 +162,8 @@ impl Folk {
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
             join(&ctx, town.id, &mut g);
             out = self.bought(town, &g, n);
-            if let Some((h, months)) = lessons {
-                out.uses.push((kit.goods[h].good, months / n));
-                out.costs += fees / n;
-            }
+            out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
+            out.costs += fees / n;
             g.rent = (out.rent * n) as f32;
             g.rooms = (out.rooms * n) as f32;
             heads(&ctx, town, &mut g);

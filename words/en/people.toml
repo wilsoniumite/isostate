@@ -54,6 +54,20 @@
 
 # ---------------------------------------------------------------- the card of a group
 
+"people.card.school" = "School"
+"people.card.reads" = "Can read"
+"tip.people.card.reads" = "The share of the grown people here who went to school, or to a widow's kitchen, for long enough to read. Clerks, teachers and managers come from among them, and what is new gets about sooner where people read."
+"people.card.children_learn" = "Children from six to twelve"
+"tip.people.card.children_learn" = "Which of them learn to read, who pays for it, and what keeps the others from it."
+"people.school.free" = "At a school that everybody pays for"
+"people.school.bought" = "In lessons that their parents buy"
+"people.school.vain" = "Would go, and nobody here teaches them"
+"people.school.dear" = "Kept at home: lessons cost more than there is to spare"
+"people.school.no_use" = "Kept at home: their parents see no use in more of it"
+"people.card.lesson" = "A month of lessons"
+"tip.people.card.lesson" = "What parents pay for one child, mostly to somebody who teaches at a kitchen table."
+"people.card.lesson_would" = "A month of lessons would cost"
+"tip.people.card.lesson_would" = "Nobody here gives lessons now. This is what they have cost, or what the hours in them are worth."
 "people.card.about" = "Getting about"
 "people.card.about_km" = "On the way in a year"
 "tip.people.card.about_km" = "For each of them. People are out of the house on the way to somewhere for about an hour a day, and were when they had only their feet. Faster ways do not bring them home sooner. They lead them further."

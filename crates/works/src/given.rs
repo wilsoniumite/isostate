@@ -112,6 +112,8 @@ base::givens! { pub GIVENS:
     TRIES_FIRST = 0.2, "share", ReadBefore, "farmers in Iowa first tried hybrid seed on 15 to 30 in 100 of their corn (Ryan and Gross 1943, in comparison/reading/ideas.md)";
     /// Years of full work in which two thirds of what is still to be learnt are learnt.
     LEARN_YEARS = 4.0, "years", Unchecked, "learning curves of cotton mills and shipyards, from memory: most of the gain in the first five years";
+    /// Hands for each engineer with whom a works has half of what study can do for it.
+    HANDS_AN_ENGINEER = 100.0, "hands", Chosen, "a guess; British industry had some two or three people in research to a thousand hands in the 1930s, and the best of the new trades ten times as many (from memory)";
     /// A new works begins with this share of the skill its town has.
     NEW_HANDS = 0.7, "share", Chosen, "a guess";
     /// A machine that takes so much of the work of a trade from its hands is news in a works

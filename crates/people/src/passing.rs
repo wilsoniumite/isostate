@@ -127,11 +127,11 @@ pub(crate) struct Will {
     pub why: Why,
 }
 
-/// What can be handed on by itself: a share in a firm, a farm or a bank, and the rent of
-/// fields. Rents of rooms belong to the house. A family that lives in one pays the old owner
-/// until its agreement runs out, and agrees the next with the new one.
+/// What can be handed on by itself: a share in a firm, a farm or a bank, the rent of fields, and what
+/// somebody was lent, a neighbour or the government. Rents of rooms belong to the house. A family that
+/// lives in one pays the old owner until its agreement runs out, and agrees the next with the new one.
 pub(crate) fn can_pass(terms: &Terms) -> bool {
-    matches!(terms, Terms::Owned { .. } | Terms::Lease { what: Leased::Farm { .. }, .. })
+    matches!(terms, Terms::Owned { .. } | Terms::Lease { what: Leased::Farm { .. }, .. } | Terms::Loan { .. })
 }
 
 /// Once a year: what those who died have left goes to the generation after them. A share in
@@ -470,6 +470,11 @@ impl People {
             for id in w.deals {
                 let deal = look.books.deal(id);
                 if deal.ended.is_some() || deal.to != Party::Group(w.from) {
+                    continue;
+                }
+                // A share is written anew in the name of the heir. A loan is not: it would be called in.
+                if matches!(deal.terms, Terms::Loan { .. }) {
+                    tray.book(Party::Group(w.from), TAG_PASS, BookAct::Bequeath { deal: id, to: Party::Group(w.to), purse: to });
                     continue;
                 }
                 let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
