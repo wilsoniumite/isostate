@@ -392,7 +392,7 @@ pub(crate) fn person(b: &mut Blocks, dress: u8, state: PersonState, turn: u8) {
         return;
     }
     let hands = match state {
-        PersonState::Walking | PersonState::Playing | PersonState::Waiting => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
+        PersonState::Walking | PersonState::Playing | PersonState::Waiting | PersonState::Sitting => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
         PersonState::Carrying | PersonState::Selling => [vec3(-0.2, t * 0.6, -0.35), vec3(0.2, t * 0.6, -0.35)],
         _ => [vec3(-0.15, t * 0.42, -0.6), vec3(0.15, t * 0.42, -0.6)],
     };
