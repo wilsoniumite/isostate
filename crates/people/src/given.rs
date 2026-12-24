@@ -123,8 +123,8 @@ base::givens! { pub GIVENS:
     KEPT_DOWN = 0.25, "share", Chosen, "the other half of the same 0.60. Girls of the mills of 1833 earned what boys did until about sixteen, and women of thirty 0.43 of a man; the middle pay of all women stood at 0.51 of the men's in 1886, 0.47 in 1938 and 0.54 in 1970, and only then rose, to 0.81 in 2010 (the same page)";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
-    /// Years of work over which half of those in a trade and more leave it.
-    WORKING_LIFE = 28.0, "years", Chosen, "a guess at the mean time that somebody stays in a trade";
+    /// Of those who are lacking in a trade that is learnt at school, the part that is taken on in a week as beginners.
+    CALLED_A_WEEK = 0.25, "share", Chosen, "a guess: most of them within two months";
     /// Weeks without work in which two in three have come down to what they would take at worst.
     HOLDS_WEEKS = 20.0, "weeks", Chosen, "a guess; design page 10 leaves open how readily a wage falls";
     /// How far under the going wage somebody goes who has long been without work.

@@ -238,8 +238,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
         if let Some(theirs) = s.hall.purse {
             // What is kept for the next house comes in one sum on the day it is begun, and what one that is
             // going up still wants goes to the builders themselves, a part of it each month.
-            let now = (c.grant - kept - rest) * month + if begins { std::mem::take(&mut c.claim) } else { 0.0 };
-            s.slips.pay(tray, look.day, Party::State, [theirs, purse], now * s.able, Why::PublicPay, 0.0);
+            let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], (c.grant - kept - rest) * month * s.able + held, Why::PublicPay, 0.0);
             if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
                 && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
             {

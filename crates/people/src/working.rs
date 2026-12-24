@@ -245,8 +245,7 @@ pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
         let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.school.total_cmp(&b.school).then(b.id.cmp(&a.id))) else { continue };
         // Of a couple one works at it, and a beginner does a third of what he will. They are not all
         // taken on in one week: by the next some of the places may be gone.
-        const A_WEEK: f64 = 0.25;
-        let n = (gap / (town.times.day_hours * raw * 0.5) * A_WEEK).max(1.0);
+        let n = (gap / (town.times.day_hours * raw * 0.5) * ctx.given(&CALLED_A_WEEK)).max(1.0);
         out.push(Called { group: g.id, trade: TradeId::new(t), n: n.min(0.5 * g.grown_ups() as f64) as f32 });
     }
     out
@@ -264,7 +263,8 @@ fn still_there(ctx: &Ctx, g: &Group, trade: &crate::kit::TradeKit) -> f64 {
     let wait = trade.work + 1.0;
     let at = |years: f64| g.grown.iter().map(|c| (c.n[0] + c.n[1]) as f64 * ctx.ages.does(ctx.age(c.born) + years, trade.strength)).sum::<f64>();
     let (now, then) = (at(0.0), at(wait));
-    if now > 0.0 { (then / now).min(1.0) } else { 1.0 }
+    // Those who die meanwhile have left it as well.
+    if now > 0.0 { (then / now).min(1.0) * maths::exp(-ctx.ages.grown * wait) } else { 1.0 }
 }
 
 /// What the town knows of each trade, once a week: what it pays, how many have it, how many
