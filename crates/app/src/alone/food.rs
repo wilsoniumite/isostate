@@ -186,6 +186,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if list.len() % 6 == 0 { println!("fields at the end of {}, hectares: {}", list[list.len() - 1].name, fields(&world, &facts)); }
     }
     plan(&world, &facts, &food, &corn, first);
+    beside(&world, &facts, &food, &list, first);
     let all = vec![true; corn.len()];
     table(&facts, &food, &all, "ALL FOOD", &begin_lies, &list, first);
     table(&facts, &food, &corn, "CORN AND WHAT IS GROUND OF IT", &begin_lies, &list, first);
@@ -253,10 +254,36 @@ fn by_kind(facts: &facts::Catalogue, food: &[f64], kinds: &[Option<usize>], begi
     }
 }
 
+/// Good by good: what a year of the plan brings in and uses, and what the first and the second year did.
+fn beside(world: &World, facts: &facts::Catalogue, food: &[f64], list: &[Month], first: f64) {
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let now: f64 = heads.iter().sum::<f64>().max(1.0);
+    let goods = facts.goods.len();
+    let (mut makes, mut homes) = (vec![0.0f64; goods], vec![0.0f64; goods]);
+    for (y, h) in world.planned().iter().zip(&heads) {
+        let h = h * first / now;
+        for (g, n) in &y.makes { makes[g.index()] += n; }
+        for f in &y.folk { for (g, n) in &f.uses { homes[g.index()] += n * f.share * h; } }
+    }
+    let year = |from: usize, which: &dyn Fn(&str, &str, f64) -> bool, g: usize| list.iter().skip(from).take(12).flat_map(|m| &m.sums).filter(|(k, r)| which(k.0, &k.1, r[g])).map(|(_, r)| r[g]).sum::<f64>();
+    println!("\nPLAN AND LIFE, thousand million kilocalories a year: what comes about (in life what came into a store), and what homes use");
+    println!("  {:<18}{:>9}{:>9}{:>9} |{:>9}{:>9}{:>9}", "", "plan", "year 1", "year 2", "plan", "year 1", "year 2");
+    let mut rows: Vec<(f64, String)> = Vec::new();
+    for (id, good) in facts.goods.iter().filter(|(g, _)| food[g.index()] > 0.0) {
+        let g = id.index();
+        let k = food[g] / 1000.0;
+        let comes = |from: usize| year(from, &|_, why, n| n > 0.0 && matches!(why, "grown" | "made"), g) * k;
+        let eats = |from: usize| -year(from, &|who, why, n| who == "people" && n < 0.0 && matches!(why, "eaten" | "burnt" | "usedup"), g) * k;
+        let row = [makes[g] * k, comes(0), comes(12), homes[g] * k, eats(0), eats(12)];
+        let size = row.iter().fold(0.0, |a, b| f64::max(a, *b));
+        if size > 0.3 { rows.push((size, format!("  {:<18}{:>9.1}{:>9.1}{:>9.1} |{:>9.1}{:>9.1}{:>9.1}", good.name, row[0], row[1], row[2], row[3], row[4], row[5]))); }
+    }
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for r in rows { println!("{}", r.1); }
+}
+
 /// What the plan of the first day has for a year.
 fn plan(world: &World, facts: &facts::Catalogue, food: &[f64], corn: &[bool], first: f64) {
-    let heads: Vec<f64> = world.planned().iter().map(|_| 0.0).collect();
-    let _ = heads;
     let mut rows: BTreeMap<&str, [f64; 2]> = BTreeMap::new();
     let mut eats: BTreeMap<GoodId, f64> = BTreeMap::new();
     let mut takes: BTreeMap<String, [f64; 2]> = BTreeMap::new();
