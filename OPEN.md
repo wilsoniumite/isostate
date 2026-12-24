@@ -420,9 +420,13 @@ and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
   laid a railway in 1870 have shares and no debts.
 * The years between are gone through for the country as one place. No town of it has shrunk, no pit has closed, no
   works has a story, and no street is older than its houses.
-* No steam railway was laid on this ground, which has no black coal: canals and stone roads came first, and electric
-  railways after 1890. Prices of the first day are used for all years before, so what was dear in 1840 and is cheap
-  now looks as if it had been worth building then.
+* Few railways were laid on this ground of eight towns: 33 km by 1850, 100 to 150 km with electric ones and trams by
+  1900. Prices of the first day are used for all years before, so what was dear in 1840 and is cheap now looks as if
+  it had been worth building then.
+* No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail; a year
+  later, when the companies have lowered their tolls, 300 tonnes a day go over each of the three railways. The five
+  tramways from town to town that lie there in 1990 (235 km) have nothing to carry then either, and are left to the rule by which
+  any line closes that does not pay for its repair (`building/links.rs`).
 * Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
 * Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
   of that year reaches down.

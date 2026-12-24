@@ -223,8 +223,8 @@ impl Building {
         Party::Project(id)
     }
 
-    /// When all lies there: what is led through the streets is, and every company belongs to those who live from what they own in the towns along
-    /// its lines, to each by what is in his purse.
+    /// When all lies there: what is led through the streets lies in them, and every company belongs to
+    /// those who live from what they own in the towns along its lines, to each by what is in his purse.
     pub fn settle_since(&mut self, look: &Look, since: &Since, towns: &[board::FirstTown], tray: &mut Tray) {
         self.live.clear();
         self.nets_of_old(look, towns, &|ideas| ideas.iter().filter_map(|i| since.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR));
