@@ -109,6 +109,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         let along = if last(&w) { had[w] } else { 0.0 };
         let fresh = (now.fresh as f64).min((plan - given - along).max(0.0));
         // A month of a school of music is not enjoyed in one evening: the rest carries over.
+        // What was bought of milk and meat beyond what is eaten this week is gone.
+        if Some(w) == kit.food { let all = now.fresh as f64; base::toll::note("fresh", g.id.0, || vec![all, all - fresh]); }
         now.fresh = if Some(w) == kit.food { 0.0 } else { (now.fresh as f64 - fresh) as f32 };
         let left = (plan - given - along - fresh).max(0.0);
         let mut there = 0.0;
