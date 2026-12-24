@@ -149,6 +149,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let kinds = kinds(&facts, &food);
     let corn: Vec<bool> = kinds.iter().map(|k| *k == Some(0)).collect();
     for (n, kind) in KINDS.iter().enumerate() { println!("{kind}: {}", facts.goods.iter().filter(|(g, _)| kinds[g.index()] == Some(n)).map(|(g, x)| format!("{} {:.2}", x.name, food[g.index()])).collect::<Vec<_>>().join(", ")); }
+    println!("first prices, pounds for a million kilocalories: {}", dear(&world, &facts, &food));
     println!("fields on the first morning, hectares: {}", fields(&world, &facts));
     let begin_lies = lies(&world, &facts);
     let mut was = ways(&world, &facts);
@@ -184,6 +185,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let towns: Vec<TownId> = world.board().towns_alive().map(|t| t.0).collect();
         m.price = towns.iter().filter_map(|t| facts.goods.ids().filter(|g| corn[g.index()]).filter_map(|g| world.board().wares[(*t, facts.ware(Ware::Good(g)))].price.map(|p| p.to_f64() / food[g.index()])).min_by(f64::total_cmp)).sum::<f64>() / towns.len().max(1) as f64;
         list.push(m);
+        if list.len() % 3 == 0 { println!("prices at the end of {}, pounds for a million kilocalories: {}", list[list.len() - 1].name, dear(&world, &facts, &food)); }
         if list.len() % 3 == 0 { println!("{}", stalls(&world, &facts, &food)); }
         if list.len() % 3 == 0 { println!("{}", tables(&world, &facts, &food, &kinds, &list[list.len() - 1].name)); }
         if list.len() % 6 == 0 { println!("fields at the end of {}, hectares: {}", list[list.len() - 1].name, fields(&world, &facts)); }
@@ -220,6 +222,41 @@ fn tables(world: &World, facts: &facts::Catalogue, food: &[f64], kinds: &[Option
         out += &format!("  {who:<16}{:>8.0}{:>8.2}{:>8.2}{:>8.2}{:>8.2}{:>8.0}{:>8.2} |{}\n", r[0], r[1] / n, r[2] / n, r[3] / n, r[4] / n, r[5], r[6] / n, lies.map(|x| format!("{:>8.3}", x / n)).concat());
     }
     out
+}
+
+/// Town by town: who is there and hungry, and at the stalls of the cheapest food what it costs, how much of it was offered, sold
+/// and asked for in vain in a month, in million kilocalories for a head of the town in a year.
+fn stalls(world: &World, facts: &facts::Catalogue, food: &[f64]) -> String {
+    let want = facts.want("food");
+    let mut out = String::from("AT THE STALLS: pounds for a million kilocalories; offered, sold and asked for in vain in a month, million kilocalories a head at a year's pace\n");
+    for (t, line) in world.board().towns_alive() {
+        let (mut heads, mut hungry) = (0.0f64, 0.0f64);
+        for (_, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == t) {
+            let n = f64::from(g.women + g.men + g.children);
+            heads += n;
+            if g.hungry_months > 0.0 { hungry += n; }
+        }
+        let a_head = |a: Amount, g: GoodId| a.to_f64() * food[g.index()] * 12.0 / heads.max(1.0);
+        let mut rows: Vec<(f64, String)> = facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.serves.iter().any(|s| Some(s.0) == want)).filter_map(|(g, x)| {
+            let l = &world.board().wares[(t, facts.ware(Ware::Good(g)))];
+            let p = l.price?.to_f64() / food[g.index()];
+            Some((p, format!("{} {p:.2}: {:.2} {:.2} {:.2}", x.name, a_head(l.offered, g), a_head(l.sold, g), a_head(l.lacking(), g))))
+        }).collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out += &format!("  {:<14}{heads:>7.0} people, {hungry:>6.0} hungry: {}\n", line.name, rows.iter().take(14).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
+    }
+    out
+}
+
+/// What a million kilocalories of each thing costs that somebody eats, as a mean of the towns that sell it.
+fn dear(world: &World, facts: &facts::Catalogue, food: &[f64]) -> String {
+    let want = facts.want("food");
+    let mut rows: Vec<(f64, usize, &str)> = facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && (x.serves.iter().any(|s| Some(s.0) == want) || facts.crops.iter().any(|(_, c)| c.gives.iter().any(|y| y.0 == *g)))).filter_map(|(g, x)| {
+        let list: Vec<f64> = world.board().towns_alive().filter_map(|(t, _)| world.board().wares[(t, facts.ware(Ware::Good(g)))].price).map(|p| p.to_f64() / food[g.index()]).collect();
+        (!list.is_empty()).then(|| (list.iter().sum::<f64>() / list.len() as f64, list.len(), x.name.as_str()))
+    }).collect();
+    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.iter().map(|(p, n, name)| format!("{name} {p:.2} ({n})")).collect::<Vec<_>>().join(", ")
 }
 
 /// What stands or is meant to stand on the fields.
