@@ -108,6 +108,7 @@ struct Month {
     body: f64,
     needs: f64,
     meant: f64,
+    had: f64,
     herds: BTreeMap<String, f64>,
     fields: [f64; 5],
     price: f64,
@@ -161,7 +162,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         was = is;
         let mut sums: BTreeMap<(&'static str, String), Vec<f64>> = BTreeMap::new();
         for ((who, why, g), n) in world.sums() { sums.entry((who, why)).or_insert_with(|| vec![0.0; facts.goods.len()])[g.index()] += n; }
-        let mut m = Month { name, lies: lies(&world, &facts), ways: went, sums, alive: heads(&world), hungry: 0.0, starving: 0.0, body: 0.0, needs: 0.0, meant: 0.0, herds: BTreeMap::new(), fields: [0.0; 5], price: 0.0 };
+        let mut m = Month { name, lies: lies(&world, &facts), ways: went, sums, alive: heads(&world), hungry: 0.0, starving: 0.0, body: 0.0, needs: 0.0, meant: 0.0, had: 0.0, herds: BTreeMap::new(), fields: [0.0; 5], price: 0.0 };
         for (id, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none()) {
             let n = f64::from(g.women + g.men + g.children);
             let of: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
@@ -169,6 +170,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             m.body += get("body") * n;
             m.needs += get("food.least");
             m.meant += get("food.plan");
+            m.had += get("food.had");
             if g.hungry_months > 0.0 { m.hungry += n; }
             if get("body") < 0.7 { m.starving += n; }
         }
@@ -182,6 +184,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let towns: Vec<TownId> = world.board().towns_alive().map(|t| t.0).collect();
         m.price = towns.iter().filter_map(|t| facts.goods.ids().filter(|g| corn[g.index()]).filter_map(|g| world.board().wares[(*t, facts.ware(Ware::Good(g)))].price.map(|p| p.to_f64() / food[g.index()])).min_by(f64::total_cmp)).sum::<f64>() / towns.len().max(1) as f64;
         list.push(m);
+        if list.len() % 3 == 0 { println!("{}", stalls(&world, &facts, &food)); }
         if list.len() % 3 == 0 { println!("{}", tables(&world, &facts, &food, &kinds, &list[list.len() - 1].name)); }
         if list.len() % 6 == 0 { println!("fields at the end of {}, hectares: {}", list[list.len() - 1].name, fields(&world, &facts)); }
     }
@@ -390,15 +393,15 @@ fn show(name: &str, r: &[f64; 20]) {
 
 /// Mouths, what they need, mean and have, by kinds of food.
 fn people(facts: &facts::Catalogue, food: &[f64], kinds: &[Option<usize>], list: &[Month]) {
-    println!("\nPEOPLE. Million kilocalories a head at a year's pace: `least` that keeps a body, `meant` by the purses, `eaten` out of the books, and of that by kinds. `body` 1 is the least; `thin` under 0.7; pounds for a million kilocalories of the cheapest corn");
-    println!("  {:<8}{:>9}{:>9}{:>9}{:>7}{:>7}{:>7}{:>7} |{}{:>9} | hectares meant, stand, left; heads", "", "alive", "hungry", "thin", "body", "least", "meant", "eaten", KINDS.map(|k| format!("{k:>8}")).concat(), "lb/Mkcal");
+    println!("\nPEOPLE. Million kilocalories a head at a year's pace: `least` that keeps a body, `meant` by the purses, `had` as they felt it, `eaten` out of the books, and of that by kinds. `body` 1 is the least; `thin` under 0.7; pounds for a million kilocalories of the cheapest corn");
+    println!("  {:<8}{:>9}{:>9}{:>9}{:>7}{:>7}{:>7}{:>7}{:>7} |{}{:>9} | hectares meant, stand, left; heads", "", "alive", "hungry", "thin", "body", "least", "meant", "had", "eaten", KINDS.map(|k| format!("{k:>8}")).concat(), "lb/Mkcal");
     for m in list {
         let pace = 365.0 / 30.4 / m.alive.max(1.0);
         let mut by = [0.0f64; 7];
         for (_, row) in m.sums.iter().filter(|s| s.0.1 == "eaten") { for (g, _) in facts.goods.iter() { if let Some(k) = kinds[g.index()] { by[k] -= row[g.index()] * food[g.index()] * pace; } } }
         let mut herds: Vec<_> = m.herds.iter().filter(|h| !h.0.contains('.')).collect();
         herds.sort_by(|a, b| b.1.total_cmp(a.1));
-        println!("  {:<8}{:>9.0}{:>9.0}{:>9.0}{:>7.2}{:>7.2}{:>7.2}{:>7.2} |{}{:>9.2} | {:.0} {:.0} {:.0}; {}", m.name, m.alive, m.hungry, m.starving, m.body / m.alive.max(1.0), m.needs / m.alive.max(1.0), m.meant / m.alive.max(1.0), by.iter().sum::<f64>(), by.map(|x| format!("{x:>8.3}")).concat(), m.price, m.fields[0], m.fields[1], m.fields[3], herds.iter().map(|(k, x)| format!("{k} {x:.0}")).collect::<Vec<_>>().join(", "));
+        println!("  {:<8}{:>9.0}{:>9.0}{:>9.0}{:>7.2}{:>7.2}{:>7.2}{:>7.2}{:>7.2} |{}{:>9.2} | {:.0} {:.0} {:.0}; {}", m.name, m.alive, m.hungry, m.starving, m.body / m.alive.max(1.0), m.needs / m.alive.max(1.0), m.meant / m.alive.max(1.0), m.had / m.alive.max(1.0), by.iter().sum::<f64>(), by.map(|x| format!("{x:>8.3}")).concat(), m.price, m.fields[0], m.fields[1], m.fields[3], herds.iter().map(|(k, x)| format!("{k} {x:.0}")).collect::<Vec<_>>().join(", "));
     }
 }
 
