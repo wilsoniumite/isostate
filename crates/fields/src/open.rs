@@ -179,7 +179,7 @@ impl Country {
         for (h, herd) in lay.herds.iter().enumerate() {
             let here = |i: &usize| f.towns[f.town_of[*i] as usize].herds[h] && choose::suits(&lay.place[*i], herd);
             if some.par_iter().any(here) {
-                for g in herd.gives.iter().chain(&herd.killed) { out[lay.goods[g.0 as usize].index()] = true; }
+                for g in herd.gives.iter().chain(&herd.killed).chain(&herd.calf) { out[lay.goods[g.0 as usize].index()] = true; }
                 out[lay.goods[herd.good as usize].index()] = true;
             }
         }
@@ -191,7 +191,7 @@ impl Country {
     pub fn beside(&self) -> Vec<GoodId> {
         let lay = &self.f.lay;
         let for_itself = |k: u16| lay.crops.iter().any(|c| c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k || h.killed.first().is_some_and(|g| g.0 == k));
-        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0);
+        let falls = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
         let mut out: Vec<GoodId> = falls.filter(|k| !for_itself(*k)).map(|k| lay.goods[k as usize]).collect();
         out.sort_unstable();
         out.dedup();
