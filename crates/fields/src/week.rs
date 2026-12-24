@@ -40,11 +40,14 @@ pub(crate) struct Rows<'a> {
     pub lay: &'a Lay,
 }
 
-pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
+/// The week's look of the towns whose day it is; or of all of them, and the month's, on the evening
+/// on which an old country is laid out.
+pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray, all: bool) {
     let day = look.day.0;
     // 0 not today, 1 the week's look, 2 the month's as well.
     let turn = |tf: &TownFarm| -> u8 {
         let own = tf.key.0;
+        if tf.alive && all { return 2; }
         if !tf.alive || (day + (own % 7) as i32).rem_euclid(7) != 0 { return 0; }
         if (day.div_euclid(7) + ((own >> 16) % 4) as i32).rem_euclid(4) == 0 { 2 } else { 1 }
     };
@@ -61,7 +64,7 @@ pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
         .enumerate()
         .zip(&lists)
         .filter(|((t, _), _)| turns[*t] > 0)
-        .map(|((t, tf), list)| week(look, rows, TownId(t as u32), tf, list, turns[t] == 2))
+        .map(|((t, tf), list)| week(look, rows, TownId(t as u32), tf, list, turns[t] == 2, all))
         .collect();
     let rules = SoilRules::of(look.givens);
     for (t, changes) in done {
@@ -123,7 +126,8 @@ struct Work {
 
 const AHEAD: i32 = 28;
 
-fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], monthly: bool) -> (Tray, Vec<Change>) {
+/// `first` is the evening on which an old country is laid out.
+fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], monthly: bool, first: bool) -> (Tray, Vec<Change>) {
     let mut out = Tray::new();
     let mut changes = Vec::new();
     prices::look_round(look, rows.lay, town, tf, monthly);
@@ -141,6 +145,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     dairy::plan(look, rows, town, tf, list);
     keep_back(look, rows, town, tf, list);
     seed::week(look, rows, town, tf, list, &mut out);
+    if first { as_ever(look, rows.lay, town, tf, &work, &mut out); }
     send_for_machines(look, rows.lay, town, tf, &work);
     spread(look, rows, town, tf, list, &mut out, &mut changes);
     gather::woods(look, rows, town, tf, list, &mut changes);
@@ -646,8 +651,9 @@ fn asks_for(look: &Look, tf: &TownFarm, good: GoodId) -> f64 {
     town.and_then(|t| cost::to_have(look, t, good)).map_or(0.0, |p| p * 1.35)
 }
 
-/// Machines and ploughs, as many as the busiest month asks for, a few each week.
-fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w: &Work) {
+/// By place in the list of tools: how many machines and ploughs the busiest month asks for, and what one
+/// is worth.
+fn machines(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, w: &Work) -> Vec<(f32, f32)> {
     let day_hours = cost::day_hours(look, town) as f32;
     let mut months = vec![[0.0f32; 12]; lay.tool_goods.len()];
     let mut worth = vec![0.0f32; lay.tool_goods.len()];
@@ -658,16 +664,39 @@ fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w:
         for m in 0..12 { months[h.good as usize][m] += (w.year[job][m] + all_year) * part * h.share / tool.does; }
         worth[h.good as usize] = worth[h.good as usize].max(tool.worth);
     }
-    for (k, good) in lay.tool_goods.iter().enumerate() {
-        let most = months[k].iter().copied().fold(0.0, f32::max);
-        // Work of a month's weight can be spread a little over the months beside it.
-        let needs = most / (40.0 * WORKING * day_hours);
+    // Work of a month's weight can be spread a little over the months beside it.
+    months.iter().zip(worth).map(|(m, worth)| (m.iter().copied().fold(0.0, f32::max) / (40.0 * WORKING * day_hours), worth)).collect()
+}
+
+/// A few of those that are missing are sent for each week.
+fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w: &Work) {
+    for (k, (needs, worth)) in machines(look, lay, town, tf, w).into_iter().enumerate() {
         tf.needs[k] = needs;
         let lacks = needs - tf.fleet[k];
-        if lacks > 0.01 && worth[k] > 0.0 {
-            tf.wants.push(Want { good: *good, amount: tf.fleet[k] + (lacks * 0.12).max(lacks.min(0.2)), worth: worth[k], day: 0 });
+        if lacks > 0.01 && worth > 0.0 {
+            tf.wants.push(Want { good: lay.tool_goods[k], amount: tf.fleet[k] + (lacks * 0.12).max(lacks.min(0.2)), worth, day: 0 });
         }
     }
+}
+
+/// The ploughs, carts and beasts of draught of a country that has long been worked in this way stand in its
+/// yards: as many as its own year asks for. Otherwise every town would send for all of them in the first
+/// week, and bid what each of them saves.
+fn as_ever(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w: &Work, out: &mut Tray) {
+    let Some(store) = tf.store else { return };
+    let mut gives = Load::default();
+    for (k, (needs, _)) in machines(look, lay, town, tf, w).into_iter().enumerate() {
+        if needs > tf.fleet[k] { gives.add(lay.tool_goods[k], needs - tf.fleet[k]); }
+        tf.fleet[k] = tf.fleet[k].max(needs);
+    }
+    let mut yards = Load::default();
+    for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))) {
+        let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
+        for (g, n) in stands(look, h, tool.does, tf.yearly[job] * part) { yards.add(g, n); }
+    }
+    for (g, n) in yards.0 { gives.add(g, (n - look.books.has(store, g).to_f64() as f32).max(0.0)); }
+    let whole = gives.whole();
+    if !whole.is_empty() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives: whole, why: Why::ByHand }); }
 }
 
 /// Lime, fertiliser and dung: what lies in the barn goes out to the tracts that wanted it,

@@ -1,7 +1,7 @@
 //! Looks at the kinds of way: which hold their ground, which are known, what moving a load
 //! on them costs, and whose business roads are by law.
 
-use crate::{given, prices};
+use crate::prices;
 use base::*;
 use board::Look;
 use facts::{BuildKind, Carrier, Medium, Travels, WayKind};
@@ -101,11 +101,11 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
             }
         }
         if c.seats > 0.0 {
-            let hour = labour * look.given(&given::TIME_WORTH);
-            let (seat, pace) = (km / c.seats, 1.0 / c.km_an_hour.max(0.5));
-            if best.hours_km <= 0.0 || seat + pace * hour < best.person_km + best.hours_km * hour {
-                best.person_km = seat;
-                best.hours_km = pace;
+            let hour = cost::travel_hour(look, labour);
+            let on_foot = c.vehicle.is_none();
+            let new = Rate { person_km: km / c.seats, hours_km: 1.0 / c.km_an_hour.max(0.5), weary: if on_foot { cost::weary(look.givens) } else { 1.0 }, ..best };
+            if best.hours_km <= 0.0 || new.person(hour) < best.person(hour) {
+                best = new;
             }
         }
     }
@@ -129,11 +129,11 @@ fn a_km(look: &Look, town: TownId, c: &Carrier) -> Option<f64> {
 /// Pounds for a tonne and for a traveller with their time, on so much of a kind of way.
 pub fn over(rate: &Rate, km: f64, climb_m: f64, hour: f64) -> [f64; 2] {
     let tonne = if rate.tonne_km > 0.0 { rate.tonne_km * km + rate.tonne_m_up * climb_m } else { f64::INFINITY };
-    let person = if rate.hours_km > 0.0 { (rate.person_km + rate.hours_km * hour) * km } else { f64::INFINITY };
+    let person = if rate.hours_km > 0.0 { rate.person(hour) * km } else { f64::INFINITY };
     [tonne, person]
 }
 
 /// What an hour of a traveller's time is worth here.
 pub fn travellers_hour(look: &Look, town: TownId) -> f64 {
-    prices::common(look, town).map_or(0.0, |c| c.1) * look.given(&given::TIME_WORTH)
+    cost::travel_hour(look, prices::common(look, town).map_or(0.0, |c| c.1))
 }

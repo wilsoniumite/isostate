@@ -37,6 +37,8 @@ base::givens! { pub GIVENS:
     /// How much of what is left over goes to the owners each month. Slowly, so that no
     /// month's shares lurch.
     PAYS_OUT = 0.25, "a month", Chosen, "a guess";
+    /// Of the coin in his purse, what a merchant puts into one road at most: the rest is in goods.
+    FOR_ONE_ROAD = 0.1, "share", Chosen, "a guess";
     /// How often a merchant looks round for something new to deal in.
     LOOKS_DAYS = 28.0, "days", Chosen, "a guess: once a month, each on a day of their own";
     /// How many new things one merchant begins at a time.
@@ -110,14 +112,12 @@ base::givens! { pub GIVENS:
     CLEARS_DAYS = 14.0, "days", Chosen, "a guess";
     /// What a carrier asks more for each week that loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
-    /// An hour of a traveller's time beside a labourer's hour.
-    TIME = 0.4, "share", Unchecked, "from memory: studies of travellers find a third to a half of the wage";
     /// Journeys a carrier starts with, kilometres a head and week, until it sees what is asked.
     FIRST_JOURNEYS = 0.05, "km", Chosen, "a guess: one short coach journey in some years";
 
-    /// What somebody goes on foot from town to town in a year, where nothing drives that he would
-    /// pay for. The ways to market and to work are counted elsewhere.
-    ON_FOOT_KM = 60.0, "km a head a year", Chosen, "a guess: three times to another town and back, ten kilometres each way: a fair, a hiring, a wedding";
+    /// Of the hours on the way that are left when somebody has been to work, to market and to school
+    /// (`board::About`), those that lead to another town. On foot they do not lead far.
+    FAR_PART = 0.04, "share", Chosen, "a guess: twelve hours of some three hundred, sixty kilometres on foot, three times to another town and back, ten kilometres each way: a fair, a hiring, a wedding";
 
     // ---------------------------------------------------------------- how often
     /// How often a carrier reckons its prices afresh.
@@ -133,6 +133,9 @@ base::givens! { pub GIVENS:
     GIVEN_DAYS = 60.0, "days", Chosen, "until every town has people with a purse and every house has reckoned once";
     /// Coin that merchants and carriers begin with, for each person living round a town.
     FIRST_COIN = 0.5, "pounds", Chosen, "a guess: some 15 million pounds of coin for 6 million people in 1750, a fifth of it in trade";
+    /// How far a load goes in a day on the roads of the old country.
+    A_DAY_KM = 30.0, "km", Unchecked, "a loaded waggon went some twenty miles in a day";
+    /// Coin that the carriers of an old country begin with, for each head.
     FIRST_CARRIER_COIN = 0.1, "pounds", Chosen, "a guess: a fifth of the merchants'";
     /// And between a town and its villages, for each head out there. Horses and carts for both stand in the yard.
     FIRST_ROUNDS = 7.5, "t km a year", WorkedOut, "0.3 t a head over 25 km (TOY.md: 0.6 t a head, half of it corn that farmers cart themselves)";

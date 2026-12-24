@@ -52,8 +52,9 @@ pub(crate) fn figure(h: &mut Hand, at: P, yaw: f32, dress: u8, state: PersonStat
     let l = looks(dress, turn, state == PersonState::Playing);
     h.within(at, yaw, |h| {
         if h.far() {
-            h.drum([0.0; 3], if l.skirt { 0.3 } else { 0.2 }, 0.16, l.tall * 0.84, 4, l.coat, None);
-            h.block([0.0, l.tall * 0.84, 0.0], [0.2, 0.2, 0.24], l.hat);
+            let neck = l.tall * if state == PersonState::Sitting { 0.42 } else { 0.84 };
+            h.drum([0.0; 3], if l.skirt { 0.3 } else { 0.2 }, 0.16, neck, 4, l.coat, None);
+            h.block([0.0, neck, 0.0], [0.2, 0.2, 0.24], l.hat);
             return;
         }
         body(h, &l, Some(state), turn);
@@ -77,8 +78,8 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let t = l.tall;
     let k = t / 1.7;
     // How far one bends over the work.
-    let bend = match state { Hoeing => 0.36, Felling => 0.2, Flailing => 0.16, Digging => 0.42, Reaping => 0.26, Barrow => 0.2, Working => 0.3, _ => 0.02 };
-    let hip = t * 0.5;
+    let bend = match state { Hoeing => 0.36, Felling => 0.2, Flailing => 0.16, Digging => 0.42, Reaping => 0.26, Barrow => 0.2, Working => 0.3, Sitting => 0.24, _ => 0.02 };
+    let hip = if state == Sitting { 0.1 * k } else { t * 0.5 };
     let up = t * 0.33;
     let (s, c) = (f32::sin(bend), f32::cos(bend));
     // A place on the upper part of the body, by how high above the hip and how far before it.
@@ -89,6 +90,14 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let stride = match state { Walking | Barrow | Playing | Sowing => 0.24, Digging | Reaping | Hoeing | Felling | Flailing => 0.2, Working => 0.14, Carrying => 0.16, _ => 0.04 } * k * if turn % 4 < 2 { 1.0 } else { -1.0 };
     if does.is_none() {
         for m in [-1.0f32, 1.0] { limb(h, &[[m * 0.08 * k, hip, 0.0], [m * 0.1 * k, hip - 0.02, 0.38 * k]], 0.085 * k, l.below); limb(h, &[[m * 0.1 * k, hip - 0.02, 0.38 * k], [m * 0.1 * k, hip - 0.42 * k, 0.46 * k]], 0.065 * k, l.below); h.block([m * 0.1 * k, hip - 0.5 * k, 0.5 * k], [0.1 * k, 0.25 * k, 0.09 * k], l.shoe); }
+    } else if state == Sitting {
+        // On the ground, with the knees drawn up, under a skirt or not.
+        for m in [-1.0f32, 1.0] {
+            let (knee, foot) = ([m * 0.12 * k, 0.42 * k, 0.34 * k], [m * 0.11 * k, 0.05, 0.56 * k]);
+            if !l.skirt { limb(h, &[[m * 0.08 * k, hip, 0.0], knee], 0.08 * k, l.below); limb(h, &[knee, foot], 0.062 * k, if l.dress == 0 { l.white } else { l.below }); }
+            h.block([foot[0], 0.0, foot[2] + 0.05 * k], [0.1 * k, 0.25 * k, 0.09 * k], l.shoe);
+        }
+        if l.skirt { h.skin(&[[-1.0f32, 0.0], [-0.45, 0.42], [0.45, 0.42], [1.0, 0.0]].map(|[x, y]| [-0.12f32, 0.36, 0.6].map(|z| [x * 0.3 * k, (y * (1.0 - (z - 0.3).abs())).max(0.02) * k, z * k]).to_vec()), false, |_, _| l.below); }
     } else if l.skirt {
         let (long, wide) = match l.dress { 0 => (0.03, 0.36), 1 => (0.03, 0.3), 2 => (0.36, 0.24), _ => (0.4, 0.23) };
         if long > 0.1 { for (m, z) in [(-1.0f32, stride), (1.0, -stride)] { limb(h, &[[m * 0.08 * k, 0.05, z], [m * 0.07 * k, hip, 0.0]], 0.055 * k, l.skin); h.block([m * 0.08 * k, 0.0, z + 0.05], [0.09, 0.22, 0.07], l.shoe); } }
@@ -113,7 +122,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let neck: Vec<P> = ring(2, 1.0).into_iter().map(|p| { let m = on(0.0, 1.03, 0.0); [m[0] + (p[0] - m[0]) * 0.34, m[1], m[2] + (p[2] - m[2]) * 0.5] }).collect();
     ribs.push(neck);
     // Long tails to the knee, and later to the hip.
-    let tail = if does.is_none() { 0.0 } else { match (l.dress, l.skirt) { (_, true) => 0.0, (0, _) => 0.42, (1, _) if turn % 4 == 0 => 0.44, (2, _) if turn % 4 == 0 => 0.34, _ => 0.05 } };
+    let tail = if does.is_none() || state == Sitting { 0.0 } else { match (l.dress, l.skirt) { (_, true) => 0.0, (0, _) => 0.42, (1, _) if turn % 4 == 0 => 0.44, (2, _) if turn % 4 == 0 => 0.34, _ => 0.05 } };
     if tail > 0.0 { let y = hip - tail * k; ribs.insert(0, ring(0, 0.0).into_iter().map(|p| [p[0] * 1.22, y, p[2] * 1.3 - if tail > 0.2 { 0.02 } else { 0.0 }]).collect()); }
     h.skin(&ribs, true, |_, _| l.coat);
     if h.near() {
@@ -175,6 +184,11 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
             } else { arm(h, 1.0, [0.28 * k, hip + up * 0.42, 0.02], [0.27 * k, hip - 0.04, 0.05]); }
             h.soft([-0.36 * k, 0.0, 0.12], [0.2, 0.5, 0.38], 0.05, [*h.pal.vehicles.horse, *h.pal.timber.door, *h.pal.vehicles.liveries[1], *h.pal.vehicles.carriage][usize::from(turn / 2) % 4]);
             h.bar([-0.36 * k, 0.4, 0.02], [-0.36 * k, 0.4, 0.22], 0.05, l.shoe);
+        }
+        Sitting => {
+            // The arms round the knees, and a bundle at the side.
+            for m in [-1.0f32, 1.0] { arm(h, m, on(m * 0.3, 0.42, 0.14 * k), [m * 0.05 * k, 0.32 * k, 0.45 * k]); }
+            h.soft([-0.46 * k, 0.0, 0.1], [0.36, 0.42, 0.3], 0.12, [*h.pal.goods.bales, *h.pal.vehicles.horse, shade(l.coat, 0.8), *h.pal.timber.door][usize::from(turn / 2) % 4]);
         }
         Carrying => match (turn / 2) % 4 {
             // A sack on the shoulder, a basket on the arm, a box before one, a yoke with two pails.

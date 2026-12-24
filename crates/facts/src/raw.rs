@@ -314,6 +314,10 @@ pub struct Good {
     pub travels: Travels,
     /// Which wants it serves, and how much of a want one measure gives.
     pub serves: Bill,
+    /// Of what carries people: kilometres in an hour, from door to door. What serves the want for
+    /// getting about says by this how many hours its kilometres take. Nought for a seat that is
+    /// bought: how fast it goes, whoever sells it says.
+    pub km_an_hour: f64,
     /// Something a home keeps and uses for years: how many. Nought for what is used up.
     pub lasts_years: f64,
     /// What has to be in the home first: a stove, a pipe, a wire.
@@ -333,6 +337,9 @@ pub struct Good {
     pub left_of: Option<LeftOf>,
     /// For what heals, or keeps somebody from falling ill, and is no hour of anybody's.
     pub cure: Option<Cure>,
+    /// Leaf that is smoked. It goes to the lungs, and is felt there a generation later
+    /// (`people::dying`).
+    pub smoked: bool,
     /// About when history had it common. A guide for the picture and the encyclopedia.
     /// No rule reads it.
     pub common: Option<i32>,
@@ -862,6 +869,8 @@ pub struct Trade {
     pub strength: f64,
     /// Learnt at home from one's parents.
     pub at_home: bool,
+    /// Killed at it in a year, of a thousand who do nothing else. Left out: as many as in most work.
+    pub killed: Option<f64>,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
@@ -891,6 +900,9 @@ pub struct Want {
     pub old: f64,
     /// How readily one good stands in for another within it: 1 is little, 8 is freely.
     pub swaps: f64,
+    /// Is it time that is given to it? So many hours in a year then, and what they are filled with
+    /// decides how much comes of them; `enough` is what comes at the pace that the entry names.
+    pub hours: f64,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
@@ -907,6 +919,9 @@ pub struct Sickness {
     pub often: f64,
     /// How far it goes by foul water and not from mouth to mouth, 0 to 1.
     pub by_water: f64,
+    /// How far it is a sickness of the hungry, 0 to 1: at 1 it begins and goes round only where
+    /// people starve.
+    pub by_hunger: f64,
     /// How hard it hits the young, the grown and the old, beside a fever on the middle.
     pub young: f64,
     pub grown: f64,

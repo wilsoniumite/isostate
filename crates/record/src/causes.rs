@@ -324,6 +324,17 @@ pub(crate) fn region(r: &Record, bend: &Bend) -> Vec<Said> {
             let (a, b) = (a / people.0, b / people.1);
             out.add((b - a) * good * sign * 60.0, Said::new(word).with(number(a, Unit::ShareAYear)).with(number(b, Unit::ShareAYear)));
         }
+        // What births and deaths came of: who died of want and of fevers, and who had a home and children
+        // in it, whether they planned them or not.
+        for (key, word) in [("died_hungry", "story.why.died_hungry"), ("died_of_fever", "story.why.died_of_fever")] {
+            let Some((a, b)) = span.pair(key, at) else { continue };
+            let (a, b) = (a / people.0, b / people.1);
+            out.add((a - b) * sign * 60.0, Said::new(word).with(number(a, Unit::ShareAYear)).with(number(b, Unit::ShareAYear)));
+        }
+        for (key, word, more) in [("couples", "story.why.couples", 1.0), ("families_planned", "story.why.planned", -1.0)] {
+            let Some((a, b)) = span.pair(key, at) else { continue };
+            out.add((b - a) * more * sign * 2.0, Said::new(word).with(number(a, Unit::Share)).with(number(b, Unit::Share)));
+        }
         if let Some((a, b)) = span.pair("hungry", at) {
             let (a, b) = (a / people.0, b / people.1);
             out.add((a - b) * sign * 5.0, Said::new("story.why.hungry").with(number(a, Unit::Share)).with(number(b, Unit::Share)));

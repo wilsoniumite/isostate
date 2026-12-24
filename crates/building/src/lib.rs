@@ -15,6 +15,7 @@
 //! | `project` | one project and its days, from the first coin to the last nail |
 //! | `begin` | a plan becomes a project: place, outline, bill |
 //! | `bill`, `buying`, `ground` | what it takes and when; going to market; having the ground |
+//! | `unforeseen` | what nobody knew when it was drawn up, and what people say of such bills |
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
@@ -74,6 +75,7 @@ mod roads;
 mod ruins;
 mod stretch;
 mod traffic;
+mod unforeseen;
 mod usual;
 mod trams;
 mod walls;
@@ -165,6 +167,9 @@ pub struct Building {
     shut: Vec<LinkId>,
     shut_quays: Vec<TownId>,
 
+    /// What people tell of the lines, mines and large works of the last years.
+    memory: BTreeMap<board::WorkSort, unforeseen::Memory>,
+
     /// Whose line on the board has to be written again tonight.
     fresh: Vec<ProjectId>,
 }
@@ -172,10 +177,13 @@ pub struct Building {
 impl Building {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
-    pub fn open(_look: &Look, opening: &Opening, _tray: &mut Tray) -> Self {
+    pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         // Nothing is rising on the first day. The roads between the old towns are laid as
         // soon as the towns stand on the board and have their nodes.
-        Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() }
+        let mut me = Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() };
+        // But something is mended every day in a country that has stood for centuries.
+        if !opening.year.is_empty() && opening.beginning.start != board::Start::NewLand { for t in 0..opening.towns.len() { me.menders_of(look, TownId::new(t), tray); } }
+        me
     }
 
     /// Every line that somebody in a town would think of today, with the sum they would do and
@@ -253,6 +261,10 @@ impl Building {
 impl Part for Building {
     fn name(&self) -> &'static str { "building" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
+
+    fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        for m in &mut self.menders { if let Some(year) = opening.year.get(m.town.index()) { m.as_ever(look, &year.mended, tray); } }
+    }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh.clear();

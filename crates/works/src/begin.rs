@@ -227,6 +227,7 @@ impl Works {
                 parts: of_them,
                 until,
                 why: p.why(if b.new_works { "works.why.founded" } else { "works.why.grows" }),
+                gains: None,
             });
         }
     }

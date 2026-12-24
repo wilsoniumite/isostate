@@ -55,6 +55,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         }
         tell(&world, &setup, &first, all);
+        holds(&world, &setup, day, all);
         if shows_land { land(&world, &setup); }
     }
     Ok(())
@@ -97,6 +98,7 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
             }
         }
     }
+    concern(world, setup, first);
     let sum = |f: fn(&Hands) -> f64| trades.values().map(f).sum::<f64>();
     let (heads, work, looking, open) = (sum(|r| r.heads), sum(|r| r.work), sum(|r| r.looking), sum(|r| r.open));
     println!("\n{}  {} people; at work {}, looking {} ({:.0} in 100); posts open {}", written(world.today()), n(heads), n(work), n(looking), 100.0 * looking / (work + looking).max(1.0), n(open));
@@ -187,7 +189,15 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     println!("  hours a head: wanted for hire {:.0}, at home {:.0}; those who live by a trade have {:.0} in it", sum(&|y| y.wanted.iter().sum()) / whole, sum(&|y| y.at_home.iter().sum()) / whole, sum(&|y| y.had.iter().sum()) / whole);
     let of = |f: &dyn Fn(&board::SpentHours) -> f64| years.iter().zip(&heads).map(|(y, n)| y.folk.iter().map(|w| w.share * f(&w.hours)).sum::<f64>() * n).sum::<f64>() / whole;
     println!("  hours of a head: on the land {:.0}, for hire {:.0}, at the bench {:.0}, in the house {:.0}, left over {:.0}", of(&|h| h.land), of(&|h| h.hire), of(&|h| h.bench), of(&|h| h.house), of(&|h| h.left));
+    let folk = |f: &dyn Fn(&board::FolkYear) -> f64, is: bool| {
+        let all = years.iter().zip(&heads).flat_map(|(y, n)| y.folk.iter().map(move |w| (w, w.share * n))).filter(|(w, _)| matches!(w.lives, board::LivesOn::Property | board::LivesOn::Business) == is);
+        let (sum, n) = all.fold((0.0, 0.0), |s, (w, n)| (s.0 + n * f(w), s.1 + n));
+        (sum / n.max(1.0), sum)
+    };
+    let rooms: f64 = world.board().towns.iter().map(|(_, t)| f64::from(t.rooms)).sum();
+    println!("  rooms a head: those who own {:.2}, the others {:.2}; {} wanted in all, and {} stand; servants: {:.0} hours a head of those who own, {:.0} a head of all", folk(&|f| f.rooms, true).0, folk(&|f| f.rooms, false).0, n(folk(&|f| f.rooms, true).1 + folk(&|f| f.rooms, false).1), n(rooms), folk(&|f| f.servants, true).0, (folk(&|f| f.servants, true).1 + folk(&|f| f.servants, false).1) / whole);
     println!("  tonnes and kilometres between towns, a head: {:.1}", sum(&|y| y.hauls) / whole);
+    balance(world, setup, years, &heads);
     // Where the purse goes, for those who earn and for those who own: by the want that a good is
     // first of all bought for, in hundredths; and the dearest goods in it.
     for (who, is) in [("those who earn", true), ("those who own", false)] {
@@ -253,6 +263,123 @@ fn plan(world: &World, setup: &Setup, all: bool) {
             if comes[k] > 0.0 { format!("; {:.0}% brought", 100.0 * comes[k] / uses[k]) } else { String::new() },
             if makes[k] < 0.98 * uses[k] { format!("; ONLY {:.0}% THERE", 100.0 * makes[k] / uses[k]) } else if makes[k] > 1.1 * uses[k] { format!("; {:.1} times as much there", makes[k] / uses[k]) } else { String::new() });
     }
+}
+
+/// What stands of a going concern: whose hands work for whom, who lives where, what lies in purses and on
+/// shelves, what is owed.
+fn concern(world: &World, setup: &Setup, first: &First) {
+    let (books, board, facts) = (world.books(), world.board(), &setup.facts);
+    let kind = |p: Party| match p {
+        Party::Group(_) => "households",
+        Party::Works(_) => "works",
+        Party::Firm(_) => "firms",
+        Party::Farms(_) => "farms",
+        Party::Merchant(_) => "merchants, carriers",
+        Party::Council(_) => "councils",
+        Party::State => "the government",
+        Party::Bank(_) => "banks",
+        Party::Project(_) => "builders",
+        _ => "others",
+    };
+    // Hours a day hired, coin, stock at first prices, debts and rents a year.
+    let mut rows: BTreeMap<&str, [f64; 5]> = BTreeMap::new();
+    for (_, p) in books.purses() { rows.entry(kind(p.owner)).or_default()[1] += p.coin.to_f64(); }
+    for (_, s) in books.stores() {
+        let worth: f64 = s.goods.iter().map(|(g, n)| n.to_f64() * first.price.get(s.town.index()).map_or(0.0, |p| p[facts.ware(Ware::Good(*g)).index()])).sum();
+        rows.entry(kind(s.owner)).or_default()[2] += worth;
+    }
+    for (_, d) in books.deals() {
+        let row = rows.entry(kind(d.from)).or_default();
+        match &d.terms {
+            books::Terms::Job { hours_a_day, .. } => row[0] += hours_a_day.to_f64(),
+            books::Terms::Loan { owed, .. } => row[3] += owed.to_f64(),
+            books::Terms::Lease { a_month, .. } => row[4] += a_month.to_f64() * 12.0,
+            _ => {}
+        }
+    }
+    let rooms = board.towns.iter().fold([0.0; 2], |s, (_, t)| [s[0] + f64::from(t.rooms), s[1] + f64::from(t.rooms_empty)]);
+    println!("\n{}  rooms {}, empty {} ({:.0} in 100); projects under way {}", written(world.today()), n(rooms[0]), n(rooms[1]), 100.0 * rooms[1] / rooms[0].max(1.0), board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)).count());
+    println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
+    // What households have in a year, a head, by how they live.
+    let mut lives: BTreeMap<String, ([f64; 5], f64, f64)> = BTreeMap::new();
+    for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let name = if g.lives_on == board::LivesOn::Land { if g.trade.is_some() { "land, for hire" } else { "land, a farm" }.to_string() } else { format!("{:?}", g.lives_on).to_lowercase() };
+        let heads = f64::from(g.women + g.men + g.children);
+        let row = lives.entry(name).or_default();
+        for (a, x) in row.0.iter_mut().zip(g.income) { *a += f64::from(x) * heads; }
+        row.1 += heads;
+        row.2 += f64::from(g.rooms);
+    }
+    println!("  pounds a head and year (wages, sales, rents, shares, relief): {}", lives.iter().map(|(k, (i, n, _))| format!("{k} {}", i.iter().map(|x| format!("{:.2}", x / n.max(1.0))).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join("; "));
+    for (who, r) in rows { println!("  {who:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", n(r[0] / world.usual_day()), n(r[1]), n(r[2]), n(r[3]), n(r[4])); }
+}
+
+/// What has become of the plan: how much of each good is made and used in a month beside what the plan has,
+/// and how many live by each trade. An old country goes on as it was.
+fn holds(world: &World, setup: &Setup, days: i32, all: bool) {
+    let (board, facts, years) = (world.board(), &setup.facts, world.planned());
+    if days < 7 { return; }
+    let mut rows: Vec<(f64, String)> = Vec::new();
+    let (mut kept, mut whole) = (0.0, 0.0);
+    for g in facts.goods.ids() {
+        let of = |list: &[(GoodId, f64)]| list.iter().filter(|x| x.0 == g).map(|x| x.1).sum::<f64>() * 30.0 / 365.0;
+        let ware = facts.ware(Ware::Good(g));
+        let (mut plan, mut now, mut price) = ([0.0; 2], [0.0; 2], 0.0);
+        for (t, y) in years.iter().enumerate() {
+            let l = &board.wares[(TownId::new(t), ware)];
+            let (makes, uses) = (of(&y.makes), of(&y.uses));
+            plan = [plan[0] + makes, plan[1] + uses.min(makes + of(&y.comes.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>()))];
+            now = [now[0] + l.made.to_f64(), now[1] + l.used.to_f64()];
+            price += uses * l.slow.map_or(0.0, Price::to_f64);
+        }
+        // Less than anybody could buy is no use that a month could be held against.
+        if Amount::from_f64(plan[1]).is_none() || price <= 0.0 { continue; }
+        let worth = price;
+        whole += worth;
+        kept += worth * (now[1] / plan[1]).min(1.0);
+        rows.push((worth, format!("{} {:.0}/{:.0}", facts.goods[g].name, 100.0 * now[0] / plan[0].max(1e-9), 100.0 * now[1] / plan[1])));
+    }
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("  of what the plan uses in a month {:.0} in 100 is used, by worth; made / used of each, in 100 of the plan:", 100.0 * kept / whole.max(1.0));
+    for some in rows.iter().take(if all { usize::MAX } else { 60 }).collect::<Vec<_>>().chunks(8) { println!("    {}", some.iter().map(|r| r.1.as_str()).collect::<Vec<_>>().join("; ")); }
+}
+
+/// The plan as a sum: hours that are there and hours that somebody has a use for, by season; and where
+/// a pound goes that is paid for something. Beside it what is known of England about 1750.
+fn balance(world: &World, setup: &Setup, years: &[board::TownYear], heads: &[f64]) {
+    let facts = &setup.facts;
+    let whole: f64 = heads.iter().sum::<f64>().max(1.0);
+    let price = |ware: WareId, t: usize| world.board().wares[(TownId::new(t), ware)].price.map_or(0.0, Price::to_f64);
+    let mut lies = board::LiesYear::default();
+    years.iter().for_each(|y| lies.add(&y.lies, 1.0));
+    let field: f64 = lies.months.iter().sum::<f64>() - lies.beasts;
+    println!("  the land, a head: ploughed {:.2} ha and sown {:.2}, meadow {:.2}, pasture and common {:.2}, trees {:.3}", lies.plough / whole, lies.sown / whole, lies.meadow / whole, lies.grass / whole, lies.trees / whole);
+    println!(
+        "  hours of hands on it, a head: fields and meadows {:.0}, beasts {:.0}; a hectare of ploughland {:.0} (England 1750: 331), of grass {:.0} (160, hay with it)",
+        field / whole, lies.beasts / whole, field / lies.plough.max(1.0), lies.beasts / (lies.grass + lies.meadow).max(1.0)
+    );
+    // Hours of those who live from the land, on a day like any other, beside what it asks for.
+    let theirs: f64 = years.iter().zip(heads).map(|(y, n)| y.folk.iter().filter(|f| f.lives == board::LivesOn::Land).map(|f| f.share * (f.hours.land + f.hours.hire + f.hours.bench + f.hours.left)).sum::<f64>() * n).sum();
+    println!("  by month, in 100 of the hours of those who live from it: {}", lies.months.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
+    // Pounds.
+    let home = world::all_givens().into_iter().find(|g| g.key == "people.HOME_HOUR").map_or(1.0, |g| setup.givens.get(g));
+    let common = facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Hauling)).map(|t| t.0);
+    let hour = |t: usize| common.map_or(0.0, |k| price(facts.ware(Ware::Hours(k)), t));
+    let (mut hire, mut bench, mut earners, mut owners, mut buys, mut owners_buy, mut rent) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for (t, y) in years.iter().enumerate() {
+        for (k, _) in facts.trades.iter() {
+            hire += y.wanted[k.index()] * price(facts.ware(Ware::Hours(k)), t);
+            bench += y.at_home[k.index()] * hour(t) * home;
+        }
+        for f in &y.folk {
+            let n = f.share * heads[t];
+            let all: f64 = n * f.uses.iter().map(|(g, much)| much * price(facts.ware(Ware::Good(*g)), t)).sum::<f64>();
+            let has = n * f.income.iter().sum::<f64>();
+            if matches!(f.lives, board::LivesOn::Property | board::LivesOn::Business) { owners += has; owners_buy += all; } else { earners += has; buys += all; }
+        }
+        rent += y.rent;
+    }
+    println!("  pounds a head: work for hire {:.2}, at home {:.2}; those who earn are thought to have {:.2} and buy goods for {:.2}; those who own {:.2} and {:.2}; the land leaves {:.2}, {:.0} hours a hectare farmed", hire / whole, bench / whole, earners / whole, buys / whole, owners / whole, owners_buy / whole, rent / whole, rent / (lies.plough + lies.meadow + lies.grass + lies.trees).max(1.0) / hour(0).max(1e-9));
 }
 
 fn n(x: f64) -> String { if x.abs() >= 1.0e5 { short(Some(x as f32)) } else { format!("{x:.0}") } }

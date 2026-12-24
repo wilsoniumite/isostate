@@ -38,11 +38,31 @@ pub(crate) fn decade(year: i16) -> i16 {
     year.div_euclid(10) * 10
 }
 
-/// Grown people born in one year: women, men.
+/// Grown people born in one year: women, men. Of the women, how many live with a man, and how many
+/// have outlived theirs and are alone. The rest never had one. Whether a couple has been to church
+/// is not asked: what counts is that two live on two people's work and have children.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Cell {
     pub born: i16,
     pub n: [u32; 2],
+    pub wed: u32,
+    pub widows: u32,
+}
+
+impl Cell {
+    /// So many of its women go, or die: as large a part of the wives and of the widows among them.
+    /// Says how many of each.
+    pub fn less_women(&mut self, gone: u32, luck: Chance) -> [u32; 2] {
+        let all = self.n[WOMEN].max(1);
+        let gone = gone.min(self.n[WOMEN]);
+        let of = |n: u32, luck: Chance| whole(gone as f64 * n as f64 / all as f64, luck).min(n).min(gone);
+        let wed = of(self.wed, luck.why("whose wives")).max(gone.saturating_sub(self.n[WOMEN] - self.wed));
+        let widows = of(self.widows, luck.why("which widows")).min(gone - wed).max((gone - wed).saturating_sub(self.n[WOMEN] - self.wed - self.widows));
+        self.n[WOMEN] -= gone;
+        self.wed -= wed;
+        self.widows -= widows;
+        [wed, widows]
+    }
 }
 
 /// Children born in one year who still live with their parents, and what they have learnt.
@@ -224,6 +244,8 @@ pub(crate) struct Group {
 
     pub able: Able,
     pub jobs: Vec<Held>,
+    /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
+    pub servants: Vec<Held>,
     pub leases: Vec<DealId>,
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,
@@ -234,6 +256,8 @@ pub(crate) struct Group {
     pub other: Option<TradeId>,
     /// Weeks that hands have been looking for work.
     pub idle_weeks: f32,
+    /// The town to which some of them mean to go for work ([`crate::season`]).
+    pub away: Option<crate::season::Away>,
     pub bench: Option<Bench>,
     /// Pounds that an hour at the bench has brought lately.
     pub bench_hour: f32,
@@ -261,6 +285,24 @@ pub(crate) struct Group {
     pub owns: bool,
     /// The share of its grown people who died since things were last handed down.
     pub died: f32,
+    /// How well it has lived over the last years. A year worse than that puts children off.
+    pub usual: f32,
+    /// Children that each couple would have had by now and has not, for want of food or in a bad
+    /// year. They come when it is over.
+    pub put_off: f32,
+    /// The part of its couples that has as many children as it wants and no more.
+    pub plans: f32,
+    /// Children a couple here would like to see grow up, and what each of them costs beside what a
+    /// couple has. Thought over once a year.
+    pub wish: f32,
+    pub child_costs: f32,
+    /// The part of it that came from the country or over the sea and has not met what goes about in
+    /// a town.
+    pub fresh: f32,
+    /// Kilograms of tobacco smoked since its people were last counted; and what each grown person
+    /// smoked in a year, some years ago and a generation ago.
+    pub smokes: f32,
+    pub smoked: [f32; 2],
     /// People came or went, so its hours and wants have to be counted again.
     pub recount: bool,
     pub counted: Day,
@@ -317,12 +359,14 @@ impl Group {
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),
+            servants: Vec::new(),
             leases: Vec::new(),
             rooms: 0.0,
             lasting: 0.0,
             lets: Vec::new(),
             other: kit.common,
             idle_weeks: 0.0,
+            away: None,
             bench: None,
             bench_hour: 0.0,
             own: Own::default(),
@@ -336,6 +380,14 @@ impl Group {
             since,
             owns: false,
             died: 0.0,
+            usual: 1.5,
+            put_off: 0.0,
+            plans: 0.0,
+            wish: 0.0,
+            child_costs: 0.0,
+            fresh: 0.0,
+            smokes: 0.0,
+            smoked: [0.0; 2],
             recount: true,
             counted: since,
             reckoned: since,
@@ -363,9 +415,19 @@ impl Group {
     pub fn heads(&self) -> u32 {
         self.grown_ups() + self.children()
     }
-    /// Homes, reckoned from the grown people: most live two and two, some alone.
+    /// Women who live with a man.
+    pub fn wed(&self) -> u32 {
+        self.grown.iter().map(|c| c.wed).sum()
+    }
+    /// Women who have outlived their man and live without another.
+    pub fn widows(&self) -> u32 {
+        self.grown.iter().map(|c| c.widows).sum()
+    }
+    /// Homes: one for each couple, and fewer for those who live alone, of whom many lodge with
+    /// somebody or serve in a house.
     pub fn homes(&self) -> f64 {
-        self.grown_ups() as f64 / GROWN_IN_A_HOME
+        let (grown, wed) = (self.grown_ups() as f64, self.wed() as f64);
+        wed.min(grown) + (grown - 2.0 * wed).max(0.0) / ALONE_TO_A_HOME
     }
     /// How much more there is to clean, heat and carry in its homes than in a usual one.
     pub fn large_house(&self, usual_rooms: f64) -> f64 {
@@ -444,13 +506,14 @@ impl Group {
         }
         self.kids = joined;
     }
-    pub fn add_grown(&mut self, born: i16, n: [u32; 2]) {
-        match self.grown.iter_mut().find(|c| c.born == born) {
+    pub fn add_grown(&mut self, more: &Cell) {
+        match self.grown.iter_mut().find(|c| c.born == more.born) {
             Some(c) => {
-                c.n[0] += n[0];
-                c.n[1] += n[1];
+                c.n[0] += more.n[0];
+                c.n[1] += more.n[1];
+                (c.wed, c.widows) = (c.wed + more.wed, c.widows + more.widows);
             }
-            None => self.grown.push(Cell { born, n }),
+            None => self.grown.push(*more),
         }
     }
     /// Takes some of its grown people out, `share` saying which part of each age goes, and
@@ -461,14 +524,13 @@ impl Group {
         let (mut cells, mut kids, mut went) = (Vec::new(), Vec::new(), 0);
         for (i, c) in self.grown.iter_mut().enumerate() {
             let part = share(now - c.born as f64 - 0.5).clamp(0.0, 1.0);
-            let mut n = [0u32; 2];
-            for sex in [WOMEN, MEN] {
-                n[sex] = whole(c.n[sex] as f64 * part, luck.nth(2 * i as i64 + sex as i64)).min(c.n[sex]);
-                c.n[sex] -= n[sex];
-            }
+            let n = [WOMEN, MEN].map(|sex| whole(c.n[sex] as f64 * part, luck.nth(2 * i as i64 + sex as i64)).min(c.n[sex]));
             if n != [0, 0] {
                 went += n[0] + n[1];
-                cells.push(Cell { born: c.born, n });
+                // Couples go together, as far as as many men go as women.
+                let [wed, widows] = c.less_women(n[WOMEN], luck.nth(i as i64));
+                c.n[MEN] -= n[MEN];
+                cells.push(Cell { born: c.born, n, wed, widows });
             }
         }
         if with_kids && went > 0 {
@@ -492,9 +554,9 @@ impl Group {
     }
 }
 
-/// Grown people to a home. Geometry of the counting and no rule: couples, and some who
-/// live alone.
-pub(crate) const GROWN_IN_A_HOME: f64 = 1.8;
+/// Those who live alone, to a home. Of women over eighteen some six in ten have a man; with this
+/// there are then 1.8 grown people to a home, as there were before couples were counted.
+const ALONE_TO_A_HOME: f64 = 1.6;
 
 /// A whole number of people from a fraction, the odd one by luck, so that small groups are
 /// treated on the whole like large ones.

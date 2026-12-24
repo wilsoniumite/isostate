@@ -38,6 +38,7 @@
 //!   bends and does not jump.
 
 mod acres;
+mod along;
 mod bill;
 mod dams;
 mod flood;
@@ -56,12 +57,13 @@ mod town;
 mod whole;
 mod worth;
 
+pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::food_in;
-pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WORKED_DAY, YEAR_HOURS};
+pub use given::{EATS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, SAVERS_ASK, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
-pub use taking::{Gain, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
+pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -154,6 +156,29 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     with(look, town, |t| t.wage(trade))
+}
+
+/// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
+/// times as much one on foot. There is one answer, for whoever sells a seat, lays a line or lets a
+/// house at the edge of a town.
+pub fn travel_hour(look: &Look, wage: f64) -> f64 { wage * look.given(&given::HOUR_RIDING) }
+pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens.get(&given::HOUR_RIDING).max(1e-6) }
+
+/// Hours a year for which people are out of the house on the way to somewhere, by whatever they go: to work,
+/// to market, to school, to their kin and for pleasure. When ways become faster they go further, and are
+/// not home any sooner. The number stands with the other wants in the facts.
+pub fn hours_out(all: &Catalogue) -> f64 { all.wants.iter().map(|(_, w)| w.hours).fold(0.0, f64::max) }
+
+/// Pounds that a kilometre costs whoever goes about in a town and its country, to somebody who earns
+/// so much in an hour: his time and what he gives for it, as people there really go, some on foot and
+/// some on wheels ([`board::About`]).
+pub fn about_km(look: &Look, town: TownId, wage: f64) -> f64 {
+    let about = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0);
+    let on_foot = look.given(&given::HOUR_WALKING) / look.given(&given::WALKS_KMH).max(0.1) * wage;
+    let Some(a) = about else { return on_foot };
+    let hour = maths::lerp(look.given(&given::HOUR_WALKING), look.given(&given::HOUR_RIDING), a.rides as f64);
+    // Nobody has to take a seat.
+    (hour * wage / a.kmh as f64 + a.pays as f64).min(on_foot)
 }
 
 /// Days on which people work in a year, by custom: a price for hours is paid on six days of
@@ -530,6 +555,30 @@ pub fn fear_for(look: &Look, bank: BankId) -> f64 {
 pub fn wants_coin<'a>(look: &'a Look, who: Key, purse: PurseId) -> impl Iterator<Item = books::BookAct> + 'a {
     let paper = look.books.get_purse(purse).map_or(&[][..], |p| &p.paper);
     paper.iter().filter(move |(bank, _)| look.luck(who, "is its paper good").nth(bank.0 as i64).happens(fear_for(look, *bank))).map(move |(bank, much)| books::BookAct::Cash { purse, of: Some(*bank), most: *much })
+}
+/// Years that one pair of hands would be at a work of so many pounds, at the wage of whoever carries and
+/// digs. Nought where nobody can say.
+pub fn years_work(look: &Look, town: TownId, coin: f64) -> f64 {
+    let common = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
+    let year = common.map_or(0.0, |t| wage(look, town, t)) * look.given(&YEAR_HOURS);
+    if year > 0.0 { coin / year } else { 0.0 }
+}
+/// Years of one pair of hands from which a mill or a hall is a large one, whose bill can go far wrong for
+/// all that nobody sees when it is drawn up.
+pub const LARGE: f64 = 10.0;
+/// Of which sort is a mine or a works for so many pounds, if it is one whose bill can go far wrong? Into the
+/// ground nobody can look at all: a mine that goes down into it is one from a year's work on, and what is
+/// less than that is a hole in a field. `anew` is false for what is only set into walls that stand.
+pub fn unsure_plant(look: &Look, town: TownId, build: BuildId, deep_m: f64, anew: bool, coin: f64) -> Option<board::WorkSort> {
+    let years = years_work(look, town, coin);
+    let mine = anew && look.facts.builds.get(build).is_some_and(|b| b.kind == facts::BuildKind::Mine);
+    if mine && (years >= LARGE || deep_m > 0.0 && years >= 1.0) { return Some(board::WorkSort::Mine); }
+    (years >= LARGE).then_some(board::WorkSort::Works)
+}
+/// How many times its bill a new mine or works is expected to come to, by whoever puts coin into one here:
+/// what the last ones came to.
+pub fn comes_to(look: &Look, town: TownId, build: BuildId, deep_m: f64, coin: f64) -> f64 {
+    unsure_plant(look, town, build, deep_m, true, coin).map_or(1.0, |sort| look.board.came_to(sort))
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

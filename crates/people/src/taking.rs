@@ -84,6 +84,10 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             for g in groups { enter(idea, g.homes(), crate::cures::reach(ctx, g, n), why); }
         }
     }
+    // Couples who plan their family, of all couples ([`crate::couples`]).
+    for idea in kit.plans.iter().filter(|i| board.knows(town.id, **i)) {
+        for g in groups { enter(*idea, g.wed() as f64, g.plans as f64, WhyNot::NotThought); }
+    }
     // Whoever makes at home what a works makes by something new.
     for g in groups {
         let Some((bench, step)) = g.bench.as_ref().and_then(|b| Some((b, b.steps.first()?))) else { continue };

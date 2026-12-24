@@ -35,7 +35,14 @@ table says which, and who takes them up (names of briefs in `.claude/workflows/m
 | Once a town knows an idea, everybody uses it | Knowing and using are decades apart; the gain and the size of the user decide; much stops short of everybody | `taking_up`, built (TREATIES 100, 101) |
 | Owners of a bank lose only what they put in; a failed bank is settled in a day; banks lend coin only; no cap on interest | Owners answered with all they had until a law said otherwise; winding up took years; country banks lent their own notes; 5 in 100 was the most the law allowed | `money`, built (TREATIES 105 to 110) |
 | Every ask creeps a little each market day, by one set of weights | Raw goods do. Shops and works post a price and hold it until it is a tenth off | `money`, built (TREATIES 103, 104) |
-| A promoter knows the true cost of a line; companies count tolls only | Lines cost 1.4 to 2 times what was thought; whoever lived along a road paid for it to be cheaper to cart | `true_bills` |
-| Getting about is a want for kilometres | It is a want for hours out of the house; faster carriers turn it into distance | `true_bills` |
+| A promoter knows the true cost of a line; companies count tolls only | Lines cost 1.4 to 2 times what was thought; whoever lived along a road paid for it to be cheaper to cart | `true_bills`, in on 24 December |
+| Getting about is a want for kilometres | It is a want for hours out of the house; faster carriers turn it into distance | `true_bills`, in on 24 December |
 | Houses last a stated number of years | A kept house has no such year. Each year: is it worth mending? In shrinking towns they stand half empty for generations and then go in a wave | `losses` |
 | Goods weigh too little against wages: a tonne of rails 28 hours, of bricks 15 | About 230 in 1902, and about 28 | `sourced_numbers` |
+
+The four rows of `lives` are in since 24 December 2026: `crates/people/src/couples.rs` (who marries and when, and how
+many children come), `dying.rs` and `sickness.rs` (each cause of death with its own remedy, and hunger that breeds
+fever), `moving.rs` and `season.rs` (leaving home, going home, the passage, the road, the harvest elsewhere). The numbers
+they use stand in `given.rs` and `facts/ideas/health.toml`, each with the row of these pages it is from. Two things
+the pages ask for were left: small children and babies still answer the town by one curve, and what a mother
+loses follows where she works and not her trade.
