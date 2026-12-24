@@ -83,7 +83,7 @@ impl Folk {
         let income = pounds.max(0.0) * n;
         // Those who are of an age to learn, for as long as their parents did.
         let pupils: f64 = g.kids.iter().filter(|k| (ctx.given(&SCHOOL_FROM)..g.school_to as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum();
-        let lessons = kit.schooling.map(|h| (h as usize, pupils * ctx.given(&SCHOOL_MONTHS))).filter(|s| shelf.price(s.0).is_some());
+        let lessons = kit.schools[crate::kit::FIRST].map(|h| (h as usize, pupils * ctx.given(&SCHOOL_MONTHS))).filter(|s| shelf.price(s.0).is_some());
         let fees = lessons.map_or(0.0, |(h, months)| months * shelf.price(h).unwrap_or(0.0));
 
         let mut out = Basket::default();

@@ -468,6 +468,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
         state: WorksState::Running,
         since: Day::of(built, Month(0), 1),
         parts,
+        walls: Vec::new(),
         hands: w.hands as f32,
         busy: 0.85,
         heap,

@@ -307,3 +307,15 @@ well:
   that was built already, and packed as it should.
 * Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
   Wrigley and Schofield.
+
+**Later life** (students, cures, old walls, work by wire; what the second reader saw on 24 December)
+* A university is known by the places it offers, and with the learning times of the facts hardly anybody
+  of 1750 has the seven years of school that come before it. In trials with three years of school and one
+  of study students came, stayed and finished; with the real numbers nobody has gone yet.
+* A works that was made into flats stands for ever, even where the flats were given up or have fallen. If a
+  founder and somebody who lets rooms want the same walls on one day, the second pays for walls that he
+  does not get.
+* Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
+* Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
+* How far old walls, students and work by wire slow a year down has not been measured against a program without them.
+* `iso-run view --edits` does not live the same history twice; without edits it does.

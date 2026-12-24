@@ -21,7 +21,7 @@ pub(crate) fn kind(what: What) -> &'static str {
         What::Hunger | What::Sickness => "hunger",
         What::HarvestPoor | What::HarvestGood | What::WoodKept => "harvests",
         What::PriceRan | What::GoodFirst | What::GoodGone | What::FirmFounded | What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandSold | What::LandTaken => "markets",
-        What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::HousesBuilt | What::HousesFell => "towns",
+        What::TownFounded | What::TownGone | What::TownOvertook | What::PostFounded | What::PostGone | What::Settlers | What::Graduates | What::HousesBuilt | What::HousesFell => "towns",
         What::IdeaFirst | What::IdeaSpread | What::IdeaForgotten => "inventions",
         What::WorksOpened | What::WorksGrew | What::WorksChanged | What::WorksSlack | What::WorksClosed | What::WorksSold | What::WorksReopened => "works",
         What::MineSunk | What::MineSpent | What::OreFound | What::HoleDry | What::WayOpened | What::WayBettered | What::WayClosed | What::ProjectStopped => "works",
@@ -34,7 +34,7 @@ pub(crate) fn kind(what: What) -> &'static str {
 /// loss, not at all.
 pub(crate) fn rings(what: What) -> Option<&'static str> {
     match what {
-        What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
+        What::HarvestGood | What::GoodFirst | What::TownFounded | What::PostFounded | What::Settlers | What::Graduates | What::HousesBuilt | What::IdeaFirst => Some("good_news"),
         What::WorksOpened | What::WorksReopened | What::MineSunk | What::OreFound | What::WayOpened | What::WayBettered | What::PublicOpened => Some("good_news"),
         What::Hunger | What::Sickness | What::HarvestPoor | What::GoodGone | What::TownGone | What::PostGone | What::IdeaForgotten => Some("bad_news"),
         What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost | What::LandTaken | What::TreasuryShort | What::WorksClosed | What::MineSpent | What::HoleDry | What::WayClosed | What::ProjectStopped => Some("bad_news"),

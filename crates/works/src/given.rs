@@ -12,6 +12,12 @@ base::givens! { pub GIVENS:
     /// How far makers differ in how they reckon, and in how full they keep their shelves.
     HABIT_SPREAD = 0.3, "share", Chosen, "a guess";
 
+    /// How much readier an engineer or a chemist is to found something than somebody with the same coin who works for others.
+    STUDIED_SEES = 3.0, "ratio", Chosen, "a guess: as somebody who has a business already";
+
+    /// Hours to clear a square metre of an old works of what stands and lies on it.
+    CLEARS_OUT = 0.5, "hours", Chosen, "a guess: machines are taken apart and carted off, and the floors swept";
+
     /// From so many hands on a place has a name and a building of its own on the map.
     SEEN_FROM = 20.0, "hands", Chosen, "design page 10, after Stella, 19 Dec 2026. The least that historians count as a factory is 16 (J. Atack, F. Bateman and R. Margo 2008, pp. 185-187, after Sokoloff)";
 
