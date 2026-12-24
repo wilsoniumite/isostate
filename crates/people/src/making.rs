@@ -5,7 +5,8 @@
 //! can make costs more for long than making it by hand, and whoever could make it cheaper
 //! in a works sees that price (design page 10).
 //!
-//! What cannot be bought is made too: somebody who sets out to make a knife where nobody
+//! What cannot be bought, or costs far more than making it, is made too: a weaver whom nobody sells
+//! yarn spins his own, and a street in which all sew and nobody weaves would soon wear skins. So somebody who sets out to make a knife where nobody
 //! sells iron smelts the iron first. And now and then somebody tries a thing that nobody
 //! here sells at all. That is how a new good gets its first price. Whoever has learnt a trade
 //! and finds no place in it tries first what that trade makes: weavers weave.
@@ -40,7 +41,19 @@ pub(crate) struct HandWay {
     /// Pounds. Nought: cannot be made by hand here.
     pub cost: f64,
     pub recipe: Option<RecipeId>,
+    /// Of that, pounds for what is bought for it, and hours of one's own, with those of everything
+    /// that has to be made for it first.
+    pub stuff: f64,
+    pub hours: f64,
+    /// Whoever needs it for his bench makes it himself: it costs him clearly less than it is sold for
+    /// here, or hardly anybody who asks for it gets any.
+    pub own: bool,
 }
+
+/// What a measure of some stuff takes of whoever needs it at his bench: pounds for what is bought, and
+/// hours of his own.
+#[derive(Clone, Copy, Debug, Default)]
+struct Each { pounds: f64, hours: f64 }
 
 /// A way of digging, and the place for it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -212,18 +225,33 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
     // By hand, from what is for sale or from what hands can make in turn. A few rounds
     // carry it from the ore to the knife.
     let mut hand = vec![HandWay::default(); all.goods.len()];
+    // Of those who ask for a thing here, the part that gets it.
+    let sure: Vec<f64> = all.goods.ids().map(|g| {
+        let line = &board.wares[(town.id, all.ware(facts::Ware::Good(g)))];
+        let (sold, short) = (line.sold.to_f64(), line.lacking().to_f64());
+        if short > 0.0 { sold / (sold + short) } else { 1.0 }
+    }).collect();
+    let dearer = 1.0 + ctx.given(&BEARS);
+    let own = |hand: &HandWay, good: GoodId| hand.recipe.is_some() && prices[good.index()].is_none_or(|p| p / sure[good.index()].max(0.05) > hand.cost * dearer);
+    let cheapest = |hand: &[HandWay], good: GoodId| {
+        let h = &hand[good.index()];
+        if own(h, good) { Some(Each { pounds: h.stuff, hours: h.hours }) } else { prices[good.index()].map(|p| Each { pounds: p, hours: 0.0 }) }
+    };
     for _ in 0..5 {
         for &id in &known {
             let r = &all.recipes[id];
-            let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&prices, &hand, g)) else { continue };
+            let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&hand, g)) else { continue };
             let beside: f64 = r.makes[1..].iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
             let cost = ((stuff + hours * an_hour - beside) / r.makes[0].1).max(0.0);
+            let each = r.makes[0].1;
             let h = &mut hand[r.main().index()];
+            // A thing is not made of itself: its own way only ever gets cheaper.
             if h.recipe.is_none() || cost < h.cost {
-                *h = HandWay { cost, recipe: Some(id) };
+                *h = HandWay { cost, recipe: Some(id), stuff: ((stuff - beside) / each).max(0.0), hours: hours / each, own: false };
             }
         }
     }
+    for good in all.goods.ids() { hand[good.index()].own = own(&hand[good.index()], good); }
 
     town.crafts.clear();
     town.untried.clear();
@@ -231,7 +259,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
         let r = &all.recipes[id];
         let good = r.main();
         let trade = whose(r);
-        let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&prices, &hand, g)) else { continue };
+        let Some((stuff, hours)) = one_run(ctx, id, &digs, an_hour, &|g| cheapest(&hand, g)) else { continue };
         if prices[good.index()].is_none() {
             // Nobody sells it. Is there anybody who could want it? What is asked for in vain
             // comes to mind first, and then what a home cannot do without.
@@ -245,7 +273,9 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town) {
             continue;
         }
         let value: f64 = r.makes.iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
-        let an_hour = (value - stuff) / hours;
+        // Whoever cannot get the stuff sits idle beside the best paid bench.
+        let had = r.takes.iter().filter(|t| !hand[t.0.index()].own).map(|t| sure[t.0.index()]).fold(1.0, f64::min);
+        let an_hour = (value - stuff) / hours * had;
         if an_hour <= 0.0 {
             continue;
         }
@@ -281,29 +311,27 @@ pub(crate) fn whose(r: &facts::Recipe) -> Option<TradeId> {
     r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade)
 }
 
-fn cheapest(prices: &[Option<f64>], hand: &[HandWay], good: GoodId) -> Option<f64> {
-    let by_hand = hand[good.index()].recipe.map(|_| hand[good.index()].cost);
-    match (prices[good.index()], by_hand) {
-        (Some(a), Some(b)) => Some(f64::min(a, b)),
-        (a, b) => a.or(b),
-    }
-}
-
 /// Pounds of stuff and hours in one run, at these prices. None if something cannot be had.
-fn one_run(ctx: &Ctx, recipe: RecipeId, digs: &[Dig], an_hour: f64, cost: &dyn Fn(GoodId) -> Option<f64>) -> Option<(f64, f64)> {
+fn one_run(ctx: &Ctx, recipe: RecipeId, digs: &[Dig], an_hour: f64, each: &dyn Fn(GoodId) -> Option<Each>) -> Option<(f64, f64)> {
     let r = &ctx.look.facts.recipes[recipe];
-    let mut stuff = 0.0;
+    let (mut stuff, mut before) = (0.0, 0.0);
+    let cost = |good: GoodId| each(good).map(|e| e.pounds + e.hours * an_hour);
     for &(good, much) in &r.takes {
-        stuff += much * cost(good)?;
+        let e = each(good)?;
+        stuff += much * e.pounds;
+        before += much * e.hours;
     }
     for &(good, much) in &r.wears {
         // Tools that nobody sells are eked out until somebody does.
         stuff += much * cost(good).unwrap_or(0.0);
     }
     if r.heat_mj > 0.0 {
-        stuff += fuel_for(ctx, recipe, cost)?.1;
+        let ((fuel, much), _) = fuel_for(ctx, recipe, &cost)?;
+        let e = each(fuel)?;
+        stuff += much * e.pounds;
+        before += much * e.hours;
     }
-    let mut hours: f64 = r.hours.iter().map(|h| h.hours).sum();
+    let mut hours: f64 = before + r.hours.iter().map(|h| h.hours).sum::<f64>();
     if let Some(dig) = digs.iter().find(|d| d.recipe == recipe) {
         hours += carting(dig, dig.sent, an_hour);
         stuff += dues(ctx, dig, r.makes[0].1, cost(r.main()));
@@ -605,6 +633,11 @@ pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours
 
 /// Plans a thing from what can be bought here, and whatever has to be made for it first.
 fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> {
+    // From the fleece to the coat, if that pays; and if it is too much for one table, from the cloth.
+    planned(ctx, town, g, recipe, true).or_else(|| planned(ctx, town, g, recipe, false))
+}
+
+fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool) -> Option<Bench> {
     let all = ctx.look.facts;
     let price = |good: GoodId| price_of(ctx, town.id, good);
     let had = |good: GoodId| price(good).or_else(|| town.hand.get(good.index()).filter(|h| h.recipe.is_some()).map(|h| h.cost));
@@ -630,8 +663,9 @@ fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> 
         }
         takes.sort_by_key(|t| t.0);
         takes.dedup_by(|a, b| if a.0 == b.0 { b.1 += a.1; true } else { false });
-        for &(good, much) in takes.iter().chain(&wears) {
-            if let Some(p) = price(good) {
+        let own = |good: GoodId| makes_own && town.hand.get(good.index()).is_some_and(|h| h.own);
+        for (n, &(good, much)) in takes.iter().chain(&wears).enumerate() {
+            if let Some(p) = price(good).filter(|_| n >= takes.len() || !own(good)) {
                 stuff += p * much * per;
                 match needs.iter_mut().find(|n| n.0 == good) {
                     Some(n) => n.1 += much * per,

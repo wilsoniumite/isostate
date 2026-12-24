@@ -28,11 +28,12 @@ each in the code first: some were done by their owner in the same hour.
   savings they cannot spend, and in one of two runs through twenty unseen years hardly any coin changes hands at the end.
   36,800 of 85,900 houses stand empty. Births fall from 26 to 15 in a thousand (for `lives`).
 * **What a household does with a shilling and an hour** (24 December, `people` shelf, purse, using, hours). (a) **Cloth is
-  wanted now and nobody keeps making it.** The plan of the first day gives the wheel and the loom their work again, and in
-  the first month people buy about what it says; then the makers fall away. In the small region of planet 7 an
-  outfit costs thirty times its first price in August 1750, with wool at a twentieth and 45,000 hands without work: the thread, the cloth and
-  the coat are each made by somebody else, each looks round for other work four times a year, and stuff lies
-  unsold beside those who lack it. This is for whoever has benches (`making.rs`) and the first morning. (b) The
+  wanted now, and less of it is made than wanted.** The plan of the first day gives the wheel and the loom their work again. In
+  a region the makers used to fall away within months: weavers waited for the milk in which linen is bleached, and eighty-five
+  groups doubled thread that nobody spun. Both are mended (`making.rs`: what wears holds up nothing; a bench makes its own stuff where
+  nobody has it for a sensible price, and reckons with what can be had). In the small region of planet 7 people buy half as much
+  clothing at the end of 1750 as the plan has, at twelve times its price, beside 40,000 hands who look for work. A bench is
+  looked at four times a year, and by a whole group at once. (b) The
   weights of the wants follow from budgets that were read, but at prices of a unit of which only those of food were
   read; the rest are from memory. The shares in a game follow what things cost there: drink is a sixteenth of its true
   price in work and takes one in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
