@@ -1,6 +1,10 @@
 //! What was given up half built. The walls stand, and whoever wants the same thing in the
 //! same town takes them on for less than new ones cost. Otherwise frost and rain take them
 //! in a generation.
+//!
+//! Houses are taken on with their street. Whoever means to build such houses in that street or in one
+//! next to it goes to where the walls stand, and builds as many as he meant to: the rest of the row waits
+//! for the next.
 
 use crate::bill::Stage;
 use crate::project::{Project, tag};
@@ -26,7 +30,8 @@ pub struct Ruin {
 
 impl Building {
     /// A half-built thing of the kind that a plan asks for, in its town.
-    pub(crate) fn ruin_for(&self, plan: &Plan) -> Option<usize> {
+    pub(crate) fn ruin_for(&self, look: &Look, plan: &Plan) -> Option<usize> {
+        if let ProjectWhat::Homes { build, street: Some(street), storeys, .. } = &plan.what { return self.row_for(look, plan.town, *build, *storeys, *street); }
         self.ruins.iter().position(|r| {
             r.town == plan.town
                 && r.site.is_some()
@@ -38,12 +43,38 @@ impl Building {
         })
     }
 
+    /// The nearest row of such houses that somebody left half built, no further from the street that was
+    /// meant than one would look over to: rooms there are worth about the same.
+    fn row_for(&self, look: &Look, town: TownId, build: BuildId, storeys: u8, street: StreetId) -> Option<usize> {
+        let middle = |s: StreetId| look.land.streets.get(s).filter(|s| s.gone.is_none()).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|m| m.0);
+        let meant = middle(street)?;
+        let rows = self.ruins.iter().enumerate().filter_map(|(n, r)| match r.what {
+            ProjectWhat::Homes { build: b, street: Some(s), storeys: h, .. } if r.town == town && b == build && h == storeys => Some((middle(s)?.far(meant), n)),
+            _ => None,
+        });
+        rows.filter(|x| x.0 <= NEXT_STREET_M).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|x| x.1)
+    }
+
+    /// The street in which the walls stand that a plan for houses takes on, if it does.
+    pub(crate) fn its_street(&self, plan: &mut Plan, ruin: Option<usize>) {
+        if let (Some(ProjectWhat::Homes { street: there, plan: laid, .. }), ProjectWhat::Homes { street, plan: as_laid, .. }) = (ruin.map(|n| &self.ruins[n].what), &mut plan.what) { (*street, *as_laid) = (*there, *laid); }
+    }
+
     /// A new project goes on where another stopped. What stands of it is worth less with
     /// every year, and its holder is paid a part of that.
     pub(crate) fn take_on(&mut self, look: &Look, p: &mut Project, at: usize, tray: &mut Tray) {
-        let ruin = self.ruins.remove(at);
+        let mut ruin = self.ruins.remove(at);
         let stands = (1.0 - look.day.years_since(ruin.since) / look.given(&given::RUIN_YEARS)).max(0.0);
         let Some((_, size)) = begin::main_part(look, &p.plan.what) else { return };
+        // Of a row of houses those that he does not want stand there for somebody else.
+        if let (ProjectWhat::Homes { count: had, .. }, ProjectWhat::Homes { count: wants, .. }) = (&ruin.what, &p.plan.what) && had > wants {
+            let left = (had - wants) as f64 / *had as f64;
+            let mut rest = ruin.clone();
+            if let ProjectWhat::Homes { count, .. } = &mut rest.what { *count -= wants; }
+            (rest.size, rest.spent) = (ruin.size * left, ruin.spent * left);
+            (ruin.size, ruin.spent) = (ruin.size - rest.size, ruin.spent - rest.spent);
+            self.ruins.push(rest);
+        }
         // Walls for a hall half as large are walls for half of this one.
         let fits = (ruin.size / size.max(1e-9)).min(1.0);
         for new in &mut p.stages {
@@ -60,12 +91,12 @@ impl Building {
             first.stood = true;
             tray.ground(p.party(), tag::OTHER, GroundAct::Hand { site, to: p.party() });
         }
-        p.ground.works.clear();
+        if ruin.site.is_some() { p.ground.works.clear(); }
         p.ground.pays = 0.0;
         if ruin.holder != p.plan.for_whom && ruin.holder != Party::Nobody {
             if let Some(to) = prices::purse_of(look.books, ruin.holder, p.town) {
                 let most = Coin::from_f64(ruin.spent * stands * look.given(&given::RUIN_PRICE));
-                tray.book(p.party(), tag::OTHER, BookAct::Pay { from: p.plan.purse, to, most, why: Why::Bought(look.facts.ware(facts::Ware::Ground(facts::GroundKind::Works))) });
+                tray.book(p.party(), tag::OTHER, BookAct::Pay { from: p.plan.purse, to, most, why: Why::Bought(look.facts.ware(facts::Ware::Ground(if ruin.site.is_some() { facts::GroundKind::Works } else { facts::GroundKind::Town }))) });
                 p.spent += most;
             }
         }
@@ -88,10 +119,12 @@ impl Building {
             };
             tray.ground(p.party(), tag::OTHER, act);
         }
-        if let (Some(site), true) = (p.site(), stands) {
+        // Houses have no outline of their own: they stand along their street.
+        let row = matches!(p.plan.what, ProjectWhat::Homes { street: Some(_), .. });
+        if stands && (row || p.site().is_some()) {
             self.ruins.push(Ruin {
                 project: p.id,
-                site: Some(site),
+                site: p.site(),
                 what: p.plan.what.clone(),
                 town: p.town,
                 holder: p.plan.for_whom,
@@ -105,13 +138,35 @@ impl Building {
         tray.call(Call::GivenUp { project: p.id, for_whom: p.plan.for_whom, what: p.plan.what.clone(), town: p.town, why });
     }
 
+    /// Rows of houses that wait for somebody to finish them.
+    pub(crate) fn half_built(&self, day: Day, givens: &Givens) -> Vec<board::HalfLine> {
+        let mut all: Vec<board::HalfLine> = self
+            .ruins
+            .iter()
+            .filter_map(|r| {
+                let ProjectWhat::Homes { build, street: Some(street), count, storeys, .. } = r.what else { return None };
+                let stands = (1.0 - day.years_since(r.since) / givens.get(&given::RUIN_YEARS)).max(0.0);
+                let weeks: f64 = r.stages.iter().map(|s| s.weeks).sum();
+                let done = r.stages.iter().map(|s| s.weeks * s.done.clamp(0.0, 1.0)).sum::<f64>() / weeks.max(1e-9) * stands;
+                (count > 0 && done > 0.0).then(|| board::HalfLine { street, build, storeys, count, done: done as f32, price: (r.spent * stands * givens.get(&given::RUIN_PRICE) / count as f64) as f32 })
+            })
+            .collect();
+        all.sort_by(|a, b| a.street.cmp(&b.street).then(b.done.total_cmp(&a.done)));
+        all
+    }
+
     /// Ruins that have fallen down are ground again.
     pub(crate) fn clear_ruins(&mut self, look: &Look, tray: &mut Tray) {
         let lasts = look.given(&given::RUIN_YEARS);
+        let gone = |r: &Ruin| matches!(r.what, ProjectWhat::Homes { street: Some(s), .. } if look.land.streets.get(s).is_none_or(|s| s.gone.is_some()));
         self.ruins.retain(|r| {
+            if gone(r) { return false; }
             if look.day.years_since(r.since) < lasts { return true; }
             if let Some(site) = r.site { tray.ground(crate::SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, look.land.sites.get(site).map_or(r.holder, |s| s.holder)) }); }
             false
         });
     }
 }
+
+/// From the middle of one street to that of another which is as good as the same.
+const NEXT_STREET_M: f64 = 400.0;

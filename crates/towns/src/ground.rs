@@ -4,6 +4,7 @@
 
 use crate::Towns;
 use crate::given::*;
+use crate::carting::{self, Work};
 use crate::markets;
 use crate::memory::*;
 use crate::streets::{self, Deed};
@@ -254,26 +255,40 @@ fn dearest_crop(look: &Look, town: TownId) -> f64 {
 /// What it costs a head to be so far from its market, in hours of common work a year. By
 /// `[farm, works]`, as in `markets::goes`.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Carting { pub walk_km: [f64; 2], pub tonnes: [f64; 2], pub cart_km: f64, pub load: f64 }
+pub(crate) struct Carting {
+    pub walk_km: [f64; 2],
+    pub tonnes: [f64; 2],
+    pub cart_km: f64,
+    pub load: f64,
+    /// Hours that a pound of freight stands for, once somebody has asked one.
+    a_pound: Option<f64>,
+}
 
-/// Hours of common work that carriers ask today for a tonne and a kilometre on a road that
-/// carts wear for themselves, which is what a new market will have, and to put it on and off.
-pub(crate) fn asked_today(look: &Look, today: &Today) -> Option<[f64; 2]> {
-    let hour = today.usual_hour?;
-    look.facts
-        .way_kinds
-        .iter()
-        .filter(|(_, k)| k.worn && k.medium == facts::Medium::Road)
-        .filter_map(|(id, _)| look.board.rates.by_kind.get(id))
-        .filter(|r| r.tonne_km > 0.0)
-        .min_by(|a, b| a.tonne_km.total_cmp(&b.tonne_km))
-        .map(|r| [r.tonne_km / hour, 2.0 * r.tonne_load / hour])
+/// What a tonne takes on a road that carts wear for themselves, which is what a new market will
+/// have, with the carriers that most people send today. None before anybody knows anything here.
+pub(crate) fn carried_today(look: &Look) -> Option<Work> {
+    let known = &look.board.known;
+    if known.rows() == 0 || look.board.towns.is_empty() { return None; }
+    let anybody = |i: IdeaId| (0..known.rows()).any(|t| look.board.knows(TownId::new(t), i));
+    let hours = crate::feeds::hours_in(look.facts, &anybody);
+    let sent = carting::worn(look.facts).filter_map(|(id, k)| {
+        let r = look.board.rates.by_kind.get(id).filter(|r| r.tonne_km > 0.0)?;
+        Some((r.tonne_km, carting::of(k.carriers.get(r.carrier as usize)?, &hours, look.givens)?))
+    });
+    sent.min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
+}
+
+/// Hours of common work that a pound of freight stands for: what a tonne takes on a worn road beside
+/// what carriers ask for it there.
+fn a_pound(look: &Look, work: Work) -> Option<f64> {
+    let asks = carting::worn(look.facts).filter_map(|(id, _)| look.board.rates.by_kind.get(id)).map(|r| r.tonne_km).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    asks.is_finite().then(|| work.km / asks)
 }
 
 pub(crate) fn carting(me: &Towns, look: &Look) -> Carting {
     let g = look.givens;
     let goes = markets::goes(g);
-    let [cart_km, load] = me.fares.unwrap_or([g.get(&CART_HOURS), 0.0]);
+    let work = me.fares.map_or_else(|| carting::first(look.facts, g), |[km, load]| Work { km, load });
     // Where people have wheels of their own the market may be further off. What these take is paid in the
     // pounds of today, so it is held against an hour of today.
     let common = today::common_trade(look);
@@ -284,19 +299,22 @@ pub(crate) fn carting(me: &Towns, look: &Look) -> Carting {
     };
     let (sum, heads) = look.board.towns_alive().fold((0.0, 0.0), |(s, n), (t, l)| (s + by_wheel(t) * l.everybody() as f64, n + l.everybody() as f64));
     let eased = if heads > 0.0 { sum / heads } else { 1.0 };
-    Carting { walk_km: goes.map(|x| markets::walk_hours_a_km(x, g) * eased), tonnes: goes.map(|x| x.tonnes), cart_km, load }
+    Carting { walk_km: goes.map(|x| markets::walk_hours_a_km(x, g) * eased), tonnes: goes.map(|x| x.tonnes), cart_km: work.km, load: work.load, a_pound: a_pound(look, work) }
 }
 
 impl Towns {
-    /// A market is begun for generations and not for one year of dear oats or low wages. So
-    /// what carting costs is remembered as a slow mean, of as many years as the board's for
-    /// everything that is sold.
-    pub(crate) fn note_fares(&mut self, look: &Look, today: &Today) {
+    /// A market is begun for generations. When most people begin to send another carrier, what
+    /// carting takes moves there over some years, as it is remembered and not as it is today.
+    /// Looked at once a month.
+    pub(crate) fn note_fares(&mut self, look: &Look) {
         const YEARS: f64 = 3.0;
-        let Some(now) = asked_today(look, today) else { return };
-        // Before the first carter had named his price it was as the plan had it.
-        let mean = self.fares.get_or_insert([look.given(&CART_HOURS), now[1]]);
-        for (m, n) in mean.iter_mut().zip(now) { *m += (n - *m) / (YEARS * calendar::DAYS_IN_YEAR as f64); }
+        const EVERY: i32 = 30;
+        if self.fares.is_some() && look.day.0.rem_euclid(EVERY) != 0 { return; }
+        let first = || carting::first(look.facts, look.givens);
+        let Some(now) = carried_today(look) else { return };
+        // In a country that begins in a later year people have gone by the carriers of that year for long.
+        let mean = self.fares.get_or_insert_with(|| { let w = if look.day.year() <= calendar::FIRST_YEAR { first() } else { now }; [w.km, w.load] });
+        for (m, n) in mean.iter_mut().zip([now.km, now.load]) { *m += (n - *m) * EVERY as f64 / (YEARS * calendar::DAYS_IN_YEAR as f64); }
     }
 }
 
@@ -320,10 +338,10 @@ impl Carting {
 /// People go along the roads there are or straight across, by the lanes that every village
 /// has and nobody writes down, whichever is less. Only so is a market that stands measured
 /// like one that is wished for.
-pub(crate) fn way_to(me: &Towns, look: &Look, today: &Today, c: &Carting, tract: TractId, these: impl Fn(TownId) -> bool) -> Option<(f64, Option<f64>)> {
+pub(crate) fn way_to(me: &Towns, look: &Look, c: &Carting, tract: TractId, these: impl Fn(TownId) -> bool) -> Option<(f64, Option<f64>)> {
     let far = look.given(&FAR_KM);
-    let by_ways = reach(look, tract).zip(today.usual_hour).into_iter().flat_map(|(r, hour)| {
-        [(r.near, r.km), (r.next, r.next_km)].into_iter().filter_map(move |(town, km)| town.map(|t| (t.0, km as f64, Some(t.1 as f64 / hour))))
+    let by_ways = reach(look, tract).zip(c.a_pound).into_iter().flat_map(|(r, a_pound)| {
+        [(r.near, r.km), (r.next, r.next_km)].into_iter().filter_map(move |(town, km)| town.map(|t| (t.0, km as f64, Some(t.1 as f64 * a_pound))))
     });
     let mut own = tract;
     while own.index() >= me.walks.len() { own = look.land.tracts.get(own)?.from?; }
@@ -363,7 +381,7 @@ pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId) -> D
     let c = carting(me, look);
     let (far, door_m) = (look.given(&FAR_KM), look.given(&AT_THE_DOOR_KM) * 1000.0);
     let middle = land.tracts[tract].middle;
-    let now = |id: TractId| way_to(me, look, today, &c, id, |_| true).unwrap_or((far, None));
+    let now = |id: TractId| way_to(me, look, &c, id, |_| true).unwrap_or((far, None));
     let mut out = Draws { saved: 0.0, comes: Vec::new(), at_the_door: 0.0, next_km: now(tract).0 };
     markets::walk_out(land, tract, far, |id, here| {
         let at = land.tracts[id].middle;

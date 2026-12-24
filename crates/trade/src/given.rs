@@ -5,6 +5,8 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
+pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY};
+
 base::givens! { pub GIVENS:
     // ---------------------------------------------------------------- merchants
     /// How far merchants differ from one another in patience, margin and what they go by.
@@ -70,11 +72,6 @@ base::givens! { pub GIVENS:
     LETTERS = 0.002, "thousand", Chosen, "a guess: an order and an answer";
 
     // ---------------------------------------------------------------- carriers
-    /// The part of all working days on which a vehicle and its crew are really under way. The
-    /// rest goes on waiting for a load, a tide or a smith.
-    UNDER_WAY = 0.6, "share", Chosen, "facts/ways.toml names lying idle as one reason why freights of 1830 were above bare cost";
-    /// Added to a carrier's cost for the office, for loss, and as the owner's own.
-    KEEPS = 0.12, "share", Chosen, "a guess";
     /// The length of haul for which a carrier is chosen where several could go.
     HAUL_KM = 55.0, "km", Chosen, "to the next town, 45 km off for a crow (TOY.md)";
     /// Over open ground beside a path.

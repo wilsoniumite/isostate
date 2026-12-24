@@ -209,10 +209,36 @@ What each mender said of their own work, before anything had been run. Check in 
   much by cheaper coal and carting, are not asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
-* **More markets on the first day** (24 December 2026). An hour's walk counts for 0.9 of an hour's pay now, as was read, and not
-  for 0.4. So a market saves more: the whole region of planet 7 begins with 18 towns and 4 posts where it had 16 and 2, and the
-  mean way to market is 24.0 km and not 26.8. With the smaller markets that `money` brought (415 hands to a full one and not
-  619) it is 22 and 4, and 21.6 km. Whoever takes up `few_markets` begins there.
+* **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
+  further off than the nearest: the mean way of the whole region goes from 18 to 27 km in five years, because the price of the
+  same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
+  (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
+  rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
+  (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen markets of the whole
+  region from which people went sent them to a smaller one, the two largest among them.
+  Up to eight homes in ten go in some years, since after the first year many towns lack pottery, lamps, bottles or cloth
+  altogether, and where they go changes from year to year with what is on the stalls. Their hours on the way are in their sum and are not taken off their day.
+  (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. Of weaving sheds set
+  down by hand in the country in four trials 11 asked and one had a row ordered; most of the others were refused because the lane
+  was laid through the yard of the works itself. It leaves the yard on the other side now, and in one of those trials three rows are
+  ordered where there was none (`run --works` lists them). All three stand still at 12 to 34 in 100 done after one to two years: the bills
+  of the first two have grown to 7,000 and 7,800 pounds, where rows of that size are planned at 500 to 800. Nobody has seen anybody
+  live in one. (e) Of rows given up half built 3 of 130 were
+  taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
+  with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
+  within a week or two; until then the stalls are empty and people live from their larders.
+  (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
+  coin with them. (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
+  only a town without any takes the old ones over. (j) People who move into a post bring nothing to eat: at Winterham
+  up to 81 of 5,500 were hungry in its first year, 72 of them such newcomers. (k) A hall may stand unfinished for years, for want of timber or
+  because the rest is not worth its cost. The market goes on beside it. (l) On new land a post can hardly begin. In the small region
+  some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
+  have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
+  and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
+  for a farm while another is nearer, whatever the sum says. Nobody has tried how far the sum alone, with the way of those who live
+  there in it, would hold them (`gaps_close` tries it). (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
+  `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
+  that was counted over five and twenty years is one run of luck.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
@@ -542,14 +568,6 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
-* **Every town that is founded goes hungry** one to eight weeks later, on main with the money piece as with the
-  harvests. Seen in all 22 foundings that were looked at, 10 of them on main (planet 7, region 48,20,120,160, lucks 1 to 5, the first
-  two years, `--news 0.2`). With a founding before the harvest some 13,000 to 28,000 die in 1750 (luck 5 on main:
-  22,419 hungry in Hollyhurst four weeks after it began, 22,700 dead in the year), without one some 6,000. The
-  news says that half to all of the workers there have no work. Ricks, seed and stacks do go over with the land
-  (`ground::hand_over`). It is not that the families have to wait for their fields: letting them share out the
-  ground as on the first day (`Small::shared`) changed nothing, and was taken back. Nobody has yet looked at
-  larders, purses and the promises of work of those who live there on that day.
 * Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
   left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
   1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it

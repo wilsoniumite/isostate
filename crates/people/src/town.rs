@@ -420,6 +420,8 @@ pub(crate) struct Town {
     pub line: LivingLine,
     /// What its homes would give for what they cannot have yet.
     pub wishes: Vec<WishLine>,
+    /// The town to which people here go for what is bought once a year or once in a life.
+    pub fair: Option<crate::journeys::Fair>,
     /// Who has what is new, once a month, and the day of that.
     pub uses: (Day, Vec<board::UseLine>),
     pub face: Face,
@@ -498,6 +500,7 @@ impl Town {
             road_told: None,
             line: LivingLine::default(),
             wishes: Vec::new(),
+            fair: None,
             uses: (Day::default(), Vec::new()),
             face: Face::default(),
             touched: ctx.day,
@@ -544,11 +547,12 @@ impl Town {
             if ctx.look.board.holds(g.id).is_some() {
                 own::fresh(ctx, g, &mut out.tray);
             }
-            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 {
+            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.unpacks.is_none_or(|d| ctx.day > d) {
                 self.week_of(ctx, g, &mut out);
             }
         }
         buying::goods(ctx, self, &groups, &mut out.tray);
+        crate::journeys::buy(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
@@ -586,6 +590,7 @@ impl Town {
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
+        crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
         rooms::week(ctx, g, &mut out.tray);
@@ -668,6 +673,7 @@ impl Town {
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
+        self.fair = crate::journeys::plan(ctx, self, groups);
         if ctx.day - self.uses.0 >= 28 || self.uses.1.is_empty() { self.uses = (ctx.day, crate::taking::lines(ctx, self, groups)); }
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
@@ -691,14 +697,15 @@ impl Town {
         out
     }
 
-    /// Which share of what is spent here goes to which want, and what a living costs by it.
+    /// Which share of what is spent here goes to which want, and what a living costs by it. What people
+    /// would buy and cannot have is not spent.
     fn parts_of_the_purse(&mut self, ctx: &Ctx, groups: &[Group]) {
         let spent: Vec<f64> = self
             .shelf
             .aisles
             .iter()
             .enumerate()
-            .map(|(w, a)| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() * a.more)
+            .map(|(w, a)| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() * a.more * if Some(w) == ctx.kit.room { 1.0 } else { a.units.min(1.0) })
             .collect();
         let all: f64 = spent.iter().sum();
         if all > 0.0 {
@@ -771,6 +778,7 @@ impl Town {
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
                 self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
             },
+            goes_to: crate::journeys::told(self, groups),
             about: about::of(ctx, self, groups, &ages),
             joined: joined(ctx, groups),
         };

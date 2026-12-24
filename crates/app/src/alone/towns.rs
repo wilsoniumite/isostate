@@ -87,6 +87,8 @@ fn count(world: &World, all: bool) {
     println!("  largest: {}; smallest: {}", said(of(Market::Town).next()), said(of(Market::Town).last()));
     if let Some(t) = tally.towns.first() { println!("  a full market keeps {:.0} hands", t.full_hands); }
     if let Some((mean, today)) = tally.cart_hours { println!("  carting: {mean:.2} hours of common work for a tonne and a kilometre in ordinary years, {today:.2} today"); }
+    let [asked, pays, nobody, hands, coin, ready] = tally.wanted;
+    println!("  a market would have paid in {asked} villages when they last asked, and would today in {pays} of them, of which {nobody} have nobody living near, {hands} too few hands for one and {coin} nobody with coin for a hall; in {ready} one is being got ready");
     let board = world.board();
     let out: Vec<_> = board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone && w.site.and_then(|s| world.land().sites.get(s)).is_some_and(|s| board.towns.get(w.town).is_some_and(|t| t.is_out(s.gate)))).collect();
     let digs = out.iter().filter(|w| w.1.lode.is_some()).count();
@@ -97,13 +99,31 @@ fn count(world: &World, all: bool) {
     println!("  among the villages stand {} works that dig nothing, {digs} pits and {churches} churches; of {} plants with a gate that rise {rising} are out there", out.len() - digs, plants.len());
     println!("  a village has {:.0} people", country / tally.towns.iter().map(|t| t.villages).sum::<u32>().max(1) as f64);
     if !all { return; }
-    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "GBP/t", "t round", "");
+    for (_, p) in board.projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Public { .. }, Party::Group(_)))) {
+        println!("    a hall for a market, wanted since {}: {:?}, {:.0} in 100 done, {:.0} of {:.0} pounds spent, to be ready on {}", super::names::written(p.since), p.state, 100.0 * p.share_done, p.spent.to_f64(), p.bill.to_f64(), super::names::written(p.ready));
+    }
+    for (name, km, people, comes, [farm, others], lanes) in tally.villages.iter().take(12) { println!("    {name:<18} {km:>5.0} km to a market, {people:>5} people, {lanes} lanes; {comes:.0} would come; at its door {farm:.0} farmers, {others:.0} others"); }
+    println!("\n  {:<18} {:<5} {:>7} {:>8} {:>8} {:>9} {:>7} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", "market", "kind", "people", "rooms", "country", "villages", "km2", "way km", "by road", "saves Mh", "keeps Mh", "GBP/t", "t round", "hands   dealers");
     let num = |x: Option<f64>, n: usize| x.map_or("-".to_string(), |x| format!("{x:.n$}"));
     let carters = &world.board().carters;
     for t in &tally.towns {
         // What a tonne costs out to the villages, and how many go there and back in a month. A
         // stroke where nobody carries, or not this week.
         let round = carters.get(t.id).filter(|c| c.purse.is_some());
-        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), fate(t));
+        println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), format!("{:>5.0} {:>6}  {}", t.keepers, t.dealers, fate(t)));
+    }
+    seldom(world);
+}
+
+/// What is bought once a year or once in a life: how much of it each town sells, and where its people go for it.
+fn seldom(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let lasts: Vec<_> = facts.goods.iter().filter(|(_, g)| !g.serves.is_empty() && g.lasts_years >= 1.0).map(|(id, _)| facts.ware(facts::Ware::Good(id))).collect();
+    println!("\n  {:<18} {:>12} {:>14} {:>14}  their people go for it to", "what is seldom", "kinds sold", "pounds a month", "a head");
+    for (id, t) in board.towns_alive() {
+        let sold = lasts.iter().map(|w| &board.wares[(id, *w)]).filter(|l| l.sold.is_some());
+        let (kinds, pounds) = sold.fold((0, 0.0), |(n, p), l| (n + 1, p + l.sold.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())));
+        let to = board.living.get(id).and_then(|l| l.goes_to).map_or("nowhere".to_string(), |(to, share)| format!("{} from {:.1} homes in 100", board.towns[to].name, share * 100.0));
+        println!("  {:<18} {kinds:>12} {pounds:>14.0} {:>14.4}  {to}", t.name, pounds / t.everybody().max(1) as f64);
     }
 }

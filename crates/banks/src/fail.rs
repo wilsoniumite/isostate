@@ -340,19 +340,20 @@ impl Bank {
         // The borrower's own story is told by whoever runs it. This is the bank's side of it,
         // so that a crash can be followed from the loan that failed first.
         let what = if matches!(who, Party::State | Party::Council(_)) { What::TreasuryShort } else { What::FirmFailed };
-        let own = self.counted.own().to_f64().max(1.0);
-        let private = self.door == Door::Notary;
-        // Beside a bank's own money, and among neighbours beside what is lent there in all.
-        let beside = if private { self.loans.iter().filter(|(_, n)| n.minded).map(|(d, _)| match look.books.deal(*d).terms { Terms::Loan { owed, .. } => owed.to_f64(), _ => 0.0 }).sum::<f64>().max(1.0) } else { own };
+        let word = match (self.door == Door::Notary, matches!(who, Party::Council(_))) {
+            (false, false) => "banks.failed.borrower",
+            (true, false) => "banks.failed.neighbour",
+            (false, true) => "banks.failed.council",
+            (true, true) => "banks.failed.council.neighbour",
+        };
         tray.tell(Happening {
             day: look.day,
             what,
             of: vec![Thing::Bank(me), Thing::Town(self.town)],
             at: look.board.towns.get(self.town).map(|t| t.middle),
-            said: Said::new(if private { "banks.failed.neighbour" } else { "banks.failed.borrower" }).with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
+            said: Said::new(word).with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
             because: Some(because(has, owes, along)),
-            // A loss of a tenth of what the bank owns is ordinary news.
-            weight: (lost / beside * 10.0).min(10.0) as f32,
+            weight: self.weighs(look, lost),
         });
     }
 
@@ -364,7 +365,6 @@ impl Bank {
         waited.dedup();
         let mut of = vec![Thing::Bank(me), Thing::Town(self.town)];
         of.extend(waited.iter().chain([&who]).filter_map(|p| match p { Party::Works(w) => Some(Thing::Works(*w)), Party::Firm(f) => Some(Thing::Firm(*f)), _ => None }));
-        let people = look.board.towns.get(self.town).map_or(1.0, |t| (t.people + t.country) as f64).max(1.0);
         tray.tell(Happening {
             day: look.day,
             what: What::FirmFailed,
@@ -372,9 +372,16 @@ impl Bank {
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new("banks.failed.on_trust").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Number(waited.len() as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(lost))),
             because: Some(if again && along.is_none() { Said::new("banks.failed.had_time").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes))) } else { because(has, owes, along) }),
-            // Ordinary news is what costs the town and its land fivepence a head, and more so where many lose by it.
-            weight: (lost / (people * 0.02) * (1.0 + 0.2 * waited.len() as f64)).min(10.0) as f32,
+            // More so where many lose by it.
+            weight: (self.weighs(look, lost) * (1.0 + 0.2 * waited.len() as f32)).min(10.0),
         });
+    }
+
+    /// Ordinary news is what costs the town and its land fivepence a head. A bank that has next to nothing
+    /// of its own may fall over a few pounds, and that it fell is told by itself.
+    fn weighs(&self, look: &Look, lost: f64) -> f32 {
+        let people = look.board.towns.get(self.town).map_or(1.0, |t| (t.people + t.country) as f64).max(1.0);
+        (lost / (people * 0.02)).min(10.0) as f32
     }
 
     // ------------------------------------------------------------ those who owned it

@@ -210,12 +210,14 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
 
     let mut seen: Vec<Reckon> = Vec::new();
     for (town, road) in markets(f, look, i) { seen.push(eye.reckon(town, road, farm.works(tilled(&f.ground[i])))); }
+    // What the way costs those who live here comes off it: where the land sells they buy.
+    let worth: Vec<f64> = seen.iter().map(|r| r.worth - errands(f, look, i, r.road.km as f64)).collect();
     // The best market, unless the one he goes to now is nearly as good.
-    let best = (0..seen.len()).max_by(|a, b| seen[*a].worth.total_cmp(&seen[*b].worth).then(b.cmp(a)))?;
+    let best = (0..seen.len()).max_by(|a, b| worth[*a].total_cmp(&worth[*b]).then(b.cmp(a)))?;
     let kept = seen.iter().position(|r| r.town as u32 == now);
     let settled = look.day - farm.sells_since > look.given(&MARKET_KEPT_DAYS) as i32;
     let pick = match kept {
-        Some(k) if !settled || seen[best].worth < seen[k].worth + look.given(&MARKET_WORTH) * seen[k].worth.abs().max(1.0) => k,
+        Some(k) if !settled || worth[best] < worth[k] + look.given(&MARKET_WORTH) * seen[k].worth.abs().max(1.0) => k,
         _ => best,
     };
     let area = farm.area_ha.max(0.1) as f64;
@@ -229,6 +231,19 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         r = eye.reckon(r.town, r.road, farm.works(tilled(&f.ground[i])));
     }
     Some(Verdict { took, dear, ..eye.settle(&r, beside) })
+}
+
+/// Pounds a year that those who live on a tract spend on the way to a market so far off, with their
+/// hours: for salt and cloth, and to see who is there. A farm that carts its corn past the next town to one
+/// where it fetches a little more takes its whole village there.
+fn errands(f: &Fields, look: &Look, i: usize, km: f64) -> f64 {
+    let town = TownId(f.town_of[i]);
+    let heads = look.board.live.get(TractId(i as u32)).map_or(0.0, |l| (l[0] + l[1]) as f64);
+    let (Some(line), Some(tf)) = (look.board.towns.get(town), f.towns.get(town.index())) else { return 0.0 };
+    if heads <= 0.0 || tf.wage <= 0.0 || line.country == 0 { return 0.0; }
+    // Journeys a year for each of them, there and back, by what an hour is worth to them now.
+    let goes = (line.journeys / line.country as f32) as f64;
+    heads * goes * 2.0 * km * cost::about_km(look, town, tf.wage as f64)
 }
 
 /// Who holds the wood on a tract. In the old country the timber on a let farm is the landlord's,
@@ -296,6 +311,10 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
         // Nobody has looked at the ways here lately: as the crow flies, with a pack horse.
         out.push((now, crow(f, look, i, TownId(now as u32))));
     }
+    // A ship may take corn two hundred kilometres for less than a cart takes it forty. But that is for
+    // merchants to see. Whoever sells there himself, and buys his salt there, has to be home again.
+    let far = look.given(&cost::given::FAR_KM) as f32;
+    if out.iter().any(|m| m.1.km <= far) { out.retain(|m| m.1.km <= far); }
     out
 }
 
