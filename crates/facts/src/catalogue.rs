@@ -174,6 +174,11 @@ pub struct Sickness {
     pub wikipedia: Option<String>,
 }
 
+impl Good {
+    /// Is it electricity? Warmth is sold by the megawatt hour too, but nothing turns by it.
+    pub fn is_current(&self) -> bool { self.measure == Measure::Mwh && self.travels == Travels::Wire }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Burns { pub mj: f64, pub reaches_c: f64, pub smoke: f64 }
 

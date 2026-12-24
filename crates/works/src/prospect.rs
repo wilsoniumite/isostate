@@ -253,7 +253,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let use_ = look.given(&USE);
     let cartage = place.cart * load_each(look, place.town, place.at, recipe);
     let (lo, mut hi) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-    if b.kind == BuildKind::Water && look.facts.goods[r.main()].measure == Measure::Mwh {
+    if b.kind == BuildKind::Water && look.facts.goods[r.main()].is_current() {
         // No more current than the river has fall for.
         let kw_of_one = one * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
         hi = hi.min(place.river_kw / kw_of_one.max(1e-9));

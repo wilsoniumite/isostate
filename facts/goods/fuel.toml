@@ -270,18 +270,18 @@ source = "one measure is a thousand cubic metres, 36 GJ, of which a boiler gives
 [[good]]
 key = "warm_water"
 family = "fuel"
-measure = "tonne"
-weight_kg = 0.01
-bulk_m3 = 1
+measure = "mwh"
+weight_kg = 0.1
+bulk_m3 = 0.0001
 half_spoiled_days = 1
 travels = "never"
-serves = { warmth = 0.16 }
+serves = { warmth = 3.1 }
 needs_at_home = ["radiators"]
 laid_as = "heat_main_metre"
 common = 1960
 wikipedia = "District heating"
 mark = "worked_out"
-source = "a tonne of water that comes at 95 C and goes back at 50 leaves 0.19 gigajoules. The water itself goes round, so hardly anything of it is weighed. It goes round one town and never on to the next. One part in eight is lost in the ground, from memory; what is left gives the rooms as much for a gigajoule as natural gas does through a boiler"
+source = "one measure is a megawatt hour brought to the street, 3.6 gigajoules, as it is sold: 19 t of water that comes at 95 C and goes back at 50. The water itself goes round its own town, and never on to the next, so hardly anything of it is weighed. One part in eight is lost in the ground, from memory (about a tenth in Norway: Wikipedia, 'District heating', read 24 December 2026); what is left gives the rooms as much for a gigajoule as natural gas does through a boiler"
 
 [[recipe]]
 key = "town_gas.retort"
@@ -926,7 +926,7 @@ source = "18 in 100 of the heat, 0.75 t of coal, as good stations did about 1920
 
 [[recipe]]
 key = "electricity.steam_turbine_warm"
-makes = { electricity = 1.0, warm_water = 48, slag = 0.11 }
+makes = { electricity = 1.0, warm_water = 2.5, slag = 0.11 }
 hours = { tending = 1.3, hauling = 0.35, judging = 0.1 }
 moves = [{ tonnes = 1.1, along_m = 80, up_m = 10 }]
 craft = "fitter"
@@ -976,7 +976,7 @@ source = "the smoke goes up through a rain of limestone and water, which holds i
 
 [[recipe]]
 key = "electricity.pulverised_warm"
-makes = { electricity = 1.0, warm_water = 24, slag = 0.055 }
+makes = { electricity = 1.0, warm_water = 1.25, slag = 0.055 }
 hours = { tending = 0.13, judging = 0.03 }
 moves = [{ tonnes = 0.46, along_m = 150, up_m = 40 }]
 craft = "fitter"
@@ -1063,7 +1063,7 @@ source = "62.22 in 100 at Bouchain in France on 17 June 2016 (General Electric, 
 
 [[recipe]]
 key = "warm_water.boiler_house"
-makes = { warm_water = 53.0 }
+makes = { warm_water = 2.78 }
 hours = { tending = 0.3, hauling = 0.2, judging = 0.02 }
 moves = [{ tonnes = 0.5, along_m = 60, up_m = 8 }]
 craft = "fitter"
@@ -1080,7 +1080,7 @@ source = "one great boiler for a quarter of a town in place of a stove in each r
 
 [[recipe]]
 key = "warm_water.beside_current"
-makes = { warm_water = 53.0, electricity = 1.1, slag = 0.08 }
+makes = { warm_water = 2.78, electricity = 1.1, slag = 0.08 }
 hours = { tending = 0.9, hauling = 0.3, judging = 0.08 }
 moves = [{ tonnes = 0.75, along_m = 80, up_m = 10 }]
 craft = "fitter"
@@ -1096,7 +1096,7 @@ source = "a station by the town that is run for its warmth in winter: a quarter 
 
 [[recipe]]
 key = "warm_water.beside_gas"
-makes = { warm_water = 53.0, electricity = 2.6 }
+makes = { warm_water = 2.78, electricity = 2.6 }
 takes = { natural_gas = 0.63 }
 hours = { tending = 0.12, judging = 0.04 }
 craft = "fitter"

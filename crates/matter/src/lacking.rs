@@ -6,7 +6,7 @@
 //! anywhere, one that cannot be begun with hands and land, an idea that waits for itself?
 
 use base::*;
-use facts::{Catalogue, Measure, Recipe, load};
+use facts::{Catalogue, Recipe, load};
 use std::collections::BTreeSet;
 
 /// Something at the bottom of a chain that is not there.
@@ -303,7 +303,7 @@ pub(crate) fn first_had(all: &Catalogue, first_year: i32) -> crate::FirstHad {
 }
 
 fn current(all: &Catalogue) -> Vec<GoodId> {
-    all.goods.iter().filter(|(_, g)| g.measure == Measure::Mwh).map(|(id, _)| id).collect()
+    all.goods.iter().filter(|(_, g)| g.is_current()).map(|(id, _)| id).collect()
 }
 
 /// What is lacking for all of several goods. None while nothing is known of one of them.

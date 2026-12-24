@@ -19,7 +19,7 @@ says what becomes of the entry that names it.
 **stone** `building_stone` `clay` `limestone` `gypsum` `sand_gravel` `quartz_sand` `lime` `cement` `bricks` `roof_tiles` `drainpipes`
 `plasterboard` `concrete_parts` `firebrick` `glass` `bottles` `glass_wool` `pottery` `porcelain` `baths_basins` `slag`
 
-**fuel** `coal`(any that burns; made from the coals that are dug) `coking_coal` `brown_coal` `peat` `charcoal` `coke` `town_gas`(m3 x 1000) `natural_gas`(m3 x 1000) `warm_water`
+**fuel** `coal`(any that burns; made from the coals that are dug) `coking_coal` `brown_coal` `peat` `charcoal` `coke` `town_gas`(m3 x 1000) `natural_gas`(m3 x 1000) `warm_water`(MWh)
 `crude_oil` `lamp_oil` `lubricating_oil` `petrol` `fuel_oil` `diesel` `asphalt` `candles` `electricity`(mwh) `uranium_fuel` `hydrogen`
 
 **metal** `cast_iron` `wrought_iron` `steel` `tool_steel` `high_speed_steel` `carbide` `magnet_steel` `stainless_steel` `copper` `tin`
