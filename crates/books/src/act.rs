@@ -322,6 +322,8 @@ pub(crate) fn pay(b: &mut Books, from: PurseId, to: PurseId, most: Coin) -> Coin
     let short = most.0 - means(b, from);
     if short > 0 { draw(b, from, short); }
     let coin = most.min(Coin(means(b, from)));
+    // Somebody of a bank's own in another town is sent what lies in the till. A note that a bank writes to itself is worth nothing.
+    let coin = if crate::notes::within(b, from, to) { coin.min(b.purses[from].coin) } else { coin };
     hand(b, from, to, coin.0);
     coin
 }
