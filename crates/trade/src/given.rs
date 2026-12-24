@@ -103,6 +103,11 @@ base::givens! { pub GIVENS:
     SPARE_SEATS = 1.1, "ratio", Chosen, "a guess: a tenth of them empty, beside what the facts allow already";
     /// How long a carrier hires a hand for.
     JOB_DAYS = 120.0, "days", Chosen, "a guess: a season";
+    /// Tonnes of hay that do as much for a horse as one of oats.
+    HAY_FOR_OATS = 2.0, "ratio", Unchecked, "from memory of feeding tables: a pound of oats is worth two of hay";
+    /// Corn is what bears less than so much on a hectare, and spoils more slowly than this.
+    WATERY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots, as in fields";
+    KEEPS_AS_FEED = 0.02, "a day", Chosen, "half gone in five weeks, as in fields";
     /// Weeks of feed and fuel in a carrier's yard.
     FEED_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// A carrier hires so as to clear what waits within so many days.

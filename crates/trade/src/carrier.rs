@@ -49,8 +49,9 @@ pub(crate) struct Carrier {
     /// Hours of work that wait, and how many days that is.
     pub waits_h: f32,
     pub wait_days: f32,
-    /// Of the hours that wait, those behind cattle that walk.
+    /// Of the hours that wait, those behind cattle that walk; and how many days a drove waits for a drover.
     pub drove_h: f32,
+    pub drove_days: f32,
     /// How much of its last weeks' work had feed, fuel and vehicles enough: on each kind of way,
     /// and on all of them together by the hours that go into each.
     pub fed_on: Vec<f32>,
@@ -136,6 +137,7 @@ impl Carrier {
             waits_h: 0.0,
             wait_days: 0.0,
             drove_h: 0.0,
+            drove_days: 0.0,
             fed_on: vec![1.0; kinds],
             fed: 1.0,
             tolls: Vec::new(),
@@ -221,8 +223,17 @@ impl Carrier {
         // hands go to every way by what waits there, and do as much on each as it has feed and
         // vehicles for. Where half the boats are missing half as much gets away by water, and the
         // carts go on as they did.
-        let whole = self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64;
-        let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64)).collect();
+        //
+        // Droves go first, for beasts that wait eat all the same: they need nobody's cart, only hands, and
+        // get up to half of them while carts are waiting too.
+        let hands = self.able(look, 1.0);
+        let carts = self.work.iter().map(|w| w.waits_h as f64).sum::<f64>();
+        let walks = (self.drove_h as f64).min(if carts > 0.0 { 0.5 * hands } else { hands });
+        self.drove_days = if self.drove_h > 0.0 { (self.drove_h as f64 / walks.max(1e-9) - 1.0).max(0.0) as f32 } else { 0.0 };
+        self.drove_h = (self.drove_h as f64 - walks).max(0.0) as f32;
+        let rest = 1.0 - walks / hands;
+        let whole = carts;
+        let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
         for (w, able) in self.work.iter_mut().zip(able).filter(|(w, _)| w.waits_h > 0.0) {
             // With no boat of his own a carrier hands the load to a boat of the next town.
             let sound = if w.sound > 0.0 { w.sound.max(0.02) as f64 } else { f64::INFINITY };
@@ -230,8 +241,6 @@ impl Carrier {
             w.waits_h = (w.waits_h as f64 * (1.0 - (1.0 / days.max(1e-9)).min(1.0))) as f32;
             w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
         }
-        // Cattle need no cart and find their own feed.
-        self.drove_h = (self.drove_h as f64 * (1.0 - (self.able(look, 1.0) / whole.max(1e-9)).min(1.0))) as f32;
         self.waits_h = (self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64) as f32;
         self.wait_days = (self.waits_h as f64 / self.able(look, self.fed as f64)) as f32;
         for k in 0..self.work.len() {
@@ -251,6 +260,14 @@ impl Carrier {
         self.repriced = here && (self.fares.is_empty() || look.turn(self.key, look.given(&FARES_DAYS) as i32, "fares"));
         if self.repriced {
             self.reckon_fares(look, common);
+        } else if here && look.day.of_week() as u8 == self.reckons {
+            // Between two reckonings he goes on asking the same, unless what he has to pay himself has moved
+            // too far: oats in a dear spring, or hands at harvest.
+            let now = self.fares_now(look, common);
+            let used = self.work.iter().map(|w| w.km > 0.0 || w.people > 0.0);
+            let far = |a: f64, b: f64| (a - b).abs() > self.habit.holds * b;
+            self.repriced = now.iter().zip(&self.fares).zip(used).any(|((n, o), used)| used && (far(n.rate.tonne_km, o.rate.tonne_km) || far(n.seat_km as f64, o.seat_km as f64)));
+            if self.repriced { self.fares = now; }
         }
         self.round_waits = self.track(look).map_or(0.0, |(k, _)| self.work[k].wait_days);
         self.round = self.round_costs(look) as f32;
@@ -262,7 +279,7 @@ impl Carrier {
         self.hire(look, common, &needs, purse, store, out);
         self.buy(look, common, &needs, purse, store, out);
         self.coaches(look, common, purse, store, out);
-        self.trams(look, store, out);
+        self.trams(look, common, store, out);
         if look.day.of_week() as u8 == self.reckons {
             self.reckon(look, common, &needs, purse, store, out);
         }
@@ -297,10 +314,11 @@ impl Carrier {
         if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
     }
 
-    pub(crate) fn reckon_fares(&mut self, look: &Look, common: &Common) {
+    pub(crate) fn reckon_fares(&mut self, look: &Look, common: &Common) { self.fares = self.fares_now(look, common); }
+    fn fares_now(&self, look: &Look, common: &Common) -> Vec<Fare> {
         let store = self.store;
         let has = |g: GoodId| store.is_some_and(|s| look.books.has(s, g).is_some());
-        self.fares = seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| fares(sees, look.facts));
+        seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| fares(sees, look.facts))
     }
 
     /// Which of the facts' carriers it sends on a kind of way, for loads or for people.
@@ -403,60 +421,83 @@ impl Carrier {
         }
     }
 
-    /// Feed, fuel and vehicles; and old vehicles that nothing needs any more are offered.
+    /// Feed, fuel and vehicles; and what nothing needs any more is offered.
     fn buy(&self, look: &Look, common: &Common, needs: &Needs, purse: PurseId, store: StoreId, out: &mut Out) {
         let weeks = look.given(&FEED_WEEKS);
-        for (good, a_day, stands) in &needs.goods {
-            let ware = look.facts.ware(Ware::Good(*good));
-            if !look.meets(self.town, ware) {
-                continue;
-            }
+        let lies = |g: GoodId| look.books.has(store, g).to_f64();
+        let at_the_stall = |g: GoodId| line(look, self.town, look.facts.ware(Ware::Good(g)));
+        for (needed, a_day, stands) in &needs.goods {
+            // What does as well, counted in measures of what the facts name: barley when the oats are gone.
+            let instead = common.manger.instead(*needed);
+            // Its price, or what somebody asks for it, or where nobody sells it what it used to
+            // cost, or what it costs to make or to send for. Not what was offered last week in
+            // vain: that is mostly their own offer, and whoever took that for the price would
+            // double it every market day.
+            let usual = |g: GoodId| {
+                let l = at_the_stall(g);
+                let quoted = l.price.or(l.next);
+                quoted.or(l.slow.filter(|_| g == *needed)).map(Price::to_f64).or_else(|| if g == *needed { cost::to_have(look, self.town, g) } else { None })
+            };
+            // One of them today, the cheapest of those that meet.
+            let meets = instead.iter().filter(|f| look.meets(self.town, look.facts.ware(Ware::Good(f.0))));
+            let Some((good, times, usual_each)) = meets.filter_map(|(g, times)| Some((*g, *times, usual(*g)? * times))).min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0))) else { continue };
             // A yard grows by a part of what it lacks each week, so a month's rise in traffic
             // does not empty the wheelwright's shop in one day.
-            let has = look.books.has(store, *good).to_f64();
+            let has: f64 = instead.iter().map(|(g, times)| lies(*g) / times).sum();
             let used = a_day * 7.0;
             // Nobody can lay in current.
-            let weeks = if keeps(look, *good) { weeks } else { 1.0 };
+            let weeks = if keeps(look, good) { weeks } else { 1.0 };
             let target = if *stands > 0.0 { has.min(*stands) + (stands - has).max(0.0) * look.given(&YARD_GROWS) + used } else { used * weeks };
             let lacks = target - has;
             if lacks <= 0.0 {
                 continue;
             }
-            let l = line(look, self.town, ware);
-            // Its price, or what somebody asks for it, or where nobody sells it what it used to
-            // cost, or what it costs to make or to send for. Not what was offered last week in
-            // vain: that is mostly their own offer, and whoever took that for the price would
-            // double it every market day.
-            let Some(usual) = l.price.or(l.next).or(l.slow).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, *good)) else { continue };
             // An empty manger is worth more than a half full one. But nothing is worth more than
             // it saves: at some price another carrier does the same without it, a pack horse
             // without the cart and a man without the horse. Without that end a price at which
-            // nobody sells would be bid up from week to week, by nobody but the bidders.
-            let saves = self.saves(look, common, *good);
-            let worth = (usual * (1.0 + look.given(&EMPTY_MANGER) * (lacks / target).clamp(0.0, 1.0))).min(saves);
+            // nobody sells would be bid up from week to week, by nobody but the bidders. Nor more than what the other
+            // things would come to that do as well and are for sale this week.
+            let others = instead.iter().filter(|f| f.0 != good && at_the_stall(f.0).price.is_some()).filter_map(|(g, times)| Some(usual(*g)? * times)).fold(f64::INFINITY, f64::min);
+            let most = self.saves(look, common, *needed).min(others.max(usual_each));
+            let worth = (usual_each * (1.0 + look.given(&EMPTY_MANGER) * (lacks / target).clamp(0.0, 1.0))).min(most);
             if worth <= 0.0 {
                 continue;
             }
-            let steps = market::steps(Price::from_f64(worth), Amount::from_f64(lacks), look.given(&PUTS_OFF)).map(|(most, much)| (most.min(Price::from_f64(saves)), much));
-            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
+            let steps = market::steps(Price::from_f64(worth / times), Amount::from_f64(lacks * times), look.given(&PUTS_OFF)).map(|(price, much)| (price.min(Price::from_f64(most / times)), much));
+            out.tray.bid(self.town, look.facts.ware(Ware::Good(good)), Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
+        // Whoever has to look at every penny does not keep horses for a trade that he had last year.
+        let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * look.given(&PURSE_WEEKS);
+        let fed: Vec<GoodId> = needs.goods.iter().filter(|g| g.2 <= 0.0).flat_map(|g| common.manger.instead(g.0)).map(|f| f.0).collect();
         for (good, amount) in &look.books.store(store).goods {
-            if needs.goods.iter().any(|g| g.0 == *good) || Some(*good) == common.journeys || !amount.is_some() {
+            if fed.contains(good) || Some(*good) == common.journeys || !amount.is_some() {
                 continue;
             }
+            let stands = needs.goods.iter().find(|g| g.0 == *good).map_or(0.0, |g| g.2 + g.1 * 7.0);
+            if stands > 0.0 && !(short && amount.to_f64() > stands * look.given(&LAYS_OFF)) { continue; }
+            let over = Amount::from_f64(amount.to_f64() - stands);
             let ware = look.facts.ware(Ware::Good(*good));
-            if !look.meets(self.town, ware) {
+            if !look.meets(self.town, ware) || !over.is_some() {
                 continue;
             }
-            if let Some(p) = line(look, self.town, ware).price {
+            let l = line(look, self.town, ware);
+            if let Some(p) = l.price.or(l.turned_away.filter(|_| stands > 0.0)) {
                 // Half worn, at half the price.
-                out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: *amount, least: p.times(0.5), each: None, what: None });
+                out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: over, least: p.times(0.5), each: None, what: None });
             }
         }
     }
 
+    /// Pounds that it lays out in a week for hands and feed.
+    fn lays_out(&self, look: &Look, common: &Common, needs: &Needs) -> f64 {
+        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
+        wages + needs.goods.iter().map(|(good, a_day, _)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * a_day * 7.0).sum::<f64>()
+    }
+
     /// Pounds for a measure of something at which whoever carries loads here would be as well
-    /// off without it, on the way where it saves most.
+    /// off without it, on the way where it saves most; and no more than what he is paid for the way leaves
+    /// for it when the hands and the cart are paid. If oats are dearer than that he asks more for the way first
+    /// ([`Carrier::day`]), and carries less, before he gives so much for them.
     fn saves(&self, look: &Look, common: &Common, good: GoodId) -> f64 {
         let has = |_: GoodId| false;
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, |sees| {
@@ -469,6 +510,10 @@ impl Carrier {
                 // there is in one.
                 let at = |pounds: f64| kilometre(&Sees { price: &|g| if g == good { Some(pounds) } else { (sees.price)(g) }, ..*sees }, c).whole() / each(c);
                 let (free, pound) = (at(0.0) + haul(c), at(1.0) - at(0.0));
+                // What he would have had for himself goes first.
+                let bare = |pounds: f64| { let k = kilometre(&Sees { price: &|g| if g == good { Some(pounds) } else { (sees.price)(g) }, ..*sees }, c); (k.whole() - k.keeps) / each(c) };
+                let paid = self.fares.get(k).map_or(f64::INFINITY, |f| if w.km > 0.0 { f.rate.tonne_km } else { f.seat_km as f64 }) * (1.0 + self.rush(look));
+                let bears = (paid - bare(0.0)) / (bare(1.0) - bare(0.0)).max(1e-12);
                 let without = |o: &&Kind| {
                     let carries = if w.km > 0.0 { o.carries_t } else { o.seats };
                     carries > 0.0 && o.vehicle != Some(good) && o.burns.iter().all(|(g, _)| *g != good) && o.knows.iter().all(|i| (sees.knows)(*i)) && (sees.may)(&o.spares)
@@ -480,7 +525,7 @@ impl Carrier {
                 let feet = kinds.iter().filter(|o| dry && o.medium == Medium::Road).flat_map(|o| &o.carriers).filter(|o| o.vehicle.is_none());
                 let other = kinds[k].carriers.iter().chain(feet).filter(without).map(|o| kilometre(sees, o).whole() / each(o) + haul(o)).fold(f64::INFINITY, f64::min);
                 // Where nothing else goes at all, there is no saying what it is worth.
-                if pound > 0.0 { most = most.max((other - free) / pound); }
+                if pound > 0.0 { most = most.max(((other - free) / pound).min(bears)); }
             }
             // Still a number that can be written on a bid.
             most.min(1.0e6)
@@ -521,7 +566,7 @@ impl Carrier {
             let Some(c) = self.sends(look, *k, true) else { continue };
             let drives = km * part / c.seats.max(1e-6);
             self.today[*k].people += (km * part) as f32;
-            for (g, n) in used_up(look, c, drives) { add(&mut takes, g, n); }
+            for (g, n) in used_up(look, common, store, c, drives) { add(&mut takes, g, n); }
         }
         takes.retain(|t| t.1.is_some());
         let seats = Amount::from_f64(km);
@@ -534,12 +579,12 @@ impl Carrier {
     /// The cars that run along the streets of the town. Who rides is counted by `building`
     /// (`Board::trams`), and the riders pay by the week what a kilometre in a car costs. The crews are
     /// hired and the cars bought with everything else that this yard needs.
-    fn trams(&mut self, look: &Look, store: StoreId, out: &mut Out) {
+    fn trams(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
         for t in look.board.trams.iter().filter(|t| t.town == self.town && t.km > 0.0) {
             let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
             let Some(c) = self.sends(look, k, true) else { continue };
             self.today[k].people += t.km;
-            let takes = used_up(look, c, t.km as f64 / c.seats.max(1e-6));
+            let takes = used_up(look, common, store, c, t.km as f64 / c.seats.max(1e-6));
             if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
         }
     }
@@ -553,7 +598,7 @@ impl Carrier {
             let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
             // That went with the boats of another town.
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
-            let takes = used_up(look, c, w.km as f64 / c.carries_t.max(1e-6));
+            let takes = used_up(look, common, store, c, w.km as f64 / c.carries_t.max(1e-6));
             if !takes.is_empty() {
                 out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
             }
@@ -583,13 +628,8 @@ impl Carrier {
         });
 
         // What it lays out in a week, and the vehicles it still wants, stay in the purse.
-        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
-        let (mut a_week, mut lacking) = (wages, 0.0);
-        for (good, a_day, stands) in &needs.goods {
-            let each = price_of(look, self.town, *good).unwrap_or(0.0);
-            a_week += each * a_day * 7.0;
-            lacking += each * (stands - look.books.has(store, *good).to_f64()).max(0.0);
-        }
+        let a_week = self.lays_out(look, common, needs);
+        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| price_of(look, self.town, *good).unwrap_or(0.0) * (stands - look.books.has(store, *good).to_f64()).max(0.0)).sum();
         let keeps = a_week * look.given(&PURSE_WEEKS) + lacking;
         if look.turn(self.key, 30, "shares") {
             let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
@@ -665,9 +705,13 @@ fn keeps(look: &Look, good: GoodId) -> bool { look.facts.goods[good].spoils_a_da
 
 /// What so many kilometres of a vehicle take out of the yard. Current is not in it: it was bought for
 /// the week and has gone through the wire by the next morning, so nothing waits for it here.
-fn used_up(look: &Look, c: &Kind, drives: f64) -> Vec<(GoodId, Amount)> {
+fn used_up(look: &Look, common: &Common, store: StoreId, c: &Kind, drives: f64) -> Vec<(GoodId, Amount)> {
     let mut takes: Vec<(GoodId, Amount)> = Vec::new();
-    for (g, n) in c.burns.iter().filter(|b| keeps(look, b.0)) { add(&mut takes, *g, Amount::from_f64(n * drives)); }
+    for (g, n) in c.burns.iter().filter(|b| keeps(look, b.0)) {
+        // Hay that does for oats is not there for the hay a second time.
+        let has = |g: GoodId| (look.books.has(store, g) - takes.iter().find(|t| t.0 == g).map_or(Amount::NONE, |t| t.1)).at_least_none().to_f64();
+        for (g, n) in common.manger.takes(*g, n * drives, has) { add(&mut takes, g, n); }
+    }
     if let Some(v) = c.vehicle { add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0))); }
     takes.retain(|t| t.1.is_some());
     takes

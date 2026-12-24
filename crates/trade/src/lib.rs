@@ -41,6 +41,7 @@ mod given;
 mod house;
 mod legs;
 mod looking;
+mod manger;
 mod purses;
 mod sack;
 mod seasons;
@@ -155,8 +156,8 @@ impl Trade {
     pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
         for e in events {
             match e {
-                Event::Sent { from, to, good, tonnes } => {
-                    let Some(at) = self.common.hauler(from).map(|h| h.at as usize) else { continue };
+                Event::Sent { from, to, by, good, tonnes } => {
+                    let Some(at) = self.common.hauler(by).map(|h| h.at as usize) else { continue };
                     if let Some(leg) = self.common.goes(look, from, to, good) {
                         self.carriers[at].take_on(look, leg, good, tonnes);
                     }
@@ -212,7 +213,7 @@ impl Trade {
         for (at, c) in self.carriers.iter().enumerate() {
             if let (true, Some(row)) = (c.stands(), self.common.waits.get_mut(c.town)) { *row = c.work.iter().map(|w| w.wait_days).collect(); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
-                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days });
+                *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, drove_days: c.drove_days });
             }
         }
     }
@@ -369,7 +370,7 @@ impl Trade {
                     let Some(trip) = h.left(look, *tag, moved, &mut events) else { continue };
                     let (from, to) = (h.desks[trip.from as usize].town, h.desks[trip.to as usize].town);
                     self.flows.add(trip.good, from, to, trip.amount, trip.coin);
-                    self.on_the_way(look, from, to, trip.good, trip.amount, passing);
+                    self.on_the_way(look, from, to, trip.by, trip.good, trip.amount, passing);
                 }
                 _ => {}
             }
@@ -378,7 +379,7 @@ impl Trade {
     }
 
     /// Spreads a load over the ways it takes, and notes the tolls.
-    fn on_the_way(&mut self, look: &Look, from: TownId, to: TownId, good: GoodId, amount: Amount, passing: &mut Passing) {
+    fn on_the_way(&mut self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, amount: Amount, passing: &mut Passing) {
         let tonnes = amount.to_f64() * self.common.load_t[good] as f64;
         let pipe = self.common.goes(look, from, to, good).is_some_and(|l| l.pipe);
         // On the board from here to there, or from there to here and read backwards.
@@ -386,7 +387,7 @@ impl Trade {
         let in_pipe = |a: TownId, b: TownId| self.common.legs.get(a).and_then(|l| l.iter().find(|l| l.pipe && l.to == b.0)).map(|l| l.links.as_slice());
         let find = |a: TownId, b: TownId| if pipe { in_pipe(a, b) } else { on_board(a, b) };
         let Some((links, turned)) = find(from, to).map(|l| (l, false)).or_else(|| find(to, from).map(|l| (l, true))) else { return };
-        let hauler = self.common.hauler(from).map(|h| h.at as usize);
+        let hauler = self.common.hauler(by).map(|h| h.at as usize);
         for (id, forth) in links {
             passing.pass(*id, *forth != turned, tonnes, 0.0);
             let Some(link) = look.ways.links.get(*id) else { continue };

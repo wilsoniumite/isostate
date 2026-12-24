@@ -40,6 +40,8 @@ pub(crate) struct Way {
     pub weeks: f64,
     /// Days of those that it waits for a cart or a boat.
     pub waits: f64,
+    /// The town whose carriers take it: that from which it goes, or that to which it goes.
+    pub by: TownId,
 }
 
 impl Common {
@@ -66,24 +68,42 @@ impl Common {
     }
 
     /// To bring one measure of a good from here to there. None where it cannot go.
+    ///
+    /// Carters of both towns are on that road, and those of the other one go home again. So whoever sends
+    /// something asks at the inn for them too, and gives it to them when his own carters ask more or have no
+    /// cart free for weeks. A letter has to go there first, and a cart to come.
     pub fn way(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<Way> {
-        let leg = self.goes(look, from, to, good)?;
+        let own = self.way_by(look, from, to, from, good);
+        if own.is_some_and(|w| w.waits <= 1.0) || look.facts.goods[good].travels == Travels::Pipe { return own; }
+        let theirs = self.way_by(look, from, to, to, good);
+        // Whoever is in a hurry gives a tenth more for each week.
+        let felt = |w: &Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) * if w.waits > look.given(&CLEARS_DAYS) { NO_WAY } else { 1.0 };
+        match (own, theirs) {
+            (Some(a), Some(b)) => Some(if felt(&b) < felt(&a) { b } else { a }),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// The same with the carriers of one of the two.
+    fn way_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId) -> Option<Way> {
+        let leg = if by == from { self.goes(look, from, to, good) } else { self.goes(look, to, from, good).filter(|l| !l.pipe) }?;
         // It waits where most is waiting on its way. Cattle wait for a drover.
         let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
-        let waits = self.waits.get(from).filter(|_| !on_foot);
-        let wait = match waits {
+        let hauler = self.hauler(by)?;
+        let wait = match self.waits.get(by).filter(|_| !on_foot) {
             Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold(0.0, |m: f64, w| m.max(*w as f64)),
-            None => self.hauler(from).map_or(0.0, |h| h.wait_days as f64),
+            None => hauler.drove_days as f64,
         };
         let rush = look.given(&RUSH) * wait / 7.0;
         let pays = self.pays_t[good] as f64;
-        let days = if look.facts.goods[good].travels == Travels::OnFoot {
+        let days = if on_foot {
             // Cattle walk. Somebody walks behind them.
             leg.km as f64 / look.given(&DROVE_KM_HOUR) / look.given(&DROVE_HOURS)
         } else {
             leg.days as f64
         };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait) / 7.0, waits: wait })
+        let comes = if by == from { 0.0 } else { leg.days as f64 };
+        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by })
     }
 }
 

@@ -125,6 +125,8 @@ pub(crate) struct Trip {
     pub good: GoodId,
     pub from: u8,
     pub to: u8,
+    /// The town whose carriers have it.
+    pub by: TownId,
     pub amount: Amount,
     pub coin: Coin,
     pub comes: Day,
@@ -140,8 +142,8 @@ pub(crate) struct Out {
 }
 
 pub(crate) enum Event {
-    /// Handed to the carriers of a town.
-    Sent { from: TownId, to: TownId, good: GoodId, tonnes: f64 },
+    /// Handed to the carriers of one of the two towns.
+    Sent { from: TownId, to: TownId, by: TownId, good: GoodId, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
     Shelf { town: TownId, good: GoodId, by: i32 },
     /// Somebody would set up for themselves, with one desk or one family of goods.

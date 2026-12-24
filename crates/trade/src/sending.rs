@@ -22,8 +22,6 @@ impl House {
         if have <= 0.0 {
             return;
         }
-        // Without anybody to carry it nothing leaves.
-        let Some(hauler) = common.hauler(from) else { return };
         let mut coin = look.books.coin(purse).to_f64();
         for p in self.pulls(at, look, common) {
             let to = self.desks[p.desk as usize].town;
@@ -32,6 +30,8 @@ impl House {
             // A carrier takes no load for which he has neither cart nor boat for weeks. It stays
             // where it is and can still be sold; under seal it would be neither here nor there.
             if way.waits > look.given(&crate::given::CLEARS_DAYS) { continue; }
+            // Without anybody to carry it nothing leaves.
+            let Some(hauler) = common.hauler(way.by) else { continue };
             let kept = if p.top > here.worth as f64 { 0.0 } else { here.want as f64 };
             // One consignment, or all that is missing if that is less.
             let mut amount = p.lacks.min(have - kept);
@@ -57,6 +57,7 @@ impl House {
                 good: here.good,
                 from: here.desk,
                 to: p.desk,
+                by: way.by,
                 amount: load,
                 coin: Coin::from_f64(landed * amount),
                 // It leaves tomorrow.
@@ -84,7 +85,7 @@ impl House {
             self.desks[p.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
             self.desks[here.desk as usize].due[2] += look.given(&crate::given::LETTERS) as f32;
             out.events.push(Event::Road { town: to, good: here.good, by: amount });
-            out.events.push(Event::Sent { from, to, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
+            out.events.push(Event::Sent { from, to, by: way.by, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
         }
     }
 }

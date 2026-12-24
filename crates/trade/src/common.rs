@@ -41,7 +41,9 @@ pub(crate) struct Crowd {
 pub(crate) struct Hauler {
     pub purse: PurseId,
     pub at: u32,
+    /// Days that a load waits, and a drove.
     pub wait_days: f32,
+    pub drove_days: f32,
 }
 
 /// Services a merchant's desk takes: hands at the counter, clerks, letters.
@@ -59,6 +61,8 @@ pub(crate) struct Common {
     pub pays_t: Table<GoodId, f32>,
     pub counter_h: Table<GoodId, f32>,
     pub seasons: Seasons,
+    /// What stands in for what in a horse's manger.
+    pub manger: crate::manger::Manger,
     pub crowd: Cross<TownId, GoodId, Crowd>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
@@ -106,6 +110,7 @@ impl Common {
         let mut c = Common {
             begun: look.day,
             seasons: Seasons::first(all, south),
+            manger: crate::manger::Manger::new(look),
             family_of: Table::filled(all.goods.len(), NO_FAMILY),
             load_t: Table::filled(all.goods.len(), 0.0),
             pays_t: Table::filled(all.goods.len(), 0.0),
