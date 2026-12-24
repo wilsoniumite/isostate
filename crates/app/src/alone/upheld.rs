@@ -28,6 +28,7 @@ it is kept, and for every answer what each way of living would have paid or got,
   --every N           a line for every so many days (default 91)
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
   --councils          at the end: every council
+  --purses            at the end: the fullest purses, whose they are and, of something being built, what it is
   --hall N            with each line also what is in the mind of the council of the town of this number
   --news X            tells what happened, from this weight up, on the way
 ",
@@ -45,6 +46,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let every: i32 = args.number("every", 91)?.max(1);
     let edits = Edits::from(args)?;
     let towns = args.flag("councils");
+    let purses = args.flag("purses");
     let hall: i64 = args.number("hall", -1)?;
     let news: Option<f32> = args.text("news")?.map(|t| t.parse().map_err(|_| format!("--news takes a number, and not {t}"))).transpose()?;
     args.done()?;
@@ -95,6 +97,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     ledgers(&world);
     laws(&world, &setup);
     if towns { councils(&world, &setup); }
+    if purses { fullest(&world, &setup); }
     Ok(())
 }
 
@@ -198,6 +201,30 @@ fn laws(world: &World, setup: &Setup) {
             println!("    {:<28}{:>12.0} {heads}", a.name, line.moves.get(n).copied().unwrap_or(0.0));
         }
     }
+}
+
+/// The fullest purses, and what all sites together mean to pay for beside what they hold.
+fn fullest(world: &World, setup: &Setup) {
+    let board = world.board();
+    let mut all: Vec<(Coin, Party)> = world.books().purses().map(|(_, p)| (p.coin, p.owner)).collect();
+    all.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("\nThe fullest purses: pounds, whose, and of something being built its state, bill, what was spent, the share done and for whom");
+    let what = |who: Party| match who {
+        Party::Project(id) => board.projects.get(id).map_or(String::new(), |p| {
+            let build = match &p.what { board::ProjectWhat::Plant { build, .. } | board::ProjectWhat::Homes { build, .. } | board::ProjectWhat::Public { build, .. } | board::ProjectWhat::Net { build, .. } | board::ProjectWhat::Dam { build, .. } | board::ProjectWhat::Ground { build, .. } => setup.facts.builds[*build].name.clone(), board::ProjectWhat::Way { .. } => "a way".to_string(), _ => "a bore".to_string() };
+            format!("{build} {:?} bill {:.0} spent {:.0} done {:.2} for {:?} since {}", p.state, p.bill.to_f64(), p.spent.to_f64(), p.share_done, p.for_whom, written(p.since))
+        }),
+        _ => String::new(),
+    };
+    for (coin, who) in all.iter().take(25) { println!("{:>10.0}  {who:?}  {}", coin.to_f64(), what(*who)); }
+    let (mut holds, mut wants, mut many) = (0.0, 0.0, 0);
+    for (id, p) in board.projects_alive() {
+        let coin: f64 = world.books().purses_of(Party::Project(id)).into_iter().map(|x| world.books().coin(x).to_f64()).sum();
+        (holds, wants, many) = (holds + coin, wants + (p.bill - p.spent).to_f64().max(0.0), many + 1);
+    }
+    println!("{many} things are being built. They hold {holds:.0} and still want {wants:.0} by their bills");
+    let banks: f64 = all.iter().filter(|x| matches!(x.1, Party::Bank(_))).map(|x| x.0.to_f64()).sum();
+    println!("The banks hold {banks:.0}");
 }
 
 fn councils(world: &World, setup: &Setup) {

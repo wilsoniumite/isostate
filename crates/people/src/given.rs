@@ -162,6 +162,8 @@ base::givens! { pub GIVENS:
     HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
+    /// Days after the harvest by which a family has threshed and sold what pays for a loan on its field.
+    THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";
     /// Years over which people have come to know how much dearer or cheaper everything becomes.
     LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
     /// The least that a bank opens a book for, for one home, before savings banks; and the least that a partner puts into a

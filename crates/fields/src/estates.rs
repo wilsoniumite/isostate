@@ -205,18 +205,19 @@ fn into_hands(tf: &mut TownFarm, to: Party, works: bool, ha: f32) -> f32 {
     his
 }
 
-/// A lender takes ground for a debt that was not paid. It is his at what it would have fetched, and
-/// the farmers work it on and pay him rent until he has sold it.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_purse: PurseId, coin: Coin, notary: &mut Notary, out: &mut Tray) {
+/// A lender (`by`, with his purse) takes ground of `from` for a debt that was not paid. It is his at what it would have
+/// fetched, and whoever worked it works it on and pays him rent until he has sold it: the farms, or the family whose field
+/// it was, who are his tenants from tonight.
+pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, [(by, to_purse), (from, _)]: [(Party, PurseId); 2], coin: Coin, notary: &mut Notary, out: &mut Tray) {
     let price = tf.land_m2();
     if price <= 0.0 { return; }
     let who = Party::Farms(town);
     let leases = owners::leases(look, who);
     // Another lender may have been there before him tonight.
-    let m2 = (coin.to_f64() / price).min((unlet(tf, &leases) - notary.own as f64).max(0.0)) as i64;
+    let has = if let Party::Group(g) = from { tf.small.row(g).owned.max(0.0) as f64 * 10_000.0 } else { (unlet(tf, &leases) - notary.own as f64).max(0.0) };
+    let m2 = (coin.to_f64() / price).min(has) as i64;
     if m2 <= 0 { return; }
-    notary.own += m2;
+    if let Party::Group(g) = from { tf.small.row(g).owned -= m2 as f32 / 10_000.0; } else { notary.own += m2; }
     notary.more(&leases, by, to_purse, m2);
     let ha = m2 as f64 / 10_000.0;
     tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
@@ -225,7 +226,10 @@ pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_
         what: What::LandTaken,
         of: vec![Thing::Town(town)],
         at: look.board.towns.get(town).map(|t| t.middle),
-        said: Said::new("fields.land.taken").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)),
+        said: match from {
+            Party::Group(g) => Said::new("fields.land.taken_of").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)).with(Arg::Group(g)),
+            _ => Said::new("fields.land.taken").with(Arg::Number(ha, Unit::Hectares)).with(Arg::Town(town)).with(Arg::Coin(coin)),
+        },
         because: Some(Said::new("fields.because.debt")),
         weight: (ha / tf.farmed_ha.max(1.0) as f64 * 50.0).min(3.0) as f32,
     });

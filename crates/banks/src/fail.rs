@@ -273,7 +273,7 @@ impl Bank {
             if deal.to == me_party || self.door == Door::Notary { lost_here += lost.to_f64(); }
             // A lender on farmland has the land for what it does not get back, and sells it. One
             // piece for all it had lent.
-            if matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. })) && lost.is_some() {
+            if matches!((who, &deal.terms), (Party::Farms(_) | Party::Group(_), Terms::Loan { against: Pledge::Ground(_), .. })) && lost.is_some() {
                 match takes.iter_mut().find(|t| t.0 == deal.to) {
                     Some(t) => t.2 += lost,
                     None => takes.push((deal.to, deal.to_purse, lost)),
@@ -294,7 +294,8 @@ impl Bank {
         }
 
         self.call_on_owners(look, who, lost_by);
-        if let Party::Farms(town) = who {
+        let where_it_lies = match who { Party::Farms(town) => Some(town), Party::Group(g) => look.board.groups.get(g).map(|g| g.town), _ => None };
+        if let Some(town) = where_it_lies {
             for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 

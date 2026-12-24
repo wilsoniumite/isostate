@@ -435,8 +435,8 @@ impl Part for Fields {
                 Call::GroundSold { by, to, to_purse, town, m2, coin } => {
                     if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_default(), tray); }
                 }
-                Call::GroundTaken { by, purse, town, coin, .. } => {
-                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, *by, *purse, *coin, leases.entry(*town).or_default(), tray); }
+                Call::GroundTaken { by, purse, from, town, coin } => {
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, [(*by, *purse), (*from, *purse)], *coin, leases.entry(*town).or_default(), tray); }
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),

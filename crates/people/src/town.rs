@@ -552,6 +552,7 @@ impl Town {
         // The groups are taken out for the day, so that each can be changed while the rest
         // of the town is looked at.
         let mut groups = std::mem::take(&mut self.groups);
+        crate::mortgages::on_a_field(ctx, self, &groups, &mut out.tray);
         if !board.floods.is_empty() { using::wet_larders(ctx, self.id, &groups, &mut out.tray); }
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);

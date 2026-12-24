@@ -17,6 +17,7 @@
 "fields.because.hands" = "Too few workers to bring it in"
 "fields.land.sold" = "{0} bought {1} of farmland round {2} for {3} from {4}"
 "fields.land.taken" = "A lender takes {0} of farmland round {1} for {2} that was not paid"
+"fields.land.taken_of" = "{3} lose {0} of their own round {1} to a lender, for {2} that they could not pay, and work it on as his tenants"
 "fields.who.bank" = "a bank"
 "fields.who.farmers" = "farmers"
 "fields.sells.taken" = "A bank sells the land round {0} that it took for a debt"
