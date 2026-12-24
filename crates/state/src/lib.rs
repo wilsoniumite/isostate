@@ -105,6 +105,8 @@ pub struct State {
     pub(crate) for_towns: f64,
     /// Pounds that are struck today and in its chest tomorrow.
     pub(crate) at_mint: f64,
+    /// What it still owes for silver, and into which purse.
+    pub(crate) owes_for_silver: Vec<(PurseId, Coin)>,
     pub(crate) told: told::Told,
     /// Since when nobody has sat at the desks of the government.
     pub(crate) empty: Option<Day>,
@@ -220,6 +222,8 @@ impl State {
             match (self.slips.answer(*tag), answer) {
                 (Some(Asked::ForAll(share)), BookDone::Paid(coin)) => self.pot += coin.share(share as f64),
                 (Some(Asked::Silver(much)), BookDone::Ran(share)) => treasury::struck(self, look, tray, much, *share),
+                // What the chest had not is paid out of what is struck next.
+                (Some(Asked::ForSilver(to, much)), BookDone::Paid(coin)) if *coin < much => self.owes_for_silver.push((to, much - *coin)),
                 _ => {}
             }
         }

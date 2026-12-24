@@ -315,6 +315,7 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray) {
         tray.book(Party::State, tag, BookAct::Run { store, takes: vec![(silver, lies)], gives: Vec::new(), why: Why::UsedUp });
     }
     let ware = look.facts.find.good_ware[silver];
+    for (to, much) in std::mem::take(&mut s.owes_for_silver) { pay_for_silver(s, look, tray, [purse, to], much, ware); }
     if !look.meets(town, ware) { return; }
     let pays = mint_pays(look.givens, look.facts, silver);
     // It pays out of the chest and has it back in two days, so it can buy with all of it
@@ -337,18 +338,24 @@ pub(crate) fn mint_pays(givens: &Givens, all: &facts::Catalogue, silver: GoodId)
 /// The mint weighs the silver and pays the same for it to everybody, whatever he asked at his stall: what its price is above that
 /// comes on top the same evening. Else whoever knows least of prices would make the government rich, and the coin that was
 /// struck of his silver would lie in its chest and never come to anybody.
-pub(crate) fn pays_in_full(s: &State, look: &Look, tray: &mut Tray, t: &board::TradeDone) {
+pub(crate) fn pays_in_full(s: &mut State, look: &Look, tray: &mut Tray, t: &board::TradeDone) {
     let (Some(chest), Ware::Good(silver)) = (s.hall.purse, look.facts.wares[t.ware]) else { return };
     let lacks = mint_pays(look.givens, look.facts, silver).of(t.amount) - t.coin;
     let Some(to) = look.books.purse_at(t.seller, t.town).filter(|_| lacks.is_some()) else { return };
-    tray.book(Party::State, NO_ANSWER, BookAct::Pay { from: chest, to, most: lacks, why: Why::Bought(t.ware) });
+    pay_for_silver(s, look, tray, [chest, to], lacks, t.ware);
+}
+
+fn pay_for_silver(s: &mut State, look: &Look, tray: &mut Tray, [from, to]: [PurseId; 2], much: Coin, silver: WareId) {
+    let tag = s.slips.write(look.day, Asked::ForSilver(to, much));
+    tray.book(Party::State, tag, BookAct::Pay { from, to, most: much, why: Why::Bought(silver) });
 }
 
 /// What the government has for the needs of the day, with the silver that it bought and will have back as coin the day after
 /// tomorrow. Else its chest is empty on one day and full on the next, and with it go the taxes.
 fn chest(s: &State, look: &Look) -> f64 {
     let lies = s.hall.store.zip(look.facts.good(services::SILVER)).map_or(0.0, |(store, silver)| look.books.has(store, silver).to_f64() * coin_in(look, silver));
-    s.hall.at_hand(look) + s.at_mint + lies
+    let owes: f64 = s.owes_for_silver.iter().map(|o| o.1.to_f64()).sum();
+    (s.hall.at_hand(look) + s.at_mint + lies - owes).max(0.0)
 }
 
 /// The silver is melted: now there is that much more coin in the region.
