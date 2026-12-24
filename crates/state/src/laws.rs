@@ -91,6 +91,11 @@ pub fn set_by(all: &Catalogue, givens: &Givens, what: &str, year: i32) -> Option
     all.laws.rows().iter().filter_map(|l| answer_in(l, givens, |a| a.year.is_some_and(|y| y <= year))).flat_map(|a| &a.effects).filter(|e| e.what == what).filter_map(|e| e.to).next_back()
 }
 
+/// The first year in which an answer comes into force that sets something above nothing.
+pub(crate) fn set_since(all: &Catalogue, what: &str) -> i32 {
+    all.laws.rows().iter().flat_map(|l| &l.answers).filter(|a| a.effects.iter().any(|e| e.what == what && e.to.is_some_and(|to| to > 0.0))).filter_map(|a| a.year).min().unwrap_or(calendar::FIRST_YEAR)
+}
+
 /// What the laws of the day change, for whoever makes plans before this part has opened.
 pub fn laws_of(look: &Look) -> Vec<(String, Option<String>, Change)> { Book::open(look).posted(look.facts) }
 

@@ -20,6 +20,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
         .enumerate()
         .map(|(n, first)| {
             let mut out = Takes::default();
+            let mut goods: Vec<(GoodId, f64)> = Vec::new();
             let mut put = |trade: Option<TradeId>, hours: f64| {
                 let Some(trade) = trade.filter(|_| hours > 0.0) else { return };
                 match out.hours.iter_mut().find(|h| h.0 == trade) {
@@ -40,18 +41,26 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 let b = &all.builds[k.what];
                 house(k.what, (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])), &mut put);
             }
+            // What is done in those of a later year: lessons, water, a doctor's rounds.
+            for p in &first.public {
+                let Some((id, run)) = crate::chores::way_known(look, TownId::new(n), p.what).and_then(|r| Some((r, crate::chores::one_run(look, TownId::new(n), r)?))) else { continue };
+                let runs = all.recipes[id].runs_a_year * p.size * look.given(&USUALLY_FULL);
+                for (t, h) in &run.hands { put(Some(*t), h * runs); }
+                for (g, a) in &run.takes { goods.push((*g, a * runs)); }
+            }
             let of_size = |key: &str, rooms: f64, put: &mut dyn FnMut(Option<TradeId>, f64)| {
                 let Some(build) = SERVICES.iter().find(|s| s.key == key).and_then(|s| all.build(s.build)) else { return };
                 let b = &all.builds[build];
                 house(build, (rooms / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])), put);
             };
-            if schools.contains(&n) { of_size("university", look.given(&UNIVERSITY_FOR) / 1000.0, &mut put); }
+            if schools.contains(&n) && !opening.beginning.is_later() { of_size("university", look.given(&UNIVERSITY_FOR) / 1000.0, &mut put); }
             if seat == Some(n) {
                 // The court, and the clerks who write down the taxes.
                 if let Some(Size::Heads(seats)) = SERVICES.iter().find(|s| s.key == "court").map(|s| s.size) { of_size("court", look.given(seats) * whole / 1000.0, &mut put); }
                 let dues = whole / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR);
                 put(services::usual(all, Task::Clerking), dues * look.given(&HOURS_A_DUE));
             }
+            out.goods.extend(goods);
             out
         })
         .collect()

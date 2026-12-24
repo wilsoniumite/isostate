@@ -165,7 +165,8 @@ impl Building {
     pub fn open(_look: &Look, opening: &Opening, _tray: &mut Tray) -> Self {
         // Nothing is rising on the first day. The roads between the old towns are laid as
         // soon as the towns stand on the board and have their nodes.
-        Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() }
+        let nets = opening.towns.iter().enumerate().flat_map(|(i, t)| t.nets.iter().map(move |(build, metres)| Net { town: TownId::new(i), build: *build, metres: *metres, owner: Party::Council(TownId::new(i)) })).collect();
+        Building { next: 1, nets, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), ..Building::default() }
     }
 
     /// Every line that somebody in a town would think of today, with the sum they would do and

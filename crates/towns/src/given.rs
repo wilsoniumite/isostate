@@ -60,6 +60,9 @@ base::givens! { pub GIVENS:
     GRASS_FEEDS = 0.35, "million kcal/ha", Unchecked, "from memory: a cow to a hectare and a half";
     /// Share of the people of an old country who live in its towns.
     IN_TOWNS = 0.12, "share", Unchecked, "England about 1750 without London, from memory; another tenth lived in small towns that are villages here";
+    /// How much farther into empty land the farms of an old country reach every year, for a game that
+    /// opens later than the calendar begins.
+    FRONTIER_KM = 1.5, "km a year", Unchecked, "from memory: the farms of Pennsylvania and Virginia went inland by one to three kilometres a year between 1700 and 1770, before there was a railway";
     /// How much faster than its country a town grows: trade goes where trade is.
     LARGE_DRAWS = 1.25, "power", Chosen, "by eye, so that the first town of twenty is four or five times the usual one";
     /// People who have landed on new land.

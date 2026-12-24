@@ -105,7 +105,7 @@ pub(crate) fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, 
             };
             let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land };
             let heart = Heart::new(t.at, roads_out(t.at, &spots, luck), true, place::has_landing(land, t.at));
-            ages.grow(&heart, &past, &if new_land { Vec::new() } else { in_common(all, people, from, to, luck) })
+            ages.grow(&heart, &past, &if new_land { Vec::new() } else { in_common(all, people, from, to, luck).into_iter().chain(since(all, &t.public, to, luck)).collect() })
         })
         .collect();
     for (t, grown) in opening.towns.iter_mut().zip(grown) {
@@ -157,6 +157,18 @@ fn in_common(all: &Catalogue, people: f64, from: i32, to: i32, luck: Chance) -> 
     if people > 3500.0 { put("town_hall", (people / 12_000.0).clamp(0.3, 1.2), 0.6, Where::Middle); }
     for i in 1..churches as i64 { put("church", seats, luck.why("a church more").nth(i).between(0.35, 0.95), Where::Quarter); }
     out
+}
+
+/// What a town of a later year keeps beside that, each built in some year since it could be.
+fn since(all: &Catalogue, public: &[board::PublicHouse], to: i32, luck: Chance) -> Vec<Yard> {
+    let one = |(n, p): (usize, &board::PublicHouse)| {
+        let b = &all.builds[p.what];
+        let where_ = match p.stands { board::Stands::Middle => Where::Middle, board::Stands::Quarter => Where::Quarter, board::Stands::Edge => Where::Edge, board::Stands::Water => Where::Water };
+        // The sooner the likelier: a town does not wait a century for its first school.
+        let part = luck.why("a public house").nth(n as i64).unit();
+        Yard { year: p.since + ((to - p.since).max(0) as f64 * part * part) as i32, what: p.what, m2: (b.floor_m2 + b.yard_m2) * p.size, where_ }
+    };
+    public.iter().enumerate().map(one).collect()
 }
 
 /// Gives every market its land, its people, its reason and its name.
@@ -222,6 +234,8 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
             tracts: std::mem::take(&mut areas[i]),
             streets: Vec::new(),
             kept: Vec::new(),
+            public: Vec::new(),
+            nets: Vec::new(),
             reach_m: 0.0,
             bridges: Vec::new(),
         });
@@ -282,6 +296,8 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
         tracts: opening.old_country.clone(),
         streets: Vec::new(),
         kept: Vec::new(),
+        public: Vec::new(),
+        nets: Vec::new(),
         reach_m: 0.0,
         bridges: Vec::new(),
     });
@@ -294,35 +310,29 @@ pub(crate) fn fed(land: &Land, all: &Catalogue, year: &Harvest, tracts: &[TractI
 }
 
 /// Land beyond the old country to which its people can go, the nearest to one of its markets first.
-/// Where they landed yesterday there is nobody yet who could.
-pub(crate) fn beyond(land: &Land, opening: &Opening) -> Vec<TractId> {
+/// Where they landed yesterday there is nobody yet who could. With each stands how many kilometres of
+/// ground lie between.
+pub(crate) fn beyond(land: &Land, opening: &Opening) -> Vec<(TractId, f32)> {
     if opening.beginning.start != Start::HalfSettled { return Vec::new(); }
     let mut old = vec![false; land.tracts.len()];
     for t in &opening.old_country { old[t.index()] = true; }
     let dry = |t: TractId| land.tracts[t].into.is_empty() && !land.tracts[t].is_water();
     let mut list: Vec<(f32, TractId)> = markets::areas(land, &hearts(land, opening), &|t| land.tracts[t].into.is_empty()).into_iter().enumerate().filter_map(|(i, n)| n.map(|n| (n.1, TractId::new(i)))).filter(|x| !old[x.1.index()] && dry(x.1)).collect();
     list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    list.into_iter().map(|x| x.1).collect()
+    list.into_iter().map(|x| (x.1, x.0)).collect()
 }
 
 /// The tracts on which the towns stand.
 fn hearts(land: &Land, opening: &Opening) -> Vec<TractId> { opening.towns.iter().map(|t| land.tract_at(t.at).or(t.tracts.first().copied()).unwrap_or(TractId(0))).collect() }
 
-/// The old country in the year in which the game opens. Its towns stand where they always stood. Where
-/// it has come to have more people than its land feeds they have gone on to the nearest empty land and
-/// have founded markets there.
-pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, year: &Harvest, chance: Chance, opening: &mut Opening) {
+/// The old country in the year in which the game opens. Its towns stand where they always stood. Its
+/// younger sons have gone on to the empty land, a little farther every year, and have founded markets
+/// there.
+pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, opening: &mut Opening) {
     let chance = chance.why("the old country");
-    let people = opening.past.people.last().copied().unwrap_or(0.0);
     let full = opening.beginning.full.max(0.05);
-    let feeds = feeds::whole_land(land, all, year);
-    let mut room: f64 = opening.old_country.iter().map(|t| feeds[t.index()].people).sum::<f64>() * full;
-    let mut new: Vec<TractId> = Vec::new();
-    for t in beyond(land, opening) {
-        if room >= people { break; }
-        room += feeds[t.index()].people * full;
-        new.push(t);
-    }
+    let far = (opening.beginning.as_of() - calendar::FIRST_YEAR) as f64 * g.get(&FRONTIER_KM);
+    let mut new: Vec<TractId> = beyond(land, opening).into_iter().take_while(|b| b.1 as f64 <= far).map(|b| b.0).collect();
     if new.is_empty() { return; }
     new.sort_unstable();
     // They found markets by the same sum as those who came before them.
@@ -348,7 +358,7 @@ pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, year: &Harvest, ch
         let spot = place::stand(land, m.tract, cause);
         let name = name::name(land, spot, &|n| names.contains(n), chance.who(here.key));
         names.insert(name.clone());
-        opening.towns.push(FirstTown { at: spot, name, why: cause.said_at(land, spot), what: m.what, people: 0, country_people: 0, tracts: Vec::new(), streets: Vec::new(), kept: Vec::new(), reach_m: 0.0, bridges: Vec::new() });
+        opening.towns.push(FirstTown { at: spot, name, why: cause.said_at(land, spot), what: m.what, people: 0, country_people: 0, tracts: Vec::new(), streets: Vec::new(), kept: Vec::new(), public: Vec::new(), nets: Vec::new(), reach_m: 0.0, bridges: Vec::new() });
     }
     opening.old_country.extend(new);
 }

@@ -928,7 +928,7 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
     lay.crops
         .iter()
         .map(|c| {
-            let known = look.facts.crops[c.id].knows.is_empty();
+            let known = crate::prices::knows(look, TownId(0), &look.facts.crops[c.id].knows);
             let keeps = look.facts.goods[lay.goods[c.gives[0].0 as usize]].spoils_a_day < look.given(&SPOILS_SOON);
             if !known || !keeps { return 0.0; }
             c.gives.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] as f32 * n).sum::<f32>() * (1.0 - c.seed)

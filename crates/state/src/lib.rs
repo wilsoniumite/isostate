@@ -41,6 +41,7 @@ mod estates;
 mod firms;
 mod given;
 mod hall;
+mod later;
 mod laws;
 mod roads;
 mod services;
@@ -52,6 +53,7 @@ mod visits;
 mod would;
 
 pub use given::GIVENS;
+pub use later::keeps;
 pub use laws::{laws_of, set_by};
 pub use usual::usual;
 
@@ -158,8 +160,12 @@ impl State {
             if c.stands {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
-                s.of_old.push(build::OfOld::new(c.hall.who, town, &services::OF_OLD, people, 0.0));
-                if schools.contains(&i) {
+                let mut keys: Vec<&str> = services::OF_OLD.to_vec();
+                // In a later year what the town has given itself since.
+                for p in &town.public { if let Some(k) = services::Service::of_build(look.facts, p.what).map(|n| services::SERVICES[n].key).filter(|k| !keys.contains(k)) { keys.push(k); } }
+                c.hall.nets = town.nets.clone();
+                s.of_old.push(build::OfOld::new(c.hall.who, town, &keys, people, 0.0));
+                if schools.contains(&i) && !opening.beginning.is_later() {
                     let students = look.given(&given::UNIVERSITY_FOR) / 1000.0;
                     s.of_old.push(build::OfOld::new(c.hall.who, town, &["university"], people, students));
                 }

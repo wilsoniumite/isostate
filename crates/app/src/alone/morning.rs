@@ -46,6 +46,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let shows_plan = args.flag("plan");
     args.done()?;
     let mut world = begin(&setup)?;
+    if shows_plan && setup.beginning.is_later() { between(&world, &setup, all); }
     if shows_plan { plan(&world, &setup, all); }
     let first = First::of(&world);
     let begun = world.today();
@@ -150,6 +151,28 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
     for some in far.iter().take(many).collect::<Vec<_>>().chunks(5) {
         println!("    {}", some.iter().map(|g| format!("{} x{:.2} ({:.2}..{:.2})", name(g), g.ratio, g.least, g.most)).collect::<Vec<_>>().join("; "));
     }
+}
+
+/// What was reckoned to have come about between the first year of the calendar and the one in which
+/// the game opens: people and what fed them, and which ideas came, how late, and which never did.
+fn between(world: &World, setup: &Setup, all: bool) {
+    let (past, facts) = (world.past(), &setup.facts);
+    let until = setup.beginning.as_of();
+    let known = |y: i32| past.ideas.iter().filter(|(_, c)| c.is_some_and(|c| c <= y)).count();
+    let could = |y: i32| facts.ideas.iter().filter(|(_, i)| i.year <= y).count();
+    println!("\nTHE YEARS BETWEEN");
+    for (n, (people, fed)) in past.people.iter().zip(&past.fed).enumerate() {
+        let year = calendar::FIRST_YEAR + n as i32;
+        if year % 25 != 0 && year != until { continue; }
+        println!("  {year}  {:>8} people, {:>8} could be fed; {:>3} ideas of {:>3} that somebody somewhere had by then", self::n(*people), self::n(*fed), known(year), could(year));
+    }
+    println!("  parents expect {:.0} in 100 children to live; the grown were {:.1} years at school; {} hidden beds found", 100.0 * past.lives, past.schooled, past.found.len());
+    let mut late: Vec<i32> = facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR).filter_map(|(id, i)| Some(past.ideas[id]? - i.year)).collect();
+    late.sort_unstable();
+    if !late.is_empty() { println!("  an idea came {} years after its year on the middle, one in ten more than {}", late[late.len() / 2], late[late.len() * 9 / 10]); }
+    let never: Vec<String> = facts.ideas.iter().filter(|(id, i)| past.ideas[*id].is_none() && i.year <= until).map(|(_, i)| format!("{} ({})", i.name, i.year)).collect();
+    println!("  not had yet ({}): {}", never.len(), never.join(", "));
+    if all { for (id, i) in facts.ideas.iter().filter(|(_, i)| i.year > calendar::FIRST_YEAR) { if let Some(c) = past.ideas[id] { println!("    {c}  {} ({})", i.name, i.year); } } }
 }
 
 /// The plan of the first day, over all towns.

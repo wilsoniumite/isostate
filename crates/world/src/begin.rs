@@ -94,14 +94,13 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     told.next(Said::new("world.begin.planning"), PLANNING)?;
     let chance = Chance::new(beginning.seed);
     let mut opening = towns::plan(&land, &ways, &facts, &givens, beginning, chance);
+    if beginning.is_later() { told.next(Said::new("world.begin.between").with(Arg::Year(beginning.as_of())), PLANNING)?; }
     let harvest = crate::between::lived(&land, &facts, &givens, &mut opening, chance);
     // Whoever lands on empty land in a later year begins there as others did before him.
     let later = beginning.is_later() && beginning.start != board::Start::NewLand;
     if later {
-        towns::later(&land, &facts, &givens, &harvest, chance, &mut opening);
+        towns::later(&land, &facts, &givens, chance, &mut opening);
         towns::settle_later(&land, &facts, &givens, &harvest, chance, first_guess(&givens, beginning.as_of()), &[], &mut opening);
-    } else {
-        towns::streets(&land, &facts, &givens, chance, &mut opening);
     }
 
     told.next(Said::new("world.begin.prices"), PRICES)?;
@@ -137,23 +136,24 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     // known in them, so that everybody's sums are those of later days.
     world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
     world.what_is_known(&opening);
-    (opening.year, opening.laid_out) = world.think_out(&opening);
     if later {
-        // How many the land needs is known only now, and so is how many live in towns. Then the plan is
-        // made for those.
-        for _ in 0..SETTLES {
-            let (in_towns, pits) = world.who_goes_to_town(&opening);
-            towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
-            world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
-            (opening.year, opening.laid_out) = world.think_out(&opening);
-        }
-        towns::streets(&world.land, &world.facts, &world.givens, chance, &mut opening);
+        // How many hands the land needs is known only when the year has been thought through once, and
+        // so is how many live in towns. Then the towns are drawn, and the plan is made for those.
+        (opening.year, opening.laid_out) = world.think_out(&opening, ROUGHLY);
+        told.next(Said::new("world.begin.moving"), PRICES + (OPENING - PRICES) * 0.5)?;
+        let (in_towns, pits) = world.who_goes_to_town(&opening);
+        towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
+        opening.year.clear();
+        told.next(Said::new("world.begin.prices"), PRICES + (OPENING - PRICES) * 0.6)?;
     }
+    world.draw_towns(&mut opening);
+    (opening.year, opening.laid_out) = world.think_out(&opening, TRIED);
 
     told.next(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     world.lay_out(&opening);
     world.bench.planned = std::mem::take(&mut opening.year);
+    world.bench.past = std::mem::take(&mut opening.past);
 
     let least = world.givens.get(&REMEMBERED) as f32;
     let mut before: Vec<_> = std::mem::take(&mut world.before);
@@ -176,8 +176,8 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     Ok(world)
 }
 
-/// How often the people of a later country are shared out anew between fields and towns.
-const SETTLES: usize = 2;
+/// So often only to see how many hands the land needs in a later year.
+const ROUGHLY: usize = 14;
 
 /// The part of a country's people that lives in towns in a later year, before anybody has reckoned how
 /// many hands its fields take: as in England, from one in eight as the calendar began to four in five
@@ -217,7 +217,7 @@ impl World {
     ///
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
-    fn think_out(&mut self, opening: &Opening) -> (Vec<board::TownYear>, board::LaidOut) {
+    fn think_out(&mut self, opening: &Opening, rounds: usize) -> (Vec<board::TownYear>, board::LaidOut) {
         let goods = self.facts.goods.len();
         // Every sum of a day goes by one sheet of prices (`cost`). Here they are tried one after
         // another on the same day, so each trial is a night of its own, and the last of them is the
@@ -256,7 +256,7 @@ impl World {
         let mut alone = vec![0.0f64; goods];
         let caught = country.caught(&look!(self));
         let mut closed = 0;
-        for tried in 0..TRIED {
+        for tried in 0..rounds {
             let corn = self.put_worth(&here, &lets, &never, &fetch);
             let at_the_pit = self.put_dug(&year, opening, &fetch);
             let asks = self.asks(opening, &mut country, &wanted);
@@ -380,23 +380,31 @@ impl World {
     /// plan as it stands.
     fn who_goes_to_town(&self, opening: &Opening) -> (f64, Vec<f64>) {
         let field = self.facts.trade("farmhand");
+        let of = |hours: &[f64]| field.and_then(|k| hours.get(k.index())).copied().unwrap_or(0.0);
         let (mut needed, mut had, mut there, mut all) = (0.0, 0.0, 0.0, 0.0);
         for (t, year) in opening.towns.iter().zip(&opening.year) {
             let people = (t.people + t.country_people) as f64;
             all += people;
-            for f in year.folk.iter().filter(|f| f.lives == board::LivesOn::Land) {
-                needed += f.share * people * f.hours.land;
-                there += f.share * people;
-            }
-            had += field.and_then(|k| year.had.get(k.index())).copied().unwrap_or(0.0);
+            there += year.folk.iter().filter(|f| f.lives == board::LivesOn::Land).map(|f| f.share * people).sum::<f64>();
+            needed += of(&year.wanted);
+            had += of(&year.had);
         }
-        let farm = needed / (had / f64::max(there, 1.0)).max(1.0) / f64::max(all, 1.0);
+        // An hour of common work where nobody lives from the land yet.
+        let each = if had > 0.0 && there > 0.0 { had / there } else { self.givens.get(&cost::YEAR_HOURS) / self.givens.get(&towns::HEADS_A_HAND) };
+        let farm = needed / each.max(1.0) / f64::max(all, 1.0);
         let country = (farm / self.givens.get(&crate::given::LIVE_FROM_LAND)).min(1.0 - self.givens.get(&towns::IN_TOWNS));
         // What one of the people of a pit town works in a year for hire, children and old people counted
         // in.
         let each = self.givens.get(&cost::YEAR_HOURS) / self.givens.get(&towns::HEADS_A_HAND);
         let digs = |y: &board::TownYear| y.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Pit { .. })).map(|w| w.runs * w.hours.iter().map(|h| h.1).sum::<f64>()).sum::<f64>() / each.max(1.0);
         (1.0 - country, opening.year.iter().map(digs).collect())
+    }
+
+    /// What each town keeps for everybody, and its streets with the ground for that among them.
+    fn draw_towns(&self, opening: &mut Opening) {
+        let keeps = state::keeps(&look!(self), opening);
+        for (t, (public, nets)) in opening.towns.iter_mut().zip(keeps) { (t.public, t.nets) = (public, nets); }
+        towns::streets(&self.land, &self.facts, &self.givens, Chance::new(self.seed), opening);
     }
 
     /// What each town has always known, on the board before anybody asks what a thing costs. With it the

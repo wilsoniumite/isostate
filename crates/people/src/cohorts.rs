@@ -28,7 +28,8 @@ pub struct Times {
     /// The ages from which children may work and until which they are at school, by law.
     pub work_from: f64,
     pub school_to: f64,
-    /// Of those who could be fed, so large a part is there: where it nears 1 people marry later.
+    /// Of those who could be fed, so large a part is there. Where it nears 1 people marry later, and
+    /// where there is free land they marry younger.
     pub full: f64,
 }
 
@@ -43,6 +44,7 @@ pub struct Cohorts {
     weighs: f64,
     earns: f64,
     slow: f64,
+    land_calls: f64,
 }
 
 impl Cohorts {
@@ -57,7 +59,7 @@ impl Cohorts {
             alive *= stays(risk(&ages, age, USUAL));
         }
         let most = givens.get(&CHILDREN_AT_MOST);
-        let mut c = Cohorts { by_age, expect: 0.0, wish: 0.0, most, weighs: givens.get(&CHILD_WEIGHS), earns: givens.get(&CHILD_EARNS), slow: 1.0 / givens.get(&GENERATION).max(1.0), ages };
+        let mut c = Cohorts { by_age, expect: 0.0, wish: 0.0, most, weighs: givens.get(&CHILD_WEIGHS), earns: givens.get(&CHILD_EARNS), slow: 1.0 / givens.get(&GENERATION).max(1.0), land_calls: givens.get(&LAND_CALLS), ages };
         c.expect = c.grow_up(USUAL);
         // So many children each woman has if there are to be just as many newborn next year.
         let each = (c.by_age[0] * maths::exp(GROWS) / c.bearing()).min(0.98 * most);
@@ -82,7 +84,8 @@ impl Cohorts {
         let dearer = self.earned(0.0) - self.earned(t.work_from.max(t.school_to));
         // Where hardly anybody more can be fed there is no farm and no room to marry on.
         let room = (1.0 - maths::ease(0.8, 1.0, t.full)).max(0.0);
-        let wish = self.wish * maths::exp(-dearer / self.weighs) / self.expect.max(1e-3);
+        let land = 1.0 + self.land_calls * (1.0 - t.full).clamp(0.0, 1.0);
+        let wish = self.wish * maths::exp(-dearer / self.weighs) * land / self.expect.max(1e-3);
         let each = wish / maths::sqrt(1.0 + (wish / self.most) * (wish / self.most)) * t.births;
         let mut born = self.bearing() * each;
         let mut next = Vec::with_capacity(self.by_age.len());

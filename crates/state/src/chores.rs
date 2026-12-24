@@ -85,7 +85,7 @@ pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<Rec
         .map(|r| r.1)
 }
 
-fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
+pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
     cost::run(look, &cost::RunAsk {
         recipe,
         town,

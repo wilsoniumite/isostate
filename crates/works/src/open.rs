@@ -215,14 +215,17 @@ fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: C
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub lode: Working }
 
-/// Ore that anybody can see who walks about in the old country: of every bed the spot nearest
-/// to each town at which a spade gets at it, or else the one where it lies least deep.
-pub(crate) fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
+/// Ore that the old country can get at: of every bed the spot nearest to each town at which a spade gets
+/// at it, or else the one where it lies least deep. Anybody can see who walks about what shows; of what
+/// does not a country knows only where somebody has bored ([`board::Past::found`]).
+pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
+    let bored = |bed: BedId| opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
     let mut out = Vec::new();
-    for (bed, _) in look.land.beds.iter().filter(|(_, l)| l.bed.shows) {
+    for (bed, lode) in look.land.beds.iter().filter(|(id, l)| l.bed.shows || bored(*id)) {
         let mut best: Vec<(usize, f64, f64, Spot)> = Vec::new();
-        for at in crate::commons::spots(look, bed) {
+        let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else { under_towns(lode, opening) };
+        for at in spots {
             let Some(town) = nearest(at) else { continue };
             let far = opening.towns[town].at.far(at);
             let Some(deep) = look.land.lode_top_m(bed, at) else { continue };
@@ -237,6 +240,23 @@ pub(crate) fn ore_that_shows(look: &Look, opening: &Opening) -> Vec<Outcrop> {
         }
         out.extend(best.into_iter().filter_map(|(town, _, _, at)| Some(Outcrop { bed, at, town, lode: mine::next_ore(look, bed, at, 0.0)? })));
     }
+    out
+}
+
+/// Where a shaft would go down to a bed that shows nowhere: on the side of each town near by, a little
+/// inside its edge, and in its middle.
+fn under_towns(lode: &land::Lode, opening: &Opening) -> Vec<Spot> {
+    let middle = lode.edge.middle();
+    let mut out: Vec<Spot> = opening
+        .towns
+        .iter()
+        .filter_map(|t| {
+            let corner = lode.edge.0.iter().copied().min_by(|a, b| a.far(t.at).total_cmp(&b.far(t.at)).then(a.cmp(b)))?;
+            let inside = corner.toward(middle, 0.3);
+            (inside.far(t.at) < FAR_M && lode.edge.holds(inside)).then_some(inside)
+        })
+        .collect();
+    out.push(middle);
     out
 }
 

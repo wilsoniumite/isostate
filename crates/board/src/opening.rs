@@ -288,11 +288,39 @@ pub struct FirstTown {
     pub streets: Vec<FirstStreet>,
     /// Ground among them that has long been taken for what a town has in common.
     pub kept: Vec<OldYard>,
+    /// What it keeps for everybody beside the churches and halls of old, in a later year than the first
+    /// of the calendar: said by `state`, which chose it by the sum of its councils, and given ground
+    /// with the streets. And pipes under those, in metres.
+    pub public: Vec<PublicHouse>,
+    pub nets: Vec<(BuildId, f64)>,
     /// How far from the market place nineteen rooms in twenty lie.
     pub reach_m: f64,
     /// From bank to bank, where its streets go on over a river. They have stood for as long as the
     /// streets beyond, and `building` puts them there with the roads of the old country.
     pub bridges: Vec<Line>,
+}
+
+/// A house that a town keeps for everybody.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PublicHouse {
+    pub what: BuildId,
+    pub size: f64,
+    /// The year since which somebody here knew how to build it, or since which the law asks for it.
+    pub since: i32,
+    pub stands: Stands,
+}
+
+/// Where people would have it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Stands {
+    /// By the market place.
+    Middle,
+    /// Among the houses of a quarter that has none yet.
+    Quarter,
+    /// Where the last houses stood when it was built, and ground was cheap.
+    Edge,
+    /// The same, by the water.
+    Water,
 }
 
 /// One street of an old town. Its houses have no owner yet.

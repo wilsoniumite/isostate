@@ -43,22 +43,26 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
         return Harvest::of_old(facts);
     }
     let new_land = opening.beginning.start == Start::NewLand;
-    let mut lands = opening.old_country.clone();
-    lands.extend(towns::beyond(land, opening));
+    // The empty land beyond is taken up a few kilometres further every year.
+    let beyond = towns::beyond(land, opening);
+    let settled = |year: i32| -> Vec<TractId> {
+        let far = (year - calendar::FIRST_YEAR) as f64 * givens.get(&towns::FRONTIER_KM);
+        opening.old_country.iter().copied().chain(beyond.iter().take_while(|b| b.1 as f64 <= far).map(|b| b.0)).collect()
+    };
     let mut cohorts = people::Cohorts::begin(givens);
     let each = first / cohorts.heads();
     let fertiliser = facts.good("fertiliser");
     let mut fed_since = None;
     let mut last = Harvest::of_old(facts);
-    let mut fed = towns::fed(land, facts, &last, &lands);
+    let mut fed = towns::fed(land, facts, &last, &opening.old_country);
     for year in calendar::FIRST_YEAR + 1..=until {
         let now = cohorts.heads() * each;
         years.year(year, if new_land { HOME } else { now });
         if fed_since.is_none() && fertiliser.is_some_and(|g| years.had(g)) { fed_since = Some(year); }
         let next = harvest(facts, givens, &years, fed_since, year);
         // Asked anew every few years, and in the last.
-        if next != last && (year % 5 == 0 || year == until) {
-            fed = towns::fed(land, facts, &next, &lands);
+        if year % 5 == 0 || year == until {
+            fed = towns::fed(land, facts, &next, &settled(year));
             last = next;
         }
         let law = |what: &str| state::set_by(facts, givens, what, year).unwrap_or(0.0);

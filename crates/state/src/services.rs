@@ -7,6 +7,7 @@
 
 use crate::{given::*, laws::InForce};
 use base::*;
+use board::Stands;
 use facts::{Catalogue, Task};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,16 +43,20 @@ pub(crate) struct Service {
     /// Whoever serves there beside the crew of the house, where no recipe says it: a trade,
     /// and hours a year for each room.
     pub staff: Option<(&'static str, &'static Given)>,
+    /// Where a town puts it that has room to choose.
+    pub stands: Stands,
 }
 
 const fn plain(key: &'static str, build: &'static str, size: Size, worth: &'static Given) -> Service {
-    Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None }
+    Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None, stands: Stands::Middle }
 }
+
+const fn at(stands: Stands, s: Service) -> Service { Service { stands, ..s } }
 
 pub(crate) static SERVICES: [Service; 14] = [
     // What the law asks for comes first. Where the law asks for nothing, nothing is wanted.
-    Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None },
-    Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None },
+    Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None, stands: Stands::Quarter },
+    Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None, stands: Stands::Edge },
     Service {
         key: "university",
         build: "university",
@@ -61,16 +66,17 @@ pub(crate) static SERVICES: [Service; 14] = [
         worth: Some(&WORTH_STUDY),
         healthy: false,
         staff: Some((TEACHER, &TEACHING_A_STUDENT)),
+        stands: Stands::Edge,
     },
-    Service { key: "water", build: "water_works", net: Some("water_main_metre"), healthy: true, ..plain("", "", Size::Heads(&WATER_SIZE), &WORTH_WATER) },
-    Service { key: "drains", build: "sewage_works", net: Some("sewer_metre"), healthy: true, ..plain("", "", Size::Heads(&DRAINS_SIZE), &WORTH_DRAINS) },
-    plain("hospital", "hospital", Size::Heads(&BEDS), &WORTH_BEDS),
-    plain("care_home", "care_home", Size::Heads(&CARE_BEDS), &WORTH_CARE),
+    Service { key: "water", build: "water_works", net: Some("water_main_metre"), healthy: true, stands: Stands::Water, ..plain("", "", Size::Heads(&WATER_SIZE), &WORTH_WATER) },
+    Service { key: "drains", build: "sewage_works", net: Some("sewer_metre"), healthy: true, stands: Stands::Water, ..plain("", "", Size::Heads(&DRAINS_SIZE), &WORTH_DRAINS) },
+    at(Stands::Edge, plain("hospital", "hospital", Size::Heads(&BEDS), &WORTH_BEDS)),
+    at(Stands::Quarter, plain("care_home", "care_home", Size::Heads(&CARE_BEDS), &WORTH_CARE)),
     plain("market", "market_hall", Size::Heads(&STALLS), &WORTH_MARKET),
     plain("lamps", "lamp_posts", Size::Streets(&LAMPS_KM), &WORTH_LAMPS),
     plain("hall", "town_hall", Size::Clerks, &WORTH_HALL),
     plain("church", "church", Size::Heads(&SEATS_IN_CHURCH), &WORTH_CHURCH),
-    plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK),
+    at(Stands::Edge, plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK)),
     plain("library", "library", Size::Heads(&READERS), &WORTH_LIBRARY),
     Service {
         key: "court",
@@ -81,6 +87,7 @@ pub(crate) static SERVICES: [Service; 14] = [
         worth: Some(&WORTH_COURT),
         healthy: false,
         staff: Some(("manager", &JUDGING_A_SEAT)),
+        stands: Stands::Middle,
     },
 ];
 
@@ -101,6 +108,15 @@ pub(crate) const REPAIR: &str = "repair";
 pub(crate) const SILVER: &str = "silver";
 
 impl Service {
+    /// The law that asks for it, where one does.
+    pub fn law(&self) -> &'static str {
+        match self.size {
+            Size::Pupils => "law.school_paid",
+            Size::Students => "law.university_paid",
+            Size::Paupers => "law.relief.to",
+            _ => "",
+        }
+    }
     pub fn find(key: &str) -> Option<usize> { SERVICES.iter().position(|s| s.key == key) }
     pub fn of_build(all: &Catalogue, build: BuildId) -> Option<usize> {
         let name = &all.builds.get(build)?.name;

@@ -148,6 +148,12 @@ pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
             v.share = 0.5;
         }
     }
+    // And where somebody has bored since, for a game that opens later.
+    for (bed, year) in &opening.past.found {
+        let Some(v) = k.below.beds.get_mut(*bed) else { continue };
+        v.found = Some(Day::of(*year, Month(6), 1).min(look.day));
+        v.share = v.share.max(look.given(&KNOWN_AT_FIRST) as f32);
+    }
 }
 
 /// Somebody has seen it. From tomorrow the region knows.

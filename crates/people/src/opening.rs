@@ -313,7 +313,7 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, we
     let cold = warmth.iter().copied().fold(f32::MAX, f32::min) as f64;
     let warm = warmth.iter().copied().fold(f32::MIN, f32::max) as f64;
     let mut found: Vec<(GoodId, f64)> = Vec::new();
-    for (_, c) in look.facts.crops.iter().filter(|(_, c)| c.knows.is_empty()) {
+    for (_, c) in look.facts.crops.iter().filter(|(_, c)| c.knows.iter().all(|i| look.board.knows(TownId(0), *i))) {
         let [a, b] = c.limits.coldest_month_c;
         let [x, y] = c.limits.warmest_month_c;
         if cold < a || cold > b || warm < x || warm > y {
@@ -323,7 +323,7 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, we
             // As it is, or as hands can make it eatable: grain into flour.
             let made = look.facts.find.used_by.get(grown).into_iter().flatten().filter_map(|r| {
                 let r = &look.facts.recipes[*r];
-                (r.at_home && r.knows.is_empty() && r.makes.len() == 1 && r.takes.len() == 1).then(|| r.main())
+                (r.at_home && r.knows.iter().all(|i| look.board.knows(TownId(0), *i)) && r.makes.len() == 1 && r.takes.len() == 1).then(|| r.main())
             });
             for good in std::iter::once(grown).chain(made) {
                 let Some(h) = kit.place(good) else { continue };

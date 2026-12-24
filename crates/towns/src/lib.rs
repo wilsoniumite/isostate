@@ -79,7 +79,7 @@ mod wear;
 mod worth;
 
 pub use feeds::Harvest;
-pub use given::{GIVENS, HEADS_A_HAND, IN_TOWNS};
+pub use given::{FRONTIER_KM, GIVENS, HEADS_A_HAND, IN_TOWNS};
 pub use premises::Premises;
 pub use sample::{Laidout, Sample, SampleYard, Stands, people_in, sample};
 pub use tally::{Tally, TownTally};
@@ -495,9 +495,8 @@ pub fn plan(land: &land::Land, ways: &ways::Ways, all: &facts::Catalogue, givens
     plan::plan(land, all, givens, beginning, chance)
 }
 
-/// The same country in a later year, with as many people as [`board::Past`] says and what farmers
-/// know by then: how far it has spread, and which towns it has founded there.
-pub fn later(land: &land::Land, all: &facts::Catalogue, givens: &Givens, year: &Harvest, chance: Chance, opening: &mut Opening) { plan::later(land, all, givens, year, chance, opening) }
+/// The same country in a later year: how far it has spread, and which towns it has founded there.
+pub fn later(land: &land::Land, all: &facts::Catalogue, givens: &Givens, chance: Chance, opening: &mut Opening) { plan::later(land, all, givens, chance, opening) }
 
 /// Shares its people out: the part `in_towns` lives in towns, and so many of them (`pits`, by town)
 /// where ore is dug.
@@ -510,8 +509,9 @@ pub fn streets(land: &land::Land, all: &facts::Catalogue, givens: &Givens, chanc
 /// People that some tracts feed in a year, by what farmers know.
 pub fn fed(land: &land::Land, all: &facts::Catalogue, year: &Harvest, tracts: &[TractId]) -> f64 { plan::fed(land, all, year, tracts) }
 
-/// Empty land to which the people of an old country can go on, the nearest first.
-pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<TractId> { plan::beyond(land, opening) }
+/// Empty land to which the people of an old country can go on, the nearest first, and how many
+/// kilometres of ground lie between.
+pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<(TractId, f32)> { plan::beyond(land, opening) }
 
 /// The towns of the plan as they stand on the board while the first prices are looked for. Once
 /// this part has opened it writes them itself.

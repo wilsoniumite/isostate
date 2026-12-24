@@ -38,6 +38,8 @@ pub(crate) struct Bench {
     /// What the first day was planned by, for whoever asks what became of it. A game that was read
     /// back has forgotten it.
     pub planned: Vec<board::TownYear>,
+    /// And what had come about before it, for a game that opens later than the calendar begins.
+    pub past: board::Past,
     /// Whom somebody listens to, and what was heard today.
     pub ear: Option<Ear>,
     pub heard: Heard,
