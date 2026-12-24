@@ -151,7 +151,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
 | `law.common` (1 open), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
-| `law.day_hours`, `law.wife_purse` (1 her own) | | people |
+| `law.day_hours` (the longest day), `law.free_days` (days a year that everybody has free), `law.wife_purse` (1 her own) | | `cost::year` asks the first two for all, people |
 | `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
 | `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |

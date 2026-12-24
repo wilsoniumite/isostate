@@ -8,9 +8,6 @@ each in the code first: some were done by their owner in the same hour.
 * **cost** (seen by whoever checked the losses, 24 December): `town.rs` `price` and `had` take the mark of the last market for the price of a good, however little was sold there. Where somebody gave a fortune for the last kilogram, everybody plans with that as if it were the price of a load: on planet 7 a farmyard still stands at 235 million pounds and a planner of houses hopes for 1.6 million a year. `building` reckons its bills by the slow price now, in which every market counts for what was sold on it. The page of costs, the founders' sums (`works`) and the rents that `towns` plans with should do the same, or weigh the last mark by its amount.
 * **works** (the same): `roofs::host` and `roofs::firm_of` never act. In three whole regions (0.8 to 1.2 million people) not one step shares a roof or a firm on the first day: the first day has one or two works of twenty hands, cloth both times, and all others are rows of small ones, which the rule leaves out. Whoever writes the plan for the first day decides whether rows can share a roof too.
 * **towns** (asked by books, market and banks): homes.rs:46 and streets.rs:252: `keep` is the bill's upkeep, which already contains the walls anew every so many years, and the same sum also ends when the walls are through. This is the double count of Z1.7, for houses. It needs one decision for all parts, see still_weak.
-* **works** (asked by cost, knowing and state): `works/src/page.rs:40-41` has its own copy of the old rule (`law.min(usual)`), so `WorksLine::hands` on the board now disagrees with `works::page::hands` and everything else that asks `cost::day_hours`. Under the eight-hour law the board would show about a fifth too few hands. Replace both lines by `let full = cost::day_by_law(night.givens, board.effects.to(Some(w.town), "law.day_hours", None));`.
-* **people** (asked by cost, knowing and state): `people/src/telling.rs:255` and `:270` show `cost::usual_day` as the day on a trade's card, whatever the law says. It should follow the law, for instance by `cost::day_by_law` with the region's `law.day_hours`.
-* **fields** (asked by cost, knowing and state): `fields/src/tools.rs:132` and `show.rs:86` reckon the days of a farm's machines with `cost::usual_day`, while `town.rs:242` and `week.rs:402` use `cost::day_hours`. With the law now biting, the first two count on about a third more machine hours a day than the last two allow under the eight-hour law. One of the two should be chosen for all four.
 * **cost** (asked by works): A wish, not a fault: a public function for what a helper does in an hour in a town (`Sheet::does`). works/src/machine.rs has to repeat the power of NOVICE by hand, and would go wrong again if `Practice` changes.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
@@ -30,6 +27,21 @@ each in the code first: some were done by their owner in the same hour.
   books with a bill of 2.3 million pounds and nothing done, a printing works with 449,000 at 82 in 100. So people have
   savings they cannot spend, and in one of two runs through twenty unseen years hardly any coin changes hands at the end.
   36,800 of 85,900 houses stand empty. Births fall from 26 to 15 in a thousand (for `lives`).
+* **What a household does with a shilling and an hour** (24 December, `people` shelf, purse, using, hours). (a) **Cloth is
+  wanted now and nobody keeps making it.** The plan of the first day gives the wheel and the loom their work again, and in
+  the first month people buy about what it says; then the makers fall away. In the small region of planet 7 an
+  outfit costs thirty times its first price in August 1750, with wool at a twentieth and 45,000 hands without work: the thread, the cloth and
+  the coat are each made by somebody else, each looks round for other work four times a year, and stuff lies
+  unsold beside those who lack it. This is for whoever has benches (`making.rs`) and the first morning. (b) The
+  weights of the wants follow from budgets that were read, but at prices of a unit of which only those of food were
+  read; the rest are from memory. The shares in a game follow what things cost there: drink is a sixteenth of its true
+  price in work and takes one in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
+  memory of Fogel, and it makes hunger worse: whoever eats too little earns less. (d) The split of the gap in women's
+  pay between strength and closed doors (`WEAKER`, `KEPT_DOWN`) is half and half by choice. (e) A group's men and women have one trade
+  between them to fall back on, so nobody sees women crowd into the few that are open to them. (f) What a clean house does for health
+  (`CLEAN_SAVES`), a hot dinner for the table (`HOT_DINNERS`) and a good table for the sick (`TABLE_HELPS`) are guesses; no run has
+  been long enough to show them. (g) No stove but those three takes a fuel of its own; peat and brown coal have only the open fire. (h) The year of work has been watched through three centuries on its own
+  (`iso-run purse --hours`) and in a region for five years.
 * **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) New land opens with a great farm on more than half of the fields, by the reckoning of an old country, though nobody there has yet had time to be anybody's hand. (j) A family that sails pays no fare.
 
 What each mender said of their own work, before anything had been run. Check in the code first.
@@ -39,7 +51,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * Tallow and hides are reckoned at a quarter of what the meat beside them costs by the tonne (`matter::closing::BESIDE`), one number for straw, hides, manure and slag, while its own source line says that tallow and hides stood above beef. With meat too cheap besides, a candle of 1800 costs a thirtieth of what it did. The young of whatever is kept for milk are shared out by the same quarter: a goat of 1750 comes to two hours and a buffalo to 76, beside an ox at 901.
 * `charcoal.kiln`, the brick beehive, needs 14 hours a tonne from memory and no idea, beside 77 that were read for the clamp. So nobody of 1750 would build a clamp. It was common only in the nineteenth century.
 * A digging recipe is written out for classes of richness, and one class holds all that lies within two and a half times of its leanest (`spine/lodes.rs`, `classes`). A small step in the richness that is ordinary can move it into another class: nickel ore went from 5.5 to 4.0 in 100 as read, and its cost from 129 to 638 hours of 1750, since the poor and the ordinary stand in one class now and are reckoned at their middle.
-* Only coke wants a stove (`needs_at_home`), and coal and wood burn in an open fire for ever. By the share that was read an open fire keeps an eighth, so a tonne of coke warms a room nearly four times as well as one of coal once there are stoves. A stove that burns coal or wood is missing, and so is Rumford's narrow fireplace of 1796.
 * A hearth in the yard takes as many hours for a tonne of tools as a smithy does now (1,516, counted in a shop that laid steel into its axes), and asks for no steel and no building. So no smithy that makes tools stands on the first day, where five did in the usual small region. Either the hearth is slower or what it makes is worth less, and nobody has read which.
 * The lining of a railway tunnel is asked to carry 60 t on each metre (`arch_tunnel_rail`, from memory), which brick in lime cannot do at all; the tunnels of 1840 were lined with it.
 * Hewing in mines is still paid as a labourer's hour, though words/en/ideas.toml says the miner hews coal and ore and is paid above a labourer. To give it to the miner, the tunnel machines must first be kept out of the mines. `Helper` can name trades and recipes but not builds, so this needs a list of builds on `facts::Helper` that `cost::packed` and matter's closing.rs both read.
@@ -55,7 +66,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * For a standing works the material is a guess from today's prices. If timber has become dear since it was built, a timber shed is valued as brick. A material on WorksLine would settle it.
 
 **cost, knowing and state**
-* `WORKED_DAY` = 10.5 is from memory. The size of every effect of an hours law hangs on it: at 12 hours the ten-hour law would take off 17 in a hundred and not 5.
 * A hall looks at the posts of a trade once a week, on that trade's market day. Until then it still counts people who left or cut their hours during the week.
 
 **people**
@@ -160,10 +170,6 @@ What each mender said of their own work, before anything had been run. Check in 
   the works stands (`works/demand.rs`, `building/nets.rs`).
 * A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
   kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
-* An evening that a park, a church or a library gives shows in how far people have what they want
-  (`people.want.met`), and nobody buys less of other pleasure for it. A labourer of 1750 plans a
-  fifth of an evening a year and the church gives him ten, so to count them as the same thing would
-  end what is sold for pleasure. The want has to say first what of it is bought.
 * A telephone exchange takes current, a kilowatt hour a month for each line, and makes nothing where
   none is sold. A founder builds a generator with it; one that the player sets down by hand does
   not have it and stands idle, whatever coin it has. The first ones ran on jars of zinc.
@@ -285,15 +291,14 @@ well:
   share of let land.
 * **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
   (200) are from memory. The plan of the first day (treaty 86) needs only about two thirds of the
-  hours the people have (planet 7; fewer where the land is good). Three causes are known. Clogs
-  serve the want for clothes at a seventh of what a coat costs, so the plan clothes people in clogs and leaves the wheel and the loom, the largest industry
-  of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
-  than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
+  hours the people have (planet 7; fewer where the land is good). Two causes are known: owners have more
+  than they can spend on what is to be had in 1750, and the hours on a hectare in the facts are few
   beside what farm people of the time are said to have put into it.
   What to hold it against: 36.8 in 100 of all who worked in Britain in 1759 did so in farming
   (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and the plan
   has some 70 who live as farm hands, those included for whom it has no work. And a labourer spent
-  more than half of what he had on food (facts/people/wants.toml), and in the plan 14 to 22 in 100.
+  more than half of what he had on food (facts/people/wants.toml): in the plan of the whole of planet 7 it is 56 in 100, in
+  the small region, where land is plenty and meat cheap, 38.
   Weak in the plan itself: hay is short everywhere (a tenth to a half of what is wanted), potatoes by
   a quarter and fruit by half on some planets. Where a farmer by himself would plough nothing
   nobody ploughs, however dear corn is: `LaidOut::ploughed` only multiplies what he would do, and it

@@ -42,7 +42,7 @@ says what becomes of the entry that names it.
 **vehicle**(piece) `cart` `coach` `barge` `sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
 `steamship` `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
 
-**house** `doors_windows` `lift`(piece) `stove`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
+**house** `doors_windows` `lift`(piece) `stove`(piece) `room_stove`(piece) `tiled_stove`(piece) `narrow_fireplace`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
 `filament_lamp`(piece) `tungsten_lamp`(piece) `led_lamp`(piece) `pots_cutlery` `clocks_watches`(piece) `jewellery` `toys_instruments` `electrical_goods`(piece)
 `vacuum_cleaner`(piece) `refrigerator`(piece) `washing_machine`(piece) `microwave`(piece) `house_robot`(piece)
 
@@ -91,7 +91,7 @@ fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `mil
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`
-house `gas_cooker` `filament_lamp` `tungsten_lamp` `vacuum_cleaner` `washing_machine` `refrigerator` `canning` `air_conditioner` `heat_pump` `microwave` `led_lamp`
+house `narrow_fireplace` `gas_cooker` `filament_lamp` `tungsten_lamp` `vacuum_cleaner` `washing_machine` `refrigerator` `canning` `air_conditioner` `heat_pump` `microwave` `led_lamp`
 messages `telegraph` `penny_post` `sea_cable` `telephone` `gramophone` `radio_telegraph` `vacuum_tube` `cinema` `broadcasting` `television` `colour_television` `flat_screen` `satellite` `optical_fibre` `mobile_telephone` `web` `smartphone`
 reckoning `typewriter` `punched_cards` `valve_computer` `transistor` `integrated_circuit` `microprocessor` `desk_computer` `rented_computing` `ai_accelerator` `ai_models`
 health `smallpox_vaccine` `germ_theory` `clean_water` `xrays` `antibiotics` `modern_medicine` `scanner`
