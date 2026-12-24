@@ -3,8 +3,11 @@
 //! `towns` says where the towns stand. Then a usual year of that country is worked out once, with
 //! its prices ([`TownYear`]), and the parts open to it: whoever has trades, benches, plants, crops
 //! or carts reads there how many. After that `world` lets the region live for some years before
-//! 1750, if it is asked to, until what the plan has wrong has been put right by the region's own
-//! rules.
+//! the first day, if it is asked to, until what the plan has wrong has been put right by the region's
+//! own rules.
+//!
+//! A game can open later than 1750. Then the years between are gone through first, and what came of
+//! them stands in [`Past`] (`TREATIES.md`, 102 and 103).
 
 use base::*;
 use crate::LivesOn;
