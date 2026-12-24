@@ -37,6 +37,15 @@ each in the code first: some were done by their owner in the same hour.
   a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
   farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
   (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off.
+* **Small works end faster than they did** (24 December, seen on the last evening of the new prices and not solved). In the
+  middle of planet 7 (`--cut 80,100 --before 0`) works went from 260 to 134 between the end of 1750 and the end of 1752, where the program
+  before went from 285 to 252. Tried one by one: the five in a hundred that give up for reasons of their own are 10 of them, small
+  loans that banks no longer write 4, and prices on the door about half of the rest: with the old line-up for all goods 218 stood at the end of 1751 and
+  not 180. A maker now gets his own price, which is cost and a margin, and no longer what the dearest maker of the town
+  needs; so whoever stands half idle, as most do in a country with too many hands, cannot pay his rent and wages from that, and more than half of those
+  that stood still had no coin left at all. In the same runs a tenth as many people were hungry (1,100 and 3,500 against 6,200 and
+  12,100). Whether so many works were too many, or whether a shop has to ask for its idle hours too, somebody should
+  look at before anything is tuned.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for

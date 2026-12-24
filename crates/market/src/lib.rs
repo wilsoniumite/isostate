@@ -262,9 +262,9 @@ pub fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::meet(as
 /// whoever fills his larder comes in the afternoon. Whoever comes when the shelves are empty goes home with nothing; how much
 /// that was is told as `short`, and the seller thinks about his price before the next market.
 ///
-/// (Design page 10 recommends "whoever comes first, in an order that changes every market day". It was built so, and
-/// lost a fifth of all small works in a year: leather went to whoever happened to be there, shoemakers
-/// among them no more often than others, and they stood idle beside people who had some to spare.)
+/// (Design page 10 recommends "whoever comes first, in an order that changes every market day". It was built so at first.
+/// But then leather goes to whoever happens to be there, and a shoemaker stands idle beside people who have some to
+/// spare. Among equals the order still changes every day.)
 pub fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::posted(asks, bids, luck) }
 
 /// The same for loans, which a lender does not give to whoever is keenest: that is mostly somebody who will not pay. Those
