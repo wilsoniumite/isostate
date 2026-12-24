@@ -71,6 +71,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     for r in &rows {
         println!("{:<11}{}", written(r.day), learned.iter().map(|t| { let x = r.trades.get(t).copied().unwrap_or_default(); format!("{:>21}", format!("{:.0}/{:.0}/{:.0}", x[0], x[1], x[2])) }).collect::<String>());
     }
+    println!("\nStudy that somebody pays for: works that would keep an engineer, hours a day that they want of them and have, and hours a day of scholars in rich houses");
+    for r in &rows { println!("{:<11}{:>8.0}{:>10.1}{:>10.1}{:>10.1}", written(r.day), r.study[0], r.study[1], r.study[2], r.study[3]); }
     if towns { by_town(&world, facts); }
     Ok(())
 }
@@ -84,13 +86,16 @@ struct Row {
     students: u32,
     places: f64,
     read: f64,
+    /// Works that mean to keep somebody to study their work, the hours a day they want and have of them, and
+    /// those of scholars in rich houses.
+    study: [f64; 4],
     trades: BTreeMap<TradeId, [f64; 3]>,
 }
 
 impl Row {
     fn of(world: &World, facts: &Catalogue) -> Row {
         let board = world.board();
-        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], benches: 0, students: 0, places: 0.0, read: 0.0, trades: BTreeMap::new() };
+        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], benches: 0, students: 0, places: 0.0, read: 0.0, study: [0.0; 4], trades: BTreeMap::new() };
         for (n, name) in LEVELS.iter().enumerate() {
             let Some(good) = facts.good(name) else { continue };
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -120,6 +125,16 @@ impl Row {
             for (name, n) in world.thinks(Party::Group(id)) {
                 if let Some(t) = name.strip_prefix("learns.").and_then(|t| facts.trade(t)) { r.trades.entry(t).or_default()[2] += n; }
                 r.benches += (name == "makes.schooling") as usize;
+                if name == "keeps.scholars" { r.study[3] += n; }
+            }
+        }
+        for (id, _) in board.works.iter().filter(|(_, w)| w.hands > 0.0) {
+            for (name, n) in world.thinks(Party::Works(id)) {
+                match name.as_str() {
+                    "studies.wants" => (r.study[0], r.study[1]) = (r.study[0] + 1.0, r.study[1] + n),
+                    "studies.has" => r.study[2] += n,
+                    _ => {}
+                }
             }
         }
         r

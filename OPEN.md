@@ -23,7 +23,7 @@ each in the code first: some were done by their owner in the same hour.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
-  pounds, and an hour of a clerk costs more, since nobody goes to school (row A of `ROADMAP.md`). Nothing is worse done for want of
+  pounds, and an hour of a clerk cost more (seen before `schooling`; clerks are learnt again since, and nobody has looked at the banks). Nothing is worse done for want of
   them, though a bank whose ledgers nobody keeps should lose by it. And they lend less every year (£100,600 in 1754, £22,000 in 1763, with £325,000 in
   one till), since thirty hours of a clerk at that wage are more than five in a hundred of a small loan. (b) An attorney opened a bank by himself in January 1755, in a run with
   a law of ten in a hundred; under the law of five none was seen to. (c) Savings can be put only into the bank of one's own town, though its
@@ -148,7 +148,7 @@ What each mender said of their own work, before anything had been run. Check in 
 * A hall looks at the posts of a trade once a week, on that trade's market day. Until then it still counts people who left or cut their hours during the week.
 
 **people**
-* Government stock is not handed down. `can_pass` covers shares and farm leases only, so when holders die the stock stays with their group until that group folds into another. What has been paid back in coin is handed down. Ending and agreeing anew, as is done for shares, would pay the loan off, so this needs an act in the books that changes who is owed.
+* (Mended, `BookAct::Bequeath`.) Government stock is not handed down. `can_pass` covers shares and farm leases only, so when holders die the stock stays with their group until that group folds into another. What has been paid back in coin is handed down. Ending and agreeing anew, as is done for shares, would pay the loan off, so this needs an act in the books that changes who is owed.
 * Interest is entered evenly week by week from the promise, while the coin comes each quarter. In the quarter in which the state first fails to pay, up to three months of interest have been counted that did not come. The slow mean corrects it over about a quarter.
 
 **works**
@@ -287,9 +287,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * What is stolen goes from merchants only. Works, homes and barns lose nothing.
 * `law_accounts` is asked for by firms with ground of their own, a few hours a week in a town, and
   in fifteen months of the small region not one hour was sold. Since 24 December the plan of the first day
-  gives the country its managers (some 300 people in the small region). They do not last: after twenty years
-  nobody there is a manager any more, and the few places for them stand empty (`people`: who
-  learns a trade that has only a handful of places). Whoever writes the sale of land should have the notary paid there as well, and the court should
+  gives the country its managers (some 200 people in the small region), and since `schooling` they last: whoever wants one in vain takes on
+  who reads best. Whoever writes the sale of land should have the notary paid there as well, and the court should
   buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
   each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
@@ -434,7 +433,10 @@ well:
   **What a hall bids for a post** (`state`, `Hall::to_market`) is the wage of the day and a little more for each week in vain, and
   the wage of the day is what it paid last. The taxes follow the bill (`treasury::needs`). So where one post too many is wanted, the wage of
   clerks has no end: a hundred times the usual and more within some weeks at the seat of planet 7, whenever they run short. The plan had half of the clerks that
-  the laws want, and by December an eighth of all coin lay in the treasury. The plan is mended, the loop is not (`law_and_offices`, `schooling`).
+  the laws want, and by December an eighth of all coin lay in the treasury. The plan is mended, and so is the loop (`schooling`): a hall
+  offered for the first of its clerks four times what the last one had cost, was mostly the only one who asked, and paid that. It says one
+  wage now, by the mean of years, and puts it up by a twenty-fifth in a week in which nobody comes and there was coin for him. What it pays for
+  goods is still the last price and up to four times that, with the same end where only a hall buys (linen for a hospital at 33,000 pounds a tonne, 1871).
   Tried and taken back: asking the plan what chance of a place farm people have (`FIRST_PLACE`). With so many
   idle an hour of one's own is worth so little that families hold every field, and nobody is hired.
   Tried and left in no file: grass, hay and plough each with a knob of its own in the search (`think_out`).

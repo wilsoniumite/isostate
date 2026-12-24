@@ -698,6 +698,8 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         let learns: u32 = g.kids.iter().filter(|k| k.trade == Some(t)).map(|k| k.n[0] + k.n[1]).sum();
         if learns > 0 { out.push((format!("learns.{}", trade.name), learns as f64)); }
     }
+    let kept: f32 = g.servants.iter().filter(|s| look.facts.trades[s.trade].study_years > 0.0).map(|s| s.hours).sum();
+    if kept > 0.0 { out.push(("keeps.scholars".into(), kept as f64)); }
     for (level, name) in ["first", "high", "study"].iter().enumerate() {
         out.push((format!("school.{name}.asks"), g.school_need[level] as f64));
         out.push((format!("school.{name}.gets"), g.school_got[level] as f64));

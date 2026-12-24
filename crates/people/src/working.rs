@@ -221,11 +221,15 @@ pub(crate) struct Called { pub group: GroupId, pub trade: TradeId, pub n: f32 }
 /// teacher are wanted than all who know it here could give, and there is coin for them, whoever wants
 /// them takes on somebody who reads best and would come for a learner's pay. So the first school of a
 /// country finds its first teachers, and a hall whose clerks have died others. What is learnt at a
-/// university is learnt there, or beside somebody who does it.
+/// university is learnt there, or beside somebody who does it. But where nobody in a town does it, the first
+/// one teaches himself: an attorney's son who built instruments became the first who called himself a
+/// civil engineer. He has to have been to school for as long as a university asks for.
 pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
     let mut out = Vec::new();
-    for (t, trade) in ctx.kit.trades.iter().enumerate().filter(|(_, k)| k.school > 0.0 && k.study <= 0.0 && !k.quick) {
+    for (t, trade) in ctx.kit.trades.iter().enumerate().filter(|(_, k)| k.school > 0.0 && !k.quick) {
         let now = &town.trades[t];
+        if trade.study > 0.0 && now.hands + now.learners > 0.0 { continue; }
+        let reads = if trade.study > 0.0 { trade.school - trade.study - 1.0 } else { 1.0 };
         let gap = now.jobs + now.short - now.hands;
         let line = &ctx.look.board.wares[(town.id, trade.ware)];
         // Less than half a day of one of them is found somehow.
@@ -236,7 +240,7 @@ pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
             // What an hour brings them where they are. Of a trade with too few places only a part is work.
             let hour = |t: Option<TradeId>| t.map_or(0.0, |t| town.trades[t.index()].hour * town.trades[t.index()].place.min(1.0));
             let has = [hour(g.kind.trade), hour(g.other), g.bench_hour as f64, g.own.hour as f64, rest(town.times.rest, g)].into_iter().fold(0.0, f64::max);
-            g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.school >= 1.0 && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
+            g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.school as f64 >= reads && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
         };
         let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.school.total_cmp(&b.school).then(b.id.cmp(&a.id))) else { continue };
         // Of a couple one works at it, and a beginner does a third of what he will. They are not all
