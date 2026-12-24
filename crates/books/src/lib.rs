@@ -43,6 +43,9 @@ mod desk;
 mod due;
 mod index;
 mod stock;
+mod together;
+
+pub use together::Batch;
 
 use base::*;
 use facts::Catalogue;

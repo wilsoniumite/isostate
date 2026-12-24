@@ -259,6 +259,16 @@ fn run(b: &mut Books, store: StoreId, takes: &[(GoodId, Amount)], gives: &[(Good
     if !store_stands(b, store) || takes.iter().chain(gives).any(|g| g.0.index() >= known) {
         return BookDone::Refused;
     }
+    let (goods, tally) = (&mut b.stores[store].goods, &mut b.tally.goods);
+    BookDone::Ran(run_in(goods, takes, gives, |good, went, came| {
+        tally[good].went += went;
+        tally[good].came += came;
+    }))
+}
+
+/// The run itself, in the store where it happens. Says which share of it could be done, and tells of
+/// each good how much went and how much came.
+pub(crate) fn run_in(goods: &mut Vec<(GoodId, Amount)>, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], mut moved: impl FnMut(GoodId, Amount, Amount)) -> f64 {
     // The scarcest thing decides, as a fraction of two whole numbers: so many there of so
     // many wanted. With it nothing can come out a grain above what is there.
     let (mut there, mut wanted) = (1i64, 1i64);
@@ -270,22 +280,22 @@ fn run(b: &mut Books, store: StoreId, takes: &[(GoodId, Amount)], gives: &[(Good
         if needs <= 0 {
             continue;
         }
-        let has = stock::has(&b.stores[store].goods, *good).0.min(needs);
+        let has = stock::has(goods, *good).0.min(needs);
         if (has as i128) * (wanted as i128) < (there as i128) * (needs as i128) {
             (there, wanted) = (has, needs);
         }
     }
     let part = |amount: Amount| Amount((amount.0.max(0) as i128 * there as i128 / wanted as i128) as i64);
     for (good, amount) in takes {
-        let taken = stock::take(&mut b.stores[store].goods, *good, part(*amount));
-        b.tally.goods[*good].went += taken;
+        let taken = stock::take(goods, *good, part(*amount));
+        moved(*good, taken, Amount::NONE);
     }
     for (good, amount) in gives {
         let given = part(*amount);
-        stock::put(&mut b.stores[store].goods, *good, given);
-        b.tally.goods[*good].came += given;
+        stock::put(goods, *good, given);
+        moved(*good, Amount::NONE, given);
     }
-    BookDone::Ran(there as f64 / wanted as f64)
+    there as f64 / wanted as f64
 }
 
 // ---------------------------------------------------------------- promises
