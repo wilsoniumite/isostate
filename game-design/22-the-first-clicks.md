@@ -59,7 +59,7 @@ After the first January comes a sixth: *The tool works did well. Always?*
 
 > "Just like clicking points on the map and watching the viaducts appear and seeing the cost estimate for like that stretch of rail."
 
-You have now asked for this twice, and I had cut it down to two clicks both times. I give in gladly.
+At the table you thought that a click on two towns would do, and I wrote down just that. But you were not looking at the land then. This is better.
 
 - **Click where it starts.** From there a line follows the pointer over the land and finds its own way round the hill.
 - **Every click sets a peg.** The stretch behind it stands there as a pale model: cutting, bank, bridge, viaduct, tunnel. On it stands its cost, and dear stretches are drawn thicker. Pull a peg, and the arches grow or vanish.
