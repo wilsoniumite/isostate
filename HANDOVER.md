@@ -10,7 +10,7 @@ this is yours just as much as it is mine."
    gets a place there first. Her words in quotation marks say what she wants and why; they are hunches to be tested
    and no laws. Question them, and tell her when a test goes against one (24 December).
 3. `git log`, `git status` and `git worktree list` say what is under way. Builders work in
-   worktrees on branches of their own; you merge. **Nothing is pushed anywhere without her word.**
+   worktrees on branches of their own; you merge. `main` is pushed when it has moved, and releases go out, without asking; what cannot be undone, costs money or is posted elsewhere in her name is asked first (below).
 4. After every compaction, and before calling a stage done, run the workflow `zoom-out`
    (`.claude/workflows/zoom-out.js`) and log the answer in `ROADMAP.md`.
 
@@ -47,12 +47,12 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, and what was left of the ways. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, and merchants who close a gap. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 16:22 |
+| Piece | Copy | Branch | State at 17:45 |
 |---|---|---|---|
-| a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | three investigators, a builder after them |
-| merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
+| a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | the three investigators have handed in, a judge ranks what they found, a builder after that |
+| carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
 | who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | builder, on top of `piece/learned-losses` and the mended dinner |

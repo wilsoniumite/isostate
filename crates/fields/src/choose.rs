@@ -107,6 +107,8 @@ pub struct Verdict {
     pub herds: [(u16, f32); BEASTS_KEPT],
     pub pays: u32,
     pub feeds: [f32; 3],
+    /// Pounds that a tonne of each is worth to him in his town, less the way home and the spreading.
+    pub feeds_worth: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
     /// Hours to dig it and spread it.
@@ -554,14 +556,16 @@ impl Eye<'_> {
         worth
     }
 
-    /// A tonne of fertiliser on the field: the good, and pounds with the road and spreading.
-    fn sack(&self, gate: &Gate) -> Option<(GoodId, f64)> { self.brought(gate, self.f.lay.ids.fertiliser?) }
-    fn brought(&self, gate: &Gate, good: GoodId) -> Option<(GoodId, f64)> {
+    /// A tonne of fertiliser on the field, as [`Self::brought`] says.
+    fn sack(&self, gate: &Gate) -> Option<(f64, f64)> { self.brought(gate, self.f.lay.ids.fertiliser?) }
+    /// What the way and the spreading cost, and that with the price.
+    fn brought(&self, gate: &Gate, good: GoodId) -> Option<(f64, f64)> {
         let ware = self.look.facts.ware(facts::Ware::Good(good));
         // Only what is really sold there. A price somebody might ask one day feeds no field.
         let price = prices::line(self.look, gate.town, ware)?.price?.to_f64();
         let weight = self.look.facts.goods[good].weight_t;
-        Some((good, price + (gate.road.tonne as f64 + self.look.given(&SPREAD_HOURS) * gate.hour[OTHER]) * weight))
+        let way = (gate.road.tonne as f64 + self.look.given(&SPREAD_HOURS) * gate.hour[OTHER]) * weight;
+        Some((way, price + way))
     }
 
     /// Everything this market would make of the tract.
@@ -1050,11 +1054,14 @@ impl Eye<'_> {
         let sour = 1.0 - self.soil.sweet as f64;
         let gains = r.uses[PLOUGH].gross * g_(&SOUR_COSTS) * sour * sour;
         let lasts = maths::annuity(self.patience, g_(&SOURS_YEARS)) * 0.7;
-        let lime = lay.ids.lime.and_then(|l| self.brought(gate, l)).map_or(f64::INFINITY, |(_, pounds)| pounds * g_(&LIME_T) * sour);
+        let kiln = lay.ids.lime.and_then(|l| self.brought(gate, l));
+        let lime = kiln.map_or(f64::INFINITY, |(_, pounds)| pounds * g_(&LIME_T) * sour);
         let marl = g_(&MARL_HOURS) * sour * gate.hour[OTHER];
         if gains * lasts > lime.min(marl) {
             if lime <= marl {
                 v.feeds[0] = (g_(&LIME_T) * sour * fields) as f32;
+                // Before he gives more than the marl costs he digs marl.
+                v.feeds_worth[0] = ((gains * lasts).min(marl) / (g_(&LIME_T) * sour) - kiln.map_or(0.0, |k| k.0)).max(0.0) as f32;
             } else {
                 v.marl = 1.0 / g_(&COURSE_YEARS) as f32;
                 v.marl_hours = (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
@@ -1070,11 +1077,11 @@ impl Eye<'_> {
         let mut pool = self.soil.food.map(|x| x as f64);
         let sources = [(1, self.sack(gate)), (2, lay.ids.manure.and_then(|k| self.brought(gate, lay.goods[k as usize])))];
         for (n, source) in sources {
-            let Some((_, pounds)) = source else { continue };
+            let Some((way, pounds)) = source else { continue };
             let held: f64 = holds[n].iter().sum();
             if held <= 0.0 { continue; }
             let dose = g_(&DOSE_KG) / held;
-            let mut spread = 0.0;
+            let (mut spread, mut gained) = (0.0, 0.0);
             for _ in 0..12 {
                 let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
                 let mut gain = 0.0;
@@ -1091,9 +1098,11 @@ impl Eye<'_> {
                 }
                 if gain <= pounds { break; }
                 spread += dose;
+                gained += gain * dose;
                 for j in 0..3 { pool[j] += dose * holds[n][j]; }
             }
             v.feeds[n] = (spread * fields) as f32;
+            if spread > 0.0 { v.feeds_worth[n] = (gained / spread - way).max(0.0) as f32; }
         }
     }
 
