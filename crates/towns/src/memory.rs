@@ -67,7 +67,7 @@ pub(crate) struct Town {
     /// Of those who live in each way, in the order of `LivesOn`, the share whose rooms are out
     /// in the villages. They are counted on every market day for rooms; until the first there is
     /// only a guess of how many of everybody live in the town.
-    pub out: [f32; 6],
+    pub out: [f32; board::LIVINGS.len()],
     pub counted: bool,
     pub inside: f32,
     /// The most who ever belonged to it, and when.
@@ -87,18 +87,18 @@ impl Town {
             offers: Vec::new(), looked: None, kmh: 0.0,
             way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
-            people: 0, country: 0, out: [0.0; 6], counted: false, inside: 0.0, most: (0, day), poor_since: None,
+            people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None,
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
     /// The share of each kind of people who live in its villages. While nobody has counted,
     /// farm people do first of all, and of the others as many as make up the number.
-    pub fn lives_out(&self, kinds: &[f64; 6]) -> [f32; 6] {
+    pub fn lives_out(&self, kinds: &[f64; board::LIVINGS.len()]) -> [f32; board::LIVINGS.len()] {
         if self.counted { return self.out; }
         let (all, land) = (kinds.iter().sum::<f64>(), kinds[LivesOn::Land as usize]);
         let country = all * (1.0 - self.inside as f64);
         let others = ((country - land).max(0.0) / (all - land).max(1.0)).min(1.0) as f32;
-        let mut out = [others; 6];
+        let mut out = [others; board::LIVINGS.len()];
         out[LivesOn::Land as usize] = if land > 0.0 { (country / land).min(1.0) as f32 } else { 1.0 };
         out
     }

@@ -561,7 +561,7 @@ impl Part for Trade {
             // Nobody waits longer than from one round to the next. While the carriers are further
             // behind than that, villagers go with a cart of their own.
             let comes = c.round_waits <= 7.0;
-            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0, seat_kmh: c.pace }; }
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0, seat_kmh: c.pace, rides: c.purse }; }
         }
     }
 

@@ -238,7 +238,9 @@ pub(crate) fn rides(look: &Look, common: &Common, town: TownId, fares: &[Fare]) 
     let (mut km, mut pays, mut hours) = (0.0, 0.0, 0.0);
     for (there, people) in journeys(look, common, town) {
         let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
-        let links: Vec<&ways::Link> = route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)).collect();
+        // A tram goes no further than the last houses, and is paid for by the ride.
+        let of_the_town = |id: &LinkId| look.board.trams.iter().any(|t| t.link == *id);
+        let links: Vec<&ways::Link> = route.links.iter().filter(|(id, _)| !of_the_town(id)).filter_map(|(id, _)| look.ways.links.get(*id)).collect();
         // Nobody rides half of the way and walks the other half between two towns.
         let seat = |l: &ways::Link| fares.get(l.kind.index()).filter(|f| f.rider != NOBODY);
         if links.is_empty() || !links.iter().all(|l| seat(l).is_some()) { continue; }

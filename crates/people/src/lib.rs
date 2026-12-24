@@ -21,7 +21,9 @@
 //! | `using` | eating, burning, wearing out |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
-//! | `life`, `learning`, `moving`, `sickness` | what becomes of people |
+//! | `life`, `learning`, `moving` | what becomes of people |
+//! | `cures`, `sickness` | what keeps them alive, and what goes about from town to town |
+//! | `studies` | going away to a university, and where they settle afterwards |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
 //! | `passing` | who joins which group, and what they bring |
@@ -37,6 +39,7 @@
 
 mod about;
 mod buying;
+mod cures;
 mod frontier;
 mod given;
 mod group;
@@ -54,6 +57,7 @@ mod rooms;
 mod shelf;
 mod sickness;
 mod stakes;
+mod studies;
 mod telling;
 mod town;
 mod usual;
@@ -136,6 +140,7 @@ pub struct People {
     /// on the board before tonight. Its people come along tomorrow.
     later: Vec<passing::Moved>,
     sea: Sea,
+    studies: studies::Studies,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -369,8 +374,13 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
             g.helped += ((much - used) * n) as f32;
         }
     }
-    if kit.schooling == Some(h as u16) {
-        g.school_had += much as f32;
+    if let Some(level) = kit.level(h) {
+        g.school_had[level] += much as f32;
+        if level == kit::STUDY { g.places += much as f32; }
+    }
+    if let Some(n) = k.heal {
+        if g.healed.len() <= n as usize { g.healed.resize(kit.heals.len(), cures::Healed::default()); }
+        g.healed[n as usize].since += much as f32;
     }
 }
 
@@ -385,13 +395,15 @@ impl Part for People {
         self.meet_new_towns(look, &kit, &ages);
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
+        self.studies.look_about(look, &kit, &self.faces);
         let outs = {
-            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies);
             // Towns do not touch one another, so each can have a thread of its own. What
             // they leave to be done is joined in the order of the towns.
             self.towns.par_iter_mut().map(|t| t.day(&ctx)).collect::<Vec<_>>()
         };
         self.settle(look, &kit, outs, tray);
+        self.study(look, &kit, tray);
         self.sea(look, &kit, tray);
         for (face, town) in self.faces.iter_mut().zip(&self.towns) {
             if town.touched == look.day {

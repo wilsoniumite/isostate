@@ -29,7 +29,7 @@ pub enum What {
     /// A line, a mine or a large works that is being built will cost more than was thought.
     CostsMore,
     IdeaFirst, IdeaSpread, IdeaForgotten,
-    HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Hunger, Sickness, Settlers,
+    HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Hunger, Sickness, Settlers, Graduates,
     PriceRan, GoodFirst, GoodGone,
     FirmFounded, FirmFailed, BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,

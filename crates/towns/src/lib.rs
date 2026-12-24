@@ -22,6 +22,7 @@
 //! | `rooms` | letting homes and shops |
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `lofts` | homes in old walls that stand empty |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `ground`, `life` | leases; what a market saves; market areas, keeping and ending |
 //!
@@ -62,6 +63,7 @@ mod halves;
 mod homes;
 mod layout;
 mod life;
+mod lofts;
 mod markets;
 mod memory;
 mod name;
@@ -122,6 +124,8 @@ pub struct Towns {
     called: Vec<Called>,
     /// The largest towns, in order.
     large: Vec<TownId>,
+    /// Works that stand cold, and what is asked for them.
+    old_works: BTreeMap<WorksId, Coin>,
     /// Where the player has ended a town.
     shut: Vec<Spot>,
     /// The day the old country was laid out.
@@ -285,6 +289,42 @@ impl Towns {
         }
     }
 
+    /// On the morning after a river has gone back, some of the houses that stood in it are not
+    /// there any more, and the others are the worse for it until their landlords have had them mended,
+    /// which is for `building` to do. What families had in the house is for `people` to count.
+    fn after_floods(&self, look: &Look, tray: &mut Tray) {
+        for f in look.board.floods.iter().filter(|f| f.is_just_over(look.day) && !f.held) {
+            let mut fell: BTreeMap<TownId, (u32, Spot)> = BTreeMap::new();
+            for low in cost::low_streets(look, f.reach, f.peak_m as f64) {
+                if look.board.walled(f.reach, low.along_m, low.left) >= f.peak_m { continue; }
+                let (falls, wet) = cost::wet_house(look, low.deep_m);
+                let s = &look.land.streets[low.what];
+                for h in &s.houses {
+                    let by = cost::wet_wear(wet);
+                    if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
+                    let many = h.count as f64 * falls;
+                    let luck = look.luck(s.key, "which houses the river took").who(look.facts.builds[h.build].key).nth(h.built as i64);
+                    let count = many.floor() as u32 + u32::from(luck.happens(many - many.floor()));
+                    if count == 0 { continue; }
+                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count: count.min(h.count) });
+                    let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
+                    fell.entry(s.town).or_insert((0, at)).0 += count.min(h.count);
+                }
+            }
+            for (town, (count, at)) in fell {
+                tray.tell(Happening {
+                    day: look.day,
+                    what: What::Flood,
+                    of: vec![Thing::Reach(f.reach), Thing::Town(town)],
+                    at: Some(at),
+                    said: Said::new("towns.told.river_took").with(Arg::Number(count as f64, Unit::Count)).with(Arg::Town(town)),
+                    because: None,
+                    weight: maths::sqrt(count as f64 / look.given(&given::ROW_FROM).max(1.0)) as f32,
+                });
+            }
+        }
+    }
+
     /// A street has its number: enter it, take its ground, and send for the builders.
     fn street_laid(&mut self, look: &Look, id: StreetId, new: NewStreet, tray: &mut Tray) {
         let line = &look.land.streets[id].line;
@@ -348,8 +388,10 @@ impl Part for Towns {
         self.note_fares(look, &today);
         first::hand_out(self, look, &today, tray);
         rooms::enter(self, look);
+        self.after_floods(look, tray);
         self.towns_day(look, &today, tray);
         self.streets_day(look, &today, tray);
+        self.lofts_day(look, &today, tray);
         self.villages_day(look, &today, tray);
         self.tracts_day(look, &today, tray);
         self.onto_the_ways(tray);
@@ -380,6 +422,7 @@ impl Part for Towns {
                 Call::District { tract, to, .. } => {
                     if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
                 }
+                Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
                 _ => {}
             }
@@ -418,7 +461,7 @@ impl Part for Towns {
                     what: t.what,
                     people: 0,
                     country: 0,
-                    out: [0.0; 6],
+                    out: [0.0; board::LIVINGS.len()],
                     way_km: 0.0,
                     journeys: 0.0,
                     kmh: 0.0,
@@ -509,7 +552,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         what: f.what,
         people: f.people,
         country: f.country_people,
-        out: [0.0; 6],
+        out: [0.0; board::LIVINGS.len()],
         way_km: 0.0,
         journeys: 0.0,
         kmh: 0.0,

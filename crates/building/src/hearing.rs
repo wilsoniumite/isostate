@@ -7,7 +7,7 @@ use crate::joins::Place;
 use crate::menders::Minded;
 use crate::names::Named;
 use crate::project::{Also, Over, Phase, Project, tag};
-use crate::{Building, Net, SELF, begin, built_call, given, links, prices, roads};
+use crate::{Building, SELF, begin, built_call, given, links, prices, roads};
 use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
@@ -18,7 +18,13 @@ use ways::{NodeWhat, WayAct};
 impl Building {
     pub(crate) fn hear_call(&mut self, look: &Look, call: &Call, tray: &mut Tray) {
         match call {
-            Call::Build(plan) => { self.begin(look, (**plan).clone(), begin::Extra::default(), tray); }
+            Call::Build(plan) => {
+                let mut plan = self.find_streets(look, (**plan).clone());
+                let also: Vec<_> = crate::water::for_a_town(look, &plan).into_iter().collect();
+                // The lake is on the same bill, and whoever lends on it is told so.
+                if let Some(coin) = also.first().and_then(|a| Some(cost::build(look, plan.town, a.build, a.size)?.coin + cost::ground(look, plan.town, &a.plot.work).coin)) { plan.cost += Coin::from_f64(coin); }
+                self.begin(look, plan, begin::Extra { also, ..begin::Extra::default() }, tray);
+            }
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
@@ -163,7 +169,7 @@ impl Building {
     }
 
     /// A blow that the owner's usual upkeep does not cover: a flood, a fire, a burst boiler.
-    fn mend_at_once(&mut self, look: &Look, tray: &mut Tray, site: SiteId, bill: Coin) {
+    pub(crate) fn mend_at_once(&mut self, look: &Look, tray: &mut Tray, site: SiteId, bill: Coin) {
         let Some(s) = look.land.sites.get(site).filter(|s| s.gone.is_none()) else { return };
         let Some(town) = s.town.filter(|t| prices::stands(look, *t)).or_else(|| links::town_near(look, s.gate)) else { return };
         let of = self.of_site.get(&site).and_then(|p| self.past.get(p)).and_then(|a| begin::main_part(look, &a.what)).map(|m| m.0);
@@ -259,7 +265,9 @@ impl Building {
             self.forget_link(*link);
             if look.ways.links.get(*link).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road) { self.join(look.day, Place::Node(*a), Place::Node(*b), 1.0); }
         }
-        if let ProjectWhat::Net { build, km } = &p.plan.what { self.nets.push(Net { town: p.town, build: *build, metres: *km as f64 * 1000.0, owner: p.plan.for_whom }); }
+        self.laid(look, &p, tray);
+        self.wall_built(look, &p, true, tray);
+        self.dam_built(p.id, p.site());
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -306,6 +314,13 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        // Nobody comes to a tram by train: it has no station, and begins in the market place. One that a
+        // player draws to another town is a railway in the road.
+        let in_town = links::town_near(look, ends[0]) == links::town_near(look, ends[1]);
+        if in_town && crate::trams::is_tram(kind) && matches!(p.plan.for_whom, Party::Council(_) | Party::State) {
+            let links = if p.links.is_empty() { vec![link] } else { p.links.clone() };
+            return self.tram_opened(look, p.town, links);
+        }
         if kind.medium == Medium::Road || line.in_place { return; }
         for (i, spot) in ends.iter().enumerate() {
             if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }
@@ -334,6 +349,8 @@ impl Building {
 
     pub(crate) fn gave_up(&mut self, look: &Look, mut p: Project, why: Said, tray: &mut Tray) {
         self.leave_standing(look, &mut p, why.clone(), tray);
+        self.wall_built(look, &p, false, tray);
+        self.dam_built(p.id, None);
         self.closing.push(p.id);
         self.fresh.push(p.id);
         self.talked_of(look, &p, false);
@@ -391,6 +408,21 @@ impl Building {
             EditWhat::Public { at, build, size } => {
                 let (Some(town), Some(b), Some(tract)) = (links::town_near(look, *at), look.facts.builds.get(*build), look.land.tract_at(*at)) else { return false };
                 if Named::of(look.facts).is_harbour(*build) { self.shut_quays.retain(|t| *t != town); }
+                if b.kind == facts::BuildKind::WayPiece && !crate::names::of_ways(look.facts, *build) {
+                    // Pipes and wires by the metre, along the streets next to where they lie already.
+                    let plan = Plan { for_whom: self.whose_net(look, town, *build), purse: PurseId(0), town, what: ProjectWhat::Net { build: *build, km: *size / 1000.0, streets: Vec::new() }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+                    let plan = self.find_streets(look, plan);
+                    if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return false; }
+                    self.put_there(look, tray, town, plan.for_whom, plan.what, None, Vec::new());
+                    return true;
+                }
+                if Named::of(look.facts).reservoir == Some(*build) {
+                    // A lake wants a valley: the best one near the spot that was pointed at.
+                    let near = look.given(&given::WATER_NEAR_M) * 2.0;
+                    let Some(d) = cost::best_dam(look, town, *at, near, None, cost::DamFor::Water { m3: *size as f64 * 1.0e6 }, Party::Council(town)) else { return false };
+                    self.put_there(look, tray, town, Party::Council(town), ProjectWhat::Dam { build: *build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32 }, None, Vec::new());
+                    return true;
+                }
                 let side = maths::sqrt((b.floor_m2 + b.yard_m2).max(20.0) * (*size as f64).max(0.01));
                 let edge = Ring::rectangle(*at, side, side, 0.0);
                 let gate = edge.0[0].toward(edge.0[1], 0.5);

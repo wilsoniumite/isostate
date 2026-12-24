@@ -150,7 +150,7 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let last = last_whole(&st.games);
-    let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), El::Space(10.0)];
+    let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), faint(st.say(&Said::new("start.version").with(Arg::Name(env!("CARGO_PKG_VERSION").to_string())))), El::Space(10.0)];
     let picture = last.and_then(|g| Some(st.gallery.file(g.picture.as_ref()?, g.kept)));
     if let Some(g) = last {
         if let Some(picture) = picture { list.push(El::Picture { picture, wide: 200.0, high: 125.0, on: false, tip: None, act: Some(Act::Continue) }); }

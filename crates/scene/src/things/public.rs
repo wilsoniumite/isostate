@@ -81,7 +81,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
     // Whatever is no house but a field of vessels or a pavement is laid out like a works.
     let yard = match name {
         "church" | "park" => GroundInk::Grass,
-        "school" | "hospital" | "university" | "care_home" => GroundInk::Garden,
+        "school" | "high_school" | "hospital" | "university" | "care_home" => GroundInk::Garden,
         "car_park" => GroundInk::Tar,
         _ if kind.floor_m2 <= 0.0 => GroundInk::Grass,
         _ => GroundInk::Paving,
@@ -101,8 +101,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         }
         "market_hall" => PieceWhat::Public(Public::MarketHall),
         // One large building and not several small ones, as far as its ground holds it.
-        "school" | "town_hall" | "hospital" => {
-            let of_size = |size| PieceWhat::Public(match name { "school" => Public::School { size, decade: ten }, "hospital" => Public::Hospital { size, decade: ten }, _ => Public::TownHall { size, decade: ten } });
+        "school" | "high_school" | "town_hall" | "hospital" => {
+            let of_size = |size| PieceWhat::Public(match name { "school" | "high_school" => Public::School { size, decade: ten }, "hospital" => Public::Hospital { size, decade: ten }, _ => Public::TownHall { size, decade: ten } });
             let mut large: u8 = if size < 0.55 { 0 } else if size < 1.9 { 1 } else { 2 };
             while large > 0 { let [w, d] = takes(b, &of_size(large)); if w * 0.75 <= long.max(deep) && d * 0.75 <= long.min(deep) { break; } large -= 1; }
             of_size(large)
@@ -152,7 +152,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         }
     }
     if spire && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
-    if name == "school" && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
+    if matches!(name, "school" | "high_school") && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
 }
 
 /// The year a thing on a site was built: what the council's list says, or its builders, or

@@ -34,6 +34,7 @@ pub struct File {
     pub helper: Vec<Helper>,
     pub trade: Vec<Trade>,
     pub want: Vec<Want>,
+    pub sickness: Vec<Sickness>,
     pub idea: Vec<Idea>,
     pub law: Vec<Law>,
     pub way: Vec<WayKind>,
@@ -323,6 +324,9 @@ pub struct Good {
     pub needs_at_home: Vec<String>,
     /// What using one measure takes: petrol for a car, power for a lamp.
     pub uses: Bill,
+    /// What has to lie under or over the street before it comes to a house there: the build of
+    /// one metre of it. Left out for whatever is carried to the door.
+    pub laid_as: Option<String>,
     /// Finished, and a pleasure to own because it is new (design page 9).
     pub novelty: bool,
     /// How it burns, if it is a fuel.
@@ -331,6 +335,8 @@ pub struct Good {
     pub turns: Option<Turns>,
     /// For what is picked up when other things are worn out: of what, and how much of it.
     pub left_of: Option<LeftOf>,
+    /// For what heals, or keeps somebody from falling ill, and is no hour of anybody's.
+    pub cure: Option<Cure>,
     /// About when history had it common. A guide for the picture and the encyclopedia.
     /// No rule reads it.
     pub common: Option<i32>,
@@ -352,6 +358,23 @@ pub struct LeftOf {
     pub of: Vec<String>,
     /// Share by weight that is picked up. The rest rusts, rots, or lies where it fell.
     pub saved: f64,
+}
+
+/// A powder, a needle, a pair of spectacles. Nobody has a use for more of it than he needs, so
+/// it does not stand in for a nurse, nor for another cure. What it does to deaths is said by the
+/// ideas, whose effect names the good it needs (`of`, in `facts/README.md`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cure {
+    /// Measures a year for each person at which everybody who needs it has it; of what lasts,
+    /// measures that are in use.
+    pub a_head: f64,
+    /// The service of whoever gives it, and how many measures of that it takes a year for each
+    /// person. Left out where anybody can take it for himself.
+    pub by: Option<String>,
+    pub by_a_head: f64,
+    /// Years for which somebody who has had it is the better for it.
+    pub keeps_years: f64,
 }
 
 /// What a fuel gives. The last four are for one that is laid in a furnace among the ore,
@@ -672,6 +695,8 @@ pub struct Build {
     pub storeys: [u32; 2],
     /// How much warmth a room of it loses, beside a brick cottage at 1.
     pub leaks_warmth: f64,
+    /// It is put into walls that stand, and has none of its own.
+    pub within: bool,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
@@ -834,6 +859,9 @@ pub struct Trade {
     /// Years to learn it at school, and at work.
     pub school_years: f64,
     pub work_years: f64,
+    /// Of the years at school, the last so many are spent at a university. Where there is none in
+    /// reach they are learnt beside somebody who knows them, and that takes longer.
+    pub study_years: f64,
     /// How much of the work asks for strength, 0 to 1.
     pub strength: f64,
     /// Learnt at home from one's parents.
@@ -873,6 +901,32 @@ pub struct Want {
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// Something that goes about from town to town now and then (design page 9). One more is one
+/// more entry.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sickness {
+    pub key: String,
+    /// Which part of all fevers that begin are this one.
+    pub often: f64,
+    /// How far it goes by foul water and not from mouth to mouth, 0 to 1.
+    pub by_water: f64,
+    /// How hard it hits the young, the grown and the old, beside a fever on the middle.
+    pub young: f64,
+    pub grown: f64,
+    pub old: f64,
+    /// Years for which somebody who lived through it is safe.
+    pub safe_years: f64,
+    /// The cure that keeps people from it, once this idea is known.
+    pub held_by: Option<String>,
+    pub held_from: Option<String>,
+    /// The cure that saves most of those who have it.
+    pub cured_by: Option<String>,
+    pub wikipedia: Option<String>,
+    pub mark: Mark,
     pub source: String,
 }
 

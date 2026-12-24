@@ -51,6 +51,9 @@ pub enum Call {
     ForSale { works: WorksId, least: Coin },
 
     // From `towns`
+    /// Somebody has paid for an old works that stood for sale, to make homes of it. It keeps its
+    /// walls and makes nothing any more; the rooms are let in the street beside it.
+    TakeWalls { works: WorksId, by: Party },
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes
@@ -142,9 +145,12 @@ pub enum ProjectWhat {
     Public { build: BuildId, size: f32 },
     /// Drains, ditches, terraces, walls along a river.
     Ground { build: BuildId, tract: TractId, m2: i64 },
-    Dam { build: BuildId, reach: ReachId, high_m: f32 },
-    /// Pipes or wires along a town's streets.
-    Net { build: BuildId, km: f32 },
+    /// Across a river, so many metres along its line as it is written.
+    Dam { build: BuildId, reach: ReachId, along_m: f32, high_m: f32 },
+    /// Pipes or wires along a town's streets. Whoever only knows how much of it is wanted leaves the
+    /// streets out, and `building` looks for them: those next to where it lies already, and first
+    /// where most people live.
+    Net { build: BuildId, km: f32, streets: Vec<StreetId> },
     /// A hole bored to see what is below.
     Bore { at: Spot, deep_m: f32 },
 }

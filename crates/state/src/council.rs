@@ -116,11 +116,14 @@ fn reach(s: &State, look: &Look, t: TownId, c: &Council, force: &InForce) -> Rea
     let of_town = people / (line.everybody() as f64).max(1.0);
     let learnt = look.board.effects.times(Some(t), "deaths.crowding", None).clamp(0.0, 1.0);
     // The law says when school ends.
-    let pupils = if force.school_to > 0.0 { chores::children(look, t, look.given(&SCHOOL_FROM), force.school_to) } else { 0.0 };
+    let high = look.given(&HIGH_FROM);
+    let pupils = chores::children(look, t, look.given(&SCHOOL_FROM), force.school_to.min(high));
+    let older = chores::children(look, t, high, force.school_to);
     Reach {
         people,
         income: sum.income * of_town,
         pupils,
+        older,
         students: s.students.get(t).copied().unwrap_or(0.0),
         paupers: sum.hungry,
         streets_m: c.streets_m,
@@ -269,7 +272,10 @@ fn show(c: &mut Council, look: &Look, force: &InForce, reach: &Reach) {
         drains: met("drains"),
         // Of all children the law sends to school, those with a desk and a teacher that
         // everybody pays for.
-        schools: met("school") * force.school_paid.clamp(0.0, 1.0) as f32,
+        schools: {
+            let (young, older) = (reach.pupils as f32, reach.older as f32);
+            (met("school") * young + met("high_school") * older) / (young + older).max(1.0) * force.school_paid.clamp(0.0, 1.0) as f32
+        },
         beds: met("hospital"),
         poor_beds: met("workhouse"),
         parks_m2: parks as i64,

@@ -22,6 +22,9 @@
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
 //! | `stretch` | a road from town to town, though gates have cut it into many links |
 //! | `water` | dams and lakes |
+//! | `trams` | rails in the streets, and who rides |
+//! | `walls` | what floods have cost, and the banks put up against them |
+//! | `nets` | gas, current, telephone lines, water and drains, street by street |
 //!
 //! # Its parties
 //!
@@ -60,6 +63,7 @@ mod joins;
 mod links;
 mod menders;
 mod names;
+mod nets;
 mod old;
 mod parish;
 mod posting;
@@ -73,6 +77,8 @@ mod stretch;
 mod traffic;
 mod unforeseen;
 mod usual;
+mod trams;
+mod walls;
 mod water;
 
 pub use given::GIVENS;
@@ -90,6 +96,7 @@ use company::{Company, Stop};
 use joins::Join;
 use links::Tolling;
 use menders::{Menders, Minded};
+use nets::Net;
 use project::{Over, Project, tag};
 use promote::{Beside, Looked, Looking, Payer};
 use rayon::prelude::*;
@@ -101,10 +108,6 @@ use ways::WayAct;
 
 /// This part itself, among the parties.
 pub(crate) const SELF: Party = Party::Project(ProjectId(0));
-
-/// Pipes or wires under a town's streets.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Net { town: TownId, build: BuildId, metres: f64, owner: Party }
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -123,6 +126,13 @@ pub struct Building {
 
     stops: Vec<Stop>,
     nets: Vec<Net>,
+    trams: Vec<trams::Tram>,
+    /// Lakes that keep water for the fields below.
+    dams: Vec<water::FieldDam>,
+    /// Banks along rivers, those that are being raised, and what places remember of floods.
+    walls: Vec<walls::Wall>,
+    walling: Vec<(ProjectId, walls::Wall)>,
+    rivers: BTreeMap<walls::Place, walls::Remembered>,
     joins: Vec<Join>,
     joined: u32,
     /// How many towns the old country has, until its roads are planned; and which of them are
@@ -296,6 +306,20 @@ impl Part for Building {
         self.mind_links(look, tray);
         self.mind_sites(look, tray);
         self.mind_nets(look, tray);
+        self.run_trams(look, tray);
+        {
+            let _step = watch!("act/building/water for the fields");
+            self.dams_for_fields(look, tray);
+        }
+        {
+            let _step = watch!("act/building/floods and walls");
+            self.see_floods(look, tray);
+            self.mind_rivers(look, tray);
+        }
+        {
+            let _step = watch!("act/building/what lies in the streets");
+            self.grow_nets(look, tray);
+        }
         self.clear_ruins(look, tray);
         {
             let _step = watch!("act/building/tracks to new gates");
