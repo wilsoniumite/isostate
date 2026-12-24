@@ -357,6 +357,8 @@ pub(crate) struct Town {
     /// here and came from there: they have kin at home, and some of them go back.
     pub kin: Vec<(TownId, f64)>,
     pub roots: Vec<(TownId, f64)>,
+    /// Towns that people here have heard of.
+    pub heard: Vec<crate::moving::Heard>,
     /// How likely a woman and a man find a match here ([`couples::matches`]).
     pub matches: [f64; 2],
     /// Couples married within a year or so, their wives' years added up, and the mean age that
@@ -440,6 +442,7 @@ impl Town {
             went_to: Vec::new(),
             kin: Vec::new(),
             roots: Vec::new(),
+            heard: Vec::new(),
             matches: [1.0; 2],
             weddings: [0.0; 2],
             wed_at: ctx.given(&WED_AT),
@@ -574,6 +577,7 @@ impl Town {
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
+        self.heard = crate::moving::hears_of(ctx, self.id);
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
         let over = line.built_m2 as f64 / 1e6;

@@ -30,10 +30,47 @@ use base::*;
 use board::LivesOn;
 use books::BookAct;
 use facts::Medium;
+use serde::{Deserialize, Serialize};
 
 /// Towns where kin live that somebody looks at, and others they have heard of.
 const LOOKS_AT_KIN: i64 = 2;
 const LOOKS_AT_OTHERS: i64 = 3;
+
+/// A town that people of another have heard of.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Heard {
+    pub town: TownId,
+    /// How much sooner than others it comes to mind: a large one, and one that is near.
+    pub weight: f32,
+    /// Hours on foot, where one can go all the way on foot.
+    pub walks: Option<f32>,
+}
+
+/// Nobody has heard of more towns than this. The others are far away or small, and all of them together
+/// would seldom come to mind.
+const HEARD_OF: usize = 48;
+
+/// The towns that people here have heard of, those that come to mind first at the head. Looked up once
+/// a week for the whole town.
+pub(crate) fn hears_of(ctx: &Ctx, town: TownId) -> Vec<Heard> {
+    let Some(routes) = ctx.look.board.routes.get(town) else { return Vec::new() };
+    let (near, fades) = (ctx.given(&HEARD_HOURS), ctx.given(&FAR_FADES));
+    let mut all: Vec<Heard> = ctx
+        .faces
+        .iter()
+        .enumerate()
+        .filter_map(|(t, f)| {
+            let id = TownId::new(t);
+            if !f.alive || f.bare <= 0.0 || id == town { return None; }
+            let r = routes.people.get(id)?.as_ref()?;
+            let weight = maths::sqrt(f.people.max(1.0)) / maths::pow(r.hours as f64 + near, fades);
+            Some(Heard { town: id, weight: weight as f32, walks: (r.hours as f64 <= ctx.given(&WALKS_FOR) && on_foot(ctx, r)).then_some(r.hours) })
+        })
+        .collect();
+    all.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(a.town.cmp(&b.town)));
+    all.truncate(HEARD_OF);
+    all
+}
 
 /// Pounds a year that a couple of this trade would earn in a town.
 fn earns(ctx: &Ctx, face: &Face, trade: Option<TradeId>) -> f64 {
@@ -94,24 +131,10 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
             weights[i] = 0.0;
         }
     }
-    let mut heard: Vec<f64> = ctx
-        .faces
-        .iter()
-        .enumerate()
-        .map(|(t, f)| {
-            let id = TownId::new(t);
-            if !f.alive || f.bare <= 0.0 || id == town.id || look_at.contains(&id) {
-                return 0.0;
-            }
-            match routes.people.get(id) {
-                Some(Some(r)) => maths::sqrt(f.people.max(1.0)) / maths::pow(r.hours as f64 + ctx.given(&HEARD_HOURS), ctx.given(&FAR_FADES)),
-                _ => 0.0,
-            }
-        })
-        .collect();
+    let mut heard: Vec<f64> = town.heard.iter().map(|h| if look_at.contains(&h.town) { 0.0 } else { h.weight as f64 }).collect();
     for n in LOOKS_AT_KIN..LOOKS_AT_KIN + LOOKS_AT_OTHERS {
         if let Some(i) = luck.nth(n).pick(&heard) {
-            look_at.push(TownId::new(i));
+            look_at.push(town.heard[i].town);
             heard[i] = 0.0;
         }
     }
@@ -250,28 +273,19 @@ pub(crate) fn passage(ctx: &Ctx, town: &Town) -> f64 { ctx.given(&PASSAGE_MONTHS
 /// The town to which somebody walks who has nothing: where a day's work can be had that feeds him, where
 /// few go hungry, a near one sooner than a far one and a large one sooner than a small one.
 fn where_bread_is(ctx: &Ctx, town: &Town, luck: Chance) -> Option<TownId> {
-    let routes = ctx.look.board.routes.get(town.id)?;
     let here = ctx.faces.get(town.id.index())?;
     let feeds = |f: &Face| ctx.kit.common.and_then(|t| f.pay.get(t.index())).map_or(0.0, |p| p[MEN]) / f.bare.max(1e-9) * (1.0 - f.hungry);
     let least = feeds(here);
-    let draws: Vec<f64> = ctx
-        .faces
-        .iter()
-        .enumerate()
-        .map(|(t, f)| {
-            let id = TownId::new(t);
-            if id == town.id || !f.alive || f.bare <= 0.0 { return 0.0; }
-            let Some(Some(r)) = routes.people.get(id) else { return 0.0 };
-            let walks = r.hours as f64;
-            if walks > ctx.given(&WALKS_FOR) || !on_foot(ctx, r) || feeds(f) <= least { return 0.0; }
-            (feeds(f) - least) * maths::sqrt(f.people.max(1.0)) / (walks + ctx.given(&HEARD_HOURS))
-        })
-        .collect();
-    luck.pick(&draws).map(TownId::new)
+    let draw = |h: &Heard| {
+        let (Some(walks), Some(f)) = (h.walks, ctx.faces.get(h.town.index()).filter(|f| f.alive && f.bare > 0.0)) else { return 0.0 };
+        (feeds(f) - least).max(0.0) * maths::sqrt(f.people.max(1.0)) / (walks as f64 + ctx.given(&HEARD_HOURS))
+    };
+    let draws: Vec<f64> = town.heard.iter().map(draw).collect();
+    luck.pick(&draws).map(|i| town.heard[i].town)
 }
 
 /// Is it a way that somebody can walk from end to end?
-pub(crate) fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
+fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
     let kind = |link: LinkId| ctx.look.ways.links.get(link).map(|l| ctx.look.facts.way_kinds[l.kind].medium);
     route.links.iter().all(|(link, _)| !matches!(kind(*link), None | Some(Medium::River | Medium::Canal | Medium::Sea | Medium::Air)))
 }

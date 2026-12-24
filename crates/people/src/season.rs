@@ -14,7 +14,6 @@
 use crate::TAG_WORK;
 use crate::given::*;
 use crate::group::Group;
-use crate::moving::on_foot;
 use crate::town::{Ctx, Town};
 use crate::working;
 use base::*;
@@ -70,7 +69,6 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
     // Some of the men go, and the rest stay with the house and the children.
     let most = (able * ctx.given(&GOES_AWAY) - at_work_away(ctx, g)).min(g.idle());
     if most < town.times.day_hours { return None; }
-    let routes = ctx.look.board.routes.get(town.id)?;
     let gives_up = ctx.given(&WORTH_OF_HOME);
     let free = g.free();
     let mut best: Option<(Away, f64)> = None;
@@ -78,13 +76,10 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
         let Some(t) = t.filter(|_| hours as f64 >= town.times.day_hours) else { continue };
         // What an hour of theirs brings at home, on the field or at the bench, or in rest.
         let here = f64::max(working::rest(ctx.look.givens, g), g.own.hour as f64);
-        for (n, f) in ctx.faces.iter().enumerate() {
-            let id = TownId::new(n);
+        for h in &town.heard {
+            let (id, Some(walks), Some(f)) = (h.town, h.walks.map(f64::from), ctx.faces.get(h.town.index())) else { continue };
             let (short, pays) = (f.short.get(t.index()).copied().unwrap_or(0.0), f.hour.get(t.index()).copied().unwrap_or(0.0));
-            if id == town.id || !f.alive || short < town.times.day_hours { continue; }
-            let Some(Some(r)) = routes.people.get(id) else { continue };
-            let walks = r.hours as f64;
-            if walks > ctx.given(&WALKS_TO_WORK) || !on_foot(ctx, r) { continue; }
+            if !f.alive || short < town.times.day_hours || walks > ctx.given(&WALKS_TO_WORK) { continue; }
             let gain = pays * (1.0 - gives_up) - here;
             if gain <= 0.0 { continue; }
             let worth = gain * short.min(most) / (walks + ctx.given(&HEARD_HOURS));
