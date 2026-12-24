@@ -39,8 +39,33 @@ what the files say, there are 16 to 21.
 - **On new land,** more than 60 km by road from any market, the old 24 hands are enough for a post:
   nobody there can go anywhere else. That takes about 1,200 people, and fewer where what they
   sell is dear and light, like furs or gold.
-- **A town ends** only when it no longer saves its keep and also has fewer than 15,000 customers,
-  in the town and round it. Cheap lorries alone end no town.
+- **A town ends** when it no longer saves its keep and also has fewer than 15,000 customers,
+  in the town and round it. Cheap lorries alone end no town. It ends as well when those have left who kept it.
+
+**Somebody has to keep it** (24 December 2026). Until then the 415 hands stood in the sum and in no house, and a
+village of 300 farmers had a full market overnight. Now two dozen hands who do not farm have to live near
+the place, somebody with coin has a hall built, mostly one who lets land round there, and merchants
+who sell to those villagers already say that they will come. When half of the hall stands a post opens.
+It is a town when six in ten† of the 415 live in its own streets, and is none any more when half of those have gone.
+
+**Hours, and not pounds.** Carting was counted by what a carter asks beside what an hour of common work was paid.
+When wages fell and oats did not, it seemed to take ten times the work, and 16 towns became 49 in four years.
+It is reckoned in the carter's, the horse's and the wheelwright's own hours now, some 1.35 for a tonne and a
+kilometre in 1750.
+
+| Whole region of planet 7, towns and posts | first day | after 1 year | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| before | 22, 4 | 25, 4 | 28, 4 | 34, 3 | 37, 3 | 39, 3 |
+| now | 20, 4 | 20, 4 | 20, 4 | 21, 3 | 21, 3 | 21, 3 |
+
+In the small region (120 by 160 km) five towns stay five, with a post on new land, for twenty years, where they were twelve.
+Nothing in the code says how many. What holds the number: from the second year on the sum says of some twenty villages of
+the whole region that a market would pay there, nearly all of them on new land. In about half of those too few
+live who do not farm, and in most of the others nobody of their town has the coin for a hall. In the old country it says so of none,
+because carting no longer grows dearer by the sum when wages fall.
+
+**What is bought once a year.** People go to a larger town for a clock, a coat or a plough, if that saves them more
+in a year than the journey costs (`people/journeys.rs`). Those who spend much go first.
 
 **Villages.** Some 2,400 in the settled half, 330 people each. Each has a name, a card and, where
 300 people live, a church. None has prices of its own: what it buys costs the town's price and the
@@ -76,10 +101,12 @@ In `towns/given.rs`:
 |---|---|---|---|
 | `HANDS_A_TRADE` | – | 5 | Two rivals with a hand each, and a boy |
 | `HALL_HANDS` | – | 70 | Weights, council, court, bank, post, inns |
-| `FIRST_HANDS` | `MARKET_HANDS` 24 | 24 | The same number, now only where no market is within `FAR_KM` |
+| `FIRST_HANDS` | `MARKET_HANDS` 24 | 24 | The same number, for a post |
+| `MOST_OF_THEM` | – | 0.6 | Of the hands of a full market, those who have to live there before it is one. A guess |
+| `OPENS_AT` | – | 0.5 | The part of a hall that has to stand before a market is held there. A guess |
 | `FEEDS_A_MARKET` | – | 15,000 people | They keep a full market busy: 600 hands at 25 heads to a hand. From memory: a shop to some 40 people in 1759, two hands each. It stays the same later, when people buy more kinds of things and more of each |
 | `MARKET_TRIPS`, `TONNES_A_HEAD` | 6, 1.0 | 2, 0.6 for farm people | The village does the weekly errand; its own bread and firewood never go to town. Whoever lives from works keeps 6 and 1.0 (`WORKS_TRIPS`, `WORKS_TONNES`) |
-| `FAR_KM` | 30 | 60 | Two days with a cart. At 30 a dear market pays nowhere |
+| `FAR_KM` | 30 | 60 | Two days with a cart. At 30 a dear market pays nowhere. It stands in `cost` now, since no farm sells further off either |
 | `IN_TOWNS` | 0.22 | 0.12 | The other tenth lived in small towns that are villages here. England without London, from memory |
 | `STREET_LEAST_M`, `STREET_MOST_M` | 60, 500 | 250, 600 true | 375 and 900 on the map: two and nine houses a side past the corner. The lanes of `first.rs` (90 to 260) likewise |
 
@@ -88,6 +115,8 @@ recipe asks for. By my count 173 in 1750, 209 in 1850, 247 in 1900, 276 in 2000.
 some 900 hands.
 
 ## What is least sure
+
+- What a hall costs and how long it takes hangs on timber, which is scarce: one waited two years for it.
 
 - The three hands, the seventy, the two journeys and the 0.6 tonnes were chosen by people who knew that ten was
   wanted. They can be defended and have no source. A trade directory of one old county town would check them.

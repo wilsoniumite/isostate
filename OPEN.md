@@ -190,7 +190,22 @@ What each mender said of their own work, before anything had been run. Check in 
   much by cheaper coal and carting, are not asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
-@@MARKETS@@* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
+* **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
+  further off than the nearest: the mean way of the whole region goes from 18 to 27 km in five years, because the price of the
+  same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
+  (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
+  rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
+  (c) Those who go to a larger town for what is bought seldom are up to nine homes in ten in some years, since after the first year
+  many towns lack pottery, lamps, bottles or cloth altogether; which town they go to changes from year to year with
+  what is on its stalls, and not always with its size. Their hours on the way are in their sum and are not taken off their day.
+  (d) A works that lacks hands is rare while a third of all hands are idle. Cottages were seen only for works that were set
+  down by hand (58 for a weaving shed with 356 of 412 posts empty). (e) Of rows given up half built 3 of 130 were
+  taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
+  with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
+  within a week or two; until then the stalls are empty and people live from their larders.
+  (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
+  coin with them.
+* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
