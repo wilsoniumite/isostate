@@ -147,7 +147,7 @@ And signs that it does not:
 
 ## Open
 
-- **Who sets a price.** One answer: on market day the sources and the buyers of a good are lined up together, and everybody trades at the cost of the last source needed. The other: each maker posts a price of its own and changes it now and then, up when orders outrun it and down when stock piles up, while merchants price crops and raw goods by stock and season. Recommended: the second, with the first as where prices tend, and as a check.†
+- **Who sets a price.** Built on 24 December 2026 as recommended below, for all that is made; what is raw keeps the first answer. `crates/market` says why, and `iso-run market` shows both side by side. One answer: on market day the sources and the buyers of a good are lined up together, and everybody trades at the cost of the last source needed. The other: each maker posts a price of its own and changes it now and then, up when orders outrun it and down when stock piles up, while merchants price crops and raw goods by stock and season. Recommended: the second, with the first as where prices tend, and as a check.†
 - **Selling out.** Who is served when a maker sells out before it has raised its price? Recommended: whoever comes first, in an order that changes every market day.†
 - **How often a market meets:** weekly or monthly.
 - **Work given out to homes.** In 1750 much yarn and cloth was made in cottages, for merchants who owned the wool. How that is done here has never been designed. Nor has whether a wage falls as readily as it rises.

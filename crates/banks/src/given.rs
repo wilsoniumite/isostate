@@ -104,9 +104,9 @@ base::givens! { pub GIVENS:
     /// Clerks' hours for one person's savings in a year.
     HOURS_A_SAVER = 0.25, "hours a year", Chosen, "a guess: a few lines in a ledger";
     /// Clerks' hours for a safe loan in a year.
-    HOURS_SAFE = 6.0, "hours a year", Chosen, "a guess: the shelf is looked at every other month";
+    HOURS_SAFE = 30.0, "hours a year", WorkedOut, "comparison/reading/banks.md: a country bank spent 0.6 in a hundred of its bills in 1786-91 and 2.35 later, London banks under 0.85 on pledges (Gent, sums); six hours came to 0.06, and five times that is still at the low end";
     /// Clerks' hours for a venture loan in a year.
-    HOURS_VENTURE = 30.0, "hours a year", Chosen, "a guess: papers, a visit each quarter";
+    HOURS_VENTURE = 150.0, "hours a year", WorkedOut, "the same page: five times the thirty hours of before come to 1.6 in a hundred of a loan of 100 pounds, where London banks spent 1.4 on bills and all of finance some 2 (Philippon 2015)";
     /// A usual loan, for a bank that has none yet to go by.
     LOAN_USUAL = 100.0, "pounds", Chosen, "a guess; its own loans take over as soon as there are any";
     /// For how long a bank hires a clerk.
