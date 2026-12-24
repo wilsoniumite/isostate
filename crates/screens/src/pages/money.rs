@@ -39,6 +39,8 @@ fn work_out(c: &Ctx) -> Sums {
     let mut purses: Vec<(&'static str, f64)> = LIVINGS.iter().map(|l| (lives_on(*l), b.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == *l).map(|g| g.coin.to_f64()).sum())).collect();
     purses.push(("money.firms", b.firms.rows().iter().filter(|f| f.gone.is_none()).map(|f| f.coin.to_f64()).sum()));
     purses.push(("money.banks", b.banks.rows().iter().filter(|x| x.gone.is_none()).map(|x| x.till.to_f64()).sum()));
+    let lies = &b.lies;
+    purses.extend([("measure.coin_farms", lies.farms), ("measure.coin_merchants", lies.merchants), ("measure.coin_building", lies.building)].map(|(w, n)| (w, n.to_f64())));
     purses.push(("money.public", b.treasury.coin.to_f64() + b.councils.rows().iter().map(|x| x.coin.to_f64()).sum::<f64>()));
     let banks = || b.banks.rows().iter().filter(|x| x.gone.is_none());
     Sums { why, purses, lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }

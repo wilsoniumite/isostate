@@ -77,6 +77,9 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
     Measure::new("state_clerks", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.clerks)),
+    Measure::new("coin_farms", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.farms.to_f64() as f32)),
+    Measure::new("coin_merchants", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.merchants.to_f64() as f32)),
+    Measure::new("coin_building", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.building.to_f64() as f32)),
     Measure::new("dearer", Unit::ShareAYear, Region, Scale::Sides, Mean, Last, |s, put| put(At::Region, s.board.dearer)),
     Measure::new("court", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.court)),
 ];

@@ -141,6 +141,9 @@ pub struct Board {
     pub laws: Table<LawId, LawLine>,
     pub treasury: TreasuryLine,
     pub councils: Table<TownId, CouncilLine>,
+    /// Coin that no other line tells of, counted once a week by `state`: with the farms of the towns, with merchants, and in the
+    /// purses of whatever is being built.
+    pub lies: CoinLies,
     /// By `knowing` and `state`: what ideas and laws change that is no way of making.
     pub effects: Effects,
     /// Sums of coin by who paid whom and why, by the world, from the books.
@@ -1406,6 +1409,10 @@ pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
 
 /// Which ware was paid for, where coin went for one.
 pub fn bought(why: &Why) -> Option<WareId> { if let Why::Bought(ware) = why { Some(*ware) } else { None } }
+
+/// Where coin lies that is neither a family's, a firm's, a bank's nor everybody's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CoinLies { pub farms: Coin, pub merchants: Coin, pub building: Coin }
 
 /// Kinds of payer, for the flows of coin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
