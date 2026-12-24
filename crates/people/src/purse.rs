@@ -154,6 +154,7 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
+        now.least = (want.least * now.heads as f64) as f32;
     }
     // Whoever works with his back eats more before he has enough.
     let strength = ctx.kit.strength_of(g.kind.lives, g.kind.trade);
