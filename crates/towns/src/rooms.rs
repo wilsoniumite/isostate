@@ -92,7 +92,8 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
     // Pounds a year for each room and each kilometre that its people have to market.
     let trips = markets::goes(look.givens)[0].trips;
     let a_km = 2.0 * trips / look.given(&WALKS_KMH) * look.given(&HOUR_WORTH) * hour / look.given(&ROOMS_A_HEAD);
-    let mut purses: BTreeMap<Party, Option<PurseId>> = BTreeMap::new();
+    // How each landlord reckons, and his purse here. He has houses in many streets.
+    let mut landlords: BTreeMap<Party, Option<(PurseId, Habit)>> = BTreeMap::new();
     let (mut all, mut empty) = (0.0f64, 0.0f64);
 
     for sid in &t.streets {
@@ -168,14 +169,15 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
             let free = (r.fit() + 1.0e-6).floor();
             if free < 1.0 || r.houses.owner == Party::Nobody { continue; }
             let who = r.houses.owner;
-            let purse = *purses.entry(who).or_insert_with(|| {
+            let landlord = landlords.entry(who).or_insert_with(|| {
                 let p = today::purse_in(look, who, id);
                 // Somebody who lives elsewhere lets through an agent with a purse here.
                 if p.is_none() { out.tray.book(who, NO_ANSWER, BookAct::Open { owner: who, town: id }); }
-                p
+                let draw = || Habit::draw(look.givens, look.chance.who(today::key_of_party(look, who)).why("how a landlord asks"), today::patience(look, who), look.given(&DIFFER));
+                p.map(|p| (p, draw()))
             });
-            let Some(purse) = purse else { continue };
-            let habit = Habit::draw(look.givens, look.chance.who(today::key_of_party(look, who)).why("how a landlord asks"), today::patience(look, who), look.given(&DIFFER));
+            let Some((purse, habit)) = landlord else { continue };
+            let purse = *purse;
             let month = |year: f64| Price::from_f64(year / 12.0);
             let floor = month(r.keep);
             let cost = if r.cost > 0.0 { month(r.cost) } else { Price::from_f64(hour * look.given(&FIRST_RENT)) };
