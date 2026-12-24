@@ -26,7 +26,7 @@
 # kilograms of meat on the bone (people/wants.toml). Meat in a shop of 1750 cost three times what
 # the bread cost that fills as well, butter twice, sugar four times, and the liking is set by about
 # what was paid beyond the filling; from memory of prices in pence: bread 1.3 a pound, beef 4,
-# bacon 6, butter 6, cheese 4, sugar 8. Of what is only spread, fried or stirred in nobody makes a
+# bacon 6, butter 6, cheese 4, sugar 8, lard and oil 7 to 10. Of what is only spread, fried or stirred in nobody makes a
 # whole dinner (`at_most`).
 # Wheat and rye serve nobody until they are ground. Barley and oats are boiled whole, and a
 # quarter of them is husk.
@@ -36,9 +36,9 @@
 #   bread          2.5        0.6     eggs              1.45     8
 #   potatoes       0.75       0       fish, whole       0.75     6
 #   vegetables     0.27       1.5     sugar             3.9      15
-#   fruit          0.5        3       oil               8.8      4
+#   fruit          0.5        3       oil               8.8      14
 #   meat, on bone  2.3        10      milk              0.65     1
-#   bacon, ham     3.3        13      suet, lard        4.4      4 (half is fit for the table)
+#   bacon, ham     3.3        13      suet, lard        4.4      8 (half is fit for the table)
 
 # ================================================================ grain
 
@@ -710,7 +710,7 @@ weight_kg = 1000
 bulk_m3 = 1.2
 half_spoiled_days = 700
 travels = "boxed"
-serves = { food = 4.4, table = 4 }
+serves = { food = 4.4, table = 8 }
 bought_for = "table"
 at_most = 0.25
 wikipedia = "Tallow"
@@ -1688,7 +1688,7 @@ weight_kg = 1000
 bulk_m3 = 1.25
 half_spoiled_days = 700
 travels = "tank"
-serves = { food = 8.8, table = 4 }
+serves = { food = 8.8, table = 14 }
 bought_for = "table"
 at_most = 0.25
 wikipedia = "Vegetable oil"
