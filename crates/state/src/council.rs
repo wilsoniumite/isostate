@@ -145,7 +145,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         // Taken out while it is at work, so that it can look at everything else.
         let mut c = std::mem::take(&mut s.councils[t]);
         c.hall.fade();
-        if meets { meet(s, &mut c, look, tray, force, t); }
+        if meets { meet(s, &mut c, look, tray, force, t, look.given(&MOVES)); }
         if c.stands {
             if thinks { year(s, &mut c, look, force, t); }
             c.hall.to_market(look, tray);
@@ -157,7 +157,9 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     }
 }
 
-fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &InForce, t: TownId) {
+/// `moves` says how far the rate goes at once to where it is wanted.
+#[allow(clippy::too_many_arguments)]
+fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &InForce, t: TownId, moves: f64) {
     if let Some(bare) = sums::bare_living(look, t) {
         s.bare.grow_to(look.board.towns.len(), 0.0);
         s.bare[t] = bare;
@@ -202,7 +204,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.coin(look);
     let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
     let wants = sums::level(look, &[(c.base, 1.0)], need);
-    c.rate += (wants - c.rate) * look.given(&MOVES);
+    c.rate += (wants - c.rate) * moves;
 
     build::start(&mut c.hall, look, tray, force, &reach);
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
@@ -221,6 +223,27 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let short = c.hall.cut > 0;
     if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }
     c.short = short;
+}
+
+/// The councils of an old country on the evening on which it is laid out: each has met often enough to
+/// know what there is to do and what it costs, has its rate, its people, and coin for some months.
+pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
+    for (t, _) in look.board.towns_alive() {
+        let mut c = std::mem::take(&mut s.councils[t]);
+        if c.stands {
+            c.streets_m = streets(look, t);
+            // Once to see what there is to do, and again with the chest that belongs to it.
+            meet(s, &mut c, look, &mut Tray::new(), force, t, 1.0);
+            if c.stands {
+                c.hall.as_ever(look, tray);
+                let need = c.hall.need - c.hall.of_law + c.hall.mending(look);
+                c.rate = sums::level(look, &[(c.base, 1.0)], need);
+                let brings = sums::brings(look, c.rate) * c.base;
+                c.hall.took.add(Why::Tax, brings);
+            }
+        }
+        s.councils[t] = c;
+    }
 }
 
 fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool) {

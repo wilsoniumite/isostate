@@ -160,7 +160,7 @@ pub(crate) fn fresh(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         let takes = (there * 0.98).min(g.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
         let much = Amount::from_f64(takes);
         if much.is_none() { continue; }
-        enjoy(ctx.kit, g, h, much.to_f64());
+        enjoy(ctx.kit, g, h, much.to_f64(), 1.0);
         eaten(ctx, g, k.good, much.to_f64());
         tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why: Why::Eaten });
     }

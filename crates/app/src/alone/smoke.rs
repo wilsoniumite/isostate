@@ -578,7 +578,9 @@ fn a_flood() -> Result<String, String> {
         let before = walls.iter().filter(|w| w.town.is_some()).count();
         if floods > 0 && ha > 0.0 && before > 0 { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}, {before} of them before houses", walls.len(), written(world.today()))); }
     }
-    Err(format!("{floods} floods, {ha:.0} ha, {} walls, none of them before a house", world.board().walls.len()))
+    // What the walls wait for that somebody has begun.
+    let waits: Vec<String> = world.board().projects.iter().filter(|(_, p)| matches!(p.what, board::ProjectWhat::Ground { .. }) && matches!(p.for_whom, Party::Council(_))).map(|(_, p)| format!("{:?} {:.0} in 100 done with {:.1} hands and {} of {} pounds", p.state, 100.0 * p.share_done, p.hands, p.spent.to_f64().round(), p.bill.to_f64().round())).collect();
+    Err(format!("{floods} floods, {ha:.0} ha, {} walls, none of them before a house; begun: {}", world.board().walls.len(), waits.join("; ")))
 }
 
 /// Somebody points at a town and wants a lake, and then at a power dam. Where there is a valley within

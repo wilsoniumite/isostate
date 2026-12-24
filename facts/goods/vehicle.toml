@@ -78,13 +78,14 @@ weight_kg = 1000
 bulk_m3 = 14
 travels = "loose"
 serves = { getting_about = 9 }
+km_an_hour = 12
 lasts_years = 12
 uses = { hay = 6, oats = 3.5, horses = 0.25 }
 novelty = true
 common = 1700
 wikipedia = "Coach (carriage)"
 mark = "unchecked"
-source = "from memory: four inside and some on the roof; 3,000 km a year with three people, a pair of horses kept for it"
+source = "Twelve kilometres an hour on a made road, as the coach of ways.toml. From memory: four inside and some on the roof; 3,000 km a year with three people, a pair of horses kept for it"
 
 [[recipe]]
 key = "coach.by_hand"
@@ -587,12 +588,13 @@ weight_kg = 14
 bulk_m3 = 0.4
 travels = "boxed"
 serves = { getting_about = 2.5 }
+km_an_hour = 15
 lasts_years = 15
 novelty = true
 common = 1895
 wikipedia = "Safety bicycle"
 mark = "unchecked"
-source = "from memory: 2,500 km a year for somebody who rides to work"
+source = "Fifteen kilometres an hour from door to door. From memory: 2,500 km a year for somebody who rides to work"
 
 [[recipe]]
 key = "bicycle.steel"
@@ -629,13 +631,14 @@ weight_kg = 900
 bulk_m3 = 9
 travels = "loose"
 serves = { getting_about = 11 }
+km_an_hour = 28
 lasts_years = 8
 uses = { petrol = 0.75, lubricating_oil = 0.03, natural_rubber = 0.02 }
 novelty = true
 common = 1910
 wikipedia = "Brass Era car"
 mark = "unchecked"
-source = "from memory: built one by one; 6,000 km a year with nearly two people, 0.12 kg of petrol a km"
+source = "As fast as in ways.toml. From memory: built one by one; 6,000 km a year with nearly two people, 0.12 kg of petrol a km"
 
 [[recipe]]
 key = "motor_car.fitted"
@@ -662,13 +665,14 @@ weight_kg = 1000
 bulk_m3 = 10
 travels = "loose"
 serves = { getting_about = 16 }
+km_an_hour = 42
 lasts_years = 10
 uses = { petrol = 0.95, lubricating_oil = 0.025, natural_rubber = 0.012 }
 novelty = true
 common = 1925
 wikipedia = "Ford Model A (1927–1931)"
 mark = "unchecked"
-source = "from memory: 9,000 km a year with nearly two people, 0.1 kg of petrol a km"
+source = "As fast as in ways.toml. From memory: 9,000 km a year with nearly two people, 0.1 kg of petrol a km"
 
 [[recipe]]
 key = "line_built_car.line"
@@ -714,13 +718,14 @@ weight_kg = 1350
 bulk_m3 = 12
 travels = "loose"
 serves = { getting_about = 20 }
+km_an_hour = 45
 lasts_years = 14
 uses = { petrol = 0.65, lubricating_oil = 0.004, synthetic_rubber = 0.009 }
 novelty = true
 common = 1990
 wikipedia = "Volkswagen Golf Mk3"
 mark = "unchecked"
-source = "from memory: 13,000 km a year with a person and a half, 0.05 kg of petrol a km; safer, warmer and quieter than it says here"
+source = "As fast as in ways.toml. From memory: 13,000 km a year with a person and a half, 0.05 kg of petrol a km; safer, warmer and quieter than it says here"
 
 [[recipe]]
 key = "modern_car.works"
@@ -768,13 +773,14 @@ weight_kg = 1750
 bulk_m3 = 12.5
 travels = "loose"
 serves = { getting_about = 20 }
+km_an_hour = 45
 lasts_years = 16
 uses = { electricity = 2.3, synthetic_rubber = 0.01 }
 novelty = true
 common = 2025
 wikipedia = "Electric car"
 mark = "unchecked"
-source = "from memory: 13,000 km a year with a person and a half, 0.17 kWh a km"
+source = "As fast as in ways.toml. From memory: 13,000 km a year with a person and a half, 0.17 kWh a km"
 
 [[recipe]]
 key = "electric_car.works"

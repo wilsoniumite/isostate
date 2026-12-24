@@ -195,11 +195,26 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         Block::Shares { term: Word::new("people.card.hours_go"), parts: shares([("people.from.hire", hired / day), ("people.from.ground", ground / day), ("people.from.bench", bench / day), ("people.from.none", idle / day)]) },
         Block::Shares { term: Word::new("people.card.comes_in"), parts: shares([("people.from.hire", wages), ("people.from.ground", fields), ("people.from.bench", made), ("people.from.rents", rents)]) },
     ];
+    blocks.extend(getting_about(town));
     blocks.extend(homes(ctx, town));
     blocks.extend(deaths(town));
     blocks.extend(comings(town));
     blocks.extend(alive(ctx, town, id));
     Some(blocks)
+}
+
+/// The hours in which its people are on the way to somewhere, and how far these lead.
+fn getting_about(town: &Town) -> Vec<Block> {
+    let a = &town.line.about;
+    if a.kmh <= 0.0 { return Vec::new(); }
+    let to = ["people.about.work", "people.about.market", "people.about.school", "people.about.kin"];
+    vec![
+        Block::Heading(Word::new("people.card.about")),
+        number("people.card.about_km", a.km as f64, Unit::Kilometres),
+        number("people.card.about_pace", a.kmh as f64, Unit::Kilometres),
+        number("people.card.about_rides", a.rides as f64, Unit::Share),
+        Block::Shares { term: Word::new("people.card.about_hours"), parts: to.into_iter().zip(a.goes).filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n as f64)).collect() },
+    ]
 }
 
 /// What a group earns, eats, owns and lacks, and what it is thinking of.

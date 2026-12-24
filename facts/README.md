@@ -149,6 +149,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `herd.meat`: weight at market | herd | fields |
 | `wood.grows` | | fields |
 | `find.depth_m`, `find.chance` | | knowing |
+| `plan.error` (how wrong whoever plans is about its bill) | `ways`, `mines`, `works` | building |
 | `idea.pace`, `idea.spread` | branch | knowing |
 | `office.hours` (clerking) | | cost |
 | `stores.weeks` | | trade |

@@ -48,6 +48,7 @@ pub(crate) fn ground_work(land: &Land, edge: &Ring, weighs_t_m2: f64, all: &Cata
         })
         .collect();
 
+    let dug_near = loose.map_or(0.0, |r| digging(all, r).hours);
     // The best level: the least hours for digging, filling, and carting what is over.
     let hours_at = |level: f64| {
         let (mut hours, mut cut, mut fill) = (0.0, 0.0, 0.0);
@@ -62,7 +63,8 @@ pub(crate) fn ground_work(land: &Land, edge: &Ring, weighs_t_m2: f64, all: &Cata
                 fill -= off;
             }
         }
-        (hours + (cut - fill).abs() * FILL_T_M3.value * OVER_HOURS_T.value) * each
+        // What the bank lacks has to be dug somewhere else.
+        (hours + (cut - fill).abs() * FILL_T_M3.value * OVER_HOURS_T.value + (fill - cut).max(0.0) * dug_near) * each
     };
     let (mut lo, mut hi) = looks.iter().fold((f64::MAX, f64::MIN), |(lo, hi), l| (lo.min(l.high), hi.max(l.high)));
     // Either way from the best level the hours only grow, so a third can be dropped each time.
@@ -254,8 +256,10 @@ pub(crate) fn hours(work: &GroundWork, all: &Catalogue, mine: Option<Party>, lan
             Clears::Site(_) | Clears::Field { .. } => 0.0,
         })
         .sum();
+    let dug_near = loosest(all).map_or(0.0, |r| digging(all, r).hours);
     cut + work.fill_m3 * FILL_HOURS.value
         + carried
+        + (work.fill_m3 - cut_m3).max(0.0) * dug_near
         + walls
         + work.over_t * OVER_HOURS_T.value
         + work.piles_m * PILE_HOURS_M.value

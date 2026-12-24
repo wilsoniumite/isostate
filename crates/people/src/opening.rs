@@ -161,9 +161,13 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
         // What it lives on until it has seen a few weeks of its own.
         for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
-        g.fed_first = true;
+        let new_land = year.new_land;
+        g.fed_first = new_land;
+        // No two larders are equally full, or everybody would be back at the market in the same week.
+        let differ = ctx.given(&LARDERS_DIFFER);
+        let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
-        g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()));
+        g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses, new_land).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
         g.counted = ago("first count", ctx.given(&COUNTS_DAYS));
@@ -177,6 +181,89 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places
     let left: Vec<f64> = town.groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.left / (f.hours.left + f.hours.land + f.hours.hire).max(1e-9))).collect();
     seat(ctx, year, town, &left);
 }
+
+/// The hours that everybody in a town has for hire on the evening on which the country is laid out:
+/// those of their trade that they do not sit at a bench of their own, and those of sons, wives and
+/// whoever has not learnt it, for work that anybody can do. Farmers give what their own ground asks for
+/// first. What the others can do goes to the trades that want more of it than live by it.
+pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray) {
+    let quick: Vec<usize> = (0..ctx.kit.trades.len()).filter(|t| ctx.kit.trades[*t].quick).collect();
+    let mut open: Vec<f64> = quick.iter().map(|t| year.wanted.get(*t).copied().unwrap_or(0.0) / cost::WORK_DAYS).collect();
+    let bench = |g: &Group| crate::working::at_bench(g).0;
+    // What their own ground asks for in these weeks they have looked over like every week.
+    let ground = |g: &Group| g.on_ground()[1];
+    let mut groups = std::mem::take(&mut town.groups);
+    for g in &mut groups { crate::own::week(ctx, town, g, &mut Tray::new()); }
+    town.groups = groups;
+    // Those who live by such work are there already.
+    for g in &town.groups {
+        if let Some(n) = quick.iter().position(|t| g.kind.trade == Some(TradeId::new(*t))) { open[n] -= g.able.own as f64; }
+    }
+    for g in &mut town.groups {
+        // Where most is still wanted; where nothing is, where most of it is.
+        let most = |n: &usize| (open[*n].max(0.0), year.wanted.get(quick[*n]).copied().unwrap_or(0.0));
+        if let Some(n) = (0..quick.len()).max_by(|a, b| { let (a2, b2) = (most(a), most(b)); a2.0.total_cmp(&b2.0).then(a2.1.total_cmp(&b2.1)).then(b.cmp(a)) }) {
+            g.other = Some(TradeId::new(quick[n]));
+            open[n] -= g.able.other as f64;
+        }
+        if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade && f.servants > 0.0) {
+            crate::servants::as_ever(ctx, town.id, g, folk.servants * g.heads() as f64 / cost::WORK_DAYS, tray);
+        }
+        let Some(purse) = g.purse else { continue };
+        let taken = bench(g) + ground(g);
+        let (own, other) = (g.able.own as f64, g.able.other as f64);
+        let stays = 1.0 - (taken / (own + other).max(1e-9)).min(1.0);
+        for (trade, hours) in [(g.kind.trade, own * stays), (g.other, other * stays)] {
+            let (Some(trade), amount) = (trade, Amount::from_f64(hours)) else { continue };
+            if hours < 1.0 { continue; }
+            let least = Price::from_f64(cost::wage(&ctx.look, town.id, trade));
+            tray.ask(town.id, ctx.kit.trade(trade).ware, market::Ask { who: g.party(), purse, store: None, amount, least, each: None, what: None });
+        }
+    }
+}
+
+/// The rooms that everybody in a town has lived in for years, on the evening on which the country is laid
+/// out: as many as the plan gives a household like theirs, as far as there are any. Those whose work is in
+/// the town stand first in line, and farm people last, who live out where their fields are. The streets
+/// were laid for so many people and the villages for the rest, and each lot shares what stands there:
+/// otherwise the large households at the head of the line had half of the town to themselves, and the other
+/// half of its people lived out in the fields.
+pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, tray: &mut Tray) {
+    let rent = Price::from_f64(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0);
+    let out = |g: &Group| match g.kind.lives { LivesOn::Property => 0, LivesOn::Business => 1, LivesOn::Office | LivesOn::Study => 2, LivesOn::Shopwork => 3, LivesOn::Savings => 4, LivesOn::Land => 5 };
+    let mut order: Vec<usize> = (0..town.groups.len()).collect();
+    order.sort_by_key(|n| (out(&town.groups[*n]), *n));
+    let mut there = [0.0f64; 2];
+    for (id, s) in ctx.look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
+        let lane = ctx.look.board.lane_of.get(id).copied().flatten().is_some();
+        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>();
+    }
+    // Who lives in the streets, as a part of each group, and what all of them and all the others would have.
+    let mut inside = first.people as f64 / (first.people + first.country_people).max(1) as f64 * town.groups.iter().map(|g| g.heads() as f64).sum::<f64>();
+    let mut wanted = [0.0f64; 2];
+    let mut line: Vec<(&Group, f64, f64)> = Vec::with_capacity(order.len());
+    for g in order.into_iter().map(|n| &town.groups[n]) {
+        let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) else { continue };
+        let heads = g.heads() as f64;
+        let part = (inside / heads.max(1e-9)).clamp(0.0, 1.0);
+        inside -= heads * part;
+        // Servants sleep where they serve.
+        let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
+        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0));
+        wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
+        line.push((g, rooms, part));
+    }
+    let share = [0, 1].map(|n| (there[n] / wanted[n].max(1e-9)).min(1.0));
+    for (g, rooms, part) in line {
+        let (rooms, Some(purse)) = (Amount::from_f64(rooms * maths::lerp(share[1], share[0], part)), g.purse) else { continue };
+        if !rooms.is_some() { continue; }
+        let none = (Price::default(), Amount::NONE);
+        let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
+        tray.bid(town.id, ctx.kit.rooms, market::Bid { who: g.party(), purse, store: None, steps: [(rent, rooms), none, none, none], spend: Coin::NONE, days, pledge: None });
+    }
+}
+
+fn heads_of(town: &Town) -> f64 { town.groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0) }
 
 /// Work that the plan leaves to be done at home.
 struct AtHome {
@@ -301,17 +388,18 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     out
 }
 
-/// What lies in the house on the first day of what is used up and is no food, by what is used in a
-/// year: the woodpile for the rest of the winter, and of soap, candles and shoes what a household
-/// lays in at other times.
-pub(crate) fn laid_in(look: &Look, kit: &Kit, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+/// What lies in the house on the first day of what is used up, by what is used in a year: as many weeks
+/// of flour, wood, soap and candles as a household lays in at other times, for it has gone to market last
+/// week as well. If every larder were full to the spring nobody would buy corn all winter, and it would
+/// be worth nothing by February. What is eaten within days is bought when it is wanted. Those who begin
+/// on new land have their food with them ([`larder`]).
+pub(crate) fn laid_in(look: &Look, kit: &Kit, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, f64)> {
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let one = |(good, a_year): &(GoodId, f64)| {
         let k = &kit.goods[kit.place(*good)?];
-        let serves = |w: Option<usize>| w.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
-        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || serves(kit.food) { return None; }
-        let lies = if serves(kit.warmth) { look.given(&FIRST_FOOD_WEEKS) } else { look.given(&LARDER_WEEKS) };
-        Some((*good, a_year * lies / weeks))
+        let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
+        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || food && new_land { return None; }
+        Some((*good, a_year * look.given(&LARDER_WEEKS) / weeks))
     };
     uses.iter().filter_map(one).collect()
 }

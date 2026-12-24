@@ -132,6 +132,8 @@ pub(crate) struct Aisle {
     pub season: f64,
     /// Its share of what the town's households spend.
     pub part: f64,
+    /// Of a want for hours: the hours in one unit of it, by what is on sale and as people take it.
+    pub hours: f64,
 }
 
 impl Aisle {
@@ -157,6 +159,8 @@ pub(crate) struct Shelf {
     /// What a pound is worth to somebody who has only just enough to eat: a unit of food at the
     /// least a body can live on, by its price. Nought where there is no food for sale.
     pub edge: f64,
+    /// Kilometres in an hour that somebody comes who buys a seat here.
+    pub seat_kmh: f64,
     /// What villagers bought of each good in about a quarter, and how much of it came out from
     /// the town. The rest was grown or made among them.
     fetched: Vec<[f32; 2]>,
@@ -214,6 +218,7 @@ pub(crate) fn cube(x: f64) -> f64 {
 impl Shelf {
     /// Reads the prices that were made yesterday, and adds everything up again.
     pub fn refresh(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12]) {
+        self.seat_kmh = ctx.look.board.carters.get(town).map_or(0.0, |c| c.seat_kmh as f64);
         if self.offers.len() != ctx.kit.goods.len() || self.weekday.len() != ctx.look.facts.wares.len() {
             self.begin(ctx, town);
             for h in 0..self.offers.len() {
@@ -309,6 +314,7 @@ impl Shelf {
             }
             None => o.sure = 0.0,
         }
+        if ctx.kit.goods[h].seat && self.further(ctx.given(&cost::WALKS_KMH)) <= 0.0 { self.offers[h].sure = 0.0; }
         self.judge(ctx, h);
     }
 
@@ -332,8 +338,15 @@ impl Shelf {
 
     /// The want a good is bought for here, and how many units one measure gives of it.
     pub fn main(&self, kit: &Kit, h: usize) -> Option<(usize, f64)> {
-        kit.goods[h].serves.get(self.offers[h].main as usize).copied()
+        kit.goods[h].serves.get(self.offers[h].main as usize).map(|(w, n)| (*w, n * self.beyond_walking(kit, h)))
     }
+
+    /// Of each kilometre in a seat, how much further it leads than one's feet would have in the same time.
+    fn further(&self, walks: f64) -> f64 { if self.seat_kmh > 0.0 { (1.0 - walks / self.seat_kmh).max(0.0) } else { 0.0 } }
+
+    /// By how much what a measure of a good gives is less than what stands in the facts. A seat bought
+    /// here is as good as it is fast; for all else that is reckoned already.
+    pub fn beyond_walking(&self, kit: &Kit, h: usize) -> f64 { if kit.goods[h].seat { self.further(kit.walks) } else { 1.0 } }
 
     fn pull(&self, ctx: &Ctx, want: usize, unit: f64) -> f64 {
         maths::pow(unit.max(1e-9), -ctx.kit.wants[want].swaps)
@@ -375,8 +388,8 @@ impl Shelf {
         if own <= 0.0 {
             return Some(yearly / much);
         }
-        let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum();
-        Some(yearly * own / all)
+        let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum::<f64>() * self.beyond_walking(ctx.kit, h);
+        (all > 0.0).then(|| yearly * own / all)
     }
 
     /// The cold of this week in this town, beside a cool country's year.
@@ -386,7 +399,7 @@ impl Shelf {
         let year = (0..12).map(cold).sum::<f64>() / 12.0;
         let (m, t) = ctx.month;
         let now = maths::lerp(cold(m), cold((m + 1) % 12), t);
-        for (aisle, want) in self.aisles.iter_mut().zip(&ctx.kit.wants) {
+        for (aisle, want) in self.aisles.iter_mut().zip(&ctx.kit.wants).filter(|(_, want)| want.hours <= 0.0) {
             let b = want.by_cold;
             aisle.cold = (1.0 - b) + b * year;
             aisle.season = if aisle.cold > 0.0 { ((1.0 - b) + b * now) / aisle.cold } else { 1.0 };
@@ -417,14 +430,24 @@ impl Shelf {
                 plain.push((cube(o.pull), o.sure, o.unit));
             }
             let (liked, plain) = (fill(&mut liked), fill(&mut plain));
+            let mut hours = 0.0;
             for &h in &want.goods {
                 if !self.on_sale(kit, h as usize, w) { continue; }
+                let kmh = if kit.goods[h as usize].seat { self.seat_kmh } else { kit.goods[h as usize].kmh };
                 let o = &mut self.offers[h as usize];
                 o.asked = if liked.pool > 0.0 { (liked.left * o.pull / liked.pool).min(1.0) } else { 1.0 };
                 sum.units += o.asked * o.sure;
                 sum.cost += o.asked * o.sure * o.unit;
+                // A thousand kilometres beyond what one would have walked meanwhile take so long.
+                if want.hours > 0.0 { hours += o.asked * o.sure * 1000.0 / (kmh - kit.walks).max(0.1); }
             }
             let a = &mut self.aisles[w];
+            if want.hours > 0.0 && sum.units > 0.0 {
+                // More than all of their hours nobody can give to it. How much that comes to is up to how
+                // fast the things go that are to be had.
+                a.hours = hours / sum.units;
+                a.cold = want.hours / a.hours.max(1e-9) / want.enough;
+            }
             (a.pull, a.units, a.cost, a.pull_least) = (sum.pull, sum.units, sum.cost, sum.pull_least);
             (a.more, a.least) = if Some(w) == kit.room {
                 (self.rent * MONTHS, self.rent * MONTHS)
@@ -609,7 +632,7 @@ impl Shelf {
     pub fn wish(&self, ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
         let kit = ctx.kit;
         let k = &kit.goods[h];
-        if self.offers[h].sure > 0.0 || k.serves.is_empty() { return None; }
+        if self.offers[h].sure > 0.0 || k.serves.is_empty() || k.seat { return None; }
         let homes: f64 = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.homes()).sum();
         if homes <= 0.0 { return None; }
         // What a coin is worth to a home in the middle: that sets a worth on a want for which

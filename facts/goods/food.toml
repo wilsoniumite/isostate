@@ -603,13 +603,14 @@ weight_kg = 480
 bulk_m3 = 4.5
 travels = "on_foot"
 serves = { getting_about = 3.0 }
+km_an_hour = 9
 lasts_years = 10
 uses = { hay = 2.6, oats = 1.0, straw = 1.0 }
 wikipedia = "Horse"
 turns = { by = "beast", kw = 0.407, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
 mark = "unchecked"
 marks = { turns = "read_before" }
-source = "broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
+source = "Under the saddle nine kilometres an hour over a day, walk and trot, from memory. Broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
 
 [[good]]
 key = "oxen"
@@ -630,11 +631,12 @@ weight_kg = 480
 bulk_m3 = 5.0
 travels = "on_foot"
 serves = { getting_about = 3.0 }
+km_an_hour = 7
 lasts_years = 15
 uses = { hay = 1.5, straw = 1.5 }
 wikipedia = "Camel"
 mark = "unchecked"
-source = "carries 200 kg some 30 km a day, and finds most of its own food. In a stable it eats the three tonnes a year that living/herds.toml says; 1.2 of straw stood here before, two fifths of its keep"
+source = "Ridden seven kilometres an hour, from memory. Carries 200 kg some 30 km a day, and finds most of its own food. In a stable it eats the three tonnes a year that living/herds.toml says; 1.2 of straw stood here before, two fifths of its keep"
 
 [[good]]
 key = "reindeer"

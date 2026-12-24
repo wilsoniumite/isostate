@@ -54,6 +54,19 @@
 
 # ---------------------------------------------------------------- the card of a group
 
+"people.card.about" = "Getting about"
+"people.card.about_km" = "On the way in a year"
+"tip.people.card.about_km" = "For each of them. People are out of the house on the way to somewhere for about an hour a day, and were when they had only their feet. Faster ways do not bring them home sooner. They lead them further."
+"people.card.about_pace" = "In an hour"
+"tip.people.card.about_pace" = "How far an hour on the way leads, over all their ways, some on foot and some on wheels. Whoever walks comes 4.8 kilometres."
+"people.card.about_rides" = "Of these hours in a seat"
+"tip.people.card.about_rides" = "In a coach, a train, a car or a saddle. The rest they walk."
+"people.card.about_hours" = "Where the hours go"
+"tip.people.card.about_hours" = "Work, the market and the school lie where they lie, and come first. What is left goes to kin and pleasure. Faster ways make that part larger."
+"people.about.work" = "To work"
+"people.about.market" = "To market"
+"people.about.school" = "To school"
+"people.about.kin" = "To see each other"
 "people.card.living" = "Living"
 "people.card.income" = "Income"
 "tip.people.card.income" = "Pounds a year for each head, children counted, as a mean of the last months. Taxes and what is given to kin are taken off. What was left to them, saved, or put into a firm is neither income nor loss."

@@ -33,6 +33,46 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     firms(s, look, tray, force);
 }
 
+/// Everybody's means, counted at once on the evening on which an old country is laid out, by what the
+/// plan of the first day says they have, buy and live in: its halls have known it for as long as anybody
+/// remembers.
+pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
+    let towns = look.board.towns.len();
+    s.bare.grow_to(towns, 0.0);
+    for (t, _) in look.board.towns_alive() { if let Some(b) = sums::bare_living(look, t) { s.bare[t] = b; } }
+    let mut farms = Table::filled(towns, 0.0);
+    for (id, t) in look.board.tracts.iter() {
+        if let Some(sum) = t.market.and_then(|m| farms.get_mut(m)) { *sum += worth(look, id, t); }
+    }
+    let mut all = Sums { farms, ..Sums::default() };
+    let mut rooms = vec![0.0; towns];
+    for g in look.board.groups.rows().iter().filter(|g| g.gone.is_none()) {
+        let folk = opening.year.get(g.town.index()).and_then(|y| y.folk.iter().find(|f| f.lives == g.lives_on && f.trade == g.trade));
+        let price = |good: GoodId| crate::hall::price(look, g.town, good).unwrap_or(0.0);
+        let bought = folk.map_or(0.0, |f| f.uses.iter().map(|(good, n)| n * price(*good)).sum::<f64>()) * sums::heads(g);
+        let there = council::there(s, look, g.town);
+        let due = sums::due(look, g, &InForce::default(), 0.0, &s.wide, &there, [0.0; 2]);
+        all.count(look, g, &due, [bought, 0.0]);
+        rooms[g.town.index()] += folk.map_or(0.0, |f| f.rooms) * sums::heads(g);
+    }
+    // No more rooms pay than stand.
+    let mut stand = vec![0.0; towns];
+    for s in look.land.streets.rows().iter().filter(|s| s.gone.is_none()) {
+        if let Some(n) = stand.get_mut(s.town.index()) { *n += s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>(); }
+    }
+    for (t, sum) in all.towns.iter_mut() { sum.rooms = rooms[t.index()].min(stand[t.index()]); }
+    s.sums = all;
+    s.wide = sums::wide(look, &s.bare, &s.sums, &s.wide);
+    s.students = students(s, look);
+}
+
+/// Pounds a year that the farmland of a tract is worth in rent.
+fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
+    let tilled: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
+    let grazed = look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Pasture)) as f64 / HECTARE_M2;
+    t.rent.max(0.0) as f64 * (tilled + grazed)
+}
+
 fn new_rounds(s: &mut State, look: &Look) {
     let towns = look.board.towns.len();
     if look.day.0.rem_euclid(QUARTER) == 0 {
@@ -102,9 +142,7 @@ fn farms(s: &mut State, look: &Look) {
     let at = look.day.0.rem_euclid(QUARTER) as usize;
     for (id, t) in look.board.tracts.iter().skip(at).step_by(QUARTER as usize) {
         let Some(sum) = t.market.and_then(|m| s.quarter.farms.get_mut(m)) else { continue };
-        let tilled: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
-        let grazed = look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Pasture)) as f64 / HECTARE_M2;
-        *sum += t.rent.max(0.0) as f64 * (tilled + grazed);
+        *sum += worth(look, id, t);
     }
 }
 
