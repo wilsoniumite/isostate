@@ -703,8 +703,9 @@ hours = { tending = 0.17 }
 craft = "carter"
 wears = { coach = 0.000009, horses = 0.00018 }
 at_home = true
+instead = { oats = { takes = { cattle_feed = 0.0015 } } }
 mark = "worked_out"
-source = "one kilometre of the coach in facts/ways.toml"
+source = "one kilometre of the coach in facts/ways.toml. Where no oats grow the horses get beans, bran or another corn"
 
 [[recipe]]
 key = "passenger_travel.tram"
@@ -793,8 +794,9 @@ hours = { hauling = 65, clerking = 35, judging = 1 }
 craft = "carter"
 wears = { horses = 0.004 }
 at_home = true
+instead = { oats = { takes = { cattle_feed = 0.054 } } }
 mark = "unchecked"
-source = "from memory: carried by riders and foot posts and paid for by whoever gets them, each entered in a book"
+source = "from memory: carried by riders and foot posts and paid for by whoever gets them, each entered in a book. Where no oats grow the horses get beans, bran or another corn"
 
 [[recipe]]
 key = "post_telegrams.penny"

@@ -1767,8 +1767,9 @@ heat_mj = 800
 heat_c = 350
 wears = { tools = 0.013 }
 at_home = true
+instead = { tin = { takes = { lead = 0.02, antimony = 0.02 } }, antimony = { takes = { tin = 0.08 } } }
 mark = "unchecked"
-source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type"
+source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type. Type without tin is brittler, and without antimony softer and sooner worn"
 
 [[recipe]]
 key = "printing_press.iron"
@@ -1782,8 +1783,9 @@ plant = "machine_shop"
 runs_a_year = 35
 wears = { tools = 0.014 }
 knows = ["machine_shop"]
+instead = { tin = { takes = { lead = 0.02, antimony = 0.02 } }, antimony = { takes = { tin = 0.09 } } }
 mark = "unchecked"
-source = "from memory: Stanhope's press"
+source = "from memory: Stanhope's press. Type without tin is brittler, and without antimony softer and sooner worn"
 
 [[recipe]]
 key = "printing_press.offset"

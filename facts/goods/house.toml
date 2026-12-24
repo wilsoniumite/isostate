@@ -858,6 +858,7 @@ hours = { tending = 1500 }
 craft = "carpenter"
 wears = { tools = 0.007 }
 at_home = true
+instead = { linen = { takes = { cotton_cloth = 0.02 } } }
 mark = "unchecked"
 source = "from memory: carved on winter evenings"
 

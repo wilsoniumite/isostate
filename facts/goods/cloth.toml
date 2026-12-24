@@ -686,6 +686,19 @@ wikipedia = "Natural dye"
 mark = "unchecked"
 source = "madder, weld, woad and indigo, counted as strong extract; from the farm (living/crops.toml)"
 
+[[recipe]]
+key = "plant_dyes.gathered"
+makes = { plant_dyes = 1.0 }
+takes = { bark = 5.0 }
+hours = { tending = 1600, hauling = 250 }
+heat_mj = 15000
+heat_c = 95
+at_home = true
+water_m3 = 20
+days = 10
+mark = "chosen"
+source = "lichens scraped off rocks, alder and oak bark, wild weld and berries, boiled down: browns, yellows and a purple, for a land too cold for madder and indigo. A gatherer brings home some ten kilograms of lichen in a day; the rest of the sum is a guess"
+
 [[good]]
 key = "coal_tar_dyes"
 family = "cloth"
@@ -1206,6 +1219,17 @@ water_m3 = 20
 days = 15
 mark = "unchecked"
 source = "a bolt of 38 yards and 20 kg in two and a half long days, with the warping"
+
+[[recipe]]
+key = "canvas.cotton_hand_loom"
+makes = { canvas = 1.0 }
+takes = { cotton_yarn = 1.05 }
+hours = { tending = 2600, hauling = 100 }
+craft = "weaver"
+at_home = true
+wears = { hand_loom = 0.022, flour = 0.05 }
+mark = "unchecked"
+source = "sails of cotton, as on the ships of India and Arabia and later on American schooners: for a land too warm for flax. From memory; nearest kin: canvas.hand_loom"
 
 [[recipe]]
 key = "canvas.power_loom"

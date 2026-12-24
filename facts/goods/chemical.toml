@@ -1503,8 +1503,9 @@ heat_c = 100
 at_home = true
 water_m3 = 5
 days = 60
+instead = { vegetables = { hours = { tending = 350.0 } } }
 mark = "unchecked"
-source = "garden herbs and willow bark dried, pounded and boiled; some of it helped"
+source = "garden herbs and willow bark dried, pounded and boiled; some of it helped. Where there is no garden the herbs are looked for on banks and in woods"
 
 [[recipe]]
 key = "medicines.tar"
