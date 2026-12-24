@@ -207,7 +207,10 @@ impl Waiting {
             let weighs = if g.weight_t > 0.0 { g.weight_t } else { 1.0 };
             // What nobody has bought yet may be on sale all the same: a power station that stands
             // idle for want of a wire.
-            let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (la.price, lb.price) };
+            // What has usually been paid, each market by what was sold there, as in a bill: at the last mark
+            // somebody who gave a fortune for the last nail would call for a railway.
+            let usual = |l: &board::WareLine| l.slow.filter(|_| l.price.is_some());
+            let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (usual(la), usual(lb)) };
             let (cheap, dear, uses) = match (pa, pb) {
                 (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), lb.used.to_f64()),
                 (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), la.used.to_f64()),

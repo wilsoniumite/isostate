@@ -140,8 +140,29 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
+    loads(&world, &setup);
     about(&world, &setup);
     stopped.map_or(Ok(()), Err)
+}
+
+/// What goes from town to town, what it costs, and by what it goes.
+fn loads(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nWhat went from town to town in the last month, and what a tonne costs on the way with its tolls");
+    println!("{:<16}{:<16}{:>12}{:>9}{:>8}  by", "from", "to", "t a month", "pounds", "km");
+    for (a, from) in board.towns_alive() {
+        for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
+            let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
+            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum();
+            let mut by: Vec<(WayKindId, f64)> = Vec::new();
+            for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
+                match by.iter_mut().find(|k| k.0 == l.kind) { Some(k) => k.1 += l.length_m, None => by.push((l.kind, l.length_m)) }
+            }
+            by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            let by: Vec<String> = by.iter().take(3).map(|(k, m)| format!("{} {:.0} km", setup.facts.way_kinds[*k].name, m / 1000.0)).collect();
+            println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {}", from.name, to.name, route.tonne, route.km, if by.is_empty() { "open ground".to_string() } else { by.join(", ") });
+        }
+    }
 }
 
 /// How people get about, and what everybody says that a line, a mine or a large works comes to.

@@ -35,7 +35,7 @@ each in the code first: some were done by their owner in the same hour.
 What each mender said of their own work, before anything had been run. Check in the code first.
 
 **facts and matter**
-* **Goods weigh too little against wages**, as `comparison/reading/ways.md` says too. By `iso-run matter --real` things come to 0.28 of what they sold for, in the middle of sixteen, when the price is turned into hours by a labourer's wage: corn and coal of 1750, tunnels and a lock 0.28 to 0.47, bricks 0.57, but bar iron 0.19, steel rails of 1902 0.13, a tramway 0.12, meat 0.10 and light in 1800 0.03. A sum in hours leaves out the road between one works and the next, stocks that lie about, merchants, taxes and tithe, and the land that lies fallow beside the corn. The region adds all of these by itself when it runs; nobody has yet looked at how much of the gap is left then.
+* **Goods weigh too little against wages**, as `comparison/reading/ways.md` says too. By `iso-run matter --real` things come to 0.28 of what they sold for, in the middle of sixteen, when the price is turned into hours by a labourer's wage: corn and coal of 1750, tunnels and a lock 0.28 to 0.47, bricks 0.57, but bar iron 0.19, steel rails of 1902 0.13, a tramway 0.12, meat 0.10 and light in 1800 0.03. A sum in hours leaves out the road between one works and the next, stocks that lie about, merchants, taxes and tithe, and the land that lies fallow beside the corn. The region adds all of these by itself when it runs; nobody has yet looked at how much of the gap is left then. **In a region it is the other way round** (24 December 2026, small region of planet 7, 31 days after the start, in hours of its own common wage): bricks cost 126 hours a tonne to make and sold for 97 (really 28), wrought iron 1,243 and 2,560 (3,165), wheat 421 and 1,044 (1,527), oats 300 and 3,293 (912), and a tonne-kilometre by road 5.7, nine hours a ton-mile (really 3 to 4), where the sum in hours says 0.8. What the sums leave out is therefore no reason to raise the hours in the facts. Carting is dear because of what a horse costs: it is worn at 90 millionths a kilometre, and stood at 743 pounds where 10 to 20 were usual, since next to none are for sale and `cost::to_have` takes the last mark (see `town.rs` `price` above).
 * Tallow and hides are reckoned at a quarter of what the meat beside them costs by the tonne (`matter::closing::BESIDE`), one number for straw, hides, manure and slag, while its own source line says that tallow and hides stood above beef. With meat too cheap besides, a candle of 1800 costs a thirtieth of what it did. The young of whatever is kept for milk are shared out by the same quarter: a goat of 1750 comes to two hours and a buffalo to 76, beside an ox at 901.
 * `charcoal.kiln`, the brick beehive, needs 14 hours a tonne from memory and no idea, beside 77 that were read for the clamp. So nobody of 1750 would build a clamp. It was common only in the nineteenth century.
 * A digging recipe is written out for classes of richness, and one class holds all that lies within two and a half times of its leanest (`spine/lodes.rs`, `classes`). A small step in the richness that is ordinary can move it into another class: nickel ore went from 5.5 to 4.0 in 100 as read, and its cost from 129 to 638 hours of 1750, since the poor and the ordinary stand in one class now and are reckoned at their middle.
@@ -81,18 +81,31 @@ What each mender said of their own work, before anything had been run. Check in 
   three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
   and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
   twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.
+* **True bills (24 December 2026, `building/src/unforeseen.rs`).** (a) No source was read for mills and mines: they have the
+  error of the lines, and half of it for what stands on ground that one can walk over (MILLS_SURER, a guess). (b) Only the work
+  grows. That land and law cost more than was thought, and that a line takes in less, is not drawn; what goes by it comes out by
+  itself. (c) What was thought and what it came to differ by more than the hidden error where builders bid against one another
+  for the last nails: in two years of the small region 430 purchases of large works stood above three times the usual price,
+  15,000 pounds for what usually costs 1,800. A builder gives up to a week of standing still for a crumb, and a founder who
+  expects 160,000 pounds a year of a workshop of 77 loses 3,000 with each week. The rule holds; what founders expect does not.
+* **Who lives along a line (24 December 2026).** In the small region the landed have hardly any coin and those with coin hold
+  hardly any ground: of those who could have put coin into one road the largest held 2.9 of 100 of the fields of its town. So no
+  line was seen built for their sake alone. They were seen to pay: 894 and 177 pounds of a list of 31,000, which was not filled. Works, which gain as much by cheaper coal and carting, are not
+  asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.
+* **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
+  the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
+* **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
+  MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
+  the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
-* A railway between towns has a station at both ends. Roads to a works are laid; a branch of rails into its yard is planned
-  (`promote::pits`) and none was seen laid.
+* A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
+  without a cart at that end since the night of 24 December, and companies were seen to begin two; none was seen open.
 * A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
   canal or a railway was not watched so long.
 * Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
   What turns off to a third town on the way is still counted as going all the way.
-* While a line waits for its last stage its coin lies idle, and one that is refused its first place starts with what was
-  gathered for the first bill: such lines take two years where one would do.
 * A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
 * A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
-* Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
 * A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
   half as much again as it costs elsewhere.
 * A way drawn by hand that nobody knows yet is priced by its hours, as if everybody knew it. Goods that are bought today keep
