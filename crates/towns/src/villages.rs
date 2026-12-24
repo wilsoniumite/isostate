@@ -71,6 +71,19 @@ pub(crate) fn reckon(me: &Towns, look: &Look, today: &Today, id: VillageId) -> O
     Some(Reckoned { draws, what, keep })
 }
 
+/// Would the market that is being got ready in a village still pay? What was begun as a post, because no
+/// market was within reach, is one still if another has come nearer by a bend in the road: a post that
+/// stands is kept by the same measure (`Towns::stays`).
+pub(crate) fn still_pays(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Reckoned> {
+    let mut r = reckon(me, look, today, id)?;
+    if !r.pays() && r.draws.next_km > look.given(&FAR_KM) * look.given(&GIVES_WAY) {
+        let town = me.sells.get(me.villages[id].tract).copied().flatten()?;
+        r.what = Market::Post;
+        r.keep = markets::keep_hours(Market::Post, ground::full_hands(look, town), r.draws.at_the_door, cost::year_hours(look, town), look.givens);
+    }
+    Some(r).filter(Reckoned::pays)
+}
+
 /// Would a market here be worth its keep to those it saves the way? If so, the best village
 /// for it within an hour's walk.
 pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Option<Site> {
