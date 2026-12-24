@@ -76,8 +76,11 @@ pub struct Short {
     weeks: f32,
     paid: f32,
     day: Day,
-    /// Weeks for which it has lasted now. Nought while there is enough.
+    /// Weeks short in the shortage of today, weeks of enough since the last of them, and the day on which it began. One good
+    /// market does not end a hunger: it is over when there has been enough for as long as there was too little.
     now: f32,
+    well: f32,
+    began: Day,
     /// The worst that he remembers: weeks, and the day on which that began.
     worst: f32,
     since: Day,
@@ -98,12 +101,16 @@ impl Short {
         self.fades(day, years);
         self.years += (1.0 / WEEKS) as f32;
         let dear = if dear.is_finite() { dear.max(1.0) } else { 1.0 };
-        if had >= givens.get(&ENOUGH) { self.now = 0.0; return; }
-        if self.now <= 0.0 { self.times += 1.0; }
-        self.now += 1.0;
+        if had >= givens.get(&ENOUGH) {
+            self.well += 1.0;
+            if self.well >= self.now { (self.now, self.well) = (0.0, 0.0); }
+            return;
+        }
+        if self.now <= 0.0 { (self.times, self.began) = (self.times + 1.0, day); }
+        (self.now, self.well) = (self.now + 1.0, 0.0);
         self.weeks += 1.0;
         self.paid += dear as f32;
-        if self.now > self.worst { (self.worst, self.since) = (self.now, day - 7 * (self.now as i32 - 1)); }
+        if self.now > self.worst { (self.worst, self.since) = (self.now, self.began); }
     }
 
     /// What he reckons with, by what he had `heard` and by what he has lived through.
@@ -134,11 +141,9 @@ impl Short {
     /// So much of it is told to those who have not lived through it.
     pub fn part(&self, share: f64) -> Short {
         let s = share as f32;
-        Short { years: self.years * s, times: self.times * s, weeks: self.weeks * s, paid: self.paid * s, worst: self.worst * s, now: 0.0, ..*self }
+        Short { years: self.years * s, times: self.times * s, weeks: self.weeks * s, paid: self.paid * s, worst: self.worst * s, now: 0.0, well: 0.0, ..*self }
     }
 
-    /// Weeks for which it has been short now.
-    pub fn lasts(&self) -> f64 { self.now as f64 }
     /// The day on which the longest shortage began that he still thinks of, if it is one to be spoken of: a month of it, at
     /// the least.
     pub fn since(&self) -> Option<Day> { (self.worst >= 4.0).then_some(self.since) }

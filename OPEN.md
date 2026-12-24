@@ -28,7 +28,7 @@ each in the code first: some were done by their owner in the same hour.
   two kinds of luck), and in the judge's trial country, where the hungry are fed, 190,000 become 218,000 in twelve years without one bad year. What is weak: (a) *Homes would have
   eight to fourteen weeks of corn and have two or three*: there is none to be had at the usual price. When new corn comes in the region holds six to seventeen weeks of the least, seed and
   the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
-  (`ENOUGH`): a price that hops over that line counts as many short shortages, so a hunger of half a year is remembered as one of thirteen weeks, twice.
+  (`ENOUGH`): whoever pays three tenths more for a year remembers nothing of it.
   (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
   (d) *What the usual price is* follows the last three years, so in a dearth of some months the dear price becomes the usual one and the store is filled at it. (e) *A works* thinks of
   everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
