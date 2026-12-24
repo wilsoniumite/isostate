@@ -26,7 +26,21 @@ pub struct Lake {
     pub dam: Ring,
     pub wide_m: f64,
     pub gate: Spot,
+    /// What the dam takes to fill its valley.
+    pub bank_m3: f64,
 }
+
+impl Lake {
+    /// What this valley takes beyond the usual dam of that size, whose bank or concrete is in the
+    /// bill of the build: the wider the valley, the more.
+    pub fn beyond_the_bill(&self, look: &Look, size: f64) -> GroundWork {
+        let usual = look.given(&DAM_HAS_M3) * maths::pow(size.max(0.0), 2.0 / 3.0);
+        GroundWork { fill_m3: (self.bank_m3 - usual).max(0.0), carried_m: CARRIED_M, ..GroundWork::default() }
+    }
+}
+
+/// How far the earth for a dam is carted.
+const CARRIED_M: f64 = 200.0;
 
 /// Metres between two looks at the ground, when a cut across a valley is measured.
 const ASIDE_M: f64 = 20.0;
@@ -80,7 +94,10 @@ pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Opti
     let middle = foot.step(across, (first + last) as f64 / 2.0 * SQUARE_M).step(below, thick / 2.0 + 2.0);
     let dam = Ring::rectangle(middle, wide_m + 20.0, thick, below + maths::PI / 2.0);
     let gate = middle.step(below, thick / 2.0);
-    Some(Lake { edge, level_m: level as f32, m3, dam, wide_m, gate })
+    // A bank with slopes of one in two, a road on top; the abutments are steep, so its mean height is some
+    // two thirds of the most.
+    let bank_m3 = wide_m * high_m * high_m * 2.0 * 0.6;
+    Some(Lake { edge, level_m: level as f32, m3, dam, wide_m, gate, bank_m3 })
 }
 
 /// The outline of a lake from its squares, with the corners taken off. Islands in it are not told of.
@@ -180,7 +197,7 @@ const HEIGHTS_M: [f64; 7] = [5.0, 8.0, 12.0, 18.0, 27.0, 40.0, 60.0];
 /// the water to come down past him. None where no valley will do.
 pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Option<ReachId>, wants: DamFor, who: Party) -> Option<DamSite> {
     let land = look.land;
-    let bank = crate::ground(look, town, &GroundWork { fill_m3: 1.0, carried_m: 200.0, ..GroundWork::default() }).coin.max(1e-6);
+    let bank = crate::ground(look, town, &GroundWork { fill_m3: 1.0, carried_m: CARRIED_M, ..GroundWork::default() }).coin.max(1e-6);
     let runs_past = |mut id: ReachId| {
         let Some(to) = above else { return true };
         for _ in 0..land.reaches.len() {
@@ -233,9 +250,7 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
         let r = &land.reaches[reach];
         for high_m in HEIGHTS_M {
             let Some(l) = lake(land, reach, Some(along_m), high_m) else { break };
-            // A bank with slopes of one in two, a road on top; the abutments are steep, so its mean
-            // height is some two thirds of the most.
-            let earth = l.wide_m * high_m * high_m * 2.0 * 0.6 * bank;
+            let earth = l.bank_m3 * bank;
             let kw = dam_kw(look, r, high_m, l.m3);
             // What a pound of earth gives, before anybody asks who lives there: only a place that is
             // better than the best so far is walked with the deeds in hand.

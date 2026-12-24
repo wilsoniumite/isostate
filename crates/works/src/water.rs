@@ -55,11 +55,12 @@ pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
     look.facts.builds[build].kind == BuildKind::Water && look.facts.goods[look.facts.recipes[recipe].main()].measure == Measure::Mwh
 }
 
-/// The best valley for one within reach of a spot, if a megawatt hour leaves so much.
-pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64) -> Option<cost::DamSite> {
+/// The best valley for one within reach of a spot, if a megawatt hour leaves so much, and nobody
+/// would build more than so many kilowatts.
+pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> Option<cost::DamSite> {
     if a_mwh <= 0.0 { return None; }
     let a_kw = a_mwh * calendar::DAYS_IN_YEAR as f64 * 24.0 / 1000.0 * look.given(&USE);
-    cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw: f64::INFINITY }, Party::Nobody)
+    cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw }, Party::Nobody)
 }
 
 /// The valley near a spot that gives most power, whatever that would cost anybody.

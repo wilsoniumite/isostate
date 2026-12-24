@@ -22,7 +22,7 @@ impl Building {
                 let mut plan = self.find_streets(look, (**plan).clone());
                 let also: Vec<_> = crate::water::for_a_town(look, &plan).into_iter().collect();
                 // The lake is on the same bill, and whoever lends on it is told so.
-                if let Some(bill) = also.first().and_then(|a| cost::build(look, plan.town, a.build, a.size)) { plan.cost += Coin::from_f64(bill.coin); }
+                if let Some(coin) = also.first().and_then(|a| Some(cost::build(look, plan.town, a.build, a.size)?.coin + cost::ground(look, plan.town, &a.plot.work).coin)) { plan.cost += Coin::from_f64(coin); }
                 self.begin(look, plan, begin::Extra { also, ..begin::Extra::default() }, tray);
             }
             Call::Halt { project, how, why } => {

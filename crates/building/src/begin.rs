@@ -176,7 +176,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
     let mut works = Vec::new();
     let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
     match &plan.what {
-        ProjectWhat::Plant { build, recipes, onto, .. } => {
+        ProjectWhat::Plant { build, size, recipes, onto, .. } => {
             let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site);
             if let Some(p) = &plan.plot {
                 stakes.push(stake(p, site_use(look, *build, recipes), grows));
@@ -184,6 +184,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
                 // A works that is a dam has its lake behind it, and that land is bought first.
                 if let Some(lake) = water::behind_a_works(look, *build, p) {
                     works.push(drowned(look, &lake.edge));
+                    works.push(lake.beyond_the_bill(look, *size as f64));
                     floods.push((0, lake.edge, lake.level_m));
                 }
             }
@@ -209,6 +210,7 @@ fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut> {
             let lake = cost::lake(look.land, *reach, Some(*along_m as f64), *high_m as f64)?;
             let (s, w) = dam(look, &lake);
             stakes.push(s);
+            works.push(lake.beyond_the_bill(look, lake.m3 / 1.0e6));
             floods.push((0, lake.edge, lake.level_m));
             works.extend(w);
         }

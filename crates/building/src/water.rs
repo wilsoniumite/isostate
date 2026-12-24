@@ -51,8 +51,8 @@ pub fn feeder(look: &Look, town: TownId, plan: &LinePlan, tonnes_a_day: f64) -> 
             let Some(l) = lake(look.land, reach, Some(along), high) else { break };
             if l.m3 < needs { continue; }
             let work = look.land.ground_work(&l.dam, 0.0, look.facts);
-            // Its earth is in the bill of the dam; here only who stands there.
-            let work = GroundWork { clears: work.clears, level_m: work.level_m, ..GroundWork::default() };
+            // Its earth is in the bill of the dam; here who stands there, and what this valley takes beyond it.
+            let work = GroundWork { clears: work.clears, level_m: work.level_m, ..l.beyond_the_bill(look, l.m3 / 1.0e6) };
             if ground::price(look, town, &[work.clone(), begin::drowned(look, &l.edge)], Party::Nobody).is_none() { break; }
             let Some(tract) = look.land.tract_at(l.gate) else { break };
             let plot = Plot { edge: l.dam, gate: l.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
@@ -96,7 +96,7 @@ pub fn for_a_town(look: &Look, plan: &board::Plan) -> Option<Also> {
 }
 
 fn as_beside(look: &Look, build: BuildId, least: f64, town: TownId, d: cost::DamSite) -> Also {
-    let work = GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..GroundWork::default() };
+    let work = GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..d.lake.beyond_the_bill(look, d.lake.m3 / 1.0e6) };
     let tract = look.land.tract_at(d.lake.gate).unwrap_or(TractId(0));
     let plot = Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
     Also { build, size: (d.lake.m3 / 1_000_000.0).max(least), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((d.lake.edge, d.lake.level_m)) }
@@ -137,7 +137,7 @@ impl crate::Building {
             let Some(bill) = cost::build_by(look, town, build, size, patience) else { continue };
             let years = maths::annuity(patience, look.given(&given::RECKONS));
             let a_year = t.a_year as f64 - bill.upkeep;
-            let costs = bill.coin + d.drowned;
+            let costs = bill.coin + d.drowned + cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
             if a_year * years < costs { continue; }
             let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
             if own < costs * look.given(&given::WALL_LEAST) { continue; }

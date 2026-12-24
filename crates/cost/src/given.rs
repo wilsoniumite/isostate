@@ -167,6 +167,9 @@ base::givens! { pub GIVENS:
     DRY_DAYS = 100.0, "days", Unchecked, "from memory: May to August; canals of the English midlands stored for some three to four months";
     /// Of the power of falling water, what comes out at the shaft of a turbine.
     TURBINE = 0.88, "share", Unchecked, "from memory: 0.85 to 0.93 for large ones";
+    /// Cubic metres of bank or concrete that the bill of a dam has at size one, a lake of a million cubic
+    /// metres or ten megawatts. It grows with the two thirds power of the size.
+    DAM_HAS_M3 = 40_000.0, "m3", WorkedOut, "said with `dam_power` in the facts; and in `reservoir_dam` 150,000 hours of hauling, four to a cubic metre dug, carted and placed by hand";
     /// Of what a year brings down a stream, what a lake can hope to catch.
     LAKE_FILLS = 0.6, "share", Chosen, "a guess: the rest runs over in the wet months, or the river has to have it";
 

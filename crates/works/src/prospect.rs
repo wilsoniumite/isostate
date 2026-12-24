@@ -221,7 +221,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let dammed;
     let place = if crate::water::is_dam(look, recipe, build) && place.lode.is_none() {
         let a_mwh = buyers.best() - run_of(look, place.town, recipe, 1.0, r.runs_a_year, None, None, eye.mind.patience, f64::INFINITY, true).ok_or(Not::Lacks)?.each;
-        dammed = Place { river_kw: crate::water::valley(look, place.town, place.at, a_mwh).ok_or(Not::River)?.kw, ..place.clone() };
+        dammed = Place { river_kw: crate::water::valley(look, place.town, place.at, a_mwh, f64::INFINITY).ok_or(Not::River)?.kw, ..place.clone() };
         &dammed
     } else {
         place
@@ -559,11 +559,14 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let facts = look.facts;
     let b = &facts.builds[p.build];
     if p.buys.is_none() && crate::water::is_dam(look, p.recipe, p.build) {
-        let Some(d) = crate::water::valley(look, p.town, near, p.price_left) else { return false };
+        // For as much as he has thought of, and no less.
+        let r = &facts.recipes[p.recipe];
+        let kw = p.size * r.runs_a_year * r.makes[0].1 * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
+        let Some(d) = crate::water::valley(look, p.town, near, p.price_left, kw).filter(|d| d.kw >= kw * 0.8) else { return false };
         let work = land::GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..Default::default() };
         let Some(tract) = look.land.tract_at(d.lake.gate) else { return false };
-        // What the wall takes of earth and stone is in its bill; here is the land it drowns.
-        p.ground = d.drowned;
+        // A usual wall is in its bill; here is what this valley takes beyond that, and the land it drowns.
+        p.ground = d.drowned + cost::ground(look, p.town, &d.lake.beyond_the_bill(look, p.size)).coin;
         p.at = d.lake.gate;
         p.plot = Some(Plot { edge: d.lake.dam, gate: d.lake.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) });
         p.weigh_again();
