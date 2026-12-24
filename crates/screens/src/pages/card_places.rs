@@ -399,9 +399,9 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
         land::Use::Way => "use.way",
         land::Use::Water => "use.water",
     };
-    // The country it lies in, and the island if it is one.
+    // The summit that stands on it, the country it lies in, and the island if it is one.
     let names = land.names();
-    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
+    for lie in [names.point(land, id), names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));

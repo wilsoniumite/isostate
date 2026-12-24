@@ -152,8 +152,9 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
     let town = if let Thing::Town(id) = t.thing { Some(id) } else { None };
     let body_of = |kids: Vec<El<Act>>| El::Panel { pad: 8.0, kid: Box::new(column(7.0, kids)) };
     match t.what.as_str() {
+        // The name that would go: on a field that of the hill or the wood, and not "near Blackford".
         "rename" => body_of(vec![
-            El::Input { id: id("tool.text"), text: t.text.clone(), hint: c.thing(t.thing), act: |x| Act::Typed("tool.text".to_string(), x) },
+            El::Input { id: id("tool.text"), text: t.text.clone(), hint: t.thing.name_in(&c.sight.land).map_or_else(|| c.thing(t.thing), |old| c.names.lie(old)), act: |x| Act::Typed("tool.text".to_string(), x) },
             do_it(c, !t.text.trim().is_empty()),
         ]),
         "coin" => {

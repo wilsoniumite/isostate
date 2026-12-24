@@ -67,7 +67,9 @@ fn works(c: &Ctx, t: &Through) -> Vec<Work> {
             let mut projects = h.of.iter().filter(|t| matches!(t, Thing::Project(_)));
             let _ = projects.next();
             let coin = h.said.args.iter().find_map(|a| if let Arg::Coin(x) = a { Some(*x) } else { None });
-            out.push(Work { day: h.day, link: of, by: projects.next().copied(), coin, what: h.what });
+            // Where there was none, a council or the state had it laid, and it is theirs.
+            let by = projects.next().copied().or_else(|| coin.filter(|c| c.0 > 0).and_then(|_| links.get(of)).and_then(|l| thing_of_party(l.owner)));
+            out.push(Work { day: h.day, link: of, by, coin, what: h.what });
         }
     }
     out.sort_by_key(|w| w.day);

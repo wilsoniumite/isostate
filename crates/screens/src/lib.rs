@@ -184,9 +184,9 @@ impl Screens {
     /// Is everything there that [`Screens::show`] asked for? For pictures by command, which
     /// have time to wait.
     pub fn ready(&self) -> bool { self.inside.st.is_ready() }
-    /// What is still on its way when [`Screens::ready`] says no.
     /// Is a film being taken, or a sheet of pictures?
     pub fn takes_pictures(&self) -> bool { self.inside.st.shots.film.is_some() || self.inside.st.shots.sheet.is_some() }
+    /// What is still on its way when [`Screens::ready`] says no.
     pub fn waits_for(&self) -> String { self.inside.st.waits_for() }
     /// The region on show and how the game stands, if one is open.
     pub fn sight(&self) -> Option<Arc<record::Sight>> { self.inside.st.run.as_ref()?.sight.clone() }

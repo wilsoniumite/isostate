@@ -21,6 +21,8 @@ pub(crate) struct Film {
     name: String,
     /// The last evening of each year. They are kept, so none has to be lived again.
     days: Vec<Day>,
+    /// The one of them that comes next.
+    next: usize,
     /// The year of each picture that is taken, and how many lived in the town.
     taken: Vec<(i32, Option<f32>)>,
     waited: u32,
@@ -66,12 +68,12 @@ impl Film {
             let (x, y) = at.m();
             from.at = [x, y];
         }
-        let film = Film { folder: folder.join("pictures").join(&name), name, days, taken: Vec::new(), waited: 0, from, town, back_to: run.standing.looking_at, season: run.season };
+        let film = Film { folder: folder.join("pictures").join(&name), name, days, next: 0, taken: Vec::new(), waited: 0, from, town, back_to: run.standing.looking_at, season: run.season };
         run.season = Some(summer(run, from.at));
         Some(film)
     }
 
-    pub fn so_far(&self) -> (usize, usize) { (self.taken.len(), self.days.len()) }
+    pub fn so_far(&self) -> (usize, usize) { (self.next, self.days.len()) }
 
     /// Where the eye stands for one of the pictures.
     fn eye(&self, n: usize) -> Eye {
@@ -100,14 +102,18 @@ impl Film {
 /// Takes the next picture once its year is on show. True while there are more to come.
 pub(crate) fn next(film: &mut Option<Film>, run: &mut Running, words: &Words, shoot: &mut dyn FnMut(&Running, u32, u32) -> Vec<u8>) -> bool {
     let Some(f) = film else { return false };
-    let Some(day) = f.days.get(f.taken.len()).copied() else {
+    let Some(day) = f.days.get(f.next).copied() else {
         if let Some(f) = film.take() { f.end(run, words); }
         return true;
     };
     run.look_at(Some(day).filter(|d| *d < run.standing.day));
-    run.camera.set(f.eye(f.taken.len()));
+    run.camera.set(f.eye(f.next));
     f.waited += 1;
-    if (run.day() - day).abs() > 31 && f.waited < AT_MOST { return true; }
+    if (run.day() - day).abs() > 31 {
+        // A year that cannot be had is left out. A picture of another one would stand under its number.
+        if f.waited >= AT_MOST { (f.next, f.waited) = (f.next + 1, 0); }
+        return true;
+    }
     // The land of that year has to stand there, as fine as it is seen from here. Nobody does anything
     // else meanwhile, so all of it is laid at once and not a few patches with each picture.
     if let Some(sight) = run.sight.clone() {
@@ -119,7 +125,7 @@ pub(crate) fn next(film: &mut Option<Film>, run: &mut Running, words: &Words, sh
     let _ = std::fs::write(f.folder.join(format!("{}.png", day.year())), shoot(run, SIZE[0], SIZE[1]));
     let people = f.town.as_ref().and_then(|t| Figure::of("people", At::Town(t.0))).and_then(|x| run.read.as_ref()?.record.value(x, day));
     f.taken.push((day.year(), people));
-    f.waited = 0;
+    (f.next, f.waited) = (f.next + 1, 0);
     true
 }
 
