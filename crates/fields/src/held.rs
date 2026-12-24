@@ -747,7 +747,7 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     rich.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut next = 0;
     // Pounds for a million kilocalories of the cheapest corn.
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     let bread = lay.corn.iter().map(|(k, _)| tf.price(*k) / food[lay.goods[*k as usize].index()]).filter(|p| *p > 0.0 && p.is_finite()).fold(f64::INFINITY, f64::min);
     if !bread.is_finite() { return; }
     for h in s.held.iter_mut().filter(|h| h.owned > 0.1) {
@@ -1015,9 +1015,10 @@ pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut 
 /// The most of a field that bears food in a year: the rest has to lie fallow.
 const FED_FROM: f32 = 0.7;
 
-/// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it.
+/// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it: what a kitchen makes of it, and
+/// nothing that has to go to a press first.
 pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     lay.crops
         .iter()
         .map(|c| {

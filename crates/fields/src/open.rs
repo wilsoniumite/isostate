@@ -116,7 +116,7 @@ impl Country {
                 tracts.push(i);
             }
         }
-        let on_table = cost::food_in(look.facts);
+        let on_table = cost::eaten_at_home(look.facts);
         let food: Vec<f64> = f.lay.goods.iter().map(|g| on_table[g.index()]).collect();
         // The middle one of all kinds of corn, as for the rent.
         let mut holds: Vec<f64> = corn(&f, look).map(|c| food[f.lay.crops[c].gives[0].0 as usize]).collect();
@@ -666,7 +666,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
     let scraps = |v: &choose::Verdict, herd: &HerdLay| { let g = &f.ground[v.tract]; look.given(&SCRAPS_T) * (g[PLOUGH] + 0.3 * g[WOOD]) as f64 / ((herd.eats * (1.0 - herd.grass)) as f64).max(1e-3) };
     let sheds: Vec<bool> = lay.herds.iter().map(|h| h.shed).collect();
     // What a beast is kept for is what most can be lived on of it, and not the lard when lard is dear.
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     let mains: Vec<Option<(usize, f64)>> = lay.herds.iter().map(|herd| {
         let feeds = |g: &(usize, f64)| g.1 * food[lay.goods[g.0].index()];
         gives(herd).into_iter().max_by(|a, b| feeds(a).total_cmp(&feeds(b)).then(b.0.cmp(&a.0)))
@@ -847,7 +847,7 @@ fn draws(all: &facts::Catalogue, good: GoodId) -> bool {
 /// Corn and roots of the plough that feed people through a winter, by what was always known.
 fn corn<'a>(f: &'a Fields, look: &'a Look) -> impl Iterator<Item = usize> + 'a {
     let keeps = |c: &crate::lay::CropLay| look.facts.goods[f.lay.goods[c.gives[0].0 as usize]].spoils_a_day < look.given(&SPOILS_SOON);
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     (0..f.lay.crops.len()).filter(move |c| {
         let crop = &f.lay.crops[*c];
         crop.cover == PLOUGH && keeps(crop) && food[f.lay.goods[crop.gives[0].0 as usize].index()] > 0.0 && prices::knows(look, TownId(0), &look.facts.crops[crop.id].knows)

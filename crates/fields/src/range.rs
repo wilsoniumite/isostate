@@ -36,7 +36,7 @@ struct Range { an_hour: f64, kind: u16, heads_ha: f64 }
 
 /// Million kilocalories that a grown one of each kind gives in a year, with its young.
 fn feeds(look: &Look, lay: &Lay) -> Vec<f64> {
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     let live = look.given(&YOUNG_LIVE);
     let of = |list: &[(u16, f32)]| list.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] * *n as f64).sum::<f64>();
     lay.herds.iter().map(|h| if h.shed { 0.0 } else { of(&h.gives) + live * (h.young as f64 * of(&h.killed) + (h.born - h.young) as f64 * of(&h.calf)) }).collect()

@@ -497,10 +497,13 @@ impl Lay {
             let dry = if c.yields > heavy { roots } else { 1.0 };
             if g.spoils_a_day < soon { self.corn.push((k, (dry * g.weight_t) as f32)); }
         }
-        // By what there is to live on in it, beside the best corn that they are fed.
+        // By what there is to live on in it, beside the corn that they are fed: the middle one of all kinds, for a
+        // groundnut is half fat, and beside that milk would count for little.
         let food = cost::food_in(all);
         let of = |k: u16| food[self.goods[k as usize].index()];
-        let corn = self.corn.iter().map(|(k, dry)| of(*k) / *dry as f64).fold(0.0, f64::max);
+        let mut kinds: Vec<f64> = self.corn.iter().map(|(k, dry)| of(*k) / *dry as f64).filter(|n| *n > 0.0).collect();
+        kinds.sort_by(f64::total_cmp);
+        let corn = kinds.get(kinds.len() / 2).copied().unwrap_or(0.0);
         let comes = self.crops.iter().filter_map(|c| c.gives.first()).chain(self.herds.iter().flat_map(|h| &h.gives)).map(|g| g.0);
         let mut slops: Vec<u16> = comes.filter(|k| corn > 0.0 && of(*k) > 0.0 && all.goods[self.goods[*k as usize]].spoils_a_day >= soon).collect();
         slops.sort_unstable();

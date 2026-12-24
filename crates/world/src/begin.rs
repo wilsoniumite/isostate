@@ -422,7 +422,7 @@ impl World {
         self.board.day = self.board.day + 1;
         let world = &*self;
         let stair: Vec<Vec<(WareId, Price)>> = (0..STEPS).into_par_iter().map(|n| world.first_prices(here, LET_FOR * maths::pow(A_STEP, n as f64), never, fetch)).collect();
-        let on_table = cost::food_in(&self.facts);
+        let on_table = cost::eaten_at_home(&self.facts);
         let hour = self.givens.get(&cost::FIRST_WAGE);
         let mut corn: Vec<GoodId> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).collect();
         corn.sort_unstable();
