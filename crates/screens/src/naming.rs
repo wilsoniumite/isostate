@@ -352,7 +352,7 @@ pub(crate) fn party(p: Party) -> Said {
     }
 }
 
-pub(crate) const LIVINGS: [LivesOn; 6] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings];
+pub(crate) use board::LIVINGS;
 
 /// The same words that `people` uses on its cards.
 pub(crate) fn lives_on(l: LivesOn) -> &'static str {
@@ -363,6 +363,7 @@ pub(crate) fn lives_on(l: LivesOn) -> &'static str {
         LivesOn::Business => "people.lives.business",
         LivesOn::Property => "people.lives.property",
         LivesOn::Savings => "people.lives.savings",
+        LivesOn::Study => "people.lives.study",
     }
 }
 

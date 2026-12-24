@@ -206,7 +206,10 @@ pub fn stands_for(rules: &SoilRules, lay: &Lay, day: Day, tract: usize, works: [
 /// How the season has served so far what stands on a slot. None for a field that is not sown.
 pub fn served(lay: &Lay, day: Day, tract: usize, watered: f64, s: &Slot) -> Option<season::Served> {
     if matches!(s.stage, Stage::Bare | Stage::Sowing) { return None; }
-    Some(season::served(lay, tract, s.crop as usize, season::reaping(day, s), season::known(day), watered))
+    let reaped = season::reaping(day, s);
+    // When it is ripe its season is over.
+    let known = if reaped <= day.month_count() as i64 { reaped as f64 + 1.0 } else { season::known(day) };
+    Some(season::served(lay, tract, s.crop as usize, reaped, known, watered))
 }
 
 pub(crate) fn day(f: &mut Fields, look: &Look) -> Vec<TownDay> {

@@ -98,47 +98,43 @@ impl Season {
 }
 
 /// The means of what rain and what warmth make of a crop on a tract, over all years.
+///
+/// Two things that go by the same months fail and thrive together, and then the mean of both is not
+/// the one mean times the other. So what a crop fears is asked beside the edge of its range, over the
+/// months that both have and those that the one has alone.
 pub fn means(rules: &Rules, p: &Place, crop: &CropLay, days: [u16; 2]) -> [f32; 2] {
     let s = Season::of(p, crop, days, 12_000 + Day(days[1] as i32).month().0 as i64);
-    let falls = |long: i64, x: f64| share(x as f32, (p.swing as f64 / maths::sqrt(long as f64)) as f32) as f64;
+    let falls = |long: i64, x: f64| if long > 0 { share(x as f32, (p.swing as f64 / maths::sqrt(long as f64)) as f32) as f64 } else { 1.0 };
     let strays = |w: Months| rules.spread(w.each().map(|m| p.strays[m.rem_euclid(12) as usize] as f64));
+    let edge = |share: f64| rain_fit(&crop.limits, p.rain_year as f64 * share);
+    let alone = mean(|x| edge(falls(s.all.long, x)));
+    let mut rain = alone;
     let summer = strays(s.summer);
-    let (fits_rain, fits_warmth) = (|share: f64| rain_fit(&crop.limits, p.rain_year as f64 * share), |more: f64| warm_fit(&crop.limits, p.warmest as f64 + more));
-    // Each by itself; and beside it the months it goes by and how steeply it follows them, since two
-    // that go by the same months fail and thrive together.
-    let steep = |of: &dyn Fn(f64) -> f64, at: f64, by: f64| maths::ln(of(at + by).max(1e-3) / of(at - by).max(1e-3)) / (2.0 * by);
-    let mut rain = vec![(mean(|x| fits_rain(falls(s.all.long, x))), s.all, steep(&fits_rain, 1.0, p.swing as f64 / maths::sqrt(s.all.long as f64)))];
-    let mut warm = vec![(mean(|x| fits_warmth(summer * x)), s.summer, steep(&fits_warmth, 0.0, summer.max(0.1)))];
+    let mut warm = mean(|x| warm_fit(&crop.limits, p.warmest as f64 + summer * x));
     for fear in &crop.fears {
         let w = s.when(fear);
         match fear.side {
             Strays::Dry | Strays::Wet => {
-                let of = |share: f64| rules.left(fear.costs, off(fear.side, share, 0.0));
-                rain.push((mean(|x| of(falls(w.long, x))), w, steep(&of, 1.0, p.swing as f64 / maths::sqrt(w.long as f64))));
+                let left = |share: f64| rules.left(fear.costs, off(fear.side, share, 0.0));
+                let both = w.each().filter(|m| s.all.each().any(|n| n == *m)).count() as i64;
+                let (n, all) = (both as f64 / w.long.max(1) as f64, both as f64 / s.all.long as f64);
+                rain *= if both > 0 && alone > 1e-6 {
+                    mean(|x| {
+                        let here = falls(both, x);
+                        left(n * here + 1.0 - n) * mean(|y| edge(all * here + (1.0 - all) * falls(s.all.long - both, y)))
+                    }) / alone
+                } else {
+                    mean(|x| left(falls(w.long, x)))
+                };
             }
+            // What fears a cold month and what fears a cold summer are seldom the same months.
             Strays::Cold | Strays::Warm => {
-                let of = |more: f64| rules.left(fear.costs, off(fear.side, 1.0, more));
                 let spread = strays(w);
-                warm.push((mean(|x| of(spread * x)), w, steep(&of, 0.0, spread.max(0.1))));
+                warm *= mean(|x| rules.left(fear.costs, off(fear.side, 1.0, spread * x)));
             }
         }
     }
-    let square = |a: Months, b: Months, of: &dyn Fn(i64) -> f64| a.each().filter(|m| b.each().any(|n| n == *m)).map(|m| of(m) * of(m)).sum::<f64>() / (a.long * b.long).max(1) as f64;
-    let falls_together = |a: Months, b: Months| square(a, b, &|_| p.swing as f64);
-    let strays_together = |a: Months, b: Months| {
-        let of = |m: i64| p.strays[m.rem_euclid(12) as usize] as f64;
-        let mean = |w: Months| w.each().map(of).sum::<f64>() / w.long.max(1) as f64;
-        rules.lasts * mean(a) * mean(b) + (1.0 - rules.lasts) * square(a, b, &of)
-    };
-    [joint(&rain, &falls_together), joint(&warm, &strays_together)].map(|x| x.max(1e-3) as f32)
-}
-
-/// The mean of several things multiplied, each with its own mean, its months and how steeply it
-/// follows them, when it is known how far the means of two stretches of months stray together.
-fn joint(each: &[(f64, Months, f64)], together: &dyn Fn(Months, Months) -> f64) -> f64 {
-    let mut more = 0.0;
-    for (n, a) in each.iter().enumerate() { for b in &each[n + 1..] { more += a.2 * b.2 * together(a.1, b.1); } }
-    each.iter().map(|x| x.0).product::<f64>() * maths::exp(more.clamp(-0.5, 0.5))
+    [rain.max(1e-3) as f32, warm.max(1e-3) as f32]
 }
 
 /// How far a stretch of months has gone to a side, in halves of the usual rain or in two degrees.

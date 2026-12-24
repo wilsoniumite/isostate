@@ -1334,9 +1334,10 @@ bulk_m3 = 4.0
 half_spoiled_days = 900
 travels = "boxed"
 serves = { care = 20000 }
+cure = { a_head = 0.0001, keeps_years = 0.25 }
 wikipedia = "Medication"
 mark = "chosen"
-source = "a tonne is some two million doses with their boxes, each taken to be worth a hundredth of a nurse's hour"
+source = "a tonne is some two million doses with their boxes, each taken to be worth a hundredth of a nurse's hour. Two hundred doses a year for each person, from memory of what Britain takes now, are as much as anybody has a use for"
 
 [[good]]
 key = "vaccines"
@@ -1347,9 +1348,10 @@ half_spoiled_days = 180
 travels = "boxed"
 serves = { care = 300000 }
 common = 1800
+cure = { a_head = 0.0000002, by = "treatment", by_a_head = 0.1, keeps_years = 10 }
 wikipedia = "Vaccine"
 mark = "chosen"
-source = "about a million doses with their glass, each worth a third of a nurse's hour to whoever takes it; what it does to deaths is said by the ideas"
+source = "about a million doses with their glass, each worth a third of a nurse's hour to whoever takes it; what it does to deaths is said by the ideas. One dose in five years for each person of any age, and six minutes a year of somebody who gives it"
 
 [[good]]
 key = "antibiotics"
@@ -1360,9 +1362,10 @@ half_spoiled_days = 700
 travels = "boxed"
 serves = { care = 400000 }
 common = 1950
+cure = { a_head = 0.000005, by = "treatment", by_a_head = 1, keeps_years = 0.25 }
 wikipedia = "Antibiotic"
 mark = "chosen"
-source = "about 100,000 courses of ten grams, each worth four hours of nursing"
+source = "about 100,000 courses of ten grams, each worth four hours of nursing. Half a course a year for each person and an hour of whoever looks at them first, from memory of Europe about 2000"
 
 [[good]]
 key = "surgical_tools"
@@ -1372,9 +1375,10 @@ bulk_m3 = 3.0
 travels = "boxed"
 serves = { care = 30000 }
 lasts_years = 6
+cure = { a_head = 0.00001, keeps_years = 6 }
 wikipedia = "Surgical instrument"
 mark = "chosen"
-source = "knives, forceps, needles and spectacles, some 25,000 pieces"
+source = "knives, forceps, needles and spectacles, some 25,000 pieces. In a home: one pair of spectacles for four people"
 
 [[good]]
 key = "xray_scanner"

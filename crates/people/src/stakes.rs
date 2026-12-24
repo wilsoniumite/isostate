@@ -56,7 +56,7 @@ impl Town {
 
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
-    if town.askers.is_empty() {
+    if town.askers.is_empty() || g.kind.lives == board::LivesOn::Study {
         return;
     }
     let asks = g.habit.patience;

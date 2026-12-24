@@ -20,6 +20,16 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Seen on whole regions while 0.11.0 was made ready (24 December).** For `first_morning`: towns lose up to half of their
+  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750). For `money`: a bank with next to
+  nothing of its own breaks when it is a millionth of a pound short.
+* **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
+  region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
+  the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
+  lost, and half a pound in its till. Nearly all of what is lost lies in buildings that stopped: a foundry stands in the
+  books with a bill of 2.3 million pounds and nothing done, a printing works with 449,000 at 82 in 100. So people have
+  savings they cannot spend, and in one of two runs through twenty unseen years hardly any coin changes hands at the end.
+  36,800 of 85,900 houses stand empty. Births fall from 26 to 15 in a thousand (for `lives`).
 * **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) New land opens with a great farm on more than half of the fields, by the reckoning of an old country, though nobody there has yet had time to be anybody's hand. (j) A family that sails pays no fare.
 
 What each mender said of their own work, before anything had been run. Check in the code first.
@@ -100,6 +110,39 @@ What each mender said of their own work, before anything had been run. Check in 
 * A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
+**pipes, water and floods** (23 and 24 December 2026)
+* In a hundred years of the small region of planet 7, with people living on it, nothing was laid in a
+  street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
+  take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
+  had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and about a
+  quarter of the homes before them were joined twelve years later. In a second such run no firm did.
+* River walls wait for coin as well. With 80,000 pounds a month given to each council and floods made five
+  times as frequent, some twenty to forty went up in two years, round villages and before towns; by
+  themselves four in eight years of planet 3 at one time, and none in twelve since the first day has its
+  plan. Each stretch of river asks for itself, so two walls may close round one village.
+* A works, a shop or a farm buys gas and current wherever its town has any, whatever lies in its street.
+  Only homes are held to the net.
+* What a flood does to the fields is reckoned from the mean slope of a tract, and the picture and the
+  houses go by the ground itself, so the hectares told are not quite those one sees under water.
+* A river is judged by the share of its water that falls inside the region; what comes from outside
+  never floods.
+* The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
+  no difference: a water works on a river too small for it lifts all it wants in August as well.
+* Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
+  within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
+  that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
+  pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
+  from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
+* No power dam has been seen to be built by a company. The rules for it have run only by hand.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
+  1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
+  of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
+* A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
+  the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
+* What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
+  price has run away floods look dearer than they are, and walls along the fields go up for it.
+
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
   current, so it waits until a station stands. Nobody has watched that chain to its end.
@@ -112,8 +155,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * What a founder reckons with is what homes would give *today*. In a town that has just had coin
   given to it by an edit prices run away within weeks, and a plan that paid in February pays no
   more in April. Trials with edits should give little coin and look early.
-* The wire into the house, the poles in the street and the gas main still cost nobody anything
-  (`building`, `towns`; the brief on water and mains has it).
+* What a founder of a gasworks or a power station expects of homes is what they would give for gas or
+  current. That they also pay for being joined, and that the mains are his to lay, he learns only when
+  the works stands (`works/demand.rs`, `building/nets.rs`).
 * A plant of sun or wind sells by the week and needs its battery or its oil engine from the first
   kilowatt hour. A little of it in a large net would need neither. The market has no hours of the day.
 * An evening that a park, a church or a library gives shows in how far people have what they want
@@ -139,8 +183,8 @@ What each mender said of their own work, before anything had been run. Check in 
   their trades has to give a few of them this one. Whoever writes the sale of land should have the
   notary paid there as well, and the court should buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
-  each kind of way; `building` should choose by the span), `river_wall_metre` and `gas_main_metre`
-  (the brief on water and mains), `well_shaft` (a village, or a council before it has a waterworks)
+  each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
+  it has a waterworks)
   and `car_park` (a council, once there are cars).
 * A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
   whether there is one.
@@ -230,10 +274,20 @@ well:
   stands at its bound of 20 where people are many. Trees are not the kind each town lacks most, but
   what the whole country does. Swine eat half as much corn as people. Servants are hours at a bench
   and no household of a master has any living in, and no trade in the facts is a surveyor's.
-  The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the weeks of the year.
   Idle hands make what is asked for in vain (people, making.rs) only where nothing at all that is
   made in the town would pay them, and that is hardly ever so: some eight times in a month among
   1.4 million people.
+* **Harvests** (fields): (a) The likeness of two districts is one number for a whole region, however far
+  apart they lie: nobody has measured how it falls with distance inside a country. Rain and warmth
+  know nothing of each other, where a wet summer is a cool one in the west of Europe. (b) What a crop
+  fears is sourced for hay, wheat, barley, oats and rye; for the other thirty it is from memory. Blight is
+  not in: potatoes only fear a wet August like anything else. (c) New ground begins without mould. The
+  black earth of a prairie holds more than a dunged field, and bore for decades without any; no figure
+  was looked for. (d) In the plan of the first day of a cool dry region (planet 7, 48,20) people reckon to
+  live on 550 kg of fruit a head, because a tonne of it costs as little work as in the facts: 76 hours. It was
+  300 kg of fruit and 500 of sugar beet before seed was counted by the hectare; one tenth more on the
+  price of potatoes sends people elsewhere (`CHOOSES` 6). (e) Hides are wanted three times over in
+  the plan and cost next to nothing, because `wanted_over` leaves out what any recipe makes.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what
@@ -268,17 +322,13 @@ well:
 * A ready planet is carried as a number and settings, and made when it is first wanted: a minute or
   two on many cores, perhaps five on a small computer. A coarser net gives another planet, so it
   cannot be shown early. A packed copy can bring them made, at 260 MB each.
-* **A first game does not start in seconds, as page 18 wants.** A whole region (240 by 336 km, twenty
-  years lived before the first day) stood at 40 in 100 after ten minutes with 16 threads, while four
-  others were building on the same computer. The loading page says what one waits for and how one gets
-  about. What would help most: a packed copy brings each ready planet with a region already begun, kept
-  as a game of 1 January 1750.
-* **The usual start leaves nobody alive on the first ready planet.** Averil with twenty years lived
-  before the first day has 0 people on 1 January 1750 in the whole region it offers (the program of
-  23 December, eight threads, 15 minutes) and nobody in 120 by 160 km of its middle either, with all
-  that had been merged by one o'clock on the 24th. With one or two years before the first day 74,000 to 198,000 are there, and three
-  in four of them are dead within a year or two. Until families have ground of their own and the first
-  day has one plan, a newcomer finds an empty country.
+* **A first game does not start in seconds, as page 18 wants.** Since 0.11 no years are lived before the
+  first day, and what is left is the making of the planet, the first time only (one and a half to three
+  minutes), and one plan for the region (half a minute to a minute for a million people; both on ten
+  threads or fewer of a crowded computer). What would help most: a packed copy brings each ready planet with a region already
+  begun, kept as a game of 1 January 1750.
+* With years lived beforehand (`--before 20`) a region still opens nearly empty: the first ready planet
+  had nobody left on 1 January 1750 on the 24th of December, before the plan of the first day was in.
 * On the same region with the program of main before the sourced numbers the world stopped on 30
   September 1743: a bank reckoned with something that is no number. Another run of luck lived on. Not
   looked into: `iso-run run --number 21 --days 1`.
@@ -298,3 +348,15 @@ well:
   that was built already, and packed as it should.
 * Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
   Wrigley and Schofield.
+
+**Later life** (students, cures, old walls, work by wire; what the second reader saw on 24 December)
+* A university is known by the places it offers, and with the learning times of the facts hardly anybody
+  of 1750 has the seven years of school that come before it. In trials with three years of school and one
+  of study students came, stayed and finished; with the real numbers nobody has gone yet.
+* A works that was made into flats stands for ever, even where the flats were given up or have fallen. If a
+  founder and somebody who lets rooms want the same walls on one day, the second pays for walls that he
+  does not get.
+* Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
+* Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
+* How far old walls, students and work by wire slow a year down has not been measured against a program without them.
+* `iso-run view --edits` does not live the same history twice; without edits it does.

@@ -16,7 +16,7 @@ pub(crate) struct Today {
     /// Everybody who belongs to a town.
     pub heads: Vec<u32>,
     /// Of those of each kind, the share who live in its villages; and how many that is.
-    pub out: Vec<[f32; 6]>,
+    pub out: Vec<[f32; board::LIVINGS.len()]>,
     pub country: Vec<f64>,
     /// People who live out on each tract, by `[farm, works]`, as it stands on the board
     /// (`Board::live`). There are as many of them as there are people in the villages, and
@@ -78,7 +78,7 @@ impl Today {
         };
 
         let mut heads = vec![0u32; n];
-        let mut kinds = vec![[0.0f64; 6]; n];
+        let mut kinds = vec![[0.0f64; board::LIVINGS.len()]; n];
         let mut groups: Vec<(TownId, GroupId)> = Vec::with_capacity(look.board.groups.len());
         for (id, g) in look.board.groups.iter() {
             if g.gone.is_some() || g.town.index() >= n { continue; }
@@ -121,7 +121,7 @@ impl Today {
             sited.push(Sited { town: w.town, works: id, tract: s.tract, gate: s.gate, hands: w.hands });
         }
         sited.sort_by_key(|s| (s.town, s.works));
-        let out: Vec<[f32; 6]> = me.towns.rows().iter().zip(&kinds).map(|(t, k)| t.lives_out(k)).collect();
+        let out: Vec<[f32; board::LIVINGS.len()]> = me.towns.rows().iter().zip(&kinds).map(|(t, k)| t.lives_out(k)).collect();
         let country: Vec<f64> = out.iter().zip(&kinds).map(|(o, k)| o.iter().zip(k).map(|(o, n)| *o as f64 * n).sum()).collect();
         let live = who_lives_where(me, look, &sited, &country);
         let mut today = Today { heads, out, country, live, groups, starts, rising, on_street, wares, sited, common: common_trade(look), usual_hour: None, offers: OnceLock::new() };

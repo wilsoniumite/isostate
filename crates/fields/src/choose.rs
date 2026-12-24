@@ -118,6 +118,8 @@ pub struct Verdict {
     /// ran out today.
     pub own: f32,
     pub would: f32,
+    /// Hectares that would be watered if the river had the water, and pounds a year they would bear.
+    pub thirsts: Option<(f32, f32)>,
 }
 
 /// One farmer, looking.
@@ -707,12 +709,41 @@ impl Eye<'_> {
         winter::carried(wants, has, gate.tf.winters.lent as f64)
     }
 
+    /// The part of the grass here that there will be beasts for in a year: those of its own if every one
+    /// of their young were brought up, and beyond them as many as others part with. Farmers used to
+    /// turn field after field to grass because a full pasture would have paid, and it stood empty for
+    /// ten years while the herds bred.
+    fn stocked(&self, gate: &Gate) -> f64 {
+        let (lay, tf) = (&self.f.lay, gate.tf);
+        let live = &self.f.lives[self.i];
+        let feeds = winter::grazing(self.ground, live.turf, 1.0) * self.p.grass as f64 * self.look.given(&GRASS_EATEN);
+        if feeds <= 0.0 { return 1.0; }
+        let summer = (1.0 - self.p.winter as f64).max(0.1);
+        let grass = |h: usize| { let k = &lay.herds[h]; if k.shed { 0.0 } else { (k.eats * k.grass) as f64 } };
+        let own: f64 = live.herds.iter().filter(|b| b.kind != NONE).map(|b| {
+            let k = &lay.herds[b.kind as usize];
+            let grows = 1.0 + (k.born as f64 * self.look.given(&YOUNG_LIVE) - 1.0 / k.life as f64).max(0.0);
+            b.heads as f64 * grows * grass(b.kind as usize) * summer
+        }).sum();
+        let all = |list: &[f32]| list.iter().enumerate().map(|(h, n)| *n as f64 * grass(h)).sum::<f64>();
+        let (short, spare) = (all(&tf.short), all(&tf.pens));
+        let bought = if short > 1.0 { (spare / short).min(1.0) } else { 1.0 };
+        let own = (own / feeds).min(1.0);
+        own + (1.0 - own) * bought
+    }
+
     /// The same uses of the ground as this farmer weighs them who has beasts to bring through a
     /// winter. Where the barn does not carry all that the pasture would feed, some of the pasture is
     /// wasted on him, and a hectare more of hay is worth what those beasts would leave that it keeps
     /// alive. So meadow and pasture come to stand in the proportion that the winter asks for.
+    ///
+    /// And grass is worth what the beasts on it bring, so an empty pasture is worth nothing
+    /// ([`Eye::stocked`]).
     fn with_hay(&self, gate: &Gate, r: &Reckon) -> Reckon {
         let mut r = r.clone();
+        let stocked = self.stocked(gate);
+        r.uses[PASTURE].gross *= stocked;
+        r.uses[PASTURE].cost *= stocked;
         let carries = self.carries(gate, &r, self.ground, 1.0);
         if carries >= 1.0 || r.herds.is_empty() { return r; }
         r.uses[PASTURE].gross *= carries;
@@ -966,7 +997,9 @@ impl Eye<'_> {
                 let mean = reach.flow.iter().sum::<f32>() as f64 / 12.0;
                 let mills = look.board.mills.get(id).filter(|m| m.kw > 0.0).map_or(0.0, |m| (m.taken_kw / m.kw) as f64);
                 let drawn = self.f.drawn.get(id.index()).copied().unwrap_or(0.0) as f64;
-                least = least.min((low * 0.5 + mean * 0.1) * (1.0 - mills).max(0.0) - drawn);
+                // A lake above gives what the river itself has not got; no mill counts on that.
+                let kept = self.f.lay.kept_m3_s.get(id.index()).copied().unwrap_or(0.0) as f64;
+                least = least.min((low * 0.5 + mean * 0.1) * (1.0 - mills).max(0.0) + kept - drawn);
                 at = reach.down;
                 steps += 1;
             }
@@ -974,7 +1007,7 @@ impl Eye<'_> {
         });
         let tries = [
             (0, drain.filter(|_| p.wet > 0.45)),
-            (1, known(ids.ditch).filter(|_| spare > 0.0)),
+            (1, known(ids.ditch).filter(|_| river.is_some_and(|r| !r.1.salt))),
             (2, known(ids.terrace).filter(|_| p.slope > 0.12)),
         ];
         // Ground that could be tilled if it were drained or stepped, a fifth at a time.
@@ -992,7 +1025,13 @@ impl Eye<'_> {
             if gains <= 0.0 { continue; }
             let open = (tilled(g) as f64 * (1.0 - has[n])).max(area * 0.1);
             let mut ha = (open / look.given(&COURSE_YEARS)).max(2.0).min(area * 0.25);
-            if n == 1 { ha = ha.min(spare / litres); }
+            if n == 1 && spare / litres < ha {
+                // What the river cannot give is told to whoever might build a dam.
+                let whole = open.min(area * 0.5);
+                let a_year = cost::build(look, gate.town, build, whole).map_or(0.0, |b| (gains - (b.coin / maths::annuity(self.patience, 40.0) + b.upkeep) / whole) * whole);
+                if a_year > 0.0 { v.thirsts = Some((whole as f32, a_year as f32)); }
+                ha = spare / litres;
+            }
             if ha < 0.5 { continue; }
             let Some(bill) = cost::build(look, gate.town, build, ha) else { continue };
             // It has to be stood upon that what is dug lasts about a lifetime.

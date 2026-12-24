@@ -43,6 +43,10 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
+    Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
+    Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
+    Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
+    Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
@@ -378,6 +382,153 @@ fn saved() -> Result<String, String> {
     if one == other { return Ok(format!("left on {}, the same on {}", written(left), written(end))); }
     let apart = leaves::differences(&*sight.board, world.board(), 6);
     Err(format!("on {} it is not what it would have been (land, ways, board: {:?})\n{}", written(end), [0, 1, 2].map(|n| one[n] == other[n]), apart.first.iter().map(|d| d.to_string()).collect::<Vec<_>>().join("\n")))
+}
+
+/// The largest town learns to make gas and is given a gasworks, with the pipes and the coin for the
+/// first mile. What lies in its streets is then its own doing.
+fn a_net() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let facts = setup.facts.clone();
+    let (town, at) = world.board().towns_alive().max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|(id, t)| (id, t.middle)).ok_or("no town stands")?;
+    let main = facts.good("town_gas").and_then(|g| facts.goods[g].laid_as).ok_or("nothing says what gas is led through")?;
+    let recipe = facts.recipes.iter().find(|(_, r)| r.name.starts_with("town_gas.retort")).map(|r| r.0).ok_or("nobody can make gas")?;
+    let idea = facts.idea("gasworks").ok_or("nobody can know of gas")?;
+    let give = |good: &str, many: f64| facts.good(good).map(|good| EditWhat::GiveGoods { town, good, amount: Amount::from_f64(many) });
+    let edits: Vec<EditWhat> = [Some(EditWhat::Teach { town, idea }), Some(EditWhat::FoundWorks { at, recipe, size: 1.0 })]
+        .into_iter()
+        .chain([give("pipes", 400.0), give("lead", 20.0), give("coal", 3000.0), give("coking_coal", 3000.0), give("oil_gas_lamp", 3000.0)])
+        .flatten()
+        .collect();
+    let day = world.today() + 1;
+    let edits: Vec<Edit> = edits.into_iter().map(|what| Edit { day, what, off: false }).collect();
+    world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 3, &setup)?;
+    let firm = world.board().works.iter().find(|(_, w)| w.town == town && w.makes.iter().any(|m| m.recipe == recipe)).map(|(_, w)| w.firm).ok_or("the gasworks does not stand")?;
+    let day = world.today() + 1;
+    world.day(&[Edit { day, what: EditWhat::GiveCoin { to: Party::Firm(firm), coin: Coin::from_f64(20_000.0) }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    // It has not only coin but a mind of its own: within two months there is a plan for its streets.
+    let plans = |w: &World| w.board().projects.iter().find_map(|(_, p)| match &p.what { board::ProjectWhat::Net { build, streets, .. } if *build == main && p.town == town && p.for_whom == Party::Firm(firm) => Some(streets.len()), _ => None });
+    let mut planned = None;
+    for _ in 0..70 {
+        live(&mut world, 1, &setup)?;
+        planned = plans(&world);
+        if planned.is_some() { break; }
+    }
+    let planned = planned.ok_or("the gasworks never thinks of laying a pipe")?;
+    // A town of 1750 has no fitters, and whether it ever finds them is no part of this: the first
+    // two stretches are laid by hand.
+    let lies = |w: &World| w.board().nets.iter().find(|n| n.town == town && n.build == main).map(|n| (n.streets.clone(), n.metres, n.owner));
+    let mut stretches = Vec::new();
+    for metres in [400.0, 500.0] {
+        let day = world.today() + 1;
+        world.day(&[Edit { day, what: EditWhat::Public { at, build: main, size: metres }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 5, &setup)?;
+        stretches.push(lies(&world).ok_or("no pipe lies in any street")?);
+    }
+    let (first, now) = (&stretches[0], &stretches[1]);
+    if first.0.is_empty() || now.0.len() <= first.0.len() || !first.0.iter().all(|s| now.0.contains(s)) { return Err(format!("it lay in streets {:?} and then in {:?}", first.0, now.0)); }
+    if now.2 != Party::Firm(firm) { return Err(format!("the mains belong to {:?}", now.2)); }
+    live(&mut world, 40, &setup)?;
+    let joined = world.board().living[town].joined.iter().find(|j| facts.goods[j.0].laid_as == Some(main)).map_or(0.0, |j| j.1);
+    let line = world.board().nets.iter().find(|n| n.town == town && n.build == main).ok_or("the pipe is gone")?;
+    if joined <= 0.0 { return Err(format!("it lies before {:.0} homes, and none is joined to it", line.homes)); }
+    if joined > line.reach[0].max(line.reach[1]) { return Err(format!("{:.0} in a hundred homes are joined, and it lies before {:?} of them", joined * 100.0, line.reach)); }
+    let all = world.land().streets.iter().filter(|(_, s)| s.town == town && s.gone.is_none()).count();
+    Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after forty days", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
+}
+
+/// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so
+/// small that nobody would wait for a tram, so here everybody does who lives a hundred metres out. The
+/// town's carriers run the cars, so there are riders only where the board says who is paid for it.
+fn a_tram() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    for (key, value) in [("building::given::TRAM_FROM_KM", 0.0), ("building::given::TRAM_ALL_KM", 0.1)] { setup.givens.set(key, value); }
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let kind = setup.facts.way_kinds.iter().find(|(_, k)| k.name == "tramway").map(|k| k.0).ok_or("nobody can lay a tram")?;
+    let (town, at) = world.board().towns_alive().max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|(id, t)| (id, t.middle)).ok_or("no town stands")?;
+    // Whichever way there is no sea.
+    let mut lies = None;
+    for k in 0..8 {
+        let day = world.today() + 1;
+        world.day(&[Edit { day, what: EditWhat::Way { kind, from: at, via: Vec::new(), to: at.step(maths::TAU * k as f64 / 8.0, 2400.0), offered: false }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 5, &setup)?;
+        lies = world.board().trams.iter().find(|t| t.town == town).map(|t| t.link);
+        if lies.is_some() { break; }
+    }
+    let link = lies.ok_or("no rails lie in any street")?;
+    live(&mut world, 45, &setup)?;
+    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km);
+    let l = &world.ways().links[link];
+    let rides = l.people[0] + l.people[1];
+    if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
+    if world.board().carters.get(town).is_none_or(|c| c.rides.is_none()) { return Err("nobody drives the cars, and people ride in them".to_string()); }
+    Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
+}
+
+/// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
+/// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
+fn a_flood() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let (mut floods, mut ha, mut most) = (0, 0.0, 0.0f32);
+    for _ in 0..20 {
+        // A council of the first days gives away all it has before the month is out, and a wall is
+        // built with coin.
+        let day = world.today() + 1;
+        let chests: Vec<Edit> = world.board().towns_alive().map(|(id, _)| Edit { day, what: EditWhat::GiveCoin { to: Party::Council(id), coin: Coin::from_f64(50_000.0) }, off: false }).collect();
+        world.day(&chests).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        for _ in 0..30 {
+            live(&mut world, 1, &setup)?;
+            let today = world.today();
+            for f in world.board().floods.iter().filter(|f| f.over == Some(today)) {
+                floods += 1;
+                ha += f.ha;
+                most = most.max(f.peak_m);
+            }
+        }
+        // One before the houses of a town or a village, which its council has put up.
+        let walls = &world.board().walls;
+        let before = walls.iter().filter(|w| w.town.is_some()).count();
+        if floods > 0 && ha > 0.0 && before > 0 { return Ok(format!("{floods} floods, up to {most:.1} m over the banks, {ha:.0} ha under water; {} walls by {}, {before} of them before houses", walls.len(), written(world.today()))); }
+    }
+    Err(format!("{floods} floods, {ha:.0} ha, {} walls, none of them before a house", world.board().walls.len()))
+}
+
+/// Somebody points at a town and wants a lake, and then at a power dam. Where there is a valley within
+/// reach there is a wall across it on the next day, and water behind it.
+fn a_dam() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 3, &setup)?;
+    let facts = setup.facts.clone();
+    let build = facts.build("reservoir_dam").ok_or("nobody can build a dam")?;
+    let falls = facts.recipes.iter().find(|(_, r)| r.name.starts_with("electricity.falling_water")).map(|r| r.0).ok_or("nothing is said of falling water")?;
+    let towns: Vec<Spot> = world.board().towns_alive().map(|(_, t)| t.middle).chain(world.board().villages_alive().step_by(7).map(|(_, v)| v.at)).collect();
+    let lakes = |w: &World| w.land().lakes.iter().filter(|(_, l)| l.dam.is_some()).map(|(_, l)| l.edge.area_m2() / 10_000.0).collect::<Vec<f64>>();
+    let mut stand = [0usize; 2];
+    for at in towns {
+        for (n, what) in [EditWhat::Public { at, build, size: 0.2 }, EditWhat::FoundWorks { at, recipe: falls, size: 0.1 }].into_iter().enumerate() {
+            if stand[n] > 0 { continue; }
+            let was = lakes(&world).len();
+            let day = world.today() + 1;
+            world.day(&[Edit { day, what, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+            live(&mut world, 4, &setup)?;
+            stand[n] = lakes(&world).len() - was;
+        }
+        if stand[0] > 0 && stand[1] > 0 {
+            let kw = world.board().works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).count();
+            if kw == 0 { return Err("the power dam has a lake and no works".to_string()); }
+            // A month's end, so that the ledgers of the ground are looked through.
+            live(&mut world, 35, &setup)?;
+            return Ok(format!("lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
+        }
+    }
+    Err(format!("{} lakes for water and {} for power, whichever town was asked", stand[0], stand[1]))
 }
 
 fn threads() -> Result<String, String> {

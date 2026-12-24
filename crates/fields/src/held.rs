@@ -481,7 +481,7 @@ fn reaps(rows: &crate::week::Rows, list: &[u32], s: &Small, comes: &[u16]) -> u1
 fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
     let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()).collect();
     if here.is_empty() { return; }
-    let out = look.board.towns.get(town).map_or([1.0; 6], |t| t.out);
+    let out = look.board.towns.get(town).map_or([1.0; board::LIVINGS.len()], |t| t.out);
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;
     let age = |g: &board::GroupLine| calendar::FIRST_YEAR as f64 + look.day.0 as f64 / DAYS as f64 - g.born as f64 - 5.0;
 
@@ -976,6 +976,11 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     board.holdings.clear();
+    board.brought_for = Table::from_vec(f.towns.iter().map(|tf| {
+        let mut list: Vec<(GoodId, f32)> = f.lay.goods.iter().zip(&tf.least).filter(|x| *x.1 > 0.0).map(|(g, x)| (*g, *x)).collect();
+        list.sort_unstable_by_key(|x| x.0);
+        list
+    }).collect());
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);

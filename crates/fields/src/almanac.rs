@@ -40,8 +40,7 @@ impl Almanac {
         let Some(c) = self.crop(crop) else { return Harvest { bears: 1.0, worst: None } };
         let (_, [_, reap]) = self.lay.crop_at(tract.index(), c);
         let reaped = (year - calendar::FIRST_YEAR) as i64 * 12 + Day(reap as i32).month().0 as i64;
-        // As on the field: half of the month in which it ripens is still to come.
-        let s = season::served(&self.lay, tract.index(), c, reaped, reaped as f64 + 0.5, 0.0);
+        let s = season::served(&self.lay, tract.index(), c, reaped, reaped as f64 + 1.0, 0.0);
         Harvest { bears: s.sky, worst: s.worst.map(|w| w.0) }
     }
     /// Rain beside the usual and degrees over the usual in a month, counted from the first of the game.

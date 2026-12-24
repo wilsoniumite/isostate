@@ -28,6 +28,7 @@ pub const TAG_OPEN: u32 = 1;
 pub const TAG_DAILY: u32 = 2;
 pub const TAG_PAY: u32 = 3;
 pub const TAG_DEAL: u32 = 4;
+pub const TAG_FLOOD: u32 = 5;
 /// Ground acts carry the tract, from here on.
 pub const TAG_TRACT: u32 = 1 << 24;
 
@@ -68,6 +69,8 @@ pub struct TownFarm {
     pub sows: Vec<f32>,
     pub seeded: Vec<f32>,
     pub seed_at: Vec<f32>,
+    /// By good: pounds a measure below which they do not bring it to market.
+    pub least: Vec<f32>,
     pub lent: f32,
     /// By herd that lives on corn: the part of it that is worth its feed at today's prices.
     pub pays: Vec<f32>,
@@ -513,12 +516,14 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     for (k, dry) in &lay.slops {
         if tf.meets.get(*k as usize).is_none_or(|m| (*m + 1) % 7 != look.day.of_week() as u8) { continue; }
         let good = lay.goods[*k as usize];
-        let takes = ((d.corn * 7.0 - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * 0.9).max(0.0);
+        let takes = ((d.corn * 7.0 - tf.slops - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * 0.9).max(0.0);
         eaten.add(good, takes);
         slops += takes * dry;
     }
-    tf.slops = (tf.slops + slops - d.corn).max(0.0);
-    let fed = if d.corn > 0.0 { ((tf.slops + slops) / d.corn).min(1.0) } else { 0.0 };
+    let there = tf.slops + slops;
+    let of_it = there.min(d.corn);
+    tf.slops = there - of_it;
+    let fed = if d.corn > 0.0 { of_it / d.corn } else { 0.0 };
     let hay = serve(tf, &lay.rough, d.hay, &mut eaten);
     let corn = fed + (1.0 - fed) * serve(tf, &lay.corn, d.corn * (1.0 - fed), &mut eaten);
     // What the barn gave today is what they have in them tomorrow.

@@ -150,6 +150,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }
     tf.wants.sort_by_key(|w| w.good);
+    crate::sell::least(look, rows.lay, tf);
     tell(look, rows, town, tf, list, &mut out);
     winter::tell(look, town, tf, &mut out);
     if monthly {

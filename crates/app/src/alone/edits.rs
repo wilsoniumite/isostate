@@ -149,6 +149,7 @@ impl Written {
             }
             "coin" => {
                 let coin = Coin::from_f64(l.number("pounds")?);
+                if l.text("to")? == "people" { return Ok(EditWhat::GiveTown { town: l.town("town")?, coin }); }
                 let to = match l.text("to")?.as_str() {
                     "people" => return Ok(EditWhat::GiveTown { town: l.town("town")?, coin }),
                     "council" => Party::Council(l.town("town")?),
