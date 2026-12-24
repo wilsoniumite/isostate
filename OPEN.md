@@ -180,6 +180,7 @@ each in the code first: some were done by their owner in the same hour.
   the day and for how long, and nothing else. (l) **Nobody builds his own house on a plot in a street** with his hours and a joiner's; there he puts up a cabin where no room is to be had, or buys what a landlord built. (g) A flood does nothing to a farmhouse, a net of gas or
   current does not reach it, and its walls leave no scrap when it falls. (h) A farm on whose land nobody lives is drawn as a yard with barns and no house. (m) **Whoever goes along with the land rents on in the old lane.** Until 24 December those who came to a new market with their fields left their rooms with the old one, and stood without a roof at once: 14,600 people at Lianafell in 1752 with 342 rooms (planet 1, luck 1), and 1,751 froze at Snowstead two winters later. Those who own the house they live in are now taken to be among those who stay, and whether that is so nobody knows. (i) Nobody is seen at the building of a cabin: it stands on one evening. (k) Guesses that carry weight: LIE_IN_A_ROOM, TAKES_IN, ROOF_FIRST, OWN_MASTER, BUILDS_A_YEAR, NO_ROOF_KILLS, A_ROOF_DRAWS,
   WINTERS_AT_HOME, SELLS_A_QUARTER and who owns on the first day (`cost`, OWN_LAND to OWN_OLD).
+  (n) **On new land half of the rooms in the streets stand empty beside a rent of five pounds a year**, several times that of the old country (there about a pound) (planet 1 quick, `--start new --settlers`, 1754: 1,900 rooms on offer and some 50 let in a week, at 0.42 pounds a month), since families have cabins of their own by then and the landlords hardly come down. Houses there are offered at hundreds of pounds a room. Nobody has looked at why.
 * **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) On new land every field opens in the hands of a family since 24 December, but the one purse of the farms breaks ground for a great farm of its own from the first week: 640,000 hours of clearing were put down in seven days (`ground.rs`: what a tract without a field decides to clear falls to the farms, for nobody holds a part of it yet). It hires 1,082 of 4,000 people for that within the month. Its 8,900 pounds are gone at the end of March, a quarter of them for wages and the rest for drains and barns, and then it keeps 4 (planet 7). Such ground should go to whoever would hold it (`would_hold`).
 
 What each mender said of their own work, before anything had been run. Check in the code first.
@@ -223,7 +224,8 @@ What each mender said of their own work, before anything had been run. Check in 
 
 * **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
   country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
-  companies or councils laid every kind but the motorway, which nobody there has the traffic for.
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for. Motorways
+  are seen in an opening of 1990, airfields nowhere (see **Nobody lays an airfield**); no live year has been watched in which one was laid.
   A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
   railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
   seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
@@ -284,10 +286,24 @@ What each mender said of their own work, before anything had been run. Check in 
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
 * Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
 * A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
-  without a cart at that end since the night of 24 December. At the end of one trial two towns would have begun such a branch
-  (`iso-run ways`, the list of thoughts); none was seen laid.
-* A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
-  canal or a railway was not watched so long.
+  without a cart at that end since the night of 24 December. In four trials such a branch was laid, of 1.3 to 3.9 km
+  (`iso-run ways --trial railway`). Works change what they do and rest often: one of the four carried half a tonne a day,
+  since its works had come to rest before it opened, another 126. With all that came in on 24 December two were laid in eleven years: to Oakridge (1.5 km,
+  with a rope; 162, 12 and 61 tonnes a day) and to Ludley (4 km; 117, 222, 145 and 116).
+* **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
+* A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
+  because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
+  400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
+  road 370 to 400 tonnes a day are gone at once. (So the printout says; most likely the trial was run with `--stops 1755`.) In its last year it brought
+  £23, and it was closed in November 1761.
+* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 120 m long at the least. In a trial a company laid
+  one of 750 m by itself, on a branch to a works, and each opening from 1900 to 1950 that was looked at has one or two of 500 to 1,100 m where a line comes to a town: also under
+  electric trains, of which nobody has asked whether they were still wound up on ropes. What goes up it counts it as four kilometres; in the
+  picture there is the engine house, and no rope and no wagon that hangs on one, and where another line crosses the slope both are drawn at one height.
+* **Whoever raises the land leaves the roads where they were**: a road through a new hill of 200 m lies in a trench as deep (`shape` in
+  `iso-run edits`).
+* A hole for a well or for ore is lined with iron pipe over its whole depth, so most of them stop for "No pipes to be had" or
+  because the coin runs out. Really only loose ground is lined.
 * Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
   What turns off to a third town on the way is still counted as going all the way.
 * A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
@@ -773,7 +789,7 @@ well:
   founder and somebody who lets rooms want the same walls on one day, the second pays for walls that he
   does not get.
 * Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
-* Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
+* Foul ground and its cleaning do not exist.
 * How far old walls, students and work by wire slow a year down has not been measured against a program without them.
 * `iso-run view --edits` does not live the same history twice; without edits it does.
 
@@ -814,14 +830,25 @@ well:
   works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
-* What lies there on the first day differs a good deal from one year of opening to the next, because each has its own plan:
-  on this ground 80 km of railway in 1850, 38 and a canal in 1900 (276 km on the whole region, before `households`), 155
-  and three canals in 1950, 204 and one canal in 1990. Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
+* What lies there on the first day differs from one year of opening to the next, because each has its own plan:
+  on this ground 46 km of railway in 1850, 170 in 1900, 248 in 1931, 178 in 1950 and none in 1990, but 295 km of motorway.
+  It is also another with each change to the plan of the first day: 1950 had 42, 178 and 192 km of railway in three builds of one afternoon.
+  Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
-* No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail or canal, and it is
-  left to the rule by which any line closes that does not pay for its repair (`building/links.rs`). Now and then a
-  station stands where no road gets to.
-* Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
+* **No railway is left in 1990.** Lines of the years before ask tolls and are given up like any other since 24 December. Those of 1950
+  carry 36 to 1,790 tonnes a day, and forty years later all have been given up for the lorry. With another plan of the first day most were gone by 1940. A lorry costs
+  about 0.02 hours of work for a tonne-kilometre here, and really cost about 0.06 in 1950: that is a matter of the facts (`facts/ways.toml`) and was left alone.
+* Now and then a station of the years before stands where no road gets to: one of those of 1950, at the end of a line of 42 km that carries 930 tonnes a day.
+* **A canal goes round in rings where the land falls faster than its locks can follow each other** (`ways/line`): it was seen to dive under itself. Such
+  a plan is thrown away now, and there is no canal there; a flight of locks would be right.
+* Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
+* **Roads round a town are few and short-lived.** One round Wulfcote was reckoned for 171 tonnes a day, carried 218 as soon as it lay in 1910 and
+  247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the last opening of 1950 that was
+  looked at one round Greyclearing carries 98 tonnes a day and one round Stenwood nothing. None has been watched in a live year, and no ring.
+* **Nobody lays an airfield on a region of this size.** Stella is content with that; what might be done about such things one day stands at the end of `TOY.md`. Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
+  the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
+  the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
+  Really people fly further than the ground reaches, and nobody here travels beyond its edge.
 * Pits are planned without asking whether the rope of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
   three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.

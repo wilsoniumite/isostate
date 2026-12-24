@@ -1052,6 +1052,7 @@
 "tip.way.offer" = "The line is put before whoever would lay it. They look for owners and lenders, buy the ground and hire hands as always, or let it be."
 "way.end_here" = "End here"
 "tip.way.end_here" = "The way ends at the spot that was clicked last. A double click does the same, and the other button takes back the last bend."
+"way.ropes" = "Slopes with a rope"
 "way.locks" = "Locks"
 "way.takes" = "Time to build"
 "way.costs" = "Costs"

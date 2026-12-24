@@ -1,4 +1,4 @@
-//! Ten small landscapes, made up by hand, and a line looked for on each
+//! Twelve small landscapes, made up by hand, and a line looked for on each
 //! (`comparison/ground-and-ways.md`, 4). They say only whether a sensible line is found: one
 //! that goes from the one end to the other, no steeper than such a way can be, not twice
 //! through one place, not through a yard or a lake, and not by the moon. What it costs there
@@ -17,9 +17,9 @@ use ways::{LineAsk, LinePlan, LinePrices, NodeWhat, PieceWhat, WayAct, WayDone, 
 
 pub(crate) const LINES: Command = Command {
     name: "lines",
-    short: "looks for a line on ten small made-up landscapes",
+    short: "looks for a line on twelve small made-up landscapes",
     help: "
-iso-run lines: lays a road, a railway or a canal over ten small landscapes made up by hand: a
+iso-run lines: lays a road, a railway or a canal over twelve small landscapes made up by hand: a
 flat field, a hill, a lake, a yard in the way and so on. Prints how long each line is, what is
 on it and how long the looking took, and whether it is a sensible one.
 
@@ -52,7 +52,7 @@ pub(crate) struct Seen { pub told: Vec<String>, pub faults: Vec<String> }
 
 type Trial = fn(&mut Ground) -> Result<(), String>;
 
-pub(crate) static LANDSCAPES: [(&str, Trial); 10] = [
+pub(crate) static LANDSCAPES: [(&str, Trial); 12] = [
     ("a flat field", flat),
     ("a hill, for a quiet road and a busy one", hill),
     ("a slope of one in four, for carts", steep),
@@ -63,6 +63,8 @@ pub(crate) static LANDSCAPES: [(&str, Trial); 10] = [
     ("a canal over a small rise", canal),
     ("a yard in the way", yard),
     ("a town on a hill", town_on_hill),
+    ("a pit on a hill, up which wagons go on a rope", pit_on_hill),
+    ("a railway that is given up, and laid again", dead_line),
 ];
 
 /// Lays a landscape out and looks for its lines. Where none is found, that is a fault too.
@@ -75,7 +77,7 @@ pub(crate) fn look_at(name: &str, facts: &Arc<Catalogue>, draw: bool) -> Seen {
     Seen { told: ground.told, faults: ground.faults }
 }
 
-// ---------------------------------------------------------------- the ten
+// ---------------------------------------------------------------- the twelve
 
 fn flat(g: &mut Ground) -> Result<(), String> {
     g.lie(&|_, _| 20.0);
@@ -189,6 +191,73 @@ fn town_on_hill(g: &mut Ground) -> Result<(), String> {
     Ok(())
 }
 
+/// High ground 150 metres above the plain, with a slope of one in five before it. A train would have to
+/// begin to climb six kilometres before it.
+fn pit_on_hill(g: &mut Ground) -> Result<(), String> {
+    g.lie(&|x, _| 20.0 + 0.2 * (x - 2500.0).clamp(0.0, 750.0));
+    for (name, from, to) in [("a branch to the pit", (-4000.0, 0.0), (3400.0, 0.0)), ("the same from its other end", (3400.0, 0.0), (-4000.0, 0.0))] {
+        let p = g.line(name, "railway", from, to, BUSY, 1.4)?;
+        let ropes: Vec<_> = p.pieces.iter().filter(|q| q.what == PieceWhat::Rope).collect();
+        g.want(ropes.len() == 1 && (40.0..170.0).contains(&ropes[0].high_m), "no wagon goes up on a rope");
+        g.want(ropes.first().is_none_or(|r| if from.0 < 0.0 { r.to_m as f64 > p.length_m - 1.0 } else { r.from_m < 1.0 }), "the rope does not end at the pit");
+    }
+    // Over flat country nobody builds an engine house.
+    let p = g.line("a railway over the plain", "railway", (-6000.0, 2000.0), (1500.0, 1000.0), BUSY, 1.1)?;
+    g.want(p.pieces.iter().all(|q| q.what != PieceWhat::Rope), "wagons go on a rope in flat country");
+    // When the pit is given up its line becomes a path, and nobody waits for an engine on a path.
+    let (from, to) = ((-4000.0, 0.0), (3400.0, 0.0));
+    let p = g.line("the branch once more", "railway", from, to, BUSY, 1.4)?;
+    // Another line along the side of the hill meets the slope halfway up and at its height, and no train
+    // turns off there.
+    let (a, b) = ((3000.0, -2500.0), (3000.0, 2500.0));
+    let along = LinePlan { line: Line(vec![m(a.0, a.1), m(b.0, b.1)]), level_m: vec![120.0; 2], pieces: Vec::new(), length_m: 5000.0, climb_m: [0.0; 2], on: Vec::new(), ..p.clone() };
+    g.open(p, from, to)?;
+    g.open(along, a, b)?;
+    let ropes = g.ways.links.iter().flat_map(|(_, l)| &l.pieces).filter(|q| q.what == PieceWhat::Rope).count();
+    g.want(ropes == 1, "a line that crosses the rope has cut it in two");
+    let rails: Vec<LinkId> = g.ways.links.ids().collect();
+    for link in rails { g.ways.act(WayAct::Leave { link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
+    let path: Vec<&ways::Link> = g.ways.links.iter().map(|l| l.1).filter(|l| l.closed.is_none()).collect();
+    let (any, roped) = (!path.is_empty(), path.iter().any(|l| l.pieces.iter().any(|q| q.what == PieceWhat::Rope)));
+    g.want(any && !roped, "whoever walks along the dead line waits for the engine of the rope");
+    Ok(())
+}
+
+/// People walk along a dead line for as long as there are any, and rails lie on its bed again when somebody
+/// lays them.
+fn dead_line(g: &mut Ground) -> Result<(), String> {
+    g.lie(&|x, y| 20.0 + 25.0 * bump(x, y, 1500.0));
+    let (from, to) = ((-4000.0, 0.0), (4000.0, 0.0));
+    let p = g.line("a railway", "railway", from, to, BUSY, 1.3)?;
+    let bed = p.line.clone();
+    g.open(p, from, to)?;
+    let rails: Vec<LinkId> = g.ways.links.ids().collect();
+    for link in &rails { g.ways.act(WayAct::Leave { link: *link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
+    let paths = |g: &Ground| -> Vec<LinkId> { g.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|l| l.0).collect() };
+    let path = paths(g);
+    let long: f64 = path.iter().map(|l| g.ways.links[*l].length_m).sum();
+    g.told.push(format!("{long:.0} m of path are left of it"));
+    g.want(rails.iter().all(|l| g.ways.links[*l].closed.is_some()), "it is still a railway");
+    g.want((long - bed.length_m()).abs() < 50.0 && path.iter().all(|l| g.facts.way_kinds[g.ways.links[*l].kind].worn), "no path lies where it was");
+    // Twenty people a day keep it open for ten years, and in another ten without them it grows over.
+    let mut day = LONG_AGO + 1;
+    for walks in [true, false] {
+        for _ in 0..520 {
+            day = day + 7;
+            if walks { for l in &path { let _ = g.ways.act(WayAct::Pass { link: *l, forth: true, tonnes: 0.0, people: 140.0, near: true }, day); } }
+            let _ = g.ways.act(WayAct::Weather { days: 7 }, day);
+        }
+        let stands = paths(g).len();
+        g.want((stands > 0) == walks, if walks { "a path on which people walk has grown over" } else { "a path on which nobody walks is still there" });
+    }
+    let ask = g.ask("railway", from, to, BUSY, true)?;
+    let again = g.look_for("a railway again", &ask, 1.3)?;
+    let on: f64 = again.line.0.windows(2).filter(|w| bed.nearest(w[0]).is_some_and(|n| n.2 <= 12.0)).map(|w| w[0].far(w[1])).sum();
+    g.told.push(format!("{:.0} in a hundred of it lie on the old bed", 100.0 * on / again.length_m));
+    g.want(on >= 0.8 * again.length_m, "it does not use the old bed");
+    Ok(())
+}
+
 // ---------------------------------------------------------------- made-up ground
 
 const LONG_AGO: Day = Day(-100_000);
@@ -282,8 +351,8 @@ impl Ground {
     fn ask(&self, kind: &str, from: (f64, f64), to: (f64, f64), use_: (f64, f64), reuse: bool) -> Result<LineAsk, String> {
         let kind = *self.facts.find.way_kind.get(kind).ok_or_else(|| format!("there is no way of the kind {kind}"))?;
         let k = &self.facts.way_kinds[kind];
-        let known = [k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten().collect();
-        Ok(LineAsk { kind, from: m(from.0, from.1), via: Vec::new(), to: m(to.0, to.1), use_km: use_.0, use_m_up: use_.1, reuse, most: f64::INFINITY, known })
+        let known = [k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry, k.rope].into_iter().flatten().collect();
+        Ok(LineAsk { shuns: Vec::new(), kind, from: m(from.0, from.1), via: Vec::new(), to: m(to.0, to.1), use_km: use_.0, use_m_up: use_.1, reuse, most: f64::INFINITY, known })
     }
 
     /// Looks for a new line and sees whether it is a sensible one, at the most so many times
@@ -299,7 +368,7 @@ impl Ground {
         let took = begun.elapsed().as_secs_f64() * 1000.0;
         let plan = plan.ok_or_else(|| format!("no line was found for {name}, after {took:.0} ms"))?;
         let mut on: Vec<String> = Vec::new();
-        for what in [PieceWhat::Cutting, PieceWhat::Bank, PieceWhat::Bridge, PieceWhat::Viaduct, PieceWhat::Tunnel, PieceWhat::Lock, PieceWhat::Ford, PieceWhat::Ferry] {
+        for what in [PieceWhat::Cutting, PieceWhat::Bank, PieceWhat::Bridge, PieceWhat::Viaduct, PieceWhat::Tunnel, PieceWhat::Lock, PieceWhat::Ford, PieceWhat::Ferry, PieceWhat::Rope] {
             let (many, long) = plan.pieces.iter().filter(|p| p.what == what).fold((0, 0.0), |(n, l), p| (n + 1, l + p.to_m - p.from_m));
             if many > 0 { on.push(format!("{many} {what:?} {long:.0} m")); }
         }
@@ -400,7 +469,7 @@ impl Ground {
     }
 }
 
-/// The steepest stretch of a line over at least twenty metres of it.
+/// The steepest stretch of a line over at least twenty metres of it, but for slopes with a rope.
 fn steepest(plan: &LinePlan) -> f64 {
     let mut along = vec![0.0f64];
     for w in plan.line.0.windows(2) { along.push(along[along.len() - 1] + w[0].far(w[1])); }
@@ -409,6 +478,8 @@ fn steepest(plan: &LinePlan) -> f64 {
     for to in 1..along.len().min(plan.level_m.len()) {
         while along[to] - along[from + 1] >= 20.0 { from += 1; }
         let far = along[to] - along[from];
+        let middle = ((along[to] + along[from]) / 2.0) as f32;
+        if plan.pieces.iter().any(|p| p.what == PieceWhat::Rope && p.from_m - 20.0 <= middle && middle <= p.to_m + 20.0) { continue; }
         if far >= 20.0 { most = most.max((plan.level_m[to] - plan.level_m[from]).abs() as f64 / far); }
     }
     most
@@ -437,6 +508,8 @@ impl LinePrices for Made<'_> {
         let is = |of: fn(&facts::WayKind) -> Option<BuildId>| self.facts.way_kinds.iter().any(|(_, k)| of(k) == Some(build));
         if is(|k| k.lock) { return 400.0 * high_m.max(1.0); }
         if is(|k| k.ferry) { return 300.0; }
+        // An engine house and its engine, and so much for each metre of the slope.
+        if is(|k| k.rope) { return 5000.0 + 4.0 * high_m; }
         if is(|k| k.tunnel) { return 60.0; }
         12.0 + 1.5 * high_m
     }

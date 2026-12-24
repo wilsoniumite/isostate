@@ -124,6 +124,8 @@ pub struct Board {
     pub houses_for_sale: Table<TownId, Vec<HouseLine>>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
+    /// Who went from town to town, on his feet or in a seat, sorted by from, then to. By `trade`.
+    pub travels: Vec<Travel>,
     /// Who carries between each town and its villages, and for how much.
     pub carters: Table<TownId, CarterLine>,
     /// Whoever buys or sells on trust, in the order of their names: works by `works`, merchants by `trade`, the farms of a town by
@@ -1211,6 +1213,10 @@ pub struct Flow {
     pub a_month: Amount,
     pub coin: Coin,
 }
+
+/// Journeys from one town to another in a month. Whoever goes comes home again, by the same way.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Travel { pub from: TownId, pub to: TownId, pub a_month: f32 }
 
 /// The weekly round of a town's carriers through its villages (treaty 59).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]

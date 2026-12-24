@@ -1030,7 +1030,7 @@ pub struct WayKind {
     pub tightest_m: f64,
     /// What a metre costs to build beyond the ground: keys of builds and how much.
     pub metre: Bill,
-    /// Which builds carry it over and through: bridge, viaduct, tunnel, lock.
+    /// Which builds carry it over and through, and up what is too steep: bridge, viaduct, tunnel, lock, ferry, rope.
     pub crossings: BTreeMap<String, String>,
     /// Metres of bank or cut beyond which a viaduct or a tunnel is asked for.
     pub deepest_cut_m: f64,

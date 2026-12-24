@@ -15,6 +15,7 @@ impl PieceWhat {
             PieceWhat::Lock => "ways.piece.lock",
             PieceWhat::Ford => "ways.piece.ford",
             PieceWhat::Ferry => "ways.piece.ferry",
+            PieceWhat::Rope => "ways.piece.rope",
         })
     }
 }

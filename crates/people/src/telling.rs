@@ -449,8 +449,9 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
 fn roofs(ctx: &Ctx, g: &Group, blocks: &mut Vec<Block>) {
     let r = &g.roofs;
     blocks.push(Block::Heading(Word::new("people.card.roofs")));
-    let parts = [("people.card.rooms.farm", r.farm[0]), ("people.card.rooms.street", r.street[0]), ("people.card.rooms.rented", (g.rooms - r.rooms()).max(0.0))];
-    blocks.push(Block::Fact(Fact { term: Word::new("people.card.rooms"), value: Value::Number(g.rooms.round() as f64, Unit::Count), parts: parts.into_iter().filter(|p| p.1 >= 0.5).map(|p| (Word::new(p.0), p.1.round() as f64)).collect(), measure: None }));
+    let parts: Vec<(&str, f64)> = [("people.card.rooms.farm", r.farm[0]), ("people.card.rooms.street", r.street[0]), ("people.card.rooms.rented", (g.rooms - r.rooms()).max(0.0))].into_iter().map(|p| (p.0, p.1.round() as f64)).filter(|p| p.1 >= 1.0).collect();
+    blocks.push(number("people.card.rooms", g.rooms.round() as f64, Unit::Count));
+    if !parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.rooms.whose"), parts: parts.into_iter().map(|p| (Said::new(p.0), p.1)).collect() }); }
     if r.lodged >= 1.0 { blocks.push(number("people.card.lodged", r.lodged.round() as f64, Unit::Count)); }
     if let Some(since) = r.since { blocks.push(Block::Fact(Fact { term: Word::new("people.card.roofless"), value: Value::Said(Said::new("people.card.roofless.since").with(Arg::Number(r.out.round() as f64, Unit::Count)).with(Arg::Day(since))), parts: Vec::new(), measure: None })); }
     if let Some(build) = r.builds {
