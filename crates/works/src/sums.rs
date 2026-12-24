@@ -158,7 +158,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
     let mut sum = run_of(look, w.town, line.recipe, line.size / n, pace / n, Some(line.skill as f64), line.fuel, w.mind.patience, kw, true)?;
     let helps = machine::in_a_run(look, w.town, line.recipe, &sum);
-    let helps = machine::as_it_stands(look, line, pace, out, &mut sum, helps);
+    let helps = machine::as_it_stands(look, w.town, line, pace, out, &mut sum, helps);
     let mut hands = std::mem::take(&mut sum.hands);
     let mut gross = sum.whole + sum.beside;
     let mut parts = sum.parts;

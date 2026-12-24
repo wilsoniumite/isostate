@@ -109,14 +109,14 @@ pub(crate) fn goods_traded(all: &Catalogue, knows: &dyn Fn(IdeaId) -> bool) -> u
 pub(crate) fn full_hands(goods: usize, g: &Givens) -> f64 { goods as f64 * g.get(&HANDS_A_GOOD) + g.get(&HALL_HANDS) }
 
 /// Hours a year that a market of a kind costs those who come to it: what its hands could
-/// have done elsewhere. People who have it at their door keep a part of the hands busy
+/// have done elsewhere, in a `year` of so many. People who have it at their door keep a part of the hands busy
 /// anyway, and so many keep them all.
-pub(crate) fn keep_hours(what: Market, full_hands: f64, at_the_door: f64, g: &Givens) -> f64 {
+pub(crate) fn keep_hours(what: Market, full_hands: f64, at_the_door: f64, year: f64, g: &Givens) -> f64 {
     let (hands, feeds) = match what {
         Market::Town => (full_hands, g.get(&FEEDS_A_MARKET)),
         Market::Post => (g.get(&FIRST_HANDS), g.get(&FEEDS_A_POST)),
     };
-    hands * g.get(&cost::YEAR_HOURS) * (1.0 - at_the_door / feeds.max(1.0)).max(0.0)
+    hands * year * (1.0 - at_the_door / feeds.max(1.0)).max(0.0)
 }
 
 /// A post is enough where no other market is within reach. Everywhere else it takes a full
@@ -233,7 +233,7 @@ pub(crate) fn choose(land: &Land, tracts: &[TractId], people: &[f64], places: &[
         w
     };
     // What kind of market a place could have, if any.
-    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[tracts[i].index()] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, g));
+    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[tracts[i].index()] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, cost::usual_year(g).all(), g));
 
     // First a glance at each: hardly any road is straighter than this.
     const STRAIGHT: f64 = 1.1;

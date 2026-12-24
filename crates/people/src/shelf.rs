@@ -80,6 +80,10 @@ pub(crate) struct Offer {
     pub main: u8,
 }
 
+/// Of what is bought for one want, how many units of another each unit of it brings.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Along { pub with: u8, pub of: u8, pub liked: f32, pub plain: f32 }
+
 /// How a want is filled from all that is for sale.
 #[derive(Clone, Copy, Debug, Default)]
 struct Filled {
@@ -169,9 +173,9 @@ impl Aisle {
 pub(crate) struct Shelf {
     pub offers: Vec<Offer>,
     pub aisles: Vec<Aisle>,
-    /// How many units of each want come along with one unit of each other, as people here buy it, by
-    /// place `one * wants + other`.
-    along: Vec<f32>,
+    /// What comes along with what is bought for one want, of another: units for a unit, where it is bought
+    /// as people like it, and in its cheapest form.
+    pub along: Vec<Along>,
     /// On which day of the week each ware meets here, by [`WareId`].
     pub weekday: Vec<u8>,
     /// The goods of a home that meet on each day, the most needed first.
@@ -432,9 +436,7 @@ impl Shelf {
         if let Some(p) = line.price.or(line.next).or(line.slow).filter(|p| p.0 > 0) {
             self.rent = p.to_f64();
         }
-        let wants = kit.wants.len();
         self.along.clear();
-        self.along.resize(wants * wants, 0.0);
         for (w, want) in kit.wants.iter().enumerate() {
             let mut sum = Aisle::default();
             let (mut liked, mut plain) = (Vec::with_capacity(want.goods.len()), Vec::with_capacity(want.goods.len()));
@@ -448,20 +450,22 @@ impl Shelf {
                 plain.push((cube(o.pull), o.sure, o.unit, most));
             }
             let (liked, plain) = (fill(&mut liked), fill(&mut plain));
+            let mut along = vec![[0.0f64; 2]; kit.wants.len()];
             for &h in &want.goods {
                 if !self.on_sale(kit, h as usize, w) { continue; }
                 let o = &mut self.offers[h as usize];
                 let k = &kit.goods[h as usize];
                 o.asked = if liked.pool > 0.0 { (liked.left * o.pull / liked.pool).min(k.at_most) } else { k.at_most };
+                let simply = if plain.pool > 0.0 { (plain.left * cube(o.pull) / plain.pool).min(k.at_most) } else { k.at_most };
                 let much = k.serves[o.main as usize].1;
                 for (n, &(b, gives)) in k.serves.iter().enumerate() {
-                    if n != o.main as usize { self.along[w * wants + b] += (o.asked * o.sure * gives / much) as f32; }
+                    if n != o.main as usize { along[b] = [along[b][0] + o.asked * o.sure * gives / much, along[b][1] + simply * o.sure * gives / much]; }
                 }
                 sum.units += o.asked * o.sure;
                 sum.cost += o.asked * o.sure * o.unit;
             }
-            if sum.units > 0.0 {
-                for much in &mut self.along[w * wants..(w + 1) * wants] { *much /= sum.units as f32; }
+            for (b, [likes, simply]) in along.into_iter().enumerate().filter(|a| a.1[0] > 0.0 || a.1[1] > 0.0) {
+                self.along.push(Along { with: w as u8, of: b as u8, liked: (likes / sum.units.max(1e-9)) as f32, plain: (simply / plain.units.max(1e-9)) as f32 });
             }
             let a = &mut self.aisles[w];
             (a.pull, a.units, a.cost, a.pull_least) = (sum.pull, sum.units, sum.cost, sum.pull_least);
@@ -493,14 +497,37 @@ impl Shelf {
         w.least * a.cold * unit
     }
 
-    /// Units of one want that come with a unit of another.
-    pub fn along(&self, of: usize, gives: usize) -> f64 { self.along.get(of * self.aisles.len() + gives).map_or(0.0, |n| *n as f64) }
+    /// The goods for which coin goes that is spent on a want here, and which part of it each takes.
+    pub fn goes_on(&self, ctx: &Ctx, want: usize) -> Vec<(usize, f64)> {
+        let mut out: Vec<(usize, f64)> = ctx.kit.wants[want]
+            .goods
+            .iter()
+            .map(|h| *h as usize)
+            .filter(|h| self.on_sale(ctx.kit, *h, want))
+            .filter_map(|h| {
+                let o = &self.offers[h];
+                Some((h, o.asked * o.sure * self.yearly(ctx, h, o.price + o.haul)? / self.main(ctx.kit, h)?.1))
+            })
+            .collect();
+        let all: f64 = out.iter().map(|x| x.1).sum();
+        out.iter_mut().for_each(|x| x.1 /= all.max(1e-12));
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        out
+    }
 
     /// Lamp oil gives light and heat. It is bought for whichever would cost more to have another way,
     /// and the habit changes only when that is plain.
     fn bought_for(&mut self, ctx: &Ctx, h: usize) {
         let g = &ctx.kit.goods[h];
-        let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * self.aisles[w].more);
+        // A want for which nothing is bought yet is worth what it would cost by the cheapest thing that
+        // serves it, if it were bought for that alone.
+        let alone = |w: usize| {
+            let goods = ctx.kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| self.offers[*b].sure > 0.0);
+            let each = goods.filter_map(|b| Some(self.yearly(ctx, b, self.offers[b].price + self.offers[b].haul)? / ctx.kit.goods[b].serves.iter().find(|s| s.0 == w)?.1));
+            each.fold(f64::INFINITY, f64::min)
+        };
+        let unit = |w: usize| if self.aisles[w].open() || Some(w) == ctx.kit.room { self.aisles[w].more } else { Some(alone(w)).filter(|x| x.is_finite()).unwrap_or(0.0) };
+        let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * unit(w));
         let now = self.offers[h].main as usize;
         if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
             && worth(best) > 1.5 * worth(now)

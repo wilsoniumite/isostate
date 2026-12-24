@@ -71,7 +71,7 @@ fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> 
 
 /// Machines wanted by one plant that runs one of them so many hours in a year. They are
 /// bought whole.
-fn many(look: &Look, hours: f64) -> f64 { (hours / look.given(&YEAR_HOURS).max(1.0) - 1e-9).ceil().max(1.0) }
+fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_hours(look, town) - 1e-9).ceil().max(1.0) }
 
 /// Machines of a kind that can do a full day's work. Of a hall full some are always worn; only
 /// when most of them are does the work go slower.
@@ -88,10 +88,10 @@ fn at_work(line: &Line, good: GoodId, look: &Look) -> f64 {
 /// would do stays with hands. `pace` is runs a year of all its units together. The wear of
 /// machines is not bought with the week's goods but a machine at a time, so it leaves the
 /// list of what a run takes and stays in what it costs.
-pub fn as_it_stands(look: &Look, line: &Line, pace: f64, out: f64, sum: &mut RunCost, mut helps: Vec<Help>) -> Vec<Help> {
+pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64, sum: &mut RunCost, mut helps: Vec<Help>) -> Vec<Help> {
     let n = line.count.max(1) as f64;
     for h in &mut helps {
-        h.wants = many(look, h.hours * pace / n) * n;
+        h.wants = many(look, town, h.hours * pace / n) * n;
         h.there = (at_work(line, h.good, look) / h.wants).clamp(0.0, 1.0);
         put(&mut sum.takes, h.good, -h.wear);
         let lacks = 1.0 - h.there;
@@ -111,7 +111,7 @@ pub fn as_it_stands(look: &Look, line: &Line, pace: f64, out: f64, sum: &mut Run
 
 /// Pounds for the machines that a plant of some size would buy beside its walls.
 pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: f64) -> f64 {
-    in_a_run(look, town, recipe, run).iter().map(|h| many(look, h.hours * pace) * h.price).sum()
+    in_a_run(look, town, recipe, run).iter().map(|h| many(look, town, h.hours * pace) * h.price).sum()
 }
 
 // ---------------------------------------------------------------- buying them

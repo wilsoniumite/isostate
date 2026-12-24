@@ -1,0 +1,261 @@
+//! Hours: what somebody can do in one, how many of them the house takes, and on how many days of the
+//! year people go to work.
+//!
+//! **What an hour does** goes by strength, by practice and by what somebody is let do. Strength comes
+//! late, at about twenty, and goes from the middle thirties; heads and hands that need none last until
+//! people are old. So a boy of fourteen is a third of a labourer and one of eighteen nearly all of one,
+//! and an old hand at the desk is worth his pay long after the old hand at the capstan. A woman is
+//! weaker where the work asks for strength, and that is a part of the gap in pay. Another part is that
+//! trades and masters keep the better places for men: a girl of fourteen in the mills earned what a boy
+//! did, and a woman of thirty less than half of a man.
+//!
+//! **The house** is a want like any other, served by hours. A home gives to it as long as an hour more of
+//! washing, sweeping and cooking is worth more than what else the hour would bring. What pipes, gas and
+//! machines do is that an hour goes further. Most of it is taken as a cleaner house and better dinners,
+//! both of which keep people well, and only little comes back as time: hours of housework hardly fell
+//! for a hundred years.
+//!
+//! **The year.** How many days are worked is custom, and custom follows slowly what most would like. They
+//! weigh what one more day's pay buys against a day of rest, which is worth the more the fewer there are
+//! of them. Where bread is dear and there is much to buy, Saint Monday goes first and then the holy days;
+//! where people live well, Saturdays and weeks in summer come. How long a day is was for the master to
+//! say until his people could agree among themselves; then it comes down to the length that tires least
+//! for what is done in it. The law stands above both. All of it is asked of [`cost::year`].
+
+use crate::given::*;
+use crate::group::{Able, Group, MEN, WOMEN};
+use crate::town::{Ages, Ctx, Town};
+use crate::using;
+use base::*;
+use board::{LivesOn, YearOfWork};
+
+/// What a year of work left of a man's strength, beside his best: the pay by age in the cotton mills of
+/// Lancashire in 1833, where 0.93, 0.74 and 0.67 of the best stood at 37 to 44, 45 to 50 and 51 to 60
+/// (comparison/reading/spending.md; read there, few of them above fifty). The end is a guess.
+const STRENGTH_LEFT: [(f64, f64); 8] = [(36.0, 1.0), (41.0, 0.93), (48.0, 0.75), (56.0, 0.67), (66.0, 0.45), (75.0, 0.2), (82.0, 0.0), (120.0, 0.0)];
+
+/// The ages between which somebody grows up to a full day's work. By this curve one of 14 does 0.35 of
+/// a labourer's, one of 16 0.65 and one of 18 0.90, which is what mill boys were paid beside a common
+/// labourer in 1833 (the same page).
+const GROWS_UP: (f64, f64) = (10.0, 20.0);
+
+pub(crate) fn strong(age: f64) -> f64 {
+    let left = STRENGTH_LEFT.windows(2).find(|w| age < w[1].0).map_or(0.0, |w| maths::lerp(w[0].1, w[1].1, ((age - w[0].0) / (w[1].0 - w[0].0)).max(0.0)));
+    maths::ease(GROWS_UP.0, GROWS_UP.1, age) * left
+}
+
+/// The same in work that asks for a head and hands and no strength.
+pub(crate) fn handy(age: f64) -> f64 { maths::ease(GROWS_UP.0, GROWS_UP.1, age) * (1.0 - maths::ease(62.0, 84.0, age)) }
+
+/// Hours of somebody of this sex, grown up, beside a man's in work that asks so much for strength. Here
+/// is what she can lift, and what she is let do.
+pub(crate) fn effect(ctx: &Ctx, town: &Town, sex: usize, strength: f64) -> f64 {
+    if sex == MEN { 1.0 } else { by_strength(ctx, strength) * let_do(ctx, town, 30.0) }
+}
+pub(crate) fn by_strength(ctx: &Ctx, strength: f64) -> f64 { 1.0 - ctx.given(&WEAKER) * strength }
+/// What women of an age are paid for the places that are left to them, beside what the same hands would
+/// bring in any. Nobody keeps a girl from what boys of her age do.
+pub(crate) fn let_do(ctx: &Ctx, town: &Town, age: f64) -> f64 { 1.0 - ctx.given(&KEPT_DOWN) * (1.0 - town.open as f64) * maths::ease(15.0, 25.0, age) }
+
+/// What a further hour of rest is worth here in the units of worth of `wants.toml`: more where the year
+/// of work is long, and much less where people have evenings and Saturdays already.
+pub(crate) fn rest_worth(ctx: &Ctx, year: f64) -> f64 { ctx.given(&REST) * maths::pow(year / ctx.given(&cost::YEAR_HOURS).max(1.0), ctx.given(&REST_BENDS)) }
+
+/// What an hour of rest is worth to a group, in pounds, where such an hour is worth so much
+/// ([`rest_worth`]). A coin is worth less to those who have many, so they want more for it.
+///
+/// Whoever has not enough to eat does not weigh rest at all. A coin is worth little to them as
+/// well when a loaf costs a hundred of them, and by that reckoning the hungry asked a thousand
+/// times the usual wage: farms with full ricks could hire nobody, and there was less bread still.
+pub(crate) fn rest(worth: f64, g: &Group) -> f64 {
+    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { worth * maths::exp(-g.ln_worth) }
+}
+
+/// What a home does for itself.
+struct House {
+    /// Hours of a long day that it takes, and how clean and well fed it is by that, 0 to 1.
+    hours: f64,
+    kept: f64,
+}
+
+/// How many hours a home gives to itself, and what comes of them. An hour is worth `hour` elsewhere, and
+/// `spared` is the part of all the work that things and services do for it.
+fn house(ctx: &Ctx, hour: f64, spared: f64) -> House {
+    let goes = 1.0 / (1.0 - spared.clamp(-0.5, 0.8));
+    let (enough, sates) = (ctx.given(&HOUSE_ENOUGH), ctx.given(&HOUSE_SATES).max(0.05));
+    // The formula at the head of wants.toml, solved for what one has; its unit is an hour by hand.
+    let much = enough * maths::pow(1.0 + hour * enough / (ctx.given(&HOUSE_WEIGHT) * goes).max(1e-9), -1.0 / sates);
+    let much = much.max(ctx.given(&HOUSE_LEAST));
+    House { hours: much / goes, kept: (much / enough).min(1.0) }
+}
+
+/// Counts the hours a group has. Asked whenever its people are counted.
+///
+/// Two days are meant here. A long one is all that somebody can do from morning to night, at
+/// home and for hire. What of it goes to hire is counted by the day that is paid (`day`),
+/// which is shorter, since there are days on which nobody works. A law on hours shortens
+/// the second and leaves the washing as it was. So the house takes a part of everybody's day,
+/// and what is left is the same part of the day that is paid.
+pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
+    // Study is a day's work, and nobody pays for it.
+    if g.kind.lives == LivesOn::Study {
+        g.able = Able::default();
+        return;
+    }
+    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
+    let own = g.kind.trade.map(|t| ctx.kit.trade(t));
+    let other = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let own_asks = own.map_or(other, |t| t.strength);
+    // Whoever has too little to eat cannot work a full day.
+    let fit = using::fit(ctx, g);
+    // Whole days of those who are there, by sex; and what those days do in their trade and in any other.
+    let (mut there, mut mine_by, mut any_by) = ([0.0; 2], [0.0; 2], [0.0; 2]);
+    for c in &g.grown {
+        let age = ctx.age(c.born);
+        for sex in [WOMEN, MEN] {
+            let n = c.n[sex] as f64 * fit;
+            let place = |asks: f64| if sex == MEN { 1.0 } else { by_strength(ctx, asks) * let_do(ctx, town, age) };
+            there[sex] += n * ctx.ages.does(age, 0.5);
+            mine_by[sex] += n * ctx.ages.does(age, own_asks) * place(own_asks);
+            any_by[sex] += n * ctx.ages.does(age, other) * place(other);
+        }
+    }
+    // Children earn from about ten, until school or the law keeps them. Those who are still
+    // too small, and those at school, help a little in the house.
+    let (mut small, mut help, mut child, mut learning) = (0.0, 0.0, 0.0, 0.0);
+    for k in &g.kids {
+        let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
+        if age < 6.0 {
+            small += n;
+        }
+        let full = |asks: f64| n * ctx.ages.does(age, asks) * fit;
+        if age < g.school_to as f64 {
+            help += full(0.5) * ctx.given(&PUPILS_HELP);
+        } else if age < times.work_from {
+            help += full(0.5);
+        } else if k.trade.is_some() && k.trade == g.kind.trade {
+            let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 });
+            learning += full(own_asks) * grade(ctx, done);
+        } else {
+            child += full(other);
+        }
+    }
+
+    // The house. What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
+    let homes = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
+    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest) };
+    let spared = if homes > 0.0 { g.spared as f64 / (homes * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
+    let home = house(ctx, hour, 1.0 - (1.0 - spared) * times.house);
+    let asks = homes * home.hours + small * ctx.given(&CHILD_HOURS);
+    let house = (asks - help * long).max(asks * 0.5);
+    // By custom most of it falls to the women, and the less so the more of a year they are paid for.
+    let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.able.hers as f64);
+    let (w, m) = (there[WOMEN] * by_women, there[MEN] * (1.0 - by_women));
+    let share = if w + m > 0.0 { w / (w + m) } else { 0.0 };
+    // Which part of the day of all of them together the house takes, and what is left.
+    let takes = |much: f64, sex: usize| if there[sex] > 0.0 { (much / (there[sex] * long)).min(1.0) } else { 0.0 };
+    let taken = [takes(house * share, WOMEN), takes(house * (1.0 - share), MEN)];
+    // If the house takes half of a day, half of what is left of it lies in pieces between
+    // children and meals. That is time for a spinning wheel and not for a mill.
+    // A wage that belongs to her husband is less of a reason to go out for one.
+    let stays = if times.own_purse { 0.0 } else { ctx.given(&WIFE_STAYS) };
+    let out = [(1.0 - taken[WOMEN]) * (1.0 - taken[WOMEN]) * (1.0 - stays), 1.0 - taken[MEN]];
+
+    let skill = grade(ctx, g.skill as f64);
+    let mut able = Able {
+        hands: (there[WOMEN] + there[MEN] + child + learning) as f32,
+        house: (house * day / long) as f32,
+        kept: home.kept as f32,
+        hers: (out[WOMEN] / out[MEN].max(1e-6)).min(1.0) as f32,
+        kitchen: (any_by[WOMEN] * day * (1.0 - taken[WOMEN] - out[WOMEN]).max(0.0)) as f32,
+        ..Able::default()
+    };
+    let (mut mine, mut any) = (learning * day, child * day);
+    for sex in [WOMEN, MEN] {
+        let knows = if own.is_some() { g.learnt[sex] as f64 } else { 0.0 };
+        if own.is_some() {
+            mine += mine_by[sex] * day * out[sex] * knows * skill;
+        }
+        any += any_by[sex] * day * out[sex] * (1.0 - knows);
+    }
+    (able.own, able.other) = (mine as f32, any as f32);
+    g.able = able;
+    // A hot dinner out of what is in the house is worth something beside it, and nobody buys it.
+    if let Some(t) = ctx.kit.table {
+        let least = ctx.given(&HOUSE_LEAST) / ctx.given(&HOUSE_ENOUGH).max(1e-6);
+        g.wants[t].free = ((home.kept - least).max(0.0) * ctx.given(&HOT_DINNERS) * g.wants[t].heads as f64) as f32;
+    }
+}
+
+/// How much of the dirt of a street comes into the house of a group, beside one of 1750: a house that is
+/// swept and washed keeps a part of the sicknesses out that crowding brings.
+pub(crate) fn lets_in(ctx: &Ctx, g: &Group) -> f64 { 1.0 - ctx.given(&CLEAN_SAVES) * (g.able.kept as f64 - ctx.given(&KEPT_THEN)) }
+
+/// What an hour of somebody who has learnt a trade so far is worth beside one who knows it.
+pub(crate) fn grade(ctx: &Ctx, skill: f64) -> f64 {
+    let raw = ctx.given(&LEARNER);
+    raw + (1.0 - raw) * skill.clamp(0.0, 1.0)
+}
+
+/// Hours a year that a group would like to work: as many as leave an hour's pay worth what the hour and
+/// the toil of it are. The hungry take whatever there is.
+pub(crate) fn would_work(ctx: &Ctx, town: &Town, g: &Group) -> Option<f64> {
+    let trade = g.kind.trade.or(if g.kind.lives == LivesOn::Land { ctx.kit.field } else { None })?;
+    if g.ln_worth == 0.0 || g.able.hands <= 0.0 { return None; }
+    let most = cost::WORK_DAYS * ctx.given(&LONGEST_DAY);
+    if g.poor || g.body < 1.0 { return Some(most); }
+    let pay = maths::exp(g.ln_worth) * town.trades[trade.index()].hour;
+    let one = ctx.given(&REST) * ctx.given(&TOIL);
+    Some((ctx.given(&cost::YEAR_HOURS) * maths::pow((pay / one).max(1e-6), 1.0 / ctx.given(&REST_BENDS).max(0.1))).min(most))
+}
+
+/// Once a week the custom of a town goes a little way towards what those who work there would like.
+pub(crate) fn custom(ctx: &Ctx, town: &Town, groups: &[Group]) -> YearOfWork {
+    let mut year = town.custom;
+    let (mut sum, mut hands) = (0.0, 0.0);
+    for g in groups {
+        if let Some(hours) = would_work(ctx, town, g) { (sum, hands) = (sum + hours * g.able.hands as f64, hands + g.able.hands as f64); }
+    }
+    if hands <= 0.0 { return year; }
+    let wish = sum / hands;
+    let week = 7.0 / calendar::DAYS_IN_YEAR as f64;
+    // The length of the day. Whoever may agree with others asks for a shorter one, as long as he does not
+    // want more hours than he has; and nobody needs to ask to be kept longer.
+    let short = ctx.given(&SHORT_DAY).min(year.hours as f64);
+    if wish < year.all() && town.times.union >= 1.0 {
+        year.hours += ((short - year.hours as f64) * week / ctx.given(&AGREES_YEARS)) as f32;
+    } else if wish > cost::WORK_DAYS * year.hours as f64 {
+        year.hours += ((wish / cost::WORK_DAYS - year.hours as f64) * week / ctx.given(&CUSTOM_YEARS)) as f32;
+    }
+    // The days. What was kept for the saint or the church is given up in this order and does not come
+    // back: a later age that wants its rest takes the Saturday, and then some weeks together.
+    let gap = (wish / (year.hours as f64).max(1.0)).min(cost::WORK_DAYS) - year.days();
+    let mut left = (gap.abs() * week / ctx.given(&CUSTOM_YEARS)) as f32;
+    if gap > 0.0 {
+        for off in [&mut year.mondays, &mut year.saturdays, &mut year.church, &mut year.holidays] {
+            let less = left.min(*off);
+            *off -= less;
+            left -= less;
+        }
+    } else {
+        // Where the day is as long as ever, people stay away on Mondays, as they always did.
+        const A_YEAR: f32 = 52.0;
+        let long = year.hours as f64 > 0.5 * (ctx.given(&SHORT_DAY) + ctx.given(&cost::WORKED_DAY));
+        let steps = if long { [(&mut year.mondays, A_YEAR), (&mut year.holidays, 6.0)] } else { [(&mut year.saturdays, A_YEAR / 2.0), (&mut year.holidays, 12.0)] };
+        for (off, most) in steps {
+            let more = left.min((most - *off).max(0.0));
+            *off += more;
+            left -= more;
+        }
+        let more = left.min((A_YEAR - year.saturdays).max(0.0));
+        year.saturdays += more;
+        year.holidays += left - more;
+    }
+    year
+}
+
+impl Ages {
+    /// The share of a full day's work that somebody of an age can do, in work that asks so much for
+    /// strength.
+    pub fn does(&self, age: f64, strength: f64) -> f64 { strength * Ages::at(&self.strong, age) + (1.0 - strength) * Ages::at(&self.handy, age) }
+}

@@ -226,6 +226,13 @@ impl World {
     pub fn lets(&self, town: TownId, recipe: RecipeId) -> bool { cost::may_spare(&look!(self), town, &self.facts.recipes[recipe].spares) }
     /// What somebody in a town would come to who thought of being the first to make a good there.
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
+    /// How people who live from a trade in a town would lay out purses of so many pounds a head and year
+    /// at today's prices ([`people::Folk::purse`]).
+    pub fn purses(&self, town: TownId, lives: board::LivesOn, trade: Option<TradeId>, pounds: &[f64]) -> Vec<(Vec<[f64; 4]>, f64)> {
+        let look = look!(self);
+        let folk = people::Folk::today(&look);
+        pounds.iter().map(|p| folk.purse(&look, town, lives, trade, *p)).collect()
+    }
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }

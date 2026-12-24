@@ -34,6 +34,8 @@ pub(crate) struct Town<'t> {
     pub packed: &'t Packed,
     pub sheet: &'t Sheet,
     pub waiting: Patience,
+    /// Hours of a year of work here ([`crate::year`]).
+    pub year: f64,
     wares: &'t [WareLine],
     costs: &'t [CostLine],
     known: &'t [Known],
@@ -193,6 +195,7 @@ impl<'t> Town<'t> {
             packed: &page.packed,
             sheet: page.sheet(look, id),
             waiting: Patience::new(look.given(&WAITING)),
+            year: crate::year_hours(look, id),
             wares: row(&board.wares, id),
             costs: row(&board.costs, id),
             known: row(&board.known, id),

@@ -139,7 +139,7 @@ pub fn season_hours(look: &Look, job: usize) -> f64 {
         THRESHING => look.given(&THRESH_DAYS),
         _ => 290.0,
     };
-    days * cost::usual_day(look.givens)
+    days * cost::usual_day(look.givens, look.board)
 }
 
 /// What turns a farm's machines here: the good, how much of it for a kilowatt hour, and

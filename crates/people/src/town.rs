@@ -16,7 +16,7 @@ use crate::sickness::Fever;
 use crate::studies::{self, Going, Studies};
 use crate::{buying, cures, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
-use board::{LivingLine, Look, Tray, WishLine};
+use board::{LivingLine, Look, Tray, WishLine, YearOfWork};
 use serde::{Deserialize, Serialize};
 
 /// Everything a group may look at on a day.
@@ -83,8 +83,9 @@ pub(crate) struct Ages {
     pub old: Vec<f64>,
     /// How the children of a woman's life are spread over her years. Adds up to 1.
     pub bears: Vec<f64>,
-    /// The share of a full day's work somebody can do.
-    pub works: Vec<f64>,
+    /// The share of a full day's work somebody can do that is all strength, and one that asks for none.
+    pub strong: Vec<f64>,
+    pub handy: Vec<f64>,
     /// How much sooner hunger kills the smallest and the oldest.
     pub weak: f64,
 }
@@ -103,7 +104,8 @@ impl Ages {
             grown: g(&GROWN_DIE),
             old: each(&|a| g(&OLD_DIE) * maths::exp(g(&OLD_GROWS) * (a - 60.0))),
             bears,
-            works: each(&|a| maths::ease(8.0, 18.0, a) * (1.0 - maths::ease(58.0, 80.0, a))),
+            strong: each(&crate::hours::strong),
+            handy: each(&crate::hours::handy),
             weak: g(&WEAK),
         }
     }
@@ -126,6 +128,8 @@ pub(crate) struct Times {
     /// Hours for hire on each of the six working days of a week, by custom and by law. The
     /// books pay by them, so days on which nobody works are counted in.
     pub day_hours: f64,
+    /// What an hour more of rest is worth to somebody who works such a year.
+    pub rest: f64,
     pub work_from: f64,
     pub school_to: f64,
     pub trade_open: bool,
@@ -149,6 +153,7 @@ impl Times {
             births: times("births"),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),
+            rest: crate::hours::rest_worth(ctx, cost::year_hours(&ctx.look, town)),
             work_from: law("law.work_from_age").unwrap_or(0.0),
             school_to: law("law.school_to_age").unwrap_or(0.0),
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
@@ -259,6 +264,10 @@ pub(crate) struct Town {
     pub shelf: Shelf,
     pub warmth: [f32; 12],
     pub times: Times,
+    /// The year of work as people here keep it, before the law.
+    pub custom: YearOfWork,
+    /// How far women are let do what men do, 0 to 1. It follows the law over a generation.
+    pub open: f32,
     pub trades: Vec<TradeNow>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
     pub hand: Vec<HandWay>,
@@ -337,6 +346,8 @@ impl Town {
             shelf: Shelf::default(),
             warmth,
             times: Times::read(ctx, id),
+            custom: cost::usual_year(ctx.look.givens),
+            open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             hand: Vec::new(),
             crafts: Vec::new(),
@@ -372,6 +383,7 @@ impl Town {
     /// same measure, and parents expect of their children's lives what they have seen there.
     pub fn follow(&mut self, old: &Town) {
         self.living = old.living.clone();
+        (self.custom, self.open) = (old.custom, old.open);
         (self.expected_to_live, self.risk) = (old.expected_to_live, old.risk);
     }
 
@@ -459,6 +471,8 @@ impl Town {
     /// What everybody in the town knows is added up once a week.
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
+        self.custom = crate::hours::custom(ctx, self, groups);
+        Group::glide(&mut self.open, if self.times.trade_open { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
@@ -561,6 +575,7 @@ impl Town {
         self.counted.mark(ctx.day);
         let [born, died, came, left, from_sea, to_sea] = self.counted.month.map(|n| n as f32);
         self.line = LivingLine {
+            year: self.custom,
             born,
             died,
             came,

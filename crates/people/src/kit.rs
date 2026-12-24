@@ -276,7 +276,9 @@ impl Kit {
                     first = n;
                 }
             }
-            let runs = !g.uses.is_empty() || matches!(g.travels, Travels::Never | Travels::Pipe);
+            // A loaf from the baker gives hours back as well.
+            let eaten = g.serves.iter().any(|s| Some(s.0) == all.want("food"));
+            let runs = !g.uses.is_empty() || eaten || matches!(g.travels, Travels::Never | Travels::Pipe);
             let home = g.serves.iter().any(|s| Some(s.0) == home_things);
             goods.push(HomeGood {
                 good: id,

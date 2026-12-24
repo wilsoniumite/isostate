@@ -11,24 +11,13 @@
 
 use crate::TAG_WORK;
 use crate::given::*;
-use crate::group::{Able, Group, Held, MEN, WOMEN};
-use crate::town::{Ages, Ctx, OwnLand, Town, TradeNow};
-use crate::using;
+use crate::group::{Group, Held, MEN, WOMEN};
+pub(crate) use crate::hours::{effect, grade, hands, rest};
+use crate::town::{Ctx, OwnLand, Town, TradeNow};
 use base::*;
 use board::Tray;
 use books::{BookAct, Books, Terms};
 use market::Ask;
-
-/// Hours of somebody of this sex beside a man's in work that asks so much for strength.
-pub(crate) fn effect(ctx: &Ctx, sex: usize, strength: f64) -> f64 {
-    if sex == MEN { 1.0 } else { 1.0 - ctx.given(&WEAKER) * strength }
-}
-
-/// What an hour of somebody who has learnt a trade so far is worth beside one who knows it.
-pub(crate) fn grade(ctx: &Ctx, skill: f64) -> f64 {
-    let raw = ctx.given(&LEARNER);
-    raw + (1.0 - raw) * skill.clamp(0.0, 1.0)
-}
 
 /// Pounds for an hour of the work anybody can do, as the town knows it. In its first week it
 /// knows nothing yet and asks where everybody asks.
@@ -36,85 +25,6 @@ pub(crate) fn common_hour(ctx: &Ctx, town: &Town) -> f64 {
     let Some(t) = ctx.kit.common else { return ctx.given(&cost::given::FIRST_WAGE) };
     let hour = town.trades[t.index()].hour;
     if hour > 0.0 { hour } else { cost::wage(&ctx.look, town.id, t) }
-}
-
-/// Counts the hours a group has. Asked whenever its people are counted.
-///
-/// Two days are meant here. A long one is all that somebody can do from morning to night, at
-/// home and for hire. What of it goes to hire is counted by the day that is paid (`day`),
-/// which is shorter, since there are days on which nobody is hired. A law on hours shortens
-/// the second and leaves the washing as it was. So the house takes a part of everybody's day,
-/// and what is left is the same part of the day that is paid.
-pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
-    // Study is a day's work, and nobody pays for it.
-    if g.kind.lives == board::LivesOn::Study {
-        g.able = Able::default();
-        return;
-    }
-    let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
-    let works = |born: i16| Ages::at(&ctx.ages.works, ctx.age(born));
-    // Whoever has too little to eat cannot work a full day.
-    let fit = using::fit(ctx, g);
-    let mut days = [0.0; 2];
-    for c in &g.grown {
-        for sex in [WOMEN, MEN] {
-            days[sex] += c.n[sex] as f64 * works(c.born) * fit;
-        }
-    }
-    let own = g.kind.trade.map(|t| ctx.kit.trade(t));
-    let other = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
-    // Children earn from about ten, until school or the law keeps them. Those who are still
-    // too small, and those at school, help a little in the house.
-    let (mut small, mut help, mut child, mut learning) = (0.0, 0.0, 0.0, 0.0);
-    for k in &g.kids {
-        let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
-        if age < 6.0 {
-            small += n;
-        }
-        let full = n * works(k.born) * fit;
-        if age < g.school_to as f64 {
-            help += full * ctx.given(&PUPILS_HELP);
-        } else if age < times.work_from {
-            help += full;
-        } else if k.trade.is_some() && k.trade == g.kind.trade {
-            let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 });
-            learning += full * grade(ctx, done);
-        } else {
-            child += full;
-        }
-    }
-
-    // The house comes first, and by custom most of it falls to the women.
-    let homes = g.homes();
-    let asks = homes * ctx.given(&HOUSE_HOURS) * times.house * g.large_house(ctx.given(&HOUSE_ROOMS)) + small * ctx.given(&CHILD_HOURS);
-    let house = (asks - g.spared as f64 - help * long).max(asks * ctx.given(&HOUSE_LEAST));
-    let by_women = ctx.given(&HOUSE_BY_WOMEN);
-    let (w, m) = (days[WOMEN] * by_women, days[MEN] * (1.0 - by_women));
-    let share = if w + m > 0.0 { w / (w + m) } else { 0.0 };
-    // Which part of the day of all of them together the house takes.
-    let takes = |much: f64, sex: usize| if days[sex] > 0.0 { (much / (days[sex] * long)).min(1.0) } else { 0.0 };
-    let taken = [takes(house * share, WOMEN), takes(house * (1.0 - share), MEN)];
-    let left = [days[WOMEN] * day * (1.0 - taken[WOMEN]), days[MEN] * day * (1.0 - taken[MEN])];
-    // If the house takes half of a day, half of what is left of it lies in pieces between
-    // children and meals. That is time for a spinning wheel and not for a mill.
-    let pieces = taken[WOMEN];
-    // A wage that belongs to her husband is less of a reason to go out for one.
-    let stays = if times.own_purse { 0.0 } else { ctx.given(&WIFE_STAYS) };
-    let out = [left[WOMEN] * (1.0 - pieces) * (1.0 - stays), left[MEN]];
-
-    let skill = grade(ctx, g.skill as f64);
-    let mut able = Able { hands: ((days[WOMEN] + days[MEN]) + child + learning) as f32, house: (house * day / long) as f32, ..Able::default() };
-    able.kitchen = (left[WOMEN] - out[WOMEN]) as f32;
-    let (mut mine, mut any) = (learning * day, child * day);
-    for sex in [WOMEN, MEN] {
-        let knows = if own.is_some() { g.learnt[sex] as f64 } else { 0.0 };
-        if let Some(t) = own {
-            mine += out[sex] * knows * skill * effect(ctx, sex, t.strength);
-        }
-        any += out[sex] * (1.0 - knows) * effect(ctx, sex, other);
-    }
-    (able.own, able.other) = (mine as f32, any as f32);
-    g.able = able;
 }
 
 /// Once a week: whether any of the jobs it has is worth leaving, and what else it could do.
@@ -188,7 +98,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // hires: a bench is chosen by what is made there.
         let pays = |t: usize| {
             let (now, strength) = (&town.trades[t], ctx.kit.trades[t].strength);
-            now.hour * now.place * (part * effect(ctx, WOMEN, strength) + (1.0 - part) * effect(ctx, MEN, strength))
+            now.hour * now.place * (part * effect(ctx, town, WOMEN, strength) + (1.0 - part) * effect(ctx, town, MEN, strength))
         };
         let best = (0..ctx.kit.trades.len())
             .filter(|&t| ctx.kit.trades[t].quick)
@@ -277,7 +187,7 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     let now = &town.trades[trade.index()];
     let seen = ctx.look.board.seen(town.id, ctx.kit.trade(trade).ware);
     let going = g.habit.expects(&seen, None).map(|p| p.to_f64()).filter(|p| *p > 0.0).unwrap_or(now.hour);
-    let floor = rest(ctx.look.givens, g);
+    let floor = rest(town.times.rest, g);
     let floor = match g.other {
         Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
         _ => floor,
@@ -297,16 +207,6 @@ fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
     let union = if own { town.times.union } else { 0.0 };
     let more = if g.idle_weeks < 1.0 { ctx.given(&UNION_ASKS) * union } else { 0.0 };
     f64::max(floor, going * (1.0 + more - gives_way / (1.0 + union)))
-}
-
-/// What an hour of rest is worth to a group, in pounds. The worth itself is given, the same
-/// for everybody. A coin is worth less to those who have many, so they want more for it.
-///
-/// Whoever has not enough to eat does not weigh rest at all. A coin is worth little to them as
-/// well when a loaf costs a hundred of them, and by that reckoning the hungry asked a thousand
-/// times the usual wage: farms with full ricks could hire nobody, and there was less bread still.
-pub(crate) fn rest(givens: &Givens, g: &Group) -> f64 {
-    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { givens.get(&REST) * maths::exp(-g.ln_worth) }
 }
 
 /// Hours in a working year here.
@@ -384,7 +284,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {
-            n.pay[sex] = an_hour * hours * effect(ctx, sex, trade.strength);
+            n.pay[sex] = an_hour * hours * effect(ctx, town, sex, trade.strength);
         }
     }
     town.trades = now;
@@ -406,6 +306,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             brings += ctx.look.board.holds(g.id).map_or(0.0, |h| (h.brings as f64).max(eats));
         }
         let own = if hands > 0.0 { brings / hands * town.land.place } else { 0.0 };
-        for (sex, pay) in town.trades[t.index()].pay.iter_mut().enumerate() { *pay = pay.max(own * effect(ctx, sex, kit.trade(t).strength)); }
+        let works = [WOMEN, MEN].map(|sex| own * effect(ctx, town, sex, kit.trade(t).strength));
+        for (pay, own) in town.trades[t.index()].pay.iter_mut().zip(works) { *pay = pay.max(own); }
     }
 }

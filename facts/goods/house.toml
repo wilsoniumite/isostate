@@ -165,6 +165,113 @@ knows = ["machine_shop", "cheap_steel"]
 mark = "unchecked"
 source = "from memory: an enamelled range"
 
+# A fire in the open hearth keeps an eighth of its heat in the room (goods/fuel.toml), and whoever has
+# nothing better buys coal or wood for that. The three below keep more of it. Each is what warms one
+# room through a winter, with its fuel under `uses`; so a home that has one burns that much through it
+# and only the rest on the hearth.
+
+[[good]]
+key = "room_stove"
+family = "house"
+measure = "piece"
+weight_kg = 110
+bulk_m3 = 0.3
+travels = "loose"
+serves = { warmth = 13.5 }
+lasts_years = 25
+uses = { coal = 1.0 }
+common = 1830
+wikipedia = "Stove"
+mark = "unchecked"
+source = "from memory: a closed iron box with a door and a pipe keeps about half of the heat of a tonne of coal (27 GJ); five kilograms a day for two hundred days"
+
+[[recipe]]
+key = "room_stove.cast"
+makes = { room_stove = 1 }
+takes = { cast_iron = 0.112, wrought_iron = 0.004 }
+hours = { tending = 14 }
+craft = "smith"
+heat_mj = 350
+heat_c = 1300
+fuels = ["charcoal", "coke"]
+plant = "smithy"
+runs_a_year = 340
+wears = { tools = 0.00006, clay = 0.008, sand_gravel = 0.015 }
+mark = "unchecked"
+source = "from memory: five or six plates cast in sand at a furnace and bolted together, as they were sold all along the Rhine in 1750 and by Franklin in Pennsylvania from 1742"
+
+[[recipe]]
+key = "room_stove.works"
+makes = { room_stove = 1 }
+takes = { cast_iron = 0.111, steel = 0.004 }
+hours = { tending = 9, judging = 0.1 }
+craft = "machine_hand"
+spares = ["smith"]
+heat_mj = 350
+heat_c = 1300
+fuels = ["coke", "town_gas", "natural_gas"]
+plant = "appliance_works"
+runs_a_year = 150000
+wears = { tools = 0.00005 }
+knows = ["machine_shop"]
+mark = "unchecked"
+source = "from memory: a stove foundry of about 1870"
+
+[[good]]
+key = "tiled_stove"
+family = "house"
+measure = "piece"
+weight_kg = 700
+bulk_m3 = 0.9
+travels = "loose"
+serves = { warmth = 15 }
+lasts_years = 40
+uses = { firewood = 2.0 }
+common = 1700
+wikipedia = "Masonry heater"
+mark = "unchecked"
+source = "from memory: a heavy stove of tiles and clay that is fired once a day and keeps half of the heat of the wood, some 15 GJ a tonne; five to ten kilograms a day through the winter, as east of the Rhine"
+
+[[recipe]]
+key = "tiled_stove.set"
+makes = { tiled_stove = 1 }
+takes = { clay = 0.55, bricks = 0.25, wrought_iron = 0.01 }
+hours = { tending = 60 }
+craft = "mason"
+heat_mj = 1800
+heat_c = 950
+fuels = ["firewood", "peat", "charcoal", "coal"]
+days = 30
+at_home = true
+mark = "unchecked"
+source = "from memory: tiles pressed in a mould and burnt, and the stove set in clay by a potter in some days. What the clay loses in the kiln is its water"
+
+[[good]]
+key = "narrow_fireplace"
+family = "house"
+measure = "piece"
+weight_kg = 260
+bulk_m3 = 0.2
+travels = "loose"
+serves = { warmth = 6.0 }
+lasts_years = 40
+uses = { coal = 1.0 }
+common = 1800
+wikipedia = "Rumford fireplace"
+mark = "read_before"
+source = "Count Rumford, Essays, 1796, pp. 308-321, as read for goods/fuel.toml: a hearth made shallow and its throat narrow keeps a fifth to a quarter of the heat in the room, where the old one kept a fifteenth to an eighth. Some 27 GJ in a tonne of coal. What it weighs and how long it lasts from memory"
+
+[[recipe]]
+key = "narrow_fireplace.set"
+makes = { narrow_fireplace = 1 }
+takes = { bricks = 0.24, lime = 0.02 }
+hours = { tending = 9 }
+craft = "mason"
+at_home = true
+knows = ["narrow_fireplace"]
+mark = "unchecked"
+source = "from memory: he says that a bricklayer did two in a day once he knew how; the bricks are laid into the old hearth"
+
 [[good]]
 key = "gas_cooker"
 family = "house"

@@ -77,7 +77,7 @@ pub fn streams_of(look: &Look, town: TownId, many: u32) -> Option<(ReachId, f32)
 
 /// Kilowatts that its plants would turn with if they had them, at full work.
 fn wants(w: &Workplace, look: &Look) -> f64 {
-    let hours = look.given(&YEAR_HOURS);
+    let hours = cost::year_hours(look, w.town);
     w.lines
         .iter()
         .filter(|l| l.cold.is_none())

@@ -398,6 +398,37 @@ wikipedia = "Eight-hour day"
   source = "From memory: agreed trade by trade in Britain in 1919, and never one law for all."
 
 [[law]]
+key = "holidays"
+wikipedia = "Bank Holidays Act 1871"
+
+  [[law.answers]]
+  key = "by_custom"
+  effects = []
+  mark = "worked_out"
+  source = "Gives nobody a day. Which days are kept is up to the custom of each town (`people`, hours.rs)."
+
+  [[law.answers]]
+  key = "bank_holidays"
+  year = 1871
+  effects = [{ what = "law.free_days", to = 6.0 }]
+  mark = "unchecked"
+  source = "From memory: the act of 1871 named four days, on top of Good Friday and Christmas. The banks closed, and most others with them."
+
+  [[law.answers]]
+  key = "a_week"
+  year = 1938
+  effects = [{ what = "law.free_days", to = 12.0 }]
+  mark = "unchecked"
+  source = "From memory: the Holidays with Pay Act of 1938, a week for those whose wages a board set; most others had it by agreement within some years."
+
+  [[law.answers]]
+  key = "four_weeks"
+  year = 1998
+  effects = [{ what = "law.free_days", to = 28.0 }]
+  mark = "unchecked"
+  source = "From memory: the Working Time Regulations of 1998, four weeks a year; the eight public holidays were added in 2009, and are counted here."
+
+[[law]]
 key = "unions"
 wikipedia = "Trade Union Act 1871"
 

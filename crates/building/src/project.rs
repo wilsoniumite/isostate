@@ -836,7 +836,7 @@ impl Project {
 
     /// How large it is of its kind, 1 being ordinary: by its bill in hands for a year.
     pub fn weight(&self, look: &Look) -> f32 {
-        let year = prices::common(look, self.town).map_or(0.0, |c| c.1) * look.given(&cost::YEAR_HOURS);
+        let year = prices::common(look, self.town).map_or(0.0, |c| c.1) * cost::year_hours(look, self.town);
         if year <= 0.0 { return 1.0; }
         maths::sqrt(self.bill / year / 10.0) as f32
     }

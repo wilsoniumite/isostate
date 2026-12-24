@@ -135,7 +135,7 @@ pub(crate) fn market_day(look: &Look, town: TownId, ware: WareId) -> i32 {
 
 /// What a year of somebody's work costs in a town, for whoever usually does a task.
 pub(crate) fn a_year_of(look: &Look, town: TownId, task: Task) -> Option<f64> {
-    crate::services::usual(look.facts, task).map(|who| cost::wage(look, town, who) * look.given(&cost::YEAR_HOURS))
+    crate::services::usual(look.facts, task).map(|who| cost::wage(look, town, who) * cost::year_hours(look, town))
 }
 
 /// What a measure of a good costs in a town, bought or made.

@@ -62,7 +62,7 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
         Some(c) => {
             blocks.push(number("state.place.at_work", c.share as f64, Unit::Share));
             let words = |t: TradeId| Word::from(format!("trade.{}", look.facts.trades[t].name));
-            let a_day = cost::usual_day(look.givens);
+            let a_day = cost::usual_day(look.givens, look.board);
             let hands: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() / a_day;
             let parts = c.hands.iter().map(|(t, h)| (words(*t), h / a_day)).collect();
             blocks.push(Block::Fact(Fact { term: Word::new("state.place.hands"), value: Value::Number(hands, Unit::Count), parts, measure: None }));

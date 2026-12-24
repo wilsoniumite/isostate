@@ -47,10 +47,12 @@ mod sum;
 mod town;
 mod whole;
 mod worth;
+mod year;
 
 pub use food::food_in;
 pub use given::{EATS, FIRST_WAGE, GIVENS, LEARNING, PUBLIC_WAITS, WAITING, WORKED_DAY, YEAR_HOURS};
 pub use line::Prices;
+pub use year::{WORK_DAYS, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -143,34 +145,6 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     with(look, town, |t| t.wage(trade))
-}
-
-/// Days on which people work in a year, by custom: a price for hours is paid on six days of
-/// every week.
-pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0;
-
-/// Hours of a full day where no law says anything: the working year over its days.
-pub fn usual_day(givens: &Givens) -> f64 {
-    givens.get(&YEAR_HOURS) / WORK_DAYS
-}
-
-/// Hours of a full day under a law on how long people may be kept at work, or with None where
-/// there is no such law.
-///
-/// A law speaks of a day that is worked ([`WORKED_DAY`]). The usual day here is the mean of all
-/// working days of the year, with those on which nobody was hired among them, and is shorter.
-/// So the law is held against the first, and the second loses the same part. It can make a day
-/// shorter and not longer: nobody has to stay as long as they may be kept.
-pub fn day_by_law(givens: &Givens, law: Option<f64>) -> f64 {
-    let usual = usual_day(givens);
-    // A year can be set so long that such days do not fill it. Then the days are longer.
-    let worked = givens.get(&WORKED_DAY).max(usual).max(1.0);
-    law.filter(|h| *h > 0.0).map_or(usual, |h| usual * (h / worked).min(1.0))
-}
-
-/// Hours of a full day in a town, by custom and by the law that is in force there.
-pub fn day_hours(look: &Look, town: TownId) -> f64 {
-    day_by_law(look.givens, look.board.effects.to(Some(town), "law.day_hours", None))
 }
 
 /// What somebody who builds asks for a year's waiting, as far as anybody else can know it. A

@@ -45,6 +45,8 @@ pub(crate) struct InForce {
     pub force_sale: bool,
     pub work_from: f64,
     pub day_hours: Option<f64>,
+    /// Days off that everybody has beside the Sundays.
+    pub free_days: f64,
     /// A firm with no rival: 0 left alone, 1 its price set, 2 bought by the state.
     pub rival: u8,
 }
@@ -80,6 +82,7 @@ impl InForce {
             "law.force_sale" => self.force_sale = to > 0.0,
             "law.work_from_age" => self.work_from = to,
             "law.day_hours" => self.day_hours = Some(to),
+            "law.free_days" => self.free_days = to,
             "law.rival" => self.rival = to as u8,
             _ => {}
         }

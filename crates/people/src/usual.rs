@@ -8,7 +8,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening::{self, ages};
-use crate::purse::{heads, set_worth, units};
+use crate::purse::{heads, last_and_next, lays_out, set_worth, units};
 use crate::shelf::{cube, parts};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
@@ -47,6 +47,44 @@ impl Folk {
         Folk { kit, ages, towns }
     }
 
+    /// The same for the towns that stand today, by the prices on the board, for whoever asks how a purse
+    /// is laid out ([`Folk::purse`]).
+    pub fn today(look: &Look) -> Folk {
+        let kit = Kit::new(look.facts, look.givens);
+        let ages = Ages::new(look.givens);
+        let towns = {
+            let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
+            let first = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
+            look.board.towns.ids().map(|id| {
+                let mut town = Town::new(&ctx, id);
+                let warmth = town.warmth;
+                let line = &look.board.wares[(id, kit.rooms)];
+                let rent = line.price.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0).unwrap_or(first);
+                town.shelf.at_first(&ctx, id, &warmth, rent);
+                town
+            }).collect()
+        };
+        Folk { kit, ages, towns }
+    }
+
+    /// How people who live so lay out a purse of so many pounds a head: by want, what a unit costs, how
+    /// many units they have, pounds a head that go on what is bought for it, and of a tenth more in the
+    /// purse the part that would go there. And what an hour's pay is worth beside an hour of rest.
+    pub fn purse(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, pounds: f64) -> (Vec<[f64; 4]>, f64) {
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let town = &self.towns[town.index()];
+        let mut g = self.crowd(&ctx, town, lives, trade, 0.0);
+        let n = g.heads().max(1) as f64;
+        g.income[crate::group::SALES] = (pounds * n) as f32;
+        let now = lays_out(&ctx, town, &g, pounds * n);
+        let [_, next] = last_and_next(&ctx, town, &g, pounds * n);
+        let more: f64 = next.wants.iter().sum::<f64>() + next.put_by;
+        set_worth(&ctx, town, &mut g, pounds * n);
+        let hour = maths::exp(g.ln_worth) * crate::working::common_hour(&ctx, town) / ctx.given(&REST);
+        let rows = (0..now.wants.len()).map(|w| [town.shelf.aisles[w].more, g.wants[w].plan as f64 / n, now.wants[w] / n, next.wants[w] / more.max(1e-12)]).collect();
+        (rows, hour)
+    }
+
     /// A crowd of people of all ages who live in one way, with their children.
     fn crowd(&self, ctx: &Ctx, town: &Town, lives: LivesOn, trade: Option<TradeId>, school: f64) -> Group {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
@@ -81,6 +119,7 @@ impl Folk {
         let mut g = self.crowd(&ctx, town, lives, trade, school);
         let n = g.heads().max(1) as f64;
         let income = pounds.max(0.0) * n;
+        g.income[crate::group::SALES] = income as f32;
         // Those who are of an age to learn, for as long as their parents did.
         let pupils: f64 = g.kids.iter().filter(|k| (ctx.given(&SCHOOL_FROM)..g.school_to as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum();
         let lessons = kit.schools[crate::kit::FIRST].map(|h| (h as usize, pupils * ctx.given(&SCHOOL_MONTHS))).filter(|s| shelf.price(s.0).is_some());

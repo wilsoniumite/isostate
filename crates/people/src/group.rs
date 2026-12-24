@@ -64,6 +64,8 @@ pub(crate) struct WantNow {
     /// How many grown people would want as much, with the cold of the place counted.
     pub heads: f32,
     pub plan: f32,
+    /// As much of that as is the least of it, and is bought in its cheapest form.
+    pub base: f32,
     /// What it really had, a slow mean over some weeks.
     pub had: f32,
     /// Units that were bought and enjoyed on the spot since the last week was added up.
@@ -101,7 +103,7 @@ const AT_MOST_FREE: f64 = 0.5;
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0 }
     }
 }
 
@@ -173,6 +175,10 @@ pub(crate) struct Able {
     pub house: f32,
     /// Grown people and working children, as whole days.
     pub hands: f32,
+    /// How clean and well cooked for the house is, 0 to 1; and the part of a year that a woman has for
+    /// hire beside a man's ([`crate::hours`]).
+    pub kept: f32,
+    pub hers: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -231,6 +237,8 @@ pub(crate) struct Group {
     /// The logarithm of what a coin more is worth to it (units of worth a pound).
     pub ln_worth: f64,
     pub poor: bool,
+    /// Pounds a year that it means to spend, as it last reckoned.
+    pub spends: f32,
     /// Grown people it takes to eat as much as it does.
     pub mouths: f32,
     pub wants: Vec<WantNow>,
@@ -327,6 +335,7 @@ impl Group {
             taken: 0.0,
             ln_worth: 0.0,
             poor: false,
+            spends: 0.0,
             mouths: 0.0,
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],

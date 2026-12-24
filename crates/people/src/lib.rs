@@ -19,6 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
+//! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
@@ -42,6 +43,7 @@ mod cures;
 mod frontier;
 mod given;
 mod group;
+mod hours;
 mod kit;
 mod learning;
 mod life;

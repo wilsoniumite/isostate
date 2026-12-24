@@ -67,7 +67,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 4] {
     let street = among * town.crowd / (town.crowd + ctx.given(&CROWDED));
     let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / 8.0).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
-    let dirt = sickness::dirt(ctx, town);
+    let dirt = sickness::dirt(ctx, town) * crate::hours::lets_in(ctx, g);
     let crowd = 1.0 + ctx.given(&CROWDING_KILLS) * (street * dirt + ctx.given(&ROOM_CROWDS) * room) * times.crowding;
     // Hours of a nurse or a doctor, the first of them the most: somebody who feeds the sick and
     // turns them over. What they know how to do, and everything that is swallowed, stands with

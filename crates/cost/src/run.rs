@@ -210,7 +210,7 @@ fn work(town: &Town, r: &Recipe, flat: &Flat, practice: &Practice, size: &Size, 
         add(w.kind, w.hours * grows / runs);
         hours += w.hours * grows / runs;
     }
-    let year = town.look.given(&YEAR_HOURS).max(1.0);
+    let year = town.year;
     let hands = hours * runs / year;
     let [judging, clerking] = office(town, hands, flat.moves_t * practice.takes * runs, has_office(packed, crew, grows));
     if let Some(manager) = packed.usual[Task::Judging as usize] {
@@ -237,7 +237,7 @@ pub(crate) fn office(town: &Town, hands: f64, moves_t: f64, has: [f64; 2]) -> [f
     let overseers = (hands - 1.0).max(0.0) / (span - 1.0);
     let lots = moves_t / look.given(&LOAD_T).max(1e-3);
     let clerking = lots * look.given(&LOT) + (hands - 1.0).max(0.0) * look.given(&PAYROLL);
-    [(overseers * look.given(&YEAR_HOURS) - has[0]).max(0.0), (clerking - has[1]).max(0.0)]
+    [(overseers * town.year - has[0]).max(0.0), (clerking - has[1]).max(0.0)]
 }
 
 /// Hours a year of overseeing and of clerking in the crew of a plant.

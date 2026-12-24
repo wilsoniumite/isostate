@@ -193,7 +193,7 @@ pub(crate) fn wheels(by: &Reckon, kwh: f64, river_kw: f64) -> Option<Wheels> {
     let movers = &by.town.packed.movers;
     let mut best: Option<Turning> = None;
     let mut water: Option<Turning> = None;
-    let from_river = river_kw.max(0.0) * by.town.look.given(&YEAR_HOURS);
+    let from_river = river_kw.max(0.0) * by.town.year;
     for (number, mover) in movers.iter().enumerate() {
         let wet = mover.by == Power::Water;
         if wet && from_river <= 0.0 {

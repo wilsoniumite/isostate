@@ -362,10 +362,10 @@ weight_kg = 1000
 bulk_m3 = 3.5
 half_spoiled_days = 7
 travels = "boxed"
-serves = { food = 2.5, table = 0.6 }
+serves = { food = 2.5, table = 0.6, home_things = 50 }
 wikipedia = "Bread"
 mark = "unchecked"
-source = "2,500 kcal a kilogram, four tenths of it water"
+source = "2,500 kcal a kilogram, four tenths of it water. Whoever buys a loaf need not knead and fire: 170 hours a tonne by bread.hearth, at some three hours to a useful thing (people, HOURS_BACK)"
 
 [[recipe]]
 key = "bread.hearth"

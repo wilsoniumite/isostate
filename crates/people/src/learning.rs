@@ -328,7 +328,7 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     let year = |age: f64| -> Option<f64> {
         let free = paid(town, age);
         let fees = if free >= 1.0 { 0.0 } else { price(age)? * ctx.given(&SCHOOL_MONTHS) * (1.0 - free) };
-        let earns = if age < town.times.work_from { 0.0 } else { common * ctx.given(&CHILD_EARNS) * Ages::at(&ctx.ages.works, age) };
+        let earns = if age < town.times.work_from { 0.0 } else { common * ctx.given(&CHILD_EARNS) * ctx.ages.does(age, 0.5) };
         Some(fees + earns)
     };
     let from = ctx.given(&SCHOOL_FROM);
@@ -508,5 +508,5 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
 /// trades that are closed to her.
 pub(crate) fn pay_gap(ctx: &Ctx, town: &Town, trade: TradeId) -> (f64, f64) {
     let t = ctx.kit.trade(trade);
-    (effect(ctx, WOMEN, t.strength), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) })
+    (effect(ctx, town, WOMEN, t.strength), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) })
 }

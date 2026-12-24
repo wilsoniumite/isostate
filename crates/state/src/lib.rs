@@ -355,7 +355,7 @@ impl Part for State {
             spent: self.hall.spent.a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
-            hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens)) as f32,
+            hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());
         for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), ..c.line() }; }
