@@ -84,6 +84,7 @@ use serde::{Deserialize, Serialize};
 /// Whoever can hold ground, coin, goods or a promise.
 #[doc(inline)]
 pub use base::Party;
+pub use planet::SHOWS_TO_M;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Land {

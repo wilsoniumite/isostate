@@ -20,6 +20,8 @@ pub(crate) struct Below {
     beds: Table<BedId, Vein>,
     /// Holes being bored, for what, and how likely they are thought to be.
     pub boring: Vec<Boring>,
+    /// Every hole that was ever sunk. Whoever thinks of another asks what these have told.
+    pub sunk: Vec<Sunk>,
     pub wanted: Vec<crate::search::Wanted>,
     /// Beds nobody knows of, by boxes of ten kilometres. Built anew after reading.
     #[serde(skip)]
@@ -41,6 +43,10 @@ struct Vein {
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Boring { pub since: Day, pub ore: OreId, pub likely: f32, pub at: Spot, pub holder: Party }
+
+/// A hole that was bored, and of which ores it went into a bed: often into none.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Sunk { pub day: Day, pub at: Spot, pub deep_m: f32, pub into: Vec<OreId> }
 
 /// Side of a box, in centimetres.
 const BOX_CM: i32 = 10 * geo::CM_IN_KM as i32;
@@ -97,6 +103,29 @@ impl Below {
         let mut beds = self.hidden_near(land, at, 0.0);
         beds.retain(|b| land.beds[*b].edge.holds(at) && land.lode_top_m(*b, at).is_some_and(|top| top <= deep_m));
         beds
+    }
+
+    /// If a bed of an ore, so many square metres across, has its top somewhere between two depths under
+    /// a spot, how likely is it that no hole so far would have gone into it?
+    ///
+    /// Its middle may lie anywhere from which it still reaches under the spot. Of all these places and
+    /// of all depths those are left out at which a hole that found none of it would have met it. So a dry
+    /// hole says much about the field it stands in and nothing about the next valley, a shallow one says
+    /// little about what lies deep, and ten beside one another say hardly more than one.
+    pub fn unbored(&self, at: Spot, ore: OreId, across_m2: f64, from_m: f64, to_m: f64) -> f64 {
+        const PLACES: usize = 64;
+        if to_m <= from_m { return 0.0; }
+        let half = maths::sqrt(across_m2.max(1.0) / maths::PI);
+        let dry: Vec<&Sunk> = self.sunk.iter().filter(|s| s.deep_m as f64 > from_m && s.at.far(at) < 2.0 * half && !s.into.contains(&ore)).collect();
+        if dry.is_empty() { return 1.0; }
+        let left = |i: usize| {
+            // Strewn evenly over a disc, like the seeds of a sunflower.
+            let out = half * maths::sqrt((i as f64 + 0.5) / PLACES as f64);
+            let middle = at.step(i as f64 * maths::TAU * 0.381_966, out);
+            let seen_to = dry.iter().filter(|s| s.at.far(middle) <= half).map(|s| s.deep_m as f64).fold(from_m, f64::max);
+            (to_m - seen_to).max(0.0) / (to_m - from_m)
+        };
+        (0..PLACES).map(left).sum::<f64>() / PLACES as f64
     }
 
     pub fn post(&self, land: &Land, board: &mut Board) {
@@ -293,6 +322,11 @@ pub(crate) fn built(k: &mut Knowing, look: &Look, tray: &mut Tray, what: &Projec
         ProjectWhat::Bore { at, deep_m } => {
             let sought = k.below.boring.iter().position(|b| b.at == *at).map(|i| k.below.boring.remove(i));
             let beds = k.below.hidden_under(look.land, *at, *deep_m as f64);
+            let goes_into = |(id, l): (BedId, &land::Lode)| (l.edge.bounds().holds(*at) && l.edge.holds(*at) && look.land.lode_top_m(id, *at).is_some_and(|top| top <= *deep_m as f64)).then_some(l.bed.ore);
+            let mut into: Vec<OreId> = look.land.beds.iter().filter_map(goes_into).collect();
+            into.sort_unstable();
+            into.dedup();
+            k.below.sunk.push(Sunk { day: look.day, at: *at, deep_m: *deep_m, into });
             for bed in &beds {
                 let because = Said::new("knowing.because.bore").with(Arg::Number(*deep_m as f64, Unit::Metres));
                 find(k, look, tray, *bed, Some(town), Some(*at), because);

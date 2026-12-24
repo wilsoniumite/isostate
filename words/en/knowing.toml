@@ -25,6 +25,10 @@
 "knowing.dry" = "A borehole of {0} finds nothing"
 "knowing.dry.sought" = "A borehole of {0} finds no {1}"
 "knowing.bore.why" = "There may be {0} below, with a chance of {1}"
+"knowing.tract.bored" = "Bored here"
+"tip.knowing.tract.bored" = "What a borehole in this piece of land has told. A dry one is remembered, and nobody bores beside it for the same thing unless he means to go deeper."
+"knowing.tract.bored_dry" = "{0}, to {1}: dry"
+"knowing.tract.bored_into" = "{0}, to {1}: into {2}"
 
 "knowing.because.shows" = "It comes to the surface where people live and work"
 "knowing.because.passed" = "It comes to the surface, and people pass there"

@@ -27,6 +27,7 @@ mod work;
 
 use base::*;
 use facts::Catalogue;
+pub use beds::shape::SHOWS_TO_M;
 pub use facts::Here;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
