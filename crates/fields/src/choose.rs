@@ -18,6 +18,7 @@
 //! * One tract in 365 decides on any day, on prices of which three years are a part.
 
 use crate::Fields;
+use crate::digs;
 use crate::forest::{self, Keeper};
 use crate::given::*;
 use crate::held;
@@ -1033,85 +1034,81 @@ impl Eye<'_> {
         }
     }
 
-    /// Drains, ditches and terraces: would the ground leave more for them than they cost?
+    /// Drains, ditches, banks and terraces ([`digs`]): would the ground leave more for them than they cost?
     fn dig(&self, gate: &Gate, r: &Reckon, v: &mut Verdict, g: &Ground) {
         if self.farm.digging { return; }
         let Some(purse) = gate.tf.purse else { return };
         let (look, ids, p) = (self.look, &self.f.lay.ids, self.p);
         let has = self.farm.works(tilled(self.ground));
-        let known = |b: Option<BuildId>| b.filter(|b| prices::knows(look, gate.town, &look.facts.builds[*b].knows));
-        // Before there were pipes, wet ground was drained by open ditches. A ditch carries
-        // water away as well as to.
-        let drain = known(ids.drains).or(known(ids.ditch));
-        let river = p.river.and_then(|r| Some((r, look.land.reaches.get(r)?)));
+        let knows = |b: BuildId| prices::knows(look, gate.town, &look.facts.builds[b].knows);
         let litres = look.given(&WATER_L_S_HA) / 1000.0;
-        // What the river has in its driest months, less what others take out of it above; here
-        // and all the way down, for whoever has a ditch or a mill below was there first. A mill
-        // gives its water back, and needs it all the same.
-        let spare = river.map_or(0.0, |(id, _)| {
-            let (mut at, mut least, mut steps) = (Some(id), f64::INFINITY, 0);
-            while let Some((id, reach)) = at.and_then(|r| Some((r, look.land.reaches.get(r)?))) {
-                if reach.salt || steps > look.land.reaches.len() { break; }
-                let low = reach.flow.iter().copied().fold(f32::INFINITY, f32::min) as f64;
-                let mean = reach.flow.iter().sum::<f32>() as f64 / 12.0;
-                let mills = look.board.mills.get(id).filter(|m| m.kw > 0.0).map_or(0.0, |m| (m.taken_kw / m.kw) as f64);
-                let drawn = self.f.drawn.get(id.index()).copied().unwrap_or(0.0) as f64;
-                // A lake above gives what the river itself has not got; no mill counts on that.
-                let kept = self.f.lay.kept_m3_s.get(id.index()).copied().unwrap_or(0.0) as f64;
-                least = least.min((low * 0.5 + mean * 0.1) * (1.0 - mills).max(0.0) + kept - drawn);
-                at = reach.down;
-                steps += 1;
-            }
-            if least.is_finite() { least.max(0.0) } else { 0.0 }
-        });
-        let tries = [
-            (0, drain.filter(|_| p.wet > 0.45)),
-            (1, known(ids.ditch).filter(|_| river.is_some_and(|r| !r.1.salt))),
-            (2, known(ids.terrace).filter(|_| p.slope > 0.12)),
-        ];
         // Ground that could be tilled if it were drained or stepped, a fifth at a time.
         let area = g.iter().sum::<f32>() as f64;
         let base = r.uses[PLOUGH].leaves().max(r.uses[PASTURE].leaves()).max(0.0);
-        let mut best: Option<(f64, usize, BuildId, f64, f64, f64)> = None;
-        for (n, build) in tries {
-            let Some(build) = build else { continue };
-            if has[n] > 0.9 && tilled(g) > 1.0 { continue; }
-            let limits = look.facts.builds[build].steepest;
-            if n != 2 && limits > 0.0 && p.slope as f64 > limits { continue; }
-            let mut works = has;
-            works[n] = 1.0;
-            let gains = self.plough(gate, works).1.leaves() - base;
+        /// What he would order: pounds over the cost, the build, hectares or metres of it, the bill and what it
+        /// brings in a year, and the water it takes.
+        struct Order { over: f64, build: BuildId, m2: f64, says: f64, coin: f64, a_year: f64, why: &'static str, takes: f64 }
+        let mut best: Option<Order> = None;
+        let mut gained = [None; 3];
+        for (n, build) in digs::ways(&self.f.lay, p) {
+            if !knows(build) || has[n] > 0.9 && tilled(g) > 1.0 { continue; }
+            let steepest = look.facts.builds[build].steepest;
+            if n != digs::STEPS && steepest > 0.0 && p.slope as f64 > steepest { continue; }
+            let gains = *gained[n].get_or_insert_with(|| {
+                let mut works = has;
+                works[n] = 1.0;
+                self.plough(gate, works).1.leaves() - base
+            });
             if gains <= 0.0 { continue; }
+            // What pumps lift out of a fen is lifted every year.
+            let gains = gains - if Some(build) == ids.pumps { look.given(&LIFTS_HOURS) * gate.hour[WATERING] } else { 0.0 };
             let open = (tilled(g) as f64 * (1.0 - has[n])).max(area * 0.1);
             let mut ha = (open / look.given(&COURSE_YEARS)).max(2.0).min(area * 0.25);
-            if n == 1 && spare / litres < ha {
-                // What the river cannot give is told to whoever might build a dam.
-                let whole = open.min(area * 0.5);
-                let a_year = cost::build(look, gate.town, build, whole).map_or(0.0, |b| (gains - (b.coin / maths::annuity(self.patience, 40.0) + b.upkeep) / whole) * whole);
-                if a_year > 0.0 { v.thirsts = Some((whole as f32, a_year as f32)); }
-                ha = spare / litres;
+            let mut main = 0.0;
+            if n == digs::WET {
+                let Some((river, metres)) = digs::source(self.f, look, self.i) else { continue };
+                main = metres;
+                let there = digs::spare(self.f, look, river) / litres;
+                if there < ha {
+                    // What the river cannot give is told to whoever might build a dam.
+                    let whole = open.min(area * 0.5);
+                    let a_year = cost::build(look, gate.town, build, whole).map_or(0.0, |b| (gains - (b.coin / maths::annuity(self.patience, 40.0) + b.upkeep) / whole) * whole);
+                    if a_year > 0.0 && main <= 0.0 { v.thirsts = Some((whole as f32, a_year as f32)); }
+                    ha = there;
+                }
+                // Whoever has to dig a mile first digs it for all of his fields.
+                if main > 0.0 { ha = there.min(open.max(area * 0.5)); }
             }
             if ha < 0.5 { continue; }
             let Some(bill) = cost::build(look, gate.town, build, ha) else { continue };
+            let mut order = Order { over: 0.0, build, m2: ha * 10_000.0, says: ha, coin: bill.coin, a_year: gains * ha - bill.upkeep, why: match n { digs::DRY if p.low => "fields.digs.low", digs::DRY => "fields.digs.drains", digs::WET => "fields.digs.water", _ => "fields.digs.terraces" }, takes: if n == digs::WET { ha * litres } else { 0.0 } };
+            let mut coin = bill.coin;
+            if main > 0.0 {
+                let Some((ditch, costs)) = ids.main_ditch.filter(|b| knows(*b)).and_then(|b| Some((b, cost::build(look, gate.town, b, main)?))) else { continue };
+                coin += costs.coin;
+                order.a_year -= costs.upkeep;
+                // First the ditch that brings the water here. Next year he leads it over his fields.
+                let wide = look.facts.builds[ditch].floor_m2.max(1.0);
+                (order.build, order.m2, order.coin, order.why, order.takes) = (ditch, main * wide, costs.coin, "fields.digs.main", 0.0);
+            }
             // It has to be stood upon that what is dug lasts about a lifetime.
-            let hope = cost::Hope { a_year: gains * ha - bill.upkeep, grows: 0.0, years: 40.0, wait: 1.0, scrap: 0.0, patience: self.patience };
-            let over = hope.worth() - bill.coin;
-            if over > 0.0 && best.is_none_or(|b| over > b.0) { best = Some((over, n, build, ha, bill.coin, gains * ha - bill.upkeep)); }
+            let hope = cost::Hope { a_year: order.a_year, grows: 0.0, years: 40.0, wait: 1.0, scrap: 0.0, patience: self.patience };
+            order.over = hope.worth() - coin;
+            if order.over > 0.0 && best.as_ref().is_none_or(|b| order.over > b.over) { best = Some(order); }
         }
-        let Some((_, n, build, ha, coin, a_year)) = best else { return };
+        let Some(b) = best else { return };
         let own = look.books.coin(purse).to_f64() * 0.05;
-        let why = ["fields.digs.drains", "fields.digs.water", "fields.digs.terraces"][n];
-        if n == 1 { v.takes_water = (ha * litres) as f32; }
+        v.takes_water = b.takes as f32;
         v.build = Some(Box::new(Plan {
             for_whom: Party::Farms(gate.town),
             purse,
             town: gate.town,
-            what: ProjectWhat::Ground { build, tract: TractId(self.i as u32), m2: (ha * 10_000.0 + 0.5) as i64 },
+            what: ProjectWhat::Ground { build: b.build, tract: TractId(self.i as u32), m2: (b.m2 + 0.5) as i64 },
             plot: None,
-            cost: Coin::from_f64(coin),
-            a_year: Coin::from_f64(a_year),
-            own: Coin::from_f64(own.min(coin)),
-            why: Said::new(why).with(Arg::Tract(TractId(self.i as u32))).with(Arg::Number(ha, Unit::Hectares)),
+            cost: Coin::from_f64(b.coin),
+            a_year: Coin::from_f64(b.a_year),
+            own: Coin::from_f64(own.min(b.coin)),
+            why: Said::new(b.why).with(Arg::Tract(TractId(self.i as u32))).with(Arg::Number(b.says, Unit::Hectares)),
         }));
     }
 }

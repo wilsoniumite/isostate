@@ -62,6 +62,7 @@ mod almanac;
 mod afield;
 mod choose;
 mod dairy;
+mod digs;
 mod estates;
 mod forest;
 mod gather;
@@ -138,6 +139,8 @@ pub struct Fields {
     pub(crate) towns: Vec<TownFarm>,
     /// Cubic metres a second taken out for ditches, by reach.
     pub(crate) drawn: Vec<f32>,
+    /// The river from which each tract has its water that has ditches, or a main ditch from afar: by tract.
+    pub(crate) led: BTreeMap<u32, ReachId>,
     /// What each stretch carries beside what it carries in the mean of a usual year, the last
     /// days together; and which of them stand over their banks.
     #[serde(default)]

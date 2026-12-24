@@ -42,6 +42,7 @@ the towns.
         let rivers = world.land().reaches.iter().filter(|(_, r)| !r.tidal).count();
         println!("{} stretches of river, {:.0} km of them, half of them over {:.1} m wide", rivers, world.land().reaches.iter().map(|(_, r)| r.line.length_m()).sum::<f64>() / 1000.0, middle(world.land().reaches.iter().map(|(_, r)| r.wide_m).collect()));
         if ice { say_usual(&world); }
+        dug(&world);
         for _ in 0..years {
             let mut year = Year::default();
             let mut months: BTreeMap<LinkId, [[f32; 2]; 12]> = BTreeMap::new();
@@ -55,12 +56,23 @@ the towns.
                 if day.is_year_end() { break; }
             }
             year.say(&world, rivers);
+            dug(&world);
             if ice { say_boats(&world, &months); }
         }
         nets(&world);
         Ok(())
     },
 };
+
+/// What has been dug so that the land bears more.
+fn dug(world: &World) {
+    let farms: Vec<Vec<(String, f64)>> = world.board().towns_alive().map(|(t, _)| world.thinks(Party::Farms(t))).collect();
+    let of = |what: &str| farms.iter().flatten().filter(|t| t.0 == what).map(|t| t.1).sum::<f64>();
+    println!(
+        "  {}  {:.0} ha ploughed; {:.0} ha drained, of {:.0} that are wet; {:.0} of them behind banks, of {:.0} lower than the river, {:.0} with pumps; {:.0} ha watered, {:.0} of them far from the river; {:.0} ha of terraces",
+        written(world.today()), of("ground.ploughed"), of("ground.drained"), of("ground.wet"), of("ground.low_drained"), of("ground.low"), of("ground.pumped"), of("ground.watered"), of("ground.led_far"), of("ground.stepped")
+    );
+}
 
 fn middle(mut list: Vec<f32>) -> f32 {
     list.sort_by(f32::total_cmp);

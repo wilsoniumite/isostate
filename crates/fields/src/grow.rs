@@ -149,6 +149,9 @@ struct Rules {
     scraps: f32,
     killed_off: f32,
     snow_mm: f32,
+    /// Hours a day to keep a hectare of ditches, and to lift the water off one behind a bank.
+    scours: f32,
+    lifts: f32,
     melts: f32,
     more: f32,
     fallow: f32,
@@ -183,6 +186,8 @@ impl Rules {
             scraps: g(&SCRAPS_T),
             killed_off: g(&KILLED_OFF_DAYS).max(1.0),
             snow_mm: g(&SNOW_MM),
+            scours: g(&SCOURS_HOURS) / DAYS as f32,
+            lifts: g(&LIFTS_HOURS) / DAYS as f32,
             melts: g(&SNOW_MELTS),
             more: 1.0 + g(&SMALL_HOURS),
             fallow: g(&FALLOW_HOURS),
@@ -367,6 +372,10 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     let mut used: f32 = slots[..FIELDS_KEPT].iter().map(Slot::takes).sum();
     let ha_fed = tilled(g).max(0.1);
     let today = now.day.of_year();
+    // Ditches silt up and fens fill, whatever grows there.
+    let ditched = farm.watered + (farm.drained - farm.piped).max(0.0);
+    if ditched > 0.0 { sum.work(OTHER, ditched * r.scours, 1.0, both.own, r.more); }
+    if farm.pumped > 0.0 { sum.work(WATERING, farm.pumped * r.lifts, 1.0, both.own, r.more); }
     let (mut corn, mut cleans) = (0.0f32, 0.0f32);
     for n in 0..SLOTS {
         let s = &mut slots[n];

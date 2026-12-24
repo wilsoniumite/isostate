@@ -319,6 +319,20 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
             }
         }
+        // Ditches are cleared and water is lifted out of the fens all the year round, before the corn is lost.
+        let [scours, lifts] = crate::digs::keeps(look.givens, &rows.farms[i]);
+        if scours + lifts > 0.0 {
+            let own = rows.farms[i].own;
+            let hands = scours + lifts * by_hand(lay, tf, WATERING, 1.0);
+            for m in 0..12 {
+                w.year[WATERING][m] += lifts / 12.0;
+                w.hands[m] += hands / 12.0 * (1.0 - own);
+            }
+            w.small_year += hands * own * more;
+            let pays = corn_worth as f32 / hands.max(1.0);
+            w.coming.push((pays, hands / DAYS as f32 * (1.0 - own)));
+            if own > 0.0 { w.small.push((pays / more, hands / DAYS as f32 * own * more)); }
+        }
         // The ground at rest, in the months in which weeds grow. An hour there is worth what they would
         // take from the corn of the years to come.
         let bare = (g[PLOUGH] - sown).max(0.0);

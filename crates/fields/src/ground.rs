@@ -7,6 +7,7 @@
 //! every day.
 
 use crate::Fields;
+use crate::digs;
 use crate::choose::{self, Verdict};
 use crate::given::*;
 use crate::lay::Lay;
@@ -102,7 +103,10 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     if let Some(t) = v.thirsts { f.thirst.insert(i as u32, t); }
     if let Some(plan) = v.build {
         f.farms[i].digging = true;
-        if v.takes_water > 0.0 { draw(f, look, i, v.takes_water); }
+        if v.takes_water > 0.0 {
+            let river = f.lay.place[i].river.or_else(|| f.led.get(&(i as u32)).copied());
+            digs::draw(&mut f.drawn, look, river, v.takes_water);
+        }
         tray.call(Call::Build(plan));
     }
 }
@@ -248,19 +252,6 @@ fn standing(f: &mut Fields, i: usize, v: &Verdict) {
             let left = ha / s.ha.max(0.01);
             (s.ha, s.stands, s.todo) = (ha, s.stands * left, s.todo * left);
         }
-    }
-}
-
-/// Takes water out of a river for ditches: from there down to the sea there is less.
-fn draw(f: &mut Fields, look: &Look, i: usize, m3_s: f32) {
-    let mut reach = f.lay.place[i].river;
-    f.drawn.resize(look.land.reaches.len(), 0.0);
-    let mut steps = 0;
-    while let Some(r) = reach.and_then(|r| look.land.reaches.get(r).map(|x| (r, x))) {
-        f.drawn[r.0.index()] += m3_s;
-        reach = r.1.down;
-        steps += 1;
-        if steps > look.land.reaches.len() { break; }
     }
 }
 
@@ -419,11 +410,14 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             drained: old.drained * part,
             watered: old.watered * part,
             stepped: old.stepped * part,
+            piped: old.piped * part,
+            pumped: old.pumped * part,
             stumps: old.stumps * part,
             digging: false,
             feeds: old.feeds.map(|x| x * part),
             ..old
         };
+        if let Some(river) = f.led.get(&(i as u32)).copied() { f.led.insert(k as u32, river); }
         f.due[k] = next_turn(look, t.key, 365, "farm year");
         // The halves were unlike, so the book may have each of them otherwise.
         hold_against(f, look, k);
@@ -523,16 +517,23 @@ pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::Pro
             for i in heirs(look, *tract) {
                 let ha = (*m2 as f64 / M2) as f32;
                 let part = look.land.tracts[TractId(i as u32)].area_m2 as f32 / look.land.tracts[*tract].area_m2.max(1) as f32;
-                let wet = f.lay.place[i].wet > 0.45;
+                let ha = ha * part.min(1.0);
+                let source = if Some(*build) == ids.main_ditch { digs::source(f, look, i) } else { None };
+                let river = f.lay.place[i].river;
                 let farm = &mut f.farms[i];
                 farm.digging = false;
-                let ha = ha * part.min(1.0);
                 if Some(*build) == ids.terrace {
                     farm.stepped += ha;
-                } else if Some(*build) == ids.drains || wet {
-                    farm.drained += ha;
-                } else {
+                } else if Some(*build) == ids.main_ditch {
+                    // The water stands at the edge of the field. Now it has to be led over it.
+                    if let Some((river, _)) = source { f.led.insert(i as u32, river); }
+                } else if Some(*build) == ids.ditch && ids.open_ditch.is_some() {
                     farm.watered += ha;
+                    if let Some(river) = river { f.led.entry(i as u32).or_insert(river); }
+                } else {
+                    farm.drained += ha;
+                    if Some(*build) == ids.drains { farm.piped += ha; }
+                    if Some(*build) == ids.pumps { farm.pumped += ha; }
                 }
                 // The next look at this ground need not wait a year.
                 f.due[i] = f.due[i].min(look.day.0 + 1 + (f.farms[i].key.0 % 30) as i32);
@@ -555,7 +556,15 @@ pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::Pro
 pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::ProjectWhat) {
     use board::ProjectWhat::*;
     match what {
-        Ground { tract, .. } => for i in heirs(look, *tract) { f.farms[i].digging = false; },
+        Ground { tract, build, m2 } => {
+            for i in heirs(look, *tract) { f.farms[i].digging = false; }
+            // The river keeps the water that was meant for it.
+            if Some(*build) == f.lay.ids.ditch {
+                let i = tract.index();
+                let river = f.lay.place.get(i).and_then(|p| p.river).or_else(|| f.led.get(&(i as u32)).copied());
+                digs::draw(&mut f.drawn, look, river, -(*m2 as f64 / M2 * look.given(&WATER_L_S_HA) / 1000.0) as f32);
+            }
+        }
         Plant { build, recipes, .. } => {
             let lay = &f.lay;
             let Some(tf) = f.towns.get_mut(town.index()) else { return };

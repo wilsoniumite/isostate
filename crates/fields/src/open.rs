@@ -42,6 +42,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     let new_land = c.new_land;
     let mut f = c.f;
     for (i, share) in &ploughs { settle(&mut f, look, *i, *share, laid, trees[*i], tray); }
+    for (i, _) in &ploughs { crate::digs::as_ploughed(&mut f, look, *i); }
 
     // Everybody thinks once, for what to sow and keep and not for changing the ground.
     let farmed_tracts: Vec<usize> = (0..f.farms.len()).filter(|i| farmed(&f.ground[*i]) > 0.0).collect();
@@ -142,6 +143,8 @@ impl Country {
         // Where the search for what old fields hold sets out.
         let worn = look.given(&OLD_FIELDS) as f32;
         for i in &tracts { for x in &mut f.soils[*i].food { *x *= worn; } }
+        // What has long been dug is there for whoever asks what the land bears.
+        if !new_land { crate::digs::of_old(&mut f, look, &tracts); }
         Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, crowded: 1.0, ground: Taken::default(), mown: opening.laid_out.mown, planted: opening.laid_out.planted, wide: opening.laid_out.ploughed, yields: Vec::new(), new_land }
     }
 

@@ -225,6 +225,9 @@ pub struct Farm {
     pub drained: f32,
     pub watered: f32,
     pub stepped: f32,
+    /// Of the drained, those with pipes, and those from which something has to lift the water.
+    pub piped: f32,
+    pub pumped: f32,
     /// Ground works that were asked for and are not finished.
     pub digging: bool,
     /// Pounds a hectare a year, and its parts: sales, work, carriage, all else.

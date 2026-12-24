@@ -158,6 +158,24 @@ base::givens! { pub GIVENS:
     DRAINED_WET = 0.45, "share", Chosen, "moist";
     /// How wet watered ground is.
     WATERED_WET = 0.6, "share", Chosen, "wet enough for rice, not too wet for corn";
+    /// How high the top of a river's bank stands over its water in a usual month.
+    BANK_OVER_M = 0.8, "m", Chosen, "a guess: a cow can drink, and a wet month does not flood";
+    /// Metres that wet ground has to lie over the water beside it for a ditch to run into it.
+    FALLS_AWAY_M = 1.0, "m", Chosen, "a ditch as deep as a spade is long, and a hand's breadth of fall";
+    /// How far farmers lead water, and how much longer the ditch is than the line across.
+    LEADS_KM = 5.0, "km", Chosen, "a guess: a day's walk along it and back to see that it holds";
+    LEADS_ROUND = 1.2, "ratio", Chosen, "it follows the slope";
+    /// Hours a year to clear the ditches of a hectare.
+    SCOURS_HOURS = 8.0, "h/ha a year", WorkedOut, "120 hours of digging that last fifteen years (facts/builds/ground.toml, field_ditch)";
+    /// Hours by hand to lift a year's water off a hectare behind a bank.
+    LIFTS_HOURS = 450.0, "h/ha a year", WorkedOut, "three thousand cubic metres that fall and seep in, lifted by a metre and a half; a man lifts 5 cubic metres an hour by two metres (facts/living/herds.toml, water_pump)";
+    /// What lies beside the field that is dug, clay, stone and wood, as hours beside the digging.
+    GOT_BESIDE = 0.3, "share", Chosen, "a guess";
+    /// What those who dug an old country asked for waiting, a year.
+    OLD_PATIENCE = 0.05, "a year", Unchecked, "from memory: land was bought at twenty years' rent and more";
+    /// What a hectare of usual grass leaves beside one of corn, and dry tonnes on it.
+    GRASS_BESIDE = 0.6, "share", Unchecked, "from memory: pasture was let for somewhat less than arable in most of England about 1750";
+    GRASS_USUAL = 3.0, "t/ha", Unchecked, "what an unfed English pasture bears in a year";
     /// Water led to a hectare in the dry months.
     WATER_L_S_HA = 0.7, "l/s a ha", Unchecked, "0.5 to 1 in ditches without lining";
     /// Slope that a crop feels on a terrace, beside the hill's.
