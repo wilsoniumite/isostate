@@ -156,7 +156,7 @@ pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 {
 
 /// What the towns are paid in a year for what the law asks of them. What a school that is going up still wants is found once, and
 /// stands for a hundred years: so the chest pays it, or lenders do, and the taxes no more than what that comes to by the year.
-/// Taken in one year it had them at five times and at a quarter of what they were, by turns.
+/// Taken in one year it would move them up and down with every school that is begun.
 fn grants(s: &State, look: &Look) -> f64 { s.councils.rows().iter().filter(|c| c.stands).map(|c| c.grant - c.once + build::by_the_year(look, c.once)).sum() }
 
 /// The government of an old country on the evening on which it is laid out: its taxes are as high as they
