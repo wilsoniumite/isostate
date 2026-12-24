@@ -235,12 +235,11 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
             // Once to see what there is to do, and again with the chest that belongs to it.
             meet(s, &mut c, look, &mut Tray::new(), force, t, 1.0);
             if c.stands {
-                let chest = c.hall.as_ever(look, tray);
+                c.hall.as_ever(look, tray);
                 let need = c.hall.need - c.hall.of_law + c.hall.mending(look);
                 c.rate = sums::level(look, &[(c.base, 1.0)], need);
                 let brings = sums::brings(look, c.rate) * c.base;
                 c.hall.took.add(Why::Tax, brings);
-                let _ = chest;
             }
         }
         s.councils[t] = c;

@@ -177,8 +177,9 @@ What each mender said of their own work, before anything had been run. Check in 
 * What is stolen goes from merchants only. Works, homes and barns lose nothing.
 * `law_accounts` is asked for by firms with ground of their own, a few hours a week in a town, and
   in fifteen months of the small region not one hour was sold. Since 24 December the plan of the first day
-  gives the country its managers, and the court opens with its judges; whether they stay for years was not
-  watched. Whoever writes the sale of land should have the notary paid there as well, and the court should
+  gives the country its managers (some 300 people in the small region). They do not last: after twenty years
+  nobody there is a manager or a teacher any more, and the few places for them stand empty (`people`: who
+  learns a trade that has only a handful of places). Whoever writes the sale of land should have the notary paid there as well, and the court should
   buy its advocates.
 * Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
   each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
@@ -282,8 +283,9 @@ well:
   **Why hands are idle, as a sum** (`iso-run morning --plan`; coarse planet 7, 1.2 million people, hours a head
   and year, of 1,756 in all): the house takes 643, the land 326, hire 249, benches 220, and 320 are left
   over. Where the land is good (120 by 160 km) the land takes 187 and 439 are left. On the land it is about
-  what is known: 459 hours a head on fields and with beasts, and Allen's days for 1750 come to some 440. The
-  rest is missing beside it, where England had some 600 to 700. Three causes:
+  what is known: 459 hours a head on fields and with beasts, and Allen's days for 1750 come to some 440 by our
+  own reckoning. So the rest is missing beside it, or people of 1750 were idle for as long: no source for
+  their idle hours was found. Three causes are seen in the plan:
   (1) goods weigh too little against wages, so what is bought asks for few hours (`comparison/reading/ways.md`);
   (2) those who own have 1.5 to 2.5 pounds for each head of all, and buy goods for 0.5: the table of wants is
   soon full for them. Servants who live in take a fifth of it since 24 December (57 to 130 hours a head of
@@ -291,8 +293,12 @@ well:
   (3) those for whom there is no work are planned as if they were paid, so the plan sells more than its
   people can buy. Within a quarter of a year what is used falls to two fifths of the plan.
   By month the land asks for between 38 and 106 in 100 of the hours of those who live from it, July most.
-  On the first morning 58 to 63 in 100 of all hours are looking for work, after a month 32 to 40, at the end
-  of March 25 to 42.
+  On the first morning 56 to 63 in 100 of all hands are looking for work, after a month 26 to 40, at the end
+  of March 28 to 42 (planet 7, small region and whole, and planet 4). The plan itself has far fewer of them at
+  work on a winter's day than in July, and the
+  small region stood at 33 after a month until main with `taking up` was merged, and at 26 after it.
+  Rent as the plan finds it is 246, 395 and 617 hours a hectare on the same three grounds; England paid some
+  280 in 1750 (Clark 2002, reckoned here from pounds an acre). Two of the three are far too dear.
   **What moves in the first quarter** (the same command says it good by good): after a month 19 to 23 of a
   hundred prices have left their first value more than threefold, at the end of March 56 to 67. Services go
   first (coaches, post, lodging, shows): a group keeps to one bench, a town has few groups for two hundred
@@ -305,12 +311,12 @@ well:
   Where a farmer by himself would plough nothing nobody ploughs, however dear corn is.
   A landlord's or a merchant's debts do not stand on the first day: banks open with coin of their own and
   lend from then on. Soldiers are named by no page of the design and have no trade in the facts; surveyors
-  have the engineer's, and nobody hires one in 1750; a parson serves each church of a town
-  (`PARSON_A_SEAT`), and those of the villages have none.
+  have the engineer's, and nobody hires one in 1750; the plan has a parson for each church of a
+  town (`PARSON_A_SEAT`) and does not count those of the villages (`state::usual`).
   Weak besides: clogs serve the want for clothes at a seventh of what a coat costs, so the wheel and the
   loom are almost idle. A labourer spent more than half of what he had on food (facts/people/wants.toml),
   and in the plan 18 to 20 in 100. Trees are what the whole country lacks most, and not each town. Swine eat
-  much more than people do. The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the
+  half as much corn as people. The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the
   weeks of the year. Idle hands make what is asked for in vain (people, making.rs) only where nothing at all
   that is made in the town would pay them, and that is hardly ever so.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
