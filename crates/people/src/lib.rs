@@ -301,9 +301,15 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good).filter(|h| kit.goods[*h].fresh) {
-                        enjoy(kit, g, h, t.amount.to_f64());
-                        if let Some(store) = g.store {
-                            tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(good, t.amount)], gives: Vec::new(), why: Why::Eaten });
+                        // But for what somebody needs at the bench: whoever cooks for strangers does not
+                        // eat their meat on the way home from the market.
+                        let bought = t.amount.to_f64();
+                        let there = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
+                        let kept = g.bench.as_ref().map_or(0.0, |b| b.keeps_fresh(good, there - bought, bought));
+                        let eaten = Amount::from_f64(bought - kept);
+                        enjoy(kit, g, h, eaten.to_f64());
+                        if let Some(store) = g.store.filter(|_| eaten.is_some()) {
+                            tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(good, eaten)], gives: Vec::new(), why: Why::Eaten });
                         }
                     }
                 }
