@@ -147,6 +147,12 @@ pub struct Link {
     /// and works, the carriers' rounds, and whoever walks in from a village. A road carries some all
     /// along, and none of it would go by a new line between two towns.
     pub near: [f32; 2],
+    /// The same over the last year, or since it was opened or bettered if that is less: tonnes and
+    /// people a day, both ways, and what of them went no further than its own market. A river is
+    /// empty in January and the road beside it full, so whoever judges a way for good asks for
+    /// this ([`Link::a_day`]).
+    pub(crate) year: [f32; 4],
+    pub(crate) counted: u16,
     /// Which part of a full load a boat carries on it in each month, in 255ths: low water
     /// takes some of it and ice all. 255 all year on land.
     pub boats: [u8; 12],
@@ -320,6 +326,11 @@ pub struct Reaching {
 pub struct Carted { pub link: LinkId, pub forth: bool, pub tonnes: f32, pub people: f32 }
 
 impl Link {
+    /// Tonnes and people a day, both ways, over the last year.
+    pub fn a_day(&self) -> [f64; 2] { [self.year[0] as f64, self.year[1] as f64] }
+    /// The same without the carts and the people that only go to their own market.
+    pub fn through_a_day(&self) -> [f64; 2] { [0, 1].map(|i| (self.year[i] - self.year[2 + i]).max(0.0) as f64) }
+
     /// What a kilometre feels like in a month of a usual year on the days on which boats go, and which
     /// part of the month those are. On land every month is alike.
     pub fn in_month(&self, month: usize) -> (f64, f64) {

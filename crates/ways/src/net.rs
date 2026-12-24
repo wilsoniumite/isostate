@@ -258,6 +258,8 @@ impl Ways {
             tonnes: [0.0; 2],
             people: [0.0; 2],
             near: [0.0; 2],
+            year: [0.0; 4],
+            counted: 0,
             boats: water.map_or([255; 12], |w| w.open),
             water,
             top_water,

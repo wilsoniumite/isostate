@@ -50,6 +50,8 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             l.was.push((day, old));
             l.kind = kind;
             l.sound = 1.0;
+            // Other loads will go on it than did.
+            l.counted = 0;
             let feels = w.feels(&w.links[id]);
             (w.links[id].felt, w.links[id].now) = (feels[0], feels[1]);
             w.joined_anew();
@@ -175,6 +177,12 @@ impl Ways {
             if l.closed.is_some() { continue; }
             let [a, b, c, d] = std::mem::take(&mut l.passed);
             let near = std::mem::take(&mut l.passed_near);
+            l.counted = (l.counted as i32 + days).min(calendar::DAYS_IN_YEAR) as u16;
+            let new = (days as f32 / l.counted as f32).min(1.0);
+            for (mean, n) in l.year.iter_mut().zip([a + b, c + d, near[0], near[1]]) {
+                *mean += (n / days as f32 - *mean) * new;
+                if *mean < 1.0e-6 { *mean = 0.0; }
+            }
             let glide = |mean: &mut f32, passed: f32| {
                 *mean = *mean * keeps + passed / days as f32 * (1.0 - keeps);
                 // Less than a gram a day is nothing.

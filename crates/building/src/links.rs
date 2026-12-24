@@ -19,11 +19,12 @@ use ways::{LinePlan, Link, Piece, PieceWhat, WayAct};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Tolling { pub brought: f32, pub down: bool, pub lean: u8 }
 
-/// Pounds a year of tolls and fares, by what passed in the last month.
+/// Pounds a year of tolls and fares, by what passed in the last year.
 pub fn income(look: &Look, link: LinkId) -> f64 {
     let Some(l) = look.ways.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
     let km = l.length_m / 1000.0 * 365.0;
-    ((l.tonnes[0] + l.tonnes[1]) as f64 * l.toll[0].to_f64() + (l.people[0] + l.people[1]) as f64 * l.toll[1].to_f64()) * km
+    let [tonnes, people] = l.a_day();
+    (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * km
 }
 
 /// Who answers for the roads of a town and its country: its council, else its farmers.
@@ -82,7 +83,8 @@ pub fn hand_link(look: &Look, tray: &mut Tray, who: Party, link: LinkId, to: Par
 }
 
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
-    Case { tonnes: (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, people: (l.people[0] + l.people[1]) as f64 * 365.0, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
+    let [tonnes, people] = l.a_day().map(|x| x * 365.0);
+    Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
 
 struct Better { to: WayKindId, lanes: u8, cost: f64, saves: f64, tolls: f64, toll: [Price; 2], net: f64 }
@@ -380,8 +382,8 @@ impl Building {
         let full = mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes, rate.carrier));
         let slow = ways::Ways::slowed(full);
         let case = Case {
-            tonnes: mean(&|_, l| (l.tonnes[0] + l.tonnes[1]) as f64) * 365.0,
-            people: mean(&|_, l| (l.people[0] + l.people[1]) as f64) * 365.0,
+            tonnes: mean(&|_, l| l.a_day()[0]) * 365.0,
+            people: mean(&|_, l| l.a_day()[1]) * 365.0,
             worth_t: now[0] * 4.0,
             now: [0, 1].map(|i| (now[i] * slow).min(beside[i].max(now[i]))),
             hours: rate.hours_km * km * slow,

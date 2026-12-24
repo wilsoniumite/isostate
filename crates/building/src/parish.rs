@@ -85,7 +85,7 @@ impl Building {
             let l = &look.ways.links[id];
             let Some(kind) = look.facts.way_kinds.get(l.kind) else { continue };
             if !matches!(kind.medium, Medium::River | Medium::Sea) || l.closed.is_some() { continue; }
-            let tonnes = (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0;
+            let tonnes = l.a_day()[0] * 365.0;
             if water.is_none_or(|w| tonnes > w.0) { water = Some((tonnes, id, l.kind)); }
         }
         let Some((tonnes, link, kind)) = water.filter(|w| w.0 > 0.0) else { return false };
