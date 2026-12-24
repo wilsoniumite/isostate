@@ -42,9 +42,6 @@ impl Choices {
     }
 }
 
-/// The latest year in which a game can open: after it nobody knows how a country stood.
-pub(crate) const LAST_START: i32 = 2020;
-
 const STARTS: [(Start, &str); 3] = [(Start::HalfSettled, "begin.half_settled"), (Start::Settled, "begin.settled"), (Start::NewLand, "begin.new_land")];
 
 impl State {
@@ -85,7 +82,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         El::Slider {
             id: id("begin.year"),
             lo: f64::from(calendar::FIRST_YEAR),
-            hi: f64::from(LAST_START),
+            hi: f64::from(Beginning::LAST_YEAR),
             at: f64::from(b.year),
             ticks: (0..=5).map(|n| (f64::from(calendar::FIRST_YEAR + 50 * n), inks::gold())).collect(),
             act: |to| Act::BeginSetting("year".to_string(), to),

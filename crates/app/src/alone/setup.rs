@@ -45,9 +45,6 @@ macro_rules! setup_help {
 }
 pub(crate) use setup_help;
 
-/// The latest year in which a game can open.
-pub(crate) const LAST_START: i32 = 2020;
-
 pub(crate) struct Setup {
     pub words: Words,
     pub facts: Arc<Catalogue>,
@@ -156,7 +153,7 @@ fn beginning(args: &mut Args) -> Result<Beginning, String> {
         Some("new") => Start::NewLand,
         Some(other) => return Err(format!("--start {other}: there is half, settled and new")),
     };
-    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)?, year: args.number("from", usual.year)?.clamp(calendar::FIRST_YEAR, LAST_START) })
+    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)?, year: args.number("from", usual.year)?.clamp(calendar::FIRST_YEAR, Beginning::LAST_YEAR) })
 }
 
 pub(crate) fn givens(args: &mut Args) -> Result<Givens, String> {

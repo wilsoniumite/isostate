@@ -35,6 +35,8 @@ pub struct Beginning {
 }
 
 impl Beginning {
+    /// The latest year in which a game can open: after it nobody knows how a country stood.
+    pub const LAST_YEAR: i32 = 2020;
     /// The first day that anybody plays.
     pub fn first_day(&self) -> Day { Day::of(self.year, Month(0), 1) }
     /// The day before the first that is lived, seen or unseen: on it the country is laid out.
