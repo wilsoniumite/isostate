@@ -142,6 +142,7 @@ fn hanging(facts: &Catalogue, year: i32) {
     if year != i32::MAX { println!("With what history knew by {year}\n"); }
     let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
     climates(facts, &ores, &crops, year);
+    kindred(facts, &ores, &crops, year);
     pairs(facts, &ores, &crops, year);
     let without_ore = ores.iter().map(|ore| (facts.ores[*ore].name.clone(), ores.iter().copied().filter(|o| o != ore).collect::<Vec<_>>(), crops.clone()));
     let without_crop = crops.iter().map(|crop| (facts.crops[*crop].name.clone(), ores.clone(), crops.iter().copied().filter(|c| c != crop).collect::<Vec<_>>()));
@@ -187,6 +188,26 @@ fn climates(facts: &Catalogue, ores: &[OreId], crops: &[CropId], year: i32) {
         // What is only the crop or the ore itself says nothing.
         let lost: Vec<String> = matter::not_made_yet(facts, &dug, &grown, &known_by(facts, year)).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
         println!("  {name:<14} {:>2} crops, {:>2} ores; without {:>3}: {}", grown.len(), dug.len(), lost.len(), lost.join(", "));
+    }
+    println!();
+}
+
+/// What lies in one kind of ground is lacking together: a land of old rock has no coal of any sort,
+/// and mostly no oil. What such a land goes without is another list than that of each coal alone,
+/// for which the next one stands in.
+fn kindred(facts: &Catalogue, ores: &[OreId], crops: &[CropId], year: i32) {
+    let burns = |o: &OreId| facts.goods[facts.ores[*o].good].burns.is_some();
+    let flows = |o: &OreId| matches!(facts.goods[facts.ores[*o].good].travels, facts::Travels::Tank | facts::Travels::Pipe);
+    let kinds: [(&str, Vec<OreId>); 3] = [
+        ("no coal and no peat", ores.iter().copied().filter(|o| burns(o) && !flows(o)).collect()),
+        ("no oil and no gas", ores.iter().copied().filter(|o| burns(o) && flows(o)).collect()),
+        ("none of these", ores.iter().copied().filter(burns).collect()),
+    ];
+    println!("What a land goes without that has everything but whatever burns out of the ground");
+    for (name, without) in kinds {
+        let left: Vec<OreId> = ores.iter().copied().filter(|o| !without.contains(o)).collect();
+        let lost: Vec<String> = matter::not_made_yet(facts, &left, crops, &known_by(facts, year)).into_iter().map(|(g, _)| facts.goods[g].name.clone()).collect();
+        println!("  {name:<20} {:>2} ores less; without {:>3}: {}", without.len(), lost.len(), lost.join(", "));
     }
     println!();
 }

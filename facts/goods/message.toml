@@ -268,9 +268,9 @@ water_m3 = 800
 wears = { graphite = 0.1, stainless_steel = 0.02 }
 days = 20
 knows = ["transistor", "ammonia_from_air"]
-instead = { graphite = { takes = { carbon_electrodes = 0.12 } }, stainless_steel = { takes = { steel = 0.03, glass = 0.004 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.12 } }, stainless_steel = { takes = { steel = 0.03, glass = 0.004 } }, coke = { takes = { charcoal = 2.76 } } }
 mark = "unchecked"
-source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn. Where there is no stainless steel the columns are of plain steel, which dry gas leaves alone, and of glass at the clean end: a guess"
+source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn. Where there is no stainless steel the columns are of plain steel, which dry gas leaves alone, and of glass at the clean end: a guess. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[good]]
 key = "solar_silicon"
@@ -297,9 +297,9 @@ water_m3 = 200
 wears = { graphite = 0.04, stainless_steel = 0.005 }
 days = 8
 knows = ["solar_cell", "computer_works"]
-instead = { graphite = { takes = { carbon_electrodes = 0.05 } }, stainless_steel = { takes = { steel = 0.0075, glass = 0.001 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.05 } }, stainless_steel = { takes = { steel = 0.0075, glass = 0.001 } }, coke = { takes = { charcoal = 1.84 } } }
 mark = "unchecked"
-source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside. Columns without stainless steel as for electronic_silicon.crystal"
+source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside. Columns without stainless steel as for electronic_silicon.crystal. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "solar_silicon.refrozen"
@@ -996,8 +996,9 @@ plant = "electronics_hall"
 runs_a_year = 840
 days = 10
 knows = ["optical_fibre"]
+instead = { coke = { takes = { charcoal = 0.575 } } }
 mark = "unchecked"
-source = "from memory: glass laid down out of a vapour, then drawn thin as a hair"
+source = "from memory: glass laid down out of a vapour, then drawn thin as a hair. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[good]]
 key = "network_gear"

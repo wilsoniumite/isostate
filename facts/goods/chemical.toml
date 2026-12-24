@@ -905,8 +905,9 @@ water_m3 = 30
 days = 1
 knows = ["ammonia_from_air"]
 joins = true
+instead = { coke = { takes = { charcoal = 1.95 } } }
 mark = "unchecked"
-source = "Haber and Bosch, works of about 1925. Four fifths of the weight is from the air"
+source = "Haber and Bosch, works of about 1925. Four fifths of the weight is from the air. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "ammonia.air_and_gas"
@@ -1189,9 +1190,9 @@ water_m3 = 60
 days = 3
 knows = ["synthetic_rubber", "arc_furnace"]
 joins = true
-instead = { stainless_steel = { takes = { steel = 0.008, glass = 0.0006 } } }
+instead = { stainless_steel = { takes = { steel = 0.008, glass = 0.0006 } }, coke = { takes = { charcoal = 2.99 } } }
 mark = "unchecked"
-source = "German works of 1937: lime and coke melted together in an arc furnace, and the gas they give built up to rubber. Dear in current. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
+source = "German works of 1937: lime and coke melted together in an arc furnace, and the gas they give built up to rubber. Dear in current. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "synthetic_rubber.spirit"
@@ -1386,8 +1387,9 @@ water_m3 = 15
 days = 2
 knows = ["plastics", "arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.977 } } }
 mark = "unchecked"
-source = "by the same gas from coke and lime as rubber: Germany until 1965, China still"
+source = "by the same gas from coke and lime as rubber: Germany until 1965, China still. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "film.gelatine"

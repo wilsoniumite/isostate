@@ -1092,6 +1092,7 @@ runs_a_year = 25000
 wears = { firebrick = 0.008, carbon_electrodes = 0.004 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.069 } } }
 mark = "unchecked"
 source = "picked scrap melted with coke in an electric furnace"
 
@@ -1506,6 +1507,7 @@ wears = { firebrick = 0.012, carbon_electrodes = 0.006 }
 water_m3 = 2
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "scrap melted by an electric flame between carbon rods, 1910 to 1960"
 
@@ -1526,6 +1528,7 @@ wears = { firebrick = 0.003, carbon_electrodes = 0.0015 }
 water_m3 = 1
 knows = ["arc_furnace", "oxygen_steel", "numbered_tools"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "strong transformers, oxygen and gas flames, one endless strand: a melt in fifty minutes and half an hour of work a tonne"
 
@@ -1545,6 +1548,7 @@ wears = { firebrick = 0.004, carbon_electrodes = 0.0018 }
 water_m3 = 1.5
 knows = ["arc_furnace", "gas_iron"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "gas takes the oxygen out of lumps of ore that never melt; the sponge goes to the arc. For lands with gas and no coking coal"
 
@@ -1564,6 +1568,7 @@ wears = { firebrick = 0.004, carbon_electrodes = 0.0018 }
 water_m3 = 1.5
 knows = ["arc_furnace", "gas_iron"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "as with hematite; ground, rolled to pellets and burnt to hematite first"
 
@@ -1583,6 +1588,7 @@ wears = { firebrick = 0.004, carbon_electrodes = 0.002 }
 water_m3 = 1
 knows = ["hydrogen_iron"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0172 } } }
 mark = "unchecked"
 source = "54 kg of hydrogen are what the chemistry asks; the current warms the gas and melts the sponge. Water is what is left"
 
@@ -1602,6 +1608,7 @@ wears = { firebrick = 0.004, carbon_electrodes = 0.002 }
 water_m3 = 1
 knows = ["hydrogen_iron"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0172 } } }
 mark = "unchecked"
 source = "as with hematite; pelletised and burnt first"
 
@@ -1657,6 +1664,7 @@ runs_a_year = 6000
 wears = { firebrick = 0.02, carbon_electrodes = 0.008 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0172 } } }
 mark = "unchecked"
 source = "what replaced the crucible from about 1910; forged and annealed slowly"
 
@@ -1696,6 +1704,7 @@ wears = { firebrick = 0.03, carbon_electrodes = 0.01 }
 days = 5
 knows = ["high_speed_steel", "arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "leaner kinds with half of the tungsten; molybdenum, which took its place in fact, is not a good of its own"
 
@@ -1784,6 +1793,7 @@ wears = { firebrick = 0.02, carbon_electrodes = 0.008 }
 days = 3
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.0138 } } }
 mark = "unchecked"
 source = "when tungsten was dear, about 1915"
 
@@ -2460,8 +2470,9 @@ runs_a_year = 3000
 wears = { firebrick = 0.01, carbon_electrodes = 0.005 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.23 } } }
 mark = "unchecked"
-source = "small arc furnaces, then refined by melting"
+source = "small arc furnaces, then refined by melting. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "antimony.home"
@@ -2824,8 +2835,9 @@ wears = { steel = 0.1, carbon_electrodes = 0.08 }
 water_m3 = 60
 days = 20
 knows = ["titanium_metal"]
+instead = { coke = { takes = { charcoal = 1.84 } } }
 mark = "unchecked"
-source = "chlorine takes the titanium from the sand, magnesium takes the chlorine; magnesium and most of the chlorine go round again through a bath of current. Then melted twice in an arc without air"
+source = "chlorine takes the titanium from the sand, magnesium takes the chlorine; magnesium and most of the chlorine go round again through a bath of current. Then melted twice in an arc without air. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 # ================================================================ metals for better steel
 
@@ -2896,8 +2908,9 @@ runs_a_year = 12000
 wears = { carbon_electrodes = 0.02, firebrick = 0.01 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.575 } } }
 mark = "unchecked"
-source = "in a covered arc furnace"
+source = "in a covered arc furnace. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "nickel.matte"
@@ -2914,8 +2927,9 @@ runs_a_year = 500
 wears = { firebrick = 0.12 }
 days = 40
 knows = ["cheap_steel"]
+instead = { coke = { takes = { charcoal = 1.84 } } }
 mark = "unchecked"
-source = "smelted and blown like copper, then parted from it by melting with soda, 1890"
+source = "smelted and blown like copper, then parted from it by melting with soda, 1890. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "nickel.refined"
@@ -2952,8 +2966,9 @@ runs_a_year = 700
 wears = { firebrick = 0.12 }
 days = 10
 knows = ["hot_blast"]
+instead = { coke = { takes = { charcoal = 0.92 } } }
 mark = "unchecked"
-source = "New Caledonia's green ore, 1877: melted with gypsum, whose sulphur gathers the nickel"
+source = "New Caledonia's green ore, 1877: melted with gypsum, whose sulphur gathers the nickel. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "nickel.laterite_electric"
@@ -2990,9 +3005,9 @@ wears = { fireclay = 0.1, stainless_steel = 0.01 }
 water_m3 = 60
 days = 8
 knows = ["alkali_works"]
-instead = { stainless_steel = { takes = { pottery = 0.02 } }, fireclay = { takes = { clay = 0.3 } } }
+instead = { stainless_steel = { takes = { pottery = 0.02 } }, fireclay = { takes = { clay = 0.3 } }, coke = { takes = { charcoal = 0.287 } } }
 mark = "unchecked"
-source = "melted with soda, thrown down with acid as a yellow powder, reduced with carbon or later hydrogen"
+source = "melted with soda, thrown down with acid as a yellow powder, reduced with carbon or later hydrogen. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "tungsten.electric"
@@ -3007,8 +3022,9 @@ runs_a_year = 2000
 wears = { carbon_electrodes = 0.05, firebrick = 0.05 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 0.402 } } }
 mark = "unchecked"
-source = "ferrotungsten in an arc furnace, too stiff to pour, so broken out"
+source = "ferrotungsten in an arc furnace, too stiff to pour, so broken out. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "chromium.crucible"
@@ -3041,8 +3057,9 @@ runs_a_year = 8000
 wears = { carbon_electrodes = 0.04, firebrick = 0.02 }
 knows = ["arc_furnace"]
 joins = true
+instead = { coke = { takes = { charcoal = 1.09 } } }
 mark = "unchecked"
-source = "ferrochrome in a covered arc furnace, 3,500 to 4,000 kWh a tonne of alloy with 55 to 60 in 100 chromium"
+source = "ferrochrome in a covered arc furnace, 3,500 to 4,000 kWh a tonne of alloy with 55 to 60 in 100 chromium. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "cobalt.refined"
@@ -3059,8 +3076,9 @@ wears = { firebrick = 0.05, lead = 0.01 }
 water_m3 = 80
 days = 15
 knows = ["electric_refining"]
+instead = { coke = { takes = { charcoal = 0.69 } } }
 mark = "unchecked"
-source = "roasted, dissolved, freed from iron and nickel, plated out. The arsenic goes on the heap"
+source = "roasted, dissolved, freed from iron and nickel, plated out. The arsenic goes on the heap. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "cobalt.laterite"
@@ -3189,8 +3207,9 @@ plant = "rare_metal_works"
 runs_a_year = 3000
 days = 5
 knows = ["arc_furnace", "transistor"]
+instead = { coke = { takes = { charcoal = 0.23 } } }
 mark = "unchecked"
-source = "some tin ores carry indium: a kilogram beside a tonne of tin is a rich one. The other way is zinc.electrolytic_parted"
+source = "some tin ores carry indium: a kilogram beside a tonne of tin is a rich one. The other way is zinc.electrolytic_parted. Where there is no coal in the ground charcoal does the same, in a land with woods"
 
 [[recipe]]
 key = "indium.from_zinc"
@@ -3963,6 +3982,7 @@ wears = { steel = 0.02, firebrick = 0.03 }
 water_m3 = 3
 days = 3
 knows = ["ferrite_magnet"]
+instead = { coke = { takes = { charcoal = 0.0345 } } }
 mark = "unchecked"
 source = "six of iron oxide to one of barium oxide, ground, pressed in a magnetic field and fired"
 

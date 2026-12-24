@@ -368,7 +368,7 @@ hours = { tending = 95, judging = 1 }
 craft = "founder"
 heat_mj = 3500
 heat_c = 1300
-fuels = ["coke"]
+fuels = ["coke", "charcoal"]
 plant = "machine_shop"
 runs_a_year = 1000
 wears = { tools = 0.0004, sand_gravel = 0.2 }
