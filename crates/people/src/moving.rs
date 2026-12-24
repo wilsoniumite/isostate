@@ -18,7 +18,9 @@
 //!
 //! **Hunger has three ways out** ([`in_need`]). Whoever can still pay for a passage sails. Whoever cannot
 //! takes to the roads, to the towns where there is bread, a wage or somebody building; he comes with
-//! nothing, as a labourer, and may bring the fever along. And the weakest stay.
+//! nothing, as a labourer, and may bring the fever along. And the weakest stay. Two different things drive
+//! the two: a better life beyond the sea draws also those who have enough to eat, and nobody but the hungry
+//! walks off with nothing.
 
 use crate::TAG_KIN;
 use crate::given::*;
@@ -222,15 +224,18 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
 /// With nothing left to hope for, people go while they can still walk: when they live far worse than
 /// people do beyond the sea, or have eaten less than they need for a month. By the nearest port,
 /// whether or not anybody comes in through it, if they have the price of a passage. On foot to
-/// another town if they have not.
+/// another town if they have not, and have less than a body needs.
 fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let hopeless = ctx.given(&HOPELESS) * abroad(&ctx.look, ctx.now);
     let lives = (g.life as f64).min(g.body as f64).max(0.05);
     if lives >= hopeless && g.hungry_months <= 1.0 { return; }
     let Some(routes) = ctx.look.board.routes.get(town.id) else { return };
     let luck = ctx.luck(g.key, "in need");
-    // How much less they have than somebody who still hopes.
+    // How much less they have than somebody who still hopes. Beyond the sea people live better from
+    // year to year, and by that alone nobody here is any hungrier: for the road it is asked how much less
+    // they have than a body needs.
     let lack = (hopeless.max(1.0) / lives - 1.0).max(0.0);
+    let hungry = (1.0 / lives - 1.0).max(0.0);
     if lack <= 0.0 { return; }
     let late = ctx.given(&LATE_LEAVE);
     // Whoever has no coin for a seat walks to the port. What the board says of a way counts the hours
@@ -245,8 +250,8 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let x = each / fare.max(1e-9);
     let pays = if port { x * x / (1.0 + x * x) } else { 0.0 };
     let heads = g.heads().max(1);
-    let goes = |a_year: f64| a_year * lack * years / (1.0 + a_year * lack * years);
-    let by_ship = goes(ctx.given(&HUNGRY_LEAVE)) * pays;
+    let goes = |a_year: f64| a_year * years / (1.0 + a_year * years);
+    let by_ship = goes(ctx.given(&HUNGRY_LEAVE) * lack) * pays;
     let (grown, kids) = g.take(ctx.now, |age| leaves(late, age) * by_ship, true, luck.nth(50));
     let sail = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() + kids.iter().map(|k| k.n[0] + k.n[1]).sum::<u32>();
     if sail > 0 {
@@ -259,9 +264,9 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
             out.tray.book(g.party(), TAG_KIN, BookAct::Coin { purse, coin: -coin });
         }
     }
-    if let Some(to) = where_bread_is(ctx, town, luck.nth(60)) {
+    if hungry > 0.0 && let Some(to) = where_bread_is(ctx, town, luck.nth(60)) {
         let kind = Kind { town: to, lives: ctx.kit.lives(ctx.kit.common), trade: ctx.kit.common, born: g.kind.born };
-        let on_foot = goes(ctx.given(&TAKE_THE_ROAD)) * (1.0 - pays);
+        let on_foot = goes(ctx.given(&TAKE_THE_ROAD) * hungry) * (1.0 - pays);
         go_as(ctx, g, kind, |age| leaves(late, age) * on_foot, PassWhy::ByRoad, "takes to the road", out);
     }
 }

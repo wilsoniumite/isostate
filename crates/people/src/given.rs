@@ -268,9 +268,9 @@ base::givens! { pub GIVENS:
     /// How much of that the grown feel, beside children.
     THIN_GROWN = 0.45, "share", Chosen, "a guess: they bear it better";
     /// How fast hunger itself, and what it does to a body, kills somebody of twenty-five who has nothing at all to eat.
-    HUNGER_KILLS = 4.3, "a year", WorkedOut, "half of what fits three hungers, with HUNGER_BITES: at half of the least two in three die within a year (a guess); in Ireland in 1847 some 4 or 5 in 100 died who had about 0.85 of it; in Sweden in 1773 12 more of 1,000 at twenty-five with about 0.9 (what was eaten is from memory). The other half die of the fevers that hunger breeds: so it was in Ireland (J. Mokyr and C. Ó Gráda 1999, table 5; comparison/reading/deaths.md)";
+    HUNGER_KILLS = 4.3, "a year", Unchecked, "half of what fits three hungers, with HUNGER_BITES: at half of the least two in three die within a year (a guess); in Ireland in 1847 some 4 or 5 in 100 died who had about 0.85 of it; in Sweden in 1773 12 more of 1,000 at twenty-five with about 0.9 (what was eaten is from memory). The other half die of the fevers that hunger breeds: so it was in Ireland (J. Mokyr and C. Ó Gráda 1999, table 5; comparison/reading/deaths.md)";
     /// How that grows with what they lack: its power.
-    HUNGER_BITES = 3.0, "power", WorkedOut, "the same three hungers. It was 1.5, by which a tenth too little killed one in ten grown people in a year; bodies that are a little short burn less and hold out (36 men on 0.75 of the least for half a year, Minnesota 1944, from memory: none died)";
+    HUNGER_BITES = 3.0, "power", Unchecked, "the same three hungers. It was 1.5, by which a tenth too little killed one in ten grown people in a year; bodies that are a little short burn less and hold out (36 men on 0.75 of the least for half a year, Minnesota 1944, from memory: none died)";
     /// Food beside the least under which people are said to go hungry. One who is a hair under it
     /// may live to be old, and is nobody's hungry man.
     HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
@@ -291,7 +291,7 @@ base::givens! { pub GIVENS:
     /// How much of that somebody meets who works on the land.
     COUNTRY_MEETS = 0.15, "share", Chosen, "a guess: on market days";
     /// What several to a room do beside what a crowded street does.
-    ROOM_CROWDS = 0.5, "share", ReadBefore, "kept as it was, a guess: children under five in one room died nearly four times as often as in four rooms, Dundee in the 1880s, part of it poverty (T. Carnelley and others 1887)";
+    ROOM_CROWDS = 0.5, "share", Chosen, "a guess, kept as it was. It is not small: children under five in one room died nearly four times as often as in four rooms, Dundee in the 1880s, part of it poverty (T. Carnelley and others 1887)";
     /// How much of the dangers of a town the grown feel beside children.
     GROWN_FEEL = 0.3, "share", WorkedOut, "0.2 to 0.35 in six groups of English districts of the 1860s, 0.1 in London (W. Farr 1885, p. 177)";
     /// How much of them the old feel, most of whose sicknesses are their own.
@@ -304,7 +304,7 @@ base::givens! { pub GIVENS:
     /// Killed at work in a year, of a thousand at work, in trades that say nothing of their own.
     WORK_KILLS = 0.00026, "share a year", ReadBefore, "0.26 of 1,000 workers in Britain in 1900, all trades together (S. Roberts and others 2021)";
     /// How much likelier the grown and the old die who have smoked a kilogram a year each, a generation ago.
-    TOBACCO_KILLS = 0.1, "for 1 kg a year", WorkedOut, "19 in 100 deaths of men and 14 of women in England and Wales about 2008 were due to smoking (L. Stoeldraijer and others 2015); thirty years before they smoked some two kilograms each (from memory)";
+    TOBACCO_KILLS = 0.1, "for 1 kg a year", Unchecked, "19 in 100 deaths of men and 14 of women in England and Wales about 2008 were due to smoking (L. Stoeldraijer and others 2015); thirty years before they smoked some two kilograms each (from memory)";
     /// Years from smoking to dying of it.
     TOBACCO_YEARS = 30.0, "years", Unchecked, "from memory: deaths of the lungs followed cigarettes by some thirty years";
     /// How much of a pipe's smoke goes to the lungs, beside a cigarette's.
@@ -439,8 +439,8 @@ base::givens! { pub GIVENS:
     TURNS_BACK = 0.025, "a year", WorkedOut, "about half of the later moves of American women went home (J. Kennan and J. Walker 2010), and every stream had a counter-stream: with three in ten from elsewhere this is 0.75 in 100 of everybody, where the page guesses 0.5";
     /// The part of the young who sail in a year where they have half of what one could still hope with, of those who can pay.
     HUNGRY_LEAVE = 0.07, "a year", WorkedOut, "Ireland at its worst lost 3 to 4 in 100 of everybody in a year (comparison/reading/moving.md)";
-    /// The same of those who cannot pay, and take to the roads.
-    TAKE_THE_ROAD = 0.2, "a year", WorkedOut, "100,000 were on the roads in the Finnish famine of the 1860s (M. Voutilainen 2016, p. 183), which is one in eighteen of all Finns; with some four in ten of them hungry, at about 0.6 of what one can hope with (both from memory), that is this";
+    /// The part of the young who cannot pay and take to the roads in a year where they have half of what a body needs.
+    TAKE_THE_ROAD = 0.2, "a year", Unchecked, "100,000 were on the roads in the Finnish famine of the 1860s (M. Voutilainen 2016, p. 183), which is one in eighteen of all Finns; with some four in ten of them hungry, at about 0.6 of what a body needs (both from memory), that is this";
     /// Months of a labourer's living that the cheapest passage over the sea costs.
     PASSAGE_MONTHS = 5.0, "months", ReadBefore, "4 to 6 months of an unskilled man's pay from Ireland in the 1840s (C. Ó Gráda and K. O'Rourke 1997, p. 4)";
     /// Weeks without work after which somebody looks for some in another town.
