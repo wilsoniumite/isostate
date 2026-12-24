@@ -1,8 +1,9 @@
-//! The register of a town: whoever buys farmland has it written in his name, and whoever knows the law writes it.
+//! The register of a town: whoever buys farmland, or the house he lives in, has it written in his name, and whoever knows the
+//! law writes it.
 //!
 //! The buyer pays a part of the price for it to the council that keeps the register, on the day of the sale, and the
 //! council has the hours of notaries for it, week by week, from whoever keeps chambers in the town (`law_accounts`). That
-//! coin is not the council's own: no constable is hired with it. So chambers live by sales of land as well as by the
+//! coin is not the council's own: no constable is hired with it. So chambers live by sales of land and houses as well as by the
 //! papers of firms, and a town without a council, or without anybody who has studied the law, has no register.
 
 use crate::{State, given::*, slips::NO_ANSWER};
@@ -20,10 +21,20 @@ fn ware(look: &Look) -> Option<WareId> { look.facts.good(LAW).map(|g| look.facts
 pub(crate) fn hear(s: &mut State, look: &Look, done: &Done, tray: &mut Tray) {
     let Some(ware) = ware(look) else { return };
     for call in &done.calls {
-        let Call::GroundSold { to, to_purse, town, coin, .. } = call else { continue };
-        let Some(chest) = s.councils.get(*town).filter(|c| c.stands).and_then(|c| c.hall.purse) else { continue };
-        let fee = coin.share(look.given(&DEED_COSTS));
-        if fee.is_some() { tray.book(*to, NO_ANSWER, BookAct::Pay { from: *to_purse, to: chest, most: fee, why: Why::Bought(ware) }); }
+        // Who has bought, the purse he pays from, where the register lies, and the price.
+        let (to, from, town, price) = match call {
+            Call::GroundSold { to, to_purse, town, coin, .. } => (*to, *to_purse, *town, *coin),
+            Call::HouseBought { by, street, row, count } => {
+                let Some(town) = look.land.streets.get(*street).map(|s| s.town) else { continue };
+                let line = look.board.houses_for_sale.get(town).and_then(|l| l.iter().find(|h| h.street == *street && h.row == *row));
+                let (Some(line), Some(purse)) = (line, look.books.purse_at(Party::Group(*by), town)) else { continue };
+                (Party::Group(*by), purse, town, Coin::from_f64(line.price as f64 * *count as f64))
+            }
+            _ => continue,
+        };
+        let Some(chest) = s.councils.get(town).filter(|c| c.stands).and_then(|c| c.hall.purse) else { continue };
+        let fee = price.share(look.given(&DEED_COSTS));
+        if fee.is_some() { tray.book(to, NO_ANSWER, BookAct::Pay { from, to: chest, most: fee, why: Why::Bought(ware) }); }
     }
     // What has come in for it lies there until a notary has it.
     for r in done.received.iter().filter(|r| r.why == Why::Bought(ware) && matches!(r.from, Party::Group(_) | Party::Firm(_) | Party::Farms(_))) {

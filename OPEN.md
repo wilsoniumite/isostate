@@ -53,7 +53,7 @@ each in the code first: some were done by their owner in the same hour.
 * **Banks** (the same day): a small region of planet 5 or 7 has one bank or two from 1750 to 1753; planet 7 of 1900 still one, and planet 5 of 1960 two, which lend by agents in the other towns (£39,000 and £62,000 in the first year). Each owns some £10,000, so to one name it lends £2,500 at the most. At the end of 1960 on
   planet 5 18 borrowers had loans of both banks, a slaughterhouse for £23,900 among them; before, none ever had. As long as the law caps interest at five in a hundred nobody rides to another town to lend: a loan there would have to bring what the ride costs. (In one trial they rode for nothing, and within three years the coin was gone from the till at home.) More houses that take savers' coin are what is lacking.
 * **What `law_and_offices` left open** (the same day): (a) `sea_cable` and `radio_telegraph` open nothing yet. Who hears whom by a wire is reckoned in `knowing/hearing.rs` since `who_hears`: there a wire should need a way over land beside which it is hung, and over water, or where no road leads, one of these two ideas in both towns.
-  (b) Nobody insures a house, a ship or a harvest, so `banking_insurance` is bought by banks alone; and who sells a house pays no notary, only who sells land. (c) A family that borrows on its field has been seen (1 to 14 loans at a time, £12 to £170 each), one that lost it for that has not, in some twenty runs of one to four years: whoever has a field is
+  (b) Nobody insures a house, a ship or a harvest, so `banking_insurance` is bought by banks alone. Whoever buys land or a house pays for the deed (`state/deeds.rs`); whoever inherits, marries or lends on a pledge pays nobody. (c) A family that borrows on its field has been seen (1 to 14 loans at a time, £12 to £170 each), one that lost it for that has not, in some twenty runs of one to four years: whoever has a field is
   worth more than he owes, and is given time. (d) New land has neither council nor government in its first fifteen years on planet 5: its 4,000 people do not grow in number, and the largest town would not keep a clerk. (e) An old country of 1960 begins with £144,000 in the government's chest and has spent them by July, because its councils fill their own first; it then lives on what comes in and borrows.
   (f) The laws whose answers move nothing in 1750 (interest, holidays, work kept for people, what owners owe, loans on houses) have a sum as soon as there is something to count: in 1900 only holidays have none, which were free by custom already, and who has a voice, which moves no coin.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
@@ -509,8 +509,8 @@ What each mender said of their own work, before anything had been run. Check in 
   an open pit, and a tractor without one, are helpers of miners and farmhands, and the law on
   driving does not reach them.
 * What is stolen goes from merchants only. Works, homes and barns lose nothing.
-* What offices make is bought by merchants (`office_work`), banks (`banking_insurance`), and firms, the court and the registers of sold land (`law_accounts`), a few
-  thousand hours a month in a small region: enough for benches and for no office house in 1750. A sale of a house pays no notary yet, and nobody insures anything.
+* What offices make is bought by merchants (`office_work`), banks (`banking_insurance`), and firms, the court and the registers of sold land and houses (`law_accounts`), a few
+  thousand hours a month in a small region: enough for benches and for no office house in 1750. Nobody insures anything.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 
