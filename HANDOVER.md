@@ -53,7 +53,7 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
 | carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
-| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | builder, from 18:15; its commits may come in one by one |
+| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | second reader; the commit that makes builds cheaper is in `main` already, the rest comes with the branch |
 | laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
 | why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators to 00:15, a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
 | one rule for what is kept | `.../copies/one-store` | `piece/one-store` | second reader, on top of `piece/learned-losses` and the mended dinner |
