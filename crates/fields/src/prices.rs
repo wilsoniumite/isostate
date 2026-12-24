@@ -43,7 +43,7 @@ const A_FEW: f64 = 0.05;
 /// equal parts by ratio. For whatever cannot wait a season to see whether a price lasts.
 pub fn now(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u16) -> f64 {
     let believes = tf.price(k);
-    let last = line(look, town, look.facts.ware(Ware::Good(lay.goods[k as usize]))).and_then(|l| l.price).map(Price::to_f64);
+    let last = line(look, town, look.facts.ware(Ware::Good(lay.goods[k as usize]))).and_then(|l| l.told.or(l.price)).map(Price::to_f64);
     match last {
         Some(p) if p > 0.0 && believes > 0.0 => maths::sqrt(p * believes),
         _ => believes,

@@ -234,9 +234,10 @@ impl House {
         let season_weeks = lasting(look, made, keeps);
         let winter_weeks = (lasting(look, lays, keeps) - season_weeks).max(0.0);
         // What is sent for now is sold in a few weeks at about today's price. Only what has to
-        // lie until a harvest is worth what people are used to.
+        // lie until a harvest is worth what people are used to. A crumb that somebody rich took at a mad price says next to nothing of what a
+        // herd of horses would bring (`WareLine::told`).
         let by_season = ahead / (ahead + every_day);
-        let soon = line.price.map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
+        let soon = line.told.or(line.price).map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
         s.worth = soon as f32;
         // A good that fetches more than it costs to bring is brought in larger amounts, until
         // it does not. Everybody who sells it here does the same, each to their own part.
