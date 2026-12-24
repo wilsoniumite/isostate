@@ -54,6 +54,8 @@ pub(crate) struct Hall {
     pub of_law: f64,
     /// How many children are to be taught in the church until there are desks for them, in sizes of a school.
     pub in_church: f64,
+    /// How much of a court sits without a house of its own, in sizes of one.
+    pub in_an_inn: f64,
     /// Chores left out for want of money, at the last reckoning.
     pub cut: u16,
 }
@@ -80,6 +82,8 @@ pub(crate) enum Doing {
     Clerks, Watch, Roads, Place(SiteId),
     /// Lessons in the nave of the church on weekdays, for children whom the law sends to school before one stands.
     Lessons,
+    /// Judges who sit in an inn or in the market hall, where the region has no court house.
+    Assizes,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

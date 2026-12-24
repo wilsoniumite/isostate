@@ -258,6 +258,11 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
         if let Some(t) = services::usual(look.facts, Task::BeingThere) { list.push(simple(Doing::Watch, vec![(t, watch)], 0.0, weekday(-2))); }
     }
     let places: Vec<Chore> = hall.places.iter().enumerate().map(|(n, p)| place(look, hall, n, p, town, force, reach)).collect();
+    hall.in_an_inn = 0.0;
+    if government && let Some((size, c)) = in_an_inn(look, hall, town, force, reach, weekday(-6)) {
+        hall.in_an_inn = size;
+        list.push(c);
+    }
     hall.in_church = 0.0;
     if !government && let Some((size, c)) = in_church(look, hall, town, force, reach, weekday(-5)) {
         hall.in_church = size;
@@ -316,6 +321,24 @@ fn in_church(look: &Look, hall: &Hall, town: TownId, force: &InForce, reach: &Re
     Some((size, c))
 }
 
+/// Judges need a table and a bench. Where there is no court house they ride to the seat all the same and sit in the largest room of an
+/// inn, as the assizes did for centuries: a country is not without law because its court house burned down, or is still
+/// waiting for its beams.
+fn in_an_inn(look: &Look, hall: &Hall, town: TownId, force: &InForce, reach: &Reach, on: i32) -> Option<(f64, Chore)> {
+    let court = Service::find("court")?;
+    let s = &SERVICES[court];
+    let size = enough(look, hall, s, force, reach) - hall.has(court);
+    let desks = look.facts.build(s.build).map(|b| look.facts.builds[b].rooms.max(1.0))?;
+    let (trade, each) = s.staff.and_then(|(t, h)| Some((look.facts.trade(t)?, look.given(h))))?;
+    // A house that is a little too small for a grown country is no reason to go to the inn.
+    if hall.has(court) > 0.0 || size <= 0.0 { return None; }
+    let hours = each * desks * size;
+    let goods = s.buys.and_then(|(g, n)| Some((look.facts.good(g)?, hours * look.given(n) / 12.0))).into_iter().collect();
+    let mut c = Chore { what: Doing::Assizes, hands: vec![(trade, hours / cost::WORK_DAYS)], needs: vec![trade], goods, gives: None, cost: 0.0, paid: 0.0, on, share: 0.0 };
+    c.cost = price_of(look, town, &c);
+    Some((size, c))
+}
+
 /// Children of a town between two ages, by its own count of ages.
 pub(crate) fn children(look: &Look, t: TownId, from: f64, to: f64) -> f64 {
     let Some(l) = look.board.living.get(t) else { return 0.0 };
@@ -346,7 +369,12 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
     // In a dry month pumps lift what there is.
     let river = hall.town.and_then(|t| Some(river_has(look, hall, hall.places.iter().find(|p| p.service as usize == n)?, t))).unwrap_or(1.0);
     // Forty to a teacher in a cold nave with a slate on their knees learn less than at a desk.
-    let beside = if service == "school" { hall.share_of(Doing::Lessons) * hall.in_church * look.given(&TAUGHT_IN_CHURCH) } else { 0.0 };
+    let beside = match service {
+        "school" => hall.share_of(Doing::Lessons) * hall.in_church * look.given(&TAUGHT_IN_CHURCH),
+        // A judgement is worth as much from a table in an inn.
+        "court" => hall.share_of(Doing::Assizes) * hall.in_an_inn,
+        _ => 0.0,
+    };
     let works = ((hall.at_work(n) * river + beside) / enough).min(1.0);
     match s.net.and_then(|b| look.facts.build(b)) {
         // Water is for the streets that have a main under them.

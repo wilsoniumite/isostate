@@ -380,9 +380,15 @@ fn taken(look: &Look, kept: &[&str]) -> ([f64; KINDS], [f64; KINDS], f64) {
             let Some((hours, trade)) = by_hand.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) else { continue };
             let made = m.a_month as f64 * 12.0;
             let who = lives_by(look, trade);
+            let minds: f64 = r.hours.iter().map(|h| made / r.makes[0].1 * h.hours * cost::wage(look, w.town, h.trade)).sum();
+            // Nobody buys as much cloth at fifty times the hours. Where hands would cost more than all that is paid for the thing, they have
+            // that, people go with fewer shirts, and those who own the mills go without the rest.
+            let sold = made * crate::hall::price(look, w.town, r.main()).unwrap_or(0.0);
             let pays = made * hours * cost::wage(look, w.town, trade);
+            if pays > sold { costs += (sold - minds).max(0.0); }
+            let pays = if pays > sold { sold.max(minds) } else { pays };
             for k in 0..KINDS { gets[k] += pays * who[k]; }
-            for h in &r.hours { less[LivesOn::Shopwork as usize] += made / r.makes[0].1 * h.hours * cost::wage(look, w.town, h.trade); }
+            less[LivesOn::Shopwork as usize] += minds;
         }
     }
     // And helpers that take a part of an hour of it, wherever somebody is hired for it.
