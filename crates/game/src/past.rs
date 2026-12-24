@@ -223,7 +223,9 @@ impl Past<'_> {
     fn as_of(&mut self, history: &History, day: Day) -> Option<State> {
         let root = self.inside.root;
         let end = end_of_month(day);
-        if let Some(a) = &self.again
+        // Of the month that is not over yet the present tells, and not the last evening of the one before.
+        let over = self.inside.end_of(history.id).is_some_and(|last| end <= last);
+        if over && let Some(a) = &self.again
             && let Some(sight) = a.sight.as_ref().filter(|s| (0..=A_MONTH).contains(&(end - s.day)))
         {
             let course = history.course(root, sight.day);
