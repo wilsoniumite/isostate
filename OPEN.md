@@ -436,22 +436,21 @@ well:
 * **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
   (200) are from memory.
   **Why hands are idle, as a sum** (`iso-run morning --plan`; coarse planet 7, 1.2 million people, hours a head
-  and year, of 1,756 in all): the house takes 643, the land 326, hire 249, benches 220, and 320 are left
-  over. Where the land is good (120 by 160 km) the land takes 187 and 439 are left. On the land it is about
-  what is known: 459 hours a head on fields and with beasts, and Allen's days for 1750 come to some 440 by our
+  and year, of 1,586 in all): the house takes 456, the land 412, hire 207, benches 328, and 183 are left
+  over. Where the land is good (120 by 160 km) the land takes 333, benches 410 and 209 are left. On the land it is about
+  what is known: 412 hours a head on fields and with beasts, and Allen's days for 1750 come to some 440 by our
   own reckoning. So the rest is missing beside it, or people of 1750 were idle for as long: no source for
   their idle hours was found. Three causes are seen in the plan:
   (1) goods weigh too little against wages, so what is bought asks for few hours (`comparison/reading/ways.md`);
-  (2) those who own have 1.5 to 2.5 pounds for each head of all, and buy goods for 0.5: the table of wants is
-  soon full for them. Servants who live in take a fifth of it since 24 December (57 to 130 hours a head of
-  all); the rest lies in their purses, and no rule lets them spend it;
+  (2) those who own have 0.7 to 2.0 pounds for each head of all and buy goods for two thirds of it: the table of wants is
+  soon full for them. Servants who live in take a part of the rest (26 to 70 hours a head of all), rooms and houses another;
   (3) those for whom there is no work are planned as if they were paid. That closes as long as all of it is spent, and since 24
   December those who own do spend it (a landlord need not save for his old age). Paid by the hour they work the plan
   sinks round by round to nothing, so it was tried and taken back.
-  By month the land asks for between 37 and 98 in 100 of the hours of those who live from it on the whole of planet 7, July
-  most, and for 32 to 70 on planet 4. The small region has two harvests and no slack season (39 in January, 36 in
-  July): the hands that look for work there on the first morning have none in any month of the plan.
-  Rent as the plan finds it is 306 hours a hectare in the small region, 376 on the whole of planet 7 and 611 on planet 4; England
+  By month the land asks for between 59 and 121 in 100 of the hours of those who live from it on the whole of planet 7, and for 54 to 103
+  in the small region, April most in both. In a month over 100 the towns have to help, or something stays undone: families
+  leave their weeds.
+  Rent as the plan finds it is 166 hours a hectare in the small region and 306 on the whole of planet 7 (planet 4 was not looked at again); England
   paid some 280 in 1750 (Clark 2002, reckoned here from pounds an acre).
   **How far a true opening reaches.** Looking for work, in 100 of all hands, on the first morning, after a week, after a
   month and at the end of March, main of 24 December five in the morning (money in, no first evening) and then with it:
@@ -466,15 +465,16 @@ well:
   134,600 of 192,700 people live with it and 115,200 and 132,000 without, and 59 and 60 in 100 look for work, 43 and 50 without. What is asked for in vain by the end of March is nine tenths of all with it and without.
   **Where the days leave the plan** (24 December, `leaves_its_plan`; `iso-run morning --plan --streams` says it good by good,
   job by job and trade by trade). Of what the plan uses in a month so much is used, in 100 by worth, after a week, a month, two
-  months and at the end of March, small region of planet 7, four lucks:
+  months and at the end of March, small region of planet 7 with four lucks, and all of planet 7:
 
-  | | luck 1 | 2 | 3 | 4 |
-  |---|---|---|---|---|
-  | before | 81 64 52 41 | 84 64 49 29 | 81 59 42 32 | 82 60 44 30 |
-  | now | 86 66 58 52 | 86 67 56 48 | 84 66 56 51 | 85 67 58 49 |
-  | and with the dinner (below) | 87 75 69 62 | 87 75 68 58 | 86 74 68 64 | QD4 |
+  | | luck 1 | 2 | 3 | 4 | all |
+  |---|---|---|---|---|---|
+  | before | 81 64 52 41 | 84 64 49 29 | 81 59 42 32 | 82 60 44 30 | 82 60 40 25 |
+  | now | 86 68 61 55 | 86 68 56 49 | 85 65 57 50 | 85 68 57 51 | 84 62 51 44 |
+  | and with the dinner (below) | 87 76 70 62 | 87 76 68 59 | 86 74 67 61 | 86 75 67 58 | |
 
-  Prices more than three times off at the end of March: PB before, PN now. The faults that were found, each
+  Prices more than three times off at the end of March: 16 to 26 of a hundred goods before, 6 to 14 now. Looking for work is as many as before
+  (20 to 24 in 100 at the end of March, a quarter at the end of each year), and so are the people (four lucks, end of 1752: 197,500 to 198,200; 197,600 to 199,300 before). The faults that were found, each
   with its sum in the commit that mends it: the first morning had no week before it, so every bench stood still on it. The plan ate
   apples in May. It laid the ground out by knobs, 1.06 million hectares under the plough for 0.6 that were sown, and farmers began to turn it
   over at once. A family had one bench. Milk soured from day to day while a town met once a week to buy it. A goat's milking was charged to her
@@ -482,13 +482,14 @@ well:
   make leather opened with nothing begun. Families ploughed before they threshed, and half of all corn lay in their ricks through the
   hungry months. Their longer hours on small fields (`SMALL_HOURS`) were not in the plan. Farms opened with half of all coin. A
   mill that stood idle four days in the week asked twenty pounds for oil that cost it nine. Ground was broken by the
-  prices of the month. A fifth of the last harvest was missing from the barns.
+  prices of the month. A fifth of the last harvest was missing from the barns. And hours at home were counted at a day's wage
+  when it was reckoned what is left for those who own the ground, so that of the whole region's landlords none could keep a servant.
   **The dinner.** The food, the fuel and the wear of a family's week are one run in the books, and a run does as much as its scarcest thing allows.
-  When the milk was drunk in the morning nothing else left the larder in the evening, but the family was full. So two thirds of all food,
-  0.35 eaten of 1.02 million kilocalories a head and year, is eaten by nobody who bought or grew it, and every figure of hunger,
+  When the milk was drunk in the morning nothing else left the larder in the evening, but the family was full. So of 1.02 million kilocalories that a
+  head is said to eat in a year 0.35 leave a larder. Two thirds of all food cost nobody anything, and every figure of hunger,
   of the price of corn and of what a wage buys has been read in a country that eats for nothing. The mend is one commit on the branch
-  `piece/leaves-its-plan-dinner`. With it the small region goes from 190,000 to PD50 at the end of 1750 and PD51 a year
-  later (four lucks), and of 480,000 in 1900 280,000 are left after a year. It waits because the country of 1900 has to live, and
+  `piece/leaves-its-plan-dinner`. With it the small region goes from 190,000 to 175,000 to 187,000 at the end of 1750 and 141,000 to 165,000 a year
+  later (four lucks), and of 480,000 in 1900 PD1900 are left after a year. It waits because the country of 1900 has to live, and
   it ought to be the first thing that the next piece on food takes in. What the country lacks, on the small region in 1750 with the dinner, million
   kilocalories a head and year: 1.25 come off the land and the plan has 1.43; 0.25 rot, of which the plan knows the fruit only; and oil, bacon, butter, flour,
   sugar and fish are pressed, salted, churned, ground and landed at a third of the plan, so people eat twice its corn, and corn is five times as dear by July.
@@ -501,8 +502,8 @@ well:
   spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. Without any new house the year was no better, so
   it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
   off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
-  year go in the plan, and 0.3 to 0.4 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 93 of the 118 hours that
-  farms want in the plan and for 101 of 148 elsewhere. (e) *Benches* stand at half of their hours at the end of March, most for want of stuff:
+  year go in the plan, and 0.2 to 0.9 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 103 of the 176 hours that
+  farms want in the plan and for 132 of 178 elsewhere. (e) *Benches* stand at half of their hours at the end of March, most for want of stuff:
   a chain from fleece to coat has four markets, one a week, and each looks at last month. (f) *Feed.* A farm bids up to
   what a beast is worth to it, so barley went from 3 to 40 pounds a tonne in a hungry August with 3,300 pounds of the farms' coin behind it. People's own horses
   were not looked at, nor ploughs and horses that nobody offers. (g) *Cane* goes bad in days and is cut in one month. The plan of 1900 had a
@@ -513,9 +514,6 @@ well:
   the laws want, and by December an eighth of all coin lay in the treasury. The plan is mended, the loop is not (`law_and_offices`, `schooling`).
   Tried and taken back: asking the plan what chance of a place farm people have (`FIRST_PLACE`). With so many
   idle an hour of one's own is worth so little that families hold every field, and nobody is hired.
-  Tried and left in no file: grass, hay and plough each with a knob of its own in the search (`think_out`).
-  It never settled. Hay stays short (a tenth to two fifths of what is wanted), and `mown` at its bound.
-  Where a farmer by himself would plough nothing nobody ploughs, however dear corn is.
   A landlord's or a merchant's debts do not stand on the first day: banks open with coin of their own and
   lend from then on. Soldiers are named by no page of the design and have no trade in the facts; surveyors
   have the engineer's, and nobody hires one in 1750; the plan has a parson for each church of a
