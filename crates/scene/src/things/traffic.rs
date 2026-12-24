@@ -137,17 +137,17 @@ fn cars_near(here: &Here, id: LinkId) -> f64 {
 fn pace(v: VehicleWhat) -> f64 {
     match v {
         VehicleWhat::PackHorse | VehicleWhat::Cart | VehicleWhat::Wagon => 3.2,
-        VehicleWhat::Coach | VehicleWhat::Bicycle => 6.0,
-        VehicleWhat::Bus | VehicleWhat::Lorry => 13.0,
+        VehicleWhat::Coach | VehicleWhat::Cab | VehicleWhat::Bicycle => 6.0,
+        VehicleWhat::Bus | VehicleWhat::Lorry | VehicleWhat::Van => 13.0,
         VehicleWhat::Car => 16.0,
         VehicleWhat::Tram => 8.0,
         VehicleWhat::Engine | VehicleWhat::SteamEngine | VehicleWhat::DieselEngine | VehicleWhat::ElectricEngine | VehicleWhat::BatteryEngine | VehicleWhat::Truck | VehicleWhat::BrakeVan => 14.0,
         VehicleWhat::PitEngine | VehicleWhat::PitTub | VehicleWhat::Hauler => 7.0,
         VehicleWhat::Carriage => 21.0,
-        VehicleWhat::Barge | VehicleWhat::Rowboat | VehicleWhat::Smack => 3.0,
-        VehicleWhat::Sailer => 5.0,
+        VehicleWhat::Barge | VehicleWhat::NarrowBoat | VehicleWhat::Rowboat | VehicleWhat::Smack => 3.0,
+        VehicleWhat::Sailer | VehicleWhat::Trawler | VehicleWhat::Tug => 5.0,
         VehicleWhat::Steamer | VehicleWhat::Ferry => 7.0,
-        VehicleWhat::MotorShip | VehicleWhat::ContainerShip => 9.0,
+        VehicleWhat::MotorShip | VehicleWhat::Tanker | VehicleWhat::ContainerShip => 9.0,
         VehicleWhat::Plough | VehicleWhat::Reaper | VehicleWhat::Tractor | VehicleWhat::Combine | VehicleWhat::PortableEngine => 4.0,
         // They are seen on the ground only.
         VehicleWhat::Aeroplane => 5.0,
@@ -303,7 +303,19 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
         What::Alone(what, since) => {
             // Many go home empty.
             let load = if own.why("full or empty").happens(0.7) { load(own) } else { Load::Empty };
-            vec![row(PieceWhat::Vehicle(Vehicle { what, decade: made(since), load }), turn)]
+            let ten = made(since);
+            let small = own.why("a small one").unit();
+            let (what, ten) = match what {
+                // Small loads go by the van, and who can pay for it has a carriage to himself.
+                VehicleWhat::Lorry if small < 0.3 && matches!(load, Load::Crates | Load::Sacks | Load::Empty) => (VehicleWhat::Van, ten.max(190)),
+                VehicleWhat::Coach if small < 0.35 => (VehicleWhat::Cab, ten),
+                VehicleWhat::Smack if ten >= 189 => (VehicleWhat::Trawler, ten),
+                VehicleWhat::Steamer | VehicleWhat::MotorShip if load == Load::Liquid => (VehicleWhat::Tanker, ten.max(188)),
+                what => (what, ten),
+            };
+            // Under way her sails are set.
+            let turn = if matches!(what, VehicleWhat::Sailer | VehicleWhat::Smack | VehicleWhat::Barge) { turn % 4 } else { turn };
+            vec![row(PieceWhat::Vehicle(Vehicle { what, decade: ten, load }), turn)]
         }
         What::Train { people, since, engine } => {
             let ten = made(since.max(1825));

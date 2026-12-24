@@ -53,6 +53,18 @@ impl Words {
         Ok(Words { language: language.to_string(), all })
     }
 
+    /// Lays the phrases of another language over these. What it does not have stays as it is.
+    pub fn over(mut self, mine: Words) -> Words {
+        self.all.extend(mine.all);
+        self.language = mine.language;
+        self
+    }
+    /// Every phrase as the lines of a file, for whoever puts them into a language of their own.
+    pub fn written(&self) -> String {
+        let quoted = |t: &str| toml::Value::String(t.to_string()).to_string();
+        self.all.iter().map(|(key, text)| format!("{} = {}\n", quoted(key), quoted(text))).collect()
+    }
+
     /// The phrase itself. A key without a phrase is shown as the key, so that it is seen
     /// and mended.
     pub fn get<'a>(&'a self, key: &'a str) -> &'a str { self.all.get(key).map_or(key, String::as_str) }

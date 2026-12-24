@@ -80,6 +80,10 @@ pub enum El<Act> {
     /// kind can be on at a time.
     Check { text: String, on: bool, one: bool, off: bool, act: Act, tip: Option<Tip> },
     Icon { icon: Icon, size: f32, tip: Option<Tip>, act: Option<Act> },
+    /// A picture in many colours, handed over once with [`Ui::keep_picture`]: a kept game as it
+    /// was left, a planet. Until it is there an empty plate stands in its place. `on` is a frame
+    /// round the one of several that is chosen.
+    Picture { picture: PictureId, wide: f32, high: f32, on: bool, tip: Option<Tip>, act: Option<Act> },
     /// Parts of a whole.
     Bar { parts: Vec<(f32, [f32; 4], Option<Tip>)>, high: f32 },
     /// Two bars back to back or side by side: made and used. Shares of the longest bar in
@@ -101,7 +105,11 @@ pub enum El<Act> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum TextLook { Title, Heading, #[default] Body, Small, Faint, Number, Good, Bad }
+pub enum TextLook {
+    Title, Heading, #[default] Body, Small, Faint, Number, Good, Bad,
+    /// Names written straight on the land and on the water, without paper under them.
+    OnLand, OnWater,
+}
 
 /// A term of the game, a thing in the region, a page of Wikipedia.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,6 +117,10 @@ pub enum LinkKind { Term, Place, Web }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Icon(pub u32);
+
+/// A picture, by a number that its owner has chosen for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PictureId(pub u32);
 
 /// What a tooltip will show; made only when it opens. The order of a tooltip is always:
 /// term, value, line, parts, sentences, links.
@@ -211,8 +223,14 @@ impl Ui {
             self.inside.measure_anew();
         }
     }
+    /// Hands over a picture that pages may show from now on, or a new one under an old number.
+    /// It goes to the graphics card with the next sheet.
+    pub fn keep_picture(&mut self, picture: draw::Picture) {
+        self.inside.pictures.insert(PictureId(picture.id));
+        self.inside.new_pictures.push(picture);
+    }
     /// For a new graphics card: hands over every letter once more with the next sheet.
-    pub fn letters_again(&mut self) { self.inside.letters.again(); }
+    pub fn letters_again(&mut self) { self.inside.letters.again(); self.inside.painted.clear(); }
 
     pub fn hear(&mut self, doing: &Doing) { self.inside.hear(doing); }
     /// Would the toolkit use this key itself, because somebody is typing or a tooltip is open?

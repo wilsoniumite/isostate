@@ -251,7 +251,10 @@ fn mend_roads(all: &Catalogue, land: &Land, ways: &mut Ways, board: &Board, id: 
         let [from, to] = ends.map(|n| ways.nodes[n].at);
         let ask = LineAsk { kind, from, to, use_km: 1.0e6, use_m_up: 900.0, reuse: false, most: f64::INFINITY, known: [k.bridge, k.viaduct].into_iter().flatten().collect() };
         let Some(plan) = ways.find_line(land, all, &ask, &Made { facts: all, land }) else { continue };
-        if wades(&plan.pieces) || plan.length_m > 1.5 * long { continue; }
+        // Over a bay the ferry goes on.
+        const EACH_M: f64 = 8.0;
+        let by_sea = (0..=(plan.length_m / EACH_M) as usize).filter_map(|n| land.wet(plan.line.at(n as f64 * EACH_M)?.0)).any(|w| matches!(w, Wet::Sea | Wet::Lake(_)));
+        if wades(&plan.pieces) || by_sea || plan.length_m > 1.5 * long { continue; }
         let _ = ways.act(WayAct::Close { link }, day - 1);
         let _ = ways.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::State, lanes: 2 }, day);
     }
@@ -494,7 +497,7 @@ fn keep_shop(all: &Catalogue, board: &mut Board, id: TownId, shops: f64) {
 fn lamp(all: &Catalogue, year: i32) -> Option<GoodId> {
     let by = match year { ..1760 => return None, 1760..1822 => None, 1822..1908 => Some(Travels::Pipe), _ => Some(Travels::Wire) };
     let light = all.want("light")?;
-    all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() }).map(|g| g.0)
+    all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.travels == t || g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() && !matches!(g.travels, Travels::Pipe | Travels::Wire) }).map(|g| g.0)
 }
 
 /// As many cars as people had: they are counted by how many were sold.

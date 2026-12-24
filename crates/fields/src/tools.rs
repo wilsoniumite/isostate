@@ -41,6 +41,9 @@ pub const JOB_NAMES: [&str; JOBS] = ["plough", "sow", "weed", "water", "reap", "
 /// first, then what is ripe, then what has its week, then what can wait.
 pub const FIRST: [usize; JOBS] = [BEASTS, REAPING, LIFTING, PICKING, HAYING, SOWING, PLOUGHING, WATERING, CARTING, THRESHING, WEEDING, FELLING, OTHER];
 
+/// The work that a field and a herd cannot do without in its season.
+pub const IN_SEASON: [usize; 9] = [BEASTS, PLOUGHING, SOWING, WEEDING, WATERING, REAPING, LIFTING, PICKING, HAYING];
+
 /// The job that the facts mean by a part of a farm's work. Each helper names those it takes.
 fn job_of(work: FarmWork) -> usize {
     match work {
@@ -219,6 +222,11 @@ pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patie
     }
     best
 }
+
+/// Pounds that the team and the machine themselves cost for one hand hour's worth of the work: feed,
+/// wear, what drives them, and the waiting for their price. The hours of whoever minds them are left
+/// out, for those are hours of hands.
+pub fn without_hands(h: &HelperLay, tool: &Tool, wage: f64) -> f64 { (tool.cost as f64 - h.mind as f64 * wage / tool.does.max(1e-6) as f64).max(0.0) }
 
 /// What can be given to a team in place of something it eats, itself first, and how much of each
 /// is as good as one measure. A list of what an ox eats says hay; when there is none it gets

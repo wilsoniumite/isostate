@@ -91,7 +91,7 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `record` | every figure and every happening since the first day | why |
 | `game` | histories, going back, undo, saving | what is on the screen |
 | `kit` | the list of everything that can be drawn, and a bare block for each | the economy |
-| `drawn` | how each piece of `kit` looks: houses, works, trains, plants, animals | the economy, places, the graphics card |
+| `drawn` | how each piece of `kit` looks: houses, works, trains, plants, animals; and the small picture of every good, trade, law and idea | the economy, places, the graphics card |
 | `scene` | what stands where on a given day | why it is there |
 | `draw`, `ui` | the graphics card; panels, letters, tooltips | what a town is |
 | `views`, `screens` | which figure each map and page shows | how the figure came about |
@@ -125,6 +125,7 @@ any list in `facts/`, any map view, all of the drawing.
 |---|---|
 | A good, material, recipe, machine, idea, law | an entry in `facts/`, a name in `words/` |
 | A kind of building and its look | an entry in `facts/builds/`, a piece in `kit`, its drawing in `drawn` |
+| The small picture of a good, a trade, a law or an idea | a line in `crates/drawn/pictures.toml` |
 | A kind of way | an entry in `facts/ways.toml` |
 | Another way of dividing people | `people`, and one field on its page of the board |
 | Another way for prices to be found | `market` |

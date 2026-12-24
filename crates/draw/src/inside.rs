@@ -6,7 +6,7 @@ use crate::card::{Card, DEPTH, Growing, all_layers, one_layer};
 use crate::face::Face;
 use crate::inks::Palette;
 use crate::layers::Layers;
-use crate::letters::Letters;
+use crate::letters::{Dots, Letters};
 use crate::lists::Lists;
 use crate::marks::Mark;
 use crate::names::Names;
@@ -90,6 +90,7 @@ pub(crate) struct Inside {
     pub globe: Globe,
 
     pub letters: Letters,
+    pub pictures: Letters,
     pub names: Names,
     pub marks: Growing,
     pub sheet: wgpu::Buffer,
@@ -149,9 +150,9 @@ impl Inside {
         let falling = bound(&card, "fall", &layouts.fall, &[fall.as_entire_binding()]);
         let round = lump();
         let globe = Globe::new(&card, &layouts);
-        let letters = Letters::new(&card);
+        let (letters, pictures) = (Letters::new(&card, Dots::Ink), Letters::new(&card, Dots::Colour));
         let sheet = card.room("sheet", 16, uniform);
-        let sheet_group = (sheet_group(&card, &layouts, &sheet, &letters, &even), 0);
+        let sheet_group = (sheet_group(&card, &layouts, &sheet, &letters, &pictures, &even), 0);
         Ok(Inside {
             quality,
             pipes,
@@ -183,6 +184,7 @@ impl Inside {
             face: None,
             globe,
             letters,
+            pictures,
             names: Names::default(),
             marks: Growing::new(&card, "marks", 1 << 16, wgpu::BufferUsages::VERTEX),
             sheet,
@@ -204,8 +206,10 @@ impl Inside {
         self.card.let_go();
         match Inside::open(self.card.window.clone(), self.quality) {
             Ok(mut new) => {
-                let old = std::mem::replace(&mut self.letters, Letters::new(&new.card));
+                let old = std::mem::replace(&mut self.letters, Letters::new(&new.card, Dots::Ink));
                 new.letters = old.moved(&new.card);
+                let old = std::mem::replace(&mut self.pictures, Letters::new(&new.card, Dots::Colour));
+                new.pictures = old.moved(&new.card);
                 new.ground = self.ground;
                 *self = new;
             }
@@ -280,8 +284,13 @@ pub(crate) fn overlay_group(card: &Card, layouts: &Layouts, layers: &Layers) -> 
     bound(card, "overlay", &layouts.overlay, &[layers.stretches.buffer.as_entire_binding(), layers.rounds.buffer.as_entire_binding()])
 }
 
-pub(crate) fn sheet_group(card: &Card, layouts: &Layouts, sheet: &wgpu::Buffer, letters: &Letters, even: &wgpu::Sampler) -> wgpu::BindGroup {
-    bound(card, "sheet", &layouts.sheet, &[sheet.as_entire_binding(), wgpu::BindingResource::TextureView(&letters.view), wgpu::BindingResource::Sampler(even)])
+pub(crate) fn sheet_group(card: &Card, layouts: &Layouts, sheet: &wgpu::Buffer, letters: &Letters, pictures: &Letters, even: &wgpu::Sampler) -> wgpu::BindGroup {
+    bound(card, "sheet", &layouts.sheet, &[
+        sheet.as_entire_binding(),
+        wgpu::BindingResource::TextureView(&letters.view),
+        wgpu::BindingResource::Sampler(even),
+        wgpu::BindingResource::TextureView(&pictures.view),
+    ])
 }
 
 /// A puff of smoke: a ball of eighty faces. It is a ball about nought, so each corner is also the

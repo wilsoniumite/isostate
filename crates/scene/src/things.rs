@@ -56,6 +56,7 @@ mod yard;
 
 pub use given::GIVENS;
 pub(crate) use afar::larger;
+pub(crate) use people::dress;
 
 use crate::Lit;
 use crate::inner::{Bench, Moved};

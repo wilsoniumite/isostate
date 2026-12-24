@@ -26,6 +26,10 @@ pub(crate) struct Kit {
     /// Goods that are used up by things the home owns: hay by a horse, current by a lamp.
     pub slots: Vec<u16>,
     pub trades: Vec<TradeKit>,
+    /// By [`GoodId`]: does it come off fields or beasts?
+    pub grown: Vec<bool>,
+    /// Food off the land that has to be eaten within days, by place in `goods`.
+    pub milk: Vec<usize>,
     /// Recipes that need no plant, no lode and no engine; and those that need a lode, for which
     /// one goes where the villages dig (`board::CommonLine`).
     pub crafts: Vec<RecipeId>,
@@ -115,6 +119,10 @@ pub(crate) struct HomeGood {
     pub phase: u32,
     /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
     pub tonnes: f64,
+    /// Hours of hands at home before a measure of it can be eaten: corn that has to be ground.
+    pub by_hand: f64,
+    /// It grows on the land.
+    pub grown: bool,
 }
 
 /// What one measure of a good weighs for whoever has to fetch it from town.
@@ -183,8 +191,25 @@ impl Kit {
         let school = all.good("schooling");
         let home_things = all.want("home_things");
         let mut wanted = vec![false; all.goods.len()];
+        // Corn that has to be ground is food too, to whoever has a quern and the hours for it. It
+        // is seldom worth them while a mill grinds near by, and it is all there is when none does.
+        // Without this a village would starve beside a barn full of rye.
+        let mut ground: Vec<Option<(Vec<(usize, f64)>, f64)>> = vec![None; all.goods.len()];
+        for (_, r) in all.recipes.iter().filter(|(_, r)| by_hand(r) && r.knows.is_empty() && !r.forbidden && r.digs.is_none() && r.heat_mj <= 0.0 && r.takes.len() == 1) {
+            let ((from, takes), (to, gives)) = (r.takes[0], r.makes[0]);
+            let (raw, made) = (&all.goods[from], &all.goods[to]);
+            let food = all.want("food");
+            if !raw.serves.is_empty() || takes <= 0.0 || made.lasts_years > 0.0 || !made.serves.iter().any(|s| Some(s.0) == food) { continue; }
+            let hours = r.hours.iter().map(|h| h.hours).sum::<f64>() / takes;
+            if ground[from.index()].as_ref().is_none_or(|g| hours < g.1) {
+                ground[from.index()] = Some((made.serves.iter().map(|&(w, n)| (w.index(), n * gives / takes)).collect(), hours));
+            }
+        }
+        let mut grown = vec![false; all.goods.len()];
+        for (g, _) in all.crops.iter().flat_map(|(_, c)| &c.gives).chain(all.herds.iter().flat_map(|(_, h)| h.gives.iter().chain(&h.killed))) { grown[g.index()] = true; }
+        for (_, h) in all.herds.iter() { grown[h.good.index()] = true; }
         for (id, g) in all.goods.iter() {
-            if g.serves.is_empty() && Some(id) != school {
+            if g.serves.is_empty() && Some(id) != school && ground[id.index()].is_none() {
                 continue;
             }
             wanted[id.index()] = true;
@@ -200,7 +225,10 @@ impl Kit {
         let keeps_from = 1.0 - maths::exp(maths::ln(0.5) / givens.get(&FRESH_DAYS).max(0.1));
         for (id, g) in all.goods.iter().filter(|(id, _)| wanted[id.index()]) {
             at[id.index()] = goods.len() as u16;
-            let serves: Vec<(usize, f64)> = g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect();
+            let (serves, by_hand) = match &ground[id.index()] {
+                Some((serves, hours)) => (serves.clone(), *hours),
+                None => (g.serves.iter().filter(|(_, n)| *n > 0.0).map(|&(w, n)| (w.index(), n)).collect(), 0.0),
+            };
             // Which of several wants it is bought for shows in what each costs in a town. A
             // first guess: where one measure counts for most beside all that is enough.
             let counts = |&(w, much): &(usize, f64)| much * all.wants[WantId::new(w)].weight / all.wants[WantId::new(w)].enough.max(1e-9);
@@ -228,6 +256,8 @@ impl Kit {
                 novelty: g.novelty,
                 phase: (g.key.0 >> 17) as u32,
                 tonnes: on_a_cart(g),
+                by_hand,
+                grown: grown[id.index()],
             });
         }
 
@@ -308,7 +338,10 @@ impl Kit {
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect();
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
+        let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));
+        let milk = goods.iter().enumerate().filter(|(_, k)| k.fresh && k.grown && eaten(k)).map(|(h, _)| h).collect();
         Kit {
+            milk,
             food: want("food"),
             warmth: want("warmth"),
             room: want("room"),
@@ -322,6 +355,7 @@ impl Kit {
             gates,
             slots,
             trades,
+            grown,
             crafts,
             digs,
             common,

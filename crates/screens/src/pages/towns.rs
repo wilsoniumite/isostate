@@ -3,7 +3,7 @@
 
 use super::goods::{MONTHS, head, spare};
 use super::timeline::change;
-use super::{Ctx, tips};
+use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
 use crate::held::{self, Rank};
@@ -109,7 +109,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                     term(c.num(r.people, Unit::Count), TextLook::Number, tip("term.people").title(Arg::Town(r.town)).figure(c.figure(figures::PEOPLE, At::Town(r.town)))),
                     term(c.num(r.real_wage, Unit::Ratio), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
                     change(c, Some(r.people), r.was),
-                    r.trade.map_or(El::Nothing, |g| El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) }),
+                    r.trade.map_or(El::Nothing, |g| pictured::filled(c, Thing::Good(g), 17.0, El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) })),
                     mark(c.icon("goto"), 14.0, Act::GoTo(t), tip("card.go")),
                 ],
                 act: Some(Act::Choose(t)),
@@ -137,12 +137,13 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
 /// How many came, left, were born and died in the last month, by the year.
 fn moved(c: &Ctx) -> El<Act> {
-    let mut n = [0.0f64; 5];
+    let mut n = [0.0f64; 6];
     for l in c.board().living.rows() {
-        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea]) { *n += f64::from(v) * MONTHS; }
+        for (n, v) in n.iter_mut().zip([l.born, l.died, l.came, l.left, l.from_sea, l.to_sea]) { *n += f64::from(v) * MONTHS; }
     }
     let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
     let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];
     if n[4] > 0.5 { kids.push(one("all_towns.from_sea", n[4])); }
+    if n[5] > 0.5 { kids.push(one("all_towns.to_sea", n[5])); }
     row(12.0, kids)
 }

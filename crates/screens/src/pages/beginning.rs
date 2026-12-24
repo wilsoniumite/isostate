@@ -74,7 +74,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         El::Rule,
         pair(term(st.w("begin.full"), TextLook::Body, tip("begin.full").number(b.full, Unit::Ratio)), body(st.words.number(b.full, Unit::Share))),
         // England in 1750 stands at 1, and the mark shows it.
-        El::Slider { id: id("begin.full"), lo: 0.2, hi: 2.0, at: b.full, ticks: vec![(1.0, inks::GOLD)], act: |to| Act::BeginSetting("full".to_string(), to) },
+        El::Slider { id: id("begin.full"), lo: 0.2, hi: 2.0, at: b.full, ticks: vec![(1.0, inks::gold())], act: |to| Act::BeginSetting("full".to_string(), to) },
         row(8.0, vec![
             fill(term(st.w("begin.settlers"), TextLook::Body, tip("begin.settlers"))),
             toggle(st.w(if b.settlers_come() { "yes" } else { "no" }), b.settlers_come(), Act::BeginSetting("settlers".to_string(), f64::from(u8::from(!b.settlers_come()))), None),

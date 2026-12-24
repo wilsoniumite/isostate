@@ -1,0 +1,51 @@
+# Builds the game for Windows, macOS and Linux and keeps what comes out for some days. It runs only
+# when somebody presses the button for it, and publishes nothing.
+name: Pack
+on:
+  workflow_dispatch:
+    inputs:
+      planets:
+        description: Make the ten ready planets as well (adds about 2.6 GB)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: rustup toolchain install stable --profile minimal
+      - if: ${{ !inputs.planets }}
+        run: powershell -ExecutionPolicy Bypass -File packing\windows.ps1
+      - if: ${{ inputs.planets }}
+        run: powershell -ExecutionPolicy Bypass -File packing\windows.ps1 -Planets
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target aarch64-apple-darwin,x86_64-apple-darwin
+      - run: sh packing/macos.sh ${{ inputs.planets && '--planets' || '' }}
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
+
+  linux:
+    # The oldest there is, so that the program runs on most.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - run: rustup toolchain install stable --profile minimal
+      - run: sh packing/linux.sh ${{ inputs.planets && '--planets' || '' }}
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: target/packed/*.tar.gz, if-no-files-found: error, retention-days: 14 }

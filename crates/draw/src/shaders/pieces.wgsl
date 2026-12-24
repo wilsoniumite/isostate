@@ -11,7 +11,8 @@ struct Thing {
     // How far it leans up a slope, for whatever drives along a road.
     tip: f32,
     // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
-    // them what the rooms are lit with: candles, oil, gas, electric light.
+    // them what the rooms are lit with: candles, oil, gas, electric light. And whether they are at
+    // work all night (32).
     more: u32,
     spare: u32,
 }
@@ -214,6 +215,8 @@ fn paint(in: PieceOut) -> @location(0) vec4<f32> {
         if (by == 1u) { share = 0.30; shine = lamps * vec3<f32>(0.62, 0.46, 0.30); }
         if (by == 2u) { share = 0.45; shine = lamps * vec3<f32>(0.85, 0.76, 0.58); }
         if (by == 3u) { share = 0.58; shine = lamps; }
+        // It gets late, and one after another they go to bed; but not where a furnace is tended.
+        share = select(share * scene.drift.w, 0.85, (in.more & 0x20000000u) != 0u);
         if (in.ink == 17u || (home && awake > 1.0 - share)) {
             out = mix(out, shine * mix(0.95, 1.35, awake), night * 0.92);
         }

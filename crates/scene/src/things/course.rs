@@ -93,7 +93,7 @@ impl Course {
     /// stream; and a bridge stays as high as it is over the river until it is over all of it.
     fn to_the_banks(&mut self, land: &land::Land, half: f64) {
         const STEP_M: f64 = 2.0;
-        const MOST_M: f64 = 90.0;
+        const MOST_M: f64 = 200.0;
         const RAMP_M: f64 = 14.0;
         let wet = |c: &Course, m: f64| {
             let (at, angle) = c.at(m);

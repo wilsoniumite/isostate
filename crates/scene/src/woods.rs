@@ -23,7 +23,7 @@ use crate::{LARGER, Lit, Placed, When};
 use base::*;
 use board::Thing;
 use facts::{Plant, PlantShape};
-use kit::{AnimalState, Piece, PieceWhat, TreeState};
+use kit::{AnimalState, FieldPart, Ink, Piece, PieceWhat, TreeState};
 use land::{Tract, Use};
 use record::Sight;
 use stands::{Stand, choose, stand_of};
@@ -361,6 +361,9 @@ fn far_trees(scope: &Scope, out: &mut Laid) {
     });
 }
 
+/// How long one piece of a row of bushes is, in metres of life.
+const BUSHES_M: f64 = 10.0;
+
 /// How one owner set his fruit trees. No two orchards side by side are alike: one stands in a square,
 /// one with every second row moved by half, one in close rows with wide lanes for a cart between
 /// them, and an old one that sheep graze has gaps and wide crowns.
@@ -371,7 +374,8 @@ impl Orchard {
         let own = |why: u64| unit(lot.key, 700 + why);
         let tall = 3.9 + 1.7 * own(1);
         let one = Orchard { along: 19.0, across: 21.0, by_half: false, turned: own(2) < 0.5, gaps: 0.03, strays: 0.0, tall, wide: 1.0, shade: (own(3) * 4.0) as u8, blooms: if own(4) < 0.55 { 3 } else { 4 } };
-        if bush { return Orchard { along: 6.0 + 2.5 * own(5), across: 10.5 + 4.0 * own(6), tall: 1.2 + 0.5 * own(1), ..one }; }
+        // A row of vines or of tea is one piece after another, end to end.
+        if bush { return Orchard { along: BUSHES_M * LARGER as f64, across: 9.0, turned: false, ..one }; }
         match (own(7) * 10.0) as u32 {
             0..=2 => Orchard { along: 17.0 + 4.0 * own(5), across: 18.0 + 5.0 * own(6), ..one },
             3..=5 => Orchard { along: 21.0 + 4.0 * own(5), across: 17.0 + 3.0 * own(6), by_half: true, ..one },
@@ -425,9 +429,14 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let grown = ((since + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL);
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
+                    } else if bush {
+                        let on = plan.sheet([uv[0] + 1.0, uv[1]], natural);
+                        let along = maths::atan2(on[1] - at[1], on[0] - at[0]);
+                        let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Field(FieldPart::Row { ink: Ink::DarkLeaf, tall: 13 }), turn: (unit(key, 2) * 8.0) as u8 }));
+                        let size = (LARGER as f64 * every) as f32;
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
                     } else {
-                        let shape = if bush { PlantShape::Shrub } else { PlantShape::Broadleaf };
-                        let costume = Costume::Tree { key: Key(0), shape, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
+                        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
                         let piece = out.piece(costume);
                         let size = LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3));
                         let (wide, high) = ((size * set.wide) as f32, size as f32);

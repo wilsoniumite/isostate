@@ -28,7 +28,12 @@ fn main() -> ExitCode {
 
     let (settings, trouble) = kept::fetch(&folder);
     if let Some(trouble) = trouble { log.line(&trouble); }
-    let words = match carried::words(&settings.language) {
+    // A language whose file is gone or cannot be read gives way to the first one.
+    let fetched = carried::words_of(&settings.language, &folder).or_else(|why| {
+        log.line(&format!("the language \"{}\" cannot be read: {why}", settings.language));
+        carried::words("en")
+    });
+    let words = match fetched {
         Ok(words) => words,
         // Without words there is nothing to say it with but this.
         Err(why) => {

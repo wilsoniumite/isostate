@@ -90,10 +90,13 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
         (false, ..1940, _) => VehicleWhat::Barge,
         (false, ..) => VehicleWhat::Rowboat,
         (true, ..1905, 1) if people > 15_000.0 => VehicleWhat::Sailer,
-        (true, ..1960, _) => VehicleWhat::Smack,
-        (true, ..) => if i == 0 { VehicleWhat::MotorShip } else { VehicleWhat::Smack },
+        (true, ..1895, _) => VehicleWhat::Smack,
+        // The fleet went over to steam and then to motors.
+        (true, ..1960, _) => VehicleWhat::Trawler,
+        (true, ..) => if i == 0 && people > 15_000.0 { VehicleWhat::MotorShip } else { VehicleWhat::Trawler },
     };
-    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade(year - 15) });
+    // The great crane for steel boxes stands in a port of its own and in no street.
+    let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 15).min(1960)) });
     let mut cranes = ((people / PEOPLE_A_CRANE) as usize).min(4);
     let many = ((people / PEOPLE_A_BOAT).ceil() as usize).clamp(1, BOATS);
     // One after the other along the edge: each has a berth as long as she is, and where one ends and
@@ -115,9 +118,8 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
         let floats = [-0.48, -0.25, 0.0, 0.25, 0.48].iter().all(|t| land.under(at.step(along, whole * t)).is_some_and(|u| u.wet != Wet::Dry));
         if floats {
             let turned = own.why("which way she lies").nth(i as i64).happens(0.5);
-            // With her sails furled: whoever draws them has them so in the second half of the turns.
-            let turn = if matches!(what, VehicleWhat::Sailer | VehicleWhat::Smack) { 4 + i as u8 % 4 } else { i as u8 % 8 };
-            Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(turn).level(p.water).put(b);
+            // With her sails furled, if she has any: they are drawn so in the second half of the turns.
+            Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(p.water).put(b);
         }
         let gap = if cranes > 0 && (i % 2 == 0 || i + 1 == many) { 24.0 } else { own.why("a gap").nth(i as i64).between(9.0, 30.0) };
         if gap >= 24.0 && from + gap < long {

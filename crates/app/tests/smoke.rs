@@ -28,6 +28,8 @@ fn settled() { passes("a region begins settled and lives") }
 #[test]
 fn new_land() { passes("a region begins on new land and lives") }
 #[test]
+fn ground_of_their_own() { passes("families live from ground of their own") }
+#[test]
 fn put_away_and_taken_up() { passes("a world put away in the middle of a year goes on the same") }
 #[test]
 fn saved_and_opened() { passes("a game saved, closed and opened goes on the same") }

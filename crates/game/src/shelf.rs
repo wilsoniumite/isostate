@@ -32,7 +32,31 @@ pub struct KeptPlanet { pub path: PathBuf, pub name: String, pub seed: u64, pub 
 /// `path` is the folder of the game: hand it to [`Player::load`], [`Shelf::copy`] and
 /// [`Shelf::delete`]. `kept` is in seconds since 1970.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct KeptGame { pub path: PathBuf, pub name: String, pub planet: String, pub day: Day, pub people: u32, pub picture: Option<PathBuf>, pub kept: u64 }
+pub struct KeptGame {
+    pub path: PathBuf, pub name: String, pub planet: String, pub day: Day, pub people: u32, pub picture: Option<PathBuf>, pub kept: u64,
+    pub fits: Fits,
+    /// What tells it from another of the same region: how it began, and what the player did.
+    pub start: board::Start,
+    pub edits: usize,
+    pub histories: usize,
+    pub notes: usize,
+}
+
+/// Can this version of the game go on with what another has kept?
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Fits {
+    /// It opens in the month it was left.
+    Whole,
+    /// Its years were written in an older form. What the player made of it can be read, so its
+    /// history can be lived again from the first year, in a game of its own ([`Shelf::again`]).
+    Again,
+    /// What was known of goods and recipes then is written in an older form. The same region can
+    /// be begun again with what is known now, and without the player's edits: they name goods
+    /// and recipes by a number that may be another one's today.
+    Anew,
+    /// Nothing of it can be read but which version wrote it, if that. It is left as it is.
+    No { version: Option<String> },
+}
 
 /// The head of a planet's file.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -73,9 +97,22 @@ impl Shelf {
             .game_folders()
             .into_iter()
             .filter_map(|path| {
-                let (front, _) = paper::head::<Front>(&path.join(SHEET), Kind::Game).ok()?;
                 let picture = Some(self.picture_of(&path)).filter(|p| p.is_file());
-                Some(KeptGame { path, name: front.name, planet: front.planet, day: front.day, people: front.people, picture, kept: front.kept })
+                let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, from_bytes::<crate::cellar::Sheet>(&body)?)));
+                let Ok((front, sheet)) = sheet else {
+                    // Named by its folder, and as old as its file: that much can always be told.
+                    let version = paper::written_by(&path.join(SHEET)).filter(|v| v != paper::version());
+                    let name = path.file_name()?.to_string_lossy().to_string();
+                    let kept = fs::metadata(path.join(SHEET)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
+                    return Some(KeptGame { path, name, planet: String::new(), day: Day::FIRST, people: 0, picture, kept, fits: Fits::No { version }, start: Default::default(), edits: 0, histories: 0, notes: 0 });
+                };
+                let fits = match crate::pieces::Heap::form(&path.join("years")) {
+                    _ if !reads_facts(&path) => Fits::Anew,
+                    Some(form) if form != world::FORM.to_le_bytes() => Fits::Again,
+                    _ => Fits::Whole,
+                };
+                let edits = sheet.histories.iter().find(|h| h.id == sheet.played).map_or(0, |h| h.edits.len());
+                Some(KeptGame { path, name: front.name, planet: front.planet, day: front.day, people: front.people, picture, kept: front.kept, fits, start: sheet.beginning.start, edits, histories: sheet.histories.len(), notes: sheet.notes.len() })
             })
             .collect();
         out.sort_by(|a, b| b.kept.cmp(&a.kept).then_with(|| a.path.cmp(&b.path)));
@@ -127,6 +164,44 @@ impl Shelf {
         copied.map(|_| to.clone()).map_err(|e| cannot(&to, e))
     }
 
+    /// A new game that begins as another did, with the same edits on the same days, and has
+    /// none of its years: they are lived again when it is opened. The old one is not touched.
+    /// Where its facts cannot be read it gets the ones given here, has no edits, and stands at
+    /// its first day ([`Fits::Anew`]).
+    pub fn again(&self, path: &Path, facts: &Catalogue) -> Result<PathBuf, Unreadable> {
+        let (mut front, mut body) = paper::read::<Front>(&path.join(SHEET), Kind::Game)?;
+        let anew = !reads_facts(path);
+        if anew {
+            let mut sheet: crate::cellar::Sheet = from_bytes(&body)?;
+            sheet.histories.retain(|h| h.from.is_none());
+            for h in &mut sheet.histories { h.edits.clear(); }
+            sheet.played = sheet.histories.first().map(|h| h.id).ok_or_else(|| Unreadable("it has no first history".to_string()))?;
+            sheet.left.clear();
+            sheet.compared_since = None;
+            (front.day, front.people) = (Day::FIRST, 0);
+            body = to_bytes(&sheet);
+        }
+        let to = self.room_for(&front.name);
+        if let Some(name) = to.file_name().and_then(|n| n.to_str()) { front.name = name.to_string(); }
+        front.kept = seconds_now();
+        let made = (|| {
+            fs::create_dir_all(&to)?;
+            pieces::share(&path.join("planet"), &to.join("planet"))?;
+            if anew { paper::write(&to.join("facts"), Kind::Facts, &(), &to_bytes(facts))?; } else { pieces::share(&path.join("facts"), &to.join("facts"))?; }
+            if path.join(PICTURE).is_file() { fs::copy(path.join(PICTURE), to.join(PICTURE))?; }
+            paper::write(&to.join(SHEET), Kind::Game, &front, &body)
+        })();
+        made.map(|_| to.clone()).map_err(|e| cannot(&to, e))
+    }
+
+    /// Another name for a kept game. Its folder keeps the old one, which nobody sees.
+    pub fn rename(&self, path: &Path, name: &str) -> Result<(), Unreadable> {
+        let sheet = path.join(SHEET);
+        let (mut front, body) = paper::read::<Front>(&sheet, Kind::Game)?;
+        front.name = name.to_string();
+        paper::write(&sheet, Kind::Game, &front, &body).map(|_| ()).map_err(|e| cannot(&sheet, e))
+    }
+
     /// Where the picture of a kept planet or game belongs, for whoever draws it.
     pub fn picture_of(&self, path: &Path) -> PathBuf {
         if path.extension().is_some_and(|e| e == "planet") { path.with_extension("png") } else { path.join(PICTURE) }
@@ -146,8 +221,31 @@ impl Shelf {
         self.planet_files().into_iter().find(|p| paper::head::<PlanetFront>(p, Kind::Planet).is_ok_and(|(_, m)| m == mark))
     }
 
-    fn planet_files(&self) -> Vec<PathBuf> { listed(&self.folder.join("planets"), |p| p.extension().is_some_and(|e| e == "planet")) }
+    /// Those on the shelf, and after them those that were packed with the program: they are the
+    /// game's own, and are never deleted from here.
+    fn planet_files(&self) -> Vec<PathBuf> {
+        let is_one = |p: &Path| p.extension().is_some_and(|e| e == "planet");
+        let mut all = listed(&self.folder.join("planets"), is_one);
+        for folder in packed() { all.extend(listed(&folder, is_one)); }
+        all
+    }
+    /// Does it lie on this shelf, where the player may throw it away?
+    pub fn is_own(&self, path: &Path) -> bool { path.starts_with(&self.folder) }
     fn game_folders(&self) -> Vec<PathBuf> { listed(&self.folder.join("games"), |p| p.join(SHEET).is_file()) }
+}
+
+/// Can the facts that a game was begun with still be read? They are tried, because a number that
+/// somebody has to raise whenever a good or a recipe learns something new would be forgotten.
+fn reads_facts(game: &Path) -> bool {
+    paper::read::<()>(&game.join("facts"), Kind::Facts).is_ok_and(|(_, body)| from_bytes::<Catalogue>(&body).is_ok_and(|all| to_bytes(&all).len() == body.len()))
+}
+
+/// Where a packed copy of the game has its ready planets: beside the program, or on a Mac among
+/// the resources of the app.
+fn packed() -> Vec<PathBuf> {
+    let program = std::env::current_exe().ok();
+    let beside = program.as_ref().and_then(|p| p.parent());
+    beside.into_iter().flat_map(|f| [f.join("planets"), f.join("../Resources/planets")]).filter(|f| f.is_dir()).collect()
 }
 
 fn listed(folder: &Path, wanted: impl Fn(&Path) -> bool) -> Vec<PathBuf> {

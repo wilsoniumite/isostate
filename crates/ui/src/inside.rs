@@ -11,15 +11,20 @@ use crate::pen::Pen;
 use crate::reading::Written;
 use crate::tips::OpenTip;
 use crate::tree::Grown;
-use crate::{El, Icons, Outcome, Place, Tip, Words};
+use crate::{El, Icons, Outcome, PictureId, Place, Tip, Words};
 use base::Key;
 use draw::{Rect, Sheet};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) struct Inside {
     pub words: Words,
     pub icons: Icons,
+    /// The pictures in colours that lie on the card already, each by its number and its size.
+    pub painted: BTreeSet<u32>,
     pub letters: Letters,
+    /// Those that have been handed over, and those that wait for the next sheet.
+    pub pictures: BTreeSet<PictureId>,
+    pub new_pictures: Vec<draw::Picture>,
     pub layouts: Layouts,
     pub memory: Memory,
     pub hand: Hand,
@@ -105,10 +110,12 @@ impl Memory {
 /// the mouse and give back what was written on it.
 pub(crate) struct Show<'a, Act> {
     pub pen: Pen<'a>,
+    pub painted: &'a mut BTreeSet<u32>,
     pub layouts: &'a mut Layouts,
     pub memory: &'a mut Memory,
     pub hand: &'a mut Hand,
     pub words: &'a Words,
+    pub pictures: &'a BTreeSet<PictureId>,
     pub zones: Vec<Zone>,
     pub acts: Vec<Act>,
     /// The topmost thing under the pointer that can be pressed.
@@ -179,7 +186,10 @@ impl Inside {
         Inside {
             words,
             icons: Icons::default(),
+            painted: BTreeSet::new(),
             letters: Letters::new(),
+            pictures: BTreeSet::new(),
+            new_pictures: Vec::new(),
             layouts: Layouts::new(),
             memory: Memory::default(),
             hand: Hand::default(),
@@ -209,14 +219,16 @@ impl Inside {
         let hot = self.hot().map(|z| z.id);
         let pointed = self.hand.at.and_then(|p| top(&self.zones, p, |_| true)).map(|z| z.level);
         let mut roots = self.match_roots(places);
-        let mut sheet = Sheet { shapes: Vec::with_capacity(self.shapes + 64), new_letters: Vec::new(), scale: self.letters.dots() };
+        let mut sheet = Sheet { shapes: Vec::with_capacity(self.shapes + 64), new_letters: Vec::new(), new_pictures: std::mem::take(&mut self.new_pictures), new_painted: Vec::new(), scale: self.letters.dots() };
         let mut tips = std::mem::take(&mut self.tips);
         let mut show = Show {
             pen: Pen::new(&mut sheet, &mut self.letters, self.noted.is_some()),
+            painted: &mut self.painted,
             layouts: &mut self.layouts,
             memory: &mut self.memory,
             hand: &mut self.hand,
             words: &self.words,
+            pictures: &self.pictures,
             zones: Vec::with_capacity(self.zones.len() + 16),
             acts: Vec::new(),
             hot,

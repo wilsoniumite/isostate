@@ -16,7 +16,7 @@
 
 mod dress;
 mod marks;
-mod tree;
+pub(crate) mod tree;
 
 use crate::ground::lay::{Laid, lay};
 use crate::ground::relief::Relief;

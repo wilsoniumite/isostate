@@ -3,93 +3,32 @@
 //! Stratmoor by a moor. Both words are drawn from what the land at that spot is like, so
 //! names in the desert and in the jungle sound different by themselves: there are palms
 //! and dunes there and no birches. (The design leaves that open; I think the land should
-//! say it, as it says everything else.)
+//! say it, as it says everything else.) The land itself is named by the same words, in
+//! `land::name`.
 
 use crate::place;
 use base::*;
-use land::{Land, Wet};
+use land::Land;
+use land::name::{Sight, Words, first_words, join, pick, put, see};
 
-/// What one sees from the spot.
-#[derive(Default)]
-struct Sight {
-    river: f64, wades: bool, mouth: bool, meeting: bool, sea: bool, head: bool, lake: bool,
-    marsh: bool, poor: bool, high: bool, steep: bool, hollow: bool, rich: bool,
-    cold: bool, cool: bool, warm: bool, hot: bool, dry: bool, wet: bool, desert: bool, falls: bool,
-}
-
-fn see(land: &Land, at: Spot) -> Sight {
-    let mut s = Sight::default();
-    let Some(under) = land.under(at) else { return s };
-    let t = &land.tracts[under.tract];
-    if let Some((r, m)) = land.river_from(at) {
-        if m < 500.0 {
-            let r = &land.reaches[r];
-            s.river = r.wide_m as f64;
-            s.wades = r.deep_m < 1.6;
-            s.falls = r.fall_m as f64 / r.line.length_m().max(1.0) > 0.008;
-            let end = r.line.0.last().copied().unwrap_or(at);
-            s.mouth = r.ends == land::ReachEnd::Sea && end.far(at) < 2500.0;
-            let start = r.line.0.first().copied().unwrap_or(at);
-            let joins = |e: Spot| land.reaches.iter().filter(|(_, o)| o.line.0.last() == Some(&e)).count() > 1;
-            s.meeting = (end.far(at) < 900.0 && joins(end)) || (start.far(at) < 900.0 && joins(start));
-        }
+/// The first half of a name. A place by a river that has a name is often called after it, as
+/// long as anybody could say it.
+fn first_of<'a>(land: &'a Land, at: Spot, s: &Sight) -> Words<'a> {
+    let mut w: Words<'a> = first_words(s);
+    if let Some((r, m)) = land.river_from(at)
+        && m < 500.0
+        && let Some(river) = land.names().river(r)
+        && river.root.len() <= 7
+    {
+        let all: f64 = w.iter().map(|x| x.1).sum();
+        put(&mut w, all * 0.25, &[&river.root]);
     }
-    let round: Vec<Option<land::Under>> = (0..12).map(|k| land.under(at.step(maths::TAU * k as f64 / 12.0, 700.0))).collect();
-    let seas = round.iter().flatten().filter(|u| u.wet == Wet::Sea).count();
-    s.sea = seas > 0;
-    s.head = seas >= 7;
-    s.lake = round.iter().flatten().any(|u| matches!(u.wet, Wet::Lake(_)));
-    let mean = round.iter().flatten().map(|u| u.height_m as f64).sum::<f64>() / round.iter().flatten().count().max(1) as f64;
-    s.high = under.height_m as f64 > mean + 25.0;
-    s.hollow = (under.height_m as f64) < mean - 25.0;
-    s.steep = t.slope > 0.16;
-    s.marsh = t.wet > 0.65;
-    s.poor = t.soil < 0.35 && t.height_m > 150.0;
-    s.rich = t.soil > 0.6;
-    let coldest = t.warmth_c.iter().fold(f32::MAX, |a, b| a.min(*b));
-    let warmest = t.warmth_c.iter().fold(f32::MIN, |a, b| a.max(*b));
-    let rain: f32 = t.rain_mm.iter().sum();
-    s.desert = rain < 280.0 && warmest > 18.0;
-    s.dry = rain < 550.0;
-    s.wet = rain > 1400.0;
-    s.hot = coldest > 15.0;
-    s.warm = !s.hot && coldest > 4.0 && warmest > 20.0;
-    s.cold = coldest < -6.0;
-    s.cool = !(s.hot || s.warm || s.cold);
-    s
-}
-
-type Words = Vec<(&'static str, f64)>;
-
-fn put(to: &mut Words, weight: f64, words: &[&'static str]) {
-    let each = weight / words.len().max(1) as f64;
-    to.extend(words.iter().map(|w| (*w, each)));
-}
-
-/// The first half of a name, by how likely each is.
-fn first_words(s: &Sight) -> Words {
-    let mut w = Words::new();
-    put(&mut w, 2.0, &["Old", "Long", "Broad", "High", "Low", "Fair", "White", "Black", "Grey", "Red", "Green", "Still", "Stony", "Bright", "Dark", "Hollow"]);
-    // People who came first, half forgotten.
-    put(&mut w, 1.6, &["Gar", "Wulf", "Hal", "Osric", "Ead", "Leof", "Tor", "Ulf", "Brand", "Sten", "Cuth", "Aldwin", "Edra", "Hild", "Wen", "Mar"]);
-    put(&mut w, 0.5, &["Strat", "Street", "Cross", "Weather", "Wind", "Rain"]);
-    if s.cool { put(&mut w, 2.4, &["Oak", "Ash", "Elm", "Birch", "Alder", "Hazel", "Thorn", "Holly", "Rowan", "Willow", "Hart", "Fox", "Otter", "Heron", "Raven", "Hare", "Crane", "Badger"]); }
-    if s.cold { put(&mut w, 3.0, &["Pine", "Fir", "Larch", "Birch", "Frost", "Snow", "Elk", "Bear", "Wolf", "Raven", "Ice", "North", "Cold", "Winter", "Lynx"]); }
-    if s.warm { put(&mut w, 2.6, &["Olive", "Cypress", "Cedar", "Fig", "Vine", "Thyme", "Almond", "Laurel", "Swallow", "Lark", "Amber", "Myrtle", "Sun"]); }
-    if s.hot && s.wet { put(&mut w, 3.4, &["Fern", "Cane", "Palm", "Teak", "Orchid", "Ibis", "Parrot", "Liana", "Mango", "Ebony", "Tapir", "Rain", "Heron"]); }
-    if s.hot && !s.wet { put(&mut w, 2.8, &["Acacia", "Baobab", "Grass", "Lion", "Crane", "Ochre", "Tawny", "Termite", "Dust", "Gazelle"]); }
-    if s.desert { put(&mut w, 4.0, &["Dune", "Salt", "Sand", "Palm", "Tamarisk", "Amber", "Ochre", "Falcon", "Sun", "Dry", "Dust", "Agate"]); }
-    if s.sea { put(&mut w, 1.6, &["Gull", "Seal", "Salt", "Storm", "Foam", "Wrack", "Herring", "Tide", "Shingle"]); }
-    if s.river > 0.0 { put(&mut w, 0.9, &["Reed", "Swan", "Otter", "Trout", "Pike", "Deep", "Swift", "Eel", "Kingfisher"]); }
-    if s.steep { put(&mut w, 1.4, &["Crag", "Eagle", "Ram", "Stone", "Echo", "Cloud"]); }
-    if s.marsh { put(&mut w, 1.2, &["Reed", "Moss", "Bittern", "Mire", "Black"]); }
-    if s.rich { put(&mut w, 0.9, &["Barley", "Corn", "Clover", "Ox", "Honey", "Orchard", "Meadow"]); }
     w
 }
 
 /// The second half: what kind of place it is. The rarer the thing, the likelier that the
 /// place is called after it.
-fn last_words(s: &Sight) -> Words {
+fn last_words(s: &Sight) -> Words<'static> {
     let mut w = Words::new();
     if s.mouth { put(&mut w, 7.0, &["mouth", "mouth", "bar", "haven"]); }
     if s.meeting { put(&mut w, 4.0, &["meet", "waters", "fork"]); }
@@ -127,25 +66,9 @@ const REAL: &[&str] = &[
     "Whitefield", "Whitehaven", "Whitehill", "Whitewater", "Willowbrook", "Windham", "Windhoek", "Winterthur", "Wolfsburg", "Worcester",
 ];
 
-fn join(first: &str, last: &str) -> Option<String> {
-    let end = first.chars().last()?;
-    let begin = last.chars().next()?;
-    // Nobody can say Elmmere or Darkkirk twice running.
-    if end == begin { return None; }
-    let vowel = |c: char| "aeiouy".contains(c);
-    if vowel(end) && vowel(begin) { return None; }
-    if first.to_lowercase().ends_with(last) || first.len() + last.len() > 14 { return None; }
-    Some(format!("{first}{last}"))
-}
-
-fn pick(words: &Words, luck: Chance) -> &'static str {
-    let weights: Vec<f64> = words.iter().map(|w| w.1).collect();
-    luck.pick(&weights).map_or("Old", |i| words[i].0)
-}
-
 pub(crate) fn name(land: &Land, at: Spot, taken: &dyn Fn(&str) -> bool, luck: Chance) -> String {
     let sight = see(land, at);
-    let (first, last) = (first_words(&sight), last_words(&sight));
+    let (first, last) = (first_of(land, at, &sight), last_words(&sight));
     let free = |n: &str| !taken(n) && !REAL.iter().any(|r| r.eq_ignore_ascii_case(n));
     let luck = luck.why("name of a place");
     let draw = |i: i64| join(pick(&first, luck.nth(i).why("first")), pick(&last, luck.nth(i).why("last")));
