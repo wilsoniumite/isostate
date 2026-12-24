@@ -94,10 +94,11 @@ pub(crate) fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, 
             let old = to.min(calendar::FIRST_YEAR);
             // Slowly at first, and with the setbacks of centuries left out.
             let slowly = |y: i32| 0.12 + 0.88 * maths::pow(((y - from) as f64 / (old - from).max(1) as f64).clamp(0.0, 1.0), 1.5);
+            let lived = |y: i32| people * slowly(y) * if later { had(y) } else { 1.0 };
             let past = Past {
                 from,
                 to,
-                people: &|y| people * slowly(y) * if later { had(y) } else { 1.0 },
+                people: &lived,
                 rooms_a_head: &|y| a_head * sample::rooms(y),
                 pace: &sample::pace,
                 at_once: &|y| sample::at_once(y).max(2.6),
@@ -105,7 +106,7 @@ pub(crate) fn streets(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, 
             };
             let ages = Ages { all, g, land, day, known: &known, luck, surveyed: new_land };
             let heart = Heart::new(t.at, roads_out(t.at, &spots, luck), true, place::has_landing(land, t.at));
-            ages.grow(&heart, &past, &if new_land { Vec::new() } else { in_common(all, people, from, to, luck).into_iter().chain(since(all, &t.public, to, luck)).collect() })
+            ages.grow(&heart, &past, &if new_land { Vec::new() } else { in_common(all, people, from, to, luck, &|part| later.then(|| (from..=to).find(|y| lived(*y) >= people * part)).flatten()).into_iter().chain(since(all, &t.public, to, luck)).collect() })
         })
         .collect();
     for (t, grown) in opening.towns.iter_mut().zip(grown) {
@@ -142,20 +143,23 @@ pub(crate) fn roads_out(at: Spot, towns: &[Spot], luck: Chance) -> Vec<f64> {
 
 /// What an old town had in common: a church by the market place and one in each quarter that
 /// could pay for it, a hall for the corn and the cloth, and a house for its council.
-fn in_common(all: &Catalogue, people: f64, from: i32, to: i32, luck: Chance) -> Vec<Yard> {
+/// `reached` tells for a town that has gone on growing the year in which it had come to such a part of
+/// its people: a quarter has its church when people live there, and not all of them stand round the old
+/// market.
+fn in_common(all: &Catalogue, people: f64, from: i32, to: i32, luck: Chance, reached: &dyn Fn(f64) -> Option<i32>) -> Vec<Yard> {
     let mut out = Vec::new();
-    let mut put = |key: &str, size: f64, year: f64, where_: Where| {
+    let mut put = |key: &str, size: f64, year: f64, where_: Where, reached: Option<i32>| {
         let Some(what) = all.build(key) else { return };
         let b = &all.builds[what];
         let size = size.clamp(b.sizes[0], b.sizes[1]);
-        out.push(Yard { year: from + ((to - from) as f64 * year) as i32, what, m2: (b.floor_m2 + b.yard_m2) * size, where_ });
+        out.push(Yard { year: reached.unwrap_or(from + ((to - from) as f64 * year) as i32), what, m2: (b.floor_m2 + b.yard_m2) * size, where_ });
     };
     let churches = (people / HEADS_A_CHURCH.value).round().max(1.0);
     let seats = (people / churches / 700.0).clamp(0.5, 1.8);
-    put("church", seats, 0.02, Where::Middle);
-    put("market_hall", (people / 7000.0).clamp(0.2, 1.2), 0.45, Where::Middle);
-    if people > 3500.0 { put("town_hall", (people / 12_000.0).clamp(0.3, 1.2), 0.6, Where::Middle); }
-    for i in 1..churches as i64 { put("church", seats, luck.why("a church more").nth(i).between(0.35, 0.95), Where::Quarter); }
+    put("church", seats, 0.02, Where::Middle, None);
+    put("market_hall", (people / 7000.0).clamp(0.2, 1.2), 0.45, Where::Middle, None);
+    if people > 3500.0 { put("town_hall", (people / 12_000.0).clamp(0.3, 1.2), 0.6, Where::Middle, None); }
+    for i in 1..churches as i64 { put("church", seats, luck.why("a church more").nth(i).between(0.35, 0.95), Where::Quarter, reached((i as f64 + 0.5) / churches)); }
     out
 }
 

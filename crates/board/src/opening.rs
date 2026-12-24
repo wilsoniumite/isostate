@@ -156,6 +156,9 @@ pub struct Basket {
     /// What has to stand in the house for that.
     pub stands: Vec<(GoodId, f64)>,
     pub rooms: f64,
+    /// Pipes and wires that lead into such homes, by what comes through them, and into which part of
+    /// them.
+    pub joined: Vec<(GoodId, f64)>,
     /// Pounds a year for all of it, and what of that is rent.
     pub costs: f64,
     pub rent: f64,
@@ -249,6 +252,8 @@ pub struct FolkYear {
     /// Measures a head that they use up in a year, and things that stand in their houses.
     pub uses: Vec<(GoodId, f64)>,
     pub stands: Vec<(GoodId, f64)>,
+    /// The part of their homes into which a pipe or a wire leads, by what comes through it.
+    pub joined: Vec<(GoodId, f64)>,
 }
 
 /// Something made in a town in a usual year.

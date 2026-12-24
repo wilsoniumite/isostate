@@ -689,7 +689,7 @@ impl<'a> Plan<'a> {
                     .flat_map(|w| if self.field.is_some() && w.trade == self.field { self.farmers_and_hands(t, w) } else { vec![w.clone()] })
                     .map(|w| {
                         let basket = self.asks.folk.basket(self.look, id, w.lives, w.trade, w.school, w.income.iter().sum());
-                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }
+                        FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands), joined: basket.joined }
                     })
                     .collect();
                 let mut work = Vec::new();

@@ -162,6 +162,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
         g.fed_first = true;
+        for (n, gate) in ctx.kit.gates.iter().enumerate() {
+            if let crate::kit::Gate::Joined(h) = gate { g.gates[n] = way.folk.joined.iter().find(|j| j.0 == ctx.kit.goods[*h as usize].good).map_or(0.0, |j| j.1) as f32; }
+        }
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
         g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.

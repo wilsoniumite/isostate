@@ -8,7 +8,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN};
 use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
-use crate::purse::{heads, set_worth, units};
+use crate::purse::{heads, mouths, set_worth, units};
 use crate::shelf::cube;
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
@@ -93,6 +93,8 @@ impl Folk {
         let mut out = Basket::default();
         let mut spend = income;
         let homes = g.homes().max(1e-6);
+        // How well they live, in bare livings: whether a wire is led into their house goes by that.
+        g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
         // Things that last are weighed by what they wear and by the waiting for the coin in them,
         // and only the first of the two is paid every year. Whoever reckons so has something left,
         // and buys for that as well. And a stove opens the way to other fuels.
@@ -103,6 +105,7 @@ impl Folk {
                 g.gates[at] = (have * n / homes).min(1.0) as f32;
             }
             set_worth(&ctx, town, &mut g, (spend - fees).max(0.0));
+            join(&ctx, town.id, &mut g);
             out = self.bought(town, &g, n);
             if let Some((h, months)) = lessons {
                 out.uses.push((kit.goods[h].good, months / n));
@@ -114,6 +117,7 @@ impl Folk {
             if out.costs <= 0.0 { break; }
             spend *= (income / (out.costs * n)).clamp(0.5, 2.0);
         }
+        out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }
 
@@ -166,6 +170,21 @@ impl Folk {
         out.rent = out.rooms * shelf.rent * 12.0;
         out.costs += out.rent;
         out
+    }
+}
+
+/// Pipes and wires lead into a group's homes as they would after the years in which the thing could be
+/// had here: into those of the better off first (`using::open_gates`). As the calendar begins nothing
+/// comes through any.
+fn join(ctx: &Ctx, town: TownId, g: &mut Group) {
+    if year_of(ctx.day) < calendar::FIRST_YEAR as f64 { return; }
+    let look = &ctx.look;
+    for (n, gate) in ctx.kit.gates.iter().enumerate() {
+        let Gate::Joined(h) = gate else { continue };
+        let good = ctx.kit.goods[*h as usize].good;
+        let known = |r: &RecipeId| look.facts.recipes[*r].knows.iter().map(|i| look.board.known[(town, *i)]).try_fold(Day(i32::MIN / 2), |since, k| (k.skill > 0.0).then_some(since.max(k.since)));
+        let since = if look.board.wares[(town, look.facts.find.good_ware[good])].price.is_none() { None } else { look.facts.find.made_by[good].iter().filter(|r| !look.facts.recipes[**r].forbidden).filter_map(known).min() };
+        g.gates[n] = since.map_or(0.0, |since| g.wealthy() * (1.0 - maths::exp(-(ctx.day.years_since(since).max(0.0)) / ctx.given(&JOINS_YEARS)))) as f32;
     }
 }
 
