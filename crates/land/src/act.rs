@@ -5,6 +5,7 @@
 //! counted twice over, as a site and in the shares of the tracts below it, and the two are
 //! kept the same by keeping with each site how much it takes of which tract.
 
+use crate::cells::Near;
 use crate::given::*;
 use crate::{
     Fallen, GroundAct, GroundDone, Holding, Houses, Land, Lode, Pond, Refused, Row, Shape, Shaping, Site, SiteUse, Street, StreetPlan, Tract, Use, Wet, ask,
@@ -267,6 +268,7 @@ fn take(land: &mut Land, holder: Party, what: SiteUse, edge: &Ring, gate: Spot, 
     let id = land.sites.next_id();
     let at = shapes::inner_spot(&edge);
     land.near.put_site(id, what, &edge);
+    land.near.put_yard(holder, id);
     if is_levelled(what) && level_m.is_finite() { shape(land, edge.clone(), Shape::Level(level_m), day); }
     land.sites.add(Site {
         // The same thing begun on the same day at the same place is the same thing in two
@@ -309,6 +311,7 @@ fn hand(land: &mut Land, site: SiteId, to: Party, day: Day) -> Answer {
         give(land, t, what, to, n, day);
     }
     land.sites[site].holder = to;
+    land.near.put_yard(to, site);
     Ok(GroundDone::Done)
 }
 
@@ -394,15 +397,23 @@ fn pass_on(land: &mut Land, from: Party, to: Party, day: Day) -> Answer {
     }
     let who = Arc::make_mut(&mut land.near.who);
     for t in tracts { who.remove(&(from, t)); }
-    for (_, s) in land.sites.iter_mut() {
-        if s.gone.is_none() && s.holder == from { s.holder = to; }
+    let (yards, streets) = (Near::all_of(&land.near.yards, from), Near::all_of(&land.near.houses, from));
+    for id in yards {
+        Arc::make_mut(&mut land.near.yards).remove(&(from, id));
+        let s = &mut land.sites[id];
+        if s.gone.is_some() || s.holder != from { continue; }
+        s.holder = to;
+        land.near.put_yard(to, id);
     }
-    for (_, s) in land.streets.iter_mut() {
+    for id in streets {
+        Arc::make_mut(&mut land.near.houses).remove(&(from, id));
+        let s = &mut land.streets[id];
         if s.gone.is_some() || !s.houses.iter().any(|h| h.owner == from) { continue; }
         for h in std::mem::take(&mut s.houses) {
             let owner = if h.owner == from { to } else { h.owner };
             put_houses(s, Houses { owner, ..h });
         }
+        land.near.put_houses(to, id);
     }
     Ok(GroundDone::Done)
 }
@@ -522,6 +533,7 @@ fn fall(land: &mut Land, street: StreetId, of: Row, count: u32, day: Day) -> Ans
 fn house(land: &mut Land, street: StreetId, houses: Houses) -> Answer {
     let s = standing(land, street)?;
     if houses.count == 0 { return Ok(GroundDone::Done); }
+    let owner = houses.owner;
     put_houses(s, Houses { empty: houses.empty.min(houses.count), ..houses });
     // The stones of the old walls are in the new ones.
     let mut over = houses.count;
@@ -534,6 +546,7 @@ fn house(land: &mut Land, street: StreetId, houses: Houses) -> Answer {
     // May come to more than the front there is. Then some stand in courts behind, and
     // whoever lays out streets can see that this one is full.
     s.built_m += houses.count as f32 * s.plan.front_m();
+    land.near.put_houses(owner, street);
     Ok(GroundDone::Done)
 }
 
@@ -585,6 +598,7 @@ fn hand_houses(land: &mut Land, street: StreetId, (build, built): (BuildId, i32)
     if handed.is_empty() && count > 0 { return Err(Refused::NotHeld); }
     s.houses.retain(|h| h.count > 0);
     for h in handed { put_houses(s, h); }
+    land.near.put_houses(to, street);
     Ok(GroundDone::Houses(count - left))
 }
 
