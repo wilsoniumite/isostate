@@ -77,7 +77,9 @@ A pair of two noughts in `limits` says nothing, and is no limit.
 
 What one unit of each want is, by which every good says how much it `serves`, stands at the
 head of `people/wants.toml`. A good that can give only a part of a want, however cheap it is, says
-so with `at_most`: shoes are a quarter of what somebody wears, and no coat.
+so with `at_most`: shoes are a quarter of what somebody wears, and no coat. One that serves several is
+bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
+and is bought because it is liked.
 
 ## Where things stand
 

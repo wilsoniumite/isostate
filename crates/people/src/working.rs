@@ -84,6 +84,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
     }
 
+    crate::hours::how_busy(ctx, g);
     let (free, able) = (g.free(), g.able.own + g.able.other);
     let idle = if able > 0.0 { (free[0] + free[1] - g.on_ground()[1] as f32) / able } else { 0.0 };
     g.idle_weeks = if idle < 0.05 { g.idle_weeks * 0.5 } else { g.idle_weeks * 0.97 + idle };

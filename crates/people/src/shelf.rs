@@ -407,7 +407,10 @@ impl Shelf {
             return Some(yearly / much);
         }
         let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum();
-        Some(yearly * own / all)
+        // Where bacon fills for less than bread does, its taste is had for next to nothing, and not for
+        // nothing: people would eat it alone.
+        const NEXT_TO_NOTHING: f64 = 0.05;
+        Some(yearly * (own / all).max(NEXT_TO_NOTHING / much))
     }
 
     /// The cold of this week in this town, beside a cool country's year.
@@ -519,6 +522,7 @@ impl Shelf {
     /// and the habit changes only when that is plain.
     fn bought_for(&mut self, ctx: &Ctx, h: usize) {
         let g = &ctx.kit.goods[h];
+        if g.always { return; }
         // A want for which nothing is bought yet is worth what it would cost by the cheapest thing that
         // serves it, if it were bought for that alone.
         let alone = |w: usize| {

@@ -99,6 +99,8 @@ base::givens! { pub GIVENS:
     REST = 0.012, "worth", WorkedOut, "a third of what an hour's pay is worth to a labourer of 1750 by the reckoning at the head of wants.toml (0.036)";
     /// How much more a further hour of rest is worth as the year of work grows longer.
     REST_BENDS = 5.0, "power", WorkedOut, "by the same reckoning an hour's pay was worth 0.0197 in 1904, when people worked 2,650 hours, 0.0049 in 1950 (2,050) and 0.0018 in 2002 (1,600; comparison/reading/spending.md): each tenth off the year goes with some two fifths off that";
+    /// Weeks over which somebody who finds work feels that he has no rest, and the other way round.
+    RESTS_WEEKS = 6.0, "weeks", Chosen, "a guess";
     /// How many times the worth of an hour's rest an hour's pay has to be worth before anybody goes to work for it: the way there, and the tired evening.
     TOIL = 1.7, "ratio", WorkedOut, "the mean of 1904, 1950 and 2002 in the same reckoning (1.7, 1.5 and 1.9). In 1750 it was 3: custom, and not the wish of those who worked, kept the days few";
     /// Years over which the custom of a town follows what people there would like.

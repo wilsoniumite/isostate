@@ -317,6 +317,10 @@ pub struct Good {
     /// The most of a want that can come of this one good, as a share, for each that it serves: a man
     /// needs shoes, and they are no coat. Left out: all of it.
     pub at_most: Option<f64>,
+    /// Of several wants that it serves, the one for whose sake anybody buys it, whatever the others cost.
+    /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
+    /// another way.
+    pub bought_for: Option<String>,
     /// Something a home keeps and uses for years: how many. Nought for what is used up.
     pub lasts_years: f64,
     /// What has to be in the home first: a stove, a pipe, a wire.

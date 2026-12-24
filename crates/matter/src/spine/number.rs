@@ -219,6 +219,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         travels: g.travels,
         serves: g.serves.iter().filter(|(_, n)| **n > 0.0).filter_map(|(w, n)| Some((*keys.wants.get(w)?, *n))).collect(),
         at_most: g.at_most.unwrap_or(1.0).clamp(0.0, 1.0),
+        bought_for: g.bought_for.as_ref().and_then(|w| keys.wants.get(w).copied()),
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),

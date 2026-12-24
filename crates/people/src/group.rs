@@ -237,6 +237,8 @@ pub(crate) struct Group {
     /// The logarithm of what a coin more is worth to it (units of worth a pound).
     pub ln_worth: f64,
     pub poor: bool,
+    /// What an hour of rest is worth to it beside what it is to whoever is at work all the year, 0 to 1.
+    pub rests: f32,
     /// Pounds a year that it means to spend, as it last reckoned.
     pub spends: f32,
     /// Grown people it takes to eat as much as it does.
@@ -336,6 +338,7 @@ impl Group {
             ln_worth: 0.0,
             poor: false,
             spends: 0.0,
+            rests: 0.5,
             mouths: 0.0,
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],

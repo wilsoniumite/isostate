@@ -74,13 +74,21 @@ impl Group {
 /// Once a week: what to do on the ground, what is in the larder, and whether to ask for more.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let hold = ctx.look.board.holds(g.id).copied();
-    let floor = rest(town.times.rest, g) as f32;
     let mut work = hold.map_or([(0.0, 0.0); 5], |h| h.work);
-    for w in &mut work {
-        if w.0 <= floor || w.1 <= 0.0 { *w = (0.0, 0.0); }
-    }
     work.sort_by(|a, b| b.0.total_cmp(&a.0));
     let free = g.free();
+    // The best paid first, and each as far as an hour of it is worth more than the rest that is left
+    // when it is done: whoever has little else to do weeds for what no hired man would.
+    let all = g.able.kitchen + g.able.own + g.able.other;
+    let whole = if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { town.times.rest * maths::exp(-g.ln_worth) };
+    let mut busy = (all - g.able.kitchen - free[0] - free[1]).max(0.0) as f64;
+    for w in &mut work {
+        // As busy as this at the most.
+        let most = if whole > 0.0 { maths::pow((w.0 as f64 / whole).max(0.0), 1.0 / ctx.given(&REST_BENDS)) * all as f64 } else { f64::INFINITY };
+        let much = (w.1 as f64).min((most - busy).max(0.0));
+        *w = if much > 0.0 && w.0 > 0.0 { (w.0, much as f32) } else { (0.0, 0.0) };
+        busy += w.1 as f64;
+    }
     let mut left = g.able.kitchen + free[0] + free[1];
     g.own.misses = 0.0;
     for w in &work {

@@ -116,6 +116,8 @@ pub(crate) struct HomeGood {
     pub serves: Vec<(usize, f64)>,
     /// Which of them it is bought for until prices show better ([`crate::shelf::Offer::main`]).
     pub first: u8,
+    /// It is that one for good (`bought_for` in the facts).
+    pub always: bool,
     /// The most of a want that can come of it, as a share.
     pub at_most: f64,
     pub lasts: f64,
@@ -281,6 +283,8 @@ impl Kit {
             }
             // A loaf from the baker gives hours back as well.
             let eaten = g.serves.iter().any(|s| Some(s.0) == all.want("food"));
+            let always = g.bought_for.and_then(|w| serves.iter().position(|s| s.0 == w.index()));
+            if let Some(n) = always { first = n; }
             let runs = !g.uses.is_empty() || eaten || matches!(g.travels, Travels::Never | Travels::Pipe);
             let home = g.serves.iter().any(|s| Some(s.0) == home_things);
             goods.push(HomeGood {
@@ -288,6 +292,7 @@ impl Kit {
                 ware: all.ware(Ware::Good(id)),
                 serves,
                 first: first as u8,
+                always: always.is_some(),
                 at_most: g.at_most,
                 lasts: g.lasts_years,
                 fresh: g.lasts_years <= 0.0 && g.spoils_a_day > keeps_from,

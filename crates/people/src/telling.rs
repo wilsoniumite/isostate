@@ -6,7 +6,7 @@ use crate::given::*;
 use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::kit::Kit;
 use crate::learning::pay_gap;
-use crate::purse::{LaidOut, last_and_next, mouths};
+use crate::purse::{LaidOut, last_and_next, lays_out, mouths};
 use crate::town::{Ages, Ctx, Town};
 use base::*;
 use board::{Block, Board, Card, Fact, GroupLine, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
@@ -209,13 +209,8 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     blocks.push(number("people.card.childhood", g.childhood as f64, Unit::Ratio));
 
     // Where the purse goes, want by want.
-    let mut spent: Vec<(Said, f64)> = kit
-        .wants
-        .iter()
-        .enumerate()
-        .map(|(w, _)| (Said::new("people.want").with(Arg::Want(WantId::new(w))), g.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.more)))
-        .filter(|s| s.1 > 0.0)
-        .collect();
+    let spent = lays_out(ctx, town, g, g.spends as f64).wants;
+    let mut spent: Vec<(Said, f64)> = spent.into_iter().enumerate().filter(|s| s.1 > 0.0).map(|(w, coin)| (Said::new("people.want").with(Arg::Want(WantId::new(w))), coin)).collect();
     spent.sort_by(|a, b| b.1.total_cmp(&a.1));
     blocks.push(Block::Shares { term: Word::new("people.card.purse"), parts: spent });
 

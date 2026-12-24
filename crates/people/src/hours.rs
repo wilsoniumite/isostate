@@ -61,14 +61,24 @@ pub(crate) fn let_do(ctx: &Ctx, town: &Town, age: f64) -> f64 { 1.0 - ctx.given(
 /// of work is long, and much less where people have evenings and Saturdays already.
 pub(crate) fn rest_worth(ctx: &Ctx, year: f64) -> f64 { ctx.given(&REST) * maths::pow(year / ctx.given(&cost::YEAR_HOURS).max(1.0), ctx.given(&REST_BENDS)) }
 
-/// What an hour of rest is worth to a group, in pounds, where such an hour is worth so much
-/// ([`rest_worth`]). A coin is worth less to those who have many, so they want more for it.
+/// What an hour of rest is worth to a group, in pounds, where such an hour is worth so much to whoever
+/// works the whole year ([`rest_worth`]). A coin is worth less to those who have many, so they want
+/// more for it. And whoever has sat idle half of the year has rest enough: he goes out for next to
+/// nothing, if only somebody has work ([`how_busy`]).
 ///
 /// Whoever has not enough to eat does not weigh rest at all. A coin is worth little to them as
 /// well when a loaf costs a hundred of them, and by that reckoning the hungry asked a thousand
 /// times the usual wage: farms with full ricks could hire nobody, and there was less bread still.
 pub(crate) fn rest(worth: f64, g: &Group) -> f64 {
-    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { worth * maths::exp(-g.ln_worth) }
+    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { worth * g.rests as f64 * maths::exp(-g.ln_worth) }
+}
+
+/// Once a week: how much of what a full year's rest is worth an hour of it is worth to a group that is so
+/// busy.
+pub(crate) fn how_busy(ctx: &Ctx, g: &mut Group) {
+    let able = (g.able.own + g.able.other) as f64;
+    let busy = if able > 0.0 { (1.0 - g.idle() / able).clamp(0.0, 1.0) } else { 1.0 };
+    Group::glide(&mut g.rests, maths::pow(busy, ctx.given(&REST_BENDS)), ctx.given(&RESTS_WEEKS));
 }
 
 /// What a home does for itself.
@@ -143,7 +153,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
 
     // The house. What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
     let homes = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
-    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest) };
+    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest * g.rests as f64) };
     let spared = if homes > 0.0 { g.spared as f64 / (homes * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
     let home = house(ctx, hour, 1.0 - (1.0 - spared) * times.house);
     let asks = homes * home.hours + small * ctx.given(&CHILD_HOURS);

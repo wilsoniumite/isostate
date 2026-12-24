@@ -473,6 +473,7 @@ bulk_m3 = 3.0
 half_spoiled_days = 20
 travels = "boxed"
 serves = { food = 0.27, table = 1.5 }
+bought_for = "table"
 wikipedia = "Vegetable"
 mark = "unchecked"
 source = "270 kcal a kilogram, between lettuce and carrots; onions keep a winter, peas two days"
@@ -485,6 +486,7 @@ bulk_m3 = 2.5
 half_spoiled_days = 40
 travels = "boxed"
 serves = { food = 0.5, table = 3 }
+bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
 source = "500 kcal a kilogram; apples keep to spring, berries a day; dates and raisins are fruit that has dried"
@@ -685,6 +687,7 @@ bulk_m3 = 1.5
 half_spoiled_days = 5
 travels = "boxed"
 serves = { food = 2.3, table = 10 }
+bought_for = "table"
 wikipedia = "Meat"
 mark = "unchecked"
 source = "on the bone, 2,300 kcal a kilogram; two days in summer, two weeks in frost"
@@ -708,6 +711,7 @@ bulk_m3 = 1.2
 half_spoiled_days = 700
 travels = "boxed"
 serves = { food = 4.4, table = 4 }
+bought_for = "table"
 at_most = 0.25
 wikipedia = "Tallow"
 mark = "unchecked"
@@ -967,6 +971,7 @@ bulk_m3 = 1.1
 half_spoiled_days = 2
 travels = "tank"
 serves = { food = 0.65, table = 1 }
+bought_for = "table"
 wikipedia = "Milk"
 mark = "unchecked"
 source = "650 kcal a litre; sour in two days without cold"
@@ -979,6 +984,7 @@ bulk_m3 = 2.2
 half_spoiled_days = 35
 travels = "boxed"
 serves = { food = 1.45, table = 8 }
+bought_for = "table"
 wikipedia = "Egg as food"
 mark = "unchecked"
 source = "19,000 eggs of 53 grams, 1,450 kcal a kilogram"
@@ -991,6 +997,7 @@ bulk_m3 = 1.1
 half_spoiled_days = 300
 travels = "boxed"
 serves = { food = 5.0, table = 12 }
+bought_for = "table"
 wikipedia = "Cheese"
 mark = "unchecked"
 source = "salt butter 7,300 kcal and hard cheese 4,000, a third of the one to two of the other"
@@ -1059,6 +1066,7 @@ bulk_m3 = 1.4
 half_spoiled_days = 2
 travels = "boxed"
 serves = { food = 0.75, table = 6 }
+bought_for = "table"
 wikipedia = "Fish as food"
 mark = "unchecked"
 source = "as landed; six tenths of it is eaten, 750 kcal a kilogram of the whole"
@@ -1298,6 +1306,7 @@ bulk_m3 = 1.3
 half_spoiled_days = 500
 travels = "boxed"
 serves = { food = 3.3, table = 13 }
+bought_for = "table"
 wikipedia = "Curing (food preservation)"
 mark = "unchecked"
 source = "bacon, ham, salt beef, stockfish and salt herring: 3,300 kcal a kilogram, less for the fish"
@@ -1376,6 +1385,7 @@ bulk_m3 = 1.3
 half_spoiled_days = 3000
 travels = "boxed"
 serves = { food = 0.9, table = 5 }
+bought_for = "table"
 common = 1880
 wikipedia = "Canning"
 mark = "unchecked"
@@ -1477,6 +1487,7 @@ bulk_m3 = 2.0
 half_spoiled_days = 500
 travels = "boxed"
 serves = { food = 1.0, table = 6 }
+bought_for = "table"
 needs_at_home = ["refrigerator"]
 common = 1960
 wikipedia = "Frozen food"
@@ -1550,6 +1561,7 @@ weight_kg = 1000
 bulk_m3 = 1.2
 travels = "sacks"
 serves = { food = 3.9, table = 15 }
+bought_for = "table"
 at_most = 0.3
 wikipedia = "Sugar"
 mark = "unchecked"
@@ -1677,6 +1689,7 @@ bulk_m3 = 1.25
 half_spoiled_days = 700
 travels = "tank"
 serves = { food = 8.8, table = 4 }
+bought_for = "table"
 at_most = 0.25
 wikipedia = "Vegetable oil"
 mark = "unchecked"

@@ -121,6 +121,8 @@ pub struct Good {
     pub serves: Vec<(WantId, f64)>,
     /// The most of a want that can come of it, as a share. 1 for nearly everything.
     pub at_most: f64,
+    /// The want it is bought for, if that does not hang on what things cost.
+    pub bought_for: Option<WantId>,
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
