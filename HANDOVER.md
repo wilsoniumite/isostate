@@ -49,12 +49,13 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, and a second way for every need. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 15:44 |
+| Piece | Copy | Branch | State at 16:06 |
 |---|---|---|---|
 | a country that feeds itself | `.../copies/feeds-*` | `piece/feeds-itself` | three investigators, a builder after them |
 | merchants who close a gap | `.../copies/gaps-close` | `piece/gaps-close` | builder |
 | ways, what is left | `.../copies/ways-rest` | `piece/ways-rest` | builder |
 | a roof of one's own | `.../copies/own-roof` | `piece/own-roof` | builder |
+| who hears whom (page 22) | `.../copies/who-hears` | `piece/who-hears` | builder |
 | whoever loses learns, and the home of judgements | `.../copies/learned-losses` | `piece/learned-losses` | builder |
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
@@ -69,9 +70,16 @@ only when somebody has opened it on a real Mac. The Linux archive is four times 
 Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four minutes): 0.12.0 passed
 every smoke test and starved a country of 1900, since the test lives a month.
 
-Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `feeds_itself`, then `who_hears` (page 22 of the design), then `one_store` and `bold_founders`, which need it (Stella's order); `own_masters` (same files as `feeds_itself`), `coin_at_work` (B8 of `ROADMAP.md`), `gaps_close`,
-`ways_rest`, `law_and_offices`, `said_once`, `one_holder`; `late_works` (row 18); `OPEN.md` sorted
-by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
+**The order** (changed on 24 December in the afternoon). Stella: hunger and merchants "after those are like properly investigated and built
+and in"; what is under way may go on, so long as the systems she talked about are not held back: "those kind of should take priority, really."
+1. `learned_losses` with the home of judgements, and `who_hears` (page 22): both being built.
+2. `one_store`, as soon as `crates/judging` stands, on the branch where people really eat. It has people/{buying,making,purse,own,shelf}.rs; what the
+   judge of the hunger says about how much is kept and when it is bought goes into it, and `feeds_itself` takes the rest.
+3. `bold_founders` after `gaps_close` and `learned_losses`. Fear and hope that are heard of come last of these, when `who_hears` is in.
+4. `feeds_itself` beside them. No version goes out before people really eat, and what later briefs rest on is measured again then, `own_masters`
+   above all.
+5. `said_once`, `one_holder`, `coin_at_work`, `own_masters`, `law_and_offices`, `late_works` (row 18); `OPEN.md` sorted by crate and cleared; `quick` again
+   with the computer to itself; `pop_in` last of all.
+Never more than some seven at a time. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
