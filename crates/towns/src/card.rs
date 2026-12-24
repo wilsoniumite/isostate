@@ -36,7 +36,7 @@ fn farmhouses(look: &Look, id: TractId) -> Option<Vec<Block>> {
     let mut out = vec![Block::Heading("towns.card.farmhouses".into())];
     out.push(Block::Fact(Fact { term: "towns.card.farmhouses.are".into(), value: Value::Number(all as f64, Unit::Count), parts: vec![("towns.card.farmhouses.lived_in".into(), (all - empty) as f64), ("towns.card.farmhouses.empty".into(), empty as f64)], measure: None }));
     let parts = homes.iter().map(|h| (Said::new("towns.card.build_of").with(Arg::Number(h.count as f64, Unit::Count)).with(Arg::Build(h.build)).with(Arg::Year(h.built)), h.count as f64)).collect();
-    out.push(Block::Shares { term: "towns.card.by_kind".into(), parts });
+    out.push(Block::Shares { term: "towns.card.farmhouses.kinds".into(), parts });
     Some(out)
 }
 
