@@ -70,6 +70,7 @@ const ASKED: [LivesOn; 3] = [LivesOn::Business, LivesOn::Property, LivesOn::Land
 fn by(world: &World, by: By) -> String {
     match by {
         By::Road => "by the road".into(),
+        By::Passed => "told on from town to town".into(),
         By::Trade => "with the goods".into(),
         By::Movers => "from those who moved".into(),
         By::Told(g) => format!("by {}", world.facts().goods[g].name),
@@ -153,11 +154,11 @@ fn of_town(world: &World, t: TownId) {
     let board = world.board();
     let (town, Some(line)) = (&board.towns[t], board.hearing.towns.get(t)) else { return };
     println!("\n{} ({} in the town, {} round it), word {:.2}, at home {}", town.name, town.people, town.country, line.word, ASKED.map(|l| format!("{:.1}%", 100.0 * line.at_home(l))).join(" / "));
-    println!("  {:<18} {:>6} {:>7} {:>24} {:>24}  {}", "hears of", "hours", "talk", "share B / P / L", "days B / P / L", "mostly");
+    println!("  {:<18} {:>6} {:>7} {:>24} {:>24}  {}", "hears of", "hours", "talk", "share B / P / L", "days B / P / L", "mostly; and first");
     for e in &line.from {
         let hours = board.person_goes(t, e.town).map_or("-".to_string(), |r| format!("{:.0}", r.hours));
         let three = |of: &[f32; 7], times: f32, n: usize| ASKED.map(|l| format!("{:.n$}", of[l as usize] * times)).join(" / ");
-        println!("  {:<18} {:>6} {:>7.3} {:>24} {:>24}  {}", board.towns[e.town].name, hours, e.talk, three(&e.share, 100.0, 2), three(&e.days, 1.0, 1), by(world, e.by));
+        println!("  {:<18} {:>6} {:>7.3} {:>24} {:>24}  {}", board.towns[e.town].name, hours, e.talk, three(&e.share, 100.0, 2), three(&e.days, 1.0, 1), if e.by == e.first { by(world, e.by) } else { format!("{}; {}", by(world, e.by), by(world, e.first)) });
     }
 }
 

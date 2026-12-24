@@ -25,7 +25,7 @@ use base::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-/// What brings most of the news from a town.
+/// How news comes from a town.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum By {
     /// People who go to and fro.
@@ -39,13 +39,17 @@ pub enum By {
     Told(GoodId),
     /// The same by a wire or through the air.
     Wire(GoodId),
+    /// Nobody brings it all the way: it is told on from town to town.
+    Passed,
 }
 
 /// A town of which another hears.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ear {
     pub town: TownId,
+    /// What brings most of the talk of it; and what brings the first news to those who trade.
     pub by: By,
+    pub first: By,
     /// How much talk of it there is among all who live here together. One is as much as there is of a market town of
     /// ten thousand next door by the road alone, twice.
     pub talk: f32,

@@ -22,13 +22,20 @@ each in the code first: some were done by their owner in the same hour.
   the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
-  asked for every good and town it would take a tenth of a day. (b) A pit or a mill that was closed since the news left is not
-  counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them. (c) That somebody could not pay is heard elsewhere as late as other news, but only the last
-  time counts for that (`cost::trust`, `believed_by`), and that he is behind today everybody sees at once. So are a university's fees seen and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`). (d) A telephone or telegraph
-  needs an office or a set at both ends and no line between the towns: nobody pays for one but by the wear of the wire. (e) Homes of 1900 hardly buy telegrams (0.01 a head
-  in a year, where Britain sent two), so news is older there than in the region of 1850, where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`,
-  `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND` and `afar` in the facts. `HEARS_IT` and what a letter costs are worked out. (g) Works and offices buy no telegrams and no
-  papers, so what a merchant hears by wire he has from his family's own.
+  asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) A pit or a mill that was closed since
+  the news left is not counted as standing any more by founders elsewhere, though they cannot know: only what was begun since is hidden from them.
+  (c) That somebody could not pay is heard elsewhere as late as other news, but only the last time counts for that (`cost::trust`, `believed_by`), and that he
+  is behind today everybody sees at once. So are a university's fees seen, and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`).
+  (d) A telephone or a telegram needs a set or an office at both ends and no line between the towns: nobody pays for one but by the wear of the wire. No office was
+  founded in six years from 1838 (wire works stopped for want of nails and boards); a country that opens in 1845 has some, and the others follow within weeks.
+  (e) Homes of 1900 hardly buy telegrams (0.01 a head in a year, where Britain sent two), so news is older there (3 days between two towns) than in the
+  region of 1850 (under a day), where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`, `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND`, and `afar` in
+  the facts. (g) Works, offices and merchants buy letters or none, and no telegrams: what a merchant hears by wire he has from his family's own. (h) New ideas take a fifth
+  to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
+  Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
+  (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
+  middle one, but each town's own frights still weigh most. Whoever builds fear says whether that is enough. (j) A harvest that failed in the largest town of a region of 1850
+  moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun

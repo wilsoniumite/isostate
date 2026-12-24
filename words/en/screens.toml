@@ -915,6 +915,7 @@
 "town.hears" = "Of what they hear, from other towns"
 "tip.town.hears" = "News comes with carters, movers and letters, and later by wire. Below stand the two towns of whom most is told here, and the one whose news takes longest, with how old it is when a merchant has it. The map view Who hears whom shows all of them."
 "town.hears.road" = "by people on the road"
+"town.hears.passed" = "told on from town to town"
 "town.hears.trade" = "with the goods"
 "town.hears.movers" = "by those who moved"
 "town.hears.told" = "by {0}"

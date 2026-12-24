@@ -182,19 +182,25 @@ pub(crate) fn hears(asked: &Asked) -> Laid {
     let only = asked.chosen.town;
     // As whoever trades has it. He has it first, and the others within the week.
     let trades = board::LivesOn::Business as usize;
-    let mut told: Vec<(TownId, &board::Ear)> = Vec::new();
+    // Who hears, of whom, how much, and how many days old.
+    let mut told: Vec<(TownId, TownId, f32, f32)> = Vec::new();
     for (t, _) in board.towns_alive().filter(|(t, _)| only.is_none_or(|o| o == *t)) {
         let Some(line) = board.hearing.towns.get(t) else { continue };
         let most = if only.is_some() { usize::MAX } else { 2 };
-        told.extend(line.from.iter().filter(|e| e.days[trades].is_finite() && board.towns.get(e.town).is_some_and(|x| x.gone.is_none())).take(most).map(|e| (t, e)));
+        told.extend(line.from.iter().filter(|e| e.days[trades].is_finite() && board.towns.get(e.town).is_some_and(|x| x.gone.is_none())).take(most).map(|e| (t, e.town, e.talk, e.days[trades].max(1.0))));
+        // Those of whom he hears only through others.
+        if only.is_some() {
+            let more = board.towns_alive().filter(|(s, _)| *s != t && line.ear(*s).is_none()).filter_map(|(s, _)| Some((t, s, 0.0, board.news_takes(t, board::LivesOn::Business, s)?.max(1.0) as f32)));
+            told.extend(more);
+        }
     }
-    let days = told.iter().map(|t| t.1.days[trades].max(1.0));
+    let days = told.iter().map(|t| t.3);
     let (Some(first), Some(last)) = (days.clone().reduce(f32::min), days.reduce(f32::max)) else { return Laid::nothing(asked) };
     let ends = (first, last.max(first + 1.0));
     let shades = Shades::new(asked.view().hooks.inks, ends, false);
     let all: Vec<Arc> = told
         .iter()
-        .filter_map(|(t, e)| Some(Arc { from: board.towns.get(e.town)?.middle, to: board.towns[*t].middle, much: e.talk.max(1e-6), ink: shades.mark(e.days[trades].max(1.0)), of: Some(Thing::Town(e.town)) }))
+        .filter_map(|(t, from, talk, days)| Some(Arc { from: board.towns.get(*from)?.middle, to: board.towns[*t].middle, much: talk.max(1e-6), ink: shades.mark(*days), of: Some(Thing::Town(*from)) }))
         .collect();
     let mut laid = Laid::new(asked, Vec::new());
     // A thread for each, however little is told: that nothing comes from there would be wrong.
@@ -205,7 +211,7 @@ pub(crate) fn hears(asked: &Asked) -> Laid {
     key::scale(&mut laid.key, &shades, ends, false, Unit::Days);
     // Under each name stands how many days its news takes; of a view of all, the part of what is heard there that comes from others.
     laid.towns = match only {
-        Some(_) => told.iter().map(|(_, e)| (e.town, e.days[trades].max(1.0))).collect(),
+        Some(_) => told.iter().map(|t| (t.1, t.3)).collect(),
         None => Vec::new(),
     };
     laid
@@ -235,7 +241,8 @@ pub(crate) fn says_hears(asked: &Asked, at: Spot) -> Option<Said> {
         return Some(Said::new("view.says.hears_all").with(Arg::Town(there)).with(Arg::Number(board.hears_of_others(there), Unit::Share)));
     };
     let ear = board.hearing.towns.get(here)?.ear(there).filter(|e| e.days[trades].is_finite())?;
-    let word = match ear.by {
+    let word = match ear.first {
+        board::By::Passed => "view.says.hears.passed",
         board::By::Road => "view.says.hears.road",
         board::By::Trade => "view.says.hears.trade",
         board::By::Movers => "view.says.hears.movers",
@@ -243,7 +250,7 @@ pub(crate) fn says_hears(asked: &Asked, at: Spot) -> Option<Said> {
         board::By::Wire(_) => "view.says.hears.wire",
     };
     let said = Said::new(word).with(Arg::Town(here)).with(Arg::Town(there)).with(Arg::Number((ear.days[trades].round() as f64).max(1.0), Unit::Days));
-    Some(match ear.by { board::By::Told(g) | board::By::Wire(g) => said.with(Arg::Good(g)), _ => said })
+    Some(match ear.first { board::By::Told(g) | board::By::Wire(g) => said.with(Arg::Good(g)), _ => said })
 }
 
 // ---------------------------------------------------------------- works

@@ -23,7 +23,7 @@ pub(crate) fn heard_by(ear: &Ear, here: TownId) -> Said {
     match ear.by {
         By::Trade => said("knowing.because.trade"),
         By::Movers => said("knowing.because.movers"),
-        By::Road => said("knowing.because.road"),
+        By::Road | By::Passed => said("knowing.because.road"),
         By::Told(good) => said("knowing.because.told").with(Arg::Good(good)),
         By::Wire(good) => said("knowing.because.wire").with(Arg::Good(good)),
     }

@@ -60,7 +60,8 @@ fn hears(c: &Ctx, id: TownId) -> El<Act> {
     let days = |e: &board::Ear| f64::from(e.days[trades]);
     let told: Vec<&board::Ear> = line.from.iter().filter(|e| days(e).is_finite()).collect();
     let Some(last) = told.iter().copied().max_by(|a, b| days(a).total_cmp(&days(b))) else { return El::Nothing };
-    let by = |e: &board::Ear| match e.by {
+    let by = |e: &board::Ear| match e.first {
+        board::By::Passed => c.w("town.hears.passed"),
         board::By::Road => c.w("town.hears.road"),
         board::By::Trade => c.w("town.hears.trade"),
         board::By::Movers => c.w("town.hears.movers"),

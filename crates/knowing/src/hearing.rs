@@ -244,7 +244,7 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
     };
     let parts: Vec<Vec<f64>> = ways.iter().map(|(_, w)| pairs.iter().map(|p| part(w, p)).collect()).collect();
 
-    let mut ears: Vec<Ear> = pairs.iter().map(|p| Ear { town: p.town, by: By::Road, talk: 0.0, share: [0.0; LIVES], days: [f32::INFINITY; LIVES] }).collect();
+    let mut ears: Vec<Ear> = pairs.iter().map(|p| Ear { town: p.town, by: By::Road, first: By::Road, talk: 0.0, share: [0.0; LIVES], days: [f32::INFINITY; LIVES] }).collect();
     let mut brings: Vec<Vec<f64>> = pairs.iter().map(|p| p.meets.to_vec()).collect();
     brings.iter_mut().for_each(|b| b.resize(3 + ways.len(), 0.0));
     let mut late = vec![vec![f32::INFINITY; look.board.towns.len()]; LIVES];
@@ -265,18 +265,21 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
             let met = p.meeting() * about;
             let mut days = p.way.filter(|_| met > 0.0).map_or(f64::INFINITY, |way| way + look.given(&TOLD_WITHIN) / met);
             // By what he reads and has in the house, the slowest first: who has the quicker one too has it by that.
-            let mut read: Vec<(f64, f64)> = Vec::new();
+            let mut read: Vec<(f64, f64, By)> = Vec::new();
+            let mut first = if p.meets[1] >= p.meets[0] { By::Trade } else { By::Road };
             for ((hours, w), parts) in ways.iter().zip(&parts) {
                 // The paper has it from others itself: see `from_market_to_market`.
                 if w.tells.to_all && !w.tells.by_wire { continue; }
                 let much = hours[l] as f64 * parts[n];
                 let way = if w.tells.by_wire { 0.0 } else { match p.way { Some(way) => way, None => continue } };
-                if much > 0.0 { read.push((way + w.tells.waits_days, 1.0 - maths::exp(-much / look.given(&HEARS_IT).max(1e-9)))); }
+                if much > 0.0 { read.push((way + w.tells.waits_days, 1.0 - maths::exp(-much / look.given(&HEARS_IT).max(1e-9)), if w.tells.by_wire { By::Wire(w.good) } else { By::Told(w.good) })); }
             }
             read.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for (there, uses) in read {
+            for (there, uses, by) in read {
+                if there < days && uses >= 0.5 { first = by; }
                 if days.is_infinite() { if uses >= 0.5 { days = there; } } else if there < days { days = maths::lerp(days, there, uses); }
             }
+            if lives == LivesOn::Business { ears[n].first = first; }
             if days <= NO_NEWS { late[l][p.town.index()] = days as f32; }
         }
     }
@@ -332,6 +335,9 @@ fn from_market_to_market(k: &Knowing, look: &Look, t: TownId, late: &[Vec<f32>],
     }
     for ear in &mut line.from {
         for (l, days) in all.iter().enumerate() { ear.days[l] = days[ear.town.index()]; }
+        // Whoever has it sooner from a town between hears it there.
+        let trades = LivesOn::Business as usize;
+        if ear.days[trades] < 0.95 * late[trades][ear.town.index()] { ear.first = By::Passed; }
     }
     line.from.retain(|e| e.talk > 1e-4 || e.days.iter().any(|d| d.is_finite()));
     line.from.sort_by(|a, b| b.talk.total_cmp(&a.talk).then(a.town.cmp(&b.town)));
