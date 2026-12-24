@@ -181,7 +181,7 @@ fn loads(c: &Ctx, t: &Through) -> El<Act> {
     for (l, _) in &t.run { if let Some(x) = c.sight.ways.links.get(*l) { on.insert(*l, x.length_m); } }
     let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
     for f in &b.flows {
-        let Some(route) = b.routes.get(f.from).and_then(|r| r.loads.get(f.to)).and_then(|r| r.as_ref()) else { continue };
+        let Some(route) = b.load_goes(f.from, f.to) else { continue };
         let along: f64 = route.links.iter().filter_map(|l| on.get(&l.0)).sum();
         if along > 0.0 { *goods.entry(f.good).or_default() += f.a_month.to_f64() * MONTHS * c.facts().goods[f.good].weight_t * along; }
     }
