@@ -180,13 +180,25 @@ source = "From memory: The first hybrid maize sold, about 1925. Effect a guess, 
 [[idea]]
 key = "combine"
 branch = "fields"
-year = 1935
+year = 1917
 after = ["tractor", "reaper", "threshing_machine"]
 in_use = [["tractor", "petrol_engine", "diesel_engine"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
 craft = "farm_machines"
 wikipedia = "Combine harvester"
 mark = "unchecked"
-source = "From memory: The first combines that drove themselves, about 1935."
+marks = { year = "read_before" }
+source = "Year: the United States Department of Agriculture has them come into use on the plains during the first war; there were 4,000 on farms in 1920, 61,000 in 1930 and 190,000 in 1940 (Brodell and others 1953, table 1, in comparison/reading/ideas.md, 8). They were pulled. Those that drive themselves are `driving_combine`."
+
+[[idea]]
+key = "driving_combine"
+branch = "fields"
+year = 1935
+after = ["combine"]
+in_use = [["tractor", "petrol_engine", "diesel_engine"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
+craft = "farm_machines"
+wikipedia = "Combine harvester"
+mark = "unchecked"
+source = "From memory: the first combines that drove themselves, about 1935."
 
 [[idea]]
 key = "artificial_insemination"

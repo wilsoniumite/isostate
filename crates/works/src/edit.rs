@@ -130,6 +130,14 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     let skill = town_skill(look, w.town, recipe);
     let mut line = Line::new(recipe, build, size, count, look.day.year(), cost, skill, mend::lasts_of(look, w.town, build, w.mind.patience));
     line.sky = cost::by_sky(look, w.at, recipe);
+    // It was built for that way, and what is put there today has the machines that belong to it. What
+    // stood in the old country has come to them as others have, since the first in its town did.
+    if let Some(idea) = cost::newest(look.facts, &crate::taking::ideas_of(look, recipe, Some(build))) { w.takes_up(look, idea, 1.0); }
+    let new = look.facts.helpers.iter().filter(|h| known(look, w.town, &h.knows)).filter_map(|h| cost::newest(look.facts, &h.knows));
+    for idea in new.collect::<std::collections::BTreeSet<_>>() {
+        let share = if a_week.is_some() { crate::taking::at_first(look, w.town, w.key, count, idea) } else { 1.0 };
+        if share > 0.0 { w.takes_up(look, idea, share); }
+    }
     line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
     w.lines.push(line);

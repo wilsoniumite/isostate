@@ -409,6 +409,7 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
         let g = &facts.goods[wish.good];
         for part in std::iter::once(wish.good).chain(g.uses.iter().map(|u| u.0)).chain(g.needs_at_home.iter().copied()) { put(&mut out, part, coin); }
     }
+    for m in look.board.would_have.get(town).into_iter().flatten() { put(&mut out, m.good, a_year_of(look, town, m) * m.pounds as f64); }
     let kwh = shafts(all, look, town) * 12.0;
     if let Some((_, each)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) {
         let by_wire = facts.goods.iter().filter(|(_, g)| g.travels == facts::Travels::Wire || g.turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wire));
@@ -598,7 +599,35 @@ fn instead_of(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Go
 pub fn who_would(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId) -> Vec<Buyers> {
     let mut out = first_buyers(all, look, mind, towns, good);
     if let Some((price, month)) = goes_into(all, look, mind, towns, good, 1) { out.push(new_buyers(look, towns[0], price, month)); }
+    out.extend(takes_work(look, towns, good));
     out
+}
+
+/// How many of a machine those who would have it would buy in a year, for whoever is the first to
+/// sell it. They have not seen one yet, and come to it one after another (`cost::share_after`); so he
+/// counts on those of the first years, and on what has been asked for in vain.
+fn a_year_of(look: &Look, town: TownId, m: &board::WouldHave) -> f64 {
+    let facts = look.facts;
+    let idea = facts.helpers.iter().filter(|h| h.good == m.good && known(look, town, &h.knows)).filter_map(|h| cost::newest(facts, &h.knows)).next();
+    let Some(idea) = idea else { return 0.0 };
+    let years = look.given(&FILLS).max(1.0);
+    m.many as f64 * cost::share_after(look.givens, cost::usual_pace(look, Some(town), &facts.ideas[idea].branch), years) / years
+}
+
+/// Works and farms that would have a machine which takes work from hands, in every town within
+/// reach (`Board::would_have`).
+fn takes_work(look: &Look, towns: &[TownId], good: GoodId) -> Option<Buyers> {
+    let mut out = Buyers { bends: look.given(&BENDS), others_bend: look.given(&OTHERS_BEND), ..Buyers::default() };
+    for (n, t) in towns.iter().enumerate() {
+        let lines = || look.board.would_have.get(*t).into_iter().flatten().filter(|m| m.good == good && m.many > 0.0);
+        let many: f64 = lines().map(|m| m.many as f64).sum();
+        if many <= 0.0 { continue; }
+        let price = lines().map(|m| m.many as f64 * m.pounds as f64).sum::<f64>() / many;
+        let way = if n == 0 { 0.0 } else { let Some(way) = cost::carriage(look, towns[0], *t, good) else { continue }; way };
+        let month = lines().map(|m| a_year_of(look, *t, m)).sum::<f64>() / 12.0 + lacking(look, &good_line(look, *t, good), good);
+        if price > way && month > 0.0 { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, makers: Vec::new(), others: 0.0, wishes: Vec::new() }); }
+    }
+    (!out.outlets.is_empty()).then_some(out)
 }
 
 /// Buyers by a guess of one's own: so many measures a month at a price.
