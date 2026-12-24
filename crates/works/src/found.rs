@@ -150,32 +150,49 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         Whose::Group(_) => Vec::new(),
     };
 
-    let mut sums: Vec<Prospect> = Vec::new();
-    let mut rough: Vec<(f64, Place, Buyers, RecipeId, BuildId)> = Vec::new();
-    for good in catches_the_eye(&eye, &home, &knows) {
-        for place in places(&eye, &home, good) {
-            let buyers = buyers(all, look, &mind, &place.towns, good, None);
-            if buyers.best() <= 0.0 { continue; }
-            // An old works that somebody wants to be rid of may be the cheapest way in.
-            for id in all.works_in(place.town) {
-                let w = &all.works[*id];
-                if w.good == good && w.for_sale.is_some() { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
+    // One founder thinks of a dozen goods in as many places, and on most days only a few look about. So
+    // each good and each place is a sum by itself, and they are read in this order whoever did them.
+    type Rough = (f64, Place, Buyers, RecipeId, BuildId);
+    let at_one = |good: GoodId, place: Place| -> (Vec<Prospect>, Vec<Rough>) {
+        let (mut sums, mut rough) = (Vec::new(), Vec::new());
+        let buyers = buyers(all, look, &mind, &place.towns, good, None);
+        if buyers.best() <= 0.0 { return (sums, rough); }
+        // An old works that somebody wants to be rid of may be the cheapest way in.
+        for id in all.works_in(place.town) {
+            let w = &all.works[*id];
+            if w.good == good && w.for_sale.is_some() { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
+        }
+        first_look(&eye, place, buyers, good, &mut rough);
+        (sums, rough)
+    };
+    let curious = || {
+        let mut rough: Vec<Rough> = Vec::new();
+        if luck.why("curious").happens(look.given(&CURIOUS)) {
+            for good in something_new(&eye, &home) {
+                for buyers in who_would(all, look, &mind, &home.towns, good) { first_look(&eye, home.clone(), buyers, good, &mut rough); }
             }
-            first_look(&eye, place, buyers, good, &mut rough);
         }
+        rough
+    };
+    let goods = catches_the_eye(&eye, &home, &knows);
+    let of_good = |good: &GoodId| places(&eye, &home, *good).into_par_iter().with_max_len(1).map(|place| at_one(*good, place)).collect::<Vec<_>>();
+    let (seen, new) = rayon::join(|| goods.par_iter().with_max_len(1).map(of_good).collect::<Vec<_>>(), curious);
+    let mut sums: Vec<Prospect> = Vec::new();
+    let mut rough: Vec<Rough> = Vec::new();
+    for (s, r) in seen.into_iter().flatten() {
+        sums.extend(s);
+        rough.extend(r);
     }
-    if luck.why("curious").happens(look.given(&CURIOUS)) {
-        for good in something_new(&eye, &home) {
-            for buyers in who_would(all, look, &mind, &home.towns, good) { first_look(&eye, home.clone(), buyers, good, &mut rough); }
-        }
-    }
+    rough.extend(new);
     // The whole sum takes a long evening. It is done for the few that look best.
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
     rough.truncate(look.given(&WAYS_SEEN) as usize);
-    for (_, place, buyers, recipe, build) in &rough {
-        sums.extend(weigh(&eye, place, buyers, *recipe, *build));
-        // Walls that stand empty may do as well as new ones.
-        sums.extend(crate::refit::weigh(&eye, place, buyers, *recipe, *build));
+    // Walls that stand empty may do as well as new ones.
+    let whole = |(_, place, buyers, recipe, build): &Rough| rayon::join(|| weigh(&eye, place, buyers, *recipe, *build), || crate::refit::weigh(&eye, place, buyers, *recipe, *build));
+    let whole: Vec<_> = rough.par_iter().with_max_len(1).map(whole).collect();
+    for (new, old) in whole {
+        sums.extend(new);
+        sums.extend(old);
     }
     sums.sort_by(|a, b| b.worth.total_cmp(&a.worth).then(a.recipe.cmp(&b.recipe)).then(a.town.cmp(&b.town)));
 
