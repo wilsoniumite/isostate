@@ -374,6 +374,14 @@ well:
   no place, so nobody is seen at those either.
 * Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
   the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* **Every town that is founded goes hungry** one to seven weeks later, on main with the money piece as with the
+  harvests. Seen in all 15 foundings that were looked at (planet 7, region 48,20,120,160, lucks 1 to 5, the first
+  two years, `--news 0.2`). With a founding before the harvest some 13,000 to 28,000 die in 1750 (luck 5 on main:
+  22,419 hungry in Hollyhurst four weeks after it began, 22,700 dead in the year), without one some 6,000. The
+  news says that half to all of the workers there have no work. Ricks, seed and stacks do go over with the land
+  (`ground::hand_over`). It is not that the families have to wait for their fields: letting them share out the
+  ground as on the first day (`Small::shared`) changed nothing, and was taken back. Nobody has yet looked at
+  larders, purses and the promises of work of those who live there on that day.
 * Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
   left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
   1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
