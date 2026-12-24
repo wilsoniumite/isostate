@@ -17,7 +17,9 @@ use record::{At, Figure};
 use screens::Settings;
 use std::path::PathBuf;
 use ui::TextLook;
-use views::{Asked, Chosen};
+
+/// From here on a map writes "12k", and that is no witness for 12,149.
+const WRITTEN_SHORT: u32 = 10_000;
 
 /// What one town says of itself in one place.
 type Said = (&'static str, f64);
@@ -32,9 +34,13 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
     let mut walk = Walk::begin(painter, shelf, Settings::default(), [1600, 900], &out)?;
     walk.play(player);
     walk.choose("town:largest")?;
-    let Some(Thing::Town(town)) = walk.screens.chosen() else { return Err("no town could be chosen".to_string()) };
+    // The largest that a map writes out in full.
+    let sight = walk.screens.sight().ok_or("there is no region")?;
+    let (town, name) = sight.board.towns_alive().filter(|(_, t)| (1..WRITTEN_SHORT * 8 / 10).contains(&t.people)).max_by_key(|(_, t)| t.people).map(|(id, t)| (id, t.name.clone())).ok_or("no town has a few thousand people")?;
+    walk.choose(&format!("town:{}", town.0))?;
+    if walk.screens.chosen() != Some(Thing::Town(town)) { return Err(format!("{name} could not be chosen")); }
 
-    walk.go("glance 1750-04-15; map people; wait 0.2")?;
+    walk.go(&format!("at \"{name}\" 20000; glance 1750-04-15; map people; wait 0.4"))?;
     let early = walk.screens.standing().and_then(|s| s.earlier).ok_or("nobody says what the day is told from")?;
     if early.month != Day::of(1750, Month(3), 30) { return Err(format!("the figures of 15 April are said to be of the month that ends on day {}", early.month.0)); }
     let first = places(&mut walk, town)?;
@@ -77,15 +83,23 @@ fn places(walk: &mut Walk, town: TownId) -> Result<Vec<Said>, String> {
     let point = line.iter().find(|p| p.0 >= sight.day).or(line.last()).and_then(|p| p.1).ok_or("the line has a gap")?;
     out.push(("on the line", f64::from(point)));
 
-    let chosen = Chosen::plain(views::find("people").ok_or("there is no map of people")?);
-    let asked = Asked { chosen: &chosen, sight: &sight, record: &record, other: None, day: sight.day, metres_a_point: 10.0 };
-    let middle = sight.board.towns.get(town).ok_or("the town is not on the board")?.middle;
-    // Where the map shows how thick people live, it is asked for the number behind the shade.
-    let (of, map) = views::under(&asked, middle).ok_or("the map says nothing of the middle of the town")?;
-    let map = if of.measure == figure.measure && of.at == figure.at { f64::from(map) } else { record.value(figure, sight.day).map(f64::from).ok_or("the record says nothing on that day")? };
-    out.push(("on the map", map));
+    // The map of people writes under the name of each town how many live there. It is read off the
+    // window, beside the panels, and not asked of whoever drew it.
+    let name = &sight.board.towns.get(town).ok_or("the town is not on the board")?.name;
+    out.push(("on the map", under_the_name(walk, name).ok_or_else(|| format!("the map of people writes no number under {name}"))?));
     out.push(("on the board", f64::from(sight.board.towns[town].people)));
     Ok(out)
+}
+
+/// The number that a map writes under the name of a town, which stands over the land and not on a panel.
+fn under_the_name(walk: &mut Walk, name: &str) -> Option<f64> {
+    const PANELS_END: f32 = 660.0;
+    let all = walk.screens.ui().written();
+    let on_map = |w: &&ui::Written| w.at.x > PANELS_END && w.at.x < 1300.0;
+    let title = all.iter().filter(on_map).find(|w| w.text == name && matches!(w.look, TextLook::Title | TextLook::Heading | TextLook::Small))?;
+    let middle = title.at.x + title.at.w / 2.0;
+    let under = all.iter().filter(on_map).find(|w| w.look == TextLook::Faint && (w.at.x + w.at.w / 2.0 - middle).abs() < 12.0 && (title.at.y..title.at.y + 40.0).contains(&w.at.y) && w.at.y > title.at.y)?;
+    under.text.replace(',', "").parse().ok()
 }
 
 /// The number that stands at the end of the line on which a word stands.
