@@ -38,7 +38,7 @@ the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 | A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
 | B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
 | B2 | Small works die out: nothing brings a shop its hides once it has neither hides nor coin. Goods on credit between trades, which no page of the design names | `on_credit` | being built at once, as the price of having merged `money` |
-| C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | to be mended by whoever merges `money` | next |
+| C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | with `harvests`, which already sets the work of threshing and carting under it (`Board::least`); what it is worth if it is kept: OPEN.md | being built |
 | D | An earlier day is not told truly: card, tooltip and line give three figures for one town on one day. Thin cards, news by weight, areas, renaming | `told_truly` | next |
 | E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | |
 | F | Ice and dry months, old ditches, pumped land, won ground, bridges by their span, wells, buses, fish | `water_rest` | |
