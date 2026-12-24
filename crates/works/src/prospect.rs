@@ -12,8 +12,8 @@
 //! takes that price as given never builds a furnace, and nobody digs more because there is no furnace. So he weighs three things:
 //!
 //! 1. **He makes it himself.** Of the one or two things that cost him most he asks what they would cost him from a pit or a shop
-//!    of his own, just as large as he needs it ([`otherwise`]). He begins both where that brings more for a pound than buying, and he
-//!    has the coin for both.
+//!    of his own, just as large as he needs it ([`otherwise`]). Where it does not pay to buy them, and he has the coin for both, he begins
+//!    both. Where it does he begins with the one, and thinks of the other when that stands.
 //! 2. **He counts on others.** Now and then somebody sees far ([`SEES_FAR`]): it is dear only because so little of it
 //!    is made, and whoever sees a furnace rise will dig. He builds the furnace alone. Whether anybody digs he learns later.
 //! 3. **He is simply wrong** ([`Eye::hopes`]), and opens a pit that ought not to pay. It loses his coin, and the next one finds coal
@@ -311,16 +311,17 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     if now <= 0.0 { return Err(Not::Few); }
     let usual = 1.0f64.clamp(lo, hi);
     let bought = run_but(look, &eye.unheard, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?;
-    let otherwise = otherwise(eye, place, recipe, &bought, usual * one * use_);
     let saved = |made: &[Making]| made.iter().map(|m| (m.had - m.full) * m.each).sum::<f64>();
-    if bought.each + cartage - saved(&otherwise) >= now { return Err(Not::Dear); }
 
-    // Everything bought, then the dearest thing made for himself, then the next one as well. Whoever counts on others
-    // counts on all of them.
-    let mut plans: Vec<(Prospect, usize)> = Vec::with_capacity(3);
-    let mut why = Not::Few;
-    for many in (if eye.far { otherwise.len() } else { 0 })..=otherwise.len() {
-        let made = &otherwise[..many];
+    // Everything bought first. Where that pays he begins so, and thinks of steps of his own when the works stands (`year::plans`): two
+    // plants half built bring nothing, and most that is begun is never finished. Where it does not pay he thinks of making the
+    // dearest thing for himself, and then the next one as well. Whoever counts on others counts on all of them.
+    let mut why = if bought.each + cartage >= now { Not::Dear } else { Not::Few };
+    let mut otherwise: Vec<Making> = Vec::new();
+    for many in 0..=if eye.far { 0 } else { eye.itself } {
+        if many == 1 || eye.far { otherwise = self::otherwise(eye, place, recipe, &bought, usual * one * use_); }
+        if !eye.far && otherwise.len() < many { break; }
+        let made = if eye.far { &otherwise[..] } else { &otherwise[..many] };
         let rough = bought.each + cartage - saved(made);
         if rough >= now { continue; }
         let room = buyers.room((rough + now) / 2.0).max(buyers.room(rough) * 0.7) * 12.0;
@@ -354,18 +355,15 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
             }
             if p.worth > 0.0 && best.as_ref().is_none_or(|b| p.worth > b.worth) { best = Some(p); }
         }
-        plans.extend(best.map(|p| (p, many)));
+        match best.map(|p| whole_plan(eye, place, buyers, p, made, cartage)) {
+            Some(Ok(plan)) => return Ok(plan),
+            Some(Err(not)) => why = not,
+            None => {}
+        }
+        // What would pay and wants more coin than there is wants still more with another plant beside it.
+        if matches!(why, Not::Coin(..)) { break; }
     }
-    // Coin is what he is short of, so he begins with whatever brings most for a pound. A step of his own that only adds to a works that pays
-    // without it he can add when that stands (`year::plans`): two plants half built bring nothing.
-    plans.sort_by(|a, b| b.0.back.total_cmp(&a.0.back).then(a.1.cmp(&b.1)));
-    let mut whole = Err(why);
-    for (p, many) in plans {
-        let plan = whole_plan(eye, place, buyers, p, &otherwise[..many], cartage);
-        if plan.is_ok() { return plan; }
-        if !matches!(whole, Err(Not::Coin(..))) { whole = plan; }
-    }
-    whole
+    Err(why)
 }
 
 /// The rest of the sum for a size that pays: what nobody sells and has to be made along with it, who has to build the
