@@ -88,6 +88,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let fill = crate::own::fill(ctx, g);
     // What is left of each want is eaten, burnt or worn, as far as it is there.
     let mut had = vec![0.0f64; kit.wants.len()];
+    let mut keeps_alive = 0.0;
     // Bread comes last: by then it is known what the bacon and the beer have filled.
     let last = |w: &usize| Some(*w) == kit.food;
     let order = (0..kit.wants.len()).filter(|w| !last(w)).chain((0..kit.wants.len()).filter(last));
@@ -99,6 +100,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         let open = town.shelf.aisles.get(w).is_some_and(|a| a.open());
         let least = want.least * now.heads as f64 * if open { 1.0 } else { ctx.given(&PLAIN_LIVING) };
         let least = if Some(w) == kit.food && g.own.food > 0.0 { least.max(fill * g.own.food as f64) } else { least };
+        if last(&w) { keeps_alive = least * season * WEEK; }
         let plan = f64::max(now.plan as f64, least) * season * WEEK;
         let given = from_things[w] * WEEK;
         // What has come of it this week with things that were eaten for another want.
@@ -136,6 +138,21 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             }
         }
         had[w] += given + fresh + there * share;
+    }
+    // Nobody starves beside a flitch of bacon that was meant for Sundays: what is bought because it is liked
+    // fills as well, and where there is too little bread it is eaten for that.
+    if let Some(food) = kit.food.filter(|f| had[*f] < keeps_alive) {
+        let beside: Vec<(usize, f64)> = kit.wants[food].goods.iter().map(|h| *h as usize).filter(|h| kit.goods[*h].lasts <= 0.0).filter_map(|h| Some((h, kit.goods[h].serves.iter().find(|s| s.0 == food)?.1))).collect();
+        let there: f64 = beside.iter().map(|(h, n)| (stock[*h] - taken[*h]).max(0.0) * n).sum();
+        let share = if there > 0.0 { ((keeps_alive - had[food]) / there).min(1.0) } else { 0.0 };
+        for (h, _) in beside {
+            let much = (stock[h] - taken[h]).max(0.0) * share;
+            taken[h] += much;
+            for &(b, n) in &kit.goods[h].serves {
+                had[b] += much * n;
+                if kit.goods[h].spares && Some(b) == kit.home_things { spared += much * n / WEEK; }
+            }
+        }
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
     if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
