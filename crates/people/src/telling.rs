@@ -366,7 +366,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     for (b, first) in benches.into_iter().filter_map(|b| Some((b, b.steps.first()?))) {
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.bench"),
-            value: Value::Said(Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count))),
+            value: Value::Said(if b.steps.len() == 1 { Said::new("people.bench.one").with(Arg::Good(first.gives[0].0)) } else { Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count)) }),
             parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
             measure: None,
         }));

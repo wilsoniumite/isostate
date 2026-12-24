@@ -490,16 +490,16 @@ well:
   | | luck 1 | 2 | 3 | 4 | all |
   |---|---|---|---|---|---|
   | before (main of 07:52) | 81 64 52 41 | 84 64 49 29 | 81 59 42 32 | 82 60 44 30 | 82 60 40 25 |
-  | main at 0.12.0 | 81 64 54 44 | 85 65 50 30 | 81 58 42 30 | 82 58 42 30 | 22 at the end of March |
-  | now | 86 68 58 53 | 86 68 58 49 | 85 65 56 50 | 85 68 57 51 | 84 62 51 44 |
+  | main at 0.12.1, which has `schooling` | 82 65 58 49 | 86 66 43 30 | 81 59 41 31 | 82 61 44 18 | 82 60 41 24 |
+  | now, with it as well | 86 66 58 50 | 86 67 55 46 | 84 65 56 47 | 86 67 55 48 | 84 62 48 39 |
   | and with the dinner (below) | 87 76 70 62 | 87 76 68 59 | 86 74 67 61 | 86 75 67 58 | |
 
-  It does not stay there: 39 at the end of June and 41 at the end of the year (luck 1). Prices more than three times off at the end of March: 11 to 19 of some ninety goods on main at 0.12.0, 9 to 17 now. Each figure is held against the plan of its own
+  It does not stay there: 39 at the end of June and 41 at the end of the year (luck 1, before the last merge). Prices more than three times off at the end of March: 13 to 19 of some ninety goods on main at 0.12.1, 6 to 12 now. Each figure is held against the plan of its own
   day, and the plan is another one now: at its own prices it uses 11 pounds a head and year where it used 19. Six of that went when the ground was laid out by its
-  farmers (cheaper corn, and none for sties that lose money), and one and a half when hours at home were priced at what they are worth. Rather more look for work than before: 20 to 24 in 100 at the end of March (14 to 18 on main at 0.12.0). That is because the plan
-  has 75,000 people on the land of the small region where it had 130,000, and 108,000 who live by a trade where it had 54,000. Before, whoever
-  lived on the land cleared the waste, and 1,400 to 1,900 of them looked for work; now little of it pays, and 2,900 to 6,400 do. And trades sell half
-  of what the plan has, so 17,000 to 21,000 of theirs look (13,000 to 18,000). The people are nearly as many (four lucks, end of 1752: 196,000 to 197,900; 198,200 to 199,200 on main). The faults that were found, each
+  farmers (cheaper corn, and none for sties that lose money), and one and a half when hours at home were priced at what they are worth. As many or rather more look for work than before: 19 to 20 in 100 at the end of March in the small region and 27 in the whole one (15 to 21, and 20, on main at 0.12.1). That is because the plan
+  has 78,000 people on the land of the small region where it had 130,000, and 105,000 who live by a trade where it had 53,000. Before, whoever
+  lived on the land cleared the waste and nearly all of them were at work; now little of it pays. And trades sell half
+  of what the plan has, so 15,000 to 17,000 of theirs look (14,000 to 17,000 of half as many). The people are nearly as many (two lucks, end of 1752: 197,700 and 197,000; 199,000 and 198,700 on main). The faults that were found, each
   with its sum in the commit that mends it: the first morning had no week before it, so every bench stood still on it. The plan ate
   apples in May. It laid the ground out by knobs, 1.06 million hectares under the plough for 0.6 that were sown, and farmers began to turn it
   over at once. A family had one bench. Milk soured from day to day while a town met once a week to buy it. A goat's milking was charged to her
@@ -514,7 +514,7 @@ well:
   head is said to eat in a year 0.35 left a larder when it was found; with the last code of the branch 0.46 to 0.65 of 1.0 to 1.1 in the first year (small region, luck 1). About half of all food costs nobody anything, and every figure of hunger,
   of the price of corn and of what a wage buys has been read in a country that eats for nothing. The mend is one commit on the branch
   `piece/leaves-its-plan-dinner`. With it the small region goes from 190,000 to 175,000 to 187,000 at the end of 1750 and 141,000 to 165,000 a year
-  later (four lucks), and of 480,000 in 1900 275,000 are left after a year. It waits because the country of 1900 has to live (on main at 0.12.0 it does not: 114,000 of 480,000 are left, since the merge of `few_markets`; here 466,000 are), and
+  later (four lucks), and of 480,000 in 1900 275,000 are left after a year. It waits because the country of 1900 has to live (477,000 of 480,000 are left without the mend), and
   it ought to be the first thing that the next piece on food takes in. What the country lacks, on the small region in 1750 with the dinner, million
   kilocalories a head and year: 1.25 come off the land and the plan has 1.43; 0.25 rot, of which the plan knows the fruit only; and oil, bacon, butter, flour,
   sugar and fish are pressed, salted, churned, ground and landed at a third of the plan, so people eat twice its corn, and corn is five times as dear by July.
@@ -533,13 +533,13 @@ well:
   what a beast is worth to it, so barley went from 3 to 40 pounds a tonne in a hungry August with 3,300 pounds of the farms' coin behind it. People's own horses
   were not looked at, nor ploughs and horses that nobody offers. (g) *Cane* goes bad in days and is cut in one month. The plan of 1900 had a
   fifth of all food from it and not a stalk came to a mill; it is left out of the plan now, and in life nobody can press it either.
-  (h) *Light.* Those who own have 64 pounds a head in the small region, and 28 of them go on lamp oil: 1,360 kilograms a head and year. With the oil and the seed
-  for it that is 3.2 of the 10.7 pounds that the plan uses a head. Without these three goods 49 in 100 of the plan is used at the end of March and 33 on main, where it is 55 and 35 with
+  (h) *Light.* Those who own have 61 pounds a head in the small region, and 22 of them go on lamp oil: more than a tonne a head and year. With the oil and the seed
+  for it that is 3.0 of the 10.9 pounds that the plan uses a head. Without these three goods 45 in 100 of the plan is used at the end of March and 36 on main, where it is 50 and 37 with
   them (luck 1, by the first prices). They save nothing since their rents go on when they are old (`purse::stops`), and light is the want that goes on longest. `lamp_oil` gives
   3,000 units a tonne, which is a flat wick with kerosene; the lamp of 1750 is a saucer of rape oil (`oil_gas_lamp.saucer`) and gives perhaps a third of that (from memory). On all of planet 7
   they have 22 pounds a head, and lamp oil is 5 in 100 of it. (i) *Eight benches* (`making::BENCHES`) is a bound that decides 2,700 times in the first
-  year of the small region: a group sits at seven of them on the mean after three years. (k) *Time.* A year of the small region takes a third longer than on main (10.5 seconds, 7.9): many benches in
-  `people`, and twice as many building sites. (l) *Horses* cost 24 to 220 times their first price in the first quarter (2 to 58 times on main), for hardly anybody offers one and those who own have the coin.
+  year of the small region: a group sits at seven of them on the mean after three years. (k) *Time.* A year of the small region takes a third longer than on main (8.6 to 10.2 seconds, 6.8, run in turns): `people` acts for 11 milliseconds a day where it took 6, for its many benches, and
+  `building` for 13 where it took 7, for twice as many sites. (l) *Horses* cost 150 to 2,100 times their first price at the end of March (11 to 95 on main), for hardly anybody offers one and those who own have the coin.
   **What a hall bids for a post** (`state`, `Hall::to_market`) is the wage of the day and a little more for each week in vain, and
   the wage of the day is what it paid last. The taxes follow the bill (`treasury::needs`). So where one post too many is wanted, the wage of
   clerks has no end: a hundred times the usual and more within some weeks at the seat of planet 7, whenever they run short. The plan had half of the clerks that
