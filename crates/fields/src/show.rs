@@ -2,6 +2,7 @@
 //! tract, a tree or an animal.
 
 use crate::Fields;
+use crate::town::TownFarm;
 use crate::forest::Keeper;
 use crate::given::*;
 use crate::grow;
@@ -19,6 +20,13 @@ use rayon::prelude::*;
 /// afresh once a week, a seventh of the tracts each night.
 pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     board.ditches.clone_from(&f.drawn);
+    for (t, (day, lines)) in f.uses.iter().enumerate() {
+        if *day == night.day {
+            board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines);
+            let would_have = f.towns.get(t).into_iter().flat_map(|tf| &tf.newer).filter_map(|n| n.would_have).map(|(g, many, pounds)| (g, many as f64, pounds as f64));
+            board::put_would_have(&mut board.would_have, TownId(t as u32), board::Users::Farms, would_have);
+        }
+    }
     held::post(f, board);
     board.floods.clone_from(&f.floods);
     board.thirst = crate::rivers::thirst(f, night.givens);
@@ -81,7 +89,7 @@ fn write(f: &Fields, lay: &Lay, (given, day): (&Givens, f64), rules: &SoilRules,
     let year: f32 = f.slots[i].iter().filter(|s| !s.is_free()).map(|s| lay.crops[s.crop as usize].hours.iter().sum::<f32>() * s.ha).sum::<f32>()
         + live.herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].hours).sum::<f32>();
     let tf = f.towns.get(town as usize);
-    let by_machine = tf.map_or(0.0, |t| machines_do(lay, &t.tools, p.level));
+    let by_machine = tf.map_or(0.0, |t| machines_do(lay, t, p.level));
     line.hands = year * (1.0 - by_machine * 0.8) / (day * cost::WORK_DAYS) as f32;
     line.machines = by_machine;
     line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(0.0, |t| t.carted * DAYS as f32 * farmed(g) / t.farmed_ha);
@@ -118,9 +126,9 @@ fn one_field(lay: &Lay, season: f64, slots: &[Slot; SLOTS], tf: Option<&crate::t
 
 /// Share of field work on the plain that teams and machines take, weighed by how much of a
 /// corn year each kind is.
-fn machines_do(lay: &Lay, tools: &[Tool; JOBS], level: f32) -> f32 {
+fn machines_do(lay: &Lay, tf: &TownFarm, level: f32) -> f32 {
     let weights = [(PLOUGHING, 0.5), (SOWING, 0.08), (WEEDING, 0.08), (REAPING, 0.2), (THRESHING, 0.14)];
-    weights.iter().map(|(job, w)| lay.helpers.get(tools[*job].helper as usize).map_or(0.0, |h| h.share * w)).sum::<f32>() * level
+    weights.iter().flat_map(|(job, w)| tf.using(*job).map(move |(tool, part)| (tool, part * w))).map(|(tool, w)| lay.helpers.get(tool.helper as usize).map_or(0.0, |h| h.share * w)).sum::<f32>() * level
 }
 
 /// This year's harvest beside a usual one, as far as the weather has decided it, over all
@@ -392,11 +400,20 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     // Beasts of work that ought to stand in the yards and do not.
     let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
     let lacks: f64 = (0..JOBS)
-        .filter_map(|job| lay.helpers.get(tf.tools[job].helper as usize).map(|h| (h, tf.tools[job].does, tf.yearly[job])))
+        .flat_map(|job| tf.using(job).map(move |(tool, part)| (tool, tf.yearly[job] * part)))
+        .filter_map(|(tool, yearly)| lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does, yearly)))
         .flat_map(|(h, does, yearly)| crate::tools::stands(look, h, does, yearly).collect::<Vec<_>>())
         .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
         .sum();
     out.push(("lacks_beasts".to_string(), lacks));
+    // How far small, middling and large farms are with each new machine, and what it would bring them.
+    for t in &tf.newer {
+        let name = &look.facts.ideas[t.idea].name;
+        for (s, size) in ["small", "middling", "large"].iter().enumerate() {
+            out.push((format!("{name}.{size}"), t.share[s] as f64));
+            out.push((format!("{name}.pays.{size}"), t.pays[s] as f64));
+        }
+    }
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
     for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {

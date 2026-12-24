@@ -586,7 +586,8 @@ fn filled(bytes: Vec<u8>, name: &str) -> Result<usize, String> {
 fn game_of(setup: &Setup) -> Game { setup.game("Smoke") }
 
 /// Beside the other pictures nobody keeps, wherever it is run from.
-fn pictures_folder() -> PathBuf { std::env::temp_dir().join("isolated-state-smoke") }
+/// Each run has a folder of its own: several builders run these tests in the same hour.
+fn pictures_folder() -> PathBuf { std::env::temp_dir().join(format!("isolated-state-smoke-{}", std::process::id())) }
 
 /// A folder of its own for each run, gone when it is over.
 struct Folder(PathBuf);

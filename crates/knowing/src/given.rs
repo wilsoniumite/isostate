@@ -34,8 +34,9 @@ base::givens! { pub GIVENS:
     FROM_CRAFT = 0.35, "skill", Chosen, "design page 13: a region good at iron learns steel sooner";
     /// Added where those it is learnt from have mastered it.
     FROM_TEACHER = 0.2, "skill", Chosen, "a guess, less than what one's own craft gives";
-    /// Hands at work for a year that close two thirds of what is still to be learnt.
-    LEARNT_BY_HANDS = 150.0, "years of work", Chosen, "a guess: a mill of a hundred hands has it after some three years";
+    /// Hands at work for a year after which a town knows two thirds of what those works know that it did
+    /// not.
+    LEARNT_BY_HANDS = 150.0, "years of work", Chosen, "a guess: what a mill of a hundred hands can do is the talk of the town within two or three years. How fast the mill itself learns is `works::given::LEARN_YEARS`";
     /// Years in which two thirds are learnt of what is no works' trade: a cure, a rotation, a
     /// machine that everybody has in the shed.
     LEARNT_BY_YEARS = 12.0, "years", Chosen, "a guess: about as long as a new crop took to go round a county";
@@ -46,7 +47,7 @@ base::givens! { pub GIVENS:
     /// Skill below which nobody can do it at all.
     LOST = 0.04, "skill", Chosen, "a guess";
     /// Skill in what was new when the game begins, and years until an old way is mastered.
-    YOUNG_IN_1750 = 0.5, "skill", Chosen, "coke iron was forty years old and made in a dozen places";
+    YOUNG_IN_1750 = 0.5, "skill", Chosen, "coke iron was forty years old, and until 1755 a handful of furnaces made it (King 2004, ch. 3)";
     OLD_AFTER = 60.0, "years", Chosen, "two generations";
     /// What settlers of a new town still can of what their home town could.
     SETTLERS_KEEP = 0.8, "share", Chosen, "a guess: not every master goes along";
@@ -54,7 +55,7 @@ base::givens! { pub GIVENS:
     // From town to town
     /// How often in a year an idea passes between two towns that talk as much as a
     /// thousand people hear in a market town with a neighbour of its size next door.
-    PASSES = 0.15, "a year", Chosen, "a guess: some seven years to the next market town in 1750, as with turnips and with inoculation";
+    PASSES = 0.15, "a year", Chosen, "a guess. On a grid of 28 towns 45 km apart with 40 in 100 of their trade among each other half of them know a thing 10 years after the first and nine in ten after 17 (our sum); where no craft is alike 25 and 42. Watt's engine took 3 and 14 years over fourteen counties, Newcomen's 8 and 52 over thirty, and 54 counties hardly had one (comparison/reading/ideas.md, 1)";
     /// Talk that comes with goods, for all that a town buys and sells.
     TALK_TRADE = 6.0, "talk", Chosen, "a guess: carters and merchants stay the night";
     /// Talk that comes with people who settle, for as many as live there already.
@@ -69,6 +70,9 @@ base::givens! { pub GIVENS:
     UNSCHOOLED = 0.4, "share", Chosen, "a guess; it can still be shown";
     /// How much slower for each forerunner nobody in town has heard of.
     UNFOUNDED = 0.25, "share", Chosen, "a guess: they hear it and understand a quarter";
+
+    /// Hours in a year that a machine for the fields has work, for whoever reckons what one would bring.
+    FIELD_SEASON = 300.0, "hours a year", Chosen, "a guess: reapers have three weeks and threshing sets a winter";
 
     // What lies below
     /// How often in a year one pair of eyes that lives on ore that shows knows it for ore.

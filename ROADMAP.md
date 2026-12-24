@@ -20,6 +20,45 @@ below, newest first.
 
 ## Zoom-outs
 
+### 3. 24 December 2026, four in the morning
+
+**Tuning? No.** 225 pieces were looked at, more finely than before: 126 are full implementations, 58
+thin, 12 broken, 20 missing, 3 stand-ins, 6 belong after the first release. Two parts are ready to be
+fitted: matter with the planet (but for water by the season) and what the player has. The economy is not. It
+stands on what nine builders are changing at this moment, and on faults that no list had, the first
+three below. All of it, piece by piece with the lines of code, is in `.claude/reports/zoomout3.json`.
+
+All twelve rows of the last gap table are in, and the country no longer starves: it loses about one
+in a hundred a year (small region, 192,700 people to 154,800 in twenty years). What is new on the list,
+the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
+
+| | Gap | Brief | State |
+|---|---|---|---|
+| A | School dies in the first weeks of every game and can never begin again: no teacher, clerk, engineer, doctor or student | `schooling` | next |
+| B | Markets run off: 18 on the first day, 49 four years later, since a market saves hours of a fallen wage and nobody has to keep it | `few_markets` | next |
+| C | A family sells its corn at 0.6 of the last price each market day with no floor, so maize falls to a millionth and with it every bare living that is measured by it | to be mended by whoever merges `money` | next |
+| D | An earlier day is not told truly: card, tooltip and line give three figures for one town on one day. Thin cards, news by weight, areas, renaming | `told_truly` | next |
+| E | One ore ends a region's light: bones, vessels without stainless steel, ovens without fireclay, chains whose ores lie under two towns, machines that need never exist, chips and panels by generations | `every_need` | |
+| F | Ice and dry months, old ditches, pumped land, won ground, bridges by their span, wells, buses, fish | `water_rest` | |
+| G | Roads round a town, sidings, inclines, dry holes, dead lines | `ways_rest` | |
+| H | Laws without anybody to uphold them, who pays and who gets, offices and courts that nobody buys from, a family that borrows, foul ground | `law_and_offices` | |
+
+Rows 17 to 19 of the table below stay open, and `start_later`, `first_morning` and `quick` with them.
+
+**The way of working.** Finished pieces go in at once, and the second readers earn their time: every one
+of twelve found something that was claimed and not so. What goes badly, and what was changed:
+
+* *The computer was far overloaded* (100% of 48 threads, up to 163 waiting), and the briefs asked for it. Now
+  six builders at a time, 4 threads and 6 jobs each, one long run a builder.
+* *Two briefs on the same files* (`first_morning` and `start_later` on every opening; `lives` and `households` on
+  `people`). A brief names the files that are its own. Order of merging: `money`, `true_bills`, `first_morning`,
+  `lives`, `households`, `harvests`, `field_work`, `start_later`, `quick`.
+* *Numbers taken twice* (`world::FORM`, treaties). Whoever merges gives them.
+* *Speed was begun beside nine others.* It hands in what it has; the measuring is done when the computer is quiet.
+* *What reports leave open got lost.* Whoever merges puts each line under `left` and `missing` into a brief or
+  into `OPEN.md`. That page is sorted by crate and cleared once the second wave is in.
+
+
 ### 2. 23 December 2026, five in the morning
 
 **Tuning? No.** 199 pieces were looked at: 123 are full implementations (of 158 last time it was
@@ -48,8 +87,9 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | being built (`start_later`) |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | in (24 Dec): none are lived any more unless `--before` asks for them |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
-| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money` and `true_bills` being built; so are `harvests`, `lives` and `households` |
+| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up` in (24 Dec); `money`, `true_bills`, `harvests`, `lives` and `households` being built |
 | 18 | Late things followed from idea to works to buyer to effect (containers, motorways, robots, AI models, antibiotics, the school laws); foul ground and its cleaning; a dead line that becomes a path; who goes to a university | all | after `start_later`, which lets somebody look at them |
+| 19 | Taking up, where it stops short: carriers, machines on building sites, kinds of houses and schools still use all their town knows from the first day; hands at a bench are never asked whether a machine pays; no credit for a machine; nobody ever founds a maker of machines, so no loom and no threshing machine has been at work in any run | works, people, trade, building, banks | after `money` and `households` |
 
 **Whoever builds or checks ground of their own, losses or the sourced numbers** reads the rows of
 `comparison/reading/README.md` that name the piece, and the page behind them, before handing in.

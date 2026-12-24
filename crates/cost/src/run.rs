@@ -30,7 +30,8 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     let ideas = flat.knows.of(&packed.ideas);
     let skill = match ask.skill {
         // Whoever says how well they do it knows how it is done, whatever the town knows.
-        Some(skill) => skill.clamp(0.0, 1.0),
+        // Some are better at it than the recipe has it, and most are not.
+        Some(skill) => limit::hold("cost: how good somebody is", skill, 0.0, BEST),
         None if town.knows(ideas) => town.skill(ideas),
         None => return None,
     };
@@ -43,7 +44,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     } else {
         flat.runs
     };
-    let by = town.reckon(Patience::new(ask.patience));
+    let by = town.reckon_but(Patience::new(ask.patience), ask.but);
 
     let mut sum = Sum::default();
     let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);
@@ -137,6 +138,9 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     })
 }
 
+/// Beyond this nobody is better, however gifted: twice as much in an hour as the recipe has it.
+const BEST: f64 = 1.75;
+
 /// How well somebody does a thing: beginners take longer and spoil more. So a way that was
 /// only just heard of costs more at first than it will, and gets cheaper by being done.
 #[derive(Clone, Copy, Debug)]
@@ -147,13 +151,14 @@ pub(crate) struct Practice {
 
 impl Practice {
     pub fn of(look: &Look, skill: f64) -> Practice {
-        if skill >= 1.0 {
+        if skill == 1.0 {
             return Practice { hours: 1.0, takes: 1.0 };
         }
         let lacks = 1.0 - skill.max(0.0);
         Practice {
             hours: maths::pow(look.given(&NOVICE).max(1.0), lacks),
-            takes: 1.0 + look.given(&SPOILT) * lacks,
+            // However good somebody is, a loaf still takes its flour.
+            takes: 1.0 + look.given(&SPOILT) * lacks.max(0.0),
         }
     }
 }

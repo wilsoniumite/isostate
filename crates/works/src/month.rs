@@ -99,7 +99,7 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
     for id in &facts.find.made_by[now.main()] {
         let r = &facts.recipes[*id];
         let same = *id != line.recipe && r.plant == Some(line.build) && r.digs.is_none() && !r.forbidden && r.fuels == now.fuels && craft(r) == craft(now);
-        if !same || !known(look, w.town, &r.knows) { continue; }
+        if !same || !known(look, w.town, &r.knows) || w.takes_to(look, &r.knows) <= 0.0 { continue; }
         let mut other = line.clone();
         other.recipe = *id;
         let Some((sum, fuel)) = reckon(&other, w, look) else { continue };

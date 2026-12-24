@@ -857,7 +857,7 @@ wears = { soap = 0.06, leather = 0.002 }
 water_m3 = 150
 days = 15
 joins = true
-knows = ["power_loom"]
+knows = ["power_loom", "iron_power_loom"]
 instead = { soap = { takes = { clay = 0.4 }, hours = { tending = 60 } } }
 mark = "unchecked"
 source = "Yorkshire about 1860; wool breaks more easily than cotton, so a weaver minds one or two looms. Without soap with fuller's earth, as at home; the hours are a guess"
@@ -938,7 +938,7 @@ wears = { soda_potash = 0.12, chlorine_bleach = 0.028, sulphuric_acid = 0.03, fl
 water_m3 = 180
 days = 20
 joins = true
-knows = ["power_loom", "alkali_works"]
+knows = ["power_loom", "iron_power_loom", "alkali_works"]
 instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 450, tending = 500 } }, soda_potash = { takes = { lime = 0.15 }, hours = { tending = 25 } }, sulphuric_acid = { takes = { milk = 0.2 }, hours = { tending = 15 } } }
 mark = "unchecked"
 source = "Belfast about 1870; bleached with chlorine in place of a summer. Before chlorine cloth lay for weeks on grass, wetted and turned, and was soured with milk"
@@ -981,6 +981,28 @@ mark = "unchecked"
 source = "two pieces of 24 yards, 5 kg together, in a week of seventy hours; warping, sizing, washing in ash lye and dyeing a tenth more"
 
 [[recipe]]
+key = "cotton_cloth.first_power_loom"
+makes = { cotton_cloth = 1.0, rags = 0.04 }
+takes = { cotton_yarn = 1.05, plant_dyes = 0.01 }
+hours = { tending = 9000, judging = 40 }
+moves = [{ tonnes = 5, along_m = 80, up_m = 2 }]
+craft = "machine_hand"
+spares = ["weaver"]
+heat_mj = 50000
+heat_c = 110
+power_kwh = 1500
+plant = "weaving_shed"
+runs_a_year = 21
+wears = { soda_potash = 0.08, chlorine_bleach = 0.021, flour = 0.1, leather = 0.002 }
+water_m3 = 160
+days = 12
+joins = true
+knows = ["power_loom", "alkali_works"]
+instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 300, tending = 400 } }, soda_potash = { takes = { lime = 0.12 }, hours = { tending = 20 } } }
+mark = "unchecked"
+source = "Reckoned from the looms of 1833 below: 35 picks a minute in place of some 105, and two looms to a weaver in place of four to a weaver and a child (picks: Allen 2017, pp. 8-9, in comparison/reading/ideas.md; how many looms from memory of Baines). A hand weaver beat 65, for fewer hours"
+
+[[recipe]]
 key = "cotton_cloth.power_loom"
 makes = { cotton_cloth = 1.0, rags = 0.04 }
 takes = { cotton_yarn = 1.05, plant_dyes = 0.01 }
@@ -997,7 +1019,7 @@ wears = { soda_potash = 0.08, chlorine_bleach = 0.021, flour = 0.1, leather = 0.
 water_m3 = 160
 days = 12
 joins = true
-knows = ["power_loom", "alkali_works"]
+knows = ["power_loom", "iron_power_loom", "alkali_works"]
 instead = { chlorine_bleach = { takes = { milk = 0.3 }, hours = { hauling = 300, tending = 400 } }, soda_potash = { takes = { lime = 0.12 }, hours = { tending = 20 } } }
 mark = "unchecked"
 source = "Baines: twenty pieces a week from four looms by a weaver with a child to help, 1833; bleaching and printing a fifth more. Before chlorine cloth lay for weeks on grass, wetted and turned, and was soured with milk; lime water does for the boiling"
@@ -1197,7 +1219,7 @@ wears = { soda_potash = 0.03, flour = 0.04 }
 water_m3 = 20
 days = 5
 joins = true
-knows = ["power_loom"]
+knows = ["power_loom", "iron_power_loom"]
 instead = { soda_potash = { takes = { lime = 0.04 } } }
 mark = "unchecked"
 source = "from memory of about 1870; nearest kin: cotton_cloth.power_loom, at eight times the weight for a metre"

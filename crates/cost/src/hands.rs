@@ -24,7 +24,9 @@
 
 use crate::Hired;
 use crate::power::Wheels;
+use crate::run::Practice;
 use crate::sum::{Sum, gather};
+use crate::taking::{Gain, newest};
 use crate::town::{Reckon, Shelf as _};
 use base::*;
 
@@ -46,9 +48,10 @@ pub(crate) struct Mix {
 
 /// What one machine costs for each hour of hands' work that it takes over, if there is
 /// so much of that work in a year. None where it, or what drives it, cannot be had.
-fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Sum> {
+fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Sum> { machine_at(by, n, by.town.sheet.does[n as usize], work, wheels) }
+
+fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>) -> Option<Sum> {
     let h = &by.town.facts().helpers[n as usize];
-    let does = by.town.sheet.does[n as usize];
     let price = by.town.had(h.good).each;
     if !price.is_finite() || does <= 0.0 || h.life_hours <= 0.0 {
         return None;
@@ -81,6 +84,27 @@ fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Su
     cost.total().is_finite().then_some(cost)
 }
 
+/// How many times over a helper pays for itself, beside the best way in which its work is done
+/// here without it: [`crate::machine_pays`].
+pub(crate) fn pays(by: &Reckon, n: usize, skill: f64, a_year: f64, wheels: Option<&Wheels>) -> Option<f64> {
+    let town = by.town;
+    let h = town.facts().helpers.get(n)?;
+    let does = h.does_hours / Practice::of(&town.look, skill).hours;
+    let cost = machine_at(by, n as u16, does, a_year * h.share, wheels)?;
+    let its: Vec<IdeaId> = newest(town.facts(), &h.knows).into_iter().collect();
+    let without = town.reckon_but(by.patience, &its);
+    town.packed
+        .kinds
+        .iter()
+        .enumerate()
+        .filter(|(k, kind)| kind.helps.contains(&(n as u16)) && !town.sheet.kept[*k])
+        .map(|(k, _)| {
+            let now = mix(&without, k as u32, a_year, wheels, |_, _, _| {}).cost.total();
+            Gain::of(town.look.givens, now, cost.total(), cost.waiting + cost.wear / (1.0 + h.upkeep_share), 0.0).pays
+        })
+        .max_by(f64::total_cmp)
+}
+
 /// The wage at which a machine would cost no more than hands. Its minders are paid by the
 /// hour too, and their pay goes up with everybody's.
 fn gives_way(cost: &Sum, wage: f64) -> Option<f64> {
@@ -98,7 +122,9 @@ pub(crate) fn mix(by: &Reckon, kind: u32, a_year: f64, wheels: Option<&Wheels>, 
     let mut mix = Mix { left: 1.0, ..Mix::default() };
     if !barred && kind.helps.iter().any(|n| sheet.does[*n as usize] > 0.0) {
         let helpers = &by.town.facts().helpers;
-        let known = kind.helps.iter().copied().filter(|n| sheet.does[*n as usize] > 0.0 && helpers[*n as usize].share > 0.0);
+        // What this one has not taken to yet does nothing for him, though the town knows of it.
+        let his = |n: &u16| by.but.is_empty() || !newest(by.town.facts(), &helpers[*n as usize].knows).is_some_and(|i| by.but.contains(&i));
+        let known = kind.helps.iter().copied().filter(|n| sheet.does[*n as usize] > 0.0 && helpers[*n as usize].share > 0.0).filter(his);
         let mut asks: Vec<(f64, u16, Sum)> = known
             .filter_map(|n| {
                 let cost = machine(by, n, a_year * helpers[n as usize].share, wheels)?;
