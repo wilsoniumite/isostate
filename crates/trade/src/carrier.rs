@@ -283,14 +283,16 @@ impl Carrier {
             // each, loads would go over to the path on the backs of five horses because there is no second for the cart.
             let medium = |k: usize| look.facts.way_kinds.rows()[k].medium;
             let waits: Vec<f64> = (0..self.work.len()).map(|k| self.work.iter().enumerate().filter(|(o, w)| medium(*o) == medium(k) && w.km > 0.5).map(|(_, w)| w.wait_days as f64).fold(0.0, f64::max)).collect();
-            for (w, days) in self.work.iter_mut().zip(waits) {
-                let weeks = days / 7.0;
+            // Where nobody brings anything any more it is not the price that would help.
+            let comes: Vec<bool> = (0..self.work.len()).map(|k| self.week.iter().zip(&self.work).enumerate().filter(|(o, _)| medium(*o) == medium(k)).map(|(_, (new, w))| new.km as f64 - 0.5 * 7.0 * w.km as f64).sum::<f64>() > 0.0).collect();
+            for ((w, days), comes) in self.work.iter_mut().zip(waits).zip(comes) {
+                let weeks = if comes { days / 7.0 } else { 0.0 };
                 w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(1.0))).max(1.0) as f32;
             }
             let now = self.fares_now(look, common);
             let used = self.work.iter().map(|w| w.km > 0.0 || w.people > 0.0);
             let far = |a: f64, b: f64| (a - b).abs() > self.habit.holds * b;
-            self.repriced = now.iter().zip(&self.fares).zip(used).any(|((n, o), used)| used && (far(n.rate.tonne_km, o.rate.tonne_km) || far(n.seat_km as f64, o.seat_km as f64)));
+            self.repriced = now.iter().zip(&self.fares).zip(used).any(|((n, o), used)| used && (far(n.rate.tonne_km, o.rate.tonne_km) || far(n.rate.tonne_load, o.rate.tonne_load) || far(n.seat_km as f64, o.seat_km as f64)));
             if self.repriced { self.fares = now; }
         }
         self.round_waits = self.track(look).map_or(0.0, |(k, _)| self.work[k].wait_days);
@@ -368,7 +370,7 @@ impl Carrier {
             // As long as he can ask more than a way costs him he keeps a yard and hands for more than last
             // month's loads: for those that would come if he asked no more than that. Whoever did not would
             // see somebody else buy a horse.
-            let grows = (w.dear as f64).max(1.0);
+            let grows = maths::pow((w.dear as f64).max(1.0), look.given(&BEND));
             if w.km > 0.0 {
                 if let Some(c) = self.sends(look, k, false) {
                     let km = w.km as f64 / c.carries_t.max(1e-6);
@@ -514,7 +516,8 @@ impl Carrier {
                 Some((n, _)) if n.2 <= 0.0 => continue,
                 Some((n, times)) => {
                     let (stands, has) = (n.2 + n.1 * 7.0, common.manger.lies(n.0, lies));
-                    if !short || has <= stands * look.given(&LAYS_OFF) { continue; }
+                    // A cart eats nothing, and is wanted again in spring.
+                    if !short || has <= stands * look.given(&LAYS_OFF) || look.facts.goods[*good].travels != Travels::OnFoot { continue; }
                     Amount::from_f64((has - stands) * times).min(*amount)
                 }
             };
@@ -703,7 +706,7 @@ impl Carrier {
                 None => 1.0,
             };
             // The needs are those of the month's mean, and of what more he would carry.
-            let usual = (self.work[k].dear as f64).max(1.0) * self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
+            let usual = maths::pow((self.work[k].dear as f64).max(1.0), look.given(&BEND)) * self.fares.get(k).map_or(0.0, |f| self.work[k].km as f64 * f.hours_km as f64 + self.work[k].loads as f64 * f.hours_load as f64);
             self.work[k].sound = part.min(1.0) as f32;
             self.work[k].could_h = if part.is_finite() { (part * usual).min(1e9) as f32 } else { 0.0 };
         }
