@@ -110,3 +110,17 @@
 "tip.fields.lives_on" = "Land where the climate suits it and enough is left wild. The great herds and the large hunters need most room, so they go first."
 "fields.room" = "Room for one family"
 "fields.about" = "About how many"
+
+# Who holds the fields
+"fields.holds" = "Who works the fields"
+"fields.holds.ground" = "Fields and grass"
+"tip.fields.holds.ground" = "Hectares in the hands of families who work them for themselves, and of the great farm, which hires. The ground goes to whoever could pay more for it: to families while hands are many, to the great farm where wages are good elsewhere or machines do most of the work."
+"fields.holds.families" = "Families"
+"fields.holds.own" = "Families, their own"
+"fields.holds.let" = "Families, for rent"
+"fields.holds.great" = "The farm that hires"
+"fields.holds.common" = "Common"
+"fields.holds.brings" = "Brings its families"
+"tip.fields.holds.brings" = "What the families' ground and beasts have brought into their houses in a year, at the prices of the town."
+"fields.holds.clears" = "Still to be cleared"
+"tip.fields.holds.clears" = "Hours of felling, grubbing and breaking that families have before them on ground they took from the wild."

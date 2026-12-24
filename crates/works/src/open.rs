@@ -134,6 +134,7 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
         // The small mills of a town stand on the streams of its villages.
         all.works[id].river = if small && lode.is_none() { crate::water::streams(look, opening.towns[n].tracts.iter().copied(), many) } else { crate::water::river(look, at, look.given(&LEAT)) };
         stand_up(all, id, recipe, build, size, if small { many } else { 1 }, paid, lode.map(|l| l.0), Some(a_week), look);
+        all.name_mine(id, look);
         let luck = look.chance.who(key).why("how old it is on the first day");
         let w = &mut all.works[id];
         let l = &mut w.lines[0];

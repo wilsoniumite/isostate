@@ -647,6 +647,23 @@ impl<'a> Plan<'a> {
         sums
     }
 
+    /// Those who live from the land are of two kinds, which the ring need not tell apart: families with
+    /// ground enough to live from, who do the work on what families hold, and those who hire
+    /// themselves out for the rest. What the first live from is no wage.
+    fn farmers_and_hands(&self, t: usize, w: &Living) -> Vec<Living> {
+        let (part, own) = (self.asks.folk.farmers(self.look).clamp(0.0, 1.0), self.asks.land[t].own.clamp(0.0, 1.0));
+        let (mut farmers, mut hands) = (w.clone(), w.clone());
+        (farmers.trade, farmers.share, hands.share) = (None, w.share * part, w.share * (1.0 - part));
+        // Nobody can do more than he has hours for: what is over the others do.
+        let all = w.spent.land + w.spent.left;
+        let theirs = (w.spent.land * own / part.max(1e-9)).clamp(((w.spent.land - all * (1.0 - part)) / part.max(1e-9)).max(0.0), all);
+        let others = (w.spent.land - theirs * part) / (1.0 - part).max(1e-9);
+        (farmers.spent.land, farmers.spent.left) = (theirs, all - theirs);
+        (hands.spent.land, hands.spent.left) = (others, all - others);
+        farmers.income = [0.0, w.income.iter().sum(), 0.0];
+        [farmers, hands].into_iter().filter(|w| w.share > 0.0).collect()
+    }
+
     /// The plan as everybody reads it.
     fn write(&self) -> Vec<TownYear> {
         let facts = self.look.facts;
@@ -662,6 +679,7 @@ impl<'a> Plan<'a> {
                 let folk: Vec<FolkYear> = self.y.folk[t]
                     .iter()
                     .filter(|w| w.share > 0.0)
+                    .flat_map(|w| if self.field.is_some() && w.trade == self.field { self.farmers_and_hands(t, w) } else { vec![w.clone()] })
                     .map(|w| {
                         let basket = self.asks.folk.basket(self.look, id, w.lives, w.trade, w.school, w.income.iter().sum());
                         FolkYear { lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands) }

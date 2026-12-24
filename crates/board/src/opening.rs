@@ -71,6 +71,9 @@ pub struct LandYear {
     pub takes: Takes,
     /// Pounds that it leaves whoever holds it.
     pub rent: f64,
+    /// Which part of its fields, and so of their work and of what they bear, is in the hands of
+    /// families.
+    pub own: f64,
     /// Hours that felling a measure of each good of the woods takes. They grow whether or not
     /// anybody fells them, so what is felled is what is wanted.
     pub felled: Vec<(GoodId, f64)>,
@@ -115,6 +118,9 @@ pub trait Households: Sync {
     fn hours(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours;
     /// With so many pounds a year, at the prices on the board.
     fn basket(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket;
+    /// Of those who live from the land, the part that has ground enough to live from. The others hire
+    /// themselves out on the land.
+    fn farmers(&self, look: &crate::Look) -> f64;
     /// How somebody lives who works at a trade, and how long they went to school.
     fn lives(&self, trade: TradeId) -> (LivesOn, f64);
     /// Work that anybody can take up.
@@ -187,7 +193,7 @@ pub struct FolkYear {
     pub share: f64,
     /// Years at school of the grown.
     pub school: f64,
-    /// Where a head's hours go. Whoever parts the land between families and great farms parts `land`.
+    /// Where a head's hours go. Those of a farmer on the land are on his own.
     pub hours: SpentHours,
     /// Pounds a head and year: from wages, from what they make at home, from what they own.
     pub income: [f64; 3],

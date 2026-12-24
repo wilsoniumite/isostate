@@ -85,7 +85,7 @@ impl<Act: Clone> Show<'_, Act> {
             if let Some(act) = &head.sort {
                 self.press(id, act);
             }
-            let ink = if hot { Look::NAVY } else { Look::FAINT };
+            let ink = if hot { Look::navy() } else { Look::faint() };
             let on = self.pen.label(&head.text, TextLook::Small, ink, cell, if head.right { Side::Right } else { Side::Left });
             if hot {
                 self.pen.across(on.x, on.y + on.h, on.w, z.max(self.pen.hair()), ink);
@@ -94,16 +94,16 @@ impl<Act: Clone> Show<'_, Act> {
             let does = if head.sort.is_some() { Does::Sort { table } } else { Does::Tells };
             self.zone(id, cell, does, head.tip.as_ref());
         }
-        self.pen.across(at.x + ROW_SIDE * z, at.y + at.h - 2.0 * z, at.w - (ROW_SIDE + SCROLL_SIDE) * z, self.pen.hair(), Look::EDGE);
+        self.pen.across(at.x + ROW_SIDE * z, at.y + at.h - 2.0 * z, at.w - (ROW_SIDE + SCROLL_SIDE) * z, self.pen.hair(), Look::edge());
     }
 
     fn row(&mut self, t: &Table<Act>, row: &TableRow<Act>, moved: i8, wide: &[f32], at: Rect, table: u64) {
         let z = self.z;
         let id = mix(table, row.key.0);
         if row.chosen {
-            self.pen.fill(at, Look::TAN, 4.0 * z);
+            self.pen.fill(at, Look::tan(), 4.0 * z);
         } else if row.act.is_some() && self.pointed_at(at) {
-            self.pen.fill(at, Look::SAND, 4.0 * z);
+            self.pen.fill(at, Look::sand(), 4.0 * z);
         }
         if let Some(act) = &row.act {
             self.press(id, act);
@@ -113,8 +113,8 @@ impl<Act: Clone> Show<'_, Act> {
         let middle = [at.x + ROW_SIDE * z * 0.45, at.y + at.h / 2.0];
         match moved {
             0 => {}
-            m if m > 0 => self.pen.wedge(middle, 5.0 * z, Point::Up, Look::RISES),
-            _ => self.pen.wedge(middle, 5.0 * z, Point::Down, Look::FALLS),
+            m if m > 0 => self.pen.wedge(middle, 5.0 * z, Point::Up, Look::rises()),
+            _ => self.pen.wedge(middle, 5.0 * z, Point::Down, Look::falls()),
         }
         // A good that nobody makes any more turns grey and keeps its row.
         let pale = std::mem::replace(&mut self.pen.pale, if row.grey { 0.45 } else { 1.0 });

@@ -33,6 +33,7 @@ impl Inside {
         let [wide, high] = self.card.size();
         if wide == 0 || high == 0 { return; }
         self.letters.begin();
+        self.pictures.begin();
         let dots = [wide as f32, high as f32];
 
         let (view, digest) = self.bring(frame, dots, false);
@@ -84,6 +85,7 @@ impl Inside {
         if self.card.is_lost() { self.reopen(); }
         self.take_letters(frame);
         self.letters.begin();
+        self.pictures.begin();
         // Larger than the card can paint is painted as large as it can, in the same shape.
         let most = self.card.largest() as f32;
         let by = (most / wide.max(1) as f32).min(most / high.max(1) as f32).min(1.0);
@@ -122,6 +124,7 @@ impl Inside {
         let begun = Instant::now();
         for _ in 0..TIMES {
             self.letters.begin();
+            self.pictures.begin();
             let (view, _) = self.bring(frame, dots, true);
             let (marks, _) = self.lay_sheet(frame, view.as_ref(), dots, true);
             self.compose(frame, view, &marks, &targets, &onto, PICTURE, true);
@@ -155,8 +158,10 @@ impl Inside {
         self.card.queue.write_buffer(&self.finish, 0, bytemuck::bytes_of(&finish));
         self.card.queue.write_buffer(&self.sheet, 0, bytemuck::cast_slice(&[dots[0], dots[1], if encodes { 1.0f32 } else { 0.0 }, 0.0]));
         self.marks.write(&self.card, bytemuck::cast_slice(marks));
-        if self.letters.version != self.sheet_group.1 {
-            self.sheet_group = (sheet_group(&self.card, &self.layouts, &self.sheet, &self.letters, &self.even), self.letters.version);
+        // Each only ever goes up, so their sum tells whether either has been replaced.
+        let version = self.letters.version + self.pictures.version;
+        if version != self.sheet_group.1 {
+            self.sheet_group = (sheet_group(&self.card, &self.layouts, &self.sheet, &self.letters, &self.pictures, &self.even), version);
         }
 
         let mut words = self.card.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("picture") });
@@ -327,7 +332,7 @@ impl Inside {
         run.set_pipeline(&p.beyond);
         run.draw(0..3, 0..1);
 
-        if r.night && r.pools > 0 {
+        if r.pools > 0 {
             run.set_pipeline(&p.lamps);
             run.set_bind_group(2, &self.pooling.0, &[]);
             run.draw(0..6, 0..r.pools);

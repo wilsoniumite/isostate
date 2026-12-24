@@ -150,6 +150,8 @@ pub(crate) struct Shelf {
     pub meets: [Vec<u16>; 7],
     /// Pounds for a room for a month.
     pub rent: f64,
+    /// What an hour at home is reckoned at, for corn that has to be ground there.
+    pub hour: f64,
     /// Pounds a year for the least a grown person can live on here, room and all.
     pub bare: f64,
     /// What a pound is worth to somebody who has only just enough to eat: a unit of food at the
@@ -350,7 +352,7 @@ impl Shelf {
     /// not for sale.
     fn yearly(&self, ctx: &Ctx, h: usize, price: f64) -> Option<f64> {
         let g = &ctx.kit.goods[h];
-        let mut sum = if g.lasts > 0.0 { price * (1.0 / g.lasts + ctx.given(&cost::WAITING)) } else { price };
+        let mut sum = if g.lasts > 0.0 { price * (1.0 / g.lasts + ctx.given(&cost::WAITING)) } else { price + g.by_hand * self.hour };
         for &(slot, much) in &g.uses {
             let o = &self.offers[ctx.kit.slots[slot as usize] as usize];
             if o.sure <= 0.0 {

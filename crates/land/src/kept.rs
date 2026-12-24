@@ -58,6 +58,8 @@ pub(crate) fn fetch(first: &Land, bytes: &[u8]) -> Result<Land, Unreadable> {
     if kept.first != sizes(first) || kept.left.len() != first.beds.len() {
         return Err(Unreadable("this land was cut from another planet or region".to_string()));
     }
+    // Named as it was cut, before a dam or a cutting has changed any of it.
+    first.names();
     let mut land = first.clone();
     for c in kept.changed {
         let t = land.tracts.get_mut(c.tract).ok_or_else(|| Unreadable("a tract that is not there".to_string()))?;

@@ -193,7 +193,7 @@ fn plan(world: &World, setup: &Setup, all: bool) {
         let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
         let (mut people, mut income) = (0.0, 0.0);
         for (t, y) in years.iter().enumerate() {
-            for f in y.folk.iter().filter(|f| f.trade.is_some() == is) {
+            for f in y.folk.iter().filter(|f| !matches!(f.lives, board::LivesOn::Property | board::LivesOn::Business) == is) {
                 let n = f.share * heads[t];
                 people += n;
                 income += n * f.income.iter().sum::<f64>();

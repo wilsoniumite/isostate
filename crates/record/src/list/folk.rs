@@ -22,7 +22,7 @@ pub(super) const LIST: &[Measure] = &[
         let all = sum_groups(s, |g| heads(g));
         living(s, put, |t, l| {
             let people = all[t.index()];
-            let [born, died, came, left, from_sea] = l.in_a_year;
+            let [born, died, came, left, from_sea, _] = l.in_a_year;
             (people > 0.0).then(|| (born + came + from_sea - died - left) as f64 / people)
         });
     }),
@@ -32,6 +32,8 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[2] as f64))),
     Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[3] as f64))),
     Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[4] as f64))),
+    // Those among the departures who left the region by ship for want of a living.
+    Measure::new("emigrants", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[5] as f64))),
     // Under fifteen, and sixty-five or more.
     Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
     Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),

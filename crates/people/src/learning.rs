@@ -140,7 +140,7 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<f64> {
     let mut worths: Vec<f64> = (0..ctx.kit.trades.len())
         .map(|t| {
             let kit = &ctx.kit.trades[t];
-            let ours = g.kind.trade == Some(TradeId::new(t));
+            let ours = g.kind.trade.or(if g.kind.lives == LivesOn::Land { ctx.kit.field } else { None }) == Some(TradeId::new(t));
             // The school has to be behind them, but for what is learnt by the way; or there has to be
             // somebody here who lives by it and takes them on. So a country without a school has
             // clerks and teachers all the same, and when it wants schools there is who can teach.
@@ -215,6 +215,12 @@ pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, inc
         if luck.happens(each / (each + pay)) {
             return (from.lives, None);
         }
+    }
+    // And so do the children of a farm, as long as it can be divided. The others hire out.
+    if from.lives == LivesOn::Land && from.trade.is_none() && Some(trade) == ctx.kit.field {
+        let each = income[SALES] as f64 / (grown as f64 / 2.0 + 1.0) * 0.5;
+        let pay = couple(ctx, town, trade.index()).max(1e-9);
+        if luck.happens(each / (each + pay)) { return (LivesOn::Land, None); }
     }
     (ctx.kit.lives(Some(trade)), Some(trade))
 }
@@ -313,6 +319,8 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let luck = ctx.luck(g.key, "change trade");
     let Some(t) = luck.nth(0).pick(&gains) else { return };
     let pull = maths::cbrt(gains[t]);
+    // Nor do they linger over it when they have thought of it.
+    let years = if g.hungry_months > 0.5 { years.max(0.5) } else { years };
     let a_year = ctx.given(&CHANGES) * pull * years;
     let (grown, kids) = g.take(ctx.now, |age| a_year / (1.0 + a_year) * (1.25 - maths::ease(22.0, 55.0, age)), true, luck.nth(1));
     if grown.is_empty() {

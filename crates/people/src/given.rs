@@ -148,12 +148,28 @@ base::givens! { pub GIVENS:
     FIRST_LOT = 0.25, "share", Chosen, "a guess: nobody makes a year's stock of what may not sell";
 
     // Free land
-    /// Hours to fell, stump and break a hectare that nobody has used.
-    CLEARING_HOURS = 700.0, "hours", Unchecked, "from memory: an acre and a half a winter for one man in Ontario, and the first turning of the sod";
+    /// Standing timber on a hectare that is woods from side to side.
+    THICK_WOOD = 200.0, "m3/ha", Unchecked, "a grown natural wood has 200 to 400";
     /// What such ground bears beside the fields of the same tract, which were taken first.
     LEFT_OVER = 0.7, "share", Chosen, "a guess: the best ground goes first";
     /// How much likelier a child is born where free land offers it a place.
     LAND_CALLS = 0.25, "share", Chosen, "a guess; design page 14: people marry younger while there is free land";
+
+    // Ground of one's own
+    /// Weeks of idle hands after which a family looks for ground to clear.
+    LOOKS_FOR_GROUND = 6.0, "weeks", Chosen, "a guess: it is no light thing to go";
+    /// Years for which somebody has to have food who goes out to clear ground.
+    FED_UNTIL = 0.5, "years", Read, "first returns came after 6 to 18 months (comparison/reading/holdings.md); the shorter, since they go while they can still get back";
+    /// Days from the first ripe field until there is new flour in the house.
+    NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
+    /// So many times what it will eat until the next harvest a family keeps.
+    KEEPS_BY = 1.1, "ratio", Chosen, "a guess: the next harvest may be late";
+    /// What a family eats that has enough of its own in the barn, beside the least.
+    EATS_ITS_FILL = 1.3, "ratio", Chosen, "a guess: some 2,700 kilocalories a day, about what farm people of the time are said to have eaten";
+    /// Weeks over which it takes to market what is over.
+    SELLS_WEEKS = 8.0, "weeks", Chosen, "a guess: a cartload now and then through the winter";
+    /// The most of a day's food that people care to have of one thing that will not keep.
+    OF_ONE_THING = 0.4, "share", Chosen, "a guess: milk in the porridge and a bowl beside it";
 
     // Learning
     /// The age at which a child takes up a trade, unless school keeps it longer.
@@ -378,6 +394,8 @@ base::givens! { pub GIVENS:
     FIRST_FOOD_WEEKS = 16.0, "weeks", Chosen, "a guess: until the markets have found their feet, and for a first winter on new land";
     /// How much fuller or emptier than that one larder is than another.
     LARDERS_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, everybody would come back to market in the same week";
+    /// Of those who live from the land, the ones who have ground enough to live from.
+    FIRST_FARMERS = 0.35, "share", Read, "the middle of readings from England, Saxony, Artois and Sweden that lie between 10 and 80 in a hundred (comparison/reading/holdings.md)";
     /// Landlords and those who live like them.
     FIRST_OWNERS = 0.025, "share", Unchecked, "from memory of King's and Massie's tables: one family in thirty or forty";
     /// Degrees outside below which a home is heated.

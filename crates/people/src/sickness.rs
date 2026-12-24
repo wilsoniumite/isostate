@@ -93,7 +93,7 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
             Some((ware, times, _)) if times > 1.25 => Some(Said::new("people.hunger.dear").with(Arg::Ware(ware)).with(Arg::Number(times, Unit::Ratio))),
             Some(_) => {
                 let able: f64 = groups.iter().map(|g| (g.able.own + g.able.other) as f64).sum();
-                let free: f64 = groups.iter().map(|g| (g.free()[0] + g.free()[1]) as f64).sum();
+                let free: f64 = groups.iter().map(|g| g.idle()).sum();
                 (able > 0.0 && free / able > 0.15).then(|| Said::new("people.hunger.no_work").with(Arg::Number(free / able, Unit::Share)))
             }
             None => Some(Said::new("people.hunger.no_food")),

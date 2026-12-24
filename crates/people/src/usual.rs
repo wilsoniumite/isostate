@@ -29,7 +29,7 @@ impl Folk {
         let kit = Kit::new(look.facts, look.givens);
         let ages = Ages::new(look.givens);
         let towns = {
-            let ctx = Ctx::new(*look, &kit, &[], &[], &ages, false);
+            let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
             let rent = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
             opening
                 .towns
@@ -75,7 +75,7 @@ impl Folk {
     }
 
     fn buys(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket {
-        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages, false);
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
         let town = &self.towns[town.index()];
         let (kit, shelf) = (&self.kit, &town.shelf);
         let mut g = self.crowd(&ctx, town, lives, trade, school);
@@ -167,12 +167,13 @@ impl Folk {
 
 impl Households for Folk {
     fn hours(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64) -> HandHours {
-        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages, false);
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
         let g = self.crowd(&ctx, &self.towns[town.index()], lives, trade, school);
         let each = cost::WORK_DAYS / g.heads().max(1) as f64;
         HandHours { own: g.able.own as f64 * each, other: g.able.other as f64 * each, kitchen: g.able.kitchen as f64 * each, house: g.able.house as f64 * each }
     }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
+    fn farmers(&self, look: &Look) -> f64 { look.given(&FIRST_FARMERS) }
     fn lives(&self, trade: TradeId) -> (LivesOn, f64) {
         let t = self.kit.trade(trade);
         // Farm people could spell out a page; whoever learnt a trade in a town mostly read and wrote.

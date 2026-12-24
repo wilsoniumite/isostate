@@ -10,5 +10,7 @@
 
 "game.trouble.disc" = "Cannot be kept"
 "tip.game.trouble.disc" = "The computer could not write to the disc: {0}. The game goes on, but what happens now is lost when it ends."
+"game.trouble.older" = "Lived again"
+"tip.game.trouble.older" = "An earlier version of the game kept these years in a form that this one cannot read. They are being lived again from the beginning, with everything you did, and may turn out differently. The old years lie untouched in the game's folder."
 "game.trouble.beside" = "A compared history stopped"
 "tip.game.trouble.beside" = "Its books did not balance after {0}. It stays at that day, and the played history goes on."

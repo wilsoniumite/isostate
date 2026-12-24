@@ -291,10 +291,12 @@ impl Country {
         let kill = look.given(&KILL_HOURS);
         let straw = look.facts.good("straw");
         let draws: Vec<bool> = self.f.lay.goods.iter().map(|g| draws(look.facts, *g)).collect();
+        let ha_of = |g: &Ground| crate::held::fields_of(g) as f64;
         // By town: goods in the order of the land's, hours of hands, goods of any kind that are
         // used up, and rent.
         // And the hay that its own beasts eat.
-        type One = (usize, Vec<f64>, f64, Vec<(GoodId, f64)>, f64, f64);
+        // Last of all hectares of fields, and those in the hands of families.
+        type One = (usize, Vec<f64>, f64, Vec<(GoodId, f64)>, f64, f64, [f64; 2]);
         let each: Vec<One> = self.asked(look, every, wanted, |f, v| {
             let (i, lay) = (v.tract, &f.lay);
             let (g, level) = (&f.ground[i], lay.place[i].level);
@@ -356,7 +358,7 @@ impl Country {
                 used.push((lay.tool_goods[h.good as usize], runs * (1.0 + h.upkeep as f64) / h.life as f64));
                 used.extend(h.burns.iter().map(|(good, n)| (*good, runs * *n as f64)));
             }
-            (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten)
+            (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)])
         });
         // Next time as much is mown as would have been wanted, and all ground that is wanted is
         // counted together.
@@ -375,8 +377,10 @@ impl Country {
         let lay = &self.f.lay;
         let mut out = vec![LandYear::default(); self.stand.len()];
         let mut sums = vec![(vec![0.0f64; lay.goods.len()], vec![0.0f64; look.facts.goods.len()], 0.0f64); out.len()];
-        for (town, gives, hands, used, rent, _) in each {
+        let mut fields = vec![[0.0f64; 2]; out.len()];
+        for (town, gives, hands, used, rent, _, [ha, own]) in each {
             let sum = &mut sums[town];
+            fields[town] = [fields[town][0] + ha, fields[town][1] + own];
             for (all, one) in sum.0.iter_mut().zip(gives) { *all += one * every as f64; }
             for (good, n) in used { sum.1[good.index()] += n * every as f64; }
             sum.2 += hands * every as f64;
@@ -385,13 +389,14 @@ impl Country {
         let felled = [(lay.ids.timber, look.given(&FELL_HOURS)), (lay.ids.firewood, look.given(&CORD_HOURS)), (lay.ids.bark, look.given(&CORD_HOURS))];
         let catch = self.catch(look);
         let yards: Vec<Vec<(RecipeId, f64)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, catch[t] / (y.gives[0].1 as f64).max(1e-6))).collect()).collect();
-        for ((year, (gives, used, hands)), yards) in out.iter_mut().zip(sums).zip(yards) {
+        for (((year, (gives, used, hands)), yards), own) in out.iter_mut().zip(sums).zip(yards).zip(fields) {
             year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], n)).collect();
             year.takes = Takes {
                 goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), n)).collect(),
                 hours: farmhand.map(|t| (t, hands)).into_iter().collect(),
             };
             year.yards = yards;
+            year.own = own[1] / own[0].max(1e-9);
             year.felled = felled.iter().filter_map(|(k, hours)| Some((lay.goods[(*k)? as usize], *hours))).collect();
         }
         out
@@ -758,6 +763,8 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
         for (n, (_, c)) in best.into_iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (c, 0.17); }
     }
     f.farms[i].plan = v.plan;
+    // Leases have run out often enough since anybody can remember.
+    f.farms[i].own = v.would;
     f.farms[i].rent = v.rent.max(0.0);
     f.farms[i].parts = v.parts;
     let g = f.ground[i];
@@ -802,6 +809,10 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
     let mut stores = Load::default();
     let mut heads = vec![0.0f32; lay.herds.len()];
+    // What families have reaped lies in their own houses and stacks.
+    let mut small = crate::held::Small::new(lay);
+    let on_common = crate::held::on_common(look, &f.towns[town]);
+    let (mut theirs, mut mouths) = (0.0f32, 0.0f32);
     let (mut ha, mut plough) = (0.0f32, 0.0f32);
     let mut yearly = [0.0f32; JOBS];
     for i in (0..f.farms.len()).filter(|i| f.town_of[*i] == town as u32) {
@@ -821,10 +832,22 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
                 // Nor has it gone bad since.
                 let good = lay.goods[*k as usize];
                 let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
-                stores.add(good, gave * n * left * 0.8 * sound);
+                let there = gave * n * left * 0.8 * sound;
+                let own = there * f.farms[i].own;
+                stores.add(good, there - own);
+                match lay.rough.iter().find(|r| r.0 == *k) {
+                    Some((_, dry)) => small.rough += own * dry,
+                    None => small.barn[0][*k as usize] += own,
+                }
             }
         }
-        for h in f.lives[i].herds.iter().filter(|h| h.kind != NONE) { heads[h.kind as usize] += h.heads; }
+        let cows = crate::held::part_of_beasts(f.farms[i].own, g, on_common);
+        for h in f.lives[i].herds.iter().filter(|h| h.kind != NONE) {
+            heads[h.kind as usize] += h.heads * (1.0 - cows);
+            let k = &lay.herds[h.kind as usize];
+            theirs += h.heads * cows * k.eats * k.grass;
+            mouths += h.heads * cows * k.eats * (1.0 - k.grass);
+        }
     }
     // Somebody has bought what is in the larders, as it is or ground.
     let mut taken = Load::default();
@@ -838,10 +861,21 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
         // Of the corn of which there is most.
         if let Some(r) = ground.max_by(|a, b| stores.of(a.takes[0].0).total_cmp(&stores.of(b.takes[0].0))) { taken.add(r.takes[0].0, (much * r.takes[0].1 / r.makes[0].1) as f32); }
     }
-    for (good, much) in &mut stores.0 { *much = (*much - taken.of(*good)).max(0.0); }
+    // First from the great barns, and where they had too little from the stacks of the families.
+    for (good, much) in taken.0 {
+        let from = stores.0.iter_mut().find(|x| x.0 == good).map_or(0.0, |x| { let n = x.1.min(much); x.1 -= n; n });
+        if let Some(k) = lay.good(good) { let b = &mut small.barn[0][k as usize]; *b = (*b - (much - from)).max(0.0); }
+    }
     // Hay beyond what the meadows gave: aftermath, and what was cut by the roadside.
     let hungry: f32 = lay.herds.iter().enumerate().map(|(h, k)| heads[h] * k.eats * k.grass).sum();
     if let Some(k) = lay.ids.hay { stores.add(lay.goods[k as usize], hungry * 0.12); }
+    small.rough += theirs * 0.12;
+    // And of their corn some is put by for the pig, for as long as there is no new.
+    for (k, dry) in lay.corn.iter().filter(|c| c.1 > 0.0) {
+        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.bin).max(0.0) / dry);
+        small.barn[0][*k as usize] -= n;
+        small.bin += n * dry;
+    }
     if let Some(k) = lay.ids.timber { stores.add(lay.goods[k as usize], people as f32 * 0.1); }
     if let Some(k) = lay.ids.firewood { stores.add(lay.goods[k as usize], people as f32 * 0.3); }
     // The teams of a country that is ploughed every year, by the machine known to all.
@@ -876,6 +910,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, at: Spot, people: u32, yea
     let tf = &mut f.towns[town];
     tf.yearly = yearly;
     tf.heads = heads;
+    tf.small = small;
     tf.farmed_ha = ha;
     tf.barns = ha / look.given(&BARN_HA) as f32;
     tf.yards = yards;
