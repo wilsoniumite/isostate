@@ -100,6 +100,9 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     all
 }
 
+/// Works of one kind among which a market of a later year is shared, before they are larger than usual.
+const RIVALS: f64 = 3.0;
+
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
 fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
@@ -116,11 +119,15 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
     // As large as they usually are, and no larger than the few hands of a small place.
     let mut one = 1.0f64.clamp(least, most);
     while one > least && hands(one) >= seen { one = (one * 0.7).max(least); }
+    // In a later year works have grown to the size by which the plan reckons, and beyond it where their
+    // market is large: a few rivals share it.
+    let later = opening.beginning.is_later();
+    if later { one = (size / RIVALS).max(size.min(1.0)).clamp(least, most); }
     let small = hands(one) < seen;
-    if !small { one = size.clamp(least, most); }
+    if !small && !later { one = size.clamp(least, most); }
     let many = (size / one).round().clamp(1.0, 10_000.0) as u32;
     let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
-    let rows = if small { 1 } else { many.min(6) };
+    let rows = if small { 1 } else { many.min(if later { 24 } else { 6 }) };
     // As much work each week as the plan has for all of them.
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;
     for k in 0..rows {

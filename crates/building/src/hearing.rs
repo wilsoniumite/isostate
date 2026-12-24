@@ -305,6 +305,10 @@ impl Building {
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
+        // From the end of a road behind a fence carts find their way into the town.
+        if roads::is_fenced(kind) && !line.in_place {
+            for (node, town) in p.nodes.iter().zip(towns.into_iter().flatten()) { if let Some(node) = node { self.join(look.day, Place::Node(*node), Place::Town(town), 1.0); } }
+        }
         if kind.medium == Medium::Road || line.in_place { return; }
         for (i, spot) in ends.iter().enumerate() {
             if self.stops.iter().any(|s| s.medium == kind.medium && s.spot.far(*spot) < 50.0) { continue; }

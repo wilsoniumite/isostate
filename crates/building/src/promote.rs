@@ -651,7 +651,8 @@ impl Building {
     #[allow(clippy::too_many_arguments)]
     fn stop(&self, look: &Look, kind: &WayKind, end: End, toward: Spot, tonnes: f64, people: f64, years: f64, which: u8, shuns: &[Spot]) -> Option<(Spot, Vec<Also>)> {
         if end.works.is_some() { return Some((end.spot, Vec::new())); }
-        if matches!(kind.medium, Medium::Pipe | Medium::Wire) { return Some((beside_town(look, end, toward), Vec::new())); }
+        // A road behind a fence comes to the edge of a town and not to its market place.
+        if matches!(kind.medium, Medium::Pipe | Medium::Wire) || roads::is_fenced(kind) { return Some((beside_town(look, end, toward), Vec::new())); }
         if let Some(s) = self.stops.iter().filter(|s| s.town == end.town && s.medium == kind.medium && !s.at_works).min_by(|a, b| a.spot.far(toward).total_cmp(&b.spot.far(toward)).then(a.spot.cmp(&b.spot))) {
             return Some((s.spot, Vec::new()));
         }
