@@ -252,6 +252,7 @@ impl Common {
     pub fn is_forbidden(&self, town: TownId, good: GoodId) -> bool {
         !self.forbidden.is_empty() && self.forbidden.contains(&(town, good))
     }
+    pub fn goods_of(&self, family: u8) -> impl Iterator<Item = GoodId> + '_ { self.families.get(family as usize).into_iter().flat_map(|f| f.goods.iter().copied()) }
     pub fn deals_in(&self, good: GoodId) -> bool { self.family_of.get(good).is_some_and(|f| *f != NO_FAMILY) }
 }
 

@@ -17,6 +17,8 @@
 //! for something new ([`looking`]). Goods on the road have left the first store and are in
 //! the second, but under seal until the day on which they come.
 //!
+//! Where a house earns well somebody opens a second one ([`rivals`]).
+//!
 //! The **carriers** of a town ([`carrier`]) are paid by the merchants and pay hands, feed,
 //! fuel, vehicles and tolls. What they cost ([`fares`]) is what `rates` says; routes over
 //! the net ([`legs`]) follow from it.
@@ -44,6 +46,7 @@ mod legs;
 mod looking;
 mod manger;
 mod purses;
+mod rivals;
 mod sack;
 mod seasons;
 mod sending;
@@ -623,6 +626,7 @@ impl Part for Trade {
         }
         let _step = watch!("act/trade/houses");
         self.mind_houses(look, tray);
+        self.rivals(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

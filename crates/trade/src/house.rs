@@ -47,8 +47,10 @@ pub(crate) struct House {
     pub first_coin: Coin,
     /// What lies on its shelves when a region begins, by desk: put in when each store is open.
     pub first_stock: Vec<(u8, GoodId, Amount)>,
-    /// The house it came out of, until it has got its share.
+    /// The house it came out of, or the carrier who set it up, until it has got its share.
     pub from: Option<MerchantId>,
+    /// What whoever set it up on his own thought it out to be, until somebody has put his coin in.
+    pub venture: Option<Venture>,
     /// How it stands in trade, as it says on the board; and what it owes for goods, and others owe it.
     pub trust: TrustLine,
     pub owes: f32,
@@ -68,6 +70,14 @@ pub(crate) struct House {
     /// Who took over its goods when it ended.
     pub heir: Option<MerchantId>,
 }
+
+/// Who has opened a second shop ([`crate::rivals`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum Founder { Clerk, Carrier, Drover }
+
+/// Pounds that a new house needs, and what each of them should bring in a year.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Venture { pub coin: f32, pub earns: f32, pub who: Founder }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Desk {
@@ -229,6 +239,7 @@ impl House {
             first_coin: Coin::NONE,
             first_stock: Vec::new(),
             from: None,
+            venture: None,
             trust: TrustLine { since: look.day, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,

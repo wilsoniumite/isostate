@@ -278,6 +278,14 @@ impl House {
         } else {
             self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
         };
+        // With more lying there than he sells in the time he reckoned with, he thinks of what it cost him and asks less, as a workshop does with a full
+        // shelf (`works::market_day::after`). Without this a house that is alone goes by its own price of last week for ever: a hundred cattle stood for a year at
+        // twice what they had cost, in a town that bought twenty a week. What has to last until a harvest is no such heap.
+        let ask = if let Some(fair) = paid.map(Price::to_f64).filter(|fair| *fair > 0.0 && ask.to_f64() > *fair && have > 0.0) {
+            let has = have / (s.sells as f64).max(have / WEEKS_IN_YEAR);
+            let over = ((has - every_day) / (has + every_day)).max(0.0) * (1.0 - by_season);
+            ask.times(maths::pow(fair / ask.to_f64(), self.habit.made.cost.clamp(0.0, 1.0) * over)).max(Price::from_f64(elsewhere))
+        } else { ask };
         self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
         self.shelves[at].tag = tag;

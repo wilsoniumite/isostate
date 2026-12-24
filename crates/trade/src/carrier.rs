@@ -77,6 +77,8 @@ pub(crate) struct Carrier {
     /// Kilometres in an hour that somebody comes who buys a seat here, waiting counted.
     pub pace: f32,
     pub reckons: u8,
+    /// Pounds in its purse beyond what the yard needs, by its last week.
+    pub spare: f32,
     /// Until when it waits for partners, if it has asked for some.
     pub asked: Option<Day>,
     /// Tonnes and kilometres a year that it has always carried, to other towns and out to the
@@ -189,6 +191,7 @@ impl Carrier {
             pace: 0.0,
             sold: 0.0,
             reckons: (key.0 % 7) as u8,
+            spare: 0.0,
             asked: None,
             always: [0.0; 2],
         }
@@ -871,6 +874,7 @@ impl Carrier {
         let a_week = self.lays_out(look, common, needs);
         let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
         let keeps = a_week * look.given(&PURSE_WEEKS) + lacking;
+        self.spare = (look.books.coin(purse).to_f64() - keeps).max(0.0) as f32;
         if look.turn(self.key, 30, "shares") {
             let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
             if over > 0.0 {

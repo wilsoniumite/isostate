@@ -57,6 +57,10 @@ base::givens! { pub GIVENS:
     SETS_UP = 0.25, "share", Chosen, "a guess";
     /// Days for which a house or a carrier without an owner waits for partners.
     STAKE_DAYS = 60.0, "days", Chosen, "a guess: long enough for everybody in a town to have thought about it";
+    /// How often somebody in a town asks himself whether another shop for one kind of goods would feed him.
+    RIVALS_DAYS = 91.0, "days", Chosen, "a guess: whoever is behind the counter sees every day what it earns, and one in a season dares";
+    /// Which part of a common family's living a house has to bring where others deal in the same, or it is given up.
+    LIVES_ON = 0.5, "share", Chosen, "a guess: the wife's garden and a room that is let make up for the rest";
     /// Towns a house keeps an eye on: the nearest, and beyond them the largest for their distance.
     NEAR_TOWNS = 4.0, "count", Chosen, "a guess: a small view (design page 2), of towns 45 km apart (TOY.md)";
     FAR_TOWNS = 3.0, "count", Chosen, "a guess: a small view (design page 2), of a dozen or two towns (TOY.md)";

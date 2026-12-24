@@ -94,7 +94,7 @@ impl Trade {
 
     fn habit(look: &Look, key: Key) -> Habit { Habit::draw(look.givens, look.chance.who(key).why("habit"), look.given(&cost::WAITING), look.given(&DIFFER)) }
 
-    fn new_house(&mut self, look: &Look, town: TownId, key: Key, families: Vec<u8>, from: Option<MerchantId>, tray: &mut Tray) -> usize {
+    pub(crate) fn new_house(&mut self, look: &Look, town: TownId, key: Key, families: Vec<u8>, from: Option<MerchantId>, tray: &mut Tray) -> usize {
         let at = self.houses.len();
         let id = self.seats.add(Seat::House(at as u32));
         let mut house = House::new(look, &self.common, id, key, town, families, Self::habit(look, key));
@@ -140,7 +140,19 @@ impl Trade {
                     h.from = None;
                 }
                 let key = h.key.and(key_of("owner").0);
-                let Some(Seat::House(parent)) = h.from.and_then(|p| self.seats.get(p).copied()) else { return };
+                let parent = match h.from.and_then(|p| self.seats.get(p).copied()) {
+                    Some(Seat::House(parent)) => parent,
+                    // The carrier has put up the coin, and those who own his yard own the house.
+                    Some(Seat::Carrier(c)) => {
+                        let coin = h.venture.map_or(Coin::NONE, |v| Coin::from_f64(v.coin as f64));
+                        h.from = None;
+                        let c = &self.carriers[c as usize];
+                        same_owners(look, c.party(), me, key, purse, tray);
+                        if let Some(from) = c.purse { tray.book(c.party(), 0, BookAct::Pay { from, to: purse, most: coin, why: Why::Founded }); }
+                        return;
+                    }
+                    None => return,
+                };
                 if d == 0 {
                     same_owners(look, self.houses[parent as usize].party(), me, key, purse, tray);
                 }
@@ -500,6 +512,13 @@ impl House {
                 out.events.push(Event::Part { parent: self.id, desk: d as u8, family: None });
                 return;
             }
+        }
+        // Where others deal in the same, a shop that does not feed a family for years is given up, and they have its customers.
+        let all: f64 = self.shelves.iter().map(brings).sum();
+        let others = || self.families.iter().all(|f| common.goods_of(*f).any(|g| common.crowd(self.home(), g).shelves > self.find(g, 0).is_ok() as u16));
+        if !young && self.venture.is_none() && all < living(self.home()) * look.given(&LIVES_ON) && others() {
+            out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.little") });
+            return;
         }
         if self.families.len() > 1 {
             let by_family = |f: u8| self.shelves.iter().filter(|s| common.family_of[s.good] == f).map(brings).sum::<f64>();
