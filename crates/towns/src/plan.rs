@@ -49,7 +49,7 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
     let in_towns = g.get(&IN_TOWNS);
     let country: Vec<f64> = people.iter().map(|p| p * (1.0 - in_towns)).collect();
     let full = first_full(all, g);
-    let markets = markets::choose(land, &tracts, &country, &places, full, g, chance);
+    let markets = markets::choose(land, all, &tracts, &country, &places, full, g, chance);
     if markets.is_empty() {
         // Too poor even for a post by the sum: its people still meet somewhere.
         let best = (0..tracts.len()).max_by(|a, b| people[*a].total_cmp(&people[*b]).then(b.cmp(a)));
@@ -355,7 +355,7 @@ pub(crate) fn later(land: &Land, all: &Catalogue, g: &Givens, chance: Chance, op
     let country: Vec<f64> = new.iter().map(|t| old[t.index()].people * full * (1.0 - g.get(&IN_TOWNS))).collect();
     let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
     let there: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
-    for m in markets::choose(land, &new, &country, &places, first_full(all, g), g, chance) {
+    for m in markets::choose(land, all, &new, &country, &places, first_full(all, g), g, chance) {
         let here = &land.tracts[m.tract];
         // None beside one that stands: people there have gone to that one all the time.
         if there.iter().any(|t| t.far(here.middle) < g.get(&AT_THE_DOOR_KM) * 2000.0) { continue; }

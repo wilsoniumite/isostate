@@ -103,7 +103,10 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
     // While the walls stand in the grass one still sees that there was a street between them.
     let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
-    if s.houses.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
+    // Rows that somebody left half built here. The walls stand on plots of their own.
+    let from = look.board.half_built.partition_point(|w| w.street < sid);
+    let walls = &look.board.half_built[from..from + look.board.half_built[from..].partition_point(|w| w.street == sid)];
+    if s.houses.is_empty() && walls.is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
         deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return deed;
     }
@@ -120,14 +123,14 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
         slope: under.slope as f64,
         saves,
         shops: shops_at(t, saves),
-        free_m: free_front(look, today, t, sid, s, saves),
+        free_m: free_front(look, today, t, sid, s, walls, saves),
         deep_m: s.deep_m as f64,
         price_m2: t.curve.ground(saves) / typical,
         clears: 0.0,
     };
     let mut full = true;
     if let Some(who) = &who {
-        if let Some(p) = best(look, today, a.town, t, who, &ground, rent, luck) {
+        if let Some(p) = best(look, today, a.town, t, who, &ground, rent, walls, luck) {
             full = false;
             let why = Said::new("towns.build.rooms_wanted").with(Arg::Town(a.town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
             let m2 = p.count as f64 * p.home.plot_m2 as f64;
@@ -183,12 +186,13 @@ pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town)
 }
 
 /// Metres of front in a street on which another house could stand, both sides together. What
-/// stands and what is rising takes its own; a corner and a church take some as well. Behind the
+/// stands, half built or whole, and what is rising takes its own; a corner and a church take some as well. Behind the
 /// deep plots of the old roads, where ground is dear, courts are built on as if they were front.
-fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, saves: f64) -> f64 {
+fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, walls: &[board::HalfLine], saves: f64) -> f64 {
     const CORNERS: f64 = 0.92;
     const COURTS_FROM_M: f32 = 40.0;
-    let used: f64 = s.houses.iter().filter_map(|h| look.facts.builds.get(h.build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * h.count as f64)).sum();
+    let rows = s.houses.iter().map(|h| (h.build, h.count)).chain(walls.iter().map(|w| (w.build, w.count)));
+    let used: f64 = rows.filter_map(|(build, n)| look.facts.builds.get(build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * n as f64)).sum();
     // Those that are rising are known by the ground they take.
     let rising = today.on_street.get(&sid).copied().unwrap_or(0.0) / (s.deep_m as f64).max(1.0);
     let whole = s.line.length_m() * s.plan.sides() as f64 * CORNERS;
@@ -243,7 +247,7 @@ fn lacking(look: &Look, town: TownId, today: &Today) -> f64 {
     line.short.max(line.unmet).to_f64() * 7.0 / 30.0
 }
 
-fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, spare: f64) -> Option<Builder> {
+pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, spare: f64) -> Option<Builder> {
     let purse = today::purse_in(look, who, town)?;
     let own = look.given(&OWN_LEAST);
     let loan = today.loan(look, town);
@@ -267,9 +271,10 @@ pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, re
     if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
 }
 
-/// The best house for a piece of ground, and how many of them.
+/// The best house for a piece of ground, and how many of them. `walls` are rows that somebody left half
+/// built there: of such houses only the rest has to be paid for, and something for the walls.
 #[allow(clippy::too_many_arguments)]
-fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, luck: Chance) -> Option<Pick> {
+fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, walls: &[board::HalfLine], luck: Chance) -> Option<Pick> {
     let g = look.givens;
     let let_out = 1.0 - g.get(&EMPTY_USUAL);
     let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
@@ -278,7 +283,9 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
     let mut found: Option<(f64, Pick)> = None;
     for h in &t.homes {
         let plot = h.plot_m2 as f64;
-        let fits = (ground.free_m / h.front_m()).floor();
+        let half = walls.iter().find(|w| w.build == h.build && w.storeys == h.storeys);
+        // Their plots are taken already.
+        let fits = half.map_or((ground.free_m / h.front_m()).floor(), |w| w.count as f64);
         // What needs a plot twice as deep as those of this street would stand in the next one.
         if fits < 1.0 || plot / h.front_m() > ground.deep_m * 1.6 || (h.steepest > 0.0 && ground.slope > h.steepest as f64) { continue; }
         // A level floor on a slope: twice as wide takes eight times the earth.
@@ -286,7 +293,8 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         let earth = ground.slope * wide * wide * wide / 4.0 * dug;
         // Of the kind of house and not of its height: how high to build is the ground's to say.
         let taste = luck.why("how they reckon").nth(h.build.index() as i64).around(1.0, g.get(&DIFFER));
-        let outlay = h.cost as f64 * taste + earth + ground.price_m2 * plot + ground.clears * plot;
+        let costs = half.map_or(h.cost as f64, |w| h.cost as f64 * (1.0 - w.done as f64) + w.price as f64);
+        let outlay = costs * taste + earth + ground.price_m2 * plot + ground.clears * plot;
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
         let hope = |room: f64| Hope {
             a_year: (room + better) * h.rooms as f64 * let_out + ground.shops * plot - h.keep as f64,
@@ -366,7 +374,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         // The ground is theirs already, so it costs them nothing more; but it is what the
         // old house stood on, and is counted in its worth.
         let here = Ground { free_m: land::plot_of(b).front_m * h.count as f64, clears: down, ..*ground };
-        let Some(p) = best(look, today, a.town, t, &who, &here, rent, luck.why("in its place").who(look.facts.builds[h.build].key)) else { continue };
+        let Some(p) = best(look, today, a.town, t, &who, &here, rent, &[], luck.why("in its place").who(look.facts.builds[h.build].key)) else { continue };
         let new_m2 = p.count as f64 * p.home.plot_m2 as f64;
         let clears = (new_m2 / plot).ceil().min(h.count as f64);
         // What the new houses are worth beyond their cost and their ground, and the ground
@@ -412,7 +420,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     let most = look.given(&STREET_MOST_M);
     let ground = Ground { rock: under.rock, slope: under.slope as f64, saves, shops: shops_at(t, saves), free_m: most * 2.0, deep_m: 75.0, price_m2, clears: 0.0 };
     let luck = luck.why("a new street");
-    let Some(p) = best(look, today, a.town, t, who, &ground, rent, luck) else { return };
+    let Some(p) = best(look, today, a.town, t, who, &ground, rent, &[], luck) else { return };
     let young = look.day.years_since(t.founded) < look.given(&YOUNG_YEARS);
     let on_wheels = t.pace.iter().filter(|p| (**p as f64) < 1.0 / look.given(&WHEELED)).count() * 2 >= t.pace.len();
     let plan = plan_for(look.givens, on_wheels, &p.home, p.count, ground.slope, young, luck);
@@ -482,18 +490,44 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     }
     // Within a third of the way to the next village the hands live where they are.
     if near < g.get(&VILLAGES_APART_KM) * 1000.0 / 3.0 { return None; }
-    let hour = today.hour(look, town)?;
-    let rent = rent_of_a_room(look, today, town, t)?;
-    let rooms = hands * g.get(&HEADS_A_HAND) * g.get(&ROOMS_A_HEAD);
-    // There and back on every working day, for each hand; shared by the rooms its family
-    // lives in.
-    let walked = 2.0 * cost::WORK_DAYS * near / 1000.0 * g.get(&WINDS) * cost::about_km(look, town, hour) * hands / rooms;
     let luck = look.luck(land.tracts[tract].key, "a lane among the fields");
     let who = builder(look, today, town, t, luck)?;
+    let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
+    let ways = vec![luck.why("which way it runs").between(0.0, maths::TAU)];
+    row_out_there(look, today, town, t, &Row { at, ways, near_m: near, hands, walk: hands, who, why }, luck)
+}
+
+/// Houses somebody would put up out in the country, for so many hands who have so far to go to the
+/// nearest room.
+pub(crate) struct Row {
+    pub at: Spot,
+    /// Which way the lane may run from there, the best first.
+    pub ways: Vec<f64>,
+    pub near_m: f64,
+    pub hands: f64,
+    /// Hands whose way every room is worth to whoever builds: to a landlord those who will live there, and
+    /// to a works all of its own (`cottages`).
+    pub walk: f64,
+    pub who: Builder,
+    pub why: Said,
+}
+
+/// A lane with as many houses as pay and as he can pay for.
+pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, r: &Row, luck: Chance) -> Option<Deed> {
+    let (g, land) = (look.givens, look.land);
+    let (at, tract) = (r.at, land.tract_at(r.at)?);
+    let hour = today.hour(look, town)?;
+    let rent = rent_of_a_room(look, today, town, t)?;
+    let rooms = r.hands * g.get(&HEADS_A_HAND) * g.get(&ROOMS_A_HEAD);
+    // There and back on every working day, for each hand; shared by the rooms its family
+    // lives in.
+    let walked = 2.0 * cost::WORK_DAYS * r.near_m / 1000.0 * g.get(&WINDS) * cost::about_km(look, town, hour) * r.walk / rooms;
+    let who = &r.who;
+    let round = land.streets_in(&base::geo::Bounds::of(&[at]).grown(3000.0), look.day);
     let under = land.under(at)?;
     let fields = look.board.tracts[tract].rent.max(0.0) as f64 / 10_000.0 / today.rate(look, town);
     let ground = Ground { rock: under.rock, slope: under.slope as f64, saves: walked + t.usual_saves as f64, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0 };
-    let mut p = best(look, today, town, t, &who, &ground, rent, luck)?;
+    let mut p = best(look, today, town, t, who, &ground, rent, &[], luck)?;
     let count = p.count.min((rooms / p.home.rooms as f64).ceil() as u32);
     // One family more or less is no reason for a lane: a cabin stands on the farm.
     if count == 0 { return None; }
@@ -501,14 +535,13 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     p = Pick { home: p.home, count, outlay: p.outlay * share, a_year: p.a_year * share, worth: p.worth * share };
     let deep_m = p.home.deep_m();
     let long_m = (count as f64 * p.home.front_m() / 2.0).clamp(g.get(&STREET_LEAST_M), g.get(&STREET_MOST_M));
-    let line = layout::road(land, at, luck.why("which way it runs").between(0.0, maths::TAU), long_m, long_m * 0.8, luck)?;
     let laid: Vec<Laid> = round.iter().map(|s| Laid::of(&land.streets[*s])).collect();
     let plan = StreetPlan::Lane;
     let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
-    let line = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None }.may_lie(None, line, &wanted)?.line;
-    let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
+    let room = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None };
+    let line = r.ways.iter().find_map(|way| room.may_lie(None, layout::road(land, at, *way, long_m, long_m * 0.8, luck)?, &wanted))?.line;
     let ground = layout::ground_under(land, &line, plan.half_m() as f64, deep_m, plan.sides());
-    let w = wish(&who, &p, count as f64 * p.home.plot_m2 as f64 * fields, true, why);
+    let w = wish(who, &p, count as f64 * p.home.plot_m2 as f64 * fields, true, r.why.clone());
     let new = NewStreet { town, plan, half_m: plan.half_m(), deep_m: deep_m as f32, belongs: Belongs::Fields, saves: 0.0, first: Vec::new(), ground, price_m2: fields, wish: Some(w) };
     let mut deed = Deed::default();
     deed.lay.push((who.who, line, new));

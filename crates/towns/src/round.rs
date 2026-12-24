@@ -219,7 +219,7 @@ fn way(me: &Towns, look: &Look, today: &Today, id: TownId) -> Option<(f32, f32)>
     for tract in &me.towns[id].tracts {
         let Some(live) = today.live.get(*tract).map(|l| l.map(f64::from)).filter(|l| l[0] + l[1] > 0.0) else { continue };
         // Whoever has no way there within reach goes nowhere, and is not counted.
-        let Some((km, _)) = ground::way_to(me, look, today, &c, *tract, |t| t == id) else { continue };
+        let Some((km, _)) = ground::way_to(me, look, &c, *tract, |t| t == id) else { continue };
         heads += live[0] + live[1];
         far += (live[0] + live[1]) * km;
         trips += live[0] * goes[0].trips + live[1] * goes[1].trips;

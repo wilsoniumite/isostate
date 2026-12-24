@@ -72,6 +72,9 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
         if l.hungry > 0 { out.extend(hungry_since(c, id)); }
+        if let Some((to, share)) = l.goes_to {
+            out.push(pair(term(c.w("town.goes_to"), TextLook::Body, tip("town.goes_to")), row(8.0, vec![thing_link(c, Thing::Town(to)), small(c.num(f64::from(share), Unit::Share))])));
+        }
         if !l.moved_to.is_empty() {
             out.push(faint(c.w("town.moved_to")));
             out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));

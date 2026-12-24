@@ -237,6 +237,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     if asked.works {
         println!("\nHow works stand");
         for l in world.how_works_stand() { println!("  {l}"); }
+        cottages(&world);
     }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }
@@ -667,4 +668,14 @@ fn limits() {
     println!("\nLimits that decided something. Each hides a cause that is missing.");
     if hits.is_empty() { println!("  none"); }
     for (name, many) in hits { println!("  {many:>12}  {name}"); }
+}
+
+/// Rows of houses that a firm has ordered for the hands of its works, and how far they have come.
+fn cottages(world: &World) {
+    let rows: Vec<_> = world.board().projects.iter().filter(|(_, p)| matches!((&p.what, p.for_whom), (board::ProjectWhat::Homes { .. }, Party::Firm(_)))).map(|x| x.1).collect();
+    println!("  {} rows of cottages were ordered for the hands of a works", rows.len());
+    for p in rows {
+        let board::ProjectWhat::Homes { count, .. } = p.what else { continue };
+        println!("    {count} houses in {}, wanted since {}: {:?}, {:.0} in 100 done, {:.0} of {:.0} pounds spent", world.board().towns[p.town].name, written(p.since), p.state, 100.0 * p.share_done, p.spent.to_f64(), p.bill.to_f64());
+    }
 }

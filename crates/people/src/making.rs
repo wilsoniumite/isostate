@@ -164,6 +164,17 @@ pub(crate) struct Made {
 }
 
 impl Bench {
+    /// So large a part of the hands sits at it from now on. Answers to what was begun go to those who
+    /// began it.
+    pub fn goes_by(&mut self, share: f64) {
+        for x in [&mut self.hours, &mut self.lot, &mut self.brought, &mut self.used] { *x *= share; }
+        for s in &mut self.steps { s.pending = 0.0; }
+    }
+    /// More hands that do the same.
+    pub fn adds(&mut self, others: &Bench) {
+        for (x, y) in [(&mut self.hours, others.hours), (&mut self.lot, others.lot), (&mut self.brought, others.brought), (&mut self.used, others.used)] { *x += y; }
+    }
+
     /// How much of a good in the store belongs to the bench and not to the kitchen.
     pub fn holds(&self, good: GoodId, there: f64) -> f64 {
         let out = self.outs.iter().find(|o| o.good == good).map_or(0.0, |o| o.stock.to_f64());
