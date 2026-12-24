@@ -281,6 +281,7 @@
 #
 #   lining_hearth       Lining of a hearth or a baker's oven  [celsius 900, m2 1]
 #   lining_boiler       Lining under a boiler  [celsius 1000, m2 1]
+#   lining_oven         Lining of a baker's oven  [celsius 400, m2 1]
 #   lining_kiln         Lining of a kiln or a large oven  [celsius 1050, m2 1]
 #   lining_lime_kiln    Lining of a lime kiln  [celsius 1100, m2 1]
 #   lining_brick_kiln   Lining of a brick kiln  [celsius 1100, m2 1]
@@ -2197,6 +2198,15 @@ hours = { tending = 0.5 }
 knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
 mark = "chosen"
 source = "a usual size, from memory"
+
+[[ask]]
+key = "lining_oven"
+does = "lining"
+size = { celsius = 400, m2 = 1 }
+hours = { tending = 0.5 }
+knows = { alumina_brick = ["arc_furnace"], carbon_block = ["arc_furnace"], chrome_brick = ["basic_steel"], dolomite_rammed = ["basic_steel"], magnesia_brick = ["basic_steel"], silica_brick = ["crucible_steel"] }
+mark = "chosen"
+source = "a baker's oven, from memory: fired until the soot burns off the vault, and baked in at some 300 C"
 
 [[ask]]
 key = "lining_kiln"

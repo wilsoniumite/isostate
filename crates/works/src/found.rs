@@ -311,7 +311,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
             .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
             .collect(),
     };
-    taking::in_mind(look, &mut ways, &eye.unheard);
+    taking::in_mind(look, place.town, &mut ways, &eye.unheard);
     // The cheapest one everybody talks about, and some others that this one has heard of.
     let talked_of = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].recipe).flatten();
     eye.luck.why("which way").shuffle(&mut ways, |w| look.facts.recipes[w.0].key);
@@ -350,6 +350,27 @@ fn something_new(eye: &Eye, home: &Place) -> Vec<GoodId> {
     let weights: Vec<f64> = could.iter().map(|g| maths::sqrt(of(&dreams, *g))).collect();
     let wished = eye.luck.why("what people wish for").pick(&weights).map(|n| could[n]);
     std::iter::once(any).chain(wished.filter(|w| *w != any)).collect()
+}
+
+/// What is not to be had in a town for a way of making something: what goes into a run at no price
+/// at all, and of each part of the plant what the nearest way of building it would want within a
+/// season. For whoever asks why nothing is begun there.
+pub fn lacks(look: &Look, town: TownId, recipe: RecipeId, build: BuildId) -> String {
+    let facts = look.facts;
+    let r = &facts.recipes[recipe];
+    let name = |g: GoodId| facts.goods[g].name.clone();
+    let run: Vec<String> = r.takes.iter().chain(&r.wears).map(|x| x.0).filter(|g| cost::to_have(look, town, *g).is_none()).map(name).collect();
+    let mut plant: Vec<String> = facts.builds[build]
+        .parts
+        .iter()
+        .filter_map(|p| p.ways.iter().filter(|w| known(look, town, &w.knows)).map(|w| w.goods.iter().map(|g| g.0).filter(|g| cost::to_have(look, town, *g).is_none() || !cost::is_to_be_had(look, town, *g)).collect::<Vec<_>>()).min_by_key(Vec::len))
+        .flatten()
+        .map(name)
+        .collect();
+    plant.sort();
+    plant.dedup();
+    let list = |what: &str, goods: &[String]| if goods.is_empty() { String::new() } else { format!(" {what} {};", goods.join(", ")) };
+    format!("Lacks{}{}", list("for a run", &run), list("for the plant", &plant)).trim_end_matches(';').to_string()
 }
 
 /// One way of being the first in a town to make something: with what along with it, by which way

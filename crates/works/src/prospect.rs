@@ -17,7 +17,7 @@ use crate::{machine, mine, taking};
 use base::*;
 use board::{CostParts, Look, Power};
 use cost::Hope;
-use facts::{BuildKind, Measure};
+use facts::BuildKind;
 use land::{Plot, PlotWant};
 use market::Habit;
 use serde::{Deserialize, Serialize};
@@ -93,6 +93,12 @@ pub struct Before {
     pub hands: f64,
     /// What it digs, if it is a mine: that is a works of its own, of the same firm.
     pub lode: Option<Working>,
+    /// Pounds that such a mine needs for its first weeks. They are part of the first stock of the works
+    /// it is dug for, which would have bought the ore with them.
+    pub stock: f64,
+    /// Where it stands. A mine may be in another town than what is made of its ore: it sells there,
+    /// and merchants bring the ore over.
+    pub town: TownId,
     pub at: Spot,
     /// Made for whoever buys the main product, and not for its making.
     pub along: bool,
@@ -250,7 +256,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let use_ = look.given(&USE);
     let cartage = place.cart * load_each(look, place.town, place.at, recipe);
     let (lo, mut hi) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-    if b.kind == BuildKind::Water && look.facts.goods[r.main()].measure == Measure::Mwh {
+    if b.kind == BuildKind::Water && look.facts.goods[r.main()].is_current() {
         // No more current than the river has fall for.
         let kw_of_one = one * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
         hi = hi.min(place.river_kw / kw_of_one.max(1e-9));
@@ -395,25 +401,32 @@ pub fn ore_near(look: &Look, lode: &Working) -> f64 {
 /// to the ground if need be (design page 10: the first small works does most steps itself,
 /// since there is nobody to buy from). None when even that is not possible.
 ///
+/// An ore may lie under another town. Then the founder opens the pit there, if everything that the
+/// pit needs is to be had in that town, and pays for the way.
+///
 /// `with` is what nobody would have the product without: lamps for a station, the line for the
 /// telephone. It is a step like the others, but goes out of the gate to whoever buys the rest.
 fn steps_beside(eye: &Eye, place: &Place, p: &mut Prospect, with: Option<(GoodId, f64)>) -> Option<()> {
     let look = eye.look;
     let out = look.facts.recipes[p.recipe].makes[0].1;
-    let mut open: Vec<(RecipeId, f64, f64, u8)> = vec![(p.recipe, p.size, p.makes / out, 0)];
+    let mut open: Vec<Step> = vec![Step { town: place.town, recipe: p.recipe, size: p.size, runs: p.makes / out, deep: 0 }];
     if let Some((good, each)) = with {
         open.push(own_step(eye, place, p, good, each * p.makes, 0)?);
         p.before.iter_mut().for_each(|b| b.along = true);
     }
-    while let Some((recipe, size, runs, deep)) = open.pop() {
-        let run = run_but(look, &eye.unheard, place.town, recipe, size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
+    while let Some(Step { town, recipe, size, runs, deep }) = open.pop() {
+        let here = town == place.town;
+        let run = run_but(look, &eye.unheard, town, recipe, size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true)?;
+        let near;
+        let towns = if here { &place.towns } else { near = reach(look, town); &near };
         for (good, amount) in &run.takes {
-            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, &place.towns, *good) { continue; }
+            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, towns, *good) { continue; }
             // Kitchens make it, or could: it will come when somebody asks for it.
-            if look.facts.find.made_by[*good].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].digs.is_none() && known(look, place.town, &look.facts.recipes[*r].knows)) { continue; }
+            if look.facts.find.made_by[*good].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].digs.is_none() && known(look, town, &look.facts.recipes[*r].knows)) { continue; }
             if p.before.iter().any(|b| b.good == *good) { continue; }
-            // Nobody thinks a chain through from its end.
-            if deep >= 3 { return None; }
+            // Nobody thinks a chain through from its end, and nobody builds in a third place for the
+            // sake of a pit in the second.
+            if deep >= 3 || !here { return None; }
             open.push(own_step(eye, place, p, *good, amount * runs, deep + 1)?);
         }
     }
@@ -421,9 +434,12 @@ fn steps_beside(eye: &Eye, place: &Place, p: &mut Prospect, with: Option<(GoodId
     Some(())
 }
 
+/// A plant of a plan whose own needs have still to be looked into.
+struct Step { town: TownId, recipe: RecipeId, size: f64, runs: f64, deep: u8 }
+
 /// Puts a plant for so much of a good in a year on the bill, and gives what it runs, to be looked
 /// into in its turn.
-fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f64, deep: u8) -> Option<(RecipeId, f64, f64, u8)> {
+fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f64, deep: u8) -> Option<Step> {
     let look = eye.look;
     let step = step_for(eye, place, good, a_year)?;
     let had = cost::to_have(look, place.town, good)?;
@@ -432,9 +448,12 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     p.hands += step.hands;
     // Everything was reckoned at what the good costs with its plant. Here the plant is
     // paid for in the bill, so what it would have to bring back comes home.
-    let one = run_but(look, &eye.unheard, place.town, step.recipe, step.size, runs, None, None, eye.mind.patience, place.river_kw, true)?;
-    p.earns += ((had - one.each) * a_year).max(0.0);
-    let next = (step.recipe, step.size, runs, deep);
+    let here = step.town == place.town;
+    let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true)?;
+    let way = cost::carriage(look, step.town, place.town, good)?;
+    p.earns += ((had - one.each - way) * a_year).max(0.0);
+    let step = Before { stock: if step.lode.is_some() { one.each * a_year / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step };
+    let next = Step { town: step.town, recipe: step.recipe, size: step.size, runs, deep };
     p.before.push(step);
     Some(next)
 }
@@ -446,8 +465,8 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
 /// subscribers on the line.
 fn lean_years(look: &Look, place: &Place, p: &Prospect, years: f64) -> f64 {
     if years <= 0.0 { return 0.0; }
-    let plants = std::iter::once((p.build, p.size)).chain(p.before.iter().map(|b| (b.build, b.size)));
-    plants.map(|(build, size)| crew_a_year(look, place.town, build, size)).sum::<f64>() * years
+    let plants = std::iter::once((place.town, p.build, p.size)).chain(p.before.iter().map(|b| (b.town, b.build, b.size)));
+    plants.map(|(town, build, size)| crew_a_year(look, town, build, size)).sum::<f64>() * years
 }
 
 /// Pounds a year for whoever minds a plant, whatever it makes.
@@ -455,17 +474,22 @@ pub fn crew_a_year(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 
     look.facts.builds[build].crew.iter().map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
 }
 
-/// Months that go by before the plant itself can be built, because it wants something that
-/// nobody sells: a loom, an engine. Somebody has to see the order first, and to build a works
+/// Months that go by before the plant itself can be built, or can begin, because it wants something
+/// that nobody sells: a loom, an engine, the servers of a data hall. Somebody has to see the order first, and to build a works
 /// for it. None where nobody in reach knows how such a thing is made.
 fn makers_first(look: &Look, place: &Place, p: &Prospect) -> Option<f64> {
     let facts = look.facts;
     let mut longest = 0.0f64;
-    for (build, size) in std::iter::once((p.build, p.size)).chain(p.before.iter().map(|b| (b.build, b.size))) {
-        let bill = cost::build_by(look, place.town, build, size, p.patience)?;
-        for (good, much) in &bill.goods {
+    let out = facts.recipes[p.recipe].makes[0].1;
+    let itself = (place.town, p.recipe, p.build, p.size, p.makes / out);
+    let steps = p.before.iter().map(|b| (b.town, b.recipe, b.build, b.size, b.size * facts.recipes[b.recipe].runs_a_year * look.given(&USE)));
+    for (town, recipe, build, size, runs) in std::iter::once(itself).chain(steps) {
+        let bill = cost::build_by(look, town, build, size, p.patience)?;
+        // With the machines that the work itself is done with, which are bought when the walls stand.
+        let outfit: Vec<(GoodId, f64)> = machine::kept(look, recipe).map(|(good, wear, years)| (good, wear * years * runs)).collect();
+        for (good, much) in bill.goods.iter().chain(&outfit) {
             if to_be_had(look, &place.towns, *good) { continue; }
-            if cost::to_have(look, place.town, *good)? * much < bill.coin * look.given(&WORTH_ASKING) { continue; }
+            if cost::to_have(look, town, *good)? * much < bill.coin * look.given(&WORTH_ASKING) { continue; }
             let ways: Vec<RecipeId> = facts.find.made_by[*good].iter().copied().filter(|r| facts.recipes[*r].main() == *good).collect();
             // Kitchens and yards make it as soon as somebody asks.
             if ways.iter().any(|r| facts.recipes[*r].at_home && known(look, place.town, &facts.recipes[*r].knows)) { continue; }
@@ -477,7 +501,8 @@ fn makers_first(look: &Look, place: &Place, p: &Prospect) -> Option<f64> {
     Some(longest)
 }
 
-/// The cheapest way to make so much of a good in a year for oneself here.
+/// The cheapest way to make so much of a good in a year for oneself: here, or out of the ground of
+/// a town within reach.
 fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Before> {
     let look = eye.look;
     let mut ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good]
@@ -485,26 +510,32 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
         .filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good)
         .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
         .collect::<Vec<_>>();
-    taking::in_mind(look, &mut ways, &eye.unheard);
-    let mut ways: Vec<(RecipeId, BuildId, Option<Working>, Spot)> = ways.into_iter().take(6).map(|(r, b)| (r, b, None, place.at)).collect();
-    for (bed, town, at) in mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3) {
-        if town != place.town { continue; }
+    taking::in_mind(look, place.town, &mut ways, &eye.unheard);
+    let mut ways: Vec<(RecipeId, BuildId, Option<Working>, TownId, Spot, f64)> = ways.into_iter().take(6).map(|(r, b)| (r, b, None, place.town, place.at, 0.0)).collect();
+    // The ore under this town first, and then that to which the way is shortest. A bed that runs
+    // under both is looked for here as well as there.
+    let own = mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3);
+    let others = mine::lodes_of(look, good, &place.towns).into_iter().filter(|l| l.1 != place.town);
+    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = own.chain(others).filter_map(|(bed, town, at)| Some((cost::carriage(look, town, place.town, good)?, bed, town, at))).collect();
+    lodes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (way, bed, town, at) in lodes.into_iter().take(5) {
         if let Some(lode) = mine::next_ore(look, bed, at, eye.all.dug.near(look, bed, at)) {
             for (r, b) in mine::ways_to_dig(look, town, &lode) {
-                ways.push((r, b, Some(Working { open: mine::from_above(look, b), ..lode }), at));
+                ways.push((r, b, Some(Working { open: mine::from_above(look, b), ..lode }), town, at, way));
             }
         }
     }
     ways.into_iter()
-        .filter_map(|(recipe, build, lode, at)| {
+        .filter_map(|(recipe, build, lode, town, at, way)| {
             let r = &look.facts.recipes[recipe];
             let b = &look.facts.builds[build];
             let size = (a_year / (r.makes[0].1 * r.runs_a_year * look.given(&USE))).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-            let run = run_but(look, &eye.unheard, place.town, recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, place.river_kw, false)?;
-            let bill = cost::build_by(look, place.town, build, size, eye.mind.patience)?;
-            let shaft = cost::shaft(look, place.town, build, size, lode.map_or(0.0, |l| l.depth_m as f64))?;
-            let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, place.town) * DAYS * WEEKS_IN_YEAR);
-            Some((run.each, Before { good, recipe, build, size, bill: bill.coin + shaft.coin, hands, lode, at, along: false }))
+            let river_kw = if town == place.town { place.river_kw } else { 0.0 };
+            let run = run_but(look, &eye.unheard, town, recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, river_kw, false)?;
+            let bill = cost::build_by(look, town, build, size, eye.mind.patience)?;
+            let shaft = cost::shaft(look, town, build, size, lode.map_or(0.0, |l| l.depth_m as f64))?;
+            let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, town) * DAYS * WEEKS_IN_YEAR);
+            Some((run.each + way, Before { good, recipe, build, size, bill: bill.coin + shaft.coin, hands, lode, stock: 0.0, town, at, along: false }))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.recipe.cmp(&b.1.recipe)))
         .map(|x| x.1)

@@ -21,7 +21,7 @@ use crate::sum::{NEVER, Sum};
 use crate::town::{Reckon, Shelf};
 use base::*;
 use board::Power;
-use facts::{Catalogue, HAND_KW, Measure, Task, Turns, TurnsBy};
+use facts::{Catalogue, HAND_KW, Task, Turns, TurnsBy};
 
 /// Megajoules in a kilowatt hour.
 pub(crate) const MJ_KWH: f64 = 3.6;
@@ -93,7 +93,7 @@ fn fuels(all: &Catalogue, t: &Turns) -> Vec<(GoodId, f64)> {
     if t.uses <= 0.0 {
         return Vec::new();
     }
-    let current = |g: &GoodId| all.goods.get(*g).is_some_and(|g| g.measure == Measure::Mwh);
+    let current = |g: &GoodId| all.goods.get(*g).is_some_and(facts::Good::is_current);
     if t.by == TurnsBy::Wire {
         let named: Vec<GoodId> = if t.feed.is_empty() { all.goods.ids().collect() } else { t.feed.clone() };
         // A megawatt hour is what it is, whether or not anybody would burn it.

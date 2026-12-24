@@ -609,6 +609,41 @@ mark = "unchecked"
 source = "from memory: about 3 g of silicon a watt with the sawdust; hours before any robot"
 
 [[recipe]]
+key = "solar_panel.thin"
+makes = { solar_panel = 1 }
+takes = { glass = 0.0145, solar_silicon = 0.0008, aluminium = 0.0022, polyethylene = 0.0017, copper_wire = 0.0004, silver = 0.000004, tin = 0.00004 }
+hours = { tending = 1.2, judging = 0.03 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.02, along_m = 200, up_m = 2 }]
+heat_mj = 45
+heat_c = 850
+electric_kwh = 22
+plant = "electronics_hall"
+runs_a_year = 800000
+water_m3 = 0.15
+knows = ["thin_solar_cell", "solar_cell"]
+mark = "unchecked"
+marks = { "takes.solar_silicon" = "worked_out" }
+source = "Silicon in a watt fell from some 16 g in 2004 to about 2.0 g in 2024, by thinner slices, larger blocks and better cells (Fraunhofer ISE, Photovoltaics Report, 29 May 2025, as quoted by a search of 24 December 2026): 0.8 kg for a panel of 400 W, which is smaller than its forerunner because more of the light is caught, 17 in 100 ten years ago and near 25 now (Fraunhofer ISE, page of the report, read 24 December 2026). Cut with a wire set with diamonds, which loses half as much dust. Hours before any robot, half of those for solar_panel.silicon: a guess"
+
+[[recipe]]
+key = "solar_panel.layered"
+makes = { solar_panel = 1 }
+takes = { glass = 0.0125, solar_silicon = 0.0006, aluminium = 0.0017, polyethylene = 0.0013, copper_wire = 0.0003, silver = 0.000002, tin = 0.00005, lead = 0.000001 }
+hours = { tending = 1.0, judging = 0.03 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.016, along_m = 200, up_m = 2 }]
+heat_mj = 30
+heat_c = 850
+electric_kwh = 18
+plant = "electronics_hall"
+runs_a_year = 950000
+water_m3 = 0.12
+knows = ["layered_solar_cell", "thin_solar_cell"]
+mark = "chosen"
+source = "a second cell laid over the silicon one, which takes the blue light: 35.2 in 100 in the laboratory (Fraunhofer ISE, page of the report, read 24 December 2026), taken here for 30 on a roof. Nobody sells it in numbers yet: a guess at what it will take"
+
+[[recipe]]
 key = "solar_panel.thick"
 makes = { solar_panel = 1 }
 takes = { glass = 0.016, electronic_silicon = 0.004, aluminium = 0.003, polyethylene = 0.002, copper_wire = 0.0005, silver = 0.0001, tin = 0.0001 }
@@ -762,6 +797,56 @@ knows = ["lithium_battery", "electric_car"]
 instead = { graphite = { takes = { coke = 0.0014 } } }
 mark = "unchecked"
 source = "from memory: iron phosphate, for a region without cobalt or nickel"
+
+[[recipe]]
+key = "lithium_battery.great_works_iron"
+makes = { lithium_battery = 1 }
+takes = { lithium = 0.0001, steel = 0.001, phosphorite = 0.0014, graphite = 0.0011, copper = 0.0007, aluminium = 0.0015, polyethylene = 0.0006, hydrofluoric_acid = 0.0002 }
+hours = { tending = 0.35, judging = 0.012 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.0066, along_m = 200, up_m = 2 }]
+heat_mj = 35
+heat_c = 700
+electric_kwh = 35
+plant = "electronics_hall"
+runs_a_year = 2700000
+knows = ["great_battery_works", "lithium_battery", "electric_car"]
+instead = { graphite = { takes = { coke = 0.0012 } }, phosphorite = { takes = { bones = 0.0021 } } }
+mark = "unchecked"
+source = "iron phosphate in long cells that are their own case, wound and filled in halls a kilometre long. A pack of a kilowatt hour cost 1,436 dollars in 2010 and 115 in 2024, less a fifth in the last year alone, through works that are too large for what is bought, cheaper metals and iron in place of nickel (BloombergNEF, 2024 survey, read 24 December 2026; the figure for 2010 from a search on that day). The hours follow that fall in part, a guess; the stuffs from memory"
+
+[[recipe]]
+key = "lithium_battery.great_works_nickel"
+makes = { lithium_battery = 1 }
+takes = { lithium = 0.00011, nickel = 0.0009, cobalt = 0.0001, manganese = 0.0001, graphite = 0.0012, copper = 0.0008, aluminium = 0.0018, polyethylene = 0.0006, hydrofluoric_acid = 0.0002, steel = 0.0008 }
+hours = { tending = 0.4, judging = 0.015 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.0066, along_m = 200, up_m = 2 }]
+heat_mj = 35
+heat_c = 750
+electric_kwh = 38
+plant = "electronics_hall"
+runs_a_year = 2400000
+knows = ["great_battery_works", "lithium_battery"]
+instead = { graphite = { takes = { coke = 0.0011 } } }
+mark = "unchecked"
+source = "eight parts of nickel to one of cobalt and one of manganese, for the lightest. A pack of a kilowatt hour cost 1,436 dollars in 2010 and 115 in 2024, less a fifth in the last year alone, through works that are too large for what is bought, cheaper metals and iron in place of nickel (BloombergNEF, 2024 survey, read 24 December 2026; the figure for 2010 from a search on that day). The hours follow that fall in part, a guess; the stuffs from memory"
+
+[[recipe]]
+key = "lithium_battery.sodium"
+makes = { lithium_battery = 1 }
+takes = { soda_potash = 0.0009, manganese = 0.0005, steel = 0.0013, charcoal = 0.0018, aluminium = 0.0017, polyethylene = 0.0006, hydrofluoric_acid = 0.0002 }
+hours = { tending = 0.4, judging = 0.015 }
+craft = "machine_hand"
+moves = [{ tonnes = 0.0068, along_m = 200, up_m = 2 }]
+heat_mj = 60
+heat_c = 1300
+electric_kwh = 38
+plant = "electronics_hall"
+runs_a_year = 2400000
+knows = ["sodium_battery", "lithium_battery"]
+mark = "unchecked"
+source = "for a land without lithium: soda in its place, hard baked charcoal for the graphite and no copper at all. 175 watt hours in a kilogram of cell, about as iron phosphate has, made in numbers from December 2025 on (CATL's Naxtra, as told by several papers in a search of 24 December 2026). The stuffs from memory"
 
 # ================================================================ fields and barns
 
@@ -1453,8 +1538,9 @@ plant = "appliance_works"
 runs_a_year = 5700
 wears = { tools = 0.004 }
 knows = ["induction_motor", "plastics", "high_speed_steel"]
+instead = { high_speed_steel = { takes = { tool_steel = 0.05, carbide = 0.002 } } }
 mark = "unchecked"
-source = "from memory: hand drills and saws with motors, mixed with plain tools"
+source = "from memory: hand drills and saws with motors, mixed with plain tools. Where there is no high-speed steel the drills are of plain hard steel with tips of carbide"
 
 [[good]]
 key = "machinery"
@@ -1551,8 +1637,9 @@ plant = "machine_shop"
 runs_a_year = 140
 wears = { tools = 0.0035 }
 knows = ["machine_shop", "induction_motor", "microprocessor"]
+instead = { stainless_steel = { takes = { steel = 0.08, brass = 0.02 } } }
 mark = "unchecked"
-source = "from memory: packing, filling and process machines that mind themselves"
+source = "from memory: packing, filling and process machines that mind themselves. What food touches is of brass or tinned where there is no stainless steel"
 
 [[good]]
 key = "lathe"
@@ -1765,8 +1852,9 @@ heat_mj = 800
 heat_c = 350
 wears = { tools = 0.013 }
 at_home = true
+instead = { tin = { takes = { lead = 0.02, antimony = 0.02 } }, antimony = { takes = { tin = 0.08 } } }
 mark = "unchecked"
-source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type"
+source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type. Type without tin is brittler, and without antimony softer and sooner worn"
 
 [[recipe]]
 key = "printing_press.iron"
@@ -1780,8 +1868,9 @@ plant = "machine_shop"
 runs_a_year = 35
 wears = { tools = 0.014 }
 knows = ["machine_shop"]
+instead = { tin = { takes = { lead = 0.02, antimony = 0.02 } }, antimony = { takes = { tin = 0.09 } } }
 mark = "unchecked"
-source = "from memory: Stanhope's press"
+source = "from memory: Stanhope's press. Type without tin is brittler, and without antimony softer and sooner worn"
 
 [[recipe]]
 key = "printing_press.offset"
@@ -2799,8 +2888,8 @@ parts = [
   { key = "walls", asks = { wall_mill = 9000 }, grows = "skin", years = 50 },
   { key = "roof", goods = { sheet_tinplate = 240 }, asks = { roof_hall = 30000 }, grows = "volume", years = 40 },
   { key = "floor that does not shake", goods = { cement = 14000, sand_gravel = 80000, steel = 4500 }, grows = "volume", years = 50 },
-  { key = "clean air and pure water", goods = { stainless_steel = 900, sheet_tinplate = 700, pumps = 400, electric_motor = 2500, glass_wool = 90 }, grows = "volume", years = 20 },
-  { key = "cameras, furnaces, ion guns and testers", goods = { machinery = 9500, stainless_steel = 600, copper_wire = 120, glass = 40 }, grows = "volume", years = 7 },
+  { key = "clean air and pure water", goods = { stainless_steel = 900, sheet_tinplate = 700, pumps = 400, electric_motor = 2500, glass_wool = 90 }, instead = { stainless_steel = { takes = { pvc = 380, sheet_tinplate = 300, glass = 30 } } }, grows = "volume", years = 20 },
+  { key = "cameras, furnaces, ion guns and testers", goods = { machinery = 9500, stainless_steel = 600, copper_wire = 120, glass = 40 }, instead = { stainless_steel = { takes = { aluminium = 300, copper = 20 } } }, grows = "volume", years = 7 },
 ]
 hours = { tending = 5000000, judging = 14000000 }
 craft = "engineer"
@@ -2814,7 +2903,7 @@ crew = { tending = 900000, judging = 900000 }
 knows = ["transistor"]
 storeys = [2, 4]
 mark = "chosen"
-source = "without the chips and robots that stand in a real one, or the first could never be built; a guess built up from what one cost: about a thousand million dollars in 2000, most of it engineers' hours in the machines"
+source = "without the chips and robots that stand in a real one, or the first could never be built; a guess built up from what one cost: about a thousand million dollars in 2000, most of it engineers' hours in the machines. Pure water runs as well through plastic pipes, and air through tinned sheet: from memory. Chambers can be milled out of aluminium"
 
 [[build]]
 key = "robot_factory"
@@ -2923,7 +3012,7 @@ source = "from memory: Nasmyth's figure for heavy forgings was larger; small wor
 key = "automatic_tools"
 good = "automatic_tools"
 task = "tending"
-at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
 share = 0.58
 does_hours = 14
 minding = { tending = 0.35, judging = 0.03 }
@@ -2938,7 +3027,7 @@ source = "from memory: one hand to three machines, each cutting twice as fast as
 key = "numbered_tools"
 good = "automatic_tools"
 task = "tending"
-at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
+at = ["machine", "house", "message", "motor_car.fitted", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.fitted", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.coachbuilt", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "steam_locomotive.iron", "steam_locomotive.steel", "electric_train.steel", "electric_train.light", "diesel_locomotive.works"]
 share = 0.68
 does_hours = 26
 minding = { tending = 0.25, judging = 0.08 }
@@ -2953,7 +3042,7 @@ source = "from memory: a machining centre with carbide edges"
 key = "assembly_line"
 good = "assembly_line"
 task = "tending"
-at = ["house", "message", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "modern_car.no_platinum", "electric_car.works", "electric_car.wound_motor", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "tractor.petrol", "tractor.diesel", "tractor.diesel_oil_rubber", "combine.works", "combine.oil_rubber", "petrol_engine.series", "diesel_engine.series", "sewing_machine.treadle", "sewing_machine.electric", "typewriter.works", "adding_machine.works", "electric_motor.wound", "electric_motor.magnet"]
+at = ["house", "message", "line_built_car.line", "line_built_car.oil_rubber", "modern_car.works", "electric_car.works", "electric_car.wound_motor", "lorry.line", "lorry.petrol_line", "lorry.oil_rubber", "electric_lorry.works", "bus.diesel", "bus.electric", "bicycle.steel", "bicycle.oil_rubber", "tractor.petrol", "tractor.diesel", "tractor.diesel_oil_rubber", "combine.works", "combine.oil_rubber", "petrol_engine.series", "diesel_engine.series", "sewing_machine.treadle", "sewing_machine.electric", "typewriter.works", "adding_machine.works", "electric_motor.wound", "electric_motor.magnet"]
 share = 0.74
 does_hours = 900
 minding = { tending = 240, judging = 6 }
@@ -3607,6 +3696,62 @@ upkeep_share = 0
 knows = ["ai_models"]
 mark = "chosen"
 source = "a guess; design page 6: programs, very late and in part"
+
+# What comes after today. Nobody has seen any of it: the shares, the years and what an hour costs are
+# guesses, and one setting moves all of it (`knowing::given::AFTER_TODAY`).
+
+[[helper]]
+key = "ai_clerk_long_tasks"
+good = "ai_work"
+task = "clerking"
+share = 0.99
+does_hours = 1.0
+minding = { judging = 0.012 }
+life_hours = 1.0
+upkeep_share = 0.0
+knows = ["ai_long_tasks"]
+mark = "chosen"
+source = "a guess: whole files are worked through without anybody looking on, and one in eighty hours is somebody's who reads what came of it"
+
+[[helper]]
+key = "ai_judge_long_tasks"
+good = "ai_work"
+task = "judging"
+at = ["engineer", "chemist", "programmer", "manager", "doctor", "teacher", "clerk", "artist"]
+share = 0.65
+does_hours = 0.9
+minding = { judging = 0.06 }
+life_hours = 1.0
+upkeep_share = 0.0
+knows = ["ai_long_tasks"]
+mark = "chosen"
+source = "a guess: they are given a task and bring back a result, for days of somebody's work and not for minutes"
+
+[[helper]]
+key = "ai_judge_every_trade"
+good = "ai_work"
+task = "judging"
+share = 0.85
+does_hours = 1.0
+minding = { judging = 0.03 }
+life_hours = 1.0
+upkeep_share = 0.0
+knows = ["ai_every_trade"]
+mark = "chosen"
+source = "a guess: as good as somebody who has learnt it, in whatever is decided at a desk or over a wire, the overseeing of a works among it"
+
+[[helper]]
+key = "ai_judge_own_research"
+good = "ai_work"
+task = "judging"
+share = 0.97
+does_hours = 1.3
+minding = { judging = 0.01 }
+life_hours = 1.0
+upkeep_share = 0.0
+knows = ["ai_own_research"]
+mark = "chosen"
+source = "a guess: better than anybody at nearly all of it. What is left is what people want to have from people"
 
 # ---- houses, shops, kitchens
 

@@ -44,7 +44,7 @@ fn name(words: &Words, g: &Given) -> String {
 }
 fn word(key: &str) -> String { format!("given.{}", key.replace("::", ".").to_lowercase()) }
 
-fn mark_word(m: Mark) -> &'static str {
+pub(crate) fn mark_word(m: Mark) -> &'static str {
     match m {
         Mark::Read => "mark.read",
         Mark::ReadBefore => "mark.read_before",

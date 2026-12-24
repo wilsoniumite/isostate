@@ -1040,6 +1040,7 @@
 "ask.edge_file" = "File"
 "ask.lining_hearth" = "Lining of a hearth or a baker's oven"
 "ask.lining_boiler" = "Lining under a boiler"
+"ask.lining_oven" = "Lining of a baker's oven"
 "ask.lining_kiln" = "Lining of a kiln or a large oven"
 "ask.lining_lime_kiln" = "Lining of a lime kiln"
 "ask.lining_brick_kiln" = "Lining of a brick kiln"
