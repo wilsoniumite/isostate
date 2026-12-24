@@ -22,7 +22,7 @@ if (-not $NoBuild) {
     # of whoever built it to everybody. They are called by what is in them instead.
     $cargo = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
     $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$cargo=cargo", "--remap-path-prefix=$root=isolated-state" -join [char]0x1f
-    cargo build --release --locked -p app
+    cargo build --profile shipped --locked -p app
     if ($LASTEXITCODE -ne 0) { throw 'The program does not build.' }
 }
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
@@ -32,7 +32,7 @@ $to = Join-Path $from "packed\$name"
 if (Test-Path -LiteralPath $to) { throw "There is a folder $to already. Move it away first: this script throws nothing away." }
 New-Item -ItemType Directory -Path $to | Out-Null
 
-$game = Join-Path $from 'release\isolated-state.exe'
+$game = Join-Path $from 'shipped\isolated-state.exe'
 # Nothing of the home of whoever built it goes out with it.
 $inside = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($game))
 foreach ($folder in $HOME, $root) {
@@ -43,7 +43,7 @@ Copy-Item 'packing\READ-ME.txt' $to
 & $python 'packing\licences.py' $to 'x86_64-pc-windows-msvc'
 if ($LASTEXITCODE -ne 0) { throw 'A licence is missing.' }
 if ($Planets) {
-    & (Join-Path $from 'release\iso-run.exe') ready --to $to
+    & (Join-Path $from 'shipped\iso-run.exe') ready --to $to
     if ($LASTEXITCODE -ne 0) { throw 'The planets could not be made.' }
 }
 

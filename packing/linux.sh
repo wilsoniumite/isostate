@@ -19,14 +19,14 @@ for word in "$@"; do
         *) echo "nobody knows what to do with $word" >&2; exit 2 ;;
     esac
 done
-[ "$build" = no ] || cargo build --release --locked -p app
+[ "$build" = no ] || cargo build --profile shipped --locked -p app
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 from="${CARGO_TARGET_DIR:-target}"
 name="isolated-state-$version-linux-$(uname -m | sed s/x86_64/x64/)"
 to="$from/packed/$name"
 [ ! -e "$to" ] || { echo "There is a folder $to already. Move it away first: this script throws nothing away." >&2; exit 1; }
 mkdir -p "$to"
-cp "$from/release/isolated-state" packing/READ-ME.txt "$to/"
+cp "$from/shipped/isolated-state" packing/READ-ME.txt "$to/"
 cat > "$to/isolated-state.desktop" <<'D'
 [Desktop Entry]
 Type=Application
@@ -36,6 +36,6 @@ Exec=isolated-state
 Categories=Game;Simulation;
 D
 python3 packing/licences.py "$to"
-[ "$planets" = no ] || "$from/release/iso-run" ready --to "$to"
+[ "$planets" = no ] || "$from/shipped/iso-run" ready --to "$to"
 tar -C "$from/packed" -czf "$from/packed/$name.tar.gz" "$name"
 echo "Packed: $from/packed/$name.tar.gz"
