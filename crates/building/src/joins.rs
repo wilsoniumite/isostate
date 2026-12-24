@@ -36,6 +36,10 @@ pub struct Join {
     pub tries: u8,
 }
 
+/// A join that found no track to where it was to go is tried once more to the nearest road, and
+/// from then on it counts as one that has been tried so often.
+const TO_A_ROAD: u8 = 6;
+
 /// Room for the tags of joins, well away from those of projects.
 const BASE: u32 = 1 << 24;
 
@@ -78,7 +82,7 @@ impl Building {
     pub(crate) fn go_on_joining(&mut self, look: &Look, tray: &mut Tray) {
         let day = look.day;
         // Those whose two ends are nodes by now: their place among the acts on ways, and which.
-        let mut ready: Vec<(usize, [NodeId; 2], f32)> = Vec::new();
+        let mut ready: Vec<(usize, [NodeId; 2], f32, u8)> = Vec::new();
         self.joins.retain_mut(|j| {
             // One answer a day at most; a step that was not answered is asked again.
             if day - j.asked < 2 { return true; }
@@ -88,17 +92,25 @@ impl Building {
             let a = node_of(look, tray, &mut j.from, BASE + j.id * 4);
             let b = node_of(look, tray, &mut j.to, BASE + j.id * 4 + 1);
             let (Some(a), Some(b)) = (a, b) else { return true };
-            if a != b { ready.push((tray.ways.len(), [a, b], j.climbs)); }
+            if a != b { ready.push((tray.ways.len(), [a, b], j.climbs, j.tries)); }
             false
         });
         // Looking for a line is the long part, and each looks for its own. They are put on the
         // tray where they would have lain had one looked after the other.
-        let track = |(_, ends, _): &(usize, [NodeId; 2], f32)| {
+        let track = |(_, ends, ..): &(usize, [NodeId; 2], f32, u8)| {
             let _step = watch!("act/building/tracks to new gates/one of them");
             track(look, look.ways.nodes[ends[0]].at, look.ways.nodes[ends[1]].at)
         };
         let plans: Vec<Option<LinePlan>> = ready.par_iter().with_max_len(1).map(track).collect();
-        let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs), plan)| {
+        // A station that its own yards shut in towards the middle of the town still has a road behind
+        // it. Were it left without one, no cart would ever get to it.
+        for ((_, ends, climbs, tries), plan) in ready.iter().zip(&plans) {
+            if plan.is_some() || *tries >= TO_A_ROAD { continue; }
+            let Some(to) = self.nearest_on_road(look, look.ways.nodes[ends[0]].at, 4000.0) else { continue };
+            self.join(day, Place::Node(ends[0]), to, *climbs);
+            if let Some(j) = self.joins.last_mut() { j.tries = TO_A_ROAD; }
+        }
+        let found = ready.into_iter().zip(plans).filter_map(|((before, ends, climbs, _), plan)| {
             let mut plan = plan?;
             plan.climb_m = plan.climb_m.map(|c| c * climbs);
             Some((before, WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }))
@@ -155,7 +167,7 @@ pub fn track(look: &Look, from: Spot, to: Spot) -> Option<LinePlan> {
     // free however far it led, and the track to the next town went ten times round the bay by
     // boat.
     const GOES_KM: f64 = 1000.0;
-    let ask = LineAsk { kind, from, to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
+    let ask = LineAsk { kind, from, via: Vec::new(), to, use_km: GOES_KM, use_m_up: 0.0, reuse: true, most: f64::INFINITY, known: Vec::new() };
     // Nobody pays for it, so nobody's prices matter: carters go where it is easy.
     look.ways.find_line(look.land, look.facts, &ask, &ByFoot::between(look, from, to))
 }
@@ -193,7 +205,10 @@ impl ways::LinePrices for ByFoot<'_> {
     fn fill(&self) -> f64 { 3.0 }
     // Where nobody has gone before it is as hard again.
     fn metre(&self, _: WayKindId) -> f64 { 1.0 }
-    fn crossing(&self, _: BuildId, high_m: f64) -> f64 { 100.0 + 20.0 * high_m }
+    /// Nobody here builds a bridge, so this is asked of ferries alone: a boat, two landings and
+    /// somebody who lives by it. One goes two kilometres round to a ford before there is one, and
+    /// along a coast as long as there is any land to go on.
+    fn crossing(&self, _: BuildId, _: f64) -> f64 { 2000.0 }
     fn ground(&self, at: Spot) -> Option<f64> {
         // In the measure of the rest: a metre of track is 1, so a yard is as far round as one
         // cares to go.

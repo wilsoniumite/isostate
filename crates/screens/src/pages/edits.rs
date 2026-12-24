@@ -46,7 +46,7 @@ pub(crate) fn said(sight: &Sight, e: &EditWhat) -> Said {
         EditWhat::Cover { edge, .. } => Said::new("edit.cover").with(Arg::Spot(edge.middle())),
         EditWhat::Soil { edge, times } => Said::new("edit.soil").with(Arg::Spot(edge.middle())).with(n(f64::from(*times), Unit::Ratio)),
         EditWhat::Clear { site, .. } => Said::new("edit.clear").with(Arg::Site(*site)),
-        EditWhat::Way { kind, from, to } => Said::new("edit.way").with(Arg::WayKind(*kind)).with(Arg::Spot(*from)).with(Arg::Spot(*to)),
+        EditWhat::Way { kind, from, to, offered, .. } => Said::new(if *offered { "edit.way.offered" } else { "edit.way" }).with(Arg::WayKind(*kind)).with(Arg::Spot(*from)).with(Arg::Spot(*to)),
         EditWhat::Forbid { good, recipe, forbid } => {
             let what = match (good, recipe) { (Some(g), _) => Arg::Good(*g), (_, Some(r)) => Arg::Recipe(*r), _ => Arg::Phrase(Word::new("name.unknown")) };
             Said::new(if *forbid { "edit.forbid" } else { "edit.allow" }).with(what)

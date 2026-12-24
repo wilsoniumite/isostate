@@ -134,6 +134,10 @@ pub struct Link {
     /// What passed in the last thirty days, each way: tonnes and travellers a day.
     pub tonnes: [f32; 2],
     pub people: [f32; 2],
+    /// Of these, both ways together, what goes no further than its own market: the carts of farms
+    /// and works, the carriers' rounds, and whoever walks in from a village. A road carries some all
+    /// along, and none of it would go by a new line between two towns.
+    pub near: [f32; 2],
     /// Which part of a full load a boat carries on it in each month, in 255ths: low water
     /// takes some of it and ice all. 255 all year on land.
     pub boats: [u8; 12],
@@ -149,6 +153,7 @@ pub struct Link {
     pub was: Vec<(Day, WayKindId)>,
     /// What passed since it was last smoothed: tonnes each way, people each way.
     pub(crate) passed: [f32; 4],
+    pub(crate) passed_near: [f32; 2],
 }
 
 /// A stretch of a link by what carries it.
@@ -278,6 +283,11 @@ impl Ways {
         let Some(l) = self.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
         self.fullness(l, rates.by_kind.get(l.kind).map(|r| r.carrier))
     }
+    /// How full it would be, by what passes on it now, if it were bettered to such a kind with so
+    /// many lanes and this one of its carriers went on it.
+    pub fn full_as(&self, link: LinkId, kind: WayKindId, lanes: u8, carrier: u8) -> f64 {
+        self.links.get(link).filter(|l| l.closed.is_none()).map_or(0.0, |l| self.fullness_as(l, kind, lanes, Some(carrier)))
+    }
     /// How many times as much a kilometre costs whoever uses a way that is so full.
     pub fn slowed(full: f64) -> f64 { given::slowed(full) }
 
@@ -315,6 +325,10 @@ impl Ways {
     /// The only door through which the ways change.
     pub fn act(&mut self, act: WayAct, day: Day) -> Result<WayDone, WayRefused> { act::act(self, act, day) }
 
+    /// How many ferries, each with its boat, its crew and its landings, it takes to serve so much
+    /// water. Whoever prices a [`PieceWhat::Ferry`] asks it.
+    pub fn ferries(metres: f64) -> f64 { 1.0 + metres.max(0.0) / given::FERRY_SERVES_M.value }
+
     // What is worked out from the rest, when it is first asked for. None of these may share
     // its work among threads: others may be waiting for it on the very threads it wants.
     pub(crate) fn pack(&self) -> &pack::Pack { self.pack.get_or_init(|| Arc::new(pack::Pack::of(self))) }
@@ -325,6 +339,9 @@ impl Ways {
 pub struct LineAsk {
     pub kind: WayKindId,
     pub from: Spot,
+    /// Spots between the two ends that it has to go by, in their order. It rounds the corner
+    /// there as it would any other, so it may pass a little beside them.
+    pub via: Vec<Spot>,
     pub to: Spot,
     /// Worth of one tonne carried a kilometre and lifted a metre over the whole life of
     /// the way, so that a busy line is laid straighter than a quiet one.
@@ -354,8 +371,9 @@ pub trait LinePrices {
     fn fill(&self) -> f64;
     /// A metre of this way on level ground.
     fn metre(&self, kind: WayKindId) -> f64;
-    /// A metre of a crossing, so high or so deep. Two are not counted by the metre: a lock,
-    /// which raises a boat by `high_m`, and a ferry with its two landings.
+    /// A metre of a crossing, so high or so deep: a tunnel under so much of a hill is another
+    /// thing than one with a shaft every furlong. Two are not counted by the metre: a lock,
+    /// which raises a boat by `high_m`, and a ferry with its two landings ([`Ways::ferries`]).
     fn crossing(&self, build: BuildId, high_m: f64) -> f64;
     /// To buy and clear a square metre at a spot. None where it cannot be had: then the line
     /// goes round, as it does round yards and houses that nobody will sell. Ways that lie
@@ -375,6 +393,11 @@ pub struct LinePlan {
     pub work: land::GroundWork,
     /// Links it takes over or runs along.
     pub on: Vec<LinkId>,
+    /// These are all of it: it lies where they lie, and only its surface or its lanes are new.
+    /// No line finder says so; it is for whoever betters a way.
+    pub in_place: bool,
+    /// Where it had to go by. Whoever has to look for another line asks with these again.
+    pub via: Vec<Spot>,
     pub guess: f64,
 }
 
@@ -390,8 +413,9 @@ pub enum WayAct {
     Hand { link: LinkId, to: Party },
     /// Everything somebody owned passes to somebody else.
     PassOn { from: Party, to: Party },
-    /// What passed today, to be smoothed into `tonnes` and `people`.
-    Pass { link: LinkId, forth: bool, tonnes: f32, people: f32 },
+    /// What passed today, to be smoothed into `tonnes` and `people`; and into `near` if it only
+    /// went to its own market or came from there.
+    Pass { link: LinkId, forth: bool, tonnes: f32, people: f32, near: bool },
     Mend { link: LinkId, by: f32 },
     /// A flood, or whatever else breaks a part of it on one day.
     Hurt { link: LinkId, by: f32 },

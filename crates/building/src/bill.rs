@@ -234,16 +234,20 @@ fn in_order(look: &Look, town: TownId, b: &Build, bill: &Bill, size: f64, weeks:
 }
 
 /// A line: its earth, then what carries it over and through, then what lies on top. The
-/// plan is for one track or lane, and each further one is laid beside it.
-pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8) -> Option<Drawn> {
+/// plan is for one track or lane, and each further one is laid beside it. Where it only betters
+/// a way of some kind, `had`, what lies there of that serves the new one too.
+pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<WayKindId>) -> Option<Drawn> {
     let kind = look.facts.way_kinds.get(plan.kind)?;
     let whole = cost::way(look, town, plan)?;
     let earth = cost::ground(look, town, &plan.work);
     let mut top = Bill::default();
+    let mut there = Bill::default();
     for (build, n) in &kind.metre {
-        top.add(&cost::build(look, town, *build, n * plan.length_m)?);
+        let lies = had.and_then(|h| look.facts.way_kinds.get(h)).and_then(|h| h.metre.iter().find(|m| m.0 == *build)).map_or(0.0, |m| m.1.min(*n));
+        if *n > lies { top.add(&cost::build(look, town, *build, (n - lies) * plan.length_m)?); }
+        if lies > 0.0 { there.add(&cost::build(look, town, *build, lies * plan.length_m)?); }
     }
-    let over = less(&less(&whole, &earth), &top);
+    let over = less(&less(&less(&whole, &earth), &top), &there);
     let more = top.times(lanes.max(1) as f64 - 1.0);
     // Gangs stand all along the line, and the bill knows how long they take together. Each
     // kind of work has its share of that by its hours.
@@ -262,7 +266,7 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8) -> Option<Draw
     ];
     stages.retain(|s| !s.is_empty());
     // The bill of a way has its land in it. Whoever stands there is asked and paid apart.
-    let coin = (whole.coin - whole.parts.ground as f64).max(0.0) + more.coin;
+    let coin = (whole.coin - whole.parts.ground as f64 - there.coin).max(0.0) + more.coin;
     Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of, rather: whole.rather })
 }
 

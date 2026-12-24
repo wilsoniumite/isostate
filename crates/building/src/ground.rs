@@ -1,10 +1,12 @@
 //! Having the ground: staking it out, buying out and clearing whoever stands there, being
 //! refused, going to court, and looking for another place.
 //!
-//! The order is: hear what everybody there wants; if somebody will not sell, wait for a
-//! court where the law has one; stake the outline; and only when the ground is staked, pay.
-//! So nobody is paid for ground that somebody else got first. And whoever lost a field to
-//! stakes that are pulled out again before they were paid has it back as it was.
+//! The order is: hear what everybody there wants; stake the outline; if somebody will not
+//! sell, wait for a court where the law has one; and only then pay. So nobody is paid for
+//! ground that somebody else got first, and nobody builds in the way of a railway while its
+//! plans lie before the court. Where walls stand that have to go, the court comes first,
+//! since no stake can be put through them. And whoever lost a field to stakes that are pulled
+//! out again before they were paid has it back as it was.
 //!
 //! Every way that is more than a worn track holds its ground like a works does (treaty 41).
 //! What is built across one pays its owner for a new course.
@@ -34,6 +36,8 @@ pub struct Ground {
     /// Whoever had works or yards there has been paid and has gone.
     pub cleared: bool,
     pub tries: u8,
+    /// Another place is looked for tomorrow, and why this one was not to be had.
+    pub elsewhere: Option<Said>,
     /// Who held how much of the tracts under the stakes, and for what, before they were put
     /// in.
     pub before: Vec<(TractId, Use, Party, i64)>,
@@ -93,20 +97,68 @@ impl Project {
         };
         self.ground.pays = pays;
         self.ground.needs_court = court;
-        if court && !self.ground.forced && !self.ground.may_force {
-            self.ground.costs = look.given(&given::COURT_COSTS);
-            let days = look.luck(self.key, "how long the court takes").around(look.given(&given::COURT_DAYS), 0.3);
-            self.phase = Phase::Court { until: look.day + days as i32 };
-            self.why = Some(Said::new("building.waits.court"));
-            self.fresh = true;
-            return;
-        }
+        if !self.can_still_pay(look, tray) { return; }
+        if self.waits_for_a_court() && self.walls_in_the_way(look) { return self.go_to_court(look); }
         self.phase = Phase::Staking;
         self.asked = look.day;
         self.why = None;
         self.fresh = true;
         if self.clear_sites(look, tray) { return; }
         self.ask_for_ground(look, tray);
+        self.if_all_is_had(look, tray);
+    }
+
+    /// Since the coin was gathered a pit may have been sunk where the line was to go, and what is
+    /// asked for the ground is another sum. Nobody is bought out before all of it can be paid. False
+    /// when it is not worth that any more, and another line or plot is looked for; or when more coin
+    /// has to be found first.
+    fn can_still_pay(&mut self, look: &Look, tray: &mut Tray) -> bool {
+        // The player's hand pays nobody.
+        let Some(purse) = self.purse else { return true };
+        let rest = self.still_to_pay(look);
+        self.bill = self.spent.to_f64() + rest;
+        self.fresh = true;
+        if self.plan.a_year.is_some() && self.worth(look) < rest {
+            self.look_elsewhere(look, tray, Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest))));
+            return false;
+        }
+        if look.books.can_pay(purse).to_f64() >= self.ground.pays * (1.0 + self.ground.costs) { return true; }
+        // Stakes that are in stay in: what is lacking is asked for on the next day on which loans
+        // meet, and then the ground is gone to again.
+        self.phase = Phase::Gathering;
+        self.asked = look.day;
+        false
+    }
+
+    /// Will somebody not sell, and has no court said yet that they must?
+    fn waits_for_a_court(&self) -> bool { self.ground.needs_court && !self.ground.forced && !self.ground.may_force }
+
+    fn go_to_court(&mut self, look: &Look) {
+        self.ground.costs = look.given(&given::COURT_COSTS);
+        let days = look.luck(self.key, "how long the court takes").around(look.given(&given::COURT_DAYS), 0.3);
+        self.phase = Phase::Court { until: look.day + days as i32 };
+        self.why = Some(Said::new("building.waits.court"));
+        self.fresh = true;
+    }
+
+    /// Yards or houses that have to go before anything can be staked out.
+    fn walls_in_the_way(&self, look: &Look) -> bool {
+        let mut clears = self.ground.works.iter().flat_map(|w| &w.clears);
+        clears.any(|c| match c {
+            Clears::Site(id) => look.land.sites.get(*id).is_some_and(|s| s.gone.is_none() && !matches!(s.what, SiteUse::Way(_)) && s.holder != self.party() && s.holder != self.plan.for_whom),
+            Clears::Houses { count, .. } => *count > 0,
+            Clears::Field { .. } => false,
+        })
+    }
+
+    /// The court has spoken, or nobody waits for it any longer.
+    pub fn after_the_court(&mut self, look: &Look, tray: &mut Tray) {
+        self.ground.forced = true;
+        if self.stakes.is_empty() || self.stakes.iter().any(|s| s.site.is_none()) { return self.go_to_the_ground(look, tray); }
+        // The stakes are in, and what it costs is said by the court.
+        if let Some((pays, _)) = begin::asks(look, &self.plan, &self.ground.works) { self.ground.pays = pays; }
+        if !self.can_still_pay(look, tray) { return; }
+        self.phase = Phase::Staking;
         self.if_all_is_had(look, tray);
     }
 
@@ -274,6 +326,7 @@ impl Project {
     fn if_all_is_had(&mut self, look: &Look, tray: &mut Tray) {
         if self.phase != Phase::Staking || self.stakes.iter().any(|s| s.site.is_none()) { return; }
         if matches!(self.plan.what, ProjectWhat::Homes { street: None, .. }) { return; }
+        if self.waits_for_a_court() { return self.go_to_court(look); }
         self.pay_for_ground(look, tray);
         self.ground.is_had = true;
         // What the player puts there needs no work.
@@ -284,21 +337,44 @@ impl Project {
 
     /// Somebody stands there. For a works or a hall the next best plot near by; for a line
     /// another line between the same ends.
+    ///
+    /// Its own stakes come out first, and that takes until tonight. Were it to look today, it would
+    /// find its own quay in its way, which nobody sells.
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
         self.give_back(look, tray);
         self.ground.tries += 1;
         self.ground.cleared = false;
-        let found = self.ground.tries <= 3 && begin::find_place_again(look, self);
-        if !found {
+        if self.ground.tries > 3 {
             self.over = Some(Over::GivenUp(why));
             return;
         }
+        self.ground.elsewhere = Some(why);
+        self.phase = Phase::Gathering;
+        self.asked = look.day;
+        self.fresh = true;
+    }
+
+    /// The day after: another place, and another bill.
+    pub fn find_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
+        if !begin::find_place_again(look, self) {
+            self.over = Some(Over::GivenUp(why));
+            return;
+        }
+        // What the player puts there has no bill, and nobody to give it coin.
+        if self.purse.is_none() && self.stages.is_empty() { return self.go_to_the_ground(look, tray); }
         // The ground is another, so its bill is too.
         if let Some(drawn) = self.draw(look) {
             self.bill = drawn.coin + self.ground.pays;
             self.upkeep = drawn.upkeep;
             self.stages = drawn.stages;
             self.made_of = drawn.made_of;
+        }
+        // Another line is another sum. Whoever pays for it asks again whether it is worth it, and
+        // not only once a year.
+        let rest = self.still_to_pay(look);
+        if self.plan.a_year.is_some() && self.worth(look) < rest {
+            self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
+            return;
         }
         self.phase = Phase::Gathering;
         self.asked = look.day - 2;
@@ -434,7 +510,9 @@ pub fn stakes_along(look: &Look, plan: &ways::LinePlan, yards: &[Ring]) -> Vec<S
 }
 
 /// Roads and railways that a new line goes across. Each owner is paid for giving theirs a
-/// new course there. What the line only sets out from is not crossed.
+/// new course there. What the line only sets out from is not crossed. And yards of which it
+/// takes no more than a corner: the line finder looks at the middle of the way, and a stake is
+/// refused at its edge.
 pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
     let holds = |k: WayKindId| look.facts.way_kinds.get(k).filter(|k| roads::holds_ground(k));
     let (Some(kind), Some(first), Some(last)) = (holds(plan.kind), plan.line.0.first(), plan.line.0.last()) else { return GroundWork::default() };
@@ -443,7 +521,7 @@ pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
         let strip = line.strip(kind.wide_m);
         met.extend(look.land.sites_in(&strip.bounds(), look.day).into_iter().filter(|id| {
             let s = &look.land.sites[*id];
-            matches!(s.what, SiteUse::Way(_)) && s.edge.overlaps(&strip) && !s.edge.holds(*first) && !s.edge.holds(*last)
+            s.edge.overlaps(&strip) && !s.edge.holds(*first) && !s.edge.holds(*last)
         }));
     }
     met.sort_unstable();
@@ -480,7 +558,7 @@ fn in_a_yard(s: Spot, yards: &[Yard], aside: f64) -> bool {
 /// bought and stay where they are. A new line is another matter: whoever stands in its way was
 /// bought out, or the line goes elsewhere, so there this finds none.
 fn stand_on_a_track(look: &Look, plan: &ways::LinePlan, aside: f64) -> Vec<Ring> {
-    if begin::betters(look, plan).is_none() { return Vec::new(); }
+    if !plan.in_place { return Vec::new(); }
     let sites = look.land.sites_in(&plan.line.bounds().grown(aside), look.day).into_iter().map(|id| &look.land.sites[id]);
     sites.filter(|s| !matches!(s.what, SiteUse::Way(_))).map(|s| s.edge.clone()).collect()
 }

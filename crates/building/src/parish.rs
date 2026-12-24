@@ -49,6 +49,7 @@ impl Building {
         let ask = LineAsk {
             kind,
             from: here.middle,
+            via: Vec::new(),
             to: at,
             use_km: (case.tonnes * rate.tonne_km + case.people * (rate.person_km + rate.hours_km * case.hour)) * years,
             use_m_up: case.tonnes * rate.tonne_m_up * years,

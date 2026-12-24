@@ -145,7 +145,7 @@ impl Building {
         let seen = cost::Prices::new(*look, town);
         // With the pencil first.
         if worth < straight.length_m() * ways::LinePrices::metre(&seen, kind) { return false; }
-        let ask = LineAsk { kind, from: here.middle, to: end, use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
+        let ask = LineAsk { kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
         let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
         let from_first = line.line.0.first().is_some_and(|s| s.far(here.middle) <= line.line.0.last().map_or(f64::INFINITY, |l| l.far(here.middle)));
         let r = rides(look, &homes, &line.line, line.length_m, from_first, heads);
@@ -202,7 +202,7 @@ impl Building {
             let Some(l) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
             // As many over the whole length as make up all the kilometres that were ridden.
             let through = t.km as f64 * 1000.0 / long;
-            for forth in [true, false] { tray.way(SELF, tag::OTHER, WayAct::Pass { link: *id, forth, tonnes: 0.0, people: (through * 7.0 / 2.0) as f32 }); }
+            for forth in [true, false] { tray.way(SELF, tag::OTHER, WayAct::Pass { link: *id, forth, tonnes: 0.0, people: (through * 7.0 / 2.0) as f32, near: true }); }
             let km = t.km as f64 * l.length_m / long * 7.0;
             due += km * l.toll[1].to_f64();
             for_the_ride += km * roads::rate(look, t.town, l.kind).map_or(0.0, |r| r.person_km);

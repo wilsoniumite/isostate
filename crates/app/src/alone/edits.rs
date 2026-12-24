@@ -48,7 +48,8 @@ A file holds one [[edit]] for each, with the day it takes effect:
   take_ore        at (the nearest bed), or bed by number
   soil            at, wide_km, times
   cover           at, wide_km, use = \"wood\", ...
-  way             kind, from, to
+  way             kind, from, to; and if wanted via = [[east, north], ...], and offered = true to
+                  put it before whoever would lay it for what it brings
   forbid          good or recipe, forbid = true or false
   recipe          recipe, takes, amount
   hold_idea       idea, hold = true or false
@@ -231,7 +232,9 @@ impl Written {
             "way" => {
                 let name = l.text("kind")?;
                 let kind = *facts.find.way_kind.get(&name).ok_or_else(|| unknown("kind of way", &name, facts.find.way_kind.keys().cloned()))?;
-                EditWhat::Way { kind, from: l.spot("from")?, to: l.spot("to")? }
+                let via = if l.has("via") { l.spots("via")? } else { Vec::new() };
+                let offered = if l.has("offered") { l.yes("offered")? } else { false };
+                EditWhat::Way { kind, from: l.spot("from")?, via, to: l.spot("to")?, offered }
             }
             "forbid" => {
                 let good = if l.has("good") { Some(l.good("good")?) } else { None };
@@ -344,6 +347,20 @@ impl Looking<'_> {
             }
             None => Err(Trouble::Wrong(format!("{key} is missing"))),
         }
+    }
+    /// Several spots, each as east and north in kilometres.
+    fn spots(&self, key: &str) -> Result<Vec<Spot>, Trouble> {
+        let wrong = || Trouble::Wrong(format!("{key} wants [[east, north], ...] in kilometres"));
+        let Some(Value::Array(all)) = self.with.get(key) else { return Err(wrong()) };
+        all.iter()
+            .map(|v| match v {
+                Value::Array(two) => match two.iter().map(number).collect::<Option<Vec<f64>>>().as_deref() {
+                    Some([east, north]) => Ok(Spot::from_m(east * 1000.0, north * 1000.0)),
+                    _ => Err(wrong()),
+                },
+                _ => Err(wrong()),
+            })
+            .collect()
     }
     /// A square round a spot.
     fn edge(&self) -> Result<Ring, Trouble> {

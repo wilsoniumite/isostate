@@ -36,6 +36,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
+    Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -43,6 +44,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
+    Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
@@ -269,6 +271,13 @@ fn lives(start: Start) -> Result<String, String> {
     Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
+fn ways_by_hand() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun(setup)?;
+    live(&mut world, 3, setup)?;
+    super::made_ways::one_of_each(&mut world, &setup.facts)
+}
+
 /// Tells the largest town all that history knew by some year.
 fn taught(world: &mut World, year: i32, setup: &Setup) -> Result<TownId, String> {
     let town = world.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0).ok_or("no town stands")?;
@@ -430,6 +439,35 @@ fn a_net() -> Result<String, String> {
     Ok(format!("a plan for {planned} streets; {} and then {} of {all} streets, {:.1} km, before {:.0} homes; {:.3}% of all homes joined after forty days", first.0.len(), line.streets.len(), line.metres / 1000.0, line.homes, joined * 100.0))
 }
 
+/// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so
+/// small that nobody would wait for a tram, so here everybody does who lives a hundred metres out. The
+/// town's carriers run the cars, so there are riders only where the board says who is paid for it.
+fn a_tram() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::Settled);
+    for (key, value) in [("building::given::TRAM_FROM_KM", 0.0), ("building::given::TRAM_ALL_KM", 0.1)] { setup.givens.set(key, value); }
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let kind = setup.facts.way_kinds.iter().find(|(_, k)| k.name == "tramway").map(|k| k.0).ok_or("nobody can lay a tram")?;
+    let (town, at) = world.board().towns_alive().max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|(id, t)| (id, t.middle)).ok_or("no town stands")?;
+    // Whichever way there is no sea.
+    let mut lies = None;
+    for k in 0..8 {
+        let day = world.today() + 1;
+        world.day(&[Edit { day, what: EditWhat::Way { kind, from: at, via: Vec::new(), to: at.step(maths::TAU * k as f64 / 8.0, 2400.0), offered: false }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 5, &setup)?;
+        lies = world.board().trams.iter().find(|t| t.town == town).map(|t| t.link);
+        if lies.is_some() { break; }
+    }
+    let link = lies.ok_or("no rails lie in any street")?;
+    live(&mut world, 45, &setup)?;
+    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km);
+    let l = &world.ways().links[link];
+    let rides = l.people[0] + l.people[1];
+    if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
+    if world.board().carters.get(town).is_none_or(|c| c.rides.is_none()) { return Err("nobody drives the cars, and people ride in them".to_string()); }
+    Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
+}
+
 /// With rain that comes in bursts and beds that hold little, some river has to come over its banks.
 /// What it did is on the board, and those who spread what it cost over two years only soon want a wall.
 fn a_flood() -> Result<String, String> {
@@ -519,7 +557,7 @@ fn pictures() -> Result<String, String> {
     let camera = |words: &str| Camera::from(String::new(), &mut Args::new(words.split(' ').map(str::to_string).collect()));
 
     let mut stage = Stage::usual();
-    let land = photograph(&mut painter, &mut stage, &player, &sight, &camera("--at largest")?, size)?;
+    let land = photograph(&mut painter, &mut stage, &player.record(), &sight, &camera("--at largest")?, size)?;
     let land = filled(land, "land.png")?;
     // The land comes in patches, the smaller the nearer. From this near the largest ones would
     // be a bare map without a tree on it, and still have colours enough.
