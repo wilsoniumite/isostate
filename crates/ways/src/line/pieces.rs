@@ -149,7 +149,9 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         };
     }
     let mut ferries: Vec<(f64, f64)> = course.afloat.clone();
-    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = b.1; true } else { false });
+    ferries.extend(st.iter().filter(|s| s.afloat).map(|s| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
+    ferries.sort_by(|a, b| a.0.total_cmp(&b.0));
+    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
     for (from, to) in ferries {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
