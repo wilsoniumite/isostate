@@ -196,7 +196,7 @@ impl Lists {
 
     /// Puts equal shapes together and writes down whose turn it is.
     fn order(&mut self, pieces: &mut Pieces, now: u64) -> Vec<Order> {
-        self.runs.sort_unstable_by_key(|r| (r.row, r.detail, r.first));
+        self.runs.sort_unstable_by_key(|r| ((r.row as u64) << 8 | r.detail as u64, r.first));
         let mut out: Vec<Order> = Vec::new();
         let mut last: Option<(u32, u8, Option<Shape>)> = None;
         for r in &self.runs {

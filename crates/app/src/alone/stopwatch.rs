@@ -96,6 +96,8 @@ pub(crate) fn lists(world: &World) {
     ];
     println!("\n  what the lists hold\n  {:<10} {:>9} {:>9}", "", "rows", "standing");
     for (name, all, standing) in rows { println!("  {name:<10} {all:>9} {standing:>9}"); }
+    let plans = |state: ProjectState| board.projects_alive().filter(|p| p.1.state == state).count();
+    println!("  of the projects {} wait, {} rise and {} stand still", plans(ProjectState::Waiting), plans(ProjectState::Rising), plans(ProjectState::Stopped));
 
     let weighs = |bytes: Vec<u8>| bytes.len() as f64 / 1e6;
     let parts: [(&str, f64); 6] = [
