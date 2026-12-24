@@ -118,7 +118,8 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
         out.push(column(3.0, kids));
     }
     // What brought it, as the news told it.
-    let brought: Vec<&board::Happening> = c.record.about(Thing::Law(id)).into_iter().filter(|h| h.what == What::LawChanged).rev().take(4).collect();
+    let so_far = c.so_far();
+    let brought: Vec<&board::Happening> = so_far.about(Thing::Law(id)).into_iter().filter(|h| h.what == What::LawChanged).rev().take(4).collect();
     if !brought.is_empty() {
         out.push(faint(c.w("law.how")));
         for h in brought {

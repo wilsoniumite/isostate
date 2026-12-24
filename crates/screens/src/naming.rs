@@ -16,10 +16,13 @@ pub(crate) struct Names<'a> {
     pub words: &'a Words,
     pub facts: Option<&'a Catalogue>,
     pub sight: Option<&'a Sight>,
+    /// What the player calls things that have no name on the board.
+    pub given: Option<&'a crate::given::Given>,
 }
 
 impl Named for Names<'_> {
     fn name(&self, arg: &Arg) -> Option<String> {
+        if let Some(name) = thing_of(arg).and_then(|t| self.given_to(t)) { return Some(name); }
         let f = self.facts;
         Some(match arg {
             Arg::Good(g) => self.key("good", &f?.goods.get(*g)?.name),
@@ -41,7 +44,7 @@ impl Named for Names<'_> {
                 let land = &self.sight?.land;
                 // On a moor or in a wood that has a name one says which, and near which town.
                 match land.names().country(land, id_of(arg)?).filter(|_| !wet) {
-                    Some(l) => self.near_in("name.tract.in", t.middle, &l.name),
+                    Some(l) => self.near_in("name.tract.in", t.middle, &self.lie(&l.name)),
                     None => self.near(if wet { "name.water" } else { "name.tract" }, t.middle),
                 }
             }
@@ -182,6 +185,8 @@ impl<'a> Names<'a> {
             _ => None,
         };
         let kind = Arg::WayKind(sight.ways.kind_on(id, sight.day).unwrap_or(l.kind));
+        // A piece of the road between two towns is that road.
+        if let Some(t) = crate::through::through(sight, id) { return Some(self.say(Said::new("name.link").with(kind).with(Arg::Town(t.towns[0])).with(Arg::Town(t.towns[1])))); }
         Some(match (town(l.ends[0]), town(l.ends[1])) {
             (Some(a), Some(b)) if a != b => self.say(Said::new("name.link").with(kind).with(Arg::Town(a)).with(Arg::Town(b))),
             _ => {
@@ -254,21 +259,27 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// The name that the player gave it.
+    fn given_to(&self, thing: Thing) -> Option<String> { self.given?.thing(self.sight?, thing).map(str::to_string) }
+    /// What something in the land is called now, by its name of old: a river, a wood, the region.
+    pub fn lie(&self, old: &str) -> String { self.given.map_or(old, |g| g.lie(old)).to_string() }
+
     pub fn thing(&self, thing: Thing) -> String {
+        if let Some(name) = self.given_to(thing) { return name; }
         let named = match thing {
             Thing::Region => Some(self.word("name.region")),
             Thing::Street(s) => self.sight.and_then(|x| {
                 let village = x.board.lane_of.get(s).copied().flatten();
                 let s = x.land.streets.get(s)?;
-                if let Some(v) = village { return Some(self.say(Said::new("name.lane").with(Arg::Village(v)).with(Arg::Year(s.laid.year())))); }
-                Some(self.say(Said::new("name.street").with(Arg::Town(s.town)).with(Arg::Year(s.laid.year()))))
+                if let Some(v) = village { return Some(self.say(Said::new("name.lane").with(Arg::Village(v)).with(Arg::Year(crate::pages::card_street::since(s))))); }
+                Some(self.say(Said::new("name.street").with(Arg::Town(s.town)).with(Arg::Year(crate::pages::card_street::since(s)))))
             }),
             Thing::Reach(r) => self.sight.and_then(|x| {
-                if let Some(river) = x.land.names().river(r) { return Some(river.name.clone()); }
+                if let Some(river) = x.land.names().river(r) { return Some(self.lie(&river.name)); }
                 let r = x.land.reaches.get(r)?;
                 Some(self.near("name.river", r.line.0.get(r.line.0.len() / 2).copied()?))
             }),
-            Thing::Lake(l) if let Some(lake) = self.sight.and_then(|x| x.land.names().lake(l)) => Some(lake.name.clone()),
+            Thing::Lake(l) if let Some(lake) = self.sight.and_then(|x| x.land.names().lake(l)) => Some(self.lie(&lake.name)),
             Thing::Lake(l) => self.sight.and_then(|x| Some(self.near("name.lake", x.land.lakes.get(l)?.edge.middle()))),
             Thing::Plant(p) => self.facts.and_then(|f| Some(self.key("plant", &f.plants.get(p)?.name))),
             Thing::Animal(a) => self.facts.and_then(|f| Some(self.key("animal", &f.animals.get(a)?.name))),

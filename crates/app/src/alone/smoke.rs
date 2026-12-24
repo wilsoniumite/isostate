@@ -53,6 +53,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
+    Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
@@ -791,6 +792,12 @@ fn pictures() -> Result<String, String> {
     with_pages(&mut painter, Some((player, sight.clone())), shelf, &[&page], size, &|_| out.clone())?;
     let page = filled(std::fs::read(&out).map_err(|e| format!("{}: {e}", out.display()))?, "page.png")?;
     Ok(format!("{land} and {page} colours; they lie in {}", pictures_folder().display()))
+}
+
+fn an_earlier_day() -> Result<String, String> {
+    let folder = Folder::new("earlier");
+    let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
+    super::earlier::told_alike(&common()?.setup, &folder.0, &mut painter)
 }
 
 /// Puts a picture where it can be looked at, and says how many colours it has. A picture on

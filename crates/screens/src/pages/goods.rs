@@ -52,7 +52,7 @@ const BY: [(&str, &str); 6] = [
 
 /// One measure of every good so many years ago, read from a single page of the record.
 fn everywhere(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> {
-    let day = Day::of_month_count((c.day() - years * calendar::DAYS_IN_YEAR).month_count()) - 1;
+    let day = c.day() - years * calendar::DAYS_IN_YEAR;
     if c.record.first().is_none_or(|f| f > day) { return BTreeMap::new(); }
     let Some(measure) = names.iter().find_map(|n| record::MeasureId::of(n)) else { return BTreeMap::new() };
     let of = town.map_or(At::Region, At::Town);

@@ -44,7 +44,7 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
     c.run.worked.towns.get(c.number, 0, || {
         let b = c.board();
         // One page of ten years ago holds all of them.
-        let then = Day::of_month_count((c.day() - 10 * calendar::DAYS_IN_YEAR).month_count()) - 1;
+        let then = c.day() - 10 * calendar::DAYS_IN_YEAR;
         let was: BTreeMap<TownId, f64> = record::MeasureId::of("people")
             .filter(|_| c.record.first().is_some_and(|f| f <= then))
             .map(|m| c.record.everywhere(m, At::Region, then).into_iter().filter_map(|(at, v)| if let At::Town(t) = at { Some((t, f64::from(v))) } else { None }).collect())
@@ -122,7 +122,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let b = c.board();
     let people: f64 = rows.iter().map(|r| r.people).sum();
     let country: f64 = b.groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| f64::from(g.women + g.men + g.children)).sum();
-    let gone = b.towns.rows().iter().filter(|t| t.gone.is_some()).count();
+    // One that is yet to come has gone on the day it begins, as an earlier day is told.
+    let gone = b.towns.rows().iter().filter(|t| t.gone.is_some_and(|g| g > t.founded)).count();
     column(8.0, vec![
         row(8.0, vec![fill(heading(c.w("page.towns"))), tipped(c.w("chronicle"), Act::Show(Side::Chronicle), tip("chronicle"))]),
         row(12.0, vec![
@@ -132,6 +133,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         ]),
         moved(c),
         fill(El::Table(Table { id: held::name(table, 0, by), heads, rows: list, row_high: 24.0 })),
+        // The country has a name as well.
+        super::editing::tools(c, Thing::Region),
     ])
 }
 

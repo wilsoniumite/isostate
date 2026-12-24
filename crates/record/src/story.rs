@@ -5,7 +5,7 @@
 //! grew, a law that changed. Where the line bends and nobody told why, `causes` looks for
 //! what the record shows.
 
-use crate::turns::{Bend, bends};
+use crate::turns::{Bend, Step, bends};
 use crate::{At, Figure, Record, Sight, Story, Turn, causes};
 use base::*;
 use board::{Happening, Thing, What};
@@ -56,16 +56,28 @@ fn year_end(year: i32) -> Day { Day::of(year, Month(11), 31) }
 
 /// The bends of a figure, by whole years.
 fn turned(r: &Record, f: Figure) -> Vec<Bend> {
-    let line: Vec<(i32, f32)> = r.yearly(f).into_iter().filter_map(|(y, v)| Some((y, v?))).collect();
-    bends(&line, true)
+    let line: Vec<(Day, f32)> = r.yearly(f).into_iter().filter_map(|(y, v)| Some((year_end(y), v?))).collect();
+    bends(&line, true, Step::Year)
+}
+
+/// Years from which on a past is long enough to be read by its years ([`bends`] wants as many).
+const LONG: usize = 11;
+
+/// The bends of a number of people: of a past of a few years by its months, for in those years a
+/// region finds its feet, and a town can lose two thirds of its people between two harvests. Other
+/// figures go up and down with the seasons, and their months turn all the time.
+fn people_turned(r: &Record, f: Figure) -> Vec<Bend> {
+    if r.years.len() >= LONG { return turned(r, f); }
+    let line: Vec<(Day, f32)> = r.line(f).into_iter().filter(|p| p.0.is_month_end()).filter_map(|(d, v)| Some((d, v?))).collect();
+    bends(&line, true, Step::Month)
 }
 
 fn turn(of: Option<Arg>, f: Figure, b: &Bend, because: Vec<Said>) -> Turn {
     let unit = f.measure.measure().unit;
     // A place without a name of its own is "it".
     let of = of.unwrap_or(Arg::Phrase(Word::new("story.word.region")));
-    let said = Said::new(b.way.word()).with(of).with(Arg::Number(b.value as f64, unit)).with(Arg::Year(b.year));
-    Turn { day: year_end(b.year), said, because }
+    let said = Said::new(b.way.word()).with(of).with(Arg::Number(b.value as f64, unit)).with(b.by.arg(b.day));
+    Turn { day: b.day, said, because }
 }
 
 fn as_told(h: &Happening) -> Turn { Turn { day: h.day, said: h.said.clone(), because: h.because.iter().cloned().collect() } }
@@ -77,7 +89,7 @@ fn town(r: &Record, s: &Sight, t: TownId, figure: Option<Figure>) -> Vec<Turn> {
         out.push(Turn { day: line.founded, said: Said::new("story.turn.founded").with(Arg::Town(t)).with(Arg::Year(line.founded.year())), because: vec![line.why_here.clone()] });
     }
     if let Some(f) = figure {
-        let bends = turned(r, f);
+        let bends = people_turned(r, f);
         out.extend(bends.iter().map(|b| turn(Some(Arg::Town(t)), f, b, causes::town(r, s, t, b))));
         // A past too short to have bends can still have emptied a town: then it is told from its
         // best year to today, with whatever changed on the way.
@@ -92,22 +104,25 @@ fn town(r: &Record, s: &Sight, t: TownId, figure: Option<Figure>) -> Vec<Turn> {
 fn emptied(r: &Record, s: &Sight, t: TownId, f: Figure) -> Option<Turn> {
     const LOST: f32 = 0.2;
     // Every page there is and not only the ends of years: the best month may have been the first.
-    let line: Vec<(i32, f32)> = r.line(f).into_iter().filter_map(|(d, v)| Some((d.year(), v?))).collect();
+    let line: Vec<(Day, f32)> = r.line(f).into_iter().filter_map(|(d, v)| Some((d, v?))).collect();
     let (best, most) = line.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
     let now = r.months.last().map(|p| crate::ask::on_page(r, f, p)).filter(|v| !v.is_nan()).or(line.last().map(|l| l.1))?;
-    let until = r.months.last().map_or(best, |p| p.day.year());
-    if most < 50.0 || now > most * (1.0 - LOST) || until <= best { return None; }
-    let bend = Bend { year: best, value: most, way: crate::turns::Way::Falls, up: false, since: line.first()?.0.min(best - 1), until };
-    let said = Said::new("story.turn.emptied").with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(Arg::Year(best)).with(Arg::Number(now as f64, Unit::Count)).with(Arg::Year(until));
+    let until = r.months.last().map_or(best, |p| p.day);
+    let by = if r.years.len() >= LONG { Step::Year } else { Step::Month };
+    if most < 50.0 || now > most * (1.0 - LOST) || until - best < by.days() { return None; }
+    // Where the best month was the first there is, it stands for what was before.
+    let turned = if line.first()?.0 == best { best + 1 } else { best };
+    let bend = Bend { day: turned, value: most, way: crate::turns::Way::Falls, up: false, since: line.first()?.0.min(best - by.days()), until, by };
+    let said = Said::new("story.turn.emptied").with(Arg::Town(t)).with(Arg::Number(most as f64, Unit::Count)).with(by.arg(best)).with(Arg::Number(now as f64, Unit::Count)).with(by.arg(until));
     let mut because = causes::town(r, s, t, &bend);
     // The figures of a few months may show nothing, and still everybody knew what it was.
     if because.is_empty() {
-        let worst = |what: What| r.about(Thing::Town(t)).into_iter().filter(|h| h.what == what && h.day.year() >= best - 1).max_by(|a, b| a.weight.total_cmp(&b.weight));
+        let worst = |what: What| r.about(Thing::Town(t)).into_iter().filter(|h| h.what == what && h.day >= best - calendar::DAYS_IN_YEAR).max_by(|a, b| a.weight.total_cmp(&b.weight));
         for (what, word) in [(What::Hunger, "story.word.hunger"), (What::Sickness, "story.word.fever")] {
             if let Some(h) = worst(what) { because.push(Said::new("story.why.told_then").with(Arg::Year(h.day.year())).with(Arg::Phrase(Word::new(word)))); }
         }
     }
-    Some(Turn { day: year_end(best), said, because })
+    Some(Turn { day: best, said, because })
 }
 
 /// The hungers and fevers a town went through, the worst few, each once: its deaths if they were
@@ -116,7 +131,7 @@ fn hard_years(r: &Record, t: TownId) -> Vec<Turn> {
     const MOST: usize = 5;
     const APART: i32 = 2 * calendar::DAYS_IN_YEAR;
     let died = |h: &Happening| h.said.word.0.starts_with("record.died");
-    let fell = |h: &Happening| h.said.word.0.starts_with("record.once.town_f") || h.said.word.0.starts_with("record.once.town_h");
+    let fell = |h: &Happening| ["record.once.town_f", "record.once.town_h", "record.once.seat_"].iter().any(|w| h.said.word.0.starts_with(w));
     let mut all: Vec<&Happening> = r.about(Thing::Town(t)).into_iter().filter(|h| matches!(h.what, What::Hunger | What::Sickness) || (h.what == What::TownOvertook && fell(h))).collect();
     all.sort_by(|a, b| (died(b) || fell(b)).cmp(&(died(a) || fell(a))).then(b.weight.total_cmp(&a.weight)).then(a.day.cmp(&b.day)));
     let mut taken: Vec<&Happening> = Vec::new();
@@ -142,7 +157,7 @@ fn good(r: &Record, s: &Sight, g: GoodId, figure: Option<Figure>) -> Vec<Turn> {
 
 fn region(r: &Record, s: &Sight, figure: Option<Figure>) -> Vec<Turn> {
     let mut out: Vec<Turn> = r.greats(s).into_iter().map(|i| Turn { day: i.day, said: i.head, because: i.body.into_iter().collect() }).collect();
-    if let Some(f) = figure { out.extend(turned(r, f).iter().map(|b| turn(None, f, b, causes::region(r, b)))); }
+    if let Some(f) = figure { out.extend(people_turned(r, f).iter().map(|b| turn(None, f, b, causes::region(r, b)))); }
     out
 }
 
