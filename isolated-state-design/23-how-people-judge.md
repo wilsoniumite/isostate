@@ -41,7 +41,7 @@ A bank is described by these four, by the tools it uses, and by the places where
 | What price do I reckon with? | whoever buys or sells | there, and shared |
 | When do I take up something new? | works, farms, homes | there, and mostly shared |
 | How much do I keep? | whoever has a store or a purse | below |
-| How likely am I to lose this? | whoever lends, or puts coin into a venture | below |
+| How likely am I to lose this? | whoever lends, lets others wait, puts coin into a venture or believes a bill | there, and shared since 24 December 2026; what others have lost is still to come ([22](22-who-hears-whom.md)) |
 | What is a thing worth that nobody sells? | founders, homes, builders, merchants | in many forms. Most go by what the few keenest would pay, as if all would |
 | What do I do with my price while I cannot sell, or cannot buy? | makers, landlords, councils, builders | for selling mostly shared, for buying not at all |
 | How much of what I have do I risk on something new?† | founders, councils, landlords | in many forms |
@@ -49,7 +49,7 @@ A bank is described by these four, by the tools it uses, and by the places where
 
 **How much to keep.** "People sort of should want more than they need, because everyone's scared of loss." One more week's use is kept as long as the harm it is likely to prevent is more than what it costs to keep it: the waiting, what rots, and the room.† So thread is kept for months, since it costs next to nothing and a shop stands still without it, and milk is not kept at all. How often something runs short is learnt: "If it has at any point been low in the past, like, I don't know, 10 years, then that's like a sign to you that this is a thing that might run out". Fear says how much, and the price says when, so that people fill up after a good harvest and not in the middle of a hunger.† Coin is kept by the same rule as corn.
 
-**How likely a loss is.** Whoever has lost coin asks more the next time, or keeps it. After calm years people ask little, and coin goes to whoever has an idea, even a foolish one. Patience is the part that never changes ([11](11-money-and-banks.md)).
+**How likely a loss is.** Whoever has lost coin asks more the next time, or keeps it. After calm years people ask little, and coin goes to whoever has an idea, even a foolish one. Patience is the part that never changes ([11](11-money-and-banks.md)). One sum serves all who ask: what somebody believed at first, times what that weighs, with what he lost, over that weight and what he risked. The first belief weighs as much as all he owned before he lost any of it, out for as long as he remembers.
 
 These two fears are learnt apart.† Who has gone hungry saves more, and who has lost a loan lends less.
 
@@ -70,6 +70,6 @@ These two fears are learnt apart.† Who has gone hungry saves more, and who has
 
 ## Open
 
-- Whether one inborn fear can stand behind both patience and the least that anybody keeps. The first small trials say that it hardly matters for hunger. Interest may tell.
+- Whether one inborn fear can stand behind both patience and the least that anybody keeps. Tried on 24 December 2026, on paper and in the game, and they stay two things for now: [page 11](11-money-and-banks.md#what-is-given-and-what-is-learnt) says why, and what would speak against that.
 - Whether what the market does and what a seller judges are cleanly apart. Today both stand in one place.
 - Which of the tools marked † are really one question, and which only sound alike.

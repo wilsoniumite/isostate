@@ -8,9 +8,10 @@
 //! counts on (`Note::counts`). The rest it has lost already, though the borrower owes it as before.
 
 use base::*;
-use board::Door;
+use board::{Door, Look};
 use books::Pledge;
 use facts::LoanKind;
+use judging::{Lived, On};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -21,6 +22,12 @@ pub(crate) fn at(kind: LoanKind) -> usize {
         LoanKind::Venture => 1,
     }
 }
+
+/// The same two, as anybody remembers them.
+pub(crate) fn on(kind: LoanKind) -> On { if kind == LoanKind::Safe { On::Safe } else { On::Venture } }
+
+/// Of a pound lent for a year, what other bankers say is lost.
+pub(crate) fn told(look: &Look, kind: LoanKind) -> f64 { look.given(if kind == LoanKind::Safe { &cost::LOSES_SAFE } else { &cost::LOSES_VENTURE }) }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Bank {
@@ -63,8 +70,8 @@ pub(crate) struct Bank {
     pub unrest: f64,
     /// What it expects to lose in a year, as a share of what is lent, by kind.
     pub loses: [f64; 2],
-    /// How much it has seen of loans of each kind: so many pounds lent for a year, the older the less.
-    pub seen: [f64; 2],
+    /// What it has lent and lost so far, by which it reckons that.
+    pub lived: Lived,
     /// Pounds lost since the month was last closed, by kind, and at other banks. What comes back of
     /// a debt that was given up for lost is taken off, so it can be below nothing. And pounds
     /// lost in the last thirty days, gliding.
@@ -140,7 +147,7 @@ impl Bank {
             asks: [0.0; 2],
             lends: [1.0; 2],
             least: [0.0; 2],
-            seen: [0.0; 2],
+            lived: Lived::default(),
             owners_wait: Coin::NONE,
             cashed: Coin::NONE,
             refused_notes: Coin::NONE,

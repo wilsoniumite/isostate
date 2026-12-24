@@ -1,14 +1,9 @@
 //! What is given about banks and about those who save and borrow. The rates themselves are
 //! not given: they come out of these, of what a bank holds, and of what it has lost.
 
-pub use cost::{LOSES_SAFE, LOSES_VENTURE, SAVERS_ASK};
+pub use cost::SAVERS_ASK;
 
 base::givens! { pub GIVENS:
-    // Patience
-    /// How unlike the people who run banks are. The middle of what they ask for their own coin
-    /// is what everybody asks, `cost::WAITING`.
-    UNLIKE = 0.25, "spread by ratio", Chosen, "a guess: two in three within a quarter of the middle";
-
     // Beginning
     /// People to one bank on the first day. Everywhere else an attorney brings lenders and borrowers
     /// together.
@@ -35,8 +30,6 @@ base::givens! { pub GIVENS:
     /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country
     /// bank fell with one good customer.
     ONE_NAME = 0.25, "share", Unchecked, "from memory: the Basel rule on large exposures, a quarter of a bank's own capital; the American act of 1864 had a tenth. comparison/reading/banks.md: Bristol Old Bank lost 0.79 in a hundred a year, and 0.49 without one bad firm (Gent, pp. 233-234)";
-    /// How many years of its own books a banker goes by.
-    LEARNS_YEARS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year";
 
     /// Of what a bank owns, what it has to lose in one month before the town hears of it.
     TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";

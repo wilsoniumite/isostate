@@ -201,7 +201,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
                     let p = today::purse_in(look, who, id);
                     // Somebody who lives elsewhere lets through an agent with a purse here.
                     if p.is_none() { out.away.push(who); }
-                    let draw = || Habit::draw(look.givens, look.chance.who(today::key_of_party(look, who)).why("how a landlord asks"), today::patience(look, who), look.given(&DIFFER));
+                    let draw = || today::temper(look, who).habit;
                     p.map(|p| (p, draw()))
                 });
                 let Some((purse, habit)) = landlord else { continue };

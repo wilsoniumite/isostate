@@ -10,10 +10,6 @@
 base::givens! { pub GIVENS:
     /// Of what a family earns until pay day or the harvest, the part for which shops let it have bread, fuel and shoes before.
     ON_THE_SLATE = 0.5, "share", Chosen, "a guess: the rest is rent, and what has to be bought where nobody chalks up anything";
-    // How people differ
-    /// How much patience and habits differ from one group to another, as a spread of ratios.
-    DIFFER_PATIENCE = 0.3, "ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";
-
     // Days of their own
     /// Days between two times that a group works out what a coin is worth to it.
     RECKONS_DAYS = 30.0, "days", Chosen, "a household looks at its purse about once a month";

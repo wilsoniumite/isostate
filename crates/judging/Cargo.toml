@@ -1,0 +1,10 @@
+[package]
+name = "judging"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+market = { workspace = true }
+serde = { workspace = true }

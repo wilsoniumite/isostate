@@ -8,6 +8,7 @@
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, SALES, WAGES, WOMEN, WantNow, whole};
 use crate::kit::Kit;
+use crate::placed::PutIn;
 use crate::town::{Ctx, Out, Turn};
 use crate::{People, Place, TAG_OPEN, TAG_PASS};
 use base::*;
@@ -441,6 +442,7 @@ impl People {
             crate::sickness::brought(look, &fevers, to_town, n, country, luck);
             tray.call(Call::Came { from: Some(home), to: into, trade: p.to.trade, people: n as u32 });
         }
+        self.goes_along(look, p.from, to, p.coin);
         if to != p.from && p.ground > 0.0 {
             tray.call(Call::Ground { from: p.from, to, share: p.ground });
             // And of the houses that stand on it.
@@ -461,6 +463,16 @@ impl People {
             self.wills.push(Will { from: p.from, to, coin: p.coin, goods: p.goods, deals: p.deals, houses: p.houses, homes: p.homes, with_their_land: p.why == PassWhy::District, why });
         }
         Some(to)
+    }
+
+    /// With coin goes what was lived through with it, pound for pound: whoever leaves with a tenth of what a
+    /// family owns has seen a tenth of its losses, and is as wary as those who stay.
+    fn goes_along(&mut self, look: &Look, from: GroupId, to: GroupId, coin: Coin) {
+        if from == to || !coin.is_some() { return; }
+        // The coin is out of its purse already.
+        let Some(g) = self.group_mut(from) else { return };
+        let brings = g.lived.parts(coin.to_f64() / (g.owns_in_all() + coin.to_f64()));
+        if let Some(g) = self.group_mut(to) { g.lived.joins(look.givens, &brings); }
     }
 
     /// Hands over coin and promises between groups whose purses are both open.
@@ -504,6 +516,12 @@ impl People {
                 let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id });
                 tray.book(Party::Group(w.to), TAG_PASS, BookAct::Agree(new));
+                // And the coin that stands in it, which only the family knows.
+                if let Terms::Owned { of, .. } = deal.terms {
+                    let coin = self.group_mut(w.from).map_or(Coin::NONE, |g| g.hands_share(id));
+                    self.goes_along(look, w.from, w.to, coin);
+                    if let Some(g) = self.group_mut(w.to).filter(|_| coin.is_some()) { g.put_in.push(PutIn { with: of, coin, day: look.day }); }
+                }
                 if let Some(g) = self.group_mut(w.to) {
                     g.owns = true;
                 }
@@ -607,6 +625,9 @@ impl People {
         g.carried_t += old.carried_t;
         g.places += old.places;
         g.owns |= old.owns;
+        g.lived.joins(look.givens, &old.lived);
+        g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
+        g.put_in.extend(old.put_in);
         g.recount = true;
         g.touched = look.day;
         g.tidy();

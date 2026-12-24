@@ -741,7 +741,7 @@ impl Building {
         let weights: Vec<f64> = owners.iter().map(|o| o.3 as f64).collect();
         let left = Coin::from_f64(look.books.coin(purse).to_f64() - owes).at_least_none();
         for (o, n) in owners.iter().zip(share_out(left.0, &weights)) {
-            if n > 0 { tray.book(me, tag::OTHER, BookAct::Settle { deal: o.0, coin: Coin(n) }); }
+            if n > 0 { tray.book(me, tag::OTHER, BookAct::Pay { from: purse, to: o.2, most: Coin(n), why: Why::WoundUp }); }
             tray.book(me, tag::OTHER, BookAct::End { deal: o.0 });
         }
         // A purse that still owes stays open, so that its lender can say what is lost.

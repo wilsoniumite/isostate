@@ -24,7 +24,7 @@
 
 use crate::found::nearness;
 use crate::given;
-use crate::memory::{Bank, Counted, Note, at};
+use crate::memory::{Bank, Counted, Note, at, on, told};
 use crate::worth::line;
 use base::*;
 use board::{Door, Look, Tray};
@@ -220,19 +220,15 @@ impl Bank {
         }
         self.lost_there = 0.0;
 
-        let (year, learns) = (days / 365.0, look.given(&given::LEARNS_YEARS).max(0.1));
-        for kind in 0..2 {
-            // What he knows of such loans is worth so many pounds lent for a year. What other bankers told him when he
-            // began counts for as much as his own money lent out for as long as he remembers anything. Every pound lent since
-            // for a month weighs beside that, and so does every pound lost: a bad month on three loans teaches him
-            // little, and ten bad years on a thousand all there is to know.
-            let had = (self.counted.lent[kind] - self.counted.doubt[kind]).to_f64() + self.lost[kind].max(0.0);
-            let before = if self.seen[kind] > 0.0 { self.seen[kind] } else { self.put_in.to_f64().max(1.0) * learns };
-            let knew = before * (1.0 - year / learns).max(0.0);
-            self.seen[kind] = knew + had.max(0.0) * year;
-            // A year in which old debts are paid after all teaches nobody to expect a gain.
-            self.loses[kind] = ((self.loses[kind] * knew + self.lost[kind]) / self.seen[kind].max(1.0)).max(0.0);
-            self.lost[kind] = 0.0;
+        // What other bankers told him when he began counts for as much as his own money lent out for as long as he
+        // remembers anything. Every pound lent since for a month weighs beside that, and so does every pound lost: a
+        // bad month on three loans teaches him little, and ten bad years on a thousand all there is to know.
+        for kind in Ware::LOANS {
+            let k = at(kind);
+            let lost = std::mem::take(&mut self.lost[k]);
+            let had = (self.counted.lent[k] - self.counted.doubt[k]).to_f64() + lost.max(0.0);
+            self.lived.risks(look.givens, look.day, on(kind), had.max(0.0) * days / 365.0, lost);
+            self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), told(look, kind), self.put_in.to_f64());
         }
 
         self.pay_owners(look, me, purse, part, tray);

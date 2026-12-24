@@ -11,5 +11,6 @@ land = { workspace = true }
 ways = { workspace = true }
 books = { workspace = true }
 market = { workspace = true }
+judging = { workspace = true }
 serde = { workspace = true }
 rayon = { workspace = true }
