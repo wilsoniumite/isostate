@@ -311,6 +311,38 @@ well:
 
 ## Wishes for the picture
 
+**Work in the fields** (`fields/afield.rs`, `scene/fields/work.rs`, `crops.rs`), 24 December:
+
+* Wool comes in all the year in `fields`, so there is no week of shearing and nobody is seen at it.
+  The same holds for milking: the hours of it are in the day's work with the beasts, and one line of
+  cows on their way home stands for them. Hedging and spreading have hours in the farms' backlog and
+  no place, so nobody is seen at those either.
+* Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
+  the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
+  left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
+  1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
+  since 24 December: wide ground at rest, and corn on a part of it. Whether hands, teams or seed are short, or
+  the plan asks for too much, nobody has looked into.
+* The hands that pick fruit are in the ledger, some twenty on a tract for four weeks, and nobody is seen in
+  an orchard: `scene/fields/work.rs` knows ploughland and meadows only.
+* A rick yard has room for six to eight ricks. A farm with more corn or hay than that shows a full yard
+  from July until spring, and not how it shrinks (`Crew::stead`).
+* While the calendar runs, a camera that stands still over a valley has 110 to 220 of its 325 patches laid
+  anew every day, at some 55 thousandths of a second of one thread each: the tonnes on the roads near by,
+  what a town's market says of its shops and cars, and the hands and herds of the farms are a step further
+  every day (`things::changed`). Dressing them for their fields is a fiftieth of that.
+* A wagon goes from a field to the rick yard in a straight line and through the hedges on its way. If a
+  yard or a river lies in the way there is none.
+* What a tract holds is handed out to its fields afresh whenever a farmer changes his mind
+  (`fields/plan.rs`, `hand_out`). Woods stay now, but an orchard or a pasture may still change places.
+* When the calendar runs fast a field is ploughed in a few seconds and the team moves on by a band
+  at a time. It does not glide.
+* Whoever looks back at an earlier day sees the fields as a usual year has them, with stooks and hay but
+  with nobody in them: the board of that day is not kept, only that of the year's end (`game/past.rs`).
+* `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
+  later than horses has been seen in a game that came there by itself.
+
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
   makes.

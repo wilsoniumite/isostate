@@ -69,6 +69,7 @@ pub(crate) fn rounds(f: &mut Fields, look: &Look, tray: &mut Tray) {
 fn change(f: &mut Fields, c: Change) {
     match c {
         Change::Fell { tract, rows, age, ha } => {
+            crate::afield::felled(f, tract, ha);
             let w = &mut f.woods[tract as usize];
             let ages = if rows { &mut w.rows } else { &mut w.ages };
             let ha = ha.min(ages[age]);
