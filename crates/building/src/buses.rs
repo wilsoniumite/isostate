@@ -42,8 +42,9 @@ impl Building {
         }
         // A town that is gone has none, nor has a road that is closed.
         self.buses.retain(|b| prices::stands(look, b.town) && b.links.iter().all(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())));
-        for i in 0..self.buses.len() {
-            if look.day.of_week() as usize == i % 7 { self.fares(look, tray, &self.buses[i]); }
+        // Each road pays on a weekday of its own, whichever other town has just counted its riders anew.
+        for b in &self.buses {
+            if b.links.first().is_some_and(|l| (l.0 % 7) as i32 == look.day.of_week()) { self.fares(look, tray, b); }
         }
     }
 
