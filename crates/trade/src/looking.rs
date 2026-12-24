@@ -13,7 +13,7 @@
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
 
-use crate::common::{Common, WEEKS_IN_MONTH, alive, line, price_of};
+use crate::common::{Common, WEEKS_IN_MONTH, alive, goes_for, line, price_of};
 use crate::gaps::Says;
 use crate::given::*;
 use crate::house::{Desk, House, Out};
@@ -95,7 +95,7 @@ impl House {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
         let costs = here.told.or(here.price).or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some()).ok_or(Says::NoneOffered)?.to_f64();
-        let fetches = there.price.and(there.going).or(there.price).or(there.turned_away).ok_or(Says::NoPrice)?.to_f64();
+        let fetches = goes_for(there).ok_or(Says::NoPrice)?;
         if fetches <= costs || costs <= 0.0 {
             return Err(Says::WontLast);
         }

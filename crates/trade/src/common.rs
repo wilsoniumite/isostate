@@ -285,6 +285,21 @@ fn owners(look: &Look) -> Table<TownId, Vec<(GroupId, f64)>> {
 pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
     if town.index() < look.board.wares.rows() && ware.index() < look.board.wares.columns() { look.board.wares[(town, ware)] } else { WareLine::default() }
 }
+/// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
+/// market had none he hears what those offered who went home without. An offer that nobody had to make
+/// good is no price yet, and he believes half of what it says beyond what was paid before. A town in
+/// which nobody has bought any for a month and nobody asks for it has no price at all, whatever people
+/// remember of one.
+pub(crate) fn goes_for(l: &WareLine) -> Option<f64> {
+    let pounds = |p: Price| p.to_f64();
+    if l.price.is_some() { return l.going.or(l.price).map(pounds); }
+    let paid = l.going.or(l.slow).map(pounds).filter(|p| *p > 0.0);
+    match (l.turned_away.map(pounds), paid) {
+        (Some(offer), Some(paid)) => Some(if offer > paid { maths::sqrt(offer * paid) } else { offer }),
+        (Some(offer), None) => Some(offer),
+        (None, _) => l.going.map(pounds),
+    }
+}
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     line(look, town, look.facts.ware(Ware::Good(good))).price.map(Price::to_f64).filter(|p| *p > 0.0)
 }

@@ -20,7 +20,7 @@
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
-use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, line, price_of, wage};
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
 use crate::seasons::lasting;
@@ -178,7 +178,7 @@ impl House {
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
-            (None, Some(offered)) => Some(offered.to_f64()),
+            (None, Some(_)) => goes_for(&line),
             (Some(price), _) => thinks.or(Some(price.to_f64())),
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),

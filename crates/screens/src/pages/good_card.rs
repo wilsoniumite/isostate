@@ -53,7 +53,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
             made += m;
             used += u;
             // Also where nobody has bought any yet: the lowest at which it is on sale.
-            if let Some(p) = w.price.or(w.next).map(Price::to_f64) {
+            if let Some(p) = w.price.and(w.told).or(w.price).or(w.next).map(Price::to_f64) {
                 sold += w.sold.to_f64();
                 coin += p * w.sold.to_f64();
                 asked.push(p);
