@@ -68,7 +68,7 @@ Before a version is packed, live a full year from 1800, 1900 and 1990 on several
 every smoke test and starved a country of 1900, since the test lives a month.
 
 Then, in this order and never more than six builders at a time: the family's corn (row C of the third
-zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `one_store` and `own_masters` (after `feeds_itself`, same files), `who_hears` and `coin_at_work` (B7 and B8 of `ROADMAP.md`), `bold_founders` (after `every_need`), `gaps_close`,
+zoom-out in `ROADMAP.md`; most of it comes with `harvests`), `feeds_itself`, then `who_hears` (page 22 of the design), then `one_store` and `bold_founders`, which need it (Stella's order); `own_masters` (same files as `feeds_itself`), `coin_at_work` (B8 of `ROADMAP.md`), `gaps_close`,
 `every_need`, `ways_rest`, `law_and_offices`; `late_works` (row 18); `OPEN.md` sorted
 by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
