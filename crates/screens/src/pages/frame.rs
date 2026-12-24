@@ -301,7 +301,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         if !on_face && cut.is_some() && beyond_cut < 0.0 { continue; }
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
-        let text = if on_face { c.w(&l.text) } else { l.text.clone() };
+        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };
         let is_chosen = Some(l.of) == chosen;
         let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {

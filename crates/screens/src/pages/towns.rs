@@ -133,6 +133,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         ]),
         moved(c),
         fill(El::Table(Table { id: held::name(table, 0, by), heads, rows: list, row_high: 24.0 })),
+        // The country has a name as well.
+        super::editing::tools(c, Thing::Region),
     ])
 }
 

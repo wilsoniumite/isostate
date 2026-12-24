@@ -22,6 +22,7 @@
 # ------------------------------------------------------------------ changed by the player
 
 "world.hand.nobody_could" = "A change found nothing to change on its day"
+"world.hand.renamed" = "From now on it is called {0}"
 "world.hand.shaped" = "Ground shaped by the player"
 "world.hand.ore_laid" = "{0} laid in the ground by the player"
 "world.hand.ore_taken" = "{0} taken out of the ground by the player"

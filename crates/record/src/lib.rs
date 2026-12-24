@@ -53,12 +53,14 @@ mod place;
 mod story;
 mod then;
 mod told;
+mod turned;
 mod turns;
 pub mod twins;
 
 pub use chronicle::{Beside, Chronicle};
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
+pub use turned::GaveUp;
 
 use base::*;
 use board::{Board, Happening, Thing};
@@ -200,6 +202,10 @@ impl Record {
         let now: Vec<(At, f32)> = board.towns_alive().map(|(t, l)| (At::Town(t), l.people as f32)).collect();
         !then.is_empty() && then == now
     }
+
+    /// What a town used less of in the last year because it had grown dear, out of all that serves one
+    /// want, and what it took in its place. None where nothing gave way, or before two years are over.
+    pub fn gave_up(&self, sight: &Sight, town: TownId, want: WantId) -> Option<GaveUp> { turned::turned(self, sight, town, want) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// What happened after one day and up to another.

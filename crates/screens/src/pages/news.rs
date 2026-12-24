@@ -79,7 +79,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     ];
     if let Some(t) = c.town() { top.push(toggle(c.thing(board::Thing::Town(t)), here, Act::Put("news.here".to_string(), if here { String::new() } else { "yes".to_string() }), None)); }
     column(8.0, vec![
-        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.sight.land.names().region.clone())))),
+        heading(c.say(&Said::new("news.paper").with(Arg::Name(c.names.lie(&c.sight.land.names().region))))),
         row(6.0, top),
         fill(scroll("news", column(8.0, list))),
     ])

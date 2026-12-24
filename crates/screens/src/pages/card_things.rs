@@ -100,7 +100,14 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     let b = c.board();
     let Some(g) = b.groups.get(id) else { return };
     out.push(head(c, Thing::Group(id), vec![thing_link(c, Thing::Town(g.town)), g.trade.map_or(El::Nothing, |t| thing_link(c, Thing::Trade(t)))]));
-    if let Some(d) = g.gone { out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year()))))); }
+    if let Some(d) = g.gone {
+        out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year())))));
+        // Who took its people in, as far as they are still there: a group can go over into one that went
+        // over into another.
+        let mut heir = g.heir;
+        for _ in 0..40 { match heir.and_then(|h| b.groups.get(h)) { Some(x) if x.gone.is_some() && x.heir.is_some() => heir = x.heir, _ => break } }
+        if let Some(h) = heir { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
+    }
     let heads = f64::from(g.women + g.men + g.children);
     out.push(pair(
         term(c.w("term.people"), TextLook::Body, tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
@@ -113,6 +120,11 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     out.push(fact(c, "group.rooms", if heads > 0.0 { f64::from(g.rooms) / heads } else { 0.0 }, Unit::Ratio));
     out.push(fact(c, "group.school", f64::from(g.school_years), Unit::Years));
     if g.hungry_months > 0.5 { out.push(El::Text { text: c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), look: TextLook::Bad }); }
+    if let Some(t) = g.trade {
+        out.push(term(c.say(&Said::new("group.trade").with(Arg::Trade(t)).with(Arg::Town(g.town))), TextLook::Heading, tip("trade.workers")));
+        out.extend(of_the_trade(c, t, Some(g.town)));
+    }
+    out.extend(gave_up(c, g.town, None));
     // How well each want is met, enough being a full bar.
     out.push(term(c.w("group.wants"), TextLook::Heading, tip("group.wants")));
     out.extend(c.facts().wants.iter().filter_map(|(w, want)| {
@@ -126,6 +138,53 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     }));
 }
 
+/// How many live by a trade, year by year, in a town or in the whole region, also where nobody is
+/// hired for it: those who work for themselves are counted as well.
+fn of_the_trade(c: &Ctx, id: TradeId, town: Option<TownId>) -> Vec<El<Act>> {
+    let ware = c.facts().find.trade_ware[id];
+    let at = town.map_or(At::Ware(ware), |t| At::TownWare(t, ware));
+    let Some(figure) = c.figure(&["workers"], at) else { return Vec::new() };
+    let line = c.line(figure);
+    let known: Vec<(Day, f64)> = line.iter().filter_map(|p| Some((p.0, f64::from(p.1?)))).filter(|p| p.0 <= c.day() || c.earlier().is_none()).collect();
+    let now = c.value(figure).unwrap_or(0.0);
+    let mut out = Vec::new();
+    if now <= 0.0 && known.iter().all(|p| p.1 <= 0.0) { return vec![small(c.w("trade.nobody"))]; }
+    out.push(pair(term(c.w("trade.workers"), TextLook::Body, tip("trade.workers").figure(Some(figure))), row(8.0, vec![El::Text { text: c.num(now, Unit::Count), look: TextLook::Number }, super::timeline::since(c, Some(now), c.ago(Some(figure), 10))])));
+    // Its best year, if that is over: then the trade has a story.
+    if let Some((day, most)) = known.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|m| m.1 > now * 1.25 && m.1 >= 5.0) {
+        out.push(pair(small(c.w("trade.most")), row(6.0, vec![small(c.num(most, Unit::Count)), El::Link { text: day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(day)), tip: Some(tip("card.to_year")) }])));
+    }
+    if known.len() > 1 {
+        out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("trade.workers"), figure, ink: inks::part(2), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    }
+    out
+}
+
+/// Which good a town uses less of since it grew dear, and what it has in its place: for one want, or
+/// for all of them the few that tell most.
+fn gave_up(c: &Ctx, town: TownId, only: Option<WantId>) -> Vec<El<Act>> {
+    let all = c.run.worked.gave_up.get(c.number, u64::from(town.0), || {
+        let so_far = c.so_far();
+        let mut all: Vec<record::GaveUp> = c.facts().wants.ids().filter_map(|w| so_far.gave_up(c.sight, town, w)).collect();
+        // The largest first, by what was spent on what was given up.
+        all.sort_by(|a, b| ((b.used[0] - b.used[1]) * b.price[0]).total_cmp(&((a.used[0] - a.used[1]) * a.price[0])));
+        all
+    });
+    let list: Vec<&record::GaveUp> = all.iter().filter(|g| only.is_none_or(|w| w == g.want)).take(if only.is_some() { 1 } else { 3 }).collect();
+    if list.is_empty() { return Vec::new(); }
+    let mut out = vec![term(c.say(&Said::new("gave_up").with(Arg::Town(town))), TextLook::Heading, tip("gave_up"))];
+    for g in list {
+        let amount = |good: GoodId, n: f32| Arg::Amount(good, Amount::from_f64(f64::from(n)));
+        out.push(pair(thing_link(c, Thing::Good(g.less)), small(c.say(&Said::new("gave_up.less").with(amount(g.less, g.used[0])).with(amount(g.less, g.used[1]))))));
+        out.push(faint(c.say(&Said::new("gave_up.dear").with(Arg::Number(f64::from(g.price[1] / g.price[0]), Unit::Ratio)).with(Arg::Day(g.since)))));
+        match g.more {
+            Some((good, used)) => out.push(pair(row(6.0, vec![small(c.w("gave_up.for")), thing_link(c, Thing::Good(good))]), small(c.say(&Said::new("gave_up.less").with(amount(good, used[0])).with(amount(good, used[1])))))),
+            None => out.push(small(c.w("gave_up.nothing"))),
+        }
+    }
+    out
+}
+
 fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
     let f = c.facts();
     let Some(t) = f.trades.get(id) else { return };
@@ -137,7 +196,9 @@ fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
         None => c.ago(c.figure(figures::PRICE, at), 0),
     };
     if let Some(h) = hour { out.push(pair(term(c.w("term.wage"), TextLook::Body, tip("term.wage").figure(c.figure(figures::PRICE, at))), El::Text { text: c.num(h, Unit::PoundsAnHour), look: TextLook::Number })); }
-    if let Some(figure) = c.figure(figures::PRICE, at) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::navy(), behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    // Where nobody was ever hired for it there is no line of its wage.
+    if let Some(figure) = c.figure(figures::PRICE, at).filter(|f| c.line(*f).iter().any(|p| p.1.is_some())) { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.wage"), figure, ink: inks::navy(), behind: false }], c.run.span, c.run.by_ratio), high: 90.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    out.extend(of_the_trade(c, id, c.town()));
     let does: Vec<String> = t.does.iter().filter(|d| d.1 > 0.3).map(|d| c.w(super::people::task_word(d.0))).collect();
     if !does.is_empty() { out.push(pair(term(c.w("trade.does"), TextLook::Small, tip("trade.does")), small(does.join(" · ")))); }
     // The machine that is nearest to taking this work over.
@@ -146,6 +207,7 @@ fn trade(c: &Ctx, id: TradeId, out: &mut Vec<El<Act>>) {
 
 fn want(c: &Ctx, id: WantId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::Want(id), Vec::new()));
+    if let Some(t) = c.town() { out.extend(gave_up(c, t, Some(id))); }
     // Everything that serves it, made here or not: what is dear is left for what is cheap.
     let unit = c.facts().wants.get(id).map(|w| format!("want.{}.one", w.name)).unwrap_or_default();
     let mut goods: Vec<(GoodId, Option<f64>)> = c.facts().find.serves.get(id).into_iter().flatten().map(|g| {

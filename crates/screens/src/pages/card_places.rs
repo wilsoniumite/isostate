@@ -33,7 +33,7 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
         Thing::Link(id) => link(c, id, &mut out),
         Thing::Tract(id) => tract(c, id, &mut out),
         Thing::Bed(_) => out.push(head(c, t, Vec::new())),
-        Thing::Street(id) => street(c, id, &mut out),
+        Thing::Street(id) => super::card_street::card(c, id, &mut out),
         Thing::Site(id) => site(c, id, &mut out),
         Thing::Project(id) => project(c, id, &mut out),
         Thing::Reach(id) => reach(c, id, &mut out),
@@ -390,7 +390,7 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     };
     // The country it lies in, and the island if it is one.
     let names = land.names();
-    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(lie.name.clone(), TextLook::Small, lie_tip(c, lie)))); }
+    for lie in [names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
@@ -427,24 +427,6 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     if !beds.is_empty() { out.push(faint(c.w("tract.below"))); out.push(column(1.0, beds)); }
 }
 
-fn street(c: &Ctx, id: StreetId, out: &mut Vec<El<Act>>) {
-    let Some(s) = c.sight.land.streets.get(id) else { return };
-    out.push(head(c, Thing::Street(id), vec![thing_link(c, Thing::Town(s.town))]));
-    // What one sees standing there: each row of houses with its year and its height.
-    out.extend(s.houses.iter().filter(|h| h.count > 0).take(8).map(|h| {
-        let build = &c.facts().builds[h.build];
-        pair(
-            term(c.arg(Arg::Build(h.build)), TextLook::Body, tip(format!("build.{}", build.name)).part("street.storeys", f64::from(h.storeys), Unit::Count).part("street.empty", f64::from(h.empty), Unit::Count)),
-            small(c.say(&Said::new("street.houses").with(Arg::Number(f64::from(h.count), Unit::Count)).with(Arg::Year(h.built)))),
-        )
-    }));
-    // Who lives in the town by what they live on: a street has no list of its own.
-    let mut lives = [0.0f64; crate::naming::LIVINGS.len()];
-    for g in c.board().groups.rows().iter().filter(|g| g.town == s.town && g.gone.is_none()) { lives[g.lives_on as usize] += f64::from(g.women + g.men + g.children); }
-    out.push(term(c.w("street.lives"), TextLook::Faint, tip("street.lives")));
-    out.push(bar(crate::naming::LIVINGS.iter().enumerate().map(|(i, l)| (lives[i], inks::part(i), Some(tip(crate::naming::lives_on(*l))))).collect(), 9.0));
-}
-
 fn site(c: &Ctx, id: SiteId, out: &mut Vec<El<Act>>) {
     let Some(s) = c.sight.land.sites.get(id) else { return };
     out.push(head(c, Thing::Site(id), s.town.map_or(Vec::new(), |t| vec![thing_link(c, Thing::Town(t))])));
@@ -473,14 +455,14 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
 /// What a name on the land stands for, and how large or how high it is.
 pub(crate) fn lie_tip(c: &Ctx, lie: &land::name::Lie) -> ui::Tip {
     use land::name::LieKind::*;
-    let about = tip(lie.kind.word()).title(Arg::Name(lie.name.clone()));
+    let about = tip(lie.kind.word()).title(Arg::Name(c.names.lie(&lie.name)));
     match lie.kind {
         River => about.number(lie.km, Unit::Kilometres),
         Summit => about.number(f64::from(lie.high_m), Unit::Metres),
         Head => about,
         _ => about.number(lie.km * lie.km, Unit::SquareKm),
     }
-    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.sight.land.names().region.clone())))
+    .says(Said::new(if lie.kind == River { "land.named.river" } else { "land.named" }).with(Arg::Name(c.names.lie(&c.sight.land.names().region))))
 }
 
 fn reach(c: &Ctx, id: ReachId, out: &mut Vec<El<Act>>) {

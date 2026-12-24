@@ -9,6 +9,7 @@
 
 pub(crate) mod beginning;
 pub(crate) mod card_places;
+pub(crate) mod card_street;
 pub(crate) mod card_things;
 pub(crate) mod card_way;
 pub(crate) mod cards;
@@ -349,7 +350,7 @@ impl State {
     pub fn facts(&self) -> Option<&Arc<Catalogue>> { if let Physics::Here(f) = &self.physics { Some(f) } else { None } }
 
     /// Names outside a game.
-    pub fn names(&self) -> Names<'_> { Names { words: &self.words, facts: self.facts().map(|f| &**f), sight: None } }
+    pub fn names(&self) -> Names<'_> { Names { words: &self.words, facts: self.facts().map(|f| &**f), sight: None, given: None } }
     pub fn w(&self, key: &str) -> String { self.words.get(key).to_string() }
     pub fn say(&self, said: &Said) -> String { self.words.say(said, &self.names()) }
 
@@ -591,7 +592,7 @@ impl<'a> Ctx<'a> {
     pub fn of(st: &'a State, run: &'a Running) -> Option<Ctx<'a>> {
         let read = run.read.as_ref()?;
         let sight: &'a Sight = &read.sight;
-        Some(Ctx { st, run, sight, record: &read.record, number: read.number, names: Names { words: &st.words, facts: Some(&sight.facts), sight: Some(sight) } })
+        Some(Ctx { st, run, sight, record: &read.record, number: read.number, names: Names { words: &st.words, facts: Some(&sight.facts), sight: Some(sight), given: Some(&read.given) } })
     }
     pub fn board(&self) -> &'a Board { &self.sight.board }
     pub fn facts(&self) -> &'a Catalogue { &self.sight.facts }

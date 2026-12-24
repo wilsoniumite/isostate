@@ -18,6 +18,7 @@
 //! | `tool` | an edit that is being put together, the brush, a way before it is built |
 //! | `figures`, `held`, `naming`, `later` | lines from the record, tables that hold still, names, work on other threads |
 //! | `through` | a way from town to town as one thing |
+//! | `given` | names that the player gave to rivers, roads and hills |
 //! | `twins` | what is the same in two histories, whatever number it has in each |
 //! | `parts`, `inks` | the small pieces every page is laid out with |
 //!
@@ -42,6 +43,7 @@ mod inks;
 mod kept;
 mod keys;
 mod gallery;
+mod given;
 mod later;
 mod naming;
 pub mod pages;

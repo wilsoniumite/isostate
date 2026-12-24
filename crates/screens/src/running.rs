@@ -7,6 +7,7 @@
 use crate::act::Side;
 use crate::camera::{Camera, FIELD, Follow};
 use crate::figures::Lines;
+use crate::given::Given;
 use crate::later::{Come, Later, take};
 use crate::pages;
 use crate::tool::{Placing, Preview, Tool};
@@ -28,6 +29,8 @@ pub(crate) struct Reading {
     pub record: Arc<Record>,
     pub history: HistoryId,
     pub other: Option<Other>,
+    /// What the player calls rivers, roads and hills.
+    pub given: Given,
 }
 
 /// The history played beside this one.
@@ -74,6 +77,8 @@ pub(crate) struct Worked {
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
     pub saving: pages::card_way::Reckoned,
+    pub gave_up: Once<Vec<record::GaveUp>>,
+    pub lets: Once<Vec<pages::card_street::Lets>>,
     pub chronicle: Once<Option<record::Chronicle>>,
 }
 
@@ -307,7 +312,8 @@ impl Running {
                 if let Some(was) = self.read.as_ref().map(|r| r.sight.clone()) { self.carry_over(&was, &sight, !turned); }
             }
             let number = self.read.as_ref().map_or(1, |r| r.number + 1);
-            self.read = Some(Reading { number, sight, record, history: shown, other });
+            let given = Given::of(self.game.history(shown).map_or(&[], |h| &h.edits), &sight.land, sight.day);
+            self.read = Some(Reading { number, sight, record, history: shown, other, given });
             self.hear_news(clock, settings);
         }
         // An edit or a note is there at once, also while the years stand still.
@@ -315,7 +321,10 @@ impl Running {
         let changed = !Arc::ptr_eq(&game, &self.game);
         if changed {
             self.game = game;
-            if let Some(read) = &mut self.read { read.number += 1; }
+            if let Some(read) = &mut self.read {
+                read.number += 1;
+                read.given = Given::of(self.game.history(read.history).map_or(&[], |h| &h.edits), &read.sight.land, read.sight.day);
+            }
         }
         new || changed || (taken && caught_up)
     }

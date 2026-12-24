@@ -155,6 +155,13 @@ impl World {
     fn of_nobody(&mut self, what: &EditWhat, tray: &mut Tray) -> Option<bool> {
         let day = self.day;
         Some(match what {
+            // Towns, villages, works and firms have their names from the parts they belong to. Nobody
+            // here goes by the name of a river, a road or a bank: whoever writes it on a screen reads it
+            // from the list of edits.
+            EditWhat::Rename { thing, name } if !matches!(thing, Thing::Town(_) | Thing::Village(_) | Thing::Works(_) | Thing::Firm(_)) => {
+                tray.tell(told(day, vec![*thing], None, Said::new("world.hand.renamed").with(Arg::Name(name.clone()))));
+                true
+            }
             EditWhat::Shape { edge, to } => {
                 let done = self.land.act(GroundAct::Shape { edge: edge.clone(), to: *to }, day).is_ok();
                 if done {
