@@ -355,6 +355,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             to: kin.into_iter().map(|(t, n)| (Thing::Town(t), Some(Said::new("people.kin.many").with(Arg::Number(n, Unit::Count))))).collect(),
         });
     }
+    blocks.extend(cost::card_on_trust(&ctx.look, g.party()));
     blocks.push(Block::Story);
     blocks
 }

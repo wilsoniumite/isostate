@@ -20,6 +20,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let (line, [owes, _, _, comes]) = cost::stand(look, g.party(), cost::InHand {
         key: g.key,
         // A shop goes from father to son, and is known for as long as the family is.
+        town: g.kind.town,
         since: if g.trust.since == Day::default() { b.since.min(look.day) } else { g.trust.since },
         coin: look.books.can_pay(purse).to_f64(),
         stock,

@@ -77,6 +77,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         key: tf.key,
         // There were always farms.
         since: Day(look.day.0.min(0) - 30 * 365),
+        town,
         coin: look.books.coin(purse).to_f64(),
         stock: tf.barn_worth as f64,
         plant: 0.0,

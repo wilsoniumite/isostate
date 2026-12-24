@@ -49,6 +49,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let (line, [owes, owed, soon, comes]) = cost::stand(look, Party::Works(id), cost::InHand {
         key: w.key,
         since: w.tab.line.since,
+        town: w.town,
         coin: w.free(look),
         stock,
         plant: w.standing() * look.given(&PLANT_SEEN),

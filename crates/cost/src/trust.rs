@@ -13,7 +13,7 @@
 
 use crate::given::*;
 use base::*;
-use board::{Look, TrustLine};
+use board::{Block, Fact, Look, Thing, TrustLine, Value};
 use books::Terms;
 
 /// Somebody who would have goods on trust, as others see him.
@@ -171,6 +171,7 @@ pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
 pub struct InHand {
     pub key: Key,
     pub since: Day,
+    pub town: TownId,
     /// Coin that is his to lay out, and what lies on the shelves.
     pub coin: f64,
     pub stock: f64,
@@ -191,11 +192,12 @@ pub struct InHand {
 pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
     let ways = both_ways(look, who, None);
     let [owes, owed, soon, comes] = ways;
-    let (mut debts, mut month) = (0.0, 0.0);
+    let (mut debts, mut month, mut late) = (0.0, 0.0, Coin::NONE);
     for id in look.books.owes(who) {
         let deal = look.books.deal(id);
         match deal.terms {
-            Terms::Trust { .. } | Terms::Savings { .. } | Terms::Owned { .. } => {}
+            Terms::Trust { owed, .. } => if deal.missed > 0 { late += owed },
+            Terms::Savings { .. } | Terms::Owned { .. } => {}
             Terms::Loan { owed, .. } => {
                 debts += owed.to_f64();
                 month += deal.behind.to_f64() + deal.a_year() / 12.0;
@@ -212,6 +214,10 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
     let days = custom(look, has.key);
     let line = TrustLine {
         since: has.since,
+        town: has.town,
+        owes: Coin::from_f64(owes),
+        late,
+        owed: Coin::from_f64(owed),
         a_month: Coin::from_f64(has.a_month.max(0.0)),
         worth: Coin::from_f64((all + has.plant - owes - debts).max(0.0)),
         days,
@@ -289,4 +295,63 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
             (brings >= least).then_some((id, brings.min(lacks.max(least))))
         })
         .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+}
+
+/// How many names a card gives of each side.
+const TOLD: usize = 5;
+
+/// What a card says of goods had on trust: whom somebody owes, who owes him, when it is due, and how long he lets people wait. Nothing
+/// where there is nothing to say.
+pub fn card_on_trust(look: &Look, who: Party) -> Vec<Block> {
+    let mut out = Vec::new();
+    let number = |term: &'static str, n: f64, unit: Unit, parts: Vec<(Word, f64)>| Block::Fact(Fact { term: Word::new(term), value: Value::Number(n, unit), parts, measure: None });
+    for (ids, whole, links, of) in [(look.books.owes(who), "trust.owes", "trust.owes_whom", false), (look.books.is_owed(who), "trust.owed", "trust.owed_by", true)] {
+        // One line for each of them, with the first day on which something is due.
+        let mut by: Vec<(Party, f64, Day, GoodId)> = Vec::new();
+        let (mut all, mut late, mut soon, mut second) = (0.0, 0.0, 0.0, 0.0);
+        for id in ids {
+            let d = look.books.deal(id);
+            let (Terms::Trust { owed, good, backs }, Some(until)) = (&d.terms, d.until) else { continue };
+            let owed = owed.to_f64();
+            all += owed;
+            if d.missed > 0 { late += owed; } else if until - look.day <= SOON { soon += owed; }
+            if !backs.is_empty() { second += owed; }
+            let other = if of { d.from } else { d.to };
+            match by.iter_mut().find(|b| b.0 == other) {
+                Some(b) => (b.1, b.2) = (b.1 + owed, b.2.min(until)),
+                None => by.push((other, owed, until, *good)),
+            }
+        }
+        if all < 0.005 { continue; }
+        let parts = [("trust.late", late), ("trust.soon", soon), ("trust.later", all - late - soon), ("trust.passed_on", second)];
+        out.push(number(whole, all, Unit::Pounds, parts.into_iter().filter(|p| p.1 >= 0.005).map(|(w, x)| (Word::new(w), x)).collect()));
+        by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let to = by.into_iter().take(TOLD).map(|(other, owed, until, good)| {
+            let word = if matches!(other, Party::Merchant(_)) { "trust.with_a_merchant" } else if matches!(other, Party::Farms(_)) { "trust.with_the_farms" } else if until < look.day { "trust.with_late" } else { "trust.with" };
+            (thing_of(look, other), Some(Said::new(word).with(Arg::Coin(Coin::from_f64(owed))).with(Arg::Good(good)).with(Arg::Day(until))))
+        });
+        out.push(Block::Links { term: Word::new(links), to: to.collect() });
+    }
+    if let Some(line) = in_trade(look, who).filter(|l| l.lets.is_some() || l.owed.is_some()) {
+        out.push(number("trust.waits", line.days as f64 / 7.0, Unit::Weeks, Vec::new()));
+        out.push(number("trust.lets", line.lets.to_f64(), Unit::Pounds, Vec::new()));
+    }
+    if let Some(name) = look.books.name(who).filter(|n| (n.kept + n.late).is_some()) {
+        out.push(number("trust.name", name.kept.to_f64() / (name.kept + name.late).to_f64().max(1e-9), Unit::Share, Vec::new()));
+    }
+    if !out.is_empty() { out.insert(0, Block::Heading(Word::new("trust.card"))); }
+    out
+}
+
+/// Whose card tells more of somebody. Merchants and farms have none, and stand for their town.
+fn thing_of(look: &Look, who: Party) -> Thing {
+    match who {
+        Party::Works(id) => Thing::Works(id),
+        Party::Firm(id) => Thing::Firm(id),
+        Party::Group(id) => Thing::Group(id),
+        Party::Bank(id) => Thing::Bank(id),
+        Party::Project(id) => Thing::Project(id),
+        Party::Farms(town) | Party::Council(town) => Thing::Town(town),
+        _ => look.books.purses_of(who).first().map_or(Thing::Region, |p| Thing::Town(look.books.purse(*p).home)),
+    }
 }

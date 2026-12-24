@@ -76,6 +76,7 @@ impl House {
         (self.trust, _) = cost::stand(look, me, cost::InHand {
             key: self.key,
             since: self.trust.since,
+            town: self.home(),
             coin: whole,
             stock,
             plant: 0.0,

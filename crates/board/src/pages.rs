@@ -1049,10 +1049,15 @@ impl BankLine {
 
 /// How a works or a merchant stands in trade, for whoever thinks of letting it have goods on trust, and for whoever
 /// would have some from it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TrustLine {
-    /// Since when it has been in the same hands.
+    /// Since when it has been in the same hands, and the town it is at home in.
     pub since: Day,
+    pub town: TownId,
+    /// What it owes for goods, and what of that it could not pay on the day; and what others owe it.
+    pub owes: Coin,
+    pub late: Coin,
+    pub owed: Coin,
     /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
     pub a_month: Coin,
     /// What it has beside what it owes: coin, stock, claims, and half of its plant.
@@ -1061,6 +1066,11 @@ pub struct TrustLine {
     pub days: i32,
     pub asks: f32,
     pub lets: Coin,
+}
+
+impl Default for TrustLine {
+    /// Of somebody in no trade. He buys nothing, lets nobody have anything, and is trusted by nobody.
+    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, days: 0, asks: 0.0, lets: Coin::NONE } }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

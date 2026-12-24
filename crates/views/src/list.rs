@@ -177,7 +177,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("output_head", &["output"]),
     ("works", &["works_makes", "works_hands", "works_count", "busy", "earns"]),
     ("looking", &["without_work", "hours_wanted", "at_work"]),
-    ("lending", &["deposits", "lent", "savings_rate", "loan_rate", "venture_rate"]),
+    ("lending", &["deposits", "lent", "on_trust", "on_trust_late", "savings_rate", "loan_rate", "venture_rate"]),
     ("traffic", &["traffic_forth", "traffic_back", "travellers"]),
     ("trade", &["trade", "sent_value"]),
     ("way_kinds", &["way_km", "toll"]),
