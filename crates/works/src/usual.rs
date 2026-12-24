@@ -828,6 +828,10 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
         // Beasts are killed in the yards of the farms, which send meat, hides and tallow.
         let killed = |g: GoodId| facts.goods[g].travels == Travels::OnFoot || facts.herds.rows().iter().any(|h| h.good == g && !h.killed.is_empty());
         if r.takes.iter().any(|t| killed(t.0)) { continue; }
+        // Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
+        // of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
+        // not a stalk of it came to a mill.
+        if r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0))) { continue; }
         if r.forbidden || r.digs.is_some() || r.makes.is_empty() || r.main() != good || r.makes[0].1 <= 0.0 || !known(look, town, &r.knows) { continue; }
         let place = if asks.folk.at_a_bench(*id) {
             Place::Home
