@@ -29,7 +29,8 @@ stands on what nine builders are changing at this moment, and on faults that no 
 three below. All of it, piece by piece with the lines of code, is in `.claude/reports/zoomout3.json`.
 
 All twelve rows of the last gap table are in, and the country no longer starves: it loses about one
-in a hundred a year (small region, 192,700 people to 154,800 in twenty years). What is new on the list,
+in a hundred a year (small region, 192,700 people to 154,800 in twenty years). Since money, true bills, the first morning and
+lives came in that same day it grows: 195,500 and 198,600 after five years. What is new on the list,
 the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
 
 | | Gap | Brief | State |
@@ -90,7 +91,7 @@ houses, sounds, towns at true size, joint products. What is still missing, and w
 | 14 | A game that opens later than 1750 (1800, 1850, 1900 ...), the only way to look at late things before a run lives so long | world, all openings | being built (`start_later`) |
 | 15 | Whoever begins a game waits while twenty years are lived unseen, some minutes. With one plan for the first day they may not be needed | world, game | in (24 Dec): none are lived any more unless `--before` asks for them |
 | 16 | Things jump between levels of detail while one zooms. Stella noticed it, but it "almost felt natural" and she has nothing much against it (23 Dec) | scene, draw | brief written; last of all |
-| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money` and `true_bills` in (24 Dec); `harvests`, `lives` and `households` being built |
+| 17 | Rules that ask the wrong question, found by twelve readers in real sources: no good years, no marriage, knowing is using, the poor eat no better with a further shilling, banks without notes, promoters who know the true cost | `comparison/reading/README.md` has the list and the brief for each | `taking_up`, `money` and `true_bills` in (24 Dec); `lives` in too; `harvests` and `households` being built |
 | 18 | Late things followed from idea to works to buyer to effect (containers, motorways, robots, AI models, antibiotics, the school laws); foul ground and its cleaning; a dead line that becomes a path; who goes to a university | all | after `start_later`, which lets somebody look at them |
 | 19 | Taking up, where it stops short: carriers, machines on building sites, kinds of houses and schools still use all their town knows from the first day; hands at a bench are never asked whether a machine pays; no credit for a machine; nobody ever founds a maker of machines, so no loom and no threshing machine has been at work in any run | works, people, trade, building, banks | after `money` and `households` |
 

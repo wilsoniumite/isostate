@@ -30,6 +30,8 @@ pub enum What {
     CostsMore,
     IdeaFirst, IdeaSpread, IdeaForgotten,
     HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Hunger, Sickness, Settlers, Graduates,
+    /// Hungry people come to a town on foot from others.
+    OnTheRoad,
     PriceRan, GoodFirst, GoodGone,
     FirmFounded, FirmFailed, BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,
