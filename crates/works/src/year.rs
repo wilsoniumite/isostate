@@ -35,7 +35,7 @@ use board::{Call, Happening, Look, Thing, Tray, What, WorksState};
 pub enum Step {
     Mend,
     /// How far it is now with everything new that it could go by.
-    Takes(Vec<Took>),
+    Takes(Vec<Took>, Vec<(GoodId, f64, f64)>),
     Cold { line: usize, why: Said },
     Light { line: usize },
     /// Pulled down for what is in it.
@@ -71,7 +71,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         return steps;
     }
     steps.push(Step::Mend);
-    steps.push(Step::Takes(taking::think(all, look, id)));
+    let (took, would_have) = taking::think(all, look, id);
+    steps.push(Step::Takes(took, would_have));
 
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
@@ -441,7 +442,7 @@ impl Works {
                     mend_what_is_due(w, look);
                     mine::wider(id, w, look, tray);
                 }
-                Step::Takes(took) => self.works[id].took = took,
+                Step::Takes(took, would_have) => (self.works[id].took, self.works[id].would_have) = (took, would_have),
                 Step::Cold { line, .. } => {
                     let w = &mut self.works[id];
                     let l = &mut w.lines[line];

@@ -110,6 +110,9 @@ pub struct Took {
     pub why: [WhyNot; SIZES],
     /// Hours of hands' work in a year that it could take from them all.
     pub hours: f32,
+    /// What such a machine is, how many of it would pay those who have none, and what one would be
+    /// worth to them.
+    pub would_have: Option<(GoodId, f32, f32)>,
 }
 
 impl Default for Tool {
@@ -293,6 +296,7 @@ const ALL_OF_THEM: f32 = 0.98;
 pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     if town.index() >= look.board.known.rows() || tf.wage <= 0.0 { return; }
     let facts = look.facts;
+    let sizes = tf.land_by_size(look);
     let mut ideas: Vec<IdeaId> = lay.helpers.iter().map(|h| &facts.helpers[h.helper].knows).filter(|k| crate::prices::knows(look, town, k)).filter_map(|k| cost::newest(facts, k)).collect();
     ideas.sort_unstable();
     ideas.dedup();
@@ -301,16 +305,18 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         let first = !tf.newer.iter().any(|t| t.idea == idea);
         if !first && !look.turn(tf.key.and(i.key.0), 365, "farms think of a machine") { continue; }
         let known = &look.board.known[(town, idea)];
-        let mut now = tf.newer.iter().find(|t| t.idea == idea).copied().unwrap_or(Took { idea, share: [0.0; SIZES], pays: [0.0; SIZES], why: [WhyNot::NotThought; SIZES], hours: 0.0 });
+        let mut now = tf.newer.iter().find(|t| t.idea == idea).copied().unwrap_or(Took { idea, share: [0.0; SIZES], pays: [0.0; SIZES], why: [WhyNot::NotThought; SIZES], hours: 0.0, would_have: None });
         now.hours = jobs_of(lay, look, idea).map(|(job, h)| tf.yearly[job] * h.share).sum();
         // Nobody has counted a year's work yet.
         if now.hours <= 0.0 { continue; }
+        let mut would_have: Vec<(GoodId, f64, f64)> = Vec::new();
         for s in 0..SIZES {
-            let gain = would_pay(look, lay, town, tf, idea, s, None);
+            let would = would_pay(look, lay, town, tf, idea, s, None);
+            let gain = would.map(|w| w.0);
             now.pays[s] = gain.map_or(0.0, |g| g.pays as f32);
             let Some(gain) = gain.filter(|g| g.pays >= 1.0) else {
                 let kept = jobs_of(lay, look, idea).all(|(_, h)| lay.ids.farmhand.is_some_and(|t| cost::kept(look, town, t, facts.helpers[h.helper].task)));
-                let masters = || would_pay(look, lay, town, tf, idea, s, Some(1.0)).is_some_and(|g| g.pays >= 1.0);
+                let masters = || would_pay(look, lay, town, tf, idea, s, Some(1.0)).is_some_and(|g| g.0.pays >= 1.0);
                 now.why[s] = if kept { WhyNot::Law } else if masters() { WhyNot::Unskilled } else { WhyNot::TooDear };
                 continue;
             };
@@ -324,7 +330,12 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
             } else {
                 share + (1.0 - share) * cost::takes_to_it(look.givens, pace, known.seen as f64, 1.0)
             } as f32;
+            if let Some((_, good, each, price)) = would {
+                let farms = tf.farmed_ha as f64 * sizes[s] / crate::taking::USUAL_HA[s];
+                board::add_would_have(&mut would_have, good, farms * each * (1.0 - now.share[s] as f64), price * gain.pays);
+            }
         }
+        now.would_have = would_have.first().map(|w| (w.0, w.1 as f32, w.2 as f32));
         match tf.newer.iter_mut().find(|t| t.idea == idea) {
             Some(t) => *t = now,
             None => tf.newer.push(now),
@@ -339,8 +350,9 @@ fn jobs_of<'a>(lay: &'a Lay, look: &'a Look, idea: IdeaId) -> impl Iterator<Item
 
 /// What one farm of a size would have of a new machine: an hour's worth of the work with it, for all
 /// the hours that such a farm has of it in a year, against an hour as it does that work now. A
-/// machine stands idle on a small farm, unless neighbours keep one between them.
-fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, size: usize, skill: Option<f64>) -> Option<cost::Gain> {
+/// machine stands idle on a small farm, unless neighbours keep one between them. Beside it what the
+/// machine is, how many a farm would have, and what one costs.
+fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, size: usize, skill: Option<f64>) -> Option<(cost::Gain, GoodId, f64, f64)> {
     let wage = tf.wage as f64;
     let ha = crate::taking::USUAL_HA[size];
     let patience = crate::prices::patience(look, tf.key);
@@ -354,7 +366,8 @@ fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, 
         .filter(|(job, h)| tf.yearly[*job] > 0.0 && known(h))
         .filter(|(_, h)| lay.ids.farmhand.is_none_or(|t| !cost::kept(look, town, t, look.facts.helpers[h.helper].task)))
         .filter_map(|(job, h)| {
-            let price = cost::to_have(look, town, look.facts.helpers[h.helper].good).filter(|p| p.is_finite())?;
+            let good = look.facts.helpers[h.helper].good;
+            let price = cost::to_have(look, town, good).filter(|p| p.is_finite())?;
             let does = match skill {
                 Some(skill) => h.does as f64 / maths::pow(look.given(&cost::given::NOVICE).max(1.0), 1.0 - skill),
                 None => does_here(look, town, h),
@@ -368,9 +381,9 @@ fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, 
             // Beside what the others do it with, which nobody has to buy.
             let old = lay.helpers.get(tf.olds[job].helper as usize).filter(|o| !std::ptr::eq(*o, h)).map_or(wage, |_| hour(lay, &tf.olds[job], wage, 1.0));
             let new = (run / does + waits) * share + wage * (1.0 - share);
-            Some(cost::Gain::of(look.givens, old, new, (waits + price / h.life as f64 / does) * share, price * shared.max(machines.min(1.0)) / owns))
+            Some((cost::Gain::of(look.givens, old, new, (waits + price / h.life as f64 / does) * share, price * shared.max(machines.min(1.0)) / owns), good, machines, price))
         })
-        .max_by(|a, b| a.pays.total_cmp(&b.pays))
+        .max_by(|a, b| a.0.pays.total_cmp(&b.0.pays))
 }
 
 /// Pounds that the team and the machine themselves cost for one hand hour's worth of the work: feed,

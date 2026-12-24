@@ -19,7 +19,11 @@ use rayon::prelude::*;
 pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
     board.ditches.clone_from(&f.drawn);
     for (t, (day, lines)) in f.uses.iter().enumerate() {
-        if *day == night.day { board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines); }
+        if *day == night.day {
+            board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines);
+            let would_have = f.towns.get(t).into_iter().flat_map(|tf| &tf.newer).filter_map(|n| n.would_have).map(|(g, many, pounds)| (g, many as f64, pounds as f64));
+            board::put_would_have(&mut board.would_have, TownId(t as u32), board::Users::Farms, would_have);
+        }
     }
     held::post(f, board);
     let lay = &f.lay;

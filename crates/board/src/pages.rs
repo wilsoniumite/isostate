@@ -31,6 +31,10 @@ pub struct Board {
     /// and then of [`Users`]. By whoever has the users: `works`, `fields`, `people`, and `knowing` for
     /// what everybody has about them.
     pub uses: Table<TownId, Vec<UseLine>>,
+    /// Machines that would pay those in a town who have not got them yet, most of whom have never
+    /// thought of one. Whoever thinks of making such a thing where nobody sells it reads this. By
+    /// `works` and `fields`.
+    pub would_have: Table<TownId, Vec<WouldHave>>,
     pub lodes: Table<BedId, LodeLine>,
     /// By `people`.
     pub groups: Table<GroupId, GroupLine>,
@@ -391,6 +395,31 @@ impl UseLine {
         // Of many small ones that are counted together, those that use it.
         self.takers[size] += (many * if many <= 1.0 && share > 0.0 { 1.0 } else { share }) as f32;
         self.not[why as usize] += (hands * (1.0 - share)) as f32;
+    }
+}
+
+/// So many of a machine would pay one kind of user in a town, at this price and less.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct WouldHave { pub good: GoodId, pub who: Users, pub many: f32, pub pounds: f32 }
+
+/// Puts one part's lines about a town in place of those it had there.
+pub fn put_would_have(all: &mut Table<TownId, Vec<WouldHave>>, town: TownId, who: Users, lines: impl Iterator<Item = (GoodId, f64, f64)>) {
+    all.grow_to(town.index() + 1, Vec::new());
+    let here = &mut all[town];
+    here.retain(|l| l.who != who);
+    here.extend(lines.filter(|l| l.1 > 0.0).map(|(good, many, pounds)| WouldHave { good, who, many: many as f32, pounds: pounds as f32 }));
+    here.sort_by_key(|l| (l.good, l.who));
+}
+
+/// Adds so many at a price to a list of machines that somebody would have: the price is the mean.
+pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f64, pounds: f64) {
+    if many <= 0.0 || pounds <= 0.0 { return; }
+    match list.iter_mut().find(|l| l.0 == good) {
+        Some(l) => {
+            l.2 = (l.1 * l.2 + many * pounds) / (l.1 + many);
+            l.1 += many;
+        }
+        None => list.push((good, many, pounds)),
     }
 }
 

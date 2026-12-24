@@ -52,6 +52,8 @@ pub struct Workplace {
     pub coming: Vec<Coming>,
     /// How far it is with each new way that is known in its town and that it could go by.
     pub took: Vec<Took>,
+    /// Machines that would pay it and that it has not got, and what one would be worth to it.
+    pub would_have: Vec<(GoodId, f64, f64)>,
     /// How much better or worse it is at its trade than others with the same practice, for life:
     /// added to its skill. What a master sees and another does not.
     pub knack: f32,

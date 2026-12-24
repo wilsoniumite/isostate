@@ -111,15 +111,21 @@ pub fn parts(look: &Look, w: &Workplace, share: impl Fn(&Took) -> f64) -> Vec<(V
 // ---------------------------------------------------------------- once a year
 
 /// Goes over everything new that could change how a works makes what it makes, and gives some of it
-/// a thought. Changes nothing yet.
-pub fn think(all: &Works, look: &Look, id: WorksId) -> Vec<Took> {
+/// a thought. Changes nothing yet. Beside it stand the machines that would pay it and that it has
+/// not got, with what one would be worth.
+pub fn think(all: &Works, look: &Look, id: WorksId) -> (Vec<Took>, Vec<(GoodId, f64, f64)>) {
     let w = &all.works[id];
-    if w.town.index() >= look.board.known.rows() { return w.took.clone(); }
+    if w.town.index() >= look.board.known.rows() { return (w.took.clone(), Vec::new()); }
     let mut out: Vec<Took> = Vec::new();
+    let mut would_have = Vec::new();
     let owns = all.firms[w.firm].worth.max(w.standing() + w.free(look)).max(1.0);
     for (idea, by) in concerns(look, w) {
         let was = w.took.iter().find(|t| t.idea == idea).copied().unwrap_or(Took { idea, share: 0.0, since: look.day, pays: 0.0, why: WhyNot::NotThought });
-        let Would { gain, why, machines } = would(look, w, idea, &by, owns);
+        let Would { gain, why, machines, kinds } = would(look, w, idea, &by, owns);
+        if gain.pays >= 1.0 {
+            // So many times over it pays, so much dearer it could be.
+            for (good, many, price) in kinds { board::add_would_have(&mut would_have, good, many * (1.0 - was.share as f64), price * gain.pays); }
+        }
         let mut now = Took { pays: gain.pays as f32, why, ..was };
         // Whoever has it goes on with it. What would no longer pay is not bought anew (`machine`),
         // and nobody has to be told so.
@@ -134,7 +140,7 @@ pub fn think(all: &Works, look: &Look, id: WorksId) -> Vec<Took> {
         if now.share > was.share { now.since = look.day; }
         out.push(now);
     }
-    out
+    (out, would_have)
 }
 
 /// How far a works is with a way after another year in which it takes to it with this likelihood.
@@ -165,8 +171,8 @@ pub struct By {
 }
 
 /// What a works would have of an idea, what stands in the way, and how many new machines a plant
-/// of it would want.
-struct Would { gain: Gain, why: WhyNot, machines: f64 }
+/// of it would want: those of each kind that all its plants would have, and what one costs.
+struct Would { gain: Gain, why: WhyNot, machines: f64, kinds: Vec<(GoodId, f64, f64)> }
 
 /// Every new way that somebody in the town knows and this works could go by.
 fn concerns(look: &Look, w: &Workplace) -> Vec<(IdeaId, By)> {
@@ -207,15 +213,15 @@ pub fn ways_here(look: &Look, w: &Workplace) -> Vec<(RecipeId, BuildId)> {
 }
 
 fn would(look: &Look, w: &Workplace, idea: IdeaId, by: &By, owns: f64) -> Would {
-    let none = |why: WhyNot| Would { gain: Gain { pays: 0.0, weighs: 0.0 }, why, machines: 0.0 };
+    let none = |why: WhyNot| Would { gain: Gain { pays: 0.0, weighs: 0.0 }, why, machines: 0.0, kinds: Vec::new() };
     // Beside the old way, where some of the small ones go by the new one already.
     let is_it = |l: &&Line| by.recipes.iter().any(|r| r.0 == l.recipe);
     let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).max_by(|a, b| is_it(b).cmp(&is_it(a)).then(a.runs.total_cmp(&b.runs)));
     let Some(line) = main.or_else(|| w.lines.iter().find(|l| l.cold.is_none())) else { return none(WhyNot::NotThought) };
     let at = |skill: Option<f64>| {
         let plants = by.recipes.iter().filter_map(|(r, b)| of_a_plant(look, w, line, *r, *b, skill, owns));
-        let best = plants.max_by(|a, b| a.0.pays.total_cmp(&b.0.pays)).map(|(g, at_once)| (g, at_once, 1.0));
-        let helps = (!by.helpers.is_empty()).then(|| of_machines(look, w, line, idea, by, skill, owns)).flatten().map(|(g, many)| (g, true, many));
+        let best = plants.max_by(|a, b| a.0.pays.total_cmp(&b.0.pays)).map(|(g, at_once)| (g, at_once, 1.0, Vec::new()));
+        let helps = (!by.helpers.is_empty()).then(|| of_machines(look, w, line, idea, by, skill, owns)).flatten().map(|(g, many, kinds)| (g, true, many, kinds));
         best.into_iter().chain(helps).max_by(|a, b| a.0.pays.total_cmp(&b.0.pays))
     };
     // Everything that brings the idea in may be barred by law.
@@ -225,15 +231,15 @@ fn would(look: &Look, w: &Workplace, idea: IdeaId, by: &By, owns: f64) -> Would 
     };
     if by.recipes.is_empty() && !by.helpers.is_empty() && by.helpers.iter().all(barred) { return none(WhyNot::Law); }
     match at(None) {
-        Some((gain, at_once, machines)) if gain.pays >= 1.0 => {
+        Some((gain, at_once, machines, kinds)) if gain.pays >= 1.0 => {
             let taken = w.took.iter().any(|t| t.idea == idea && t.share > 0.0);
-            Would { gain, machines, why: if !at_once { WhyNot::OldStands } else if taken { WhyNot::Waits } else { WhyNot::NotThought } }
+            Would { gain, machines, kinds, why: if !at_once { WhyNot::OldStands } else if taken { WhyNot::Waits } else { WhyNot::NotThought } }
         }
         // It may be the hands that are lacking and not the gain.
         poor => {
             let good_at_it = at(Some(1.0)).is_some_and(|g| g.0.pays >= 1.0);
             let why = if good_at_it { WhyNot::Unskilled } else { WhyNot::TooDear };
-            poor.map_or(none(why), |(gain, _, machines)| Would { gain, why, machines })
+            poor.map_or(none(why), |(gain, _, machines, kinds)| Would { gain, why, machines, kinds })
         }
     }
 }
@@ -261,7 +267,7 @@ fn of_a_plant(look: &Look, w: &Workplace, line: &Line, recipe: RecipeId, build: 
 
 /// Of machines beside the hands in the plant that stands: a run with them against a run without,
 /// for as many whole ones as the plant would want.
-fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, skill: Option<f64>, owns: f64) -> Option<(Gain, f64)> {
+fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, skill: Option<f64>, owns: f64) -> Option<(Gain, f64, Vec<(GoodId, f64, f64)>)> {
     let facts = look.facts;
     let out = line.out(facts);
     let n = line.count.max(1) as f64;
@@ -270,7 +276,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     // they were is asked of the machine alone.
     if let Some(skill) = skill {
         let work = |h: &usize| machine::work_of(look, line.recipe, &facts.helpers[*h]).map_or(0.0, |x| hours_in(look, line.recipe, &facts.helpers[*h]).min(x.1) * a_year / n);
-        return by.helpers.iter().filter_map(|h| cost::machine_pays(look, w.town, *h, skill, work(h))).max_by(f64::total_cmp).map(|pays| (Gain { pays, weighs: 0.0 }, 1.0));
+        return by.helpers.iter().filter_map(|h| cost::machine_pays(look, w.town, *h, skill, work(h))).max_by(f64::total_cmp).map(|pays| (Gain { pays, weighs: 0.0 }, 1.0, Vec::new()));
     }
     let without: Vec<IdeaId> = does_without(look, w).into_iter().chain([idea]).collect();
     let with: Vec<IdeaId> = without.iter().copied().filter(|i| *i != idea).collect();
@@ -279,16 +285,18 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let (old, new) = (one(&without)?, one(&with)?);
     let (olds, helps) = (machine::in_a_run(look, w.town, line.recipe, &old, &without), machine::in_a_run(look, w.town, line.recipe, &new, &with));
     // Where hands, or what stands there, do it for less the machine is of no use to him.
-    if new.each >= old.each * (1.0 - 1e-6) { return Some((Gain { pays: 0.0, weighs: 0.0 }, 0.0)); }
+    if new.each >= old.each * (1.0 - 1e-6) { return Some((Gain { pays: 0.0, weighs: 0.0 }, 0.0, Vec::new())); }
     // Those that stand there already, or would be bought anyway, are no reason for or against.
     let more = |h: &&Help| !olds.iter().any(|o| o.good == h.good) || facts.goods[h.good].lasts_years <= 0.0;
     let mut laid_out = 0.0;
     let (mut price, mut machines, mut first) = (0.0, 0.0, 0.0);
+    let mut kinds = Vec::new();
     for h in helps.iter().filter(more) {
         let many = machine::many(look, h.hours * a_year / n);
         let years = (1.0 / (h.wear * a_year / n / many).max(1e-9)).min(look.given(&HORIZON));
         // Its own wear stands in the run already.
         machines += many;
+        kinds.push((h.good, many * n, h.price));
         // They come one by one, and the first of them is what it takes to try.
         first += h.price;
         price += many * h.price;
@@ -297,7 +305,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     }
     // Waiting for the coin is no part of a run in a plant that stands.
     let waits = price * w.mind.patience / (a_year / n * out).max(1e-9);
-    Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), first * n / owns), machines))
+    Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), first * n / owns), machines, kinds))
 }
 
 /// Hours in a run of the kind of work that a machine takes.
