@@ -230,6 +230,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let has = (spend - school - crate::servants::cost(g)).max(0.0);
     g.spends = has as f32;
     set_worth(ctx, town, g, has);
+    crate::stores::reckon(ctx, town, g);
 
     // How well it lives. Lives in two centuries are compared by it.
     if let Some(life) = town.living.buys(spend, mouths(g)) {
@@ -272,7 +273,7 @@ pub(crate) fn lays_out(ctx: &Ctx, town: &Town, g: &Group, spend: f64) -> LaidOut
 
 /// Pounds a year for what a group means to buy, want by want, by its plan as it stands. What comes along
 /// with bacon is in the price of the bacon, as far as it does come, and need not be bought as bread.
-fn bill(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> {
+pub(crate) fn bill(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> {
     let shelf = &town.shelf;
     let more = |of: u8| shelf.aisles[of as usize].more;
     (0..ctx.kit.wants.len())

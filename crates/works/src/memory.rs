@@ -8,7 +8,7 @@ use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{CostParts, Look, Power, SentBy, WorksState};
 use facts::{Catalogue, Good};
-use judging::{Lived, On, Temper};
+use judging::{Lived, On, Short, Temper};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
@@ -57,6 +57,12 @@ pub struct Workplace {
     pub mind: Habit,
     /// Weeks of sales it likes to have on the shelf.
     pub cover: f64,
+    /// Weeks of its outlay that stay in the purse, how often that ran dry, and what a pound more would save it in a year
+    /// beside what it asks for waiting, if there is not enough of them for all that it would keep
+    /// ([`crate::stores`]).
+    pub purse_weeks: f64,
+    pub broke: Short,
+    pub tight: f64,
     /// Put by to live on while people come round to what it is the first to sell.
     pub lean: Option<Lean>,
     /// Plants on their way.
@@ -275,6 +281,10 @@ pub struct Shelf {
     /// Bid for today, and markets in a row at which nothing was to be had.
     pub bidding: bool,
     pub vain: u16,
+    /// How often the town ran short of it, and what a week's use is worth here while there is none, beside
+    /// what it usually costs ([`crate::stores`]).
+    pub short: Short,
+    pub hurt: f64,
 }
 
 /// Work of one trade.
@@ -559,10 +569,10 @@ impl Workplace {
         self.mends.iter().flat_map(|m| m.goods.iter()).filter(|g| g.0 == good).map(|g| g.1).sum()
     }
 
-    /// The working coin it keeps: some weeks of what it lays out, and what is left of the coin for
-    /// its first years.
+    /// The working coin it keeps: as many weeks of what it lays out as its own bad weeks have taught it
+    /// ([`crate::stores`]), and what is left of the coin for its first years.
     pub fn keeps(&self, look: &Look) -> f64 {
-        self.outlay().max(self.wages()) * look.given(&PURSE_WEEKS) + self.lean.map_or(0.0, |l| l.left(look.day))
+        self.outlay().max(self.wages()) * self.purse_weeks + self.lean.map_or(0.0, |l| l.left(look.day))
     }
 
     /// Is a part of what was planned for it still rising? Then what stands already has not had

@@ -5,7 +5,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{CARRIER_KEEPS as KEEPS, UNDER_WAY};
+pub use cost::given::{CARRIER_KEEPS as KEEPS, ROOM_M3, UNDER_WAY};
 
 base::givens! { pub GIVENS:
     // ---------------------------------------------------------------- merchants
@@ -21,8 +21,6 @@ base::givens! { pub GIVENS:
     SAFETY = 2.0, "weeks", Chosen, "a guess; ideas such as the telegraph lower it (`stores.weeks`)";
     /// Hours of writing, weighing and waiting that each consignment takes, however small.
     LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";
-    /// Cubic metres of goods that go into one room.
-    ROOM_M3 = 30.0, "m3", Chosen, "a room of 20 m2 stacked to a man's height, with a way through";
     /// The part of its largest stock that a house pays for with its own coin. The rest it borrows.
     OWN_PART = 0.5, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, with room to spare";
     /// How much is borrowed on goods, beside what was paid for them.

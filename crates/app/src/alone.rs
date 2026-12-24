@@ -36,6 +36,7 @@ mod small;
 pub mod smoke;
 mod sounds;
 mod stopwatch;
+mod stores;
 mod streams;
 mod lives;
 mod taking;
@@ -72,6 +73,7 @@ static COMMANDS: &[Command] = &[
     lives::LIVES,
     schooling::SCHOOLING,
     loans::LOANS,
+    stores::STORES,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

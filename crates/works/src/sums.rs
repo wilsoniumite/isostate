@@ -351,15 +351,6 @@ pub fn slower(line: &Line, more: f64) -> f64 {
     if hours + more > 0.0 { hours / (hours + more) } else { 1.0 }
 }
 
-/// How far somebody goes over the usual price who could bear more: all the way for what is
-/// needed before the next market, and by no more than a haggle for what is to lie on the
-/// shelf. In between by degrees, as more or less of it is pressing.
-pub fn pressed(look: &Look, bears: f64, usual: f64, now: f64, all: f64) -> f64 {
-    if bears <= usual || usual <= 0.0 { return bears; }
-    let part = (2.0 * now / all.max(1e-12)).clamp(0.0, 1.0);
-    (usual * maths::pow(bears / usual, part)).max(usual * (1.0 + look.given(&HAGGLES))).min(bears)
-}
-
 /// What a buyer would give, as a list that falls ([`market::steps`]): so much at the usual
 /// price, a part of it even at `most`, and more when it is cheap. Goods, hours of work and
 /// coin are asked for by the same list. Where `most` is under the usual price the whole list

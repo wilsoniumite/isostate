@@ -75,6 +75,7 @@ mod prospect;
 mod refit;
 mod road;
 mod roofs;
+mod stores;
 mod study;
 mod sums;
 mod taking;

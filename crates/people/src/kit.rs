@@ -92,7 +92,7 @@ pub(crate) struct WantKit {
     pub scale: f64,
     /// What a unit more is worth to somebody who has only the least.
     pub at_least: f64,
-    sates: f64,
+    pub sates: f64,
     curve: Vec<f32>,
     /// Places in [`Kit::goods`] of whatever serves it, also if bought for another want.
     pub goods: Vec<u16>,

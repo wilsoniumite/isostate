@@ -756,6 +756,10 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
             out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
     }
+    {
+        let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+        out.extend(crate::stores::thinks(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g));
+    }
     for b in g.benches.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
     for (w, now) in g.wants.iter().enumerate() {
         let name = &look.facts.wants[WantId::new(w)].name;

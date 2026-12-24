@@ -204,6 +204,7 @@ struct Like {
     smoked: [f32; 2],
     fresh: f32,
     lives: LivesOn,
+    lived: judging::Lived,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -282,6 +283,8 @@ impl People {
             smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.smoked },
             fresh: f.fresh,
             lives: f.kind.lives,
+            // What they ran short of goes along with everybody, and children have a part of it from home.
+            lived: if p.why == PassWhy::LeftHome { f.lived.told(look.given(&TOLD_AT_HOME)) } else { f.lived.told(1.0) },
         });
         // In the country they have not met what goes about in streets, and beyond the sea it is
         // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
@@ -307,6 +310,7 @@ impl People {
         let wives = p.grown.iter().map(|c| c.wed).sum::<u32>() as f32;
         let of_wives = if wives > 0.0 { wives / (wives + g.wed() as f32) } else { 0.0 };
         if let Some(like) = like {
+            g.lived.hears(&like.lived, part as f64);
             crate::cures::blend(&mut g.healed, &like.healed, part);
             // Whoever has only just married has put nothing off.
             blend(&mut g.put_off, if p.why == PassWhy::LeftHome { 0.0 } else { like.put_off }, of_wives);
@@ -575,6 +579,7 @@ impl People {
             g.smokes += old.smokes;
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
+            g.lived.hears(&old.lived, part as f64);
         }
         for c in &old.grown {
             g.add_grown(c);

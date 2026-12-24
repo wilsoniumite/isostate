@@ -287,6 +287,7 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Party::Works(id) = who else { return Vec::new() };
     let Some(w) = all.works.get(id) else { return Vec::new() };
     let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.made.cost)];
+    out.extend(crate::stores::thinks(w, look));
     if let Some((_, wants)) = w.studies {
         out.push(("studies.wants".to_string(), wants));
         out.push(("studies.has".to_string(), crate::study::has(w)));

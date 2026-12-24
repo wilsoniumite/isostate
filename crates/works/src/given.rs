@@ -60,8 +60,6 @@ base::givens! { pub GIVENS:
     /// Hours it takes to go to market for one good. With the waiting for the money laid out
     /// it decides how seldom, and how much at a time, something small is bought.
     TO_MARKET = 1.0, "hours", Unchecked, "from memory";
-    /// Weeks of an input kept back in case a market fails.
-    SAFETY = 1.5, "weeks", Chosen, "a guess: one market may bring nothing";
     /// Of its machines so much can be worn out before new ones are sent for.
     WORN_FROM = 0.1, "share", Chosen, "a guess: nobody goes to market for one bobbin";
     /// Of its machines so much can be worn out before the work goes slower for it.
@@ -69,8 +67,6 @@ base::givens! { pub GIVENS:
     /// How much more than its part of the free coin one purchase may take, since the rest of
     /// the week brings coin as well.
     SPENDS = 1.5, "times", Chosen, "a guess";
-    /// Weeks of what it lays out that a works keeps in its purse.
-    PURSE_WEEKS = 8.0, "weeks", Chosen, "design page 10: cash for some weeks of wages";
     /// It sends up what is over when that is this much of what it keeps. Of what is over so
     /// much goes to the lenders while there are any.
     OVER_FROM = 0.1, "share", Chosen, "a guess: small change stays";

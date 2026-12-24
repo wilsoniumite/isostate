@@ -329,4 +329,6 @@ base::givens! { pub GIVENS:
     LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
     /// How much longer a line is than the straight way.
     WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
+    /// Goods that lie in a room of a shop or a store.
+    ROOM_M3 = 30.0, "m3", Chosen, "a room of 20 m2 stacked to a man's height, with a way through";
 }

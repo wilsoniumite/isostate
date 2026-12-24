@@ -61,6 +61,15 @@ base::givens! { pub GIVENS:
     TRIPS = 10.0, "a week", Chosen, "a guess; it also keeps the bids of thirty thousand groups countable";
     /// Goods half spoiled within so many days are eaten when they are bought.
     FRESH_DAYS = 10.0, "days", Chosen, "a week and a little over";
+    /// Of a hunger people have heard from their parents before they live through one: once in so many years a harvest fails, for
+    /// so many weeks there is too little, and bread costs so many times the usual.
+    HUNGER_EVERY = 6.0, "years", Unchecked, "from memory of W. G. Hoskins 1964 and 1968: of the English harvests between 1480 and 1759 one in four was poor and about one in six a dearth";
+    HUNGER_WEEKS = 26.0, "weeks", Chosen, "a guess: a bad harvest gives out about the end of winter, and new corn is threshed in September";
+    HUNGER_DEAR = 2.0, "ratio", Unchecked, "from memory: wheat in 1740 and in 1766 cost half as much again to twice the usual; Davenant has it at two and a half times when three tenths are missing";
+    /// Years for which a family goes by what it has run short of.
+    A_LIFE = 40.0, "years", Chosen, "Stella, 24 Dec 2026: whoever went hungry as a child remembers it for life; and a grown life is some forty years";
+    /// So much of what parents ran short of their children have in mind who set up for themselves.
+    TOLD_AT_HOME = 0.5, "share", Chosen, "a guess: the children were there for half of it, and heard of the rest";
     /// Weeks of food and fuel in the house, of what keeps.
     LARDER_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// Weeks more that are laid in when it is cheap, by those who can.
