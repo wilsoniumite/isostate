@@ -135,6 +135,8 @@ pub(crate) struct Hall {
     days: Vec<i32>,
     lets: Vec<Coin>,
     let_out: Vec<(Party, Coin)>,
+    /// The same by buyer and seller, in their order: how much somebody trusts somebody holds for all that he fetches there today.
+    between: Vec<((Party, Party), Coin)>,
     order: Vec<(u64, WareId)>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
@@ -165,6 +167,7 @@ impl Hall {
         self.coin.clear();
         self.promised.clear();
         self.let_out.clear();
+        self.between.clear();
     }
 
     /// A market day: one stall after another.
@@ -282,7 +285,11 @@ impl Hall {
                             Some(l) => l.1 += costs,
                             None => self.let_out.push((ask.who, costs)),
                         }
-                        let days = self.pairs.iter().position(|p| (p.bid, p.ask) == (t.bid, t.ask)).map_or(0, |n| self.days[n]);
+                        match self.between.binary_search_by_key(&(bid.who, ask.who), |b| b.0) {
+                            Ok(n) => self.between[n].1 += costs,
+                            Err(n) => self.between.insert(n, ((bid.who, ask.who), costs)),
+                        }
+                        let days = self.pairs.binary_search_by_key(&(t.bid, t.ask), |p| (p.bid, p.ask)).map_or(0, |n| self.days[n]);
                         self.promised.push(Promised { trade: self.trades.len(), bid_at: t.bid, ware: kind, ask, bid, amount: Amount(costs.0), price, days, went: Some((from, to)) });
                         self.trades.push(TradeDone { amount: moved, coin: costs, later: costs, ..done });
                         continue;
@@ -331,13 +338,17 @@ impl Hall {
 
     /// Who would have goods on trust from whom at this stall.
     fn who_trusts_whom(&mut self, sq: &Square) {
-        let Hall { slips, pairs, days, lets, asks, let_out, .. } = self;
+        let Hall { slips, pairs, days, lets, asks, bids, let_out, between, .. } = self;
         lets.clear();
         for (n, bid) in slips[1].iter().enumerate() {
             let from = sq.trusts.partition_point(|t| t.0 < *bid);
             for (_, ask, t) in sq.trusts[from..].iter().take_while(|t| t.0 == *bid) {
                 let Ok(at) = slips[0].binary_search(ask) else { continue };
-                pairs.push(market::Trusted { bid: n, ask: at, most: t.most, adds: Price::from_f64(t.adds) });
+                // What he had there at another stall this morning is off it.
+                let had = between.binary_search_by_key(&(bids[n].who, asks[at].who), |b| b.0).map_or(Coin::NONE, |b| between[b].1);
+                let most = (t.most - had).at_least_none();
+                if !most.is_some() { continue; }
+                pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds) });
                 days.push(t.days);
             }
         }
@@ -506,22 +517,30 @@ pub(crate) fn in_order<T: Copy + Send + Sync>(rows: &[T], key: impl Fn(&T) -> u6
 /// lots of a thing at two prices lets others have the first so.
 fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], bids: &[Slip]) -> Vec<((u32, u32), (u32, u32), cost::OnTrust)> {
     if look.board.trust.is_empty() { return Vec::new(); }
-    let bid_of = |s: &Slip| trays[s.tray as usize].bids[s.at as usize].2;
-    let ask_of = |s: &Slip| trays[s.tray as usize].asks[s.at as usize].2;
+    let bid_of = |s: &Slip| &trays[s.tray as usize].bids[s.at as usize].2;
+    let ask_of = |s: &Slip| &trays[s.tray as usize].asks[s.at as usize].2;
     let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).days > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
-    let mut found: Vec<((u32, u32), (u32, u32), cost::OnTrust)> = wants
+    // They lie in the order of towns and wares, so those who came to one stall lie together.
+    let at_stalls: Vec<&[&Slip]> = wants.chunk_by(|a, b| (a.town, a.ware) == (b.town, b.ware)).collect();
+    let mut found: Vec<((u32, u32), (u32, u32), cost::OnTrust)> = at_stalls
         .into_par_iter()
-        .flat_map_iter(|s| {
-            let good = match look.facts.wares[s.ware] { Ware::Good(good) => good, _ => GoodId(0) };
-            let sold = of_ware(of_town(asks, s.town), s.ware);
-            // Most of what is sold is sold by somebody who lets nobody wait.
-            let gives = sold.iter().any(|a| cost::in_trade(look, ask_of(a).who).is_some_and(|l| l.lets.is_some()));
-            let buyer = gives.then(|| cost::buyer(look, bid_of(s).who)).flatten();
-            sold.iter().enumerate().filter_map(move |(n, a)| {
+        .flat_map_iter(|here| {
+            let mut found = Vec::new();
+            let (town, ware) = (here[0].town, here[0].ware);
+            let good = match look.facts.wares[ware] { Ware::Good(good) => good, _ => return found };
+            // Most of what is sold is sold by somebody who lets nobody wait, so those who do are looked up once for all who came.
+            let mut gives: Vec<(Party, &Slip)> = Vec::new();
+            for a in of_ware(of_town(asks, town), ware) {
                 let who = ask_of(a).who;
-                if sold[..n].iter().any(|b| ask_of(b).who == who) { return None; }
-                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who, good, bid_of(s).days)?))
-            })
+                if cost::in_trade(look, who).is_some_and(|l| l.lets.is_some()) && !gives.iter().any(|g| g.0 == who) { gives.push((who, a)); }
+            }
+            if gives.is_empty() { return found; }
+            for s in here {
+                let bid = bid_of(s);
+                let Some(buyer) = cost::buyer(look, bid.who) else { continue };
+                found.extend(gives.iter().filter_map(|(who, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, *who, good, bid.days)?))));
+            }
+            found
         })
         .collect();
     found.sort_unstable_by_key(|f| (f.0, f.1));
