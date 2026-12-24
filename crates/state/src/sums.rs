@@ -61,6 +61,8 @@ pub(crate) struct Sums {
     pub earned: f64,
     /// Rent of the farmland that sells in each town, pounds a year.
     pub farms: Table<TownId, f64>,
+    /// Hectares of it.
+    pub hectares: Table<TownId, f64>,
     /// What the commons would bring in rent, if they were somebody's.
     pub commons: f64,
     /// Begun on the first day of a round, so that everybody is in it.
@@ -184,13 +186,17 @@ pub(crate) struct There {
     /// What a grown person needs to live here for a year, and a room costs.
     pub bare: f64,
     pub room: f64,
+    /// Rent of a hectare of the farmland here for a year.
+    pub hectare: f64,
     pub rate: f64,
     /// Does a council stand, and how much of those who need a workhouse find a bed.
     pub parish: bool,
     pub beds: f64,
 }
 
-pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
+/// `holds` is how many hectares of fields and grass it works for itself.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
     let mut out = Due::default();
     let heads = heads(g);
     let grown = (g.women + g.men) as f64;
@@ -209,7 +215,8 @@ pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide:
         let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + brings(look, force.tax_rent * level) * (rents - by_all);
         out.for_all = by_all * month;
         out.to_state = (taxes + by_all) * month + brings(look, force.tax_sales * level) * bought[0];
-        out.to_town = brings(look, there.rate) * g.rooms.max(0.0) as f64 * there.room * month;
+        // Whoever lives in a room and works a field pays the rate on both.
+        out.to_town = brings(look, there.rate) * (g.rooms.max(0.0) as f64 * there.room + holds * there.hectare) * month;
     }
     if force.pension > 0.0 && force.pension_age > 0.0 {
         out.pension = share_older(g.born, look.day.year(), force.pension_age) * grown * force.pension * wide.labourer * month;

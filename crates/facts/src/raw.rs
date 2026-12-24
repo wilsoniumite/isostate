@@ -321,6 +321,9 @@ pub struct Good {
     /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
     /// another way.
     pub bought_for: Option<String>,
+    /// Another good that serves the same want, and that whoever has this one has had as well: an hour of a doctor
+    /// at home is also an hour of somebody who comes to the sick. For what ideas say of that other one.
+    pub counts_as: Option<String>,
     /// Of what carries people: kilometres in an hour, from door to door. What serves the want for
     /// getting about says by this how many hours its kilometres take. Nought for a seat that is
     /// bought: how fast it goes, whoever sells it says.

@@ -268,6 +268,9 @@ fn still_there(ctx: &Ctx, g: &Group, trade: &crate::kit::TradeKit) -> f64 {
     if now > 0.0 { (then / now).min(1.0) * maths::exp(-ctx.ages.grown * wait) } else { 1.0 }
 }
 
+/// Whatever is learnt in less than so many years anybody may try, without having seen somebody live by it.
+const SEEN_WITHIN: f64 = 1.0;
+
 /// What the town knows of each trade, once a week: what it pays, how many have it, how many
 /// are learning it, and what will be left of the pay when those are ready.
 pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
@@ -335,9 +338,14 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         };
         n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name)) * (1.0 + ctx.given(&LIBRARY_HELPS) * town.library);
         // All who know it cannot live by one thing of which little is wanted, nor can all who are learning
-        // it: a bench has so many places as well as a master.
+        // it: a bench has so many places as well as a master. And nobody sends a child to school for years on
+        // the strength of what would be given for a thing that no neighbour lives by: the pay that is seen is
+        // what those who sit there have really had. What some would give for a book copied by hand is ten times
+        // a clerk's wage, and nobody copies more than one.
         let hands = there * books::WORKING_DAYS as f64;
-        n.bench = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
+        let hoped = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
+        let (had, sat) = groups.iter().flat_map(|g| &g.benches).filter(|b| b.trade == Some(TradeId::new(t))).fold((0.0, 0.0), |(had, sat), b| (had + b.brings(), sat + b.hours));
+        n.bench = if sat > 0.5 { hoped.min(had / sat) } else if trade.school + trade.work < SEEN_WITHIN { hoped } else { 0.0 };
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {
             n.pay[sex] = an_hour * hours * effect(ctx, town, sex, trade.strength);

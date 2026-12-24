@@ -37,7 +37,7 @@ it is kept, and for every answer what each way of living would have paid or got,
 };
 
 /// What offices make, and the care that belongs with them.
-const OFFICES: [&str; 6] = ["office_work", "banking_insurance", "law_accounts", "treatment", "ward_care", "books_newspapers"];
+const OFFICES: [&str; 7] = ["office_work", "banking_insurance", "law_accounts", "doctors_visit", "treatment", "ward_care", "books_newspapers"];
 
 fn run(args: &mut super::args::Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
@@ -84,12 +84,13 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     }
     println!("\nWhat offices make: hours sold in thirty days, asked for in vain, and pounds for one");
     println!("{:<11}{}", "", goods.iter().map(|g| format!("{:>30}", facts.goods[*g].name)).collect::<String>());
-    for r in &rows { println!("{:<11}{}", written(r.day), r.offices.iter().map(|o| format!("{:>12.0}{:>9.0}{:>9.4}", o[0], o[1], o[2])).collect::<String>()); }
+    for r in &rows { println!("{:<11}{}", written(r.day), r.offices.iter().map(|o| format!("{:>10.0}{:>9.0}{:>11.4}", o[0], o[1], o[2])).collect::<String>()); }
     println!("\nWho bought it, all measures in each stretch of days: {}", BUYERS.join(", "));
     for (i, g) in goods.iter().enumerate() {
         println!("  {}", facts.goods[*g].name);
         for (day, b) in &all_bought { println!("    {:<11}{}", written(*day), b[i].iter().map(|x| format!("{x:>10.0}")).collect::<String>()); }
     }
+    ledgers(&world);
     laws(&world, &setup);
     if towns { councils(&world, &setup); }
     Ok(())
@@ -142,6 +143,18 @@ impl Row {
         }
         r
     }
+}
+
+/// What came into the public chests in a month and went out of them, by reason.
+fn ledgers(world: &World) {
+    let t = &world.board().treasury;
+    let say = |l: &[(books::Why, Coin)]| {
+        let mut l: Vec<(String, f64)> = l.iter().map(|x| (format!("{:?}", x.0), x.1.to_f64())).collect();
+        l.sort_by(|a, b| b.1.total_cmp(&a.1));
+        l.iter().take(8).map(|x| format!("{} {:.0}", x.0, x.1)).collect::<Vec<_>>().join(", ")
+    };
+    println!("\nThe government took in a month: {}\n  and spent: {}", say(&t.took), say(&t.spent));
+    println!("Coin in all purses of the region: {:.0}", world.books().purses().map(|p| p.1.coin.to_f64()).sum::<f64>());
 }
 
 fn laws(world: &World, setup: &Setup) {

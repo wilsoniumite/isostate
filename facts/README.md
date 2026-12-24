@@ -90,7 +90,8 @@ What one unit of each want is, by which every good says how much it `serves`, st
 head of `people/wants.toml`. A good that can give only a part of a want, however cheap it is, says
 so with `at_most`: shoes are a quarter of what somebody wears, and no coat. One that serves several is
 bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
-and is bought because it is liked.
+and is bought because it is liked. `counts_as` names a good that whoever has this one has had as well:
+an hour of a doctor is also one of somebody at a sick bed, for whatever an idea says of such hours.
 
 ## Where things stand
 

@@ -9,7 +9,8 @@
 //! Two kinds of good heal, and they are bought in two ways:
 //!
 //! * **hours** of a doctor, a nurse or a ward stand in for one another and serve the want for care
-//!   like any other good on the shelf;
+//!   like any other good on the shelf. They are goods of their own, each with its price: whoever sends for
+//!   the doctor wants him and not a neighbour who knows herbs, though he may have to do with her;
 //! * **cures** ([`facts::Cure`]): nobody has a use for more of one than he needs, and none
 //!   stands in for a nurse. A home buys what it needs of each for as long as that is worth its
 //!   price ([`wanted`]).
@@ -57,8 +58,14 @@ fn reached(had: f64, enough: f64) -> f64 { if enough > 0.0 { 1.0 - maths::exp(-3
 
 /// How far one good reaches the people of a group, 0 to 1.
 pub(crate) fn reach(ctx: &Ctx, g: &Group, heal: usize) -> f64 {
-    let had = |n: usize| g.healed.get(n).map_or(0.0, |h| h.had as f64);
     let k = &ctx.kit.goods[ctx.kit.heals[heal] as usize];
+    let alone = |n: usize| g.healed.get(n).map_or(0.0, |h| h.had as f64);
+    // An hour of a doctor at home is also one of somebody who comes to the sick, and by as much as he does more of it.
+    let had = |n: usize| {
+        let this = ctx.kit.goods[ctx.kit.heals[n] as usize].good;
+        let also = ctx.kit.heals.iter().enumerate().filter(|(_, h)| ctx.look.facts.goods[ctx.kit.goods[**h as usize].good].counts_as == Some(this));
+        alone(n) + also.map(|(m, h)| alone(m) * ctx.kit.goods[*h as usize].heals_by / ctx.kit.goods[ctx.kit.heals[n] as usize].heals_by.max(1e-12)).sum::<f64>()
+    };
     match &k.cure {
         // An hour of somebody. What is done at home and what is done on a ward do not help out
         // for each other: a visit sets no leg.
@@ -66,7 +73,7 @@ pub(crate) fn reach(ctx: &Ctx, g: &Group, heal: usize) -> f64 {
         Some(c) => {
             let given = c.by.map_or(1.0, |a_head| {
                 // Whoever gives it does so at home or on a ward.
-                let hands: f64 = (0..ctx.kit.heals.len()).filter(|n| ctx.kit.goods[ctx.kit.heals[*n] as usize].cure.is_none()).map(had).sum();
+                let hands: f64 = (0..ctx.kit.heals.len()).filter(|n| ctx.kit.goods[ctx.kit.heals[*n] as usize].cure.is_none()).map(alone).sum();
                 reached(hands, a_head)
             });
             reached(had(heal), c.a_head) * given

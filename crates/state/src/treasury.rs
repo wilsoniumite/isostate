@@ -82,7 +82,7 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let least = clerk * look.given(&LEAST_CLERKS);
     // Before the first round of counting is over nobody can say.
     if s.sums.heads() <= 0.0 { return; }
-    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
+    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
     let stands = if s.stands {
         let empty = s.seen_to() < A_FEW;
         s.empty = if empty { s.empty.or(Some(look.day)) } else { None };
@@ -165,6 +165,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
     s.level = sums::level(look, &laid, needs);
     s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
     s.hall.took.add(Why::Tax, needs.min(could));
+    s.hall.asks = needs.min(could);
     let more = Coin::from_f64(needs.min(could) / 12.0 * look.given(&IN_HAND) - has);
     if let (Some(purse), true) = (s.hall.purse, more.is_some()) { tray.book(Party::State, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: more }); }
 }
@@ -173,7 +174,8 @@ fn set_taxes(s: &mut State, look: &Look, force: &InForce) {
     // Before the first round of counting is over there is nothing to go by.
     if s.sums.heads() <= 0.0 { return; }
     let needs = needs(s, look, force);
-    let laid = sums::laid(&s.sums, force, &s.wide);
+    // What does not come in is not counted on.
+    let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
     // The chest is filled up, or run down, within about a year.
     let chest = needs / 12.0 * look.given(&IN_HAND) - s.hall.at_hand(look);
     let wants = sums::level(look, &laid, needs + chest);

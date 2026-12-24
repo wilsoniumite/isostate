@@ -40,6 +40,9 @@ pub(crate) struct Hall {
     /// What was paid into its purse and out of it, by whom and why as the world noted it.
     pub took: Ledger,
     pub spent: Ledger,
+    /// Pounds of taxes or rates that it asked for in the last year, gliding like those two. What is asked for is not what
+    /// comes in: a purse may be empty, a door shut, a farm behind with its wages.
+    pub asks: f64,
     /// Pounds a year that all chores cost, and how much of it the law asks for.
     pub need: f64,
     pub of_law: f64,
@@ -184,6 +187,15 @@ impl Hall {
     }
     /// Pounds a year that it pays on them, as they were agreed.
     pub fn debts(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| books.deal(d).a_year()).sum() }
+
+    /// Of a pound that is asked for in taxes or rates, the part that has come in lately. Whoever sets a rate counts on that,
+    /// or he sets it for years as if everybody paid and has an empty chest.
+    pub fn comes_in(&self) -> f64 {
+        /// Before a few pounds have been asked for nobody can tell.
+        const FROM: f64 = 1.0;
+        if self.asks < FROM { return 1.0; }
+        (self.took.of(Why::Tax) / self.asks).clamp(0.05, 1.0)
+    }
 
     pub fn hired(&self, trade: TradeId) -> f64 { self.posts.iter().filter(|p| p.trade == trade).map(|p| p.hours).sum() }
     /// How much of the hours it wants of a trade it has.
@@ -441,6 +453,7 @@ impl Hall {
     pub fn fade(&mut self) {
         self.took.fade();
         self.spent.fade();
+        self.asks *= 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
         // The last month, gliding.
         self.sold.iter_mut().for_each(|s| s.1 *= 1.0 - 12.0 / calendar::DAYS_IN_YEAR as f64);
     }

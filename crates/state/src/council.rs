@@ -101,6 +101,7 @@ pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
     There {
         bare: s.bare.get(t).copied().filter(|b| *b > 0.0).unwrap_or(s.wide.bare),
         room: sums::room(look, t).unwrap_or(0.0),
+        hectare: s.sums.farms.get(t).copied().unwrap_or(0.0) / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9),
         rate: c.map_or(0.0, |c| c.rate),
         parish: c.is_some(),
         beds: c.map_or(0.0, |c| c.shown.poor_beds as f64),
@@ -183,7 +184,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     }
     // Before the first round of counting is over nobody knows what the town could pay.
     if s.sums.heads() <= 0.0 { return; }
-    c.base = base_of(s, look, t);
+    // A rate is laid on what everybody has, and counted on by what of it comes in.
+    c.base = base_of(s, look, t) * c.hall.comes_in();
     // The rate is laid on one thing at one height, and everything else follows from that.
     let could = sums::most(look, &[(c.base, 1.0)]);
     // A council that could not even pay its clerk is none. One that stands is given up only
@@ -250,8 +252,12 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
     if let Some(purse) = c.hall.purse {
-        // The farms of the town pay in one sum, from one purse.
-        let farms = s.sums.farms.get(t).copied().unwrap_or(0.0) * sums::brings(look, c.rate) * month;
+        // The great farm of the town pays in one sum, from one purse, for the ground that families do not work for
+        // themselves: they pay for theirs with the rate on their houses.
+        let held: f64 = look.board.holdings.iter().filter(|h| h.town == t).map(|h| h.ha.max(0.0) as f64).sum();
+        let part = (1.0 - held / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9)).clamp(0.0, 1.0);
+        let farms = s.sums.farms.get(t).copied().unwrap_or(0.0) * part * sums::brings(look, c.rate) * month;
+        c.hall.asks += farms;
         if let Some(theirs) = look.books.purses_of(Party::Farms(t)).first() {
             s.slips.pay(tray, look.day, me, [*theirs, purse], farms, Why::Tax, 0.0);
         }
@@ -291,6 +297,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
                 c.rate = sums::level(look, &[(c.base, 1.0)], need);
                 let brings = sums::brings(look, c.rate) * c.base;
                 c.hall.took.add(Why::Tax, brings);
+                c.hall.asks = brings;
             }
         }
         s.councils[t] = c;

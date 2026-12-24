@@ -37,10 +37,12 @@ struct Sum { a_head: [f32; KINDS], moves: f64 }
 
 /// What is known of the last year beside the count of everybody's means.
 struct Seen {
-    /// By whom what firms earn or lose is felt, who buys, and who pays the rates of the towns: pounds, by way of living.
+    /// By whom what firms earn or lose is felt, who buys, who pays the rates of the towns, and for what rooms are let: pounds,
+    /// by way of living.
     owns: [f64; KINDS],
     buys: [f64; KINDS],
     rates: [f64; KINDS],
+    rents: [f64; KINDS],
     /// Wages, by whoever earns them, and of those the wages of women.
     wages: [f64; KINDS],
     hers: [f64; KINDS],
@@ -59,6 +61,7 @@ impl Seen {
             owns: kinds.each_ref().map(|k| if shares > 0.0 { k.shares } else { k.rents }),
             buys: kinds.each_ref().map(|k| k.bought),
             rates: [0.0; KINDS],
+            rents: [0.0; KINDS],
             wages: kinds.each_ref().map(|k| k.wages),
             hers: [0.0; KINDS],
             held_back: [0.0; KINDS],
@@ -68,7 +71,7 @@ impl Seen {
         let least = look.facts.trades.rows().iter().map(|t| t.school_years + t.work_years).fold(f64::INFINITY, f64::min);
         for (_, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) {
             let k = g.lives_on as usize;
-            out.rates[k] += g.rooms.max(0.0) as f64 * sums::room(look, g.town).unwrap_or(0.0);
+            out.rents[k] += g.rooms.max(0.0) as f64 * sums::room(look, g.town).unwrap_or(0.0);
             let wages = g.income[0].max(0.0) as f64 * sums::heads(g);
             if let Some(l) = look.board.living.get(g.town) {
                 let hers = wages * l.hers.clamp(0.0, 1.0) as f64;
@@ -86,7 +89,11 @@ impl Seen {
         let farms: f64 = s.sums.farms.rows().iter().sum();
         let works: f64 = s.works_ground.rows().iter().sum();
         let owned: f64 = out.owns.iter().sum::<f64>().max(1e-9);
-        for k in 0..KINDS { out.rates[k] += (farms + works) * out.owns[k] / owned; }
+        let holds: f64 = look.board.holdings.iter().map(|h| h.ha.max(0.0) as f64).sum();
+        let all: f64 = s.sums.hectares.rows().iter().sum::<f64>().max(1e-9);
+        let own = (holds / all).min(1.0);
+        for k in 0..KINDS { out.rates[k] = out.rents[k] + (farms * (1.0 - own) + works) * out.owns[k] / owned; }
+        out.rates[LivesOn::Land as usize] += farms * own;
         out
     }
 }
@@ -244,8 +251,8 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
         moves += pass(&mut pays, worth * part, &seen.buys, &s.passed.cleared);
     }
     if about("law.old_buildings") && sets("law.old_buildings") >= 1.0 {
-        // What the ground is worth to whoever would build there goes on being let cheaply.
-        moves += pass(&mut pays, old_houses(look, sets("law.old_buildings")), &one(LivesOn::Property), &seen.rates);
+        // What the ground is worth to whoever would build there: its owner goes without, and whoever lives there now stays.
+        moves += pass(&mut pays, old_houses(look, sets("law.old_buildings")), &one(LivesOn::Property), &seen.rents);
     }
     if about("law.union") && sets("law.union") >= 1.0 {
         // Members hold out for a tenth more, or twice that where nobody else is hired. Their masters pay it.

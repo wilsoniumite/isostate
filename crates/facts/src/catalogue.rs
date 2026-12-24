@@ -130,6 +130,8 @@ pub struct Good {
     pub at_most: f64,
     /// The want it is bought for, if that does not hang on what things cost.
     pub bought_for: Option<WantId>,
+    /// The good that whoever has this one has had as well.
+    pub counts_as: Option<GoodId>,
     /// Of what carries people, from door to door.
     pub km_an_hour: f64,
     pub lasts_years: f64,
