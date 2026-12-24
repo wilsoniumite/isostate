@@ -14,7 +14,12 @@ use serde::{Deserialize, Serialize};
 
 /// Who a merchant's id belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum Seat { House(u32), Carrier(u32) }
+pub(crate) enum Seat {
+    House(u32),
+    Carrier(u32),
+    /// A house that has given up and whose books are closed.
+    Ended,
+}
 
 /// The tags on a carrier's week, whose answers matter: from here on, one for each kind of way.
 /// Everything below is the number of a trip.

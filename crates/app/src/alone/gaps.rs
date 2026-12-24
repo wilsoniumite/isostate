@@ -273,7 +273,7 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
         println!("    {:<14} home in half empty carts {:.1} t/day at {:.2} of the fare; {:.0} in 100 of its loads paid for a better place; {:.0} in 100 drawn by other beasts than horses", world.board().towns[*town].name, h[1] / h[0], if h[1] > 0.0 { h[2] / h[1] } else { 1.0 }, 100.0 * h[3] / h[0], 100.0 * h[4] / h[0]);
     }
     let h = world.houses();
-    println!("  merchant houses: {} there and {} ended since the first day; set up on his own by a clerk {}, a carrier {}, a drover {}; a family of goods has one seller in {} cases and more in {}", h.there, h.ended, h.clerks, h.carriers, h.drovers, h.alone, h.shared);
+    println!("  merchant houses: {} there and {} ended since the first day; of those there and those that ended within a year, set up on his own by a clerk {}, a carrier {}, a drover {}; a family of goods has one seller in {} cases and more in {}", h.there, h.ended, h.clerks, h.carriers, h.drovers, h.alone, h.shared);
     if !asked.watch.is_empty() { println!("  made, offered, sold and asked for in vain in these weeks, and the mean price (what is not sold is offered again every week, and the farms offer their own teams too, at what those save them):"); }
     for g in &asked.watch {
         let rows: Vec<(TownId, [f64; 6])> = sum.watched.iter().filter(|r| r.0.0 == *g).map(|r| (r.0.1, *r.1)).collect();

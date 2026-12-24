@@ -327,6 +327,17 @@ impl Trade {
             })
             .collect();
         self.gather(look, outs, tray);
+        self.forget_ended(look);
+    }
+
+    /// A house that gave up long ago, with nothing in the books that is still its own, is struck off. Forty to two hundred of
+    /// them end in five years in a small region, and each would be looked at every day and put away with every year until 2050.
+    fn forget_ended(&mut self, look: &Look) {
+        let done = |h: &House| h.gone.is_some_and(|on| look.day - on > base::calendar::DAYS_IN_YEAR) && h.trips.is_empty() && look.books.purses_of(h.party()).is_empty();
+        if !self.houses.iter().any(done) { return; }
+        for h in self.houses.iter().filter(|h| done(h)) { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::Ended; } }
+        self.houses.retain(|h| !done(h));
+        for (at, h) in self.houses.iter().enumerate() { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::House(at as u32); } }
     }
 
     /// What others called. New purses first, since they may be needed at once.

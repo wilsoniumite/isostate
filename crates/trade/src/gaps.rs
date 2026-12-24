@@ -6,7 +6,7 @@
 use crate::Trade;
 use crate::common::{Common, WEEKS_IN_MONTH, alive, line, wage};
 use crate::given::*;
-use crate::house::{Founder, House};
+use crate::house::{Founder, House, Seat};
 use crate::looking::closes;
 use crate::sack::{counter, keeping};
 use base::*;
@@ -153,7 +153,8 @@ impl Trade {
     }
 
     pub fn houses(&self, look: &Look) -> Houses {
-        let mut out = Houses::default();
+        // Those that ended more than a year ago are struck off, and only their number is left.
+        let mut out = Houses { ended: self.seats.rows().iter().filter(|s| **s == Seat::Ended).count() as u32, ..Houses::default() };
         for h in &self.houses {
             match h.set_up { Some(Founder::Clerk) => out.clerks += 1, Some(Founder::Carrier) => out.carriers += 1, Some(Founder::Drover) => out.drovers += 1, None => {} }
             if h.gone.is_none() { out.there += 1 } else { out.ended += 1 }

@@ -152,7 +152,7 @@ impl Trade {
                         if let Some(from) = c.purse { tray.book(c.party(), 0, BookAct::Pay { from, to: purse, most: coin, why: Why::Founded }); }
                         return;
                     }
-                    None => return,
+                    None | Some(Seat::Ended) => return,
                 };
                 if d == 0 {
                     same_owners(look, self.houses[parent as usize].party(), me, key, purse, tray);
@@ -178,7 +178,7 @@ impl Trade {
                     _ => {}
                 }
             }
-            None => {}
+            None | Some(Seat::Ended) => {}
         }
     }
 
@@ -433,7 +433,7 @@ impl Trade {
                 let c = &self.carriers[at as usize];
                 (c.purse, c.key, c.town)
             }
-            None => return,
+            None | Some(Seat::Ended) => return,
         };
         if to == me {
             return;

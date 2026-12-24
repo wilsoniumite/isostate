@@ -151,7 +151,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
             for (b, part) in trade.common.manger.beasts.iter().zip(c.drawn(look, &trade.common)) { out.push((format!("drawn.{}", look.facts.goods[b.good].name), part)); }
             for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
         }
-        None => {}
+        None | Some(Seat::Ended) => {}
     }
     out
 }
