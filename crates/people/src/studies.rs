@@ -227,7 +227,7 @@ impl People {
     fn leaves_university(&mut self, look: &Look, kit: &Kit, s: Study, learnt: bool, tray: &mut Tray) {
         let ages = crate::town::Ages::new(look.givens);
         let to = if learnt {
-            let ctx = Ctx::new(*look, kit, &self.faces, &self.free.found, &ages).with(&self.studies);
+            let ctx = Ctx::new(*look, kit, &self.faces, &self.free.found, &ages).with(&self.studies).with_old(&self.stood);
             settles(&ctx, &s)
         } else {
             s.from
@@ -280,15 +280,15 @@ impl People {
 /// his people.
 fn settles(ctx: &Ctx, s: &Study) -> TownId {
     let routes = ctx.look.board.routes.get(s.at);
-    let worth = |(n, f): (usize, &Face)| {
-        let t = TownId::new(n);
+    // He knows the other towns as they were when the news left.
+    let worth = |t: TownId| {
         let reached = t == s.at || routes.is_some_and(|r| matches!(r.people.get(t), Some(Some(_))));
-        if !f.alive || f.bare <= 0.0 || !reached { return 0.0; }
+        let Some(f) = ctx.heard(s.at, LivesOn::Study, t).filter(|f| f.bare > 0.0 && reached) else { return 0.0 };
         let pay = f.pay.get(s.trade.index()).map_or(0.0, |p| p[MEN]);
         let lives = pay / cost::student_lives(&ctx.look, f.bare, f.room).max(1e-9);
         lives * if t == s.at || t == s.from { 1.0 + ctx.given(&KNOWS_PEOPLE) } else { 1.0 }
     };
-    let worths: Vec<f64> = ctx.faces.iter().enumerate().map(worth).collect();
+    let worths: Vec<f64> = (0..ctx.faces.len()).map(TownId::new).map(worth).collect();
     let best = worths.iter().copied().fold(0.0, f64::max);
     if best <= 0.0 { return s.at; }
     let draws: Vec<f64> = worths.iter().map(|w| if *w > 0.0 { maths::exp(ctx.given(&CHOOSES) * (w / best - 1.0)) } else { 0.0 }).collect();

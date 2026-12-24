@@ -249,7 +249,7 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         let way = if n == 0 { 0.0 } else { cost::carriage(look, home, *town, good).unwrap_or(f64::INFINITY) };
         let makers = makers(all, look, home, *town, good, but);
         if n > 0 && (price <= 0.0 || !way.is_finite() || way >= price) { continue; }
-        let made: f64 = made_there(all, look, *town, good);
+        let made: f64 = made_there(all, look, home, *town, good);
         let from_home = if n == 0 { 0.0 } else { sent(look, good, home, *town) };
         let used = (line.sold - line.went).to_f64().max(0.0);
         coin += at * (used + lacking * part);
@@ -435,7 +435,7 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
     towns.iter().any(|t| {
         let until = if *t == towns[0] { look.day } else { heard_until(look, towns[0], *t) };
         let comes = |c: &Coming| makes(c.recipe) && c.since <= until && !c.halted && c.project.is_none_or(|p| within_a_year(look, p) > 0.0);
-        all.works_in(*t).iter().any(|w| all.works[*w].coming.iter().any(comes)) || all.others_rising.iter().any(|o| o.0 == *t && makes(o.1))
+        all.works_in(*t).iter().any(|w| all.works[*w].coming.iter().any(comes)) || all.others_rising.iter().any(|o| o.town == *t && o.since <= until && makes(o.recipe))
     })
 }
 
@@ -501,10 +501,9 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             out.push((0.0, of(&r.makes, good) * r.runs_a_year * c.size / 12.0 * use_ * comes));
         }
     }
-    for (t, recipe, size) in &all.others_rising {
-        if *t != town { continue; }
-        let r = &facts.recipes[*recipe];
-        out.push((0.0, of(&r.makes, good) * r.runs_a_year * size / 12.0 * use_));
+    for o in all.others_rising.iter().filter(|o| o.town == town && o.since <= until) {
+        let r = &facts.recipes[o.recipe];
+        out.push((0.0, of(&r.makes, good) * r.runs_a_year * o.size / 12.0 * use_));
     }
     out.retain(|m| m.1 > 0.0);
     out
@@ -537,12 +536,14 @@ pub fn within_a_year(look: &Look, project: ProjectId) -> f64 {
 /// Of something that will be ready in so many days, the part that is done within a year.
 fn in_a_year(days: f64) -> f64 { (DAYS_IN_YEAR as f64 / days.max(1.0)).min(1.0) }
 
-/// Measures a month that the works of a town really make of a good.
-fn made_there(all: &Works, look: &Look, town: TownId, good: GoodId) -> f64 {
+/// Measures a month that the works of a town really make of a good, as far as anybody has heard of them `here`.
+fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId) -> f64 {
+    let until = if here == town { look.day } else { heard_until(look, here, town) };
     all.works_in(town)
         .iter()
-        .map(|id| {
-            let w = &all.works[*id];
+        .map(|id| &all.works[*id])
+        .filter(|w| w.founded <= until)
+        .map(|w| {
             let need = w.shelf(good).map_or(0.0, |s| w.shelves[s].need);
             (w.makes_a_week(good, look.facts) - need).max(0.0)
         })
