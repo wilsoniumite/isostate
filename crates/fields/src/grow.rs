@@ -607,9 +607,10 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         // Those that are killed in their first weeks are of this year; those that are grown today were born when the herd was as it stood
         // some years ago.
         let one = k.born * r.lives * fed * fed / year;
-        let born = h.bred * one * rears;
+        let born = h.bred[2] * one * rears;
         sum.part(cows, h.heads * one * (1.0 - rears), |x| &mut x.calves[kind]);
-        h.bred += (h.heads - h.bred) / (k.grows * year);
+        let mut before = h.heads;
+        for third in &mut h.bred { before = std::mem::replace(third, *third + (before - *third) * 3.0 / (k.grows * year)); }
         let old = h.heads / k.life / year;
         let lost = h.heads * (0.85 - fed).max(0.0) * r.starves;
         // Nobody lets a pig starve in its sty: what cannot be fed there is killed for its meat.
