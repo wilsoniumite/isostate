@@ -3,7 +3,8 @@
 //!
 //! Once a week the overseers of a town go round, each town's on a weekday of their own. They ask what the cheapest food costs that is
 //! really to be had there, in such amounts as the poor need. They look into the purse and the larder of everybody who may lack
-//! it, and what is wanting to a week's bread they bring on the same day. What it comes to is laid on the houses, the farmland and the
+//! it, less what the landlord and the baker will fetch from that purse this week, and what is wanting to a week's bread they
+//! bring on the same day. What it comes to is laid on the houses, the farmland and the
 //! works of the town on that day too, by what these are worth in rent. So the rate for the poor is as high as the need of the week,
 //! and falls again with it. Whoever is poor himself pays none of it, and nobody is left with less than a month's bread; what one cannot
 //! pay falls on his neighbours.
@@ -19,7 +20,7 @@
 use crate::{State, council, given::*, laws::InForce, sums};
 use base::*;
 use board::{Happening, Look, PoorLine, Thing, Tray, What};
-use books::Why;
+use books::{Terms, Why};
 use facts::Ware;
 use serde::{Deserialize, Serialize};
 
@@ -117,7 +118,8 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let needs = (eats * bread).max(law);
         // Whoever is well has his wages at the end of the week. On whoever is not they have been too little.
         let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.max(0.0) as f64).sum::<f64>() * sums::heads(g) / WEEKS };
-        let lacks = needs - coin - comes;
+        // The landlord and the baker come for theirs before he can buy anything.
+        let lacks = needs - (coin + comes - soon_gone(look, *id, on_table)).max(0.0);
         let at_home = if lacks > 0.0 { larder(look, *id, on_table).min(eats) } else { 0.0 };
         if lacks > at_home * bread {
             out.lack += eats - at_home;
@@ -128,6 +130,15 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         }
     }
     out
+}
+
+/// Pounds that somebody has to pay within the week for his roof, and for what he has eaten on the slate.
+fn soon_gone(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
+    look.books.owes(Party::Group(id)).into_iter().map(|d| look.books.deal(d)).map(|d| match &d.terms {
+        Terms::Lease { .. } => d.behind.to_f64() + d.a_year() / WEEKS,
+        Terms::Trust { owed, good, .. } if on_table[good.index()] > 0.0 && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= WEEK)) => owed.to_f64(),
+        _ => 0.0,
+    }).sum()
 }
 
 /// The place of relief among what somebody lives on ([`board::GroupLine::income`]).

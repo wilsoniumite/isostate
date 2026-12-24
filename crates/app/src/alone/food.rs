@@ -100,8 +100,8 @@ struct Month {
     name: String,
     lies: Lies,
     /// Of this month.
-    ways: BTreeMap<String, Vec<f64>>,
-    sums: BTreeMap<(&'static str, String), Vec<f64>>,
+    ways: Went,
+    sums: Sums,
     alive: f64,
     hungry: f64,
     starving: f64,
@@ -162,8 +162,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let mut went = is.clone();
         for (k, row) in &mut went { if let Some(old) = was.get(k) { row.iter_mut().zip(old).for_each(|(a, b)| *a -= b); } }
         was = is;
-        let mut sums: BTreeMap<(&'static str, String), Vec<f64>> = BTreeMap::new();
-        for ((who, why, g), n) in world.sums() { sums.entry((who, why)).or_insert_with(|| vec![0.0; facts.goods.len()])[g.index()] += n; }
+        let sums = booked(&mut world, facts.goods.len());
         let mut m = Month { name, lies: lies(&world, &facts), ways: went, sums, alive: heads(&world), hungry: 0.0, starving: 0.0, body: 0.0, needs: 0.0, meant: 0.0, had: 0.0, herds: BTreeMap::new(), fields: [0.0; 5], price: 0.0 };
         for (id, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none()) {
             let n = f64::from(g.women + g.men + g.children);
@@ -427,17 +426,15 @@ fn table(facts: &facts::Catalogue, food: &[f64], which: &[bool], title: &str, be
         let benches = sum(&|who, why| who == "people" && why == "made");
         let farms_used = sum(&|who, why| who == "farms" && why == "usedup");
         let explained = way("sown.store") + way("lent") + way("fed") + way("teams") + way("slops") + way("churned");
+        let [offland, offbook] = off(&m.ways, &m.sums, before, &m.lies, &kcal);
         let books = sum(&|_, _| true);
         let known = eaten + grown + sum(&|_, why| why == "spoiled") + farms_made + works + benches + farms_used;
         let others = books - known - (farms_used + explained) * 0.0;
-        let outside = |l: &Lies| ["ricks", "lofts", "barn.own", "gate"].iter().map(|p| lie(l, p)).sum::<f64>();
-        let (land, stores) = (outside(&m.lies) - outside(before), whole(&m.lies) - outside(&m.lies) - whole(before) + outside(before));
-        let offland = land - (way("reaped") + way("reaped.own") + way("herds") + way("herds.own") + way("made_up") + way("churned.own") + way("lent") - way("sown.stacks") - way("bin") - grown);
         let row = [
             way("reaped"), way("reaped.own"), way("herds") + way("herds.own"), farms_made,
             -(way("sown.stacks") + way("sown.store")), -way("fed"), -way("bin"), -way("teams"), -way("slops"),
             way("made_up") - way("churned") + way("churned.own"), works, benches, others + farms_used + explained,
-            rots[0], rots[1], rots[2], rest, eaten, offland, stores - books,
+            rots[0], rots[1], rots[2], rest, eaten, offland, offbook,
         ];
         show(&m.name, &row);
         for (k, x) in row.iter().enumerate() { total[k] += x; half[k] += x; }
@@ -446,6 +443,44 @@ fn table(facts: &facts::Catalogue, food: &[f64], which: &[bool], title: &str, be
     }
     let change = list.last().map_or(0.0, |m| whole(&m.lies)) - whole(begins);
     println!("  all together {:+.1}, and there is {change:+.1} more than at first", total.iter().sum::<f64>());
+}
+
+type Went = BTreeMap<String, Vec<f64>>;
+type Sums = BTreeMap<(&'static str, String), Vec<f64>>;
+
+/// What the account does not explain of the change between two days: of what lies on the land, in no book, and of what lies in
+/// the stores.
+fn off(ways: &Went, sums: &Sums, before: &Lies, after: &Lies, kcal: &dyn Fn(&[f64]) -> f64) -> [f64; 2] {
+    let way = |k: &str| ways.get(k).map_or(0.0, |r| kcal(r));
+    let grown: f64 = sums.iter().filter(|(k, _)| k.1 == "grown").map(|(_, r)| kcal(r)).sum();
+    let books: f64 = sums.values().map(|r| kcal(r)).sum();
+    let whole = |l: &Lies| l.values().map(|r| kcal(r)).sum::<f64>();
+    let outside = |l: &Lies| ["ricks", "lofts", "barn.own", "gate"].iter().map(|p| l.get(*p).map_or(0.0, |r| kcal(r))).sum::<f64>();
+    let (land, stores) = (outside(after) - outside(before), whole(after) - outside(after) - whole(before) + outside(before));
+    let came = way("reaped") + way("reaped.own") + way("herds") + way("herds.own") + way("made_up") + way("churned.own") + way("lent") - way("sown.stacks") - way("bin") - grown;
+    [land - came, stores - books]
+}
+
+fn booked(world: &mut World, goods: usize) -> Sums {
+    let mut sums: Sums = BTreeMap::new();
+    for ((who, why, g), n) in world.sums() { sums.entry((who, why)).or_insert_with(|| vec![0.0; goods])[g.index()] += n; }
+    sums
+}
+
+/// Lives so many days and draws up the account of all food in them: what was eaten, and what nobody can say of it where it
+/// went, in million kilocalories. For the smoke tests.
+pub(super) fn drawn_up(world: &mut World, facts: &facts::Catalogue, days: i32) -> Result<[f64; 3], String> {
+    let food = world.food_in();
+    let kcal = |row: &[f64]| row.iter().zip(&food).map(|(n, f)| n * f).sum::<f64>();
+    world.sums();
+    let (lay, had) = (lies(world, facts), ways(world, facts));
+    for _ in 0..days { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
+    let mut went = ways(world, facts);
+    for (k, row) in &mut went { if let Some(old) = had.get(k) { row.iter_mut().zip(old).for_each(|(a, b)| *a -= b); } }
+    let sums = booked(world, facts.goods.len());
+    let eaten: f64 = sums.iter().filter(|(k, _)| k.1 == "eaten").map(|(_, r)| -kcal(r)).sum();
+    let [land, stores] = off(&went, &sums, &lay, &lies(world, facts), &kcal);
+    Ok([eaten, land, stores])
 }
 
 fn show(name: &str, r: &[f64; 20]) {
