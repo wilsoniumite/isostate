@@ -176,6 +176,8 @@ enum Flow {
     Back(Party, Coin),
     /// What it is called on for, of the debts of something that it owned.
     Called(Coin),
+    /// What others were called on for, who owned a borrower of its own.
+    Regained(Coin),
 }
 
 /// Under which head of the board's `income` a household enters what it was paid. None for
@@ -247,12 +249,14 @@ impl People {
                         (Party::Group(g), Why::Rent) => Some((g, Flow::Rent(r.coin))),
                         (Party::Group(g), Why::Tax | Why::Relief) => Some((g, Flow::Gave(r.coin))),
                         (Party::Group(g), Why::Called) => Some((g, Flow::Called(r.coin))),
-                        (from, why) => match r.to {
-                            Party::Group(g) if placed::comes_back(look, from, why) => Some((g, Flow::Back(from, r.coin))),
-                            _ => None,
-                        },
+                        _ => None,
                     };
-                    came.into_iter().chain(went)
+                    let back = match r.to {
+                        Party::Group(g) if r.why == Why::Called => Some((g, Flow::Regained(r.coin))),
+                        Party::Group(g) if placed::comes_back(r.from, r.why) => Some((g, Flow::Back(r.from, r.coin))),
+                        _ => None,
+                    };
+                    came.into_iter().chain(went).chain(back)
                 })
             })
             .collect()
@@ -291,6 +295,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             Flow::Gave(coin) => g.week.gave += *coin,
             Flow::Back(from, coin) => g.has_back(*from, *coin),
             Flow::Called(coin) => g.loses(look, judging::On::Share, *coin),
+            Flow::Regained(coin) => g.regains(look, *coin),
         }
     }
     for (who, tag, share) in ran {

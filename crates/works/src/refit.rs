@@ -135,6 +135,7 @@ impl Works {
         w.touched = look.day;
         let (town, at) = (w.town, w.at);
         if let Some(to) = self.firms[old].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: asked.min(had), why: Why::Moved }); }
+        self.has_back(old, id, asked.min(had), look);
         self.passes_to(id, b.firm, look);
         tray.tell(Happening {
             day: look.day,

@@ -162,7 +162,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let whole = [
             paid(&|p| p.why == Why::Founded && matches!(p.from, Who::People(_)) && into(p.to)),
             paid(&|p| p.why == Why::Founded && matches!(p.from, Who::People(_)) && p.to == Who::Projects),
-            paid(&|p| p.why == Why::Founded && matches!(p.to, Who::People(_)) && into(p.from)),
+            paid(&|p| matches!(p.why, Why::Founded | Why::WoundUp) && matches!(p.to, Who::People(_)) && into(p.from)),
             paid(&|p| p.why == Why::Share && matches!(p.to, Who::People(_))),
             paid(&|p| p.why == Why::Called && matches!(p.from, Who::People(_))),
         ];

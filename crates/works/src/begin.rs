@@ -409,6 +409,7 @@ impl Works {
         // The price goes to whoever had it before, and the rest is its first coin.
         if let Some(to) = self.firms[old].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: asked.min(had), why: Why::Moved }); }
         if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: (had - asked).at_least_none(), why: Why::Moved }); }
+        self.has_back(old, b.works, asked.min(had), look);
         self.passes_to(b.works, b.firm, look);
         tray.tell(Happening {
             day: look.day,
