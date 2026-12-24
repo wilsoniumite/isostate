@@ -203,6 +203,13 @@ impl OldYear {
         facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g).is_empty())).collect()
     }
 
+    /// Which ores lie anywhere in the old country where somebody can get at them.
+    pub fn ores(&self, look: &Look) -> Vec<bool> {
+        let mut out = vec![false; look.facts.ores.len()];
+        for s in &self.shows { out[look.land.beds[s.bed].bed.ore.index()] = true; }
+        out
+    }
+
     /// What a measure of everything that is dug costs in each town: at the pit from which it comes
     /// there for least, and the cart. So a town far from the coal burns wood, and nobody begins with
     /// a price for it that holds at the pit's mouth only.

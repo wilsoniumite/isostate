@@ -252,6 +252,13 @@ impl World {
             let look = look!(self);
             (fields::Country::draw(&look, opening), works::OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
         };
+        // Nobody digs an ore that lies nowhere here. If it comes out of another ore it costs the sorting of
+        // that one, however little of it there is, and not what a pit would cost that nobody has: at
+        // such a price a whole country asked for chromite, and for all the platinum sand it can be
+        // sorted out of.
+        let ores = year.ores(&look!(self));
+        for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) { r.forbidden = true; } }
+        self.put_worth(&here, &lets, &never, &fetch);
         // What hangs from something that is not to be had is not to be had either.
         loop {
             let bears = country.bears(&look!(self));
