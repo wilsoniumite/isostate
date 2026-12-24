@@ -38,7 +38,13 @@ each in the code first: some were done by their owner in the same hour.
   matches. Whoever mends the plan (`works/usual.rs`, `new_and_plain`: a part of all goes by the old way whatever that costs)
   can put them back. (j) The rounds of that plan (`world/begin.rs`) stopped as soon as the ground was let for as much as there is of it, three times running.
   In 1900 that was so after five rounds with orchards everywhere and no corn, and in a trial more than half of the people were gone within a year. Now they
-  go on until the fields bear half of what is eaten.
+  go on until the fields bear half of what is eaten. And people were parted between fields and towns by a plan of fourteen rounds, in which the fields of 1950
+  bore an eighth of what is eaten: so a seventh of the hands were lacking there from the first day. Now that plan goes to its end as well, and the
+  second goes on from it. (k) For some ten rounds nobody grows corn at all, since wool, tallow and eggs fetch thousands of hours by then: the plan finds its way out by itself, but whoever
+  mends the prices of what the ground limits saves a third of an opening. (l) Smoke is never washed: a station that does it pays more for its coal and its limestone than the gypsum
+  brings, and no law asks for it (`flue_gas_washing`). It belongs to the laws on foul air. (m) Current that a recipe names itself (`electric_kwh`: light, chemistry, but also the
+  sorting machines of a post office) still stops everything: without current a post office of 1950 sends nothing. What hands can go on with is what stands as `power_kwh` and the work of
+  helpers.
 * **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
   six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
   to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
