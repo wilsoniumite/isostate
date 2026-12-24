@@ -186,6 +186,18 @@ impl Bench {
         let used = std::mem::take(&mut self.used);
         self.brought += (sold.to_f64() - used - self.brought) / 8.0;
     }
+    /// Pounds a week that it takes for what it makes, before the stuff is paid.
+    pub fn a_week(&self) -> f64 { self.outs.iter().map(|o| o.pace * o.ask.to_f64()).sum() }
+    /// What it sold in the week before the first morning, of all goods but those whose market day is still
+    /// to `come` before it adds up its first week. Tells what that brought.
+    pub fn sold_last_week(&mut self, come: impl Fn(GoodId) -> bool) -> f64 {
+        let mut sum = 0.0;
+        for o in self.outs.iter_mut().filter(|o| !come(o.good)) {
+            o.sold = Amount::from_f64(o.pace);
+            sum += o.pace * o.ask.to_f64();
+        }
+        sum
+    }
     /// Pounds that the stuff for one run of the first step costs in the town now.
     fn stuff(&self, ctx: &Ctx, town: &Town) -> f64 {
         self.needs.iter().map(|&(good, much)| much * price_of(ctx, town.id, good).unwrap_or(0.0)).sum()
@@ -621,6 +633,8 @@ pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours
     b.hours = hours;
     b.brought = runs * (b.steps[0].gives.iter().map(|&(good, n)| n * price_of(ctx, town.id, good).unwrap_or(0.0)).sum::<f64>() - b.stuff(ctx, town)).max(0.0);
     b.since = ctx.day - 2 * NEW_BENCH;
+    // What was worked up last week.
+    b.used = runs * b.stuff(ctx, town);
     let mut beside: Vec<(GoodId, Amount)> = b.needs.iter().map(|&(good, n)| (good, Amount::from_f64(n * runs * LAY_IN))).filter(|x| x.1.is_some()).collect();
     for (o, (_, n)) in b.outs.iter_mut().zip(&b.steps[0].gives) {
         o.pace = n * runs;

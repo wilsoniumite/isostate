@@ -466,6 +466,9 @@ impl Part for People {
             town.as_ever(&ctx);
             opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
+            let mut groups = std::mem::take(&mut town.groups);
+            for g in &mut groups { opening::last_week(&ctx, town, year, g, tray); }
+            town.groups = groups;
         }
     }
 

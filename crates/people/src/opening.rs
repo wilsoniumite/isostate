@@ -227,6 +227,42 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
     }
 }
 
+/// The week that was: the first morning is no beginning. Everybody has sat down over the purse in the last
+/// month and knows what he means to buy, and had it these last weeks; a bench has sold last week what it
+/// sells every week. Without that nobody would buy anything until he had reckoned for the first time, and
+/// every bench would take its first days, on which no market had met yet, for a week without a buyer: they
+/// stood still on the first morning, all of them, and with them whoever sold them their stuff.
+pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, tray: &mut Tray) {
+    let Some(purse) = g.purse else { return };
+    g.last_coin = ctx.look.books.coin(purse);
+    g.coin_comes = None;
+    // And the rent is paid out of it, by all who do not live in a house of their own.
+    if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) {
+        g.rooms = (folk.rooms * g.heads() as f64) as f32;
+        if g.kind.lives != LivesOn::Property { g.rent = (g.rooms as f64 * town.shelf.rent * 12.0) as f32; }
+    }
+    crate::purse::heads(ctx, town, g);
+    crate::purse::reckon(ctx, town, g, tray);
+    g.reckoned = ctx.day - (ctx.look.chance.who(g.key).why("first reckoning").unit() * ctx.given(&RECKONS_DAYS)) as i32;
+    for w in &mut g.wants { w.had = w.plan; }
+    // Its own day of the week comes in so many days. Of the week that ends then, this part lies before the first
+    // morning.
+    let visit = (1..=7).find(|n| (ctx.day.0 + n + (g.phase % 7) as i32).rem_euclid(7) == 0).unwrap_or(7);
+    let before = 1.0 - visit as f64 / 7.0;
+    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let sales = g.bench.as_ref().map_or(0.0, |b| b.a_week());
+    for (kind, came) in g.week.came.iter_mut().enumerate() {
+        let a_week = g.income[kind] as f64 / weeks;
+        // What a bench sells comes on the market days of its goods, and the rest on any day.
+        *came += Coin::from_f64((a_week - if kind == SALES { sales } else { 0.0 }).max(0.0) * before);
+    }
+    if let Some(b) = &mut g.bench {
+        let sold = b.sold_last_week(|good| (1..visit).any(|n| town.shelf.weekday[ctx.look.facts.ware(facts::Ware::Good(good)).index()] as i32 == (ctx.day + n).of_week()));
+        g.week.came[SALES] += Coin::from_f64(sold);
+        g.week.sold += Coin::from_f64(sold);
+    }
+}
+
 /// The rooms that everybody in a town has lived in for years, on the evening on which the country is laid
 /// out: as many as the plan gives a household like theirs, as far as there are any. Those whose work is in
 /// the town stand first in line, and farm people last, who live out where their fields are. The streets

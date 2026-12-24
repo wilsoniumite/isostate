@@ -67,7 +67,6 @@ pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f
     let lived = lived(world, facts.goods.len(), days);
     let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
     let plan = planned(world.planned(), &heads, facts);
-    hands(world, &heads);
 
     let mean = |g: usize| { let ware = facts.ware(Ware::Good(GoodId::new(g))).index(); first.iter().map(|t| t[ware]).sum::<f64>() / first.len().max(1) as f64 };
     let now = |g: usize| {
@@ -93,6 +92,11 @@ pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f
         println!("    {:<18}{:>7.2} |{} |{} | {:.3}", facts.goods[GoodId::new(*g)].name, now(*g) / mean(*g).max(1e-12), one(&plan.used[*g], &lived.used[*g]), one(&plan.made[*g], &lived.made[*g]), lived.spoiled[*g] * p);
     }
     println!("    of {whole:.2} pounds that the plan uses {} are not used", WHO.iter().zip(lost).map(|(w, l)| format!("{l:.2} by {w}")).collect::<Vec<_>>().join(", "));
+}
+
+pub(super) fn of_hands(world: &World) {
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    hands(world, &heads);
 }
 
 /// What stands in the houses and what lies in the larders, beside the plan.
