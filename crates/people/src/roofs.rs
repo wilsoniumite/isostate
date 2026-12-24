@@ -46,7 +46,7 @@ use serde::{Deserialize, Serialize};
 /// Houses that are a group's own, and the one that it is putting up.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Roofs {
-    /// Rooms and houses on the farms, and in the streets of its town.
+    /// Rooms on the farms and in the streets of its town, and of how many hearths they are the house.
     pub farm: [f32; 2],
     pub street: [f32; 2],
     /// Which house it is putting up, how many more of them it means to have, hours of a working day that it
@@ -182,6 +182,12 @@ fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64,
     ((whole / maths::annuity(g.habit.patience.max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
 }
 
+/// Pounds a year by which a room of logs or clay with a hole for the smoke is worse to live in than one with
+/// boards, a pane and a chimney, beside the fire that it takes.
+fn worse(ctx: &Ctx, town: &Town, c: &CabinLine) -> f64 {
+    if ctx.look.facts.builds[c.build].for_oneself { town.shelf.rent * 12.0 * ctx.given(&CABINS_ARE_WORSE) } else { 0.0 }
+}
+
 /// What a good sells for here, if it has been sold lately.
 fn asked(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
     let line = &ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[good])];
@@ -195,7 +201,9 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     g.roofs.serves = crate::servants::live_in(ctx, g) as f32;
     let homes = homes(ctx, g);
     let takes = |g: &mut Group, rooms: f32, houses: f32| {
-        g.roofs.farm = [g.roofs.farm[0] + rooms, g.roofs.farm[1] + houses];
+        // One hearth has one house. A second cabin beside the first is a room more.
+        let all = (g.roofs.farm[1] + houses).min(g.roofs.farm[1].max(homes as f32));
+        g.roofs.farm = [g.roofs.farm[0] + rooms, all];
         (g.rooms, g.lasting) = (g.rooms + rooms, g.lasting + rooms);
     };
     // Children have gone and the old have died: whoever sets up a home finds the house.
@@ -228,11 +236,11 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let can = |c: &&CabinLine| !(c.of_earth && frozen(town, month));
     let coin = g.last_coin.to_f64().max(0.0);
     let pick = |g: &Group, c: &CabinLine| { let (a, coin) = a_room(ctx, town, g, c, c.years as f64); (a, coin / c.rooms.max(0.1) as f64) };
-    // The cheapest to live in that they can pay for; in need the one that stands soonest.
+    // The best to live in that they can pay for; in need the one that stands soonest.
     let chosen = if !builds { None } else if lack > 0.05 {
         cabins.iter().filter(can).filter(|c| c.coin <= 0.0).min_by(|a, b| (a.hours / a.rooms).total_cmp(&(b.hours / b.rooms)).then(a.build.cmp(&b.build)))
     } else {
-        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * c.rooms as f64 * g.roofs.wants.max(1.0) as f64 <= coin * 0.5).min_by(|a, b| pick(g, a).0.total_cmp(&pick(g, b).0).then(a.build.cmp(&b.build)))
+        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * c.rooms as f64 * g.roofs.wants.max(1.0) as f64 <= coin * 0.5).min_by(|a, b| (pick(g, a).0 + worse(ctx, town, a)).total_cmp(&(pick(g, b).0 + worse(ctx, town, b))).then(a.build.cmp(&b.build)))
     };
     // Whoever has a roof looks once a year at all there is, what a mason would build among it.
     const GIVEN_UP: i32 = 3 * 365;
@@ -295,15 +303,11 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
 /// for what it is, all that it costs and saves put together, those who can pay for one have it built. The cabin
 /// stands empty when they have moved, or a daughter has it.
 ///
-/// A room under a tight roof with a boarded floor and a pane is not the same as one of logs with a hole for
-/// the smoke. What it is better by is the fire that is not lit (`colder`) and what people say they would give
-/// for a room that is fit to sit in, which is what the rooms of a cottage are let for beside those of a cabin.
 fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, homes: f64, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     let spare = (g.last_coin.to_f64() - g.net() * ctx.given(&PURSE_YEARS)).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
     let rent = town.shelf.rent * 12.0;
-    let better = rent * ctx.given(&CABINS_ARE_WORSE);
-    let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + better);
+    let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
     let best = cabins.iter().filter(|c| c.coin > 0.0 && c.coin as f64 * 1.1 <= spare).map(|c| (a_room(ctx, town, g, c, c.years as f64).0, c)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.build.cmp(&b.1.build)));
     let Some((a_year, c)) = best.filter(|b| b.0 < hand.min(rent * (1.0 + ctx.given(&OWN_MASTER)))) else { return };
     // Families who live in cabins they put up themselves, or crowd, and whose ground is their own.
@@ -363,7 +367,7 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     let mut out = 0.0;
     for (part, years) in [(theirs, c.years as f64), (1.0 - theirs, ctx.given(&LEASE_LEFT))] {
         if part <= 0.0 { continue; }
-        let own = a_room(ctx, town, g, c, years).0;
+        let own = a_room(ctx, town, g, c, years).0 + worse(ctx, town, c);
         let all = would(own + c.warm as f64);
         let all = if all > usual { would(own + c.warm as f64 + sweeping).max(usual) } else { all };
         let has = g.roofs.rooms() as f64 + if rent <= own { let_to_them } else { 0.0 };
@@ -448,7 +452,7 @@ struct Mortgage { down: f64, rate: f64, years: f64 }
 impl Mortgage {
     fn of(ctx: &Ctx, town: &Town) -> Mortgage {
         let effect = |what: &str| ctx.look.board.effects.to(Some(town.id), what, None);
-        let down = ["home.down", "law.home_down"].into_iter().filter_map(effect).fold(ctx.given(&ON_THE_DAY), f64::min).clamp(0.0, 1.0);
+        let down = cost::house_down(&ctx.look, town.id);
         let years = ["home.years", "law.home_years"].into_iter().filter_map(effect).fold(ctx.given(&PAID_OFF_YEARS), f64::max).max(1.0);
         let rate = cost::lends_at(&ctx.look, town.id, facts::LoanKind::Safe).unwrap_or(ctx.given(&cost::WAITING));
         Mortgage { down, rate: cost::interest_most(&ctx.look).map_or(rate, |m| rate.min(m)).max(0.001), years }
@@ -521,10 +525,22 @@ pub(crate) fn in_time(ctx: &Ctx, town: &Town, g: &Group) -> bool {
 }
 
 /// Can one be put up here by hand, and is there time for it this year?
-pub(crate) fn by_hand(ctx: &Ctx, town: &Town) -> bool {
-    let weeks = ctx.given(&RAISES_WEEKS);
-    let ahead = (weeks * 7.0 / 30.0).ceil() as usize + 1;
-    !(0..=ahead).any(|m| frozen(town, (ctx.month.0 + m) % 12)) && ctx.look.board.cabins.get(town.id).is_some_and(|c| !c.is_empty())
+pub(crate) fn by_hand(ctx: &Ctx, town: &Town) -> bool { stands_by_the_frost(&ctx.look, town, ctx.month.0) && ctx.look.board.cabins.get(town.id).is_some_and(|c| !c.is_empty()) }
+
+/// Is a house that is begun in this month up before the ground freezes?
+fn stands_by_the_frost(look: &board::Look, town: &Town, month: usize) -> bool {
+    let ahead = (look.given(&RAISES_WEEKS) * 7.0 / 30.0).ceil() as usize + 1;
+    !(0..=ahead).any(|m| frozen(town, (month + m) % 12))
+}
+
+/// Whoever sails to a country where he has to build his house first does so in the months in which it can be
+/// built: how many come in this one, beside the mean of the year. Where rooms stand empty all months are alike.
+pub(crate) fn sails(look: &board::Look, town: &Town, empty: f64) -> f64 {
+    let open = (0..12).filter(|m| stands_by_the_frost(look, town, *m)).count() as f64;
+    let rooms = maths::ease(0.0, look.given(&ROOMS_ENOUGH), empty);
+    if open <= 0.0 { return 1.0; }
+    let now = if stands_by_the_frost(look, town, look.day.month().0 as usize) { 12.0 / open } else { 0.0 };
+    maths::lerp(now, 1.0, rooms)
 }
 
 /// The part of a group that has no roof when it is freezing or soon will be.

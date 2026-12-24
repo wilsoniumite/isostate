@@ -40,17 +40,18 @@ are; and how many died in the last year because they had no roof.
         let places: usize = args.number("where", 0)?;
         args.done()?;
         let mut world = run::begin(&setup)?;
-        count(&world, &setup.facts, towns, kinds);
+        let from = (world.today() + 1).year();
+        count(&world, &setup.facts, from, towns, kinds);
         let mut months = 0;
         while world.today() + 1 < to {
             world.day(&[]).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
             if !world.today().is_month_end() { continue; }
             months += 1;
-            if months % every == 0 { count(&world, &setup.facts, towns, kinds); }
+            if months % every == 0 { count(&world, &setup.facts, from, towns, kinds); }
         }
         for (what, new) in [("cabins", true), ("old farmhouses", false)] {
             let mut most: Vec<(u32, Spot, String)> = world.land().tracts.iter().filter(|(_, t)| !t.homes.is_empty()).map(|(_, t)| {
-                let of = |h: &&land::Houses| (h.built >= calendar::FIRST_YEAR) == new;
+                let of = |h: &&land::Houses| (h.built >= from) == new;
                 (t.homes.iter().filter(of).map(|h| h.count).sum(), t.middle, t.homes.iter().map(|h| format!("{} {} of {}{}", h.count, setup.facts.builds[h.build].name, h.built, if h.empty > 0 { format!(" ({} empty)", h.empty) } else { String::new() })).collect::<Vec<_>>().join(", "))
             }).collect();
             most.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -83,7 +84,7 @@ impl Heads {
     }
 }
 
-fn count(world: &World, facts: &facts::Catalogue, towns: bool, kinds: bool) {
+fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, kinds: bool) {
     let (board, land) = (world.board(), world.land());
     let mut all = Heads::default();
     let mut of: BTreeMap<TownId, Heads> = BTreeMap::new();
@@ -131,9 +132,9 @@ fn count(world: &World, facts: &facts::Catalogue, towns: bool, kinds: bool) {
     let mut built: BTreeMap<BuildId, [u32; 3]> = BTreeMap::new();
     for h in land.tracts.iter().flat_map(|(_, t)| &t.homes) {
         let x = built.entry(h.build).or_default();
-        *x = [x[0] + h.count, x[1] + h.empty, x[2] + if h.built >= calendar::FIRST_YEAR { h.count } else { 0 }];
+        *x = [x[0] + h.count, x[1] + h.empty, x[2] + if h.built >= since_year { h.count } else { 0 }];
     }
-    let list: Vec<String> = built.iter().map(|(b, [n, e, new])| format!("{n} {} ({e} empty, {new} built since {})", facts.builds[*b].name, calendar::FIRST_YEAR)).collect();
+    let list: Vec<String> = built.iter().map(|(b, [n, e, new])| format!("{n} {} ({e} empty, {new} built since {since_year})", facts.builds[*b].name)).collect();
     println!("    on the farms: {}", if list.is_empty() { "nothing".to_string() } else { list.join(", ") });
     if kinds { for (k, h) in &by { println!("      {:<9} {}", format!("{k:?}"), h.line()); } }
     if !towns { return; }

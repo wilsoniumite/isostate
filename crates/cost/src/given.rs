@@ -310,4 +310,9 @@ base::givens! { pub GIVENS:
     OWN_DESK = 0.25, "share", Chosen, "a guess";
     OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
     OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
+    /// Of the price of a house, what has to be paid on the day where nobody lends more.
+    ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
 }
+
+/// Some of every kind of people move about, and rent however easily a house is had.
+pub const MOST_OWN: f64 = 0.8;

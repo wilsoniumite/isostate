@@ -112,8 +112,6 @@ base::givens! { pub GIVENS:
     /// What people would give for a room with boards, a pane and a chimney beside one of logs or clay with a hole
     /// for the smoke, as a part of the rent of the first.
     CABINS_ARE_WORSE = 0.4, "share", Chosen, "a guess: whoever could left the cabin within ten to twenty years";
-    /// Of the price of a house, what has to be paid on the day where nobody lends more.
-    ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
     /// Years over which the rest is paid off.
     PAID_OFF_YEARS = 14.0, "years", Unchecked, "from memory: the first building societies wound up when every member had his house, after some ten to fifteen years";
     /// Years that a tenant can count on ground that he has let to him.

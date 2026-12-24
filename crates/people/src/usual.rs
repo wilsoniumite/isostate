@@ -159,7 +159,7 @@ impl Folk {
         // How well they live, in bare livings: whether a wire is led into their house goes by that.
         g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
         // Of its rooms it rents those that are not its own.
-        let rents = 1.0 - cost::owns_first(look.givens, lives, trade.is_none());
+        let rents = 1.0 - cost::owns_first(look, town.id, lives, trade.is_none());
         // Everything is found together, the rooms and the bread: the one worth of a coin at which all of it comes
         // to what they have. The bill of the whole basket is held against the purse, with the rent in it and
         // with things that last at what they wear in a year, and a coin is worth so much more or less by what is

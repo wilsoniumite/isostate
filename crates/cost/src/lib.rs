@@ -470,9 +470,15 @@ pub fn stands_unmended(look: &Look, build: BuildId, material: Option<MaterialId>
 }
 /// The part of those who live in one way who have the house they live in for their own on the first day: `farms`
 /// says that they live from ground they hold, and not from hire.
-pub fn owns_first(givens: &Givens, lives: board::LivesOn, farms: bool) -> f64 {
+///
+/// In 1750 a third of the price had to lie on the table. Where a society of builders or a law asks for less so many
+/// more could pay it, and have.
+pub fn owns_first(look: &Look, town: TownId, lives: board::LivesOn, farms: bool) -> f64 {
     use board::LivesOn::*;
-    match lives {
+    let givens = look.givens;
+    let down = house_down(look, town);
+    let more = givens.get(&given::ON_THE_DAY) / down.max(0.01);
+    let first = match lives {
         // The house goes with the ground, whoever has that: nobody pays for it by itself.
         Land if farms => 1.0,
         Land => givens.get(&given::OWN_LAND),
@@ -483,7 +489,13 @@ pub fn owns_first(givens: &Givens, lives: board::LivesOn, farms: bool) -> f64 {
         // Whoever lives from the rent of houses pays none.
         Property => 1.0,
         Study => 0.0,
-    }
+    };
+    (first * more).min(if first >= 1.0 { 1.0 } else { given::MOST_OWN })
+}
+
+/// Of the price of a house, what whoever buys it to live in has to pay on the day.
+pub fn house_down(look: &Look, town: TownId) -> f64 {
+    ["home.down", "law.home_down"].into_iter().filter_map(|x| look.board.effects.to(Some(town), x, None)).fold(look.given(&given::ON_THE_DAY), f64::min).clamp(0.0, 1.0)
 }
 
 /// Rooms in one house of a kind that was built so many storeys high. The facts give a house at

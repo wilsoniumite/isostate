@@ -774,7 +774,7 @@ impl People {
             let a_year = (look.given(&SEA_FEW) + look.given(&SEA_KIN) * kin) * pull / (1.0 + pull) * (1.0 - self.sea.news);
             let town = TownId::new(t);
             let luck = look.luck(self.towns[t].key, "settlers");
-            let n = crate::group::whole(a_year * 7.0 / 365.0, luck);
+            let n = crate::group::whole(a_year * crate::roofs::sails(look, &self.towns[t], f.empty) * 7.0 / 365.0, luck);
             self.sea.came[t] = kin * (1.0 - 7.0 / (365.0 * 20.0)) + n as f64;
             if n == 0 {
                 continue;

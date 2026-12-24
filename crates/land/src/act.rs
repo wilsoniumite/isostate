@@ -687,6 +687,8 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
         let river = if common * 2 > tract.area_m2 { wet } else { 0 };
         let n = make_room(&mut land.tracts[t], (common - river).clamp(0, open), holder);
         give(land, t, Use::Water, holder, n, day);
+        // Nobody lives on a farm that has no field above the water.
+        if land.tracts[t].farmed_m2() == 0 { land.tracts[t].homes.clear(); }
     }
     // Nobody lives in a street under water.
     for id in ask::streets_in(land, &edge.bounds(), day) {

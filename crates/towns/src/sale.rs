@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 /// The part of a group that has a house of its own in a street on the first day. Farmers have theirs on the farm.
 fn owns_first(look: &Look, g: &board::GroupLine) -> f64 {
     let farms = g.lives_on == LivesOn::Land && g.trade.is_none();
-    if farms { 0.0 } else { cost::owns_first(look.givens, g.lives_on, false) }
+    if farms { 0.0 } else { cost::owns_first(look, g.town, g.lives_on, false) }
 }
 
 /// Rooms of a landowner's house (design page 9), and of the usual one.

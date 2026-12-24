@@ -90,6 +90,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     living("students", &|l, v| l.students = v.round() as u32);
     living("away", &|l, v| l.away = v.round() as u32);
     living("schooled", &|l, v| l.schooled = v as f32);
+    living("own_roof", &|l, v| l.own_roof = v as f32);
+    living("on_farms", &|l, v| l.on_farms = v as f32);
+    living("roofless", &|l, v| l.roofless = v.round() as u32);
 
     // ------------------------------------------------------------ groups
     // How many of a group are children, or at work, is not written down: as many of a hundred as at
