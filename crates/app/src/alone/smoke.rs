@@ -46,6 +46,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
+    Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
@@ -63,6 +64,40 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// What is kept of thread, leather, milk and corn, by the one sum for all of them and by what somebody has run short of. No world.
+fn a_shortage_is_learnt() -> Result<String, String> {
+    use judging::{Costs, Lacks, Lived, Need, Of, divides, keeps, keeps_at};
+    let (givens, waits) = (Givens::default(), 0.1);
+    let heard = Lacks::of_anything(&givens);
+    // A fiftieth of a coat, and all of it stands still; most of a shoe; and what is sour by the evening.
+    let [thread, leather, milk] = [(50.0, 0.0), (1.6, 0.05), (1.6, 100.0)].map(|(hurt, wastes)| keeps(&heard, hurt, Costs { waits, wastes }).weeks);
+    if !(thread > 12.0 && thread > 2.0 * leather && leather > 1.0 && milk == 0.0) { return Err(format!("thread for {thread:.1} weeks, leather for {leather:.1}, milk for {milk:.1}")); }
+    // Whoever ran out alone finds bread at the usual price, and is helped by coin; where everybody did coin buys little.
+    let costs = Costs { waits, wastes: 0.1 };
+    let [alone, all] = [1.0, 4.0].map(|dear| keeps(&Lacks { dear, ..heard }, 6.0, costs));
+    if !(alone.coin > alone.weeks && all.weeks > all.coin) { return Err(format!("alone {alone:?}, and where everybody ran out {all:?}")); }
+    // Ten good years, half a year of hunger at three times the price, and forty good years.
+    let (mut lived, corn) = (Lived::default(), Of::Want(WantId(0)));
+    let mut day = Day(0);
+    let mut live = |weeks: i32, had: f64, dear: f64, lived: &mut Lived| {
+        for _ in 0..weeks { day = day + 7; lived.lives(&givens, day, 40.0, corn, had, dear); }
+        let lacks = lived.reckons(&givens, corn, &heard);
+        (keeps(&lacks, lacks.dear * lacks.dear, costs).weeks, lacks)
+    };
+    let (calm, _) = live(520, 1.0, 1.0, &mut lived);
+    let (after, lacks) = live(26, 0.3, 3.0, &mut lived);
+    if lived.short_of(corn).and_then(|s| s.since()).is_none() { return Err("nobody can say since when it is feared".to_string()); }
+    let (later, _) = live(2080, 1.0, 1.0, &mut lived);
+    if !(after > 2.0 * calm && later < 0.7 * after) { return Err(format!("corn for {calm:.1} weeks in calm years, for {after:.1} after the hunger and for {later:.1} forty years on")); }
+    // It is laid in when it is cheap and not in the middle of the dearth.
+    let [cheap, usual, dear] = [0.7, 1.0, 2.5].map(|price| keeps_at(&lacks, lacks.dear * lacks.dear, costs, price));
+    if !(cheap >= usual && dear < 0.5 * usual) { return Err(format!("{cheap:.1} weeks when it is cheap, {usual:.1} at the usual price and {dear:.1} when it is dear")); }
+    // A short purse keeps less of everything, and a full one is not asked twice.
+    let need = [Need { lacks, hurt: 6.0, wastes: 0.1, a_week: 1.0 }, Need { lacks: heard, hurt: 3.0, wastes: 0.0, a_week: 1.0 }];
+    if !(divides(&need, waits, 5.0).0 > divides(&need, waits, 20.0).0 && divides(&need, waits, 1000.0).0 == 0.0) { return Err("a short purse is not felt".to_string()); }
+    Ok(format!("thread for {thread:.0} weeks, leather for {leather:.0}; corn for {calm:.0} weeks in calm years, {after:.0} after a hunger, {later:.0} forty years on"))
+}
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
 fn a_loss_is_learnt() -> Result<String, String> {

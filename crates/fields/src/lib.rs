@@ -65,6 +65,7 @@ mod choose;
 mod dairy;
 mod digs;
 mod estates;
+mod feed;
 mod forest;
 mod gather;
 mod given;

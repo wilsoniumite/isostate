@@ -63,6 +63,8 @@ pub struct TownFarm {
     /// they would let it go after all.
     pub hold: Vec<f32>,
     pub held_at: Vec<f32>,
+    /// What the farmers have run short of that their beasts eat ([`crate::feed`]).
+    pub lived: judging::Lived,
     /// By crop: tonnes of seed that its fields still want, and the part of them that there is seed
     /// for. By good, pounds a tonne for which they would let the seed go. And tonnes of it that they
     /// have lent to families since anybody can remember.
@@ -300,6 +302,7 @@ impl TownFarm {
             fed: [1.0; 2],
             small: Small::new(lay),
             trust: Default::default(),
+            lived: Default::default(),
             bound: 0.0,
             ..Self::default()
         }

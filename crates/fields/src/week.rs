@@ -131,6 +131,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     let mut out = Tray::new();
     let mut changes = Vec::new();
     prices::look_round(look, rows.lay, town, tf, monthly);
+    crate::feed::lived(look, rows.lay, town, tf);
     whole(look, rows, tf, list);
     crowds(look, rows, town, tf, list);
     let mut work = count_work(look, rows, tf, list);
@@ -561,22 +562,27 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         }
     };
     fodder(tf, &lay.rough, grass, bare, bears[0]);
-    fodder(tf, &lay.corn, corn, months.clamp(1.0, 4.0), bears[1]);
+    // Hay is mown once. Corn is to be had all the year, so of that lies there what the sum says, and no more than until the
+    // next harvest.
+    let ahead = crate::feed::for_beasts(look, lay, town, tf, bears[1]) as f32 * 7.0 / 30.4;
+    fodder(tf, &lay.corn, corn, ahead.min(months.max(1.0)), bears[1]);
 
-    // What teams and machines burn in six weeks at today's pace.
+    // What teams and machines burn at today's pace in the week that comes, and in those for which it is kept.
     let mut burns = Load::default();
     // And the beasts that have to stand in the yards for them.
     let mut yards = Load::default();
     for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-        let hours = tf.level[job].max(tf.need[job] * 0.3) * part * h.share / tool.does * 42.0;
-        for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) { burns.add(*g, hours * n); }
+        let hours = tf.level[job].max(tf.need[job] * 0.3) * part * h.share / tool.does * 7.0;
         for (g, n) in stands(look, h, tool.does, tf.yearly[job] * part) { yards.add(g, n); }
         // A team's oats go to somebody else only for more than the hands' work it saves.
         let bill: f32 = h.burns.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
         let times = if bill > 0.0 { (tool.does - h.mind).max(0.0) * tf.wage / bill } else { 0.0 };
         for k in h.burns.iter().filter_map(|(g, _)| lay.good(*g)).map(|k| k as usize) { tf.held_at[k] = tf.held_at[k].max(tf.prices[k] * times); }
-        if let Some((g, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { burns.add(g, hours * n * h.kwh); }
+        // A day without oats is a day on which hands do all of it.
+        let weeks = |g: GoodId| crate::feed::weeks(look, town, tf, g, times as f64) as f32;
+        for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) { burns.add(*g, hours * n * weeks(*g)); }
+        if let Some((g, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { burns.add(g, hours * n * h.kwh * weeks(g)); }
     }
     for (good, n) in burns.0 {
         let there = has(good);
