@@ -108,7 +108,7 @@ A price answers the stock that is there. A merchant who raised it again each wee
 Nobody digs ore before somebody wants iron, and nobody thinks such a chain through from its end. It starts small.
 
 1. **By hand.** One person makes the whole thing at home, from the ore up. The hours it takes are its first price.
-2. **Out of curiosity.** People with a little over buy a few because they are new ([9](09-people.md)): "a tiny, tiny demand source to kickstart the output of something else and to also set a price" (Stella, 19 Dec).
+2. **Out of curiosity.** People with a little over buy a few because they are new ([9](09-people.md)): "a tiny, tiny demand source to kickstart the output of something else and to also set a price" (Stella, 19 Dec). This holds for finished things. For coal and ore no house needs a crumb:† what they would cost if they were dug in earnest anybody can reckon who thinks of using them, and founders do.
 3. **In a small works,** once enough is wanted. It does most steps itself, since there is nobody to buy from, and earns well.
 4. **In many.** Others follow, the price comes down toward the cost in ten or twenty years, and steps split off as trades of their own.
 

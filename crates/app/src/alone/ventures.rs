@@ -70,7 +70,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             let good = h.because.as_ref().and_then(|b| b.args.iter().find_map(|a| if let Arg::Good(g) = a { Some(*g) } else { None }));
             if let (Some(p), Some(why)) = (h.of.iter().find_map(|t| if let Thing::Project(p) = t { Some(*p) } else { None }), &h.because) { reasons.insert(p, (why.word.0.to_string(), good)); }
         }
-        for h in paper.happenings.iter().filter(|h| matches!(h.what, What::FirmFailed | What::WorksClosed | What::FirmFounded | What::WorksOpened)) {
+        for h in paper.happenings.iter().filter(|h| matches!(h.what, What::FirmFailed | What::FollyFed | What::WorksClosed | What::FirmFounded | What::WorksOpened)) {
             let word = h.said.word.0.to_string();
             let failed_firm = word == "works.firm_failed";
             *told.entry((day.year(), word)).or_default() += 1;
