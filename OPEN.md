@@ -203,7 +203,8 @@ What each mender said of their own work, before anything had been run. Check in 
   taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
   with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
   within a week or two; until then the stalls are empty and people live from their larders.
-  (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
+  (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
+  only a town without any takes the old ones over. (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
   coin with them.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of

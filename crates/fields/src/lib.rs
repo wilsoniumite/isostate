@@ -246,13 +246,21 @@ impl Fields {
 
     /// The purse and the barn of a town's farms are open. The old country brings its coin
     /// and its stores; a new town has only what comes along with its tracts.
-    fn opened(&mut self, look: &Look, town: TownId, purse: PurseId, store: StoreId, tray: &mut Tray) {
+    fn opened(&mut self, look: &Look, town: TownId, purse: PurseId, store: StoreId, leases: &mut BTreeMap<TownId, owners::Notary>, tray: &mut Tray) {
         let Some(tf) = self.towns.get_mut(town.index()) else { return };
         (tf.purse, tf.store) = (Some(purse), Some(store));
         let first = tf.first.take();
+        let mut lords: Vec<(owners::Lease, f32)> = Vec::new();
         for (was, share) in std::mem::take(&mut tf.follows) {
             let (Some(old), Some(new)) = (self.towns.get(was as usize), self.towns.get(town.index())) else { continue };
             ground::pass_on(look, TownId(was), old, new, share.min(1.0) as f64, tray);
+            // Nobody pays twice for one field: what goes along is off the leases of the old farms today.
+            let theirs = owners::leases(look, Party::Farms(TownId(was)));
+            for l in &theirs { leases.entry(TownId(was)).or_default().less(std::slice::from_ref(l), l.to, (l.m2 as f64 * share.min(1.0) as f64) as i64); }
+            lords.extend(theirs.into_iter().map(|l| (l, share.min(1.0))));
+        }
+        if !lords.is_empty() && let Some(tf) = self.towns.get(town.index()) {
+            leases.entry(town).or_default().along(lords, owners::is_let(tf));
         }
         let Some(first) = first else { return };
         let who = Party::Farms(town);
@@ -409,7 +417,7 @@ impl Part for Fields {
         }
         for call in &done.calls {
             match call {
-                Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, tray),
+                Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, &mut leases, tray),
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
