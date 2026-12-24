@@ -72,9 +72,9 @@ impl World {
     }
 
     /// Something that is another when a way was laid, bettered or closed.
-    fn lies_there(&self) -> [usize; 3] {
+    fn lies_there(&self) -> [usize; 4] {
         let links = &self.ways.links;
-        [links.len(), links.iter().filter(|(_, l)| l.closed.is_some()).count(), links.iter().map(|(_, l)| l.was.len()).sum()]
+        [links.len(), links.iter().filter(|(_, l)| l.closed.is_some()).count(), links.iter().map(|(_, l)| l.was.len()).sum(), links.iter().map(|(_, l)| (l.toll[0].0 as usize).wrapping_add((l.toll[1].0 as usize).wrapping_mul(7))).fold(0, usize::wrapping_add)]
     }
 
     /// Leaves on the board only what each town had heard of by the end of a year, and gives back the whole:

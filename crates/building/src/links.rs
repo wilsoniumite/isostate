@@ -81,6 +81,9 @@ pub fn hand_link(look: &Look, tray: &mut Tray, who: Party, link: LinkId, to: Par
     for site in ground_of(look, link) { tray.ground(who, tag::OTHER, GroundAct::Hand { site, to }); }
 }
 
+/// The toll that such an answer comes to: what was asked before where there is none.
+pub fn best_toll(asks: [Option<Price>; 2], l: &Link) -> [Price; 2] { [0, 1].map(|i| asks[i].unwrap_or(l.toll[i])) }
+
 /// All pieces of the line that a link is a part of: on both sides as far as the next station, basin or town,
 /// or to where another line of the same owner branches off. In the order in which one goes along it.
 pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
@@ -148,6 +151,26 @@ impl Building {
 
     /// Pays the menders for a year's wear, and says what that is in pounds.
     fn keep_up_link(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, kind: &WayKind) -> f64 {
+        let all = self.wear_of_link(look, town, l, kind);
+        let costs = price_of(look, town, &all);
+        self.costs_a_year.insert(id, costs as f32);
+        let years = { let b = self.behind.entry(Minded::Link(id)).or_insert(0.0); *b += 1.0; *b };
+        let at = self.menders_of(look, town, tray);
+        self.menders[at].offer(look, tray, l.owner, Minded::Link(id), &all, years as f64, years, (1.0 - l.sound).max(0.0), Vec::new());
+        costs
+    }
+
+    /// Pounds that a way takes in a year to keep, by today's prices. None where it is none that is kept.
+    pub(crate) fn costs_of_link(&mut self, look: &Look, id: LinkId) -> Option<f64> {
+        let l = look.ways.links.get(id)?;
+        let kind = look.facts.way_kinds.get(l.kind)?;
+        let town = town_near(look, l.line.at(l.length_m / 2.0)?.0)?;
+        let all = self.wear_of_link(look, town, l, kind);
+        Some(price_of(look, town, &all))
+    }
+
+    /// What a year of frost and wheels takes of it.
+    fn wear_of_link(&mut self, look: &Look, town: TownId, l: &Link, kind: &WayKind) -> bill::Stage {
         let mut all = bill::Stage::default();
         let mut parts: Vec<(BuildId, f64)> = kind.metre.iter().map(|(b, n)| (*b, n * l.length_m * l.lanes.max(1) as f64)).collect();
         for p in &l.pieces {
@@ -158,12 +181,7 @@ impl Building {
             one.goods.iter().for_each(|(g, a)| bill::put(&mut all.goods, *g, a * n));
             one.hours.iter().for_each(|(t, h)| bill::put(&mut all.hours, *t, h * n));
         }
-        let costs = price_of(look, town, &all);
-        self.costs_a_year.insert(id, costs as f32);
-        let years = { let b = self.behind.entry(Minded::Link(id)).or_insert(0.0); *b += 1.0; *b };
-        let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, l.owner, Minded::Link(id), &all, years as f64, years, (1.0 - l.sound).max(0.0), Vec::new());
-        costs
+        all
     }
 
     /// Moves the toll a step, and counts the years in which it did not pay for the upkeep.
@@ -235,7 +253,7 @@ impl Building {
     /// owner whose tolls bring something feels his way (None). But if everybody goes by another way,
     /// he can see what that costs them, and asks so much that they gain by coming back; and if
     /// they come although nobody thought they would, he begins to ask something.
-    fn asks_anew(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
+    pub(crate) fn asks_anew(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
         let none = [None, None];
         let Some([a, b]) = self.link_towns.get(&id).copied() else { return none };
         if a == b { return self.asks_a_works(look, town, id, l); }
@@ -321,7 +339,7 @@ impl Building {
 
     /// The same for all pieces of a line. One that is only `left` keeps its bed, for whoever goes there on
     /// foot.
-    fn close_line(&mut self, look: &Look, tray: &mut Tray, line: &[LinkId], why: Said, left: bool) -> bool {
+    pub(crate) fn close_line(&mut self, look: &Look, tray: &mut Tray, line: &[LinkId], why: Said, left: bool) -> bool {
         let line: Vec<LinkId> = line.iter().copied().filter(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())).collect();
         // The longest of its pieces speaks for all.
         let Some((id, l)) = line.iter().map(|id| (*id, &look.ways.links[*id])).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m).then(b.0.cmp(&a.0))) else { return false };
