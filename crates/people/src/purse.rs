@@ -344,7 +344,9 @@ pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
         for _ in 0..4 {
             plan(ctx, town, g, hi);
             let all: f64 = bill(ctx, town, g).iter().enumerate().filter(|c| Some(c.0) != kit.room).map(|c| c.1).sum();
-            if all <= 0.0 || (all / left - 1.0).abs() < 0.005 { break; }
+            // Whoever has nothing left when the rent is paid, where nothing is sold that keeps him alive, has no
+            // purse to hold it against.
+            if left <= 0.0 || all <= 0.0 || (all / left - 1.0).abs() < 0.005 { break; }
             hi += ANSWERS * maths::ln(all / left);
         }
         hi
