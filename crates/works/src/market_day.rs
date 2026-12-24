@@ -229,7 +229,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     };
     if now + soon <= 0.0 { return; }
     let mends = w.mends.iter().filter(|m| of(&m.goods, good) > 0.0).map(|m| m.bears).fold(0.0, f64::max);
-    let bears = bears(w, good, look).max(usual * mends).max(machine::worth(w, good, look));
+    let bears = bears(w, good, look).max(holds_up(w, good, look)).max(usual * mends).max(machine::worth(w, good, look));
     let most = pressed(look, bears, usual, now, now + soon);
     if most <= 0.0 { return; }
     // Wages come first. What is left goes to the goods by their weight in what it buys, and
@@ -264,6 +264,28 @@ fn bears_times(l: &Line, w: &Workplace, look: &Look) -> f64 {
 /// the dearer it got, the more he would offer for it.
 fn bears(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     w.lines.iter().filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0).map(|l| of(&l.sum.at, good) * bears_times(l, w, look)).fold(0.0, f64::max)
+}
+
+/// What it is worth to a works that this one thing does not hold up all the rest.
+///
+/// By its weight in the bill a shoemaker would give a farthing more for thread, and stand idle for a month beside a hide that is cut
+/// already, while whoever sews at home gives ten times the price. So for something small he goes up until his whole bill feels it. And where all
+/// else lies there and is paid for, whatever the run leaves over is there for the one thing that is lacking: nothing else asks for a part of it.
+fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
+    let Some(store) = w.store else { return 0.0 };
+    let there = |g: GoodId, much: f64| look.books.has(store, g).to_f64() + w.shelf(g).map_or(0.0, |s| w.shelves[s].drawn) >= much;
+    w.lines
+        .iter()
+        .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
+        .map(|l| {
+            let (at, amount) = (of(&l.sum.at, good), of(&l.sum.takes, good));
+            // Half a week's work, or a run where that is more.
+            let half = (l.wished * 0.5).max(1e-9);
+            let only = l.sum.takes.iter().all(|(g, a)| *g == good || !needed(look, l.recipe, *g) || there(*g, a * half));
+            let gain = if only { (brings_now(l, w, look) - l.sum.gross).max(0.0) } else { 0.0 };
+            at + gain.max(l.sum.gross * look.given(&TRIFLE)) / amount
+        })
+        .fold(0.0, f64::max)
 }
 
 // ---------------------------------------------------------------- hands

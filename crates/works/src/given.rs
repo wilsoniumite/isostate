@@ -7,6 +7,8 @@
 pub use cost::{FIRST_WAGE, WAITING, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
+    /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
+    TRIFLE = 0.02, "share", Chosen, "a guess: nobody sends his men home for want of thread that is one part in fifty of what a shoe costs him";
     /// Of what its plant cost, less wear, the part that somebody who lets a works have goods on trust counts on.
     PLANT_SEEN = 0.5, "share", Chosen, "a guess: benches and tools fetch about half when they have to go";
     /// How far people differ in patience: two in three lie within this share of the middle.
