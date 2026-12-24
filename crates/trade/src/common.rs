@@ -239,7 +239,7 @@ impl Common {
         let c = self.crowd(town, good);
         // Where nobody sells any, not all who ask would give what a merchant reckons with ([`goes_for`]): only that part of them
         // is wanted there, as founders count it.
-        let part = if l.price.is_some() { 1.0 } else { l.would_pay(None).map_or(0.0, |w| w.1) };
+        let part = if l.price.is_some() { 1.0 } else { judging::would_pay(l.keenest(), l.was(None)).map_or(0.0, |w| w.1) };
         [l.used.to_f64().max(l.sold.to_f64() - c.takes as f64).max(0.0), (l.lacking().to_f64() - c.vain as f64).max(0.0) * part]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
@@ -330,7 +330,7 @@ pub(crate) fn line(look: &Look, town: TownId, ware: WareId) -> WareLine {
 /// all, whatever people remember of one.
 pub(crate) fn goes_for(l: &WareLine) -> Option<f64> {
     if l.price.is_some() { return l.going.or(l.price).map(Price::to_f64); }
-    if l.turned_away.is_some() { return l.would_pay(None).map(|w| w.0); }
+    if l.turned_away.is_some() { return judging::would_pay(l.keenest(), l.was(None)).map(|w| w.0); }
     l.going.map(Price::to_f64)
 }
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {

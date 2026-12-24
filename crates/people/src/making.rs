@@ -313,8 +313,8 @@ const STEPS_OF_ONE: u32 = 8;
 /// takes to be known.
 const NEW_BENCH: i32 = 120;
 
-/// What those would give who go without ([`board::WareLine::would_pay`]), where more people go without the thing than get it. None where most who ask for it have it.
-fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { line.would_pay(None) } else { None } }
+/// What those would give who go without ([`judging::would_pay`]), where more people go without the thing than get it. None where most who ask for it have it.
+fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { judging::would_pay(line.keenest(), line.was(None)) } else { None } }
 
 /// What the hands of this town could make, once a week.
 pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
@@ -583,10 +583,10 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         // shades that. An ask that remembered itself would drift away from its cost.
         let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
         let floor = Price::from_f64(o.floor);
-        let worth = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
+        let worth = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.temper.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
         let least = Price::from_f64(if Some(o.good) == main { least } else { 0.0 });
         let stood = o.ask;
-        o.ask = if seen.raw { g.habit.of_the_day(worth, least, weeks, WEEKS_WANTED) } else { g.habit.next_ask(worth, least, weeks, WEEKS_WANTED) };
+        o.ask = if seen.raw { g.temper.habit.of_the_day(worth, least, weeks, WEEKS_WANTED) } else { g.temper.habit.next_ask(worth, least, weeks, WEEKS_WANTED) };
         // While his shelf is all but empty he does not begin again from what a coat was worth in other years, but goes on
         // from his own last price, week by week: as far as the next door, where some are left, and beyond that in the measure
         // in which people go home without, up to what those would have given. So does every workshop. Else a town
@@ -596,7 +596,7 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
         let most = if line.lacking().is_some() { line.turned_away.or(line.next) } else { line.next };
         if !seen.raw && weeks < WEEKS_WANTED && stood.0 > 0 && let Some(most) = most {
-            let up = g.habit.next_among(stood, least, weeks, WEEKS_WANTED, line.next.or(line.price), vain);
+            let up = g.temper.habit.next_among(stood, least, weeks, WEEKS_WANTED, line.next.or(line.price), vain);
             o.ask = o.ask.max(up.min(most));
         }
     }

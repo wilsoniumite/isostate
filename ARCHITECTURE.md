@@ -84,6 +84,7 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `ways` | every path, canal and railway; how to find a line | who wants to travel |
 | `books` | every coin, load and promise | whether a payment is wise |
 | `market` | who asks and who bids today | what is being sold |
+| `judging` | what a person carries, a temper and what he has lost, and one sum for each question that many ask alike: how likely a loss is, what those would give who go without | who is asking, places, prices; it holds nothing and looks nothing up, and is handed the temper, the memories and all he knows |
 | `cost` | how to add up a cost, a bill, a worth | anything of its own; it has no memory |
 | `board` | what all can see | how it came about |
 | the nine | their own people, works, tracts, shelves, projects, streets, loans, laws, ideas | each other |
@@ -97,6 +98,13 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `views`, `screens` | which figure each map and page shows | how the figure came about |
 | `sound` | how each sound is put together by rules, and mixing | why a train passes |
 | `app` | the window; everything that can be done by command | |
+
+**`cost` says what a thing costs, and `judging` what somebody of this temper, who has been through this, would do about
+it.** Neither remembers anything: a family's memory of its losses is kept by `people`, a firm's by `works`, a banker's by
+`banks`, all in the one form that stands in `judging`. It stands under the board and not above `cost`, for two
+reasons: the line of a family on the board carries its temper, and `cost` itself asks there how likely a loss
+is, when goods are let go on trust. So a judgement cannot look at the board, and nobody can judge by what he has not been
+told.
 
 **The nine are parts of the program, and not nine kinds of people.** `knowing` holds a system, what is known where and
 who hears whom, and decides one thing only, where to bore. `towns` speaks for landlords, for whoever founds a market
@@ -136,6 +144,7 @@ any list in `facts/`, any map view, all of the drawing.
 | A kind of way | an entry in `facts/ways.toml` |
 | Another way of dividing people | `people`, and one field on its page of the board |
 | Another way for prices to be found | `market` |
+| A question that several kinds of people ask alike | one sum in `judging`; the memory it needs is another row of `judging::Lived` |
 | Another service of banks | one more kind of promise in `books`, one rule in `banks` |
 | A map view or graph | one line in `views` |
 | Regions of any shape | nothing: a region is an outline |

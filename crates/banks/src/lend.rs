@@ -36,8 +36,10 @@
 //! # The most that anybody is asked
 //!
 //! There is an end to what a bank asks, also where no law says so. Whoever risks his own money wants about ten in
-//! a hundred for it. If a loan cost more than that, a sound borrower would look for a partner instead, and only those would
-//! still come who do not mean to pay, or who have nothing left to lose. So a banker asks no more than he wants for his own coin.
+//! a hundred for it, and as much more as he has learnt to lose. If a loan cost more than that, a sound borrower would look for a
+//! partner instead, and only those would still come who do not mean to pay, or who have nothing left to lose. So a banker asks no
+//! more than those of his town ask who would come in as partners (`cost::partners_ask`): after a crash that is more, since they
+//! are afraid too.
 //! Without this one bank, after some bad years, asked 110 in a hundred of whoever came with a plan, because it had
 //! learnt to lose as much; and there were always some with a roof half on who took it.
 //!
@@ -240,8 +242,8 @@ impl Bank {
             self.asks = [0.0; 2];
             return;
         }
-        // More than he wants for his own coin no banker asks, and no more than the law lets him.
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(self.patience);
+        // More than a partner would want no banker asks, and no more than the law lets him.
+        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::partners_ask(look, self.town));
         for kind in Ware::LOANS {
             let ware = look.facts.ware(Ware::Loan(kind));
             if !look.meets(self.town, ware) {

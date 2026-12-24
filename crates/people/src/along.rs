@@ -190,7 +190,7 @@ impl Group {
             return;
         }
         // What it earned since the last week was added up was paid to those who stayed.
-        (self.phase, self.habit) = (was.phase, was.habit);
+        (self.phase, self.temper) = (was.phase, was.temper);
         (self.wants, self.slots, self.healed, self.gates) = (was.wants, was.slots, was.healed, was.gates);
         (self.school_to, self.school_need, self.school_got, self.school_had) = (was.school_to, was.school_need, was.school_got, was.school_had);
         (self.ln_worth, self.poor, self.mouths, self.taken) = (was.ln_worth, was.poor, was.mouths, was.taken * share as f32);

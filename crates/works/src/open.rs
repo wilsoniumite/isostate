@@ -11,7 +11,7 @@
 
 use crate::Works;
 use crate::edit::{stand_up, take_free_ground};
-use crate::found::mind;
+use crate::found::temper;
 use crate::given::*;
 use crate::memory::*;
 use crate::{mine, roofs};
@@ -190,11 +190,11 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
             roofs::add(all, host, recipe, build, one, key, a_week, look);
             continue;
         }
-        let mind = mind(look, key);
+        let temper = temper(look, key);
         let with = if small { None } else { roofs::firm_of(all, users, look, town, recipe) };
-        let firm = with.unwrap_or_else(|| all.new_firm(town, key, mind.patience, look, tray));
+        let firm = with.unwrap_or_else(|| all.new_firm(town, key, temper, look, tray));
         let at = lode.map_or(opening.towns[n].at, |l| l.1);
-        let id = all.new_works(firm, town, good, at, small, key, mind, look, tray);
+        let id = all.new_works(firm, town, good, at, small, key, temper.habit, look, tray);
         let size = if small { one * many as f64 } else { one };
         // Whoever sank the shaft paid for all its metres, down to where the first ore lies.
         let sunk = lode.filter(|l| !l.0.open).and_then(|l| cost::shaft(look, town, build, size, l.0.depth_m as f64)).map_or(0.0, |b| b.coin);

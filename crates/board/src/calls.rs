@@ -2,6 +2,7 @@
 
 use base::*;
 use books::Pledge;
+use facts::LoanKind;
 use land::{Plot, StreetPlan};
 use serde::{Deserialize, Serialize};
 use ways::LinePlan;
@@ -80,8 +81,9 @@ pub enum Call {
     // From `banks`
     /// Cannot pay, and owes more than they have. The new owner takes over what they held.
     Failed { who: Party, to: Party, pledge: Option<Pledge> },
-    /// Goods that `to` had let `who` have on trust will never be paid for, or not so much of it, because `who` has failed.
-    NotPaid { who: Party, to: Party, lost: Coin },
+    /// So much of what `who` owes `to` will never be paid, because `who` has failed: on a loan of the kind that
+    /// `lent` says, or, where it says nothing, for goods had on trust.
+    NotPaid { who: Party, to: Party, lost: Coin, lent: Option<LoanKind> },
     BankStopped { bank: BankId, savers_lose: f32 },
 
     // From `people`

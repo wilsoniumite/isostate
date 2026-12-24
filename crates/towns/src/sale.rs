@@ -120,7 +120,7 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
             // As long as it stands, or as long as anybody reckons, at what he asks for waiting; and never for
             // less than its stones and beams are worth.
             const STONES: f64 = 0.05;
-            let price = (brings * maths::annuity(today::patience(look, h.owner), 60.0)).max(STONES * home.cost as f64 * rooms / (home.rooms as f64).max(0.1));
+            let price = (brings * maths::annuity(today::temper(look, h.owner).patience(), 60.0)).max(STONES * home.cost as f64 * rooms / (home.rooms as f64).max(0.1));
             out.push((price / rooms, HouseLine { street: *sid, row: h.row(), count, empty, price: price as f32, rooms: rooms as f32, keep: keep as f32, better: better as f32, purse }));
         }
     }

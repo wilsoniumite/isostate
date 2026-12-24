@@ -72,6 +72,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `market` | The market alone: three made-up towns and one good |
 | `lines` | The line finder alone: a road, a railway or a canal over ten small made-up landscapes |
 | `same` | Lives a region twice at once (put away and taken up again, or on one thread and on eight) and says on which day, in which part and in which figure the two first differ |
+| `loans` | What loans cost and what was lost on them, month by month and town by town, and what was founded: a sheet for a graph of interest beside losses |
 | `towns` | How many towns, posts and villages there are, and how far it is to market |
 | `mine` | One mine from year to year |
 | `matter` | What the facts come to: every good, and what cannot be made |
@@ -141,7 +142,8 @@ The parts, from the ground up. Each may use only those before it:
 base  facts            numbers, names, chance / what can be made of what
 matter  planet         worked out before a game begins
 land  ways  books      three ledgers: ground, ways, coin and goods and promises
-market  board  cost    how a price comes about / what all can see / what a thing costs
+market  judging        how a price comes about / how people judge: tempers, what was lost, shared questions
+board  cost            what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving
 kit  drawn             the list of pieces / how they are drawn

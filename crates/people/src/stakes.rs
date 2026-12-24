@@ -8,6 +8,10 @@
 //! is spread over several of those who ask. Whoever joins pays and has its share written down
 //! on the same day.
 //!
+//! It is told what the thing should earn, and believes it, but for what such promises have cost it so far:
+//! that comes on top of what it asks for waiting ([`judging::asks`], [`crate::placed`]). So after calm
+//! years any mill finds its coin, and after a crash not even a good one.
+//!
 //! A line is another matter for whoever holds ground beside it. His corn is cheaper to cart and his
 //! field worth more once it is there, and so he puts coin into a road that nobody else would touch:
 //! as much as makes up, with what it earns, for what he asks for waiting, and no more than his part of
@@ -22,6 +26,7 @@
 use crate::TAG_STAKE;
 use crate::given::*;
 use crate::group::{Group, whole};
+use crate::placed::PutIn;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{Call, Tray};
@@ -66,7 +71,9 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     if town.askers.is_empty() || g.kind.lives == board::LivesOn::Study {
         return;
     }
-    let asks = g.habit.patience;
+    // Ground does not fail.
+    let (waits, fears) = (g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
+    let into_one = (ctx.given(&INTO_ONE) * g.temper.bold).min(1.0);
     let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
@@ -78,13 +85,13 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         // Heard on one evening, thought about on one of the seven days after it.
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
         // Ground is as safe as anything there is.
-        let asks = if a.m2 > 0 { asks * ctx.given(&GROUND_ASKS) } else { asks };
+        let asks = if a.m2 > 0 { waits * ctx.given(&GROUND_ASKS) } else { judging::asks(waits, fears) };
         if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
-        let for_its_shares = if a.earns > asks { spare * ctx.given(&INTO_ONE) * (1.0 - asks / a.earns) * likes } else { 0.0 };
+        let for_its_shares = if a.earns > asks { spare * into_one * (1.0 - asks / a.earns) * likes } else { 0.0 };
         let for_its_road = if ground * a.along > 0.0 {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
@@ -139,5 +146,6 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         has -= pays;
         spare -= pays.to_f64();
         g.owns = true;
+        g.put_in.push(PutIn { with: a.by, coin: pays, day: ctx.day });
     }
 }
