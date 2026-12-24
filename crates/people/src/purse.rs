@@ -210,7 +210,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // has nothing at fifty does not go hungry to have it at fifty-two.
         const GROWN: f64 = 18.0;
         let put_by = kept - coming * ctx.given(&PURSE_YEARS);
-        let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age);
+        let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age) * stops(g);
         let soon = ctx.given(&CATCH_UP_YEARS);
         let a_life = (ctx.given(&RESTS_FROM) - GROWN).max(soon);
         coming + put_by.min(0.0) / soon + if put_by > wish { (put_by - wish) / soon } else { (put_by.max(0.0) - wish) / a_life }
@@ -406,14 +406,20 @@ fn came(ctx: &Ctx, g: &Group, w: usize) -> f64 {
 ///
 /// What is put by beyond a purse for bad weeks is for the years when the strength is gone, and those are
 /// far off. An hour is worth what comes in in one. Whoever has the rents of a village buys an hour of his own
-/// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends.
+/// with a hundred of the hired man's, so a pound put by is worth little to him, and he spends. And as far as
+/// it comes in without his working it goes on when he is old ([`stops`]).
 fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let own = g.net() / (g.grown_ups().max(1) as f64 * working::year(town).max(1.0));
     let hour = f64::max(working::common_hour(ctx, town), own);
     let years = g.last_coin.to_f64().max(0.0) / g.net().max(1e-6);
     let far = maths::pow(1.0 + ctx.given(&cost::WAITING), -ctx.given(&LATER));
-    maths::ln(town.times.rest * ctx.given(&TOIL) * far / hour) - maths::ln(1.0 + years)
+    maths::ln(town.times.rest * ctx.given(&TOIL) * far * stops(g).max(1e-3) / hour) - maths::ln(1.0 + years)
 }
+
+/// The part of what comes in that stops when the strength is gone. Rents, shares and a pension go on: whoever
+/// lives from them has nothing to save for. Landlords who put by a third of their rents like a careful
+/// weaver were what left the hands idle that would have worked for them.
+fn stops(g: &Group) -> f64 { (1.0 - g.unearned() / g.yearly().max(1e-9)).clamp(0.0, 1.0) }
 
 /// Coin beyond some weeks' needs goes to the bank, and comes back when the purse is thin.
 fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
