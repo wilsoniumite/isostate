@@ -142,6 +142,9 @@ pub struct TownFarm {
     /// What has left the barn in about a year, by good, in measures: all of it, and what never
     /// had to go to town because somebody out here had it, the beasts or the village.
     pub went: Vec<[f32; 2]>,
+    /// People on its land, on the first day only: what the plan of that day reckons with.
+    #[serde(skip)]
+    pub on_land: f32,
     /// Share of the town's people who live in its villages. It stands for the above while
     /// nobody has bought anything yet.
     pub villagers: f32,

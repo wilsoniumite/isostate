@@ -93,8 +93,10 @@ struct Taken {
     trees: f64,
     trees_wanted: f64,
     dearer: Vec<(GoodId, f64)>,
-    /// How much of what could be ploughed was, when this was counted.
+    /// How much of what could be ploughed was, when this was counted; and hectares that would have to be
+    /// sown for the families on the land to have their bread from their own part of it.
     tilled: f64,
+    bread: f64,
 }
 
 impl Taken {
@@ -119,6 +121,7 @@ impl Country {
             let key = look.board.towns.get(TownId(t as u32)).map_or_else(|| key_of(&first.name), |l| l.key);
             let mut tf = TownFarm::new(key, &f.lay);
             tf.let_share = look.given(&LET_SHARE) as f32;
+            tf.on_land = first.country_people as f32;
             // What the villages eat and burn of theirs never goes to town.
             tf.villagers = (first.country_people as f64 / (first.people + first.country_people).max(1) as f64) as f32;
             f.towns.push(tf);
@@ -451,7 +454,7 @@ impl Country {
         // farmers lay it down to pasture in the first years, and have no beasts for that.
         let mut ground = ground;
         ground.tilled = self.tilled;
-        if ground.may > 0.0 { self.tilled = (self.tilled * maths::pow((ground.fields / ground.may).clamp(0.1, 10.0), 0.7)).clamp(0.02, 1.0); }
+        if ground.may > 0.0 { self.tilled = (self.tilled * maths::pow((ground.fields.max(ground.bread) / ground.may).clamp(0.1, 10.0), 0.7)).clamp(0.02, 1.0); }
         self.ground = ground;
         self.yields = bears;
         let f = &mut self.f;
@@ -593,6 +596,15 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         gives(herd).into_iter().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))
     }).collect();
     let out_of = |k: &(u16, f32), tonnes: f64| (k.0 as usize, tonnes * k.1 as f64);
+    // Whoever lives from a field sows his bread first (`held::bread_first`), whatever the country as a
+    // whole reckons to live on. For that there has to be field enough.
+    let bread = {
+        let best = |y: &[f64]| (0..crops).filter(|c| lay.crops[*c].cover == PLOUGH).map(|c| y[c] * lay.feeds[c] as f64).fold(0.0, f64::max);
+        let (mut feeds, mut own, mut all) = (0.0, 0.0, 0.0);
+        for (v, y) in minds.iter().zip(&yields) { (feeds, own, all) = (feeds + best(y) * ha(v), own + v.would as f64 * ha(v), all + ha(v)); }
+        let on_land = f.towns.iter().map(|t| t.on_land as f64).sum::<f64>() / each;
+        if feeds > 0.0 && own > 0.0 { on_land * look.given(&cost::EATS) / (feeds / all) / (own / all) } else { 0.0 }
+    };
     let mut taken = Taken::default();
     for round in 0..FITTED {
         // What all of it comes to now.
@@ -662,7 +674,7 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
             let fields: f64 = minds.iter().map(sown).sum();
             let of = |cover: usize| minds.iter().map(|v| f.ground[v.tract][cover] as f64).sum::<f64>();
             let trees = of(ORCHARD);
-            taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted, dearer, tilled: 1.0 };
+            taken = Taken { may, fields, there: may + there + trees, wanted: fields + eaten + trees_wanted, mown: of(MEADOW), trees, trees_wanted, dearer, tilled: 1.0, bread };
             break;
         }
         for v in minds.iter_mut() {

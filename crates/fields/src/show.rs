@@ -405,6 +405,12 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
         out.push((format!("small.{n}"), x as f64));
     }
+    // Dry tonnes of grass that beasts could eat in a year on the pastures and commons of the town, and
+    // what those that are there want of it.
+    let on = |i: &usize| f.town_of[*i] == town.0 && *i < lay.place.len();
+    let grows: f64 = (0..f.town_of.len()).filter(on).map(|i| winter::grazing(&f.ground[i], f.lives[i].turf, 1.0) * lay.place[i].grass as f64 * look.given(&GRASS_EATEN)).sum();
+    let wants = |of: &dyn Fn(&Beasts) -> f32| (0..f.town_of.len()).filter(on).map(|i| f.lives[i].herds.iter().filter(|b| b.kind != NONE && !lay.herds[b.kind as usize].shed).map(|b| { let k = &lay.herds[b.kind as usize]; (of(b) * k.eats * k.grass * (1.0 - lay.place[i].winter)) as f64 }).sum::<f64>()).sum::<f64>();
+    out.extend([("grass.grows", grows), ("grass.eaten", wants(&|b| b.heads)), ("grass.meant", wants(&|b| b.want))].map(|(n, x)| (n.to_string(), x)));
     for (n, w) in s.work.iter().enumerate() {
         out.push((format!("small.work.{n}.pays"), w.0 as f64));
         out.push((format!("small.work.{n}.hours"), w.1 as f64));
