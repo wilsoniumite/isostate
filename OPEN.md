@@ -228,7 +228,7 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **planet, land and ways**
 * A new line is held against the outlines of yards with its whole width and a margin. Only along an old track is it not: a yard whose wall stands within half a road's width of one can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m. Houses along a street are still looked at by the middle of the line, every fifteen metres.
-* **What still keeps a village without a lane** (24 December, first morning of the small regions: 3 of 634 villages of planet 7, 49 of 944 of planet 5, `ways/line/level.rs`). Some ten lanes, and all villages beyond
+* **What still keeps a village without a lane** (24 December, first morning of the small regions: 3 of 634 villages of planet 7 and 10 of 1,033 with a settled start, 49 of 944 of planet 5, `ways/line/level.rs`). Some ten lanes, and all villages beyond
   them. (a) In half of these cases a public house of the parish stands so near to the village's own spot that the lane, once its corners are rounded, comes nearer to its wall than half its width and two metres. Nobody sells such a yard, so there is no lane at
   all, though a cart would pass along the wall. (b) The others are coasts of planet 5 where the land falls by forty to eighty in a hundred down to the water, and the search from afar still lands a boat there. It looks at the ground every 75 m, and
   where a boat could land better a kilometre on it does not see that it should.

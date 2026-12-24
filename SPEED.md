@@ -4,17 +4,17 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds
 
-Small regions (`--quick --cut 120,160 --before 0`), seconds of work on one thread (`--stopwatch --work`), main of that evening without and
-with the cuts, both built alike and run one after the other:
+Small regions (`--quick --cut 120,160 --before 0`), seconds of work on one thread (`--stopwatch --work`), main of 22:46 that evening
+without and with the cuts, both built alike, the mean of three turns one after the other. A single run lies up to a seventh beside its mean:
 
 | | Planet 7 | Planet 5 |
 |---|---|---|
-| Until the region stands | 30.9 → **22.3** | 54.0 → **40.3** |
-| · the plan of the first day | 21.5 → **11.3** | 39.3 → **21.1** |
-| · roads and lanes of old | in the first week → 3.2 | in the first week → 6.1 |
-| The first year | 38.0 → **23.8** | 59.8 → **31.8** |
-| · lanes to the villages | 11.5 → **1.2** | 21.3 → **1.7** |
-| Beginning and first year together | 67 → **47** | 112 → **74** |
+| Until the region stands | 26.8 → **21.0** | 42.6 → **33.5** |
+| · the plan of the first day | 20.1 → **10.9** | 31.1 → **16.7** |
+| · roads and lanes of old | in the first week → 3.0 | in the first week → 5.9 |
+| The first year | 35.9 → **23.5** | 53.7 → **34.1** |
+| · lanes to the villages | 11.3 → **1.0** | 19.1 → **1.5** |
+| Beginning and first year together | 66 → **47** | 99 → **71** |
 
 * **Lanes.** 800 to 1,200 searches of 12 to 18 thousandths of a second each. One takes a third of that: a track is looked for no
   closer than the ground is known, it follows the ground (every hand's breadth between two looks was dug and filled before), and what is still to come is
@@ -28,11 +28,17 @@ What was tried and left out: reckoning a cost anew only where something it hangs
 nearly everything sinks, and keeping count cost what it saved. Leaving ways out from the start of which nobody may hear gave a fourteenth of that step and is not worth its lines. And judging a region
 only by the belt of the ball in which it lies (`planet/src/region/offer.rs`): on a ball of 350 kilometres the belt is most of it, and it took longer.
 
-Lanes lie otherwise, so marks moved with the first and the second of these commits. Held against main at the end of 1751 under four kinds of luck: people 195,100 and 195,100 (planet 7), 303,300 and 303,400
-(planet 5); deaths in 1751 4,959 and 4,928, 7,680 and 7,710; works 284 and 285, 447 and 466; wheat at 1.9 and 1.5 pounds, 1.7 and 1.7, where one kind of luck differs from another by three times;
-lanes 3,200 and 3,110 km, 5,030 and 4,960; and to market it is 34.6 and 32.1 km, 44.5 and 40.3, because roads are there from the first morning on. The other commits changed no history
-but the last: in main 161 of 634 villages (planet 7) and 170 of 1,035 had no way to their market once the lanes were laid, since no height was found for a lane up a long slope or down to
-a river. Now it is 2 of 634 and 11 of 1,033, and people, deaths, works and prices still come out alike (four kinds of luck: 195,100 people and 4,900 deaths, 303,400 and 7,630).
+Lanes lie otherwise, so marks moved with the commits on lanes; the others changed no history (planets 7 and 5, the first year). Held against main at the
+end of 1751 under four kinds of luck, with the lanes as they lie now: people 194,900 and 195,000 (planet 7), 303,400 and 303,500 (planet 5); deaths in 1751 5,025 and 4,979,
+7,594 and 7,647; of hunger 223 and 157, 203 and 198; works 260 and 275, 467 and 464; wheat at 1.9 and 2.5 pounds, 2.1 and 1.7, where one kind of luck differs from
+another by four times; lanes 3,203 and 3,259 km, 4,912 and 4,852; to market it is 35.3 and 32.8 km, 41.9 and 38.2, because roads are there from the first morning on.
+1900 and 1990 (planet 7) are lived through as before.
+
+**The lanes that were missing.** In main 161 of 634 villages of planet 7 had no way to their market once the lanes were laid. In 57 of 69 tries that failed it
+was the shore: the course touched a square of the coarse sheet that is called sea, where the land itself is dry or the water a hand deep, and
+over water only a bridge might lie. The first cure laid such a lane on the ground as it was, up cliffs and along the bed of the sea. Now the land itself is asked where the water is and how deep (`ways/line/level.rs`),
+a cart wades what a ford's depth allows, a boat takes it over the rest, and 631 of 634 have their lane, and 1,023 of 1,033 with a settled start.
+And of the lanes to one place one is laid in a round, so that the next turns into it: 102 km of 2,177 have another lane within a hundred metres, where it was 119 of 2,346 (planet 7).
 
 ### What a build costs
 

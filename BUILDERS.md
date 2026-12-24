@@ -99,7 +99,7 @@ another piece of the program is compiled anew. Seconds of the processors, all th
 * **Build what you need: `cargo build --release -p app --bin iso-run`.** Without the last two words the window is linked as well.
 * **`cargo check -p CRATE` first,** as long as there are errors to find. It costs next to nothing.
 * **Do not set** `CARGO_INCREMENTAL`, `RUSTFLAGS` or a `CARGO_PROFILE_...` of your own, and never build with
-  `--profile shipped`: each of them is another set of everything, compiled from the start.
+  `--profile shipped` but for a figure of speed (below): each of them is another set of everything, compiled from the start.
 * **Leave `target` where it is** while your piece is not in. What saves the work lies in `target/release/incremental` (some 4 GB).
   After `cargo clean` all of it is built again.
 * **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too, and
@@ -107,8 +107,8 @@ another piece of the program is compiled anew. Seconds of the processors, all th
 * **`iso-run check --all` costs as much as four builds** (1,000 seconds of the processors). While you work run `--only WORD`, and all of them before you hand in.
 * **What is dear is a new field** in anything that `World` holds, since all that hold a world are compiled anew
   with it (`world`, `game`, `screens`, `app`). So put the fields that a piece needs in together, and fill them afterwards.
-* **Runs take a seventh longer** than with the program that is shipped (`cargo build --profile shipped -p app`, which only
-  `packing/` uses). The history is the same to the last bit, so marks may be held against each other. Only a figure of speed
+* **Runs take a seventh longer** than with the program that is shipped (`cargo build --profile shipped -p app`, for
+  `packing/` and whoever plays from the source). The history is the same to the last bit, so marks may be held against each other. Only a figure of speed
   for `SPEED.md` is taken with the shipped one, old and new alike.
 
 ## What the facts are like now
