@@ -285,9 +285,11 @@ What each mender said of their own work, before anything had been run. Check in 
   luck over five years, with and without the mends, are in the table under this entry.
   **What holds back most is still the carters' room** (second look, same evening). The tool said "is sending some" of every load that a carter had cut to a part, so
   the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
-  1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
-  and 1751** in three lucks of four: in `fields/week.rs`, `spread`, the farms bid a quarter more than last week's price for what they lack, every week, with no regard to what it adds to a harvest, so
-  it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`.
+  1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung was half to nine tenths of these pounds in 1750
+  and 1751** in three lucks of four: the farms bid a quarter more than last week's price for what they lacked, every week, so it climbed from a penny to 60 to 500 pounds a tonne, and families laid out
+  70,000 pounds a year on it in Torhaven alone. Mended when this was merged: each tract knows what a tonne of lime, fertiliser or dung adds to its harvests (`Farm::feeds_worth`), and goes without where it costs more.
+  In one luck its dearest price at the end of 1750 fell from 154 to 16 pounds a tonne, and some thousand tonnes are on offer where it was a dozen. Sixteen is still a hundred times
+  what it costs: for a few tonnes a week it is worth that to fields of something that is itself far too dear (see h); nobody has followed which.
   **And second the merchants' own price** (`Says::ShelfFull`, 28 to 87 gaps at a time and up to 36 in 100 of the worth): the goods lie in the dear town, and whoever has them asks the going price and no less.
   In 1751 a house of Longworth had 100 to 165 cattle standing in Stenwood that had cost it 1.2 pounds, asked 2 to 3 and sold 7 to 30 a week. That gap stood over 43 weeks on end in the program first
   handed in and over 130 after the second look, 92 in main. He is alone with them there, and nobody undercuts him (e). In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
@@ -300,7 +302,7 @@ What each mender said of their own work, before anything had been run. Check in 
   mean to sell to one another. (e) A house stands for all merchants of a town in one kind of goods, so it is large and there is one; that two compete is
   seen only between towns. (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
-  (h) Dung goes for 40 to 60 pounds a tonne and potatoes were seen at 30 to 40, beside maize at one to three: whoever wants them in the ground wants them at any price
+  (h) Potatoes were seen at 30 to 40 pounds a tonne beside maize at one to three: whoever wants them in the ground wants them at any price
   (`fields`, `people`). (i) Farmers cart by what carriers ask, shortage and all, and not by what their own team costs them. (j) The map of prices shows what a crumb went for.
   Small region of planet 7, mean of four kinds of luck, before the mends and after them, by the program of that afternoon (`iso-run gaps`). What goes from town
   to town is worth 3,100 to 4,000 pounds a week in every year; before, it fell from 2,800 in 1750 to 700 from 1752 on. The spread is that of the

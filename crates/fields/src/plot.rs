@@ -235,6 +235,9 @@ pub struct Farm {
     pub parts: [f32; 4],
     /// Tonnes wanted and not yet spread: lime, fertiliser, bought dung.
     pub feeds: [f32; 3],
+    /// Pounds that a tonne of each was worth in his town when he made up his mind: what it adds to the
+    /// harvests, less the way home and the spreading. Dearer than that he goes without.
+    pub feeds_worth: [f32; 3],
     /// Since when it has sold where it sells.
     pub sells_since: Day,
     /// Pounds a hectare that the next best market would leave, and which it is.
