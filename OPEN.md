@@ -237,8 +237,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
 * **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
-  further off than the nearest: the mean way of the whole region goes from 17 to 28 km in five years, and in the small region 32 in 100
-  go past the nearest market to one that lies 42 km from it (`iso-run towns` says so now). It was thought that gaps in prices
+  further off than the nearest: the mean way of the whole region goes from 17 to 28 km in five years, and in the small region 19 in 100
+  go further than they would have to, by 24 km (`iso-run towns` says so now). It was thought that gaps in prices
   which merchants leave open were the cause. They are not: merchants close them now (next entry) and the way is no shorter. What such a tract has
   left over is next to nothing, some pounds a year of several hundred that it sells, so a small difference decides.
   (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
@@ -272,7 +272,7 @@ What each mender said of their own work, before anything had been run. Check in 
   Two causes held most of it back. The carriers were ruined: of the five yards of the small region four had no coin left between April 1750 and April 1751
   and never carried again, and the fifth lay still for half a year, for they paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8 to 20. And a merchant who sold a little of a thing somewhere
   never asked again whether more of it would sell there, or whether it lay cheaper in another town. Four kinds of
-  luck over five years, with and without the mends, are in the table under this entry. What is weak:
+  luck over five years, with and without the mends, are in the table under this entry. In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
   (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
   a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
   half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,

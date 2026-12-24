@@ -116,28 +116,23 @@ fn count(world: &World, all: bool) {
     seldom(world);
 }
 
-/// How far it would be if everybody went to the nearest market, and to which towns those come who do not.
+/// Who sells elsewhere than in the market to which a tonne goes for least, and whether that is further off for him. What
+/// goes by ship may go cheapest to a town that is not the nearest.
 fn who_goes_further(world: &World) {
     let board = world.board();
-    let (mut all, mut near_km, mut past, mut past_km) = (0.0, 0.0, 0.0, 0.0);
-    let mut to: std::collections::BTreeMap<TownId, f64> = Default::default();
+    let (mut all, mut cheapest_km, mut other, mut further, mut more_km) = (0.0, 0.0, 0.0, 0.0, 0.0);
     for (id, l) in board.tracts.iter() {
         let (Some(market), Some(r)) = (l.market, board.reach.get(id)) else { continue };
         let Some((near, _)) = r.near else { continue };
         let heads = board.live.get(id).map_or(0.0, |l| (l[0] + l[1]) as f64);
         if heads <= 0.0 { continue; }
-        (all, near_km) = (all + heads, near_km + heads * r.km as f64);
-        if market != near {
-            past += heads;
-            past_km += heads * (board.towns[market].middle.far(board.towns[near].middle) / 1000.0);
-            *to.entry(market).or_default() += heads;
-        }
+        (all, cheapest_km) = (all + heads, cheapest_km + heads * r.km as f64);
+        if market == near { continue; }
+        other += heads;
+        if r.next.is_some_and(|n| n.0 == market) && r.next_km > r.km { (further, more_km) = (further + heads, more_km + heads * (r.next_km - r.km) as f64); }
     }
     if all <= 0.0 { return; }
-    let mut to: Vec<_> = to.into_iter().collect();
-    to.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let list: Vec<String> = to.iter().take(5).map(|(t, n)| format!("{} {:.0}", board.towns[*t].name, n)).collect();
-    println!("  the nearest market is {:.1} km away by the road; {:.0} in 100 go past it, to one that lies {:.0} km from it: {}", near_km / all, 100.0 * past / all, past_km / past.max(1.0), list.join(", "));
+    println!("  the market to which a tonne goes cheapest is {:.1} km away; {:.0} in 100 sell in another, and {:.0} in 100 go further for that, by {:.0} km", cheapest_km / all, 100.0 * other / all, 100.0 * further / all, more_km / f64::max(further, 1.0));
 }
 
 /// What is bought once a year or once in a life: how much of it each town sells, and where its people go for it.
