@@ -225,6 +225,9 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
         let all: f64 = g.kids.iter().filter(small).map(|k| (k.n[0] + k.n[1]) as f64).sum();
         // What the lessons of all of them would cost, against what these families could spare.
         let pays = price.is_some_and(|p| crate::learning::can_spare(ctx, g) >= all * p * ctx.given(&SCHOOL_MONTHS));
+        // Of those who would send theirs, the part that asks at that price (`buying::wanted`). Who goes hungry
+        // does not ask, and it is not for want of a dame that his children stay at home.
+        let asks = price.map_or(1.0, |p| crate::shelf::cube((crate::learning::would_give(ctx, g, FIRST) / p).min(1.0)));
         for k in g.kids.iter().filter(small) {
             let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
             let place = crate::learning::paid(town, age);
@@ -233,7 +236,8 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
             if crate::learning::at_school(ctx, town, g, k) {
                 let got = g.school_got[FIRST] as f64;
                 bought += rest * got;
-                vain += rest * (1.0 - got);
+                vain += rest * (1.0 - got) * asks;
+                dear += rest * (1.0 - got) * (1.0 - asks);
             } else if pays {
                 no_use += rest;
             } else {
