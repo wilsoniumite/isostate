@@ -24,7 +24,13 @@ use market::Ask;
 
 /// A town in which something is to be built that is more than its own bank may lend to one name, and pounds still wanted for it.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Large { pub town: TownId, pub kind: LoanKind, pub wants: f64 }
+pub(crate) struct Large {
+    pub town: TownId,
+    pub kind: LoanKind,
+    pub wants: f64,
+    /// Since when the first of them is read out there.
+    pub since: Day,
+}
 
 /// Looked up once a week for all: which plans of which towns are too large for the bank there.
 pub(crate) fn large(look: &Look) -> Vec<Large> {
@@ -49,8 +55,8 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
         if wants <= may { continue; }
         let kind = if matches!(p.what, board::ProjectWhat::Homes { .. } | board::ProjectWhat::Ground { .. } | board::ProjectWhat::Public { .. } | board::ProjectWhat::Net { .. }) { LoanKind::Safe } else { LoanKind::Venture };
         match out.iter_mut().find(|l| l.town == p.town && l.kind == kind) {
-            Some(l) => l.wants += wants - may,
-            None => out.push(Large { town: p.town, kind, wants: wants - may }),
+            Some(l) => (l.wants, l.since) = (l.wants + wants - may, l.since.min(p.since)),
+            None => out.push(Large { town: p.town, kind, wants: wants - may, since: p.since }),
         }
     }
     out
@@ -70,7 +76,9 @@ impl Bank {
         let away = self.purses_away(look, me);
         // However far it is, as long as a road leads there and the ride is paid for. A longer one is a dearer loan, so whoever is near
         // is asked first.
-        let goes = |l: &Large| l.town != self.town && self.asks_there(look, l.town, l.kind).is_some();
+        // Nobody rides before he has heard of it.
+        let heard = |l: &Large| look.board.has_heard(self.town, board::LivesOn::Business, l.town, l.since);
+        let goes = |l: &Large| l.town != self.town && heard(l) && self.asks_there(look, l.town, l.kind).is_some();
         let sound = cost::fear_for(look, me) <= 0.0;
         // Coin that is not wanted there any more, and what was paid back there.
         for (purse, town) in &away {

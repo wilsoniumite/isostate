@@ -168,6 +168,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `plan.error` (how wrong whoever plans is about its bill) | `ways`, `mines`, `works` | building |
 | `idea.pace`; `idea.spread` (how readily people take in what they hear: schools. That news goes quicker by a letter, a paper or a wire is no effect of an idea but `tells` of the thing) | branch | knowing |
 | `office.hours` (clerking) | | cost |
+| `wire.over_sea` (1: a message goes by wire or through the air to a town that no way over land leads to, if both know how) | | knowing |
 | `road.trusts` (1: somebody here knows how a road is kept by a toll) | | building |
 | `save.least`, `share.least` (pounds a home that a bank takes in, and that somebody has to put into a firm at the least) | | people |
 | `stores.weeks` (ways of keeping stock. That a wire makes stores smaller comes of itself) | | trade |
