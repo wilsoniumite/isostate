@@ -202,7 +202,7 @@ pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<
 
 /// What it keeps of everything, for `iso-run stores`: `keeps.KIND.NAME.` and then pounds that a week's use of it costs
 /// (`week`), weeks that lie there (`has`) and that it would have at the prices of today (`would`), and what stands
-/// behind that ([`judging::Kept::told`]).
+/// behind that ([`judging::Lacks::told`]).
 pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
     let mut out = vec![("keeps.tight".to_string(), g.tight as f64)];
     let costs = Costs { waits: g.temper.patience().max(0.0) + g.tight as f64, wastes: 0.0 };

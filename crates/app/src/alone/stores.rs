@@ -18,7 +18,9 @@ pub(crate) const STORES: Command = Command {
 iso-run stores: lives some days and prints, for homes, benches, works, merchants and purses, how many weeks' use of
 each good lie there and how many the sum of `judging::keeps` would have at the prices of the day, with what stands behind
 it: what a week without costs, how often it runs short in a year, for how many weeks, at how many times the
-price, and what a year's waiting and a year's waste of it cost. Then who holds all that can be eaten.
+price, and what a year's waiting and a year's waste of it cost. Of a merchant that is what he has against surprises;
+what he sells until the next cart comes and what has to last until a harvest lie there beside it. The purse of a works
+has the week that comes in it as well. Then who holds all that can be eaten.
 
   iso-run stores --number 7 --quick --cut 120,160 --before 0 --days 0,90,365
 
@@ -124,17 +126,6 @@ fn keeps(world: &World, least: f64) {
             let place = if name[1] == "purse" { format!("purse, {kind}") } else { name[1].to_string() };
             // The others follow in their order.
             add((place, name[2].to_string()), *a_week, std::array::from_fn(|k| told[n + 1 + k].1));
-        }
-        // Of a merchant: his shelves, and what they would be if a week without them cost him what he adds to the price.
-        for (key, sells) in told.iter().filter(|t| t.0.ends_with(".sells")) {
-            let shelf = key.trim_end_matches(".sells");
-            let [has, worth, paid, want, waste] = ["has", "worth", "paid", "want", "keeping"].map(|k| get(&format!("{shelf}.{k}")).unwrap_or(0.0));
-            if *sells <= 0.0 || worth <= 0.0 || paid <= 0.0 { continue; }
-            let lacks = judging::Lacks::of_anything(world.givens());
-            let (hurt, costs) = ((worth / paid).max(1.0), judging::Costs { waits: 0.0, wastes: waste * 52.0 });
-            let would = judging::keeps(&lacks, hurt, costs).weeks;
-            let good = shelf.split('@').next().unwrap_or(shelf);
-            add(("merchants".into(), good.to_string()), sells * worth, [has / sells, would, hurt, lacks.times, lacks.weeks, want / sells, costs.waits, costs.wastes]);
         }
     }
     println!("{:<18}{:<18}{:>6}{:>9}{}{:>8}", "", "", "who", "a week", FIGURES.map(|f| format!("{f:>8}")).concat(), "none");

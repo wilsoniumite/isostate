@@ -94,11 +94,12 @@ pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
 }
 
 /// What the market of a town alone would have given somebody this week who came for a ware with as much coin
-/// as he usually has for it: the part of those who asked that got it, and how many times the `usual` it cost.
-/// Where nobody sells any it is as dear as those would have paid who went home without. For
-/// what people remember of shortages ([`judging::Short`]).
+/// as he usually has for it: the part of those who asked at the price of the day that got it, and how many times the
+/// `usual` it cost. Those who went home because the price had climbed (`WareLine::short`) are in the second already: at
+/// twice the price the same coin buys half. Where nobody sells any it is as dear as those would have paid who went
+/// home without. For what people remember of shortages ([`judging::Short`]).
 pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
-    let (sold, lacks) = (line.sold.to_f64(), line.lacking().to_f64());
+    let (sold, lacks) = (line.sold.to_f64(), line.unmet.to_f64());
     let had = if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 };
     let price = line.price.or(line.turned_away).map_or(usual, Price::to_f64);
     let dear = if usual > 0.0 { (price / usual).max(1.0) } else { 1.0 };
