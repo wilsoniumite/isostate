@@ -335,8 +335,11 @@ What each mender said of their own work, before anything had been run. Check in 
   not know that before he is across. Over a deep bay he may still lay a bridge of miles: on planet 7, region 48,20, the
   state has a road of 8.5 kilometres in 1930 of which 5.8 hang over the sea beside the coast (it would have paid, by the
   loads of the first day).
+* `rail_bridge_metre` can be chosen, and one was raised in that region for a while. With the first day as it is now no
+  railway of 1930 crosses water wide enough for it, there or in region 30,-60. No smoke test asks for either great bridge.
 * A ditch that nobody scours and a mill that nobody minds cost hours, and where the hours are lacking no harvest suffers.
 * The fuel of a pump house is that of a farm's engine for the same hours, which is too little.
+* The wells of an old country are in the list and not on the land: nothing stands there, and nothing is seen of them.
 * A village has a well or has none. It does not run dry, and how many houses draw from it is asked once. On new land one
   takes three years or more to be finished, for want of stone, rope and hands like everything that is built there; and
   where the farms have little coin hardly one is begun (planet 7, region 14,-65: two for sixteen villages in four years).
@@ -344,7 +347,7 @@ What each mender said of their own work, before anything had been run. Check in 
 * A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
   one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
   saved for the school first that the law asks for. The rules have run by hand (smoke test).
-* Buses are not drawn in the streets.
+* Buses are not drawn in the streets. At the end of 1950 they ran in two of twelve towns of region 30,-60.
 * **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
   head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;
   the one from the line and the modern one have none, though both are known. So councils, who lay a car park by the cars that their
