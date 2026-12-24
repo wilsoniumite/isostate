@@ -30,33 +30,36 @@ your report; do not add it.
 ## Rules of this stage
 
 The first draft compiled on 22 December 2026 and lived its first year the same evening. The
-stage now is: get it running well enough to look at, mend plain faults, then speed.
+stage now is "it is all there": every piece of the first release becomes a full implementation.
+Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
 
 1. **You may build and run.** You have a copy of the project of your own (a git worktree):
    stay in it, build in it, commit to its branch in small steps with a message that says why.
    Never push, never touch another copy or the main folder. End messages with
    `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
-2. **Others are at work on this computer.** Set `RAYON_NUM_THREADS=8` and
-   `CARGO_BUILD_JOBS=8`. Keep single runs short: a coarse planet (`--quick`), few years, a
+2. **Others are at work on this computer.** Set `RAYON_NUM_THREADS=4` and
+   `CARGO_BUILD_JOBS=6`, and have one long run going at a time. Keep single runs short: a coarse planet (`--quick`), few years, a
    small region (`--region LAT,LON,120,160`) wherever it shows the same thing. Run long
    things in the background. Do not open the game's window; `iso-run view` takes pictures.
 3. **Mend causes.** A fault in the economy is mended where it begins, never by a cap, a floor
    or a number picked so that a run comes out well. No tuning: numbers change only when they
    are wrong in themselves (a unit, a slip, a better source).
 4. **Smoke tests only.** Whether it starts, runs and saves. No test of prices, hunger, sizes of
-   towns or stability, and no recorded runs to compare with.
+   towns or stability, and no recorded runs to compare with. `iso-run check --all` runs them, four
+   copies side by side; `--only WORD` those of your own piece while you work.
 5. **Keep to your task's crates** where you can. If you must change another crate, keep it
    small and say so in your report. If a door has to change, change it and every caller.
 6. An earlier version of the game stands in the folder `econsimgame` beside this one. Read it
    if your task says so; change nothing there and copy no code without being asked.
-   Run them with `iso-run check --all`: four copies side by side, about a minute.
 7. **Every good, trade, want, law, idea, build, way, crop, herd and map has a small picture.** Whoever adds
    one adds its line to `crates/drawn/pictures.toml`, or the smoke test names what is missing. Mostly
    `"good.new_thing" = "= good.like_it"` is enough.
 8. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch every
    hour or so, and before your last commit: others finish while you work, and you know best what your
-   side means. Treaties you add take the next free numbers at that moment. Write scratch files only into a
-   folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`; drive C is nearly full). A plain fault that blocks everybody goes into a
+   side means. A treaty you add has a name and no number, and you leave
+   `world::FORM` alone and say in your report that you changed what is kept: whoever merges gives both numbers. Write scratch files only into a
+   folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`, never on drive C).
+   A plain fault that blocks everybody goes into a
    commit of its own, named at the top of your report.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
    fault: on 24 December 2026 it took a fresh build of ours for a trojan by a machine's guess and put it away

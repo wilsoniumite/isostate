@@ -14,7 +14,7 @@ this is yours just as much as it is mine."
 
 What holds, in short: few towns a person can grasp (some fifteen in a region) at true sizes,
 over a true economy. No tuning and no tests of the economy before the roadmap says so; smoke
-tests only. Causes, never caps. Builders run at effort `xhigh`, some eight at a time.
+tests only. Causes, never caps. Builders run at effort `xhigh`, six at a time.
 The earlier version lies in `../econsimgame`: read it, never change it. What the comparison with
 it found is in `comparison/`. The folder `game-design/` belongs to Stella and another session (the
 game above the sandbox, after the first release): leave it alone, and add files to a commit by
@@ -63,6 +63,9 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 into `main`). It asks Stella before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old
 game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no commit that is in it.
 
-Then: row 18 of the roadmap once `start_later` is in, the small faults in `OPEN.md`,
-a zoom-out, and `pop_in` last of all.
+Then, in this order and never more than six builders at a time: the family's corn (row C of the third
+zoom-out in `ROADMAP.md`; small, done by whoever merges `money`), `schooling`, `few_markets`, `told_truly`,
+`every_need`, `water_rest`, `ways_rest`, `law_and_offices`; row 18 once `start_later` is in; `OPEN.md` sorted
+by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
+treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
