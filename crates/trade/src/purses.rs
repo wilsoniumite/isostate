@@ -24,7 +24,9 @@ impl House {
     pub fn reckon(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
-        let weeks = look.given(&PURSE_WEEKS);
+        // What a pound laid out in a week brings him: what he adds to the price.
+        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, self.habit.margin) as f32;
+        let weeks = self.purse_weeks as f64;
         let party = self.party();
         let [mut owes_for_goods, mut owed, mut bound] = [0.0; 3];
         for d in &mut self.desks {
@@ -65,7 +67,9 @@ impl House {
             }
         }
 
-        let needs: f64 = self.desks.iter().map(|d| d.outlay as f64 * weeks).sum::<f64>() + bound;
+        let a_week = self.desks.iter().map(|d| d.outlay as f64).sum::<f64>();
+        crate::stores::paid_for(look, &mut self.broke, (whole - bound).max(0.0), a_week);
+        let needs: f64 = a_week * weeks + bound;
         let stock = self.stock(look);
         let owes = self.debts(look, left - keeps, out);
         // With less coin than he has use for, he looks at what each thing would bring him, and leaves alone what brings

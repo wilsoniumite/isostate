@@ -188,6 +188,7 @@ impl House {
             s.sold = 0.0;
         }
 
+        crate::stores::lived(look, &mut s, &line);
         self.shelves[at] = s;
         self.hears(at, look, common);
         s.sells = self.shelves[at].sells;
@@ -216,7 +217,7 @@ impl House {
         // Fetching often costs a waybill each time, and seldom costs waiting: the two are
         // even at this many weeks (Harris 1913).
         let lot = if a_week > 0.0 { maths::sqrt(2.0 * look.given(&LOT_HOURS) * hour / (a_week * keeps.max(1e-6))) } else { 0.0 };
-        let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
+        let safety = self.safe_on(look, common, town, &s, &line);
         let every_day = s.lead as f64 + 1.0 + safety;
         let shelf_weeks = lasting(look, every_day + lot, keeps);
         // And where it is bought from those who make it, how long it is until more is made. A
@@ -369,7 +370,7 @@ impl House {
             // And beyond that on trust, as far as whoever sells it lets him.
             let trusted = self.trust.a_month.is_some();
             // He pays today where his purse is as full as he likes it, and keeps what is in it where it is not.
-            let full = spare.to_f64() > self.desks[w.desk as usize].outlay as f64 * look.given(&PURSE_WEEKS);
+            let full = spare.to_f64() > self.desks[w.desk as usize].outlay as f64 * self.purse_weeks as f64;
             let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;

@@ -58,6 +58,10 @@ pub(crate) struct House {
     /// What a pound has to bring before he lays it out, beside his usual margin. Nought while there is coin for
     /// everything he has a use for.
     pub pinch: f32,
+    /// How often there was no coin for what it meant to lay out, and weeks of that which stay in the purse since
+    /// ([`crate::stores`]).
+    pub broke: judging::Short,
+    pub purse_weeks: f32,
     /// What it had when it last counted, and what it has paid out since; a year's gain,
     /// gliding.
     pub worth: f32,
@@ -124,6 +128,8 @@ pub(crate) struct Shelf {
     pub comes: Option<TownId>,
     /// The last day on which anything came or went.
     pub stirred: Day,
+    /// How often the town ran short of it.
+    pub short: judging::Short,
 }
 
 /// Goods on the road. The books have them in the store they are going to; nobody can sell
@@ -206,6 +212,7 @@ impl Shelf {
             laid: 0.0,
             comes: None,
             stirred: look.day,
+            short: Default::default(),
         }
     }
 }
@@ -234,6 +241,8 @@ impl House {
             owed: 0.0,
             borrows: 0.0,
             pinch: 0.0,
+            broke: Default::default(),
+            purse_weeks: 1.0,
             worth: 0.0,
             paid_out: 0.0,
             gains: 0.0,

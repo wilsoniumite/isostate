@@ -48,6 +48,7 @@ mod sack;
 mod seasons;
 mod sending;
 mod stalls;
+mod stores;
 mod thieves;
 
 pub use gaps::{Between, Kind, Says, Yard};

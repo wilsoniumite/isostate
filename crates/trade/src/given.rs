@@ -17,8 +17,6 @@ base::givens! { pub GIVENS:
     /// spending even. Below the truth for most goods, on purpose of the merchant and not of
     /// the game: a cart on the road cannot be called back, and the rest can go next week.
     BEND = 0.5, "ratio", Chosen, "a guess between bread (Davenant 1699: a tenth less grain, three tenths dearer) and cloth";
-    /// Weeks of sales kept on a shelf against surprises.
-    SAFETY = 2.0, "weeks", Chosen, "a guess; ideas such as the telegraph lower it (`stores.weeks`)";
     /// Hours of writing, weighing and waiting that each consignment takes, however small.
     LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";
     /// The part of its largest stock that a house pays for with its own coin. The rest it borrows.
@@ -27,8 +25,6 @@ base::givens! { pub GIVENS:
     LEND_ON = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price";
     /// How long a loan on goods runs.
     LOAN_DAYS = 180.0, "days", Unchecked, "from memory: bills ran three to six months";
-    /// Weeks of outlay that a house or a carrier keeps in its purse.
-    PURSE_WEEKS = 3.0, "weeks", Chosen, "a guess";
     /// The part of its coin that a house lays out on one market day, so that tomorrow's
     /// goods find something left.
     ONE_DAY = 0.5, "share", Chosen, "a guess";

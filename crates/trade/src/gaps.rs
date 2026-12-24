@@ -203,8 +203,9 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
         (None, _) => Kind::NotHere,
     };
     let toll = leg.toll as f64 * common.pays_t[good] as f64;
-    let weeks = way.weeks + look.given(&SAFETY);
     let laid_out = here + way.pounds;
+    let safe = crate::stores::usual(look, common, usual, to, good, there, laid_out);
+    let weeks = way.weeks + safe;
     let keeps = keeping(look, common, usual, to, good, there) * weeks;
     let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / crate::common::WEEKS_IN_YEAR) * weeks;
     let shop = counter(look, common, to, good);
@@ -212,7 +213,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let before = there - laid_out * (1.0 + keeps) - shop;
     let taken = if before > 0.0 { closes(look, before, there, common.wanted(to, good, &t), here, common.wanted(from, good, &h), h.offered) } else { 0.0 };
     // Each load has its waybill, and goes when there is some weeks' worth of it.
-    let a_load = had.min(taken) * (2.0 + look.given(&SAFETY));
+    let a_load = had.min(taken) * (2.0 + safe);
     let papers = if a_load > 0.0 { look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load } else { 0.0 };
     let left = before - papers;
     Some(Between {

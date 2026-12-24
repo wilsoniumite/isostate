@@ -49,6 +49,10 @@ pub(crate) struct Carrier {
     /// Hours of work that wait, and how many days that is.
     pub waits_h: f32,
     pub wait_days: f32,
+    /// How often there was no coin for hands and horses, and weeks of what they cost that stay in the purse since
+    /// ([`crate::stores`]).
+    pub broke: judging::Short,
+    pub purse_weeks: f32,
     /// Of the hours that wait, those behind cattle that walk; and how many days a drove waits for a drover.
     pub drove_h: f32,
     pub drove_days: f32,
@@ -149,6 +153,8 @@ impl Carrier {
             jobs: Vec::new(),
             waits_h: 0.0,
             wait_days: 0.0,
+            broke: Default::default(),
+            purse_weeks: 1.0,
             drove_h: 0.0,
             drove_days: 0.0,
             fed_on: vec![1.0; kinds],
@@ -454,7 +460,7 @@ impl Carrier {
                 let worth = wage(look, common, self.town, Some(trade)) * (1.0 + self.rush(look) + look.given(&SHORT_OF_HANDS) * short);
                 let steps = market::steps(Price::from_f64(worth), Amount::from_f64(wants - has), look.given(&PUTS_OFF));
                 // The price is for an hour each working day; the purse has to last some weeks of it.
-                let days = books::WORKING_DAYS as f64 * look.given(&PURSE_WEEKS);
+                let days = books::WORKING_DAYS as f64 * self.purse_weeks as f64;
                 let spend = look.books.coin(purse).share(1.0 / days.max(1.0));
                 // Each promise runs for a time of its own, or every carter of the region would
                 // be out of work in the same week.
@@ -524,7 +530,7 @@ impl Carrier {
             out.tray.bid(self.town, look.facts.ware(Ware::Good(good)), Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
         // Whoever has to look at every penny does not keep horses for a trade that he had last year.
-        let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * look.given(&PURSE_WEEKS);
+        let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * self.purse_weeks as f64;
         for (good, amount) in &look.books.store(store).goods {
             if Some(*good) == common.journeys || !amount.is_some() { continue; }
             // Of what he has work for he lets go only what is over, feed never.
@@ -697,7 +703,11 @@ impl Carrier {
         // What it lays out in a week, and the vehicles it still wants, stay in the purse.
         let a_week = self.lays_out(look, common, needs);
         let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
-        let keeps = a_week * look.given(&PURSE_WEEKS) + lacking;
+        // Without coin the hands go and the horses starve, and all that they would have earned is gone.
+        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
+        crate::stores::paid_for(look, &mut self.broke, look.books.coin(purse).to_f64(), a_week);
+        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
+        let keeps = a_week * self.purse_weeks as f64 + lacking;
         if look.turn(self.key, 30, "shares") {
             let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
             if over > 0.0 {

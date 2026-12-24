@@ -130,7 +130,8 @@ impl House {
         }
         let way = common.way(look, from, to, good).ok_or(Says::NoWay)?;
         let keeps = keeping(look, common, &self.habit, to, good, fetches);
-        let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + look.given(&SAFETY))) + counter(look, common, to, good);
+        let safe = self.safe_new(look, common, to, good, fetches, costs + way.pounds);
+        let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + safe)) + counter(look, common, to, good);
         let asks = lands_at * (1.0 + self.habit.margin.max(0.0));
         let gap = fetches - asks;
         if gap <= 0.0 {
@@ -166,7 +167,7 @@ impl House {
     /// How many times over the first weeks of a new thing would pay for their waybill, and how much of them
     /// so much coin is enough for.
     pub fn first_weeks(&self, c: &Gap, coin: f64, look: &Look, common: &Common) -> (f64, f64) {
-        let weeks = 2.0 + look.given(&SAFETY);
+        let weeks = 2.0 + self.safe_new(look, common, c.to, c.good, c.fetches, c.lands_at);
         let papers = look.given(&LOT_HOURS) * crate::common::wage(look, common, c.to, common.labourer);
         (c.a_week * c.fetches * weeks / papers.max(1e-9), (coin / (weeks * c.lands_at * c.a_week).max(1e-9)).min(1.0))
     }
@@ -176,7 +177,7 @@ impl House {
     fn begin(&mut self, c: &Gap, most: f64, look: &Look, common: &Common, out: &mut Out) -> f64 {
         // Not more at a time than there is coin for: some weeks of it have to be paid for
         // before the first sack is sold.
-        let weeks = 2.0 + look.given(&SAFETY);
+        let weeks = 2.0 + self.safe_new(look, common, c.to, c.good, c.fetches, c.lands_at);
         let (papers, coin) = self.first_weeks(c, most, look, common);
         let a_week = c.a_week * coin;
         if papers * coin < 1.0 {
@@ -205,13 +206,12 @@ impl House {
     /// A good that comes in once a year is worth keeping at home, bought when there is much
     /// of it. Whoever begins goes for a share like everybody else.
     fn keep_for_season(&mut self, look: &Look, common: &Common, good: GoodId, out: &mut Out) {
-        // A season is what lasts longer than any shelf would.
-        if common.seasons.peak(good) < 4.0 * look.given(&SAFETY) || self.find(good, 0).is_ok_and(|s| self.shelves[s].sells > 0.0) {
-            return;
-        }
+        if self.find(good, 0).is_ok_and(|s| self.shelves[s].sells > 0.0) { return; }
         let home = self.home();
         let l = line(look, home, look.facts.ware(Ware::Good(good)));
         let Some(price) = l.price else { return };
+        // A season is what lasts longer than any shelf would.
+        if common.seasons.peak(good) <= 2.0 * (2.0 + self.safe_new(look, common, home, good, price.to_f64(), price.to_f64())) { return; }
         let uses = l.used.to_f64().max(l.sold.to_f64()) / WEEKS_IN_MONTH;
         if uses <= 0.0 {
             return;
@@ -250,8 +250,8 @@ impl House {
         let Some(way) = common.way(look, home, there, good) else { return };
         let lands_at = costs + way.pounds + counter(look, common, there, good);
         let coin = self.coin(look).to_f64() * look.given(&TRIAL);
-        let weeks = 2.0 + look.given(&SAFETY);
         let fetches = lands_at * (1.0 + 2.0 * self.habit.margin.max(0.0));
+        let weeks = 2.0 + self.safe_new(look, common, there, good, fetches, lands_at);
         let c = Gap { good, from: home, to: there, a_week: coin / (weeks * lands_at).max(1e-9), gains: 0.0, lands_at, fetches, weeks: way.weeks };
         self.begin(&c, coin, look, common, out);
     }

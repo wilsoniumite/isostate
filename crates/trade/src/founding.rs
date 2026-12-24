@@ -62,15 +62,15 @@ impl Trade {
     fn old_custom(&mut self, look: &Look, opening: &Opening, at: usize, tray: &mut Tray) {
         let to = TownId::new(at);
         self.common.crowd.grow_to(opening.towns.len());
-        let weeks = 2.0 + look.given(&SAFETY);
         for (good, from, a_year) in &opening.year[at].comes {
             let (good, from, a_week) = (*good, *from, a_year / WEEKS_IN_YEAR);
             let price = |t: TownId| look.board.wares.row(t)[look.facts.ware(facts::Ware::Good(good)).index()].price.map_or(0.0, Price::to_f64);
             let (fetches, costs) = (price(to), price(from));
-            // What would not pay for the waybill goes with somebody's cousin.
-            if fetches <= 0.0 || a_week * fetches * weeks < look.given(&LOT_HOURS) * cost::wage(look, to, self.common.labourer.unwrap_or(TradeId(0))) || !self.common.stirs[good] { continue; }
             let Some(family) = self.common.families.iter().position(|f| f.goods.contains(&good)) else { continue };
             let Some(h) = self.houses.iter_mut().find(|h| h.home() == to && h.families.contains(&(family as u8))) else { continue };
+            let weeks = 2.0 + h.safe_new(look, &self.common, to, good, fetches, fetches.min(costs.max(fetches * 0.5)));
+            // What would not pay for the waybill goes with somebody's cousin.
+            if fetches <= 0.0 || a_week * fetches * weeks < look.given(&LOT_HOURS) * cost::wage(look, to, self.common.labourer.unwrap_or(TradeId(0))) || !self.common.stirs[good] { continue; }
             let far = opening.towns[at].at.far(opening.towns[from.index()].at) / 1000.0;
             let mut events = Vec::new();
             let there = h.desk_for(look, &self.common, from, tray);
