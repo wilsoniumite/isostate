@@ -112,7 +112,8 @@ impl Board {
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
-    pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { self.known[(town, idea)].skill > 0.0 }
+    /// Of a town that was founded today nobody has written down anything yet.
+    pub fn knows(&self, town: TownId, idea: IdeaId) -> bool { town.index() < self.known.rows() && self.known[(town, idea)].skill > 0.0 }
     /// Who uses an idea in a town and who could, one line for each kind of user.
     pub fn uses_of(&self, town: TownId, idea: IdeaId) -> &[UseLine] {
         let Some(lines) = self.uses.get(town) else { return &[] };
