@@ -211,7 +211,7 @@ pub(crate) fn place_name(sight: &Sight, at: At) -> (Said, Option<Thing>) {
         _ => None,
     };
     let two = |a: Arg, b: Arg| Said::new("graph.name_two").with(a).with(b);
-    let lives = |k: u8| Arg::Phrase(Word::new(crate::graphs::LIVES[(k as usize).min(5)]));
+    let lives = |k: u8| Arg::Phrase(Word::new(crate::graphs::LIVES[(k as usize).min(crate::graphs::LIVES.len() - 1)]));
     let region = || Arg::Phrase(Word::new("graph.region"));
     match at {
         At::Region => (named(region()), Some(Thing::Region)),
@@ -234,4 +234,4 @@ pub(crate) fn place_name(sight: &Sight, at: At) -> (Said, Option<Thing>) {
 }
 
 /// The kinds of living in the order of the board, by the words `people` has for them.
-pub(crate) const LIVES: [&str; 6] = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings"];
+pub(crate) const LIVES: [&str; board::LIVINGS.len()] = ["people.lives.land", "people.lives.shopwork", "people.lives.office", "people.lives.business", "people.lives.property", "people.lives.savings", "people.lives.study"];

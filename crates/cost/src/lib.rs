@@ -510,6 +510,11 @@ pub fn way(look: &Look, town: TownId, plan: &ways::LinePlan) -> Option<Bill> {
     with(look, town, |t| line::way(t, plan))
 }
 
+/// Pounds a year on which a student lives in a town where the least of everything costs `bare`
+/// and a room `room` in a year. Whoever pays for it, his family (`people`) or the law (`state`),
+/// reckons with this.
+pub fn student_lives(look: &Look, bare: f64, room: f64) -> f64 { (bare + room * look.given(&given::STUDENTS_ROOM)) * look.given(&given::STUDENT_LIVES) }
+
 /// To bring one measure of a good from one town to another, in pounds.
 ///
 /// What is bulky pays for its room, and what walks costs less than what is carried. None

@@ -421,7 +421,7 @@ fn street(c: &Ctx, id: StreetId, out: &mut Vec<El<Act>>) {
         )
     }));
     // Who lives in the town by what they live on: a street has no list of its own.
-    let mut lives = [0.0f64; 6];
+    let mut lives = [0.0f64; crate::naming::LIVINGS.len()];
     for g in c.board().groups.rows().iter().filter(|g| g.town == s.town && g.gone.is_none()) { lives[g.lives_on as usize] += f64::from(g.women + g.men + g.children); }
     out.push(term(c.w("street.lives"), TextLook::Faint, tip("street.lives")));
     out.push(bar(crate::naming::LIVINGS.iter().enumerate().map(|(i, l)| (lives[i], inks::part(i), Some(tip(crate::naming::lives_on(*l))))).collect(), 9.0));

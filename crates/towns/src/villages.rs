@@ -104,7 +104,7 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
 
 /// Of the people who live in each way, the share who live in the villages, and how many live in
 /// each village.
-pub(crate) struct Housed { pub out: [f32; 6], pub villages: Vec<(VillageId, u32)> }
+pub(crate) struct Housed { pub out: [f32; board::LIVINGS.len()], pub villages: Vec<(VillageId, u32)> }
 
 /// By the rooms they rent. Somebody without a room yet is taken to live where such people
 /// do: farm people in the villages, the others in the town or out of it as before. Whoever has
@@ -119,7 +119,7 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let heads = |g: GroupId| look.board.groups.get(g).map_or(0.0, |l| (l.women + l.men + l.children) as f64);
     let kind = |g: GroupId| look.board.groups[g].lives_on as usize;
     // Everybody of each kind, and those of them who live out there.
-    let (mut all, mut outside) = ([0.0f64; 6], [0.0f64; 6]);
+    let (mut all, mut outside) = ([0.0f64; board::LIVINGS.len()], [0.0f64; board::LIVINGS.len()]);
     let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
     for l in lets {
         let Some(g) = tenant(l) else { continue };

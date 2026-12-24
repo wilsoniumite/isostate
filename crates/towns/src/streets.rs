@@ -42,7 +42,7 @@ pub(crate) struct Deed {
 
 /// Somebody who could build.
 #[derive(Clone, Copy, Debug)]
-struct Builder { who: Party, purse: PurseId, spare: f64, rate: f64, own_share: f64 }
+pub(crate) struct Builder { pub who: Party, pub purse: PurseId, pub spare: f64, pub rate: f64, pub own_share: f64 }
 
 /// Ground to build on, as whoever walks over it sees it.
 #[derive(Clone, Copy, Debug)]
@@ -175,7 +175,7 @@ fn shops_at(t: &Town, saves: f64) -> f64 { if t.curve.shops_add > 0.0 && saves >
 
 /// Pounds a year for the usual room of a town. Where none was ever let, what whoever went
 /// without offered; and where nobody has asked yet, what one costs.
-fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town) -> Option<f64> {
+pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town) -> Option<f64> {
     let usual = today.room_year(look, town, today.wares.home);
     let offered = || look.board.wares[(town, today.wares.home)].turned_away.map(|p| p.to_f64() * 12.0);
     let cost = || (t.curve.edge_room > 0.0 && t.people > 0 && t.rooms < 1.0).then_some((t.curve.edge_room - t.usual_warm) as f64 * 1.1);
@@ -188,7 +188,7 @@ fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town) -> Option<
 fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, saves: f64) -> f64 {
     const CORNERS: f64 = 0.92;
     const COURTS_FROM_M: f32 = 40.0;
-    let used: f64 = s.houses.iter().filter_map(|h| Some(land::plot_of(look.facts.builds.get(h.build)?).front_m * h.count as f64)).sum();
+    let used: f64 = s.houses.iter().filter_map(|h| look.facts.builds.get(h.build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * h.count as f64)).sum();
     // Those that are rising are known by the ground they take.
     let rising = today.on_street.get(&sid).copied().unwrap_or(0.0) / (s.deep_m as f64).max(1.0);
     let whole = s.line.length_m() * s.plan.sides() as f64 * CORNERS;
@@ -209,7 +209,7 @@ fn free_front(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Str
 /// Somebody with coin to spare, drawn by how much they have. A family that lives from rents
 /// has more of it lying idle than one that lives from its hands, so it is mostly landlords,
 /// now and then a rich brewer, and in a new place whoever has saved something.
-fn builder(look: &Look, today: &Today, town: TownId, t: &Town, luck: Chance) -> Option<Builder> {
+pub(crate) fn builder(look: &Look, today: &Today, town: TownId, t: &Town, luck: Chance) -> Option<Builder> {
     let loan = today.loan(look, town);
     let mut all: Vec<(Party, f64)> = Vec::new();
     for g in today.groups_of(town) {
@@ -258,20 +258,21 @@ fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, spare: f64) 
 
 // ---------------------------------------------------------------- what to build
 
+/// Pounds a year for a room here once so many more are let. One more room is worth the less the
+/// more rooms people have: the want itself says by how much.
+pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, rent: f64, rooms: f64) -> f64 {
+    let wanted = (t.rooms - t.empty).max(0.0) as f64 + lacking(look, town, today);
+    let there = t.rooms as f64 * (1.0 - look.given(&EMPTY_USUAL)) + today.rising.get(town.index()).copied().unwrap_or(0.0);
+    let sates = look.facts.want("room").map_or(1.0, |w| look.facts.wants[w].sates.max(0.1));
+    if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
+}
+
 /// The best house for a piece of ground, and how many of them.
 #[allow(clippy::too_many_arguments)]
 fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, luck: Chance) -> Option<Pick> {
     let g = look.givens;
     let let_out = 1.0 - g.get(&EMPTY_USUAL);
-    let wanted = (t.rooms - t.empty).max(0.0) as f64 + lacking(look, town, today);
-    let there = t.rooms as f64 * let_out + today.rising.get(town.index()).copied().unwrap_or(0.0);
-    // One more room is worth the less the more rooms people have: the want itself says by
-    // how much.
-    let sates = look.facts.want("room").map_or(1.0, |w| look.facts.wants[w].sates.max(0.1));
-    let after = |rooms: f64| {
-        let all = there + rooms;
-        if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / all.max(1e-9)).min(1.0), sates) }
-    };
+    let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
     let dug = cost::ground(look, town, &GroundWork { cut_m3: vec![(ground.rock, 100.0)], fill_m3: 100.0, carried_m: 15.0, ..GroundWork::default() }).coin / 100.0;
 
     let mut found: Option<(f64, Pick)> = None;

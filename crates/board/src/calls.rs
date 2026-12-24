@@ -48,6 +48,9 @@ pub enum Call {
     ForSale { works: WorksId, least: Coin },
 
     // From `towns`
+    /// Somebody has paid for an old works that stood for sale, to make homes of it. It keeps its
+    /// walls and makes nothing any more; the rooms are let in the street beside it.
+    TakeWalls { works: WorksId, by: Party },
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes

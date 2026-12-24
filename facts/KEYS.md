@@ -50,10 +50,10 @@ says what becomes of the entry that names it.
 `colour_television` `flat_screen` `electronic_silicon`(tonne) `solar_silicon`(tonne) `integrated_circuit` `memory_chip` `microprocessor` `processor` `ai_accelerator`
 `office_computer` `home_computer` `server` `laptop` `mobile_phone` `smartphone` `satellite` `optical_fibre`(tonne) `network_gear`
 
-**service** (used where made; `broadcasting`, `rented_computing` and `ai_work` anywhere in the region) `repair`(hour) `shopkeeping`(hour) `office_work`(hour) `household_service`(hour) `lodging_meals`(journey: one guest a day)
-`laundry_hairdressing`(hour) `schooling`(month: one pupil) `treatment`(hour) `care`(month: one person) `passenger_travel`(journey x km: count of km)
+**service** (used where made; `broadcasting`, `rented_computing`, `ai_work` and what ends in `_by_wire` anywhere in the region) `repair`(hour) `shopkeeping`(hour) `office_work`(hour) `household_service`(hour) `lodging_meals`(journey: one guest a day)
+`laundry_hairdressing`(hour) `schooling`(month: one pupil) `high_schooling`(month: one pupil from twelve on) `study`(month: one student) `treatment`(hour) `ward_care`(hour, in a hospital) `care`(month: one person) `passenger_travel`(journey x km: count of km)
 `post_telegrams`(piece x 1000) `theatre_cinema`(piece: a seat) `broadcasting`(month: one home) `banking_insurance`(hour) `law_accounts`(hour) `piped_water`(m3 x 1000) `drainage_refuse`(month: one home)
-`telephone_net`(month: one line) `rented_computing`(hour x 1000) `ai_work`(hour)
+`telephone_net`(month: one line) `rented_computing`(hour x 1000) `ai_work`(hour) `clerking_by_wire`(hour) `advice_by_wire`(hour) `doctor_by_wire`(hour): asked and answered over a line, in the whole region
 
 **ore** the ores listed in README.md that are not goods above.
 
@@ -72,8 +72,8 @@ stone: `lime_kiln` `brickworks` `pottery_kiln` `glass_cone` `sheet_glass_works` 
 ## Homes, public buildings, pieces of ways (whoever writes `builds/`)
 
 Homes: `log_cabin` `sod_house` `cottage` `farmhouse` `timber_town_house` `plain_town_house` `weaver_cottage` `brick_terrace` `bay_terrace` `villa` `court_block` `flats_over_shops`
-`semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house`
-Public: `church` `market_hall` `school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
+`semi_pair` `detached_house` `council_estate` `bungalow` `low_flats` `slab_block` `tower_block` `balcony_flats` `stepped_flats` `desert_courthouse` `raised_house` `white_house` `flats_in_old_walls`
+Public: `church` `market_hall` `school` `high_school` `university` `town_hall` `hospital` `care_home` `court` `library` `park` `reservoir_dam` `sewage_works` `water_works` `lamp_posts`
 Way pieces, by the metre unless one is said: `dirt_metre` `gravel_metre` `paved_metre` `motorway_metre` `canal_metre` `track_metre` `tram_metre` `electric_wires_metre` `water_main_metre`
 `gas_main_metre` `sewer_metre` `power_line_metre` `pipeline_metre` `timber_bridge_metre` `stone_bridge_metre` `iron_bridge_metre` `steel_bridge_metre` `concrete_bridge_metre` `viaduct_metre`
 `tunnel_metre` `road_tunnel_metre` `lock`(one) `ferry_landing`(one) `station`(one) `goods_yard`(one) `quay_metre` `dock`(one) `container_port`(one) `cliff_crane`(one) `airfield`(one)

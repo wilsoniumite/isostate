@@ -5,7 +5,7 @@ use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
 
 const OF_KIND: [&str; KINDS] =
-    ["state.kind.land", "state.kind.shopwork", "state.kind.office", "state.kind.business", "state.kind.property", "state.kind.savings"];
+    ["state.kind.land", "state.kind.shopwork", "state.kind.office", "state.kind.business", "state.kind.property", "state.kind.savings", "state.kind.study"];
 
 fn fact(term: &'static str, value: Value) -> Block {
     Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
