@@ -42,8 +42,11 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    stay in it, build in it, commit to its branch in small steps with a message that says why.
    Never push, never touch another copy or the main folder. End messages with
    `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
-2. **Others are at work on this computer.** Set `RAYON_NUM_THREADS=4` and
-   `CARGO_BUILD_JOBS=6`, and have one long run going at a time. Keep single runs short: a coarse planet (`--quick`), few years, a
+2. **Others are at work on this computer.** Four threads for runs and `CARGO_BUILD_JOBS=6` are your share. For
+   one quick look give a run all four (`RAYON_NUM_THREADS=4`). Whatever takes several runs, such as four kinds of luck, two
+   planets, or old against new, goes side by side with one thread each (`RAYON_NUM_THREADS=1`), four at the most: threads share a run badly.
+   Four first years of planet 7 took 90 seconds in a row and 65 side by side, with the same marks (24 December
+   2026). Keep single runs short: a coarse planet (`--quick`), few years, a
    small region (`--region LAT,LON,120,160`) wherever it shows the same thing. Run long
    things in the background. Do not open the game's window; `iso-run view` takes pictures.
 3. **Mend causes.** A fault in the economy is mended where it begins, never by a cap, a floor

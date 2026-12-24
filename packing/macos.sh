@@ -28,12 +28,12 @@ app="$to/Isolated State.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 if [ "$build" = yes ]; then
     # One program for both kinds of Mac.
-    for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --release --locked -p app --target "$target"; done
+    for target in aarch64-apple-darwin x86_64-apple-darwin; do cargo build --profile shipped --locked -p app --target "$target"; done
     for bin in isolated-state iso-run; do
-        lipo -create -output "$from/packed/$bin" "$from/aarch64-apple-darwin/release/$bin" "$from/x86_64-apple-darwin/release/$bin"
+        lipo -create -output "$from/packed/$bin" "$from/aarch64-apple-darwin/shipped/$bin" "$from/x86_64-apple-darwin/shipped/$bin"
     done
 else
-    cp "$from/release/isolated-state" "$from/release/iso-run" "$from/packed/"
+    cp "$from/shipped/isolated-state" "$from/shipped/iso-run" "$from/packed/"
 fi
 cp "$from/packed/isolated-state" "$app/MacOS/isolated-state"
 chmod +x "$app/MacOS/isolated-state"
