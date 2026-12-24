@@ -229,12 +229,18 @@ pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
     let mut out = Vec::new();
     for (t, trade) in ctx.kit.trades.iter().enumerate().filter(|(_, k)| k.school > 0.0 && !k.quick) {
         let now = &town.trades[t];
-        if trade.study > 0.0 && now.hands + now.learners > 0.0 { continue; }
+        // Those who are learning it have nobody to learn from when the last who knew it is dead.
+        if trade.study > 0.0 && now.hands > 0.0 { continue; }
         let reads = if trade.study > 0.0 { trade.school - trade.study - 1.0 } else { 1.0 };
         let gap = now.jobs + now.short - now.hands;
         let line = &ctx.look.board.wares[(town.id, trade.ware)];
         // Less than half a day of one of them is found somehow.
-        let Some(pays) = line.turned_away.or(line.price).map(Price::to_f64).filter(|_| gap > 0.5 * town.times.day_hours && line.lacking().is_some()) else { continue };
+        let hired = line.turned_away.or(line.price).map(Price::to_f64).filter(|_| gap > 0.5 * town.times.day_hours && line.lacking().is_some());
+        // Some of these are hired by nobody: whoever is ill sends for the doctor himself. Where the last one has died and is asked for
+        // in vain, somebody who has read enough sets up as one, and what he does not know he learns on his patients.
+        let own = || town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t)) && c.in_vain > 0.5 * town.times.day_hours * books::WORKING_DAYS as f64).max_by(|a, b| a.an_hour.total_cmp(&b.an_hour));
+        let asked = if trade.study > 0.0 && hired.is_none() { own().map(|c| (c.an_hour, c.in_vain / books::WORKING_DAYS as f64)) } else { None };
+        let Some((pays, gap)) = hired.map(|p| (p, gap)).or(asked) else { continue };
         let raw = grade(ctx, 0.0);
         let comes = |g: &Group| {
             let years = ctx.given(&RESTS_FROM) - g.mean_age(ctx.now);
@@ -339,13 +345,13 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         n.speed = ctx.look.board.effects.times(Some(town.id), "learn.speed", Some(&ctx.look.facts.trades[TradeId::new(t)].name)) * (1.0 + ctx.given(&LIBRARY_HELPS) * town.library);
         // All who know it cannot live by one thing of which little is wanted, nor can all who are learning
         // it: a bench has so many places as well as a master. And nobody sends a child to school for years on
-        // the strength of what would be given for a thing that no neighbour lives by: the pay that is seen is
-        // what those who sit there have really had. What some would give for a book copied by hand is ten times
-        // a clerk's wage, and nobody copies more than one.
+        // the strength of what would be given for a thing in vain: the pay that is seen is what those who sit
+        // there have really had, and where nobody does, no more than such learning is worth anywhere. What some
+        // would give for a book copied by hand is ten times a clerk's wage, and nobody copies more than one.
         let hands = there * books::WORKING_DAYS as f64;
         let hoped = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
         let (had, sat) = groups.iter().flat_map(|g| &g.benches).filter(|b| b.trade == Some(TradeId::new(t))).fold((0.0, 0.0), |(had, sat), b| (had + b.brings(), sat + b.hours));
-        n.bench = if sat > 0.5 { hoped.min(had / sat) } else if trade.school + trade.work < SEEN_WITHIN { hoped } else { 0.0 };
+        n.bench = if sat > 0.5 { hoped.min(had / sat) } else if trade.school + trade.work < SEEN_WITHIN { hoped } else { hoped.min(n.hour) };
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {
             n.pay[sex] = an_hour * hours * effect(ctx, town, sex, trade.strength);
