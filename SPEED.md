@@ -132,7 +132,16 @@ Next to go would be the cutting (`land/src/pieces.rs`, `drain.rs`), and the same
 | The card told what to draw | 8.6 | 14 | 18 |
 | Drawn | 13 | 26 | 38 |
 
-The names took 3.8 before. Two things are out of proportion. **Shadows:** the pieces in view have half a million triangles, and what is drawn into the four sheets of shadow has fifteen and a half. A thing near the eye is put into every sheet that covers it, and none has a shape coarser than the one for what is far away. Each sheet needs only what falls into the ring beyond the next smaller one, and a tree whose shadow is six dots wide could be a block. That would take most of the time of the card. **Telling the card:** things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth to a fortieth of a second: it is handed over patch by patch, and a large patch is not cut in two.
+The names took 3.8 before. **Shadows** were out of all proportion: the pieces in view have half a million triangles, and eighteen million were drawn into the four sheets of shadow. A thing near the eye was put into every sheet that covers it, though each spot of the land asks only the smallest. Now a wider sheet leaves out what a smaller one serves. Five views, dot by dot the same picture:
+
+| Largest town, from | Millions of triangles in the shadows | One picture, thousandths of a second |
+|---|---|---|
+| 900 m | 6.3 → **4.9** | 5.2 → 4.5 |
+| 2,500 m | 17.6 → **11.6** | 11.6 → 11.5 |
+| 9,000 m | 30.6 → **14.2** | 25.0 → **10.5** |
+| 40,000 m | 11.5 → **4.3** | 8.7 → **5.6** |
+
+(The table of the flight above was made before that.) What is left could be halved again by a coarser shape: a tree whose shadow is six dots wide is still the tree that is drawn from afar. **Telling the card** takes too long as well: things are sorted by their shape five times for each picture, once for the eye and once for each of the four sheets of shadow (`draw/src/lists.rs`). The four could be kept while the sun and the land stand still, or be sorted side by side. New land that arrives costs a hitch of a hundredth to a fortieth of a second: it is handed over patch by patch, and a large patch is not cut in two.
 
 A town of 1950 has not been measured: no game begins so late yet.
 

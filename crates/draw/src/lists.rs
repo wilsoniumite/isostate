@@ -110,16 +110,18 @@ impl Lists {
         if let Some(shades) = shades {
             for (i, shade) in shades.iter().enumerate() {
                 self.runs.clear();
+                // Whatever throws its shadow where a smaller map is asked is not wanted in this one.
+                let smaller = &shades[..i];
                 for (n, o) in patches.on_card.iter().enumerate().filter(|(_, o)| o.shown) {
                     let (middle, round) = o.round(view);
-                    if !shade.takes(middle, round) { continue; }
+                    if !shade.takes(middle, round) || smaller.iter().any(|s| s.serves(middle, round, shade.dot)) { continue; }
                     out.shade_ground[i].push(n);
-                    self.throw_shade(o, view, shade, quality);
+                    self.throw_shade(o, view, shade, smaller, quality);
                 }
                 // From further off a cart's shadow is not seen.
                 if i < 2 {
                     for (k, (row, detail, at, round)) in self.movers.iter().enumerate() {
-                        if shade.takes(*at, *round) { self.runs.push(Run { row: *row, detail: (*detail).max(1), first: patches.moving_at + k as u32, many: 1 }); }
+                        if shade.takes(*at, *round) && !smaller.iter().any(|s| s.serves(*at, *round, shade.dot)) { self.runs.push(Run { row: *row, detail: (*detail).max(1), first: patches.moving_at + k as u32, many: 1 }); }
                     }
                 }
                 out.shade_pieces[i] = self.order(pieces, now);
@@ -155,7 +157,7 @@ impl Lists {
         }
     }
 
-    fn throw_shade(&mut self, o: &OnCard, view: &View, shade: &Shade, quality: &Quality) {
+    fn throw_shade(&mut self, o: &OnCard, view: &View, shade: &Shade, smaller: &[Shade], quality: &Quality) {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
@@ -165,7 +167,7 @@ impl Lists {
             let dots = 2.0 * g.own / shade.dot;
             if dots < 2.0 { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
-            if !shade.takes(middle, g.round * tall) { continue; }
+            if !shade.takes(middle, g.round * tall) || smaller.iter().any(|s| s.serves(middle, g.round * tall, shade.dot)) { continue; }
             self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many });
         }
     }

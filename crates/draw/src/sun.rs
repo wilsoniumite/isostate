@@ -221,6 +221,16 @@ pub(crate) fn shades(view: &View, sun: Vec3, dots: u32) -> [Shade; SHADES] {
 }
 
 impl Shade {
+    /// Does all of the shadow of such a ball fall where only this map is asked? As the sun sees it a
+    /// thing lies where its shadow does, and each spot of the land asks the smallest map it lies in, but
+    /// for the rim, where the next one is asked as well (`in_sun` in `common.wgsl`). A wider map asks some
+    /// dots to every side, `dot` metres each.
+    pub fn serves(&self, middle: Vec3, round: f32, dot: f32) -> bool {
+        const RIM: f32 = 0.82;
+        let reach = RIM * self.round - round - 8.0 * dot;
+        (middle.dot(self.right) - self.middle.x).abs() < reach && (middle.dot(self.up) - self.middle.y).abs() < reach
+    }
+
     /// Could a ball of this size, measured from the eye, throw a shadow into this map?
     pub fn takes(&self, middle: Vec3, round: f32) -> bool {
         let reach = self.round + round;
