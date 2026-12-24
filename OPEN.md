@@ -361,9 +361,11 @@ well:
   to twelve years. A goat gives as much milk for an hour's work as a cow and wants no corn; what kept them
   out of England is in no rule. (i) The young of a herd that could have been grown up by now are not
   counted by age, so a herd answers a good price in the same year.
-  (j) Towns say often that seed is lacking, each about once in three years. Where it was followed it was
-  flax, rice, hemp and oats, of which little is grown there and nobody has any to sell; bread corn had its
-  seed. Which crop it is the news does not say. (k) A tract's `Harvest` counts only what still stands on
+  (j) Towns say often that seed is lacking, each about once in three years: mostly flax, hemp, rice, oats and
+  potatoes, sometimes rye. Where it lacks a tonne of it is worth ten to twenty times its corn, for that is what
+  a field bears from it, and so the price of all corn of that kind goes there for some weeks: barley 132 pounds,
+  rye 418, rice 368 in the first two years, where 8 is usual. Barley lies in the houses meanwhile, and nobody
+  there thinks of selling it (`people/own.rs`). (k) A tract's `Harvest` counts only what still stands on
   it. When all but a patch of millet at the edge of its range is in, a warm summer reads as 236 in 100.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more

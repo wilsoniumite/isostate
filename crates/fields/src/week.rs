@@ -135,6 +135,8 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
         tf.yearly[job] = work.year[job].iter().sum::<f32>() + steady;
     }
     tf.comes = when_it_comes(rows, list);
+    tf.stands.fill(0.0);
+    for s in list.iter().flat_map(|i| &rows.slots[*i as usize]).filter(|s| !s.is_free()) { tf.stands[s.crop as usize] += s.stands; }
     tf.wants.clear();
     dairy::plan(look, rows, town, tf, list);
     keep_back(look, rows, town, tf, list);

@@ -181,7 +181,7 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block { with_parts(term
 fn with_parts(term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)>) -> Block {
     Block::Fact(Fact { term: term.into(), value: Value::Number(value, unit), parts, measure: None })
 }
-fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.{name}")) }
+pub(crate) fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.{name}")) }
 
 /// Who holds the fields of a town: its families, on ground of their own or let to them, and the
 /// farm that hires.

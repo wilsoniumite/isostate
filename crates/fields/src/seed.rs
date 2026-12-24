@@ -110,13 +110,14 @@ pub fn in_barn(lay: &Lay, tf: &TownFarm, k: u16) -> f32 {
 }
 
 /// Is there seed of a crop in the barn, in the rick or in the ground here, or somebody who would sell
-/// it? Weightless seed always is.
+/// it? Weightless seed always is. That it was meant to be grown is not enough, or a crop that was once in
+/// somebody's plan would stay in it for years and never be sown.
 pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, c: usize) -> bool {
     let crop = &lay.crops[c];
     if crop.seed.1 as f64 <= look.given(&SEEDSMAN_T) || crop.cover != PLOUGH { return true; }
     let good = lay.goods[crop.seed.0 as usize];
     let barn = tf.store.is_none_or(|s| look.books.has(s, good).to_f64() > crop.seed.1 as f64);
-    barn || tf.ricks[c] + tf.ripe[c] + tf.small.ricks[c] + tf.small.ripe[c] + tf.small.seed[c] > crop.seed.1 || tf.comes.get(crop.gives[0].0 as usize).is_some_and(|d| *d != NONE) || cost::is_to_be_had(look, town, good)
+    barn || tf.ricks[c] + tf.ripe[c] + tf.small.ricks[c] + tf.small.ripe[c] + tf.small.seed[c] > crop.seed.1 || tf.stands[c] > 1.0 || cost::is_to_be_had(look, town, good)
 }
 
 /// Once a week: what seed is worth in the ground, who lends it to whom, and what is sent for.
@@ -150,6 +151,8 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
     }
     // Hectares that ought to be sown now, and those for which nobody here has seed.
     let (mut fields, mut bare) = (0.0f32, 0.0f32);
+    // And of which crop most of those would be.
+    let mut mostly = (0.0f32, 0);
     for (c, crop) in lay.crops.iter().enumerate() {
         let (seed, k) = (crop.seed.1, crop.seed.0);
         if seed <= 0.0 || k == NONE { continue; }
@@ -188,7 +191,9 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             }
         }
         fields += now[c] / seed;
-        bare += now[c].min(lacks[0] + lacks[1]) / seed;
+        let lies = now[c].min(lacks[0] + lacks[1]) / seed;
+        bare += lies;
+        if lies > mostly.0 { mostly = (lies, c); }
         // The rest is sent for, half of it in a week, for both of them: the families have no cart.
         let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
@@ -196,7 +201,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             tf.wants.push(Want { good, amount: there + wants, worth, day: 0 });
         }
     }
-    tell(look, lay, town, tf, fields, bare, out);
+    tell(look, lay, town, tf, fields, bare, mostly.1, out);
 }
 
 /// Once a week, a tract a day of it: whoever is about to sow and has not got the seed for all of a field
@@ -233,15 +238,15 @@ pub(crate) fn sow_others(f: &mut Fields, look: &Look) {
 }
 
 /// So many fields without seed, when they should be sown, that a town talks of it. Not twice in a year.
-fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, bare: f32, out: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, bare: f32, mostly: usize, out: &mut Tray) {
     let share = bare / fields.max(1.0);
     // In its first week nobody has looked into the barn yet.
     let settled = tf.began.is_some_and(|b| look.day - b > 7);
     if !settled || fields < 100.0 || share < look.given(&SEED_TOLD) as f32 || look.day - tf.told_seed < 300 { return; }
     tf.told_seed = look.day;
     let eaten = tf.small.eaten - std::mem::replace(&mut tf.small.eaten_told, tf.small.eaten);
-    // Told with the reason that weighs most, in food: a year that gave little, or those who could not
-    // wait.
+    // Told with the reason that weighs most, in food: too little put by, or those who could not wait.
     let lacks: f32 = (0..lay.crops.len()).map(|c| (tf.small.sows[c] - tf.small.seed[c]).max(0.0) * lay.feeds[c]).sum();
     let because = if eaten > 0.5 * lacks { "fields.because.seed_eaten" } else { "fields.because.seed_scarce" };
     out.tell(Happening {
@@ -249,7 +254,7 @@ fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, ba
         what: What::HarvestPoor,
         of: vec![Thing::Town(town)],
         at: look.board.towns.get(town).map(|t| t.middle),
-        said: Said::new("fields.seed.short").with(Arg::Town(town)).with(Arg::Number(share as f64, Unit::Share)),
+        said: Said::new("fields.seed.short").with(Arg::Town(town)).with(Arg::Number(share as f64, Unit::Share)).with(Arg::Phrase(crate::show::named("crop", &look.facts.crops[lay.crops[mostly].id].name).word)),
         because: Some(Said::new(because)),
         weight: share * 2.0,
     });
@@ -257,11 +262,20 @@ fn tell(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, fields: f32, ba
 
 /// So long after the reaping its price is that of new corn: it is threshed and carted until then.
 const NEW_CORN_DAYS: i32 = 60;
+/// Of the seed that is over, the part that comes down from the loft in a week.
+const OVER_A_WEEK: f32 = 0.25;
 /// The part of the seed still lacking that is sent for in a week.
 const A_WEEK: f32 = 0.5;
 
-/// Once a week: families who have been hungry for a month eat the seed. They know what they do.
+/// Once a week: what is over when a crop is sown, or was put by for one that nobody means to sow any more,
+/// is carried down again to be eaten or sold, a part of it each week. And families who have been hungry for
+/// a month eat the seed. They know what they do.
 pub(crate) fn eaten(look: &Look, lay: &Lay, town: TownId, s: &mut Small, out: &mut Tray) {
+    for (c, crop) in lay.crops.iter().enumerate().filter(|(_, c)| c.seed.0 != NONE) {
+        let over = (s.seed[c] - s.sows[c]).max(0.0) * OVER_A_WEEK;
+        s.seed[c] -= over;
+        s.barn[0][crop.seed.0 as usize] += over;
+    }
     let feeds: f32 = s.seed.iter().zip(&lay.feeds).map(|(t, x)| t * x).sum();
     let all: f32 = s.held.iter().map(|h| h.ha * h.seed).sum();
     if feeds <= 0.0 || all <= 0.0 { return; }
