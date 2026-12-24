@@ -159,6 +159,9 @@ impl House {
             s.sold = 0.0;
         }
 
+        // What he adds to what it cost him, and that is more where he is the only one who has it.
+        let sold = line.sold.to_f64() / WEEKS_IN_MONTH;
+        let margin = margin * market::adds_alone(look.givens, if sold > 0.0 { (s.sells as f64 / sold).min(1.0) } else { 1.0 });
         // What a sack should fetch here.
         // What it cost him: the sack, the hour at the counter, and what he adds for the risk.
         let paid = (s.paid > 0.0).then(|| Price::from_f64(s.paid as f64 * (1.0 + margin) + counter(look, common, town, s.good)));

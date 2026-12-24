@@ -98,6 +98,16 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
     }
 }
 
+/// How many times its usual margin it adds, by how much of what the town buys comes from it.
+fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
+    let shelf = &w.shelves[s];
+    // A row of small shops is as many sellers.
+    let shops = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.count).sum::<u32>().max(1) as f64;
+    let sold = ware_line(look.board, w.town, shelf.ware).sold.to_f64() / WEEKS_IN_MONTH;
+    let part = if sold > 0.0 { (shelf.flow / sold).min(1.0) / shops } else { 1.0 / shops };
+    market::adds_alone(look.givens, part)
+}
+
 /// Under this nobody sells: what a run costs in the dearest plant that is still wanted. A
 /// by-product, or what is left of something given up, goes for anything at all.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
@@ -144,7 +154,7 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let raw = look.facts.find.raw[shelf.good];
     // Of all who came to this town for it, the part that went home without.
     let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
-    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0));
+    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0) * adds_alone(w, s, look));
     let shelf = &mut w.shelves[s];
     // Dearer wool is passed on, and cheaper wool too, as far as he goes by what things cost him.
     if shelf.made && fair > 0.0 {

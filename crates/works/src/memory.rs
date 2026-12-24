@@ -363,6 +363,10 @@ pub struct Told {
     pub beside: Option<(TownId, GoodId, Vec<f64>)>,
 }
 
+/// A part of a firm that is for sale: whose, how many parts there were in all before, until when it is offered.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Sells { pub deal: DealId, pub to: PurseId, pub whole: u32, pub until: Day }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Firm {
     pub key: Key,
@@ -381,6 +385,8 @@ pub struct Firm {
     /// Handed up by its works, this quarter and in the last year, gliding.
     pub quarter: f64,
     pub earned: f64,
+    /// One of its owners hands on his part, and people of the town are asked to buy it.
+    pub sells: Option<Sells>,
     /// Whoever owned it when it was last looked up, in parts of a thousand.
     pub owners: Vec<(Party, u32)>,
     pub worth: f64,

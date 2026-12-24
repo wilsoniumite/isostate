@@ -462,6 +462,7 @@ impl Works {
 
     pub(crate) fn new_firm(&mut self, home: TownId, key: Key, patience: f64, look: &Look, tray: &mut Tray) -> FirmId {
         let firm = Firm {
+            sells: None,
             key: key.and(1),
             name: names::surname(look.chance.who(key)),
             home,

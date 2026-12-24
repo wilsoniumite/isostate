@@ -394,7 +394,8 @@ impl Bank {
 
         // Better than people feared: with what the owners have paid up it can meet everybody, and has as much coin
         // at hand as a careful house would.
-        let sound = -missing.to_f64() > self.at_stake(look) / 2.0 && till.to_f64() > owes.to_f64() * self.month_share() * 2.0;
+        let solvent = -missing.to_f64() > self.at_stake(look) / 2.0;
+        let sound = solvent && till.to_f64() > owes.to_f64() * self.month_share() * 2.0;
         if owes.is_some() && sound && self.into.is_none() && old < look.given(&given::WINDS_UP) / 2.0 {
             self.winding = None;
             self.door = Door::Open;
@@ -405,6 +406,12 @@ impl Bank {
         }
 
         // To everybody by one share, when there is enough to be worth the walk.
+        // A house that has more than it owes and was only out of coin keeps together what comes in, for some two
+        // years, and means to open again. Of those that broke in England in 1825 a third were paying by 1828.
+        if solvent && owes.is_some() && self.into.is_none() && old < look.given(&given::HOPES) {
+            self.winding = Some(w);
+            return;
+        }
         let from = if self.into.is_some() || old >= look.given(&given::WINDS_UP) { 0.0 } else { look.given(&given::SHARED_FROM) };
         if till.to_f64() >= owes.to_f64() * from && owes.is_some() && till.is_some() {
             let pays = till.min(owes);

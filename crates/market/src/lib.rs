@@ -150,6 +150,8 @@ use serde::{Deserialize, Serialize};
 base::givens! { pub GIVENS:
     /// What a seller adds to cost when asking, on the middle.
     MARGIN = 0.08, "of cost", Chosen, "a guess at what a shopkeeper adds for the risk of not selling";
+    /// How many times that somebody adds who has no rival in the town.
+    ALONE_ADDS = 2.0, "times", ReadBefore, "comparison/reading/markets.md: a second doctor or druggist comes only where four times as many people buy as keep the first, so each of the two needs twice the customers that the first one needed alone (Bresnahan and Reiss 1991, table 5)";
     /// How far an ask moves at most in one step, on the middle.
     STEP = 0.05, "of the price", Chosen, "a guess; bakers and grocers change a price by a penny in the shilling or two";
     /// How far what a shop or a works would now ask has to be from the price on its door before that is
@@ -266,6 +268,17 @@ pub fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::poste
 /// seller does: those come first whom he likes best, by `likes`, one number for each bid.
 pub fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting {
     meet::posted(asks, bids, luck, Some((most, likes)))
+}
+
+/// How many times the usual margin somebody adds who sells so large a part of all that is sold of a thing in a
+/// town, between nought and 1.
+///
+/// One seller of a thing is usual in a small town: people take it at his price or walk to the next market.
+/// Where there are two they look at one another, and a third changes little more. That is why a post is
+/// dear, and not only because it is far off.
+pub fn adds_alone(givens: &Givens, part: f64) -> f64 {
+    // Half of it is what one of two sells.
+    maths::lerp(1.0, givens.get(&ALONE_ADDS).max(1.0), (2.0 * part - 1.0).clamp(0.0, 1.0))
 }
 
 /// How much of a shelf to offer on one market day, so that it lasts until more comes.

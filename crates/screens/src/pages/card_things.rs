@@ -33,7 +33,7 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
     column(8.0, out)
 }
 
-fn fact(c: &Ctx, word: &'static str, n: f64, unit: Unit) -> El<Act> { pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(n, unit), look: TextLook::Number }) }
+pub(crate) fn fact(c: &Ctx, word: &'static str, n: f64, unit: Unit) -> El<Act> { pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(n, unit), look: TextLook::Number }) }
 
 fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let b = c.board();
@@ -75,10 +75,17 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
 fn bank(c: &Ctx, id: BankId, out: &mut Vec<El<Act>>) {
     let Some(b) = c.board().banks.get(id) else { return };
     out.push(head(c, Thing::Bank(id), vec![thing_link(c, Thing::Town(b.town))]));
-    if b.stopped { out.push(El::Text { text: c.w("bank.stopped"), look: TextLook::Bad }); }
+    if b.door == board::Door::Notary && b.gone.is_none() {
+        // He has no till and no savers. What he does his own part says.
+        out.push(El::Text { text: c.w("bank.attorney"), look: TextLook::Body });
+        return;
+    }
+    if b.door == board::Door::Shut && b.gone.is_none() { out.push(El::Text { text: c.w("bank.shut"), look: TextLook::Bad }); }
+    if b.stopped && b.door == board::Door::Open { out.push(El::Text { text: c.w("bank.stopped"), look: TextLook::Bad }); }
     if let Some(d) = b.gone { out.push(El::Text { text: c.say(&Said::new("bank.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
     out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Bank(id)))), body(c.num(b.lent.to_f64(), Unit::Pounds))));
     out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Bank(id)))), body(c.num(b.owes_savers.to_f64(), Unit::Pounds))));
+    out.push(fact(c, "bank.notes", b.notes.to_f64(), Unit::Pounds));
     out.push(fact(c, "bank.till", b.till.to_f64(), Unit::Pounds));
     out.push(pair(term(c.w("bank.pays"), TextLook::Body, tip("bank.pays").figure(c.figure(figures::SAVINGS_RATE, At::Bank(id)))), body(c.num(f64::from(b.pays), Unit::ShareAYear))));
     if let Some((who, rate)) = &b.refused {

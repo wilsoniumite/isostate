@@ -89,6 +89,9 @@ base::givens! { pub GIVENS:
     TAKES_YEARS = 1.0, "years", Chosen, "a guess: a grain merchant lent until the next harvest";
     /// How long it takes to wind up a bank or a firm. What is still owed to it then is sold.
     WINDS_UP = 6.0, "years", ReadBefore, "comparison/reading/banks.md: 4 to 7 years, and over 8 in one of nine, for American national banks from 1863 to 1941 (Correia, Luck and Verner, table B.21)";
+    /// How long a house that is sound and has only run out of coin keeps its creditors waiting, in the hope of
+    /// opening again.
+    HOPES = 2.0, "years", ReadBefore, "comparison/reading/banks.md: of 63 English banks bankrupt in 1825-26, 23 had paid again by 1828 and 31 were still trying (Pressnell, in Olmstead-Rumsey 2019, p. 20)";
     /// Of what is owed, what has to lie in the till of a house that is shut before it is shared out: less is
     /// not worth the clerk's walk.
     SHARED_FROM = 0.02, "share", Chosen, "a guess: dividends of a sixpence in the pound were usual and of less were not";

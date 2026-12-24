@@ -358,6 +358,8 @@ impl Part for Works {
         self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
         self.see_off(look, tray);
+        self.hand_on(look, tray);
+        self.sold_out_of_it(look, tray);
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
         for id in due { self.share_out(id, look, tray); }
     }

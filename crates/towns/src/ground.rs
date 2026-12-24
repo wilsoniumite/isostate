@@ -371,5 +371,5 @@ pub(crate) fn draws(me: &Towns, look: &Look, today: &Today, tract: TractId) -> D
 /// Hands of a full market that deals in all the goods known in a town.
 pub(crate) fn full_hands(look: &Look, town: TownId) -> f64 {
     let known = |i: IdeaId| if town.index() < look.board.known.rows() { look.board.knows(town, i) } else { look.facts.ideas[i].year <= calendar::FIRST_YEAR };
-    markets::full_hands(markets::goods_traded(look.facts, &known), look.givens)
+    markets::full_hands(markets::trades_kept(look.facts, &known), look.givens)
 }
