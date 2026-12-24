@@ -131,6 +131,11 @@ base::givens! { pub GIVENS:
     /// What somebody gives more who gets his goods a week earlier, whatever they are; and what villagers are asked beside
     /// the usual while loads have to wait.
     RUSH = 0.1, "a week", Chosen, "a guess: whoever is in a hurry gives a tenth more";
+    /// What is given for a better place on the cart, as times of the fare, from the last but one to the first.
+    PLACE_SECOND = 1.15, "times", Chosen, "a guess: the first step is small, so that whoever loses a little more than others can say so";
+    PLACE_THIRD = 1.4, "times", Chosen, "a guess, as the line above";
+    PLACE_FOURTH = 1.8, "times", Chosen, "a guess, as the line above";
+    PLACE_FIRST = 2.5, "times", Chosen, "a guess: for so much a cart of his own would come for it";
     /// How much of the way home a cart has room for beside each tonne that it brought out. A load out, and home half empty, is what every
     /// carrier of facts/ways.toml counts on; so the other half of the cart is what he can let go for less.
     GOES_HOME_EMPTY = 0.5, "share", WorkedOut, "the head of facts/ways.toml: a full load out and half a load home is three quarters of a load on the mean";

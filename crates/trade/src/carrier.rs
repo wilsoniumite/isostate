@@ -107,9 +107,9 @@ pub(crate) struct Work {
     /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
     pub dear: f32,
     /// The same hours by the place that was paid for on the cart ([`PLACES`]), what is handed in for each in a day, gliding over a month, and today's.
-    pub queue: [f32; PLACES.len()],
-    pub comes: [f32; PLACES.len()],
-    pub new: [f32; PLACES.len()],
+    pub queue: [f32; PLACES],
+    pub comes: [f32; PLACES],
+    pub new: [f32; PLACES],
     /// What he tells whoever comes to him today: how long his load would wait at each place, and hands' hours of loads that he would
     /// still promise to take within [`CLEARS_DAYS`].
     pub inn: Inn,
@@ -232,7 +232,7 @@ impl Carrier {
         let part = |on: &(WayKindId, f32, f32), more: f64| self.fares.get(on.0.index()).map_or(0.0, |f| more * on.1 as f64 * f.hours_km as f64 + on.2 as f64 * f.hours_load as f64);
         let parts: Vec<f64> = on.iter().map(|on| part(on, more)).collect();
         let whole = on.iter().map(|on| part(on, 1.0)).sum::<f64>();
-        let place = if home { PLACES.len() - 1 } else { (place as usize).min(PLACES.len() - 1) };
+        let place = if home { PLACES - 1 } else { (place as usize).min(PLACES - 1) };
         for ((kind, ..), part) in on.iter().zip(parts) {
             let hours = tonnes * all_hours as f64 * if whole > 0.0 { part / whole } else { 1.0 / on.len() as f64 };
             if let Some(w) = self.work.get_mut(kind.index()) { w.hand_in(place, hours as f32); }
@@ -325,8 +325,8 @@ impl Carrier {
         let clears = look.given(&CLEARS_DAYS);
         // Whoever has paid for a better place goes first, today and on every day until the others are gone. So a load at the end of the line waits
         // for all that stand before it, and for those that will still come and go past it. Hours that wait at each place or before it, on all ways.
-        let before: [f64; PLACES.len()] = std::array::from_fn(|n| self.work.iter().map(|w| w.queue[n..].iter().map(|q| *q as f64).sum::<f64>()).sum());
-        let passes: [f64; PLACES.len()] = std::array::from_fn(|n| self.work.iter().map(|w| w.comes[n + 1..].iter().map(|c| *c as f64).sum::<f64>()).sum());
+        let before: [f64; PLACES] = std::array::from_fn(|n| self.work.iter().map(|w| w.queue[n..].iter().map(|q| *q as f64).sum::<f64>()).sum());
+        let passes: [f64; PLACES] = std::array::from_fn(|n| self.work.iter().map(|w| w.comes[n + 1..].iter().map(|c| *c as f64).sum::<f64>()).sum());
         for (w, able) in self.work.iter_mut().zip(able) {
             for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / 30.0; }
             // With no boat of his own a carrier hands the load to a boat of the next town.
@@ -335,7 +335,7 @@ impl Carrier {
             // no more than the boats or carts for this way take less what waits for them; and as much where hardly
             // anything waits as where nothing does. By the few hands that a last sack on the quay
             // has today a port would never again take a load for its ships.
-            for n in 0..PLACES.len() {
+            for n in 0..PLACES {
                 let here: f64 = w.queue[n..].iter().map(|q| *q as f64).sum();
                 let ahead: f64 = w.comes[n + 1..].iter().map(|c| *c as f64).sum();
                 let left = |does: f64, passes: f64| (does - passes).max(0.05 * does);

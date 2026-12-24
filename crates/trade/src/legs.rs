@@ -75,14 +75,15 @@ pub(crate) struct Way {
     pub ice: Option<LinkId>,
 }
 
-/// What is given for a place on the cart, as times of the fare that is asked: whoever loses much by waiting gives more and goes
-/// before the others.
-pub(crate) const PLACES: [f64; 5] = [1.0, 1.15, 1.4, 1.8, 2.5];
+/// Places on the cart: whoever loses much by waiting gives more for his and goes before the others.
+pub(crate) const PLACES: usize = 5;
+/// What is given for each, as times of the fare that is asked, that of whoever waits his turn first.
+fn places(look: &Look) -> [f64; PLACES] { [1.0, look.given(&PLACE_SECOND), look.given(&PLACE_THIRD), look.given(&PLACE_FOURTH), look.given(&PLACE_FIRST)] }
 
 /// How a town's carriers stand to one kind of way: by place on the cart, the days that a load waits which is handed in today, and the hands'
 /// hours of loads that they would still take on; and how many times its cost they ask there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Inn { pub wait_days: [f32; PLACES.len()], pub room_h: [f32; PLACES.len()], pub dear: f32 }
+pub(crate) struct Inn { pub wait_days: [f32; PLACES], pub room_h: [f32; PLACES], pub dear: f32 }
 
 /// Carts that go home from a town half empty: what part of the fare they ask of a load for the way, how many tonnes more they would
 /// promise somebody today, and how long the next of them is off.
@@ -173,12 +174,12 @@ impl Common {
         }
         let comes = if by == from { 0.0 } else { days as f64 };
         // Each place on the cart costs more than the one behind it, and leaves sooner. It waits where most is waiting on its way.
-        let crumb = look.given(&HANDFUL_T) / load;
+        let (crumb, gives) = (look.given(&HANDFUL_T) / load, places(look));
         let at = |n: usize| {
             let (wait, room_h) = inns.iter().fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w.wait_days[n] as f64), m.1.min(w.room_h[n] as f64)));
-            Way { pounds: (tonne * PLACES[n] + toll) * pays, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, by, home, place: n as u8, room: share * room_h / (hours as f64 * load).max(1e-9), ice: leg.ice }
+            Way { pounds: (tonne * gives[n] + toll) * pays, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, by, home, place: n as u8, room: share * room_h / (hours as f64 * load).max(1e-9), ice: leg.ice }
         };
-        let all: Vec<Way> = (0..PLACES.len()).map(at).collect();
+        let all: Vec<Way> = (0..PLACES).map(at).collect();
         let felt = |w: &&Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) + loses * w.weeks;
         all.iter().filter(|w| w.room >= crumb).min_by(|a, b| felt(a).total_cmp(&felt(b)).then(a.place.cmp(&b.place))).or(all.last()).copied()
     }

@@ -36,8 +36,6 @@ pub fn habit(look: &Look, who: Key, patience: f64) -> Habit { Habit::draw(look.g
 /// Nobody changes his mind altogether in a week: so much of the way goes a farmer when he
 /// sees something new.
 pub const A_WEEK: f32 = 0.35;
-/// A few always go to market, or nobody would ever hear that somebody buys them again.
-const A_FEW: f64 = 0.05;
 
 /// What a measure would bring this week: what he believes and what the last market said, in
 /// equal parts by ratio. For whatever cannot wait a season to see whether a price lasts.
@@ -136,7 +134,8 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         // alive that it pays to wait for the one buyer in ten is not killed for its hide: so it went with nearly every young horse, at a hundred times what the hide brought.
         let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
         let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
-        let would = if herd.killed.is_empty() || tf.price(herd.good) * goes > yard { 1.0 } else if yard > tf.price(herd.good) { A_FEW } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(A_FEW, 1.0) };
+        let few = look.given(&A_FEW_GO);
+        let would = if herd.killed.is_empty() || tf.price(herd.good) * goes > yard { 1.0 } else if yard > tf.price(herd.good) { few } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(few, 1.0) };
         tf.on_foot[h] += (would as f32 - tf.on_foot[h]) * A_WEEK;
     }
     if monthly { learn(look, lay, town, tf); }

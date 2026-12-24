@@ -482,7 +482,7 @@ fn rear(look: &Look, lay: &Lay, tf: &mut TownFarm, winter: f32, hay: f64) {
         // Hay at no more than the herds would give for it, and grass at what it leaves on the ground.
         let hay_t = lay.ids.hay.map_or(0.0, |k| tf.price(k)).min(hay.max(0.0));
         let eats = (herd.brood / herd.born.max(1e-6) * herd.own) as f64;
-        let keep = eats * (winter as f64 * hay_t + (1.0 - winter as f64) * 0.3 * hay_t) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage;
+        let keep = eats * (winter as f64 * hay_t + (1.0 - winter as f64) * look.given(&GRASS_IS_HAY) * hay_t) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage;
         let gains = (grown - keep - dead(&herd.calf)) / grown.max(1e-9);
         let least = herd.least_reared(live as f32);
         // No two farmers have the same grass: not all of them rear at the first penny.

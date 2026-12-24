@@ -45,7 +45,7 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
     let (wage, own, live) = (tf.wage as f64, prices::patience(look, tf.key), look.given(&YOUNG_LIVE));
     // Hay at no more than the herds would give for it, and grass at what it leaves on the ground.
     let hay_t = lay.ids.hay.map_or(0.0, |k| tf.price(k)).min(hay.max(0.0));
-    let grass_t = winter * hay_t + (1.0 - winter) * GRASS_IS_HAY * hay_t;
+    let grass_t = winter * hay_t + (1.0 - winter) * look.given(&GRASS_IS_HAY) * hay_t;
     let corn_t = lay.corn.iter().map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
     let corn_t = if corn_t.is_finite() { corn_t } else { 0.0 };
     for (h, herd) in lay.herds.iter().enumerate() {
@@ -105,9 +105,6 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         y.wants = ((own + sold) as f32 - y.learns * 7.0 / look.given(&YOKE_DAYS) as f32).max(0.0);
     }
 }
-
-/// Grass beside hay of the same weight dry: nobody mows it, but what is eaten there is not made into hay.
-const GRASS_IS_HAY: f64 = 0.3;
 
 /// What is made of a live beast at home: the farmer's own knife. For less than that nobody sells one.
 pub fn under_the_knife(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
