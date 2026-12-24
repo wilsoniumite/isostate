@@ -257,9 +257,16 @@ well:
   The same holds for milking: the hours of it are in the day's work with the beasts, and one line of
   cows on their way home stands for them. Hedging and spreading have hours in the farms' backlog and
   no place, so nobody is seen at those either.
-* All crops of a tract are ripe on one day of the year (`Slot::reap`), and all tracts of a climate
-  within a few days, so the whole country is gold and then stubble at once. In life oats, wheat and
-  barley, and hill and valley, are some weeks apart.
+* Each crop is ripe on one day of the year in all tracts of a climate (`Slot::reap`), so all the oats of
+  the country are gold and then stubble at once. In life hill and valley are some weeks apart.
+* The hands that pick fruit are in the ledger, some twenty on a tract for four weeks, and nobody is seen in
+  an orchard: `scene/fields/work.rs` knows ploughland and meadows only.
+* A rick yard has room for six to eight ricks. A farm with more corn or hay than that shows a full yard
+  from July until spring, and not how it shrinks (`Crew::stead`).
+* While the calendar runs, a camera that stands still over a valley has 110 to 220 of its 325 patches laid
+  anew every day, at some 55 thousandths of a second of one thread each: the tonnes on the roads near by,
+  what a town's market says of its shops and cars, and the hands and herds of the farms are a step further
+  every day (`things::changed`). Dressing them for their fields is a fiftieth of that.
 * A wagon goes from a field to the rick yard in a straight line and through the hedges on its way. If a
   yard or a river lies in the way there is none.
 * What a tract holds is handed out to its fields afresh whenever a farmer changes his mind

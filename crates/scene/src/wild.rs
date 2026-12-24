@@ -88,8 +88,8 @@ fn kept(scope: &Scope, out: &mut Laid) {
         for (h, (herd, heads)) in line.herds.iter().enumerate() {
             let Some(kind) = all.herds.get(*herd) else { continue };
             let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);
-            // Hens and what lives in sheds are not out on the grass.
-            if weight < 0.01 || kind.grass < 0.4 { continue; }
+            // Hens and what lives in sheds are not out on the grass, and a hive has no legs.
+            if weight < 0.01 || kind.grass < 0.4 || kind.walks_km <= 0.0 { continue; }
             let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
             let lots = grazed(plan, on, kind.key, scope.sight.day);
             let here = if weight > 0.2 { 1.0 } else { whole / (whole + rests) };

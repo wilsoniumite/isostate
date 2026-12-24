@@ -3,7 +3,8 @@
 //!
 //! It is written for the picture. Nobody who decides anything reads it; whoever farms knows it of
 //! himself. `fields` writes it every night, from the same rows by which the hours were counted and
-//! the corn was reaped, so a team that is seen on a hillside is one that was paid for.
+//! the corn was reaped, so a team that is seen on a hillside is one that was paid for. A tract on which
+//! nobody sows or reaps is written once a week.
 
 use base::*;
 use facts::FarmWork;
