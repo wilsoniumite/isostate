@@ -12,11 +12,31 @@ use board::{Done, Happening, Opening, Tray};
 use building::{Pair, Since};
 use facts::Travels;
 use land::SiteUse;
+use ways::{WayAct, WayDone};
 
 /// So many rounds, and then what is not laid yet never was: a guard, and a long way off.
 const ROUNDS: usize = 900;
 
 impl World {
+    /// The roads between the towns of an old country, and the lanes to its villages. They lie there before its
+    /// first morning, since carts have worn them for centuries, and what they cost has long been paid. So
+    /// nobody has to hear of them: whoever opens the board tomorrow finds them on the map.
+    pub(crate) fn lay_ways_of_old(&mut self) {
+        let _step = watch!("laying out/roads and lanes of old");
+        let long_ago = Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1;
+        let mut old = building::OldWays::default();
+        while !old.is_over() {
+            for way in self.parts.building.next_of_old(&look!(self), &mut old) {
+                let node = |tie: building::Tie, ways: &mut ways::Ways| match tie {
+                    building::Tie::Node(n) => Some(n),
+                    building::Tie::Spot(at) => match ways.act(WayAct::Node { at, what: ways::NodeWhat::Junction }, long_ago) { Ok(WayDone::Node(n)) => Some(n), _ => None },
+                };
+                let [Some(a), Some(b)] = way.ends.map(|tie| node(tie, &mut self.ways)) else { continue };
+                let _ = self.ways.act(WayAct::Open { plan: Box::new(way.plan), ends: [a, b], owner: Party::Nobody, lanes: 1 }, long_ago);
+            }
+        }
+    }
+
     pub(crate) fn lay_ways_since(&mut self, opening: &Opening) {
         let _all = watch!("ways laid since");
         let mut since = self.years_of_traffic(opening);

@@ -1,6 +1,6 @@
 //! The ways that a country of a later year has laid since the calendar began.
 //!
-//! The dirt roads and lanes of the old country lie first ([`crate::old`]). Then the years are gone
+//! The dirt roads and lanes of the old country lie there first ([`crate::old`]). Then the years are gone
 //! through ten at a time. In each step every two neighbouring towns are asked what a promoter asks
 //! (`promote`): what goes between them, what it pays now, what it would pay on stone, on water or on
 //! rails, and whether that is worth the bill. Whatever is, and was known by then, and was somebody's
@@ -18,7 +18,7 @@ use crate::company::{self, Company, Leg, Standing};
 use crate::project::{Also, Over, Reckons, Today, tag};
 use crate::promote::{Payer, leg_of_old};
 use crate::traffic::{Pair, Traffic};
-use crate::{Building, SELF, begin, given, links, old, roads, stretch};
+use crate::{Building, SELF, begin, given, links, roads, stretch};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
 use books::BookAct;
@@ -97,7 +97,7 @@ impl Since {
 
 impl Building {
     /// Is somebody at it, so that nobody thinks of another line yet?
-    pub fn is_laying(&self) -> bool { self.old_towns > 0 || !self.old_pairs.is_empty() || self.is_at_it() }
+    pub fn is_laying(&self) -> bool { self.is_at_it() }
 
     /// Is a line of old being laid? What others have begun on this evening waits for tomorrow like in any
     /// year.
@@ -108,17 +108,8 @@ impl Building {
     /// it ([`Self::is_laying`]) the board has to say how one goes on what lies there in the year that is
     /// looked at, and what is known in it.
     pub fn lay_since(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) -> bool {
-        // The roads and lanes of old, and the tracks from them to gates and banks.
-        if self.old_towns > 0 || !self.old_pairs.is_empty() {
-            self.old_roads(look, tray);
-            self.lanes_from = look.day;
-            return true;
-        }
+        // The roads and lanes of old lie there already. From them go tracks to gates and banks.
         self.go_on_joining(look, tray);
-        if (self.lanes_to as usize) < look.board.villages.len() && since.waited == 0 && since.near.is_empty() {
-            let lanes = self.village_lanes(look);
-            for act in old::find_lanes(look, &lanes) { tray.way(SELF, tag::OTHER, act); }
-        }
         if since.near.is_empty() {
             since.near = neighbours(look);
             if since.near.is_empty() { since.done = true; }

@@ -5,7 +5,7 @@ use super::bends::Course;
 use super::bill::{Cross, Held, locks_for};
 use super::level::{Station, over};
 use super::tracks::How;
-use super::{CLOSE_M, Case, OWN_GROUND_M};
+use super::{CLOSE_M, Case, LEVEL_M, OWN_GROUND_M};
 use crate::act::crossings;
 use crate::given::*;
 use crate::kept::in_cm;
@@ -18,8 +18,6 @@ use facts::Medium;
 use land::{Clears, GroundWork, SiteUse, Use};
 use std::collections::BTreeMap;
 
-/// Lower than this above the ground, or below it, a way is said to lie on it.
-const LEVEL_M: f64 = 1.0;
 /// How far a street's plots reach on each side, and its own paving.
 pub(super) const PLOTS_M: f64 = 40.0;
 const PAVING_M: f64 = 6.0;
@@ -151,7 +149,9 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         };
     }
     let mut ferries: Vec<(f64, f64)> = course.afloat.clone();
-    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = b.1; true } else { false });
+    ferries.extend(st.iter().filter(|s| s.afloat).map(|s| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
+    ferries.sort_by(|a, b| a.0.total_cmp(&b.0));
+    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
     for (from, to) in ferries {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);

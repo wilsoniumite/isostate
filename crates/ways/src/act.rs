@@ -610,12 +610,15 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     }
     if whole - hi.1 > END_M && hi.1 - cut_off > END_M { rest.push(w.cut(covered, hi.1 - cut_off, None, day).0); }
     let ends = w.links[covered].ends;
-    for (place, node) in [(lo.0, ends[0]), (hi.0, ends[1])] {
+    let places = [(lo.0, ends[0]), (hi.0, ends[1])].map(|(place, node)| {
         // The end of the old link may lie a little farther on.
         let place = strip_nearest(strip, w.nodes[node].at).unwrap_or(place);
         marks.push(Mark { along: place, node });
-    }
-    on.push(On { from: a.0, to: b.0, link: covered, stays });
+        place
+    });
+    // From node to node, and not from where the new way first came near: else what leads up to the node would
+    // be taken for a part of the old way, and be missing.
+    on.push(On { from: places[0].min(places[1]), to: places[0].max(places[1]), link: covered, stays });
     rest
 }
 

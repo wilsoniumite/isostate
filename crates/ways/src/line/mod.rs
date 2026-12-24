@@ -13,7 +13,8 @@
 //! 2. **Again and again, closer.** First over the whole country between the two ends, with
 //!    places some hundred metres apart and each at the lowest spot round about, where passes
 //!    and fords are. Then only near the line that was found, with places a third as far
-//!    apart, down to as fine as such a way can bend.
+//!    apart, down to as fine as such a way can bend. A track that wheels wear is done as soon as
+//!    it lies on the ground from end to end.
 //! 3. **Pulled straight** ([`bends`]). Corners are shifted and dropped as long as that pays,
 //!    and rounded with as wide a curve as there is room for.
 //! 4. **Its level** ([`level`]). Along the finished line every height is chosen anew, the
@@ -48,7 +49,7 @@ mod tracks;
 mod walls;
 
 use std::collections::BTreeMap;
-use crate::relief::{BEYOND, Relief};
+use crate::relief::{BEYOND, CELL_M, Relief};
 use crate::{LineAsk, LinePlan, LinePrices, Ways};
 use base::geo::Bounds;
 use base::*;
@@ -66,6 +67,8 @@ const OWN_GROUND_M: f64 = 40.0;
 /// What has walls has to lie so much further off than the edge of the way. `building` stakes out
 /// the ground of a way with the same margin.
 const MARGIN_M: f64 = 2.0;
+/// Lower than this above the ground, or below it, a way is said to lie on it.
+pub(crate) const LEVEL_M: f64 = 1.0;
 /// Among walls the ground is looked at so closely.
 pub(crate) const CLOSE_M: f64 = 15.0;
 
@@ -146,7 +149,8 @@ impl Case<'_> {
         let own = self.ends.iter().any(|e| e.at.far(at) <= OWN_GROUND_M);
         let price = match self.bill.ground(at) {
             _ if drowned => f64::INFINITY,
-            Some(p) => p * self.whole_yard(at),
+            Some(p) if self.walls.near(at, at) => p * self.whole_yard(at),
+            Some(p) => p,
             None if own => 0.0,
             None => f64::INFINITY,
         };
@@ -349,20 +353,36 @@ fn heading_at_end(found: &[search::Mark], over_m: f64) -> Option<([f64; 2], f64)
 
 /// The search over the country between the two ends of a leg, and then again and again near the
 /// line that was found; and how far apart the places lay at last.
+///
+/// Where wheels wear the way nobody looks closer than he has to. The ground is known every hundred and
+/// fifty metres, so on a short way the first look need not be closer than that. If the track that it finds
+/// lies on the ground from end to end and comes by all walls, it is one that a carter takes. Only where it
+/// is steeper than he gets up, or a yard is in the way, he looks for the bends.
 fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> {
-    let mut step = (c.far / 36.0).clamp(finest, finest.max(3000.0));
+    let worn = c.bill.kind.worn;
+    let first = if worn { (c.far / 36.0).max((c.far / 20.0).min(CELL_M)) } else { c.far / 36.0 };
+    let mut step = first.clamp(finest, finest.max(3000.0));
     let mut last = step <= finest * 1.2;
-    let mut found = search::over(c, step, &search::Within::Country, last)?;
-    while !last {
+    // From afar neither streets nor single yards are seen, and one has to look again.
+    let careful = |step: f64, last: bool| last || worn && step <= CELL_M;
+    let lies = |found: &[search::Mark]| found.iter().all(|m| (m.high - m.ground).abs() <= LEVEL_M);
+    let mut found = search::over(c, step, &search::Within::Country, careful(step, last));
+    while !last && !(careful(step, false) && found.as_ref().is_some_and(|f| lies(f))) {
         let before = step;
         step = (step / 3.0).max(finest);
         last = step <= finest * 1.2;
         // Close by, what was free country may turn out to be a yard. Then the line goes
         // round it, if need be by a wider bend.
-        let near = |half: f64| search::over(c, step, &search::Within::Near(&found, half), last);
-        found = near(before * 2.2).or_else(|| near(before * 5.0))?;
+        found = match &found {
+            Some(line) => {
+                let near = |half: f64| search::over(c, step, &search::Within::Near(line, half), careful(step, last));
+                Some(near(before * 2.2).or_else(|| near(before * 5.0))?)
+            }
+            None if worn => search::over(c, step, &search::Within::Country, careful(step, last)),
+            None => return None,
+        };
     }
-    Some((found, step))
+    Some((found?, step))
 }
 
 /// The height at which a way has to begin at a spot: that of the way that is there, or of
