@@ -75,6 +75,9 @@ pub(crate) fn year_of(day: Day) -> f64 {
     calendar::FIRST_YEAR as f64 + day.0 as f64 / calendar::DAYS_IN_YEAR as f64
 }
 
+/// In which of the twenty steps of five years somebody stands on the board ([`LivingLine::ages`]).
+pub(crate) fn step_of(day: Day, born: i16) -> usize { (((year_of(day) - born as f64 - 0.5).max(0.0) / 5.0) as usize).min(19) }
+
 /// What goes by age alone, for each year of age. Made each morning from the givens.
 pub(crate) struct Ages {
     /// Likelihood of dying in a year: of being young, of being alive, of being old.
@@ -655,7 +658,7 @@ impl Town {
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
-                let step = ((ctx.age(born) / 5.0) as usize).min(19);
+                let step = step_of(ctx.day, born);
                 ages[step][WOMEN] += n[WOMEN];
                 ages[step][MEN] += n[MEN];
             };

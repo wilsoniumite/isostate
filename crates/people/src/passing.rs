@@ -195,6 +195,7 @@ struct Like {
     child_costs: f32,
     smoked: [f32; 2],
     fresh: f32,
+    lives: LivesOn,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -271,16 +272,28 @@ impl People {
             // Whoever has only just left home has not smoked for long.
             smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.smoked },
             fresh: f.fresh,
+            lives: f.kind.lives,
         });
         // In the country they have not met what goes about in streets, and beyond the sea it is
-        // another country's.
+        // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
+        // comes from far away or is a farmer's child from its own villages who takes up a trade there.
+        // Whoever goes from village to village is not, nor is anybody whose village only sells in
+        // another town from now on.
         let from = self.places.get(p.from).map(|x| x.town);
-        let moved = from != Some(p.to.town);
-        let country = from.and_then(|t| look.board.towns.get(t)).map_or(look.given(&FRESH_BY_SEA), |t| t.out[p.to.lives as usize] as f64) as f32;
+        let out = |town: Option<TownId>, lives: LivesOn| town.and_then(|t| look.board.towns.get(t)).map_or(0.0, |t| t.out[lives as usize].clamp(0.0, 1.0));
+        let village = out(Some(p.to.town), p.to.lives);
         let Some(g) = self.group_mut(id) else { return id };
         let (old, new) = (g.heads() as f32, p.heads() as f32);
         let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
-        let fresh = if moved { country } else { like.as_ref().map_or(0.0, |l| l.fresh) };
+        let fresh = match &like {
+            None => look.given(&FRESH_BY_SEA) as f32,
+            Some(l) if p.why == PassWhy::District => l.fresh,
+            Some(l) => {
+                let was = out(from, l.lives);
+                let new = if from == Some(p.to.town) { (was - village).max(0.0) } else { was * (1.0 - village) };
+                l.fresh + (1.0 - l.fresh) * new
+            }
+        };
         blend(&mut g.fresh, fresh, part);
         let wives = p.grown.iter().map(|c| c.wed).sum::<u32>() as f32;
         let of_wives = if wives > 0.0 { wives / (wives + g.wed() as f32) } else { 0.0 };
@@ -648,6 +661,14 @@ impl People {
                 let street_of = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = look.books.deal(*id).terms { look.land.streets.get(street) } else { None };
                 let homes: Vec<DealId> = g.leases.iter().copied().filter(|id| street_of(id).is_some_and(|s| s.town == to)).collect();
                 passes.push(Pass { grown, kids, coin, homes, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) });
+            }
+            // The town they leave adds up its people once a week, and the new one tomorrow. Until then
+            // they would stand on both lines.
+            let old = &mut self.towns[from.index()];
+            old.touched = look.day;
+            for (born, n) in passes.iter().flat_map(|p| p.grown.iter().map(|c| (c.born, c.n)).chain(p.kids.iter().map(|k| (k.born, k.n)))) {
+                let step = crate::town::step_of(look.day, born);
+                for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }
             }
             for p in passes {
                 self.pass(look, kit, p, tray);
