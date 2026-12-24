@@ -26,6 +26,9 @@ The briefs for every missing piece are in `.claude/workflows/missing-pieces.js`:
 with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for what is done. What the
 builders and readers reported is in `.claude/reports/`.
 
+Each time you merge, look for commits that builders have tagged as ready by themselves (`bash D:/WS/isostate-work/scratch/manager/ready.sh`),
+cherry-pick them, and hold their histories against the old ones with `alike.sh OLD NEW` beside it (`run --marks`, six countries side by side, two minutes).
+
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
 the smoke tests are run (`iso-run check --all`), pictures are looked at, and `main` is moved up
