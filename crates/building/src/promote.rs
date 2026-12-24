@@ -496,18 +496,11 @@ impl Building {
     fn pits(&self, look: &Look, here: End) -> Vec<(End, Case)> {
         let mut all: Vec<(f64, f64, End)> = Vec::new();
         for (id, w) in look.board.works.iter() {
-            if w.town != here.town || !matches!(w.state, board::WorksState::Running | board::WorksState::Slack) { continue; }
+            if w.town != here.town { continue; }
             let Some(site) = w.site.and_then(|s| look.land.sites.get(s)) else { continue };
             if site.gate.far(here.spot) < 1500.0 { continue; }
-            let (mut tonnes, mut coin) = (0.0, 0.0);
-            for o in &w.makes {
-                let r = &look.facts.recipes[o.recipe];
-                let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
-                let main = r.main();
-                tonnes += one * o.a_month as f64 * 12.0;
-                coin += prices::line(look, here.town, look.facts.ware(facts::Ware::Good(main))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month as f64 * 12.0;
-            }
-            if tonnes > 0.0 { all.push((tonnes, coin, End { town: here.town, works: Some(id), spot: site.gate })); }
+            let Some([tonnes, coin]) = by_the_gate(look, w) else { continue };
+            all.push((tonnes, coin, End { town: here.town, works: Some(id), spot: site.gate }));
         }
         all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.number().cmp(&b.2.number())));
         all.truncate(2);
@@ -584,7 +577,9 @@ impl Building {
                 to: spots[1],
                 use_km: (tonnes * rate.tonne_km + people * rate.person(hour)) * years,
                 use_m_up: tonnes * rate.tonne_m_up * years,
-                reuse: k.medium == Medium::Road,
+                // A line of rails that leads on is gone along like a road: whoever wants to reach a third
+                // place leaves it where the two part.
+                reuse: matches!(k.medium, Medium::Road | Medium::Rail),
                 most,
                 known: roads::known_builds(look, town),
             };
@@ -666,8 +661,10 @@ impl Building {
             let last = [0, 1].map(|i: usize| ends[i].works.is_none().then(|| spots[i].far(ends[i].spot) / 1000.0));
             // A road is laid only where there is none as good. The rest of the journey goes over
             // what is there, and pays no toll here.
-            let rest_km = if is_road { self.as_good(look, kind, ends[0], ends[1]).map_or(0.0, |g| g.1) } else { 0.0 };
-            let new = traffic::with_ends(look, town, &rate, k.medium, line.length_m / 1000.0 + rest_km, climb, hour, last);
+            // Over the rails of others he goes as well, and pays what they ask.
+            let (rest_km, tolls) = if is_road { (self.as_good(look, kind, ends[0], ends[1]).map_or(0.0, |g| g.1), [0.0; 2]) } else { rest_of_the_way(look, k, &line, spots) };
+            let mut new = traffic::with_ends(look, town, &rate, k.medium, line.length_m / 1000.0 + rest_km, climb, hour, last);
+            for i in 0..2 { new.pays[i] += tolls[i]; }
             draw_up(line, new, also)
         });
         let leaves = |l: &Leg| self.hope(look, town, l.a_year, l.weeks).worth() - l.cost;
@@ -756,6 +753,43 @@ impl Building {
         }
         Some((near, out))
     }
+}
+
+/// Tonnes that go in and out at the gate of a works in a year, and pounds that what it makes is worth. None
+/// where nothing does.
+pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
+    if !matches!(w.state, board::WorksState::Running | board::WorksState::Slack) { return None; }
+    let (mut tonnes, mut coin) = (0.0, 0.0);
+    for o in &w.makes {
+        let r = &look.facts.recipes[o.recipe];
+        let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
+        tonnes += one * o.a_month as f64 * 12.0;
+        coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month as f64 * 12.0;
+    }
+    (tonnes > 0.0).then_some([tonnes, coin])
+}
+
+/// Where a line begins or ends on another that leads on to the place that was meant: the kilometres over
+/// that one, and what its owner asks for them of a tonne and of a traveller.
+pub fn rest_of_the_way(look: &Look, kind: &WayKind, line: &LinePlan, spots: [Spot; 2]) -> (f64, [f64; 2]) {
+    let (Some(first), Some(last)) = (line.line.0.first(), line.line.0.last()) else { return (0.0, [0.0; 2]) };
+    rest_from([*first, *last], look, kind, spots)
+}
+
+pub fn rest_from(line_ends: [Spot; 2], look: &Look, kind: &WayKind, spots: [Spot; 2]) -> (f64, [f64; 2]) {
+    // Which end is meant for which place.
+    let straight = line_ends[0].far(spots[0]) + line_ends[1].far(spots[1]) <= line_ends[0].far(spots[1]) + line_ends[1].far(spots[0]);
+    let pairs = if straight { [(line_ends[0], spots[0]), (line_ends[1], spots[1])] } else { [(line_ends[0], spots[1]), (line_ends[1], spots[0])] };
+    let (mut km, mut tolls) = (0.0, [0.0; 2]);
+    for (at, to) in pairs {
+        let far = at.far(to) / 1000.0 * look.given(&given::WINDS);
+        if far < 0.1 { continue; }
+        km += far;
+        let around = geo::Bounds::of(&[at]).grown(30.0);
+        let on = look.ways.links_in(&around, look.day).into_iter().map(|l| &look.ways.links[l]).find(|l| look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == kind.medium) && l.line.nearest(at).is_some_and(|n| n.2 < 25.0));
+        if let Some(l) = on { for i in 0..2 { tolls[i] += l.toll[i].to_f64() * far; } }
+    }
+    (km, tolls)
 }
 
 /// One piece of a line that a company has planned, by the traffic there is now, if it costs

@@ -418,7 +418,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             use_km: brings / km,
             use_m_up: brings / km / 25.0,
             // As it was looked for the first time: along the old track where there is one.
-            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == Medium::Road),
+            reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail)),
             // What nobody expects to bring anything is wanted for itself.
             most: if brings > 0.0 { brings } else { f64::INFINITY },
             known: roads::known_builds(look, p.town),

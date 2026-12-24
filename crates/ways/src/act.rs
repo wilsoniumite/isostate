@@ -437,10 +437,15 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
     marks.sort_by(|a, b| a.along.total_cmp(&b.along).then(a.node.cmp(&b.node)));
     // Two marks on one spot: the ends of the plan stay, and of the others the first.
     let mut kept: Vec<Mark> = Vec::with_capacity(marks.len());
+    // An old road may run by the very door of the place at the end, and yet not come to it.
+    let mut doors: Vec<(NodeId, NodeId)> = Vec::new();
     for m in marks {
         match kept.last_mut() {
             Some(k) if m.node == k.node => {}
-            Some(k) if m.along - k.along < 1.0 => if m.node == ends[1] && k.node != ends[0] { *k = m },
+            Some(k) if m.along - k.along < 1.0 => {
+                if ends.contains(&m.node) != ends.contains(&k.node) { doors.push((m.node, k.node)); }
+                if m.node == ends[1] && k.node != ends[0] { *k = m }
+            }
             _ => kept.push(m),
         }
     }
@@ -459,9 +464,12 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
     for (m, (part, climb)) in kept.windows(2).zip(parts.into_iter().zip(climbs)) {
         let middle = (m[0].along + m[1].along) / 2.0;
         let under = on.iter().find(|o| o.from <= middle && middle <= o.to);
-        if under.is_some_and(|o| o.stays) || m[0].node == m[1].node { continue; }
+        // From the place at the end to where the old road begins to be the way there is no road yet, though
+        // it runs close by.
+        let to_the_door = |o: &On| m[1].along - m[0].along <= LED_M && m.iter().any(|m| ends.contains(&m.node) && !w.links[o.link].ends.contains(&m.node));
+        if under.is_some_and(|o| o.stays && !to_the_door(o)) || m[0].node == m[1].node { continue; }
         let mut link = w.new_link(kind, [m[0].node, m[1].node], part, climb, owner, lanes, day);
-        let old = under.map(|o| o.link).filter(|l| w.stands(*l));
+        let old = under.filter(|o| !o.stays).map(|o| o.link).filter(|l| w.stands(*l));
         if let Some(old) = old {
             // Whoever went on the old way goes on the new one.
             let o = &w.links[old];
@@ -471,6 +479,17 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
         }
         let id = w.add_link(link);
         if let Some(old) = old { w.shut(old, Some(id), day); }
+        first = first.or(Some(id));
+    }
+    for (a, b) in doors {
+        let there = |l: &LinkId| { let l = &w.links[*l]; l.closed.is_none() && w.joins(kind, l.kind) && l.ends.contains(&a) && l.ends.contains(&b) };
+        if w.nodes[a].gone.is_some() || w.nodes[b].gone.is_some() || w.nodes[a].links.iter().any(there) { continue; }
+        let [from, to] = [a, b].map(|n| w.nodes[n].at);
+        if from.far(to) < 0.5 || from.far(to) > LED_M { continue; }
+        let along = strip.alongs();
+        let high = [from, to].map(|s| strip.at(&along, strip_nearest(&strip, s).unwrap_or(0.0)).1);
+        let stub = w.new_link(kind, [a, b], Strip { line: vec![from, to], level: high.to_vec(), pieces: Vec::new() }, [(high[1] - high[0]).max(0.0), (high[0] - high[1]).max(0.0)], owner, lanes, day);
+        let id = w.add_link(stub);
         first = first.or(Some(id));
     }
     first.map(WayDone::Link).ok_or(WayRefused::Same)

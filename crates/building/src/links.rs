@@ -6,7 +6,7 @@ use crate::company::{Leg, Venture};
 use crate::menders::Minded;
 use crate::project::{Reckons, tag};
 use crate::traffic::{self, Case, Goes, Waiting};
-use crate::{Building, SELF, begin, bill, given, prices, roads, stretch};
+use crate::{Building, SELF, begin, bill, given, prices, promote, roads, stretch};
 use base::*;
 use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, What};
 use facts::{Medium, WayKind};
@@ -237,7 +237,8 @@ impl Building {
     /// they come although nobody thought they would, he begins to ask something.
     fn asks_anew(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
         let none = [None, None];
-        let Some([a, b]) = self.link_towns.get(&id).copied().filter(|[a, b]| a != b) else { return none };
+        let Some([a, b]) = self.link_towns.get(&id).copied() else { return none };
+        if a == b { return self.asks_a_works(look, town, id, l); }
         let (Some(k), Some(rate), Some(case)) = (look.facts.way_kinds.get(l.kind), roads::rate(look, town, l.kind), traffic::case(look, &self.traffic, a, b)) else { return none };
         // What goes by wire or pipe is on no cart's way from town to town, and what a cart costs is
         // nothing to it. It comes as long as something passes, and what it would pay is the gap
@@ -249,7 +250,14 @@ impl Building {
         let km = all.iter().map(|l| l.length_m).sum::<f64>() / 1000.0;
         if km <= 0.0 { return none; }
         let climb = all.iter().map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
-        let own = traffic::with_ends(look, town, &rate, k.medium, km, climb, case.hour, [Some(1.0); 2]);
+        // The rest of the journey may go over the rails of others.
+        let stops = [a, b].map(|t| self.stops.iter().filter(|s| s.town == t && s.medium == k.medium && !s.at_works).min_by(|x, y| x.spot.far(l.line.0[0]).total_cmp(&y.spot.far(l.line.0[0]))).map(|s| s.spot));
+        let (rest, tolls) = match (stops, by_line) {
+            ([Some(x), Some(y)], false) => { let end = |t: Spot| all.iter().flat_map(|l| [l.line.0.first(), l.line.0.last()]).flatten().copied().min_by(|p, q| p.far(t).total_cmp(&q.far(t))).unwrap_or(t); promote::rest_from([end(x), end(y)], look, k, [x, y]) }
+            _ => (0.0, [0.0; 2]),
+        };
+        let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, case.hour, [Some(1.0); 2]);
+        for i in 0..2 { own.pays[i] += tolls[i]; }
         let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
         let routes = look.board.routes.get(a);
         let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [comes(routes.and_then(|r| r.loads.get(b))), comes(routes.and_then(|r| r.people.get(b)))] };
@@ -264,6 +272,34 @@ impl Building {
                 None
             }
         })
+    }
+
+    /// The same for a branch into the yard of a works: what the works pays for a tonne by the way that its
+    /// carts take now, and what it would pay by the branch.
+    fn asks_a_works(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
+        let none = [None, None];
+        let (Some(k), Some(rate)) = (look.facts.way_kinds.get(l.kind), roads::rate(look, town, l.kind)) else { return none };
+        let line = line_of(look, id);
+        let ends: Vec<Spot> = line.iter().filter_map(|x| look.ways.links.get(*x)).flat_map(|l| [l.line.0.first(), l.line.0.last()]).flatten().copied().collect();
+        let gate = |w: &board::WorksLine| w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()).map(|s| s.gate);
+        let served = look.board.works.iter().filter_map(|(_, w)| { let g = gate(w)?; ends.iter().any(|e| e.far(g) < 60.0).then_some((w, g)) }).filter_map(|(w, g)| Some((promote::by_the_gate(look, w)?, w, g))).max_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        let Some(([tonnes, coin], w, gate)) = served else { return none };
+        let Some(middle) = look.board.towns.get(w.town).map(|t| t.middle) else { return none };
+        let Some(route) = look.ways.route(look.land, gate, middle, &look.board.rates, facts::Travels::Loose, look.facts) else { return none };
+        // It comes, and its owner feels his way.
+        if route.links.iter().any(|(x, _)| line.contains(x)) { return none; }
+        let km = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| l.length_m).sum::<f64>() / 1000.0;
+        let climb = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
+        let stop = self.stops.iter().filter(|s| s.town == w.town && s.medium == k.medium && !s.at_works).map(|s| s.spot).min_by(|x, y| x.far(gate).total_cmp(&y.far(gate)));
+        let (rest, tolls) = match stop {
+            Some(s) => { let end = ends.iter().copied().min_by(|p, q| p.far(s).total_cmp(&q.far(s))).unwrap_or(s); promote::rest_from([gate, end], look, k, [gate, s]) }
+            None => (0.0, [0.0; 2]),
+        };
+        let last_km = stop.map_or(1.0, |s| s.far(middle) / 1000.0);
+        let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, 0.0, [None, Some(last_km)]);
+        own.pays[0] += tolls[0];
+        let case = Case { tonnes, people: 0.0, worth_t: coin / tonnes, now: [route.tonne, 0.0], hours: 0.0, hour: 0.0 };
+        [Some(Price::from_f64(traffic::takings(look, &case, own, km.max(0.001), &|_| 0.0).toll[0])), None]
     }
 
     /// Its toll was reckoned when the line was planned, and by the time it opens carting may cost half as
