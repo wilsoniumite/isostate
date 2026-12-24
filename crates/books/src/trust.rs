@@ -17,7 +17,7 @@ use crate::act::{finish, link, unlink};
 use crate::{Books, Deal, Terms};
 use base::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Days between two attempts on a promise that was not paid on its day.
 pub(crate) const AGAIN: i32 = 30;
@@ -56,8 +56,11 @@ pub struct Known {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Names {
     names: BTreeMap<Party, Name>,
-    /// By seller, then buyer.
+    /// By seller, then buyer; and the same pairs by buyer, then seller, so that whoever is no more is forgotten without going through
+    /// everybody. The second follows from the first and is made again when a game is read.
     pairs: BTreeMap<(Party, Party), Known>,
+    #[serde(skip)]
+    sellers: BTreeSet<(Party, Party)>,
     /// What each seller let buyers of a kind have (families, works, merchants), and never saw again. Families may pay worse than shops, and
     /// whoever has learnt that asks more of them and not of the others.
     kinds: BTreeMap<(Party, u8), Sold>,
@@ -87,12 +90,22 @@ impl Names {
     pub fn name(&self, who: Party) -> Option<&Name> { self.names.get(&who) }
     pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.pairs.get(&(seller, buyer)) }
 
+    /// What these two know of each other, as strangers if they never met.
+    fn pair(&mut self, seller: Party, buyer: Party, since: Day) -> &mut Known {
+        self.pairs.entry((seller, buyer)).or_insert_with(|| {
+            self.sellers.insert((buyer, seller));
+            Known { since, ..Known::default() }
+        })
+    }
+    /// A game was read, and holds only the first of the two lists.
+    pub fn find_sellers(&mut self) { self.sellers = self.pairs.keys().map(|(seller, buyer)| (*buyer, *seller)).collect(); }
+
     /// Somebody let somebody else have so much.
     pub fn gives(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
         self.of(seller, day).gave += much;
         self.sold(seller, buyer, day).gave += much;
         self.of(buyer, day);
-        self.pairs.entry((seller, buyer)).or_insert(Known { since: day, ..Known::default() });
+        self.pair(seller, buyer, day);
     }
 
     /// The day had come. `first` is true if it is the first time that this one falls due.
@@ -105,7 +118,7 @@ impl Names {
             name.failed_on = Some(day);
         }
         if !first { return; }
-        let known = self.pairs.entry((seller, buyer)).or_insert(Known { since: day, ..Known::default() });
+        let known = self.pair(seller, buyer, day);
         if paid >= due { (known.kept, known.late) = (known.kept.saturating_add(1), 0) } else { known.late = known.late.saturating_add(1); known.kept /= 2; }
     }
 
@@ -127,22 +140,32 @@ impl Names {
     /// Somebody else has the shop now, and what was said of the last one is no story about him.
     pub fn anew(&mut self, who: Party) {
         self.names.remove(&who);
-        self.pairs.retain(|(_, buyer), _| *buyer != who);
+        for seller in others(self.sellers.range((who, Party::Nobody)..), who) {
+            self.sellers.remove(&(who, seller));
+            self.pairs.remove(&(seller, who));
+        }
     }
 
     pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) {
-        let known = self.pairs.entry((seller, buyer)).or_insert(Known { since, ..Known::default() });
+        let known = self.pair(seller, buyer, since);
         known.kept = known.kept.max(kept);
         if let Some(name) = self.names.get_mut(&buyer) { name.kept += much.times(kept as f64); }
     }
 
     /// Whoever is no more is forgotten.
     pub fn forget(&mut self, who: Party) {
-        self.names.remove(&who);
-        self.pairs.retain(|(seller, buyer), _| *buyer != who && *seller != who);
-        self.kinds.retain(|(seller, _), _| *seller != who);
+        self.anew(who);
+        for buyer in others(self.pairs.range((who, Party::Nobody)..).map(|p| p.0), who) {
+            self.pairs.remove(&(who, buyer));
+            self.sellers.remove(&(buyer, who));
+        }
+        let kinds: Vec<u8> = self.kinds.range((who, 0)..).map(|k| k.0).take_while(|k| k.0 == who).map(|k| k.1).collect();
+        for kind in kinds { self.kinds.remove(&(who, kind)); }
     }
 }
+
+/// Everybody who stands beside somebody in a list of pairs that begins with him.
+fn others<'a>(from_him: impl Iterator<Item = &'a (Party, Party)>, who: Party) -> Vec<Party> { from_him.take_while(|p| p.0 == who).map(|p| p.1).collect() }
 
 /// The bill on which so much more could be written: agreed between the same two, out of the same purses, in the last
 /// month, and not passed on to anybody.

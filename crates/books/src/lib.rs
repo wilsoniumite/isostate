@@ -106,7 +106,9 @@ struct Written {
 impl From<Written> for Books {
     fn from(w: Written) -> Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust: w.trust, tally: w.tally, morning: w.morning, index }
+        let mut trust = w.trust;
+        trust.find_sellers();
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, morning: w.morning, index }
     }
 }
 
