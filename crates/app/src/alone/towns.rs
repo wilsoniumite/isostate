@@ -112,4 +112,18 @@ fn count(world: &World, all: bool) {
         let round = carters.get(t.id).filter(|c| c.purse.is_some());
         println!("  {:<18} {:<5} {:>7} {:>8.0} {:>8} {:>9} {:>7.0} {:>7.1} {:>7} {:>8} {:>8} {:>8} {:>8}  {}", t.name, if t.what == Market::Town { "town" } else { "post" }, t.people, t.rooms, t.country, t.villages, t.km2, t.way_km, num(t.road_km, 1), num(t.saves, 2), num(t.keep, 2), num(round.map(|c| c.tonne as f64), 3), num(round.map(|c| c.a_month as f64), 1), format!("{:>5.0} {:>6}  {}", t.keepers, t.dealers, fate(t)));
     }
+    seldom(world);
+}
+
+/// What is bought once a year or once in a life: how much of it each town sells, and where its people go for it.
+fn seldom(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let lasts: Vec<_> = facts.goods.iter().filter(|(_, g)| !g.serves.is_empty() && g.lasts_years >= 1.0).map(|(id, _)| facts.ware(facts::Ware::Good(id))).collect();
+    println!("\n  {:<18} {:>12} {:>14} {:>14}  their people go for it to", "what is seldom", "kinds sold", "pounds a month", "a head");
+    for (id, t) in board.towns_alive() {
+        let sold = lasts.iter().map(|w| &board.wares[(id, *w)]).filter(|l| l.sold.is_some());
+        let (kinds, pounds) = sold.fold((0, 0.0), |(n, p), l| (n + 1, p + l.sold.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())));
+        let to = board.living.get(id).and_then(|l| l.goes_to).map_or("nowhere".to_string(), |(to, share)| format!("{} from {:.1} homes in 100", board.towns[to].name, share * 100.0));
+        println!("  {:<18} {kinds:>12} {pounds:>14.0} {:>14.4}  {to}", t.name, pounds / t.everybody().max(1) as f64);
+    }
 }

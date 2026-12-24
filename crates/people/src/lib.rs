@@ -52,6 +52,7 @@ mod frontier;
 mod given;
 mod group;
 mod hours;
+mod journeys;
 mod kit;
 mod learning;
 mod lends;

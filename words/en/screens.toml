@@ -878,6 +878,8 @@
 "tip.town.seat" = "The government sits here, and its offices, courts and clerks with it."
 "town.harbour" = "Harbour"
 "town.gone" = "Given up in {0}"
+"town.goes_to" = "For what is bought once a year they go to"
+"tip.town.goes_to" = "A clock, a coat or a plough is worth a day on the road if it is cheaper in a larger town, or only to be had there. From this part of the homes somebody goes once a year. Those who spend much go first."
 "town.moved_to" = "People move to"
 "town.country" = "On its land"
 "tip.town.country" = "Those who live on the land that sells here. They are not counted in the town. The line shows both together."

@@ -122,12 +122,12 @@ impl Group {
     /// wants and is used to have, its hours, and what its bench does.
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
-        for w in &mut self.wants { for x in [&mut w.heads, &mut w.plan, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
+        for w in &mut self.wants { for x in [&mut w.heads, &mut w.plan, &mut w.base, &mut w.least, &mut w.aside, &mut w.free, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
         for s in &mut self.slots { (s.need, s.got) = (s.need * by, s.got * by); }
         for w in &mut self.own.work { w.1 *= by; }
         let a = &mut self.able;
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
-        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes] { *x *= by; }
+        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends] { *x *= by; }
         for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
         if let Some(b) = &mut self.bench { b.keeps_part(share); }
     }
@@ -140,10 +140,10 @@ impl Group {
         self.last_coin += coin;
         if !new {
             for (mine, theirs) in self.wants.iter_mut().zip(&was.wants) {
-                for (x, y) in [(&mut mine.heads, theirs.heads), (&mut mine.plan, theirs.plan), (&mut mine.had, theirs.had), (&mut mine.fresh, theirs.fresh), (&mut mine.coin, theirs.coin)] { *x += y; }
+                for (x, y) in [(&mut mine.heads, theirs.heads), (&mut mine.plan, theirs.plan), (&mut mine.base, theirs.base), (&mut mine.least, theirs.least), (&mut mine.aside, theirs.aside), (&mut mine.free, theirs.free), (&mut mine.had, theirs.had), (&mut mine.fresh, theirs.fresh), (&mut mine.coin, theirs.coin)] { *x += y; }
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
-            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes)] { *x += y; }
+            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends)] { *x += y; }
             match (&mut self.bench, was.bench) {
                 (Some(mine), Some(theirs)) => mine.takes_in(theirs),
                 (mine @ None, theirs) => *mine = theirs,
@@ -156,7 +156,8 @@ impl Group {
         (self.wants, self.slots, self.healed, self.gates) = (was.wants, was.slots, was.healed, was.gates);
         (self.school_to, self.school_need, self.school_got, self.school_had) = (was.school_to, was.school_need, was.school_got, was.school_had);
         (self.ln_worth, self.poor, self.mouths, self.taken) = (was.ln_worth, was.poor, was.mouths, was.taken * share as f32);
-        (self.able, self.other, self.idle_weeks) = (was.able, was.other, was.idle_weeks);
+        (self.able, self.other, self.hers, self.idle_weeks) = (was.able, was.other, was.hers, was.idle_weeks);
+        (self.rests, self.spends) = (was.rests, was.spends);
         (self.bench, self.bench_hour, self.own, self.spared) = (was.bench, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
         (self.rooms, self.lasting) = (was.rooms, was.lasting);
