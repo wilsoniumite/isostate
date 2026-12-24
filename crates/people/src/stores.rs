@@ -31,7 +31,7 @@ use crate::kit::Kit;
 use crate::purse;
 use crate::town::{Ctx, Town};
 use base::*;
-use board::{Block, Fact, Look, Value};
+use board::{Block, Fact, Look, Thing, Value};
 use judging::{Costs, Lacks, Need, Of, divides, keeps_at};
 
 const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
@@ -234,9 +234,16 @@ pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
 /// lays out most for, and its coin.
 pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
     let weeks_of = |x: f64| Arg::Number(x.round(), Unit::Weeks);
-    let mut told: Vec<(f64, Said, f64)> = Vec::new();
+    let mut told: Vec<(f64, GoodId, Said)> = Vec::new();
+    let mut tell = |pounds: f64, good: GoodId, weeks: f64, of: Of, hunger: bool| {
+        if weeks < 1.0 || told.iter().any(|t| t.1 == good) { return; }
+        let said = match g.lived.short_of(of).and_then(|s| s.since()) {
+            Some(day) => Said::new(if hunger { "people.keeps.hunger" } else { "people.keeps.since" }).with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            None => Said::new("people.keeps.heard").with(weeks_of(weeks)),
+        };
+        told.push((pounds, good, said));
+    };
     let bills = purse::bill(ctx, town, g);
-    let books = ctx.look.books;
     for w in (0..ctx.kit.wants.len()).filter(|w| is_kept(ctx, *w)) {
         // By what is mostly bought for it of all that keeps, or grows on their own field.
         let own = Some(w) == ctx.kit.food && g.own.food > 0.5;
@@ -244,51 +251,30 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
         let Some(h) = best else { continue };
         let good = ctx.kit.goods[h].good;
         let Some(usual) = usual(ctx, town.id, g, good) else { continue };
-        let weeks = in_the_house(ctx, town, g, w, h, usual).weeks(1.0);
-        if weeks < 1.0 { continue; }
-        let since = g.lived.short_of(Of::Want(WantId::new(w))).and_then(|s| s.since());
-        let said = match since {
-            Some(day) => Said::new(if Some(w) == ctx.kit.food { "people.keeps.hunger" } else { "people.keeps.since" }).with(Arg::Good(good)).with(weeks_of(weeks)).with(Arg::Year(day.year())),
-            None => Said::new("people.keeps.heard").with(Arg::Good(good)).with(weeks_of(weeks)),
-        };
-        // What is in the house now for the want, whatever it is, by what the group uses for it.
-        let units: f64 = ctx.kit.wants[w].goods.iter().map(|h| *h as usize).filter_map(|h| {
-            let k = &ctx.kit.goods[h];
-            let (_, gives) = town.shelf.main(ctx.kit, h).filter(|m| m.0 == w && k.lasts <= 0.0 && !k.fresh)?;
-            let n = books.has(g.store?, k.good).to_f64();
-            Some((n - g.benched(k.good, n)).max(0.0) * gives)
-        }).sum();
-        let there = units / (g.wants[w].plan as f64 / WEEKS).max(1e-9);
-        told.push((if own { f64::INFINITY } else { bills[w] }, said, there));
+        tell(if own { f64::INFINITY } else { bills[w] }, good, in_the_house(ctx, town, g, w, h, usual).weeks(1.0), Of::Want(WantId::new(w)), Some(w) == ctx.kit.food);
     }
     for b in g.benches.iter().filter(|b| !b.steps.is_empty()) {
         // The one thing for each bench without which it loses most.
-        let mut best: Option<(f64, GoodId, f64, f64)> = None;
-        b.asks_for(ctx, town, g, |good, a_week, hurt, _| if best.is_none_or(|b| hurt > b.2) { best = Some((a_week, good, hurt, a_week)); });
-        let Some((_, good, hurt, a_week)) = best else { continue };
+        let mut best: Option<(f64, GoodId, f64)> = None;
+        b.asks_for(ctx, town, g, |good, a_week, hurt, _| if best.is_none_or(|b| hurt > b.2) { best = Some((a_week, good, hurt)); });
+        let Some((a_week, good, hurt)) = best else { continue };
         let Some(usual) = usual(ctx, town.id, g, good) else { continue };
-        let weeks = at_the_bench(ctx, town.id, g, good, hurt, usual).weeks(1.0);
-        if weeks < 1.0 || told.iter().any(|t| t.1.args.first() == Some(&Arg::Good(good))) { continue; }
-        let said = match g.lived.short_of(Of::Good(good)).and_then(|s| s.since()) {
-            Some(day) => Said::new("people.keeps.since").with(Arg::Good(good)).with(weeks_of(weeks)).with(Arg::Year(day.year())),
-            None => Said::new("people.keeps.heard").with(Arg::Good(good)).with(weeks_of(weeks)),
-        };
-        told.push((a_week * WEEKS, said, g.store.map_or(0.0, |s| books.has(s, good).to_f64() * usual / a_week.max(1e-12))));
+        tell(a_week * WEEKS, good, at_the_bench(ctx, town.id, g, good, hurt, usual).weeks(1.0), Of::Good(good), false);
     }
-    told.sort_by(|a, b| b.0.total_cmp(&a.0));
+    told.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     told.truncate(TOLD);
-    let a_week = bills.iter().sum::<f64>() / WEEKS;
-    if a_week > 0.0 && g.drawer as f64 >= a_week {
-        let weeks = g.drawer as f64 / a_week;
+    let mut card = Vec::new();
+    if !told.is_empty() { card.push(Block::Links { term: Word::new("people.card.keeps"), to: told.into_iter().map(|(_, good, said)| (Thing::Good(good), Some(said))).collect() }); }
+    let weeks = g.drawer as f64 / (bills.iter().sum::<f64>() / WEEKS).max(1e-9);
+    if weeks >= 1.0 {
         let said = match g.lived.short_of(Of::Coin).and_then(|s| s.since()) {
             Some(day) => Said::new("people.keeps.coin_since").with(weeks_of(weeks)).with(Arg::Year(day.year())),
             None => Said::new("people.keeps.coin").with(weeks_of(weeks)),
         };
-        told.push((0.0, said, g.last_coin.to_f64().max(0.0) / a_week));
+        card.push(Block::Fact(Fact { term: Word::new("people.card.keeps_coin"), value: Value::Said(said), parts: Vec::new(), measure: None }));
     }
-    if told.is_empty() { return Vec::new(); }
-    let fact = |(_, said, there): (f64, Said, f64)| Block::Fact(Fact { term: Word::new("people.card.keeps"), value: Value::Said(said), parts: vec![(Word::new("people.keeps.there"), there)], measure: None });
-    std::iter::once(Block::Heading(Word::new("people.card.stores"))).chain(told.into_iter().map(fact)).collect()
+    if !card.is_empty() { card.insert(0, Block::Heading(Word::new("people.card.stores"))); }
+    card
 }
 /// So many of the things that it keeps a card names, beside its coin.
 const TOLD: usize = 4;
