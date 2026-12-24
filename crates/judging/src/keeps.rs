@@ -28,7 +28,8 @@
 //! **Fear says how much, and the price says when** ([`Costs::at`]). What is dear today will be cheaper when the
 //! shortage is over, which it is after so many weeks on the mean; buying now costs that difference. So nobody
 //! fills his barn in the middle of a dearth, but whoever has next to nothing left pays for some all the same.
-//! And what is cheap today is laid in for as long as lying costs less than the price will rise.
+//! And what is cheap today is laid in for as long as lying costs less than the price will rise, or until it is
+//! likely to be cheap again.
 //!
 //! **A short purse.** Whoever cannot have all of it puts the next pound where it prevents the most, coin in
 //! the drawer among the rest. That is the same rule with one more thing in it: what a pound could do
@@ -181,11 +182,12 @@ pub fn keeps_at(l: &Lacks, hurt: f64, costs: Costs, price: f64) -> f64 {
         let dearer = (price - 1.0) * WEEKS / l.weeks.max(1.0);
         return keeps(l, hurt, Costs { waits: costs.waits, wastes: costs.wastes + dearer }).weeks;
     }
-    // Buying what will be used in n weeks today saves what it will have risen by then, less the lying.
-    let most = (1.0 - price) / price / (costs.waits + costs.wastes).max(1e-3) * WEEKS;
-    let mut cheap = most;
-    for _ in 0..8 { cheap = most * (1.0 - maths::exp(-cheap / l.weeks.max(1.0))); }
-    keeps(l, hurt, costs).weeks.max(cheap)
+    // What is used in n weeks could be bought then at the usual price. So long as what is left of it by then, when
+    // the waiting and the waste have had their part, is worth more than it costs today. As often as a thing runs
+    // short it is to be had cheaply again, and he need not lay in for longer than until then.
+    let cheap = WEEKS * maths::ln(1.0 / price) / (costs.waits + costs.wastes + l.times).max(1e-3);
+    // And nobody looks much further ahead than a year.
+    keeps(l, hurt, costs).weeks.max(cheap * WEEKS / (cheap + WEEKS))
 }
 
 /// One of the things that somebody keeps, for [`divides`].

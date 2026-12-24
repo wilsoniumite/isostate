@@ -211,22 +211,27 @@ impl Bench {
         let runs = self.runs_a_week();
         self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * runs * (1.0 + l.weeks as f64))
     }
-    /// Pounds that a run leaves for the hours in it beyond what those are worth for rest, when all the stuff is paid. He reckons
-    /// with what he asks for it himself, if that is more than it fetched last: whoever strains oil for lamps
-    /// adds an hour to twenty pounds of it, and by last week's price of lamp oil he would have sat idle beside a full
-    /// mill for every penny that the oil had gone up.
-    fn leaves_over(&self, ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    /// Pounds that a run brings over all the stuff in it. He reckons with what he asks for it himself, if that is more than it
+    /// fetched last: whoever strains oil for lamps adds an hour to twenty pounds of it, and by last week's price of lamp
+    /// oil he would have sat idle beside a full mill for every penny that the oil had gone up.
+    fn earns(&self, ctx: &Ctx, town: &Town) -> f64 {
         let brings: f64 = self.steps[0].gives.iter().map(|&(made, much)| {
             let ask = self.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
             much * costs_here(ctx, town.id, made).map_or(ask, |p| p.max(ask))
         }).sum();
-        brings - self.stuff(ctx, town) - self.run_hours * rest(town.times.rest, g)
+        brings - self.stuff(ctx, town)
     }
+    /// The same less what the hours in it are worth for rest: the last hour of a day.
+    fn leaves_over(&self, ctx: &Ctx, town: &Town, g: &Group) -> f64 { self.earns(ctx, town) - self.run_hours * rest(town.times.rest, g) }
+    /// And less what a week without any work at all would be worth. Whoever sits idle has far more rest than he asks for: of
+    /// all the hours of a day the last is the dearest, and the first costs him next to nothing
+    /// ([`crate::hours::rest_worth`]).
+    fn loses(&self, ctx: &Ctx, town: &Town, g: &Group) -> f64 { (self.earns(ctx, town) - self.run_hours * rest(town.times.rest, g) / (1.0 + ctx.given(&REST_BENDS))).max(0.0) }
     /// What it keeps of its stuff, for whoever shares out the purse: each good, pounds of it in a week, what a week
     /// without it costs beside that, and what of it goes to waste in a year.
     pub fn asks_for(&self, ctx: &Ctx, town: &Town, g: &Group, mut tell: impl FnMut(GoodId, f64, f64, f64)) {
         if self.steps.is_empty() { return; }
-        let (runs, over) = (self.runs_a_week(), self.leaves_over(ctx, town, g).max(0.0));
+        let (runs, over) = (self.runs_a_week(), self.loses(ctx, town, g));
         for &(good, per) in &self.needs {
             let Some(price) = crate::stores::usual(ctx, town.id, g, good).filter(|_| per > 0.0) else { continue };
             if ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh) { continue; }
@@ -237,7 +242,7 @@ impl Bench {
     /// there lately.
     fn lays_in(&mut self, ctx: &Ctx, town: &Town, g: &Group, store: StoreId) {
         if self.steps.is_empty() { return; }
-        let (runs, over) = (self.runs_a_week(), self.leaves_over(ctx, town, g));
+        let (runs, over) = (self.runs_a_week(), self.loses(ctx, town, g));
         for (&(good, per), l) in self.needs.iter().zip(&mut self.lays) {
             let Some(usual) = crate::stores::usual(ctx, town.id, g, good) else { continue };
             let now = costs_here(ctx, town.id, good).unwrap_or(usual);
@@ -345,9 +350,9 @@ pub(crate) fn in_trade(ctx: &Ctx, g: &Group, store: StoreId) -> (f64, f64) {
     (a_month, stuff + made)
 }
 
-/// How somebody at a bench thinks of one kind of stuff, so much of which goes into a run that leaves so much `over`.
-fn keeps_beside(ctx: &Ctx, town: &Town, g: &Group, (good, per): (GoodId, f64), over: f64, usual: f64) -> crate::stores::Stands {
-    let mut how = crate::stores::at_the_bench(ctx, town.id, g, good, 1.0 + over.max(0.0) / (per * usual).max(1e-12), usual);
+/// How somebody at a bench thinks of one kind of stuff, so much of which goes into a run without which he loses so much.
+fn keeps_beside(ctx: &Ctx, town: &Town, g: &Group, (good, per): (GoodId, f64), loses: f64, usual: f64) -> crate::stores::Stands {
+    let mut how = crate::stores::at_the_bench(ctx, town.id, g, good, 1.0 + loses / (per * usual).max(1e-12), usual);
     // What is sour within days is bought for the week, whatever a week without it costs.
     if ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh) { how.hurt = 1.0; }
     how
@@ -1035,7 +1040,7 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         .collect();
     let mut b = Bench { trade: whose(first), steps, lays: vec![Lays { weeks: 0.0, lay: 0.0 }; needs.len()], needs, outs, seats: 0.0, hours: 0.0, lot: 0.0, run_hours, brought: 0.0, used: 0.0, took: Coin::NONE, since: ctx.day, trial: false, held_up: 0.0, lacks: None };
     // He begins with what others at such a bench have beside them.
-    let over = b.leaves_over(ctx, town, g);
+    let over = b.loses(ctx, town, g);
     let weeks: Vec<f64> = b.needs.iter().map(|&n| crate::stores::usual(ctx, town.id, g, n.0).map_or(0.0, |usual| keeps_beside(ctx, town, g, n, over, usual).weeks(1.0))).collect();
     for (l, w) in b.lays.iter_mut().zip(weeks) { *l = Lays { weeks: w as f32, lay: w as f32 }; }
     Some(b)
@@ -1097,7 +1102,7 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
     // What a run brings, less all the stuff in it and the hours at what they are worth for
     // rest: so much dearer than now any one thing in it may be, and no more. Without that
     // end the stuff and the thing would chase each other up without anybody gaining by it.
-    let over = b.leaves_over(ctx, town, g);
+    let (over, loses) = (b.leaves_over(ctx, town, g), b.loses(ctx, town, g));
     for &(good, per) in &b.needs {
         let ware = ctx.look.facts.ware(facts::Ware::Good(good));
         if !town.shelf.meets_today(ctx, ware) { continue; }
@@ -1107,7 +1112,7 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
         let others: f64 = g.benches.iter().filter(|o| !std::ptr::eq(*o, b)).map(|o| o.keeps_of(good)).sum();
         let has = (ctx.look.books.has(store, good).to_f64() - others).max(0.0);
         let usual = crate::stores::usual(ctx, town.id, g, good).unwrap_or(price);
-        let how = keeps_beside(ctx, town, g, (good, per), over, usual);
+        let how = keeps_beside(ctx, town, g, (good, per), loses, usual);
         // For the week that comes at any price that leaves something, and beyond that at each price what it is worth to
         // have lying at that price.
         const TIMES: [f64; 4] = [1.7, 1.4, 1.19, 0.8];

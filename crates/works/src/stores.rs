@@ -3,8 +3,8 @@
 //! It asks as everybody does ([`judging::keeps`]): how often does it run short, for how long, what does a week
 //! without it cost, and what does it cost to have it lying? The first two it has lived through at its own
 //! stall ([`judging::Short`], one for each shelf and one for the purse), as long as its people stay. The third
-//! is what the runs that stand still would have left over, and at a mill the wages of hands who sit there,
-//! beside what the thing itself costs. So thread lies there for months and leather for some weeks. Coin
+//! is what the runs that stand still would have added to the stuff in them, wages and all, beside what the
+//! thing itself costs. So thread lies there for months and leather for some weeks. Coin
 //! stands on the same list: a week without it stops everything.
 //!
 //! What nobody can wait for without a works standing still is bought at any price that a run bears
@@ -27,13 +27,10 @@ impl Stands {
     pub fn weeks(&self, price: f64) -> f64 { keeps_at(&self.lacks, self.hurt, self.costs, price) }
 }
 
-/// Pounds that a run leaves over in usual times, and what goes out for it all the same while it stands still. A
-/// small shop pays by the piece, and a mill keeps its people.
-fn lost(w: &Workplace, l: &Line, look: &Look) -> f64 {
-    let gain = (brings(l, w, look) - l.sum.gross).max(0.0);
-    // Where it does not even bring in its wages nobody is sorry about a week off.
-    if gain > 0.0 && !w.small { gain + l.sum.wages } else { gain }
-}
+/// Pounds that a run adds to what goes into it, in usual times: what is left for the owner, and the wages. A mill pays
+/// those to hands who sit there. A small shop pays by the piece, but its master is one of the hands, and the
+/// others look for something else on Monday. A plant that does not even bring in its wages is not missed for all of them.
+fn lost(w: &Workplace, l: &Line, look: &Look) -> f64 { (brings(l, w, look) - l.sum.gross + l.sum.wages).max(0.0) }
 
 /// What a week's use of something is worth to it in a week in which there is none, beside what that usually costs.
 fn hurts(w: &Workplace, lost: &[f64], good: GoodId, look: &Look) -> f64 {
@@ -103,9 +100,12 @@ pub fn lived(w: &mut Workplace, s: usize, look: &Look) {
 /// Once a week: is there coin for what it means to do?
 pub fn paid_for(w: &mut Workplace, look: &Look) {
     let outlay = w.outlay().max(w.wages());
-    if outlay <= 0.0 { return; }
+    if outlay <= 0.0 || w.purse.is_none() { return; }
     let had = w.spare(look) / outlay;
+    let first = w.broke == Default::default();
     w.broke.week(look.givens, look.day, look.given(&REMEMBERS), had, 1.0);
+    // It had no purse when it was laid out, and thought over what it keeps before there was any coin.
+    if first { reckon(w, look); }
 }
 
 /// What it keeps of everything, for `iso-run stores` ([`Lacks::told`]).
