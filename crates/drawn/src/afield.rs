@@ -4,7 +4,7 @@
 
 use crate::folk;
 use crate::hand::*;
-use crate::old::colour::shade;
+use crate::old::colour::{hex, shade};
 use kit::{PersonState, Vehicle};
 use std::f32::consts::{FRAC_PI_2, PI};
 
@@ -52,14 +52,14 @@ pub(crate) fn harvest_load(h: &mut Hand, v: &Vehicle) {
     h.skin(&ribs, true, |i, j| shade(straw, 0.9 + 0.05 * ((i * 3 + j * 2) % 5) as f32));
     for (x, s) in [(-3.95f32, -1.0f32), (1.55, 1.0)] { h.face(&half(x, 0.8), shade(straw, 0.88), [s, 0.0, 0.0]); }
     if h.far() { return; }
-    folk::figure(h, [-1.4, 3.4, 0.2], 0.6, dress(v.decade), PersonState::Waiting, 5);
+    folk::figure(h, [-1.4, 3.4, 0.2], 0.6, dress(v.decade), PersonState::Reaping, 5);
 }
 
 /// A tall wooden box on four small wheels, all belts and pulleys, with a spout for the straw and sacks
 /// under the other end. A strap runs from it to whatever drives it.
 pub(crate) fn thresher(h: &mut Hand, v: &Vehicle) {
     let p = h.pal;
-    let (pink, iron, red) = (shade(*p.vehicles.engine_red, 1.35), *p.iron.plate, *p.vehicles.cart_wheels);
+    let (pink, iron, red) = (hex(0xc4866c), *p.iron.plate, *p.vehicles.cart_wheels);
     let boards = if v.decade < 184 { *p.timber.planks } else { pink };
     for x in [-1.9f32, 1.7] { for z in [-0.82f32, 0.82] { h.spoked([x, 0.45, z], 0.45, 0.14, h.by(8, 6, 4), iron, red); } }
     h.cut(&[[-2.5, 0.75], [2.2, 0.75], [2.4, 1.3], [2.4, 2.75], [-2.5, 2.75]], -0.72, 0.72, boards, shade(boards, 1.05));

@@ -79,6 +79,8 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --out FILE        (default view.png)
   --sound           writes beside the picture what is heard there, twenty seconds of it as a
                     wav file, and prints of how much of each thing it is mixed
+  --fields          prints what the farms say of the land there today: each crop, how far it is, who
+                    was at work on it, and what lies in the yards
   --pace            tells how long one picture of the view takes once everything is there
   --through DAYS,STEP
                     the same pictures again every STEP days, for so many DAYS: a valley through its
@@ -93,7 +95,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, night: bool, bare: bool, cut: Option<f32>, pace: bool, fields: bool, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -132,6 +134,7 @@ impl Camera {
             text: args.number("text", 1.0)?,
             check: args.flag("check"),
             pace: args.flag("pace"),
+            fields: args.flag("fields"),
             sound: args.flag("sound"),
             cut: Self::cut_open(args)?,
         })
@@ -210,8 +213,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     for (n, camera) in (0..=days / step).flat_map(|n| of_the_land.iter().map(move |c| (n, *c))) {
         let day = first + n * step;
         if sight.day < day {
-            run_to(&player, day)?;
-            sight = wait(&player, "the day", |p| p.sight().filter(|s| s.day >= day))?;
+            // Forward, or on through a year that has been lived already.
+            sight = bring_to(&player, Some(day), &edits)?;
         }
         let file = if days == 0 { file_of(&camera.name) } else { file_of(&format!("{}-{}", if camera.name.is_empty() { "view" } else { &camera.name }, written(sight.day))) };
         save(&file, &photograph(&mut painter, &mut stage, &player, &sight, camera, size)?)?;
@@ -322,6 +325,16 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, player: &Play
     let eye = eye_of(sight, camera, [wide, high])?;
     let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), night: camera.night };
 
+    if camera.fields {
+        let at = Spot::from_m(eye.at[0], eye.at[1]);
+        if let Some(t) = sight.land.tract_at(at) {
+            let l = &sight.board.tracts[t];
+            let a = &sight.board.afield[t];
+            eprintln!("{} tract {} held {:?} hands {} herds {:?}", written(sight.day), t.0, sight.land.tracts[t].held.iter().map(|h| (h.what, h.m2 / 10_000)).collect::<Vec<_>>(), l.hands, l.herds.iter().map(|h| (sight.facts.herds[h.0].name.clone(), h.1)).collect::<Vec<_>>());
+            for s in &a.crops { eprintln!("   {} {:?} ha {:.1} done {:.2} season {:.2} sow {} reap {} work {:?}", sight.facts.crops[s.crop].name, s.growth, s.ha, s.done, s.season, s.sow, s.reap, s.work); }
+            eprintln!("   felled {:.2} cleared {:.2} yard {:?}", a.felled, a.cleared, l.market.map(|m| &sight.board.yards[m]));
+        }
+    }
     let begun = now();
     stage.hills(camera.hills);
     stage.look(sight, &eye, when);
