@@ -138,16 +138,11 @@ pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> (f64, Option<
 }
 
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
-/// the call, so everybody counts who has something saved. And what they ask for a year of a pound in it, those with
-/// much to put in before the others: their patience, and what such things have cost them. A town knows that of its own people.
+/// the call, so everybody counts who has something saved, the bold for more than the others. And what they ask for a year of a
+/// pound in it.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
-    let (mut all, mut asks) = (0.0, 0.0);
-    for (id, g) in look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()) {
-        let coin = saved(look, id) * g.temper.bold;
-        all += coin;
-        asks += coin * judging::asks(g.temper.patience(), g.loses[On::Share as usize] as f64);
-    }
-    (all * look.given(&VENTURE), if all > 0.0 { asks / all } else { look.given(&WAITING) })
+    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
+    (here.map(|(id, g)| saved(look, id) * g.temper.bold).sum::<f64>() * look.given(&VENTURE), cost::partners_ask(look, town))
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing

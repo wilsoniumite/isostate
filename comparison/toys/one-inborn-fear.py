@@ -16,12 +16,13 @@ def months(n,hurts,rots):
     x=hurts/n/(rots+1/n)
     return max(0.,L*math.log(x))
 print("read: consols 3.5 in 100 a year in the 18th century, 1.3 in the 21st, never defaulted on (Schmelzing 2020); of a harvest")
-print("next to nothing carried over in Kent and nothing in Cornwall, 1600 to 1750 (Brunt and Cannon 2026, abstract)\n")
+print("next to nothing carried over in Kent and nothing in Cornwall, 1600 to 1750 (Brunt and Cannon 2026, abstract); keeping corn")
+print("cost 14 in 100 a year in England and 15 to 35 in Saxony (comparison/reading/weather.md); homes here bid up to 8 times the price\n")
 print(f"{'once in':>9} {'asks a year, 100':>18}   months kept by whoever never went short, where a month without bread hurts")
-print(f"{'':>9} {'calm':>8} {'at first':>9}   "+"".join(f"{f'{h}x, rot {round(100*r)}':>14}" for h in (3,5,10) for r in (.05,.10,.20)))
+print(f"{'':>9} {'calm':>8} {'at first':>9}   "+"".join(f"{f'{h}x, rot {round(100*r)}':>14}" for h in (3,5,8) for r in (.10,.14,.25)))
 for n in (10,14,20,29,50,100,200):
     lo,hi=least(n)
-    print(f"{n:>6} yrs {100*lo:>8.1f} {100*hi:>9.1f}   "+"".join(f"{months(n,h,r):>14.1f}" for h in (3,5,10) for r in (.05,.10,.20)))
+    print(f"{n:>6} yrs {100*lo:>8.1f} {100*hi:>9.1f}   "+"".join(f"{months(n,h,r):>14.1f}" for h in (3,5,8) for r in (.10,.14,.25)))
 print("\nthe rarest fear at which nobody keeps a month, and the interest that goes with it at the most:")
-for h in (3,5,10):
-    for r in (.05,.10,.20): print(f"  hurts {h:>2}x, rot and room {round(100*r):>2} in 100: once in {(h-1)/r:>4.0f} years, {100*r/(h-1):.1f} in 100")
+for h in (3,5,8):
+    for r in (.10,.14,.25): print(f"  hurts {h:>2}x, rot and room {round(100*r):>2} in 100: once in {(h-1)/r:>4.0f} years, {100*r/(h-1):.1f} in 100")
