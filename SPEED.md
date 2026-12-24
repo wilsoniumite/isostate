@@ -30,7 +30,9 @@ only by the belt of the ball in which it lies (`planet/src/region/offer.rs`): on
 
 Lanes lie otherwise, so marks moved with the first and the second of these commits. Held against main at the end of 1751 under four kinds of luck: people 195,100 and 195,100 (planet 7), 303,300 and 303,400
 (planet 5); deaths in 1751 4,959 and 4,928, 7,680 and 7,710; works 284 and 285, 447 and 466; wheat at 1.9 and 1.5 pounds, 1.7 and 1.7, where one kind of luck differs from another by three times;
-lanes 3,200 and 3,110 km, 5,030 and 4,960; and to market it is 34.6 and 32.1 km, 44.5 and 40.3, because roads are there from the first morning on. The other commits changed no history.
+lanes 3,200 and 3,110 km, 5,030 and 4,960; and to market it is 34.6 and 32.1 km, 44.5 and 40.3, because roads are there from the first morning on. The other commits changed no history
+but the last: in main 161 of 634 villages (planet 7) and 170 of 1,035 had no way to their market once the lanes were laid, since no height was found for a lane up a long slope or down to
+a river. Now it is 2 of 634 and 11 of 1,033, and people, deaths, works and prices still come out alike (four kinds of luck: 195,100 people and 4,900 deaths, 303,400 and 7,630).
 
 ### What a build costs
 

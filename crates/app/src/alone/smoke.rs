@@ -22,6 +22,7 @@ use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings};
 use scene::Stage;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use world::{Hands, World};
@@ -591,6 +592,25 @@ fn begun_anew(setup: &Setup) -> Result<World, String> {
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
 }
 
+/// Of the villages of a country, how many are tied to their market by roads and lanes, and how many there are.
+fn tied_to_market(world: &World, setup: &Setup) -> [usize; 2] {
+    let (board, ways) = (world.board(), world.ways());
+    let is_road = |l: &ways::Link| l.closed.is_none() && setup.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Road);
+    // Outward from every market place along the roads: whose market is it that one comes to?
+    let mut near: Vec<Vec<TownId>> = vec![Vec::new(); ways.nodes.len()];
+    for (id, town) in board.towns_alive() {
+        let mut open = vec![town.node];
+        while let Some(n) = open.pop() {
+            if near[n.index()].contains(&id) { continue; }
+            near[n.index()].push(id);
+            open.extend(ways.nodes[n].links.iter().map(|l| &ways.links[*l]).filter(|l| is_road(l)).flat_map(|l| l.ends));
+        }
+    }
+    let nodes: BTreeMap<VillageId, NodeId> = ways.nodes.iter().filter(|(_, n)| n.gone.is_none()).filter_map(|(id, n)| if let ways::NodeWhat::Village(v) = n.what { Some((v, id)) } else { None }).collect();
+    let tied = |(v, line): &(VillageId, &board::VillageLine)| line.town.is_none_or(|t| nodes.get(v).is_some_and(|n| near[n.index()].contains(&t)));
+    [board.villages_alive().filter(tied).count(), board.villages_alive().count()]
+}
+
 /// How many of its people a country could feed by what the plan of its first day has its fields bear, each
 /// with the least that a body needs. One of 1900 once began without a field, and a month did not show it.
 fn fed_by_its_fields(world: &World, setup: &Setup) -> Result<f64, String> {
@@ -646,9 +666,12 @@ fn lives(start: Start) -> Result<String, String> {
     let mut world = begun_anew(&setup)?;
     // Whoever lands on new land has brought what a year takes, and has no field yet.
     if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
+    // The roads and lanes of an old country lie there before its first morning.
+    let [tied, villages] = tied_to_market(&world, &setup);
+    if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 /// A country of a later year: its ideas, towns and ways are reckoned and not lived, and it goes on

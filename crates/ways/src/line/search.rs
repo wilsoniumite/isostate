@@ -616,7 +616,8 @@ fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds>
     for (at, wide, deep, wades) in &b.rivers {
         let high = maths::lerp(from, to, *at);
         let look = &b.looks[((at * b.looks.len() as f64) as usize).min(b.looks.len() - 1)].0;
-        let (cost, by) = bill.over_river(high - look.high, *wide, *deep, *wades)?;
+        // Carts have worn the bank down to the ford.
+        let (cost, by) = bill.over_river(if treads { 0.0 } else { high - look.high }, *wide, *deep, *wades)?;
         // Whatever holds the line on either side, under a river it is a tunnel.
         let cost = if by == Cross::Under { bill.tunnel?.at(look.high - high) * *wide } else { cost };
         let waits = bill.waits(by, *wide);

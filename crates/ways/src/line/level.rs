@@ -157,7 +157,18 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
     let half_worth = if half_worth.is_finite() { half_worth } else { 0.0 };
     // Where feet make the way nobody reckons cubes.
     let chosen = if bill.kind.worn || !bill.fill.is_finite() {
-        weigh(&p, half, reach, &climbs, half_worth)?.0
+        match weigh(&p, half, reach, &climbs, half_worth) {
+            Some(line) => line.0,
+            // Up a long slope as steep as a cart can go, one corner that is cut makes it a hand's breadth too steep, and
+            // no height will do. Nobody leaves a village without a lane for that: the horses are changed, or
+            // the load is halved, and the lane lies on the ground as it is.
+            None if bill.kind.worn && st.iter().all(|s| s.land.is_finite() && over(c, s, s.look.high).is_some()) => {
+                let mut out: Vec<f64> = st.iter().map(|s| s.look.high).collect();
+                (out[0], out[n - 1]) = (ends[0], ends[1]);
+                return Some(out);
+            }
+            None => return None,
+        }
     } else {
         balanced(&p, half, reach, &climbs, bill.fill)?
     };
