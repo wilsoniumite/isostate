@@ -10,7 +10,7 @@ base::givens! { pub GIVENS:
     SKY_KM = 32.0, "km", Chosen, "a day's ride: one valley can fail while the next does well";
     /// How alike a month is in two districts of a region: the part of its straying, squared, that all
     /// of them have together. The harvests of two districts go together about as far.
-    SKY_SHARED = 0.6, "likeness", WorkedOut, "any two of Saxony's hundred small districts went together at about 0.5 in 1792 to 1811, since pooling them all would have taken 25 to 30 in 100 from the swing (Uebele, Gruenebaum and Kopsidis 2013); rain gauges 50 km apart in Slovenia at 0.7 in summer (Kobal 2022). comparison/reading/weather.md, points 1 to 3";
+    SKY_SHARED = 0.7, "likeness", ReadBefore, "rain gauges 50 km apart in Slovenia go together at 0.71 in summer, the season in which rain is most local (Kobal 2022). Harvests come out less alike than their sky, because no two districts lie alike: at 0.4 to 0.6, by crop and country, and any two of Saxony's hundred small districts went together at about 0.5 in 1792 to 1811 (worked out from Uebele, Gruenebaum and Kopsidis 2013). comparison/reading/weather.md, points 1 to 3";
     /// How far a month's rain strays over a whole region where 900 mm fall in a year, as a share of the
     /// usual. At one place it strays more, by what its district has of its own.
     SKY_SWING = 0.43, "share", ReadBefore, "England and Wales 1766 to 1850: a month 0.38 to 0.52, and one says next to nothing about the next (Met Office, HadEWP; comparison/reading/weather.md, point 4)";
@@ -40,7 +40,7 @@ base::givens! { pub GIVENS:
 
     // ------------------------------------------------ rivers
     /// How unevenly a month's rain falls on its weeks: the spread of its logarithm.
-    STORMS = 0.6, "ratio", WorkedOut, "from memory of daily records the wettest week of a usual year brings four to five times an even share, which is a spread of 0.8 among all its weeks; a place's months stray by 0.55 of the usual by themselves (SKY_SWING), which is 0.52 of that, and the root of 0.8 squared less 0.52 squared is left for the weeks";
+    STORMS = 0.6, "ratio", WorkedOut, "from memory of daily records the wettest week of a usual year brings four to five times an even share, which is a spread of 0.8 among all its weeks; a place's months stray by about half of the usual by themselves (SKY_SWING), which is 0.5 of that, and the root of 0.8 squared less 0.5 squared is left for the weeks";
     /// Of the rain on open ground in a cool month, what runs off within days.
     RUNS_OFF = 0.35, "share", Unchecked, "from memory of gauged English and German rivers, a third to a half over the year";
     /// Of what would run off in a cool month, what the sky takes back at 25 degrees; it begins at five.

@@ -131,6 +131,9 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
     // What is wanted within two months, by crop: the great farm's and the families'. And the largest
     // field of each, to say what a hectare of it brings.
     let mut soon = vec![[0.0f32; 2]; lay.crops.len()];
+    // And of that what goes into the ground this week or is waiting for it.
+    let mut now = vec![0.0f32; lay.crops.len()];
+    let opens = look.given(&SOW_DAYS) as i32 * 2 / 3;
     let mut most: Vec<Option<(f32, usize)>> = vec![None; lay.crops.len()];
     for i in list.iter().map(|i| *i as usize) {
         for s in rows.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && matches!(s.stage, Stage::Bare | Stage::Sowing)) {
@@ -141,10 +144,11 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             let ha = if sowing { s.todo } else { s.ha };
             let own = rows.farms[i].own;
             soon[c] = [soon[c][0] + ha * (1.0 - own) * lay.crops[c].seed.1, soon[c][1] + ha * own * lay.crops[c].seed.1];
+            if sowing || to_sow <= opens { now[c] += ha * lay.crops[c].seed.1; }
             if most[c].is_none_or(|m| ha > m.0) { most[c] = Some((ha, i)); }
         }
     }
-    // Hectares that are to be sown within two months, and those for which nobody here has seed.
+    // Hectares that ought to be sown now, and those for which nobody here has seed.
     let (mut fields, mut bare) = (0.0f32, 0.0f32);
     for (c, crop) in lay.crops.iter().enumerate() {
         let (seed, k) = (crop.seed.1, crop.seed.0);
@@ -174,8 +178,8 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
                 lacks[1] -= lends;
             }
         }
-        fields += (soon[c][0] + soon[c][1]) / seed;
-        bare += (lacks[0] + lacks[1]) / seed;
+        fields += now[c] / seed;
+        bare += now[c].min(lacks[0] + lacks[1]) / seed;
         // The rest is sent for, half of it in a week, for both of them: the families have no cart.
         let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
