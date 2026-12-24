@@ -728,7 +728,7 @@ pub struct LivingLine {
     pub away: u32,
     /// Where people went, most first.
     pub moved_to: Vec<(TownId, f32)>,
-    /// The larger town to which people go from here for what is bought once a year or once in a life, and from
+    /// The town to which people go from here for what is bought once a year or once in a life, and from
     /// which part of the homes somebody does.
     pub goes_to: Option<(TownId, f32)>,
     /// How people here get about.

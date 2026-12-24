@@ -56,7 +56,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
                 let there = books.has(store, k.good).to_f64();
                 (there - benched(there)).max(0.0)
             };
-            // Some of them buy it in a larger town ([`crate::journeys`]).
+            // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
             let take = wanted(ctx, town, g, h, &steps, have, round).map(|t| t * stay);
             if take[3] <= 0.0 {

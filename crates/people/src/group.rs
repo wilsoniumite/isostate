@@ -286,7 +286,7 @@ pub(crate) struct Group {
     /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
     pub servants: Vec<Held>,
     pub leases: Vec<DealId>,
-    /// The part of its homes from which somebody goes to a larger town for what is bought seldom.
+    /// The part of its homes from which somebody goes to another town for what is bought seldom.
     pub goes: f32,
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,

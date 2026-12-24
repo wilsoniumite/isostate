@@ -1,4 +1,4 @@
-//! Journeys to a larger town for what is bought once a year or once in a life.
+//! Journeys to another town for what is bought once a year or once in a life.
 //!
 //! "Small towns sell what is bought every week. Large towns also sell what is bought once a year, so
 //! people come to them from further away" (design page 14). Nobody says here what a large town sells. For
@@ -74,6 +74,9 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
         // Those who live there buy at the same stalls.
         let buyers = homes * (1.0 + board.towns[there].everybody() as f64 / board.towns[town.id].everybody().max(1) as f64);
         let mut fair = Fair { town: there, journey, saves: 0.0, usual, goods: Vec::new() };
+        // Of several things for one want that nobody sells here a home has one or the other, so what they
+        // would give for them does not add up (`WishLine`): the best of them counts.
+        let mut lacks: Vec<(WantId, f64)> = Vec::new();
         for &h in &lasting {
             let k = &ctx.kit.goods[h];
             let line = &board.wares[(there, k.ware)];
@@ -83,9 +86,9 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
             let Some(way) = cost::carriage(&ctx.look, there, town.id, k.good) else { continue };
             let (home, own) = (&town.shelf.offers[h], &board.wares[(town.id, k.ware)]);
             // Measures a year that a home here would have from there, and pounds that it saves by all of them.
-            let (many, saves) = if home.sure > 0.0 {
+            let (many, saves, instead) = if home.sure > 0.0 {
                 let many = own.sold.to_f64() * 12.0 / homes;
-                (many, many * (home.price - price - way))
+                (many, many * (home.price - price - way), None)
             } else {
                 // Not to be had here at any price: worth what homes would give for it, less what it comes to.
                 let Some(a_year) = town.shelf.a_year_of(ctx, h, price + way) else { continue };
@@ -96,14 +99,19 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
                     before = f64::max(before, s.many as f64);
                 }
                 // So many would stand in the homes. In a year as many are bought as wear out.
-                (before / k.lasts / homes, worth / homes)
+                (before / k.lasts / homes, worth / homes, Some(town.wishes[n].want))
             };
             // One loom on a stall is no reason for a whole town to go.
             let saves = saves * (line.offered.to_f64() * 12.0 / buyers / many.max(1e-12)).min(1.0);
             if saves <= 0.0 { continue; }
-            fair.saves += saves;
+            match instead.map(|w| (w, lacks.iter().position(|l| l.0 == w))) {
+                None => fair.saves += saves,
+                Some((w, None)) => lacks.push((w, saves)),
+                Some((_, Some(n))) => lacks[n].1 = lacks[n].1.max(saves),
+            }
             fair.goods.push(Far { h: h as u16, price, way });
         }
+        fair.saves += lacks.iter().map(|l| l.1).sum::<f64>();
         // Where people go already they go on, unless another is clearly better.
         let habit = if town.fair.as_ref().is_some_and(|f| f.town == there) { 1.25 } else { 1.0 };
         (fair.saves > 0.0).then(|| (fair.saves * habit - journey, fair))
