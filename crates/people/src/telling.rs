@@ -407,9 +407,15 @@ fn comings(town: &Town) -> Vec<Block> {
     // Those who came home by ship are among those who landed.
     let kin_back = back.min(came);
     let came_parts = some(vec![("people.came.better", (came - kin_back - by_road).max(0.0)), ("people.came.back", back), ("people.came.by_road", by_road), ("people.came.settlers", (landed - (back - kin_back)).max(0.0))]);
-    if !came_parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.came"), parts: came_parts }); }
+    if !came_parts.is_empty() {
+        blocks.push(number("people.card.came", (came + landed).round() as f64, Unit::Count));
+        blocks.push(Block::Shares { term: Word::new("people.card.came_why"), parts: came_parts });
+    }
     let left_parts = some(vec![("people.left.towns", (left - sailed).max(0.0)), ("people.left.by_ship", sailed)]);
-    if !left_parts.is_empty() { blocks.push(Block::Shares { term: Word::new("people.card.left"), parts: left_parts }); }
+    if !left_parts.is_empty() {
+        blocks.push(number("people.card.left", left.round() as f64, Unit::Count));
+        blocks.push(Block::Shares { term: Word::new("people.card.left_where"), parts: left_parts });
+    }
     if town.line.homes.away >= 1.0 { blocks.push(number("people.card.away_for_work", town.line.homes.away as f64, Unit::Count)); }
     let mut from: Vec<(TownId, f64)> = town.roots.clone();
     from.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
