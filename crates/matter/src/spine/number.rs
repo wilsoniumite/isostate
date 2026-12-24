@@ -6,14 +6,14 @@
 //! the ground bears, how long it takes to dig a cubic metre of clay.
 
 use super::builds::DraftBuild;
-use super::draft::{Draft, add_bill};
+use super::draft::{Draft, add_bill, told};
 use super::hands::{Crew, Hands, TASKS};
 use super::{fold, hands, lodes};
 use crate::burning;
 use base::*;
 use facts::{
     Anchor, Animal, Build, BuildPart, Burns, Carrier, Catalogue, Crop, Cure, Fear, FieldWork, Good, Helper, Herd, Here, Hours, Idea, Law, LawAnswer,
-    Material, Medium, Ore, PartWay, Plant, Recipe, Rock, Sickness, Task, Trade, Turns, Want, WayKind, load, raw,
+    Material, Medium, Ore, PartWay, Plant, Recipe, Rock, Sickness, Task, Told, Trade, Turns, Want, WayKind, load, raw,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -67,6 +67,7 @@ pub(crate) fn number(making: Making<'_>) -> (Catalogue, BTreeSet<(String, String
     all.rocks = sorted(&file.rock, |r| r.key.clone(), |r| rock(r, &keys, here));
     all.ores = sorted(&file.ore, |o| o.key.clone(), |o| ore(o, &keys));
     all.helpers = helpers(file, &mut keys, hands, &all);
+    all.told = keys.told.take().0;
     all.index();
     (all, keys.notes)
 }
@@ -139,6 +140,8 @@ struct Keys {
     /// In the order of the keys.
     recipes: Vec<(String, RecipeId)>,
     notes: BTreeSet<(String, String)>,
+    /// What is told of the numbers, each once, and where it stands in the list.
+    told: std::cell::RefCell<(Vec<Told>, BTreeMap<Told, u32>)>,
 }
 
 fn counted<I: Id>(keys: impl Iterator<Item = String>) -> BTreeMap<String, I> {
@@ -161,7 +164,16 @@ impl Keys {
             ores: counted(file.ore.iter().map(|o| o.key.clone())),
             recipes: Vec::new(),
             notes,
+            told: Default::default(),
         }
+    }
+
+    fn told(&self, told: &Told) -> u32 {
+        let (list, at) = &mut *self.told.borrow_mut();
+        *at.entry(told.clone()).or_insert_with(|| {
+            list.push(told.clone());
+            list.len() as u32 - 1
+        })
     }
 
     fn goods(&self, bill: &raw::Bill) -> Vec<(GoodId, f64)> {
@@ -319,6 +331,7 @@ fn recipe(
         digs: d.digs.as_ref().and_then(|o| keys.ores.get(o).copied()),
         lies: d.lies,
         mark: d.mark,
+        told: keys.told(&d.told),
         forbidden: false,
     })
 }
@@ -366,6 +379,7 @@ fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {
         leaks_warmth: r.leaks_warmth,
         within: r.within,
         mark: load::honest(r.mark, &r.source),
+        told: keys.told(&told(&r.source, &r.marks)),
     }
 }
 

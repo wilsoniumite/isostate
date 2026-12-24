@@ -239,17 +239,19 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     let kwh = tool::power(c.sight, at, &tool::IN_A_WORKS);
     let mut sorted: Vec<(RecipeId, Option<f64>, f64)> = all.iter().copied().filter(|r| known(*r)).map(|r| (r, run_cost(c, at, r, kwh), o.ways.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1 / whole.max(1e-9)))).collect();
     sorted.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.unwrap_or(f64::INFINITY).total_cmp(&b.1.unwrap_or(f64::INFINITY))).then(a.0.cmp(&b.0)));
-    // One way of digging is written out for many depths. The first of them stands for all.
-    let way = |r: RecipeId| facts::load::way_name(&f.recipes[r].name);
+    // One way of digging is written out for many depths, and one of making for each metal that would do
+    // and for each thing that it can do without. The one most used stands for all, or the cheapest.
+    let way = |r: RecipeId| facts::load::plain_name(&f.recipes[r].name);
     let mut at_row: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut rows: Vec<(RecipeId, Option<f64>, f64)> = Vec::new();
+    let mut rows: Vec<(RecipeId, Option<f64>, f64, BTreeSet<&str>)> = Vec::new();
     for one in sorted {
+        let kind = facts::load::way_name(&f.recipes[one.0].name);
         let n = *at_row.entry(way(one.0)).or_insert(rows.len());
-        if n < rows.len() { rows[n].2 += one.2; } else { rows.push(one); }
+        if n < rows.len() { rows[n].2 += one.2; rows[n].3.insert(kind); } else { rows.push((one.0, one.1, one.2, BTreeSet::from([kind]))); }
     }
     let unknown = all.iter().map(|r| way(*r)).collect::<BTreeSet<&str>>().len() - rows.len();
     let mut out = vec![El::Rule, term(c.w("good.recipes"), TextLook::Heading, tip("good.recipes"))];
-    for (r, cost, share) in rows.iter().take(8) {
+    for (r, cost, share, kinds) in rows.iter().take(8) {
         let recipe = &f.recipes[*r];
         let look = if recipe.forbidden { TextLook::Bad } else { TextLook::Body };
         let mut about = tip("kind.recipe").title(Arg::Recipe(*r));
@@ -258,10 +260,49 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
             El::Term { text: c.thing(Thing::Recipe(*r)), look, tip: about, act: Some(Act::Choose(Thing::Recipe(*r))) },
             row(8.0, vec![if *share > 0.0 { small(c.num(*share, Unit::Share)) } else { El::Nothing }, cost.map_or_else(|| faint("–"), |x| El::Text { text: c.num(x, Unit::PoundsEach), look: TextLook::Number })]),
         ));
+        // Where its numbers come from, and in how many kinds it can be done.
+        let mut under = vec![wide(8.0, El::Nothing), from_where(c, recipe.mark, recipe.told)];
+        if kinds.len() > 1 { under.push(term(c.say(&Said::new("good.recipes.kinds").with(Arg::Number(kinds.len() as f64, Unit::Count))), TextLook::Faint, tip("good.recipes.kinds"))); }
+        out.push(row(10.0, under));
     }
     if rows.len() > 8 { out.push(faint(c.say(&Said::new("and_more").with(Arg::Number((rows.len() - 8) as f64, Unit::Count))))); }
     if unknown > 0 { out.push(faint(c.say(&Said::new("good.recipes.unknown").with(Arg::Number(unknown as f64, Unit::Count))))); }
     column(3.0, out)
+}
+
+/// How sure the numbers of an entry are, and on pointing at it what whoever wrote them says of them.
+fn from_where(c: &Ctx, mark: Mark, told: u32) -> El<Act> {
+    let word = super::rules::mark_word(mark);
+    let mut about = tip(word);
+    if let Some(t) = c.facts().told.get(told as usize) {
+        if !t.source.is_empty() { about = about.says(Said::new("recipe.source").with(Arg::Name(t.source.clone()))); }
+        for (field, mark) in &t.surer { about = about.says(surer(c, field, *mark)); }
+    }
+    term(c.w(word), TextLook::Faint, about)
+}
+
+/// "Hours: read for the earlier version". A field may name one line of a list: "takes.charcoal".
+fn surer(c: &Ctx, field: &str, mark: Mark) -> Said {
+    let (list, one) = field.split_once('.').unwrap_or((field, ""));
+    let what = c.facts().good(one).map_or_else(|| Arg::Phrase(Word::from(format!("recipe.field.{list}"))), Arg::Good);
+    Said::new("recipe.surer").with(what).with(Arg::Phrase(Word::new(super::rules::mark_word(mark))))
+}
+
+/// The same written out, for the card of a way of making: of the way itself, and of its plant.
+fn numbers(c: &Ctx, r: &facts::Recipe) -> El<Act> {
+    let f = c.facts();
+    let mut rows = vec![term(c.w("recipe.numbers"), TextLook::Faint, tip("recipe.numbers"))];
+    let plant = r.plant.map(|p| (&f.builds[p], f.builds[p].mark, f.builds[p].told));
+    let of = std::iter::once((None, r.mark, r.told)).chain(plant.map(|(b, mark, told)| (Some(b), mark, told)));
+    for (build, mark, told) in of {
+        if let Some(b) = build { rows.push(faint(c.say(&Said::new("recipe.numbers.plant").with(Arg::Name(c.names.key("build", &b.name)))))); }
+        let word = super::rules::mark_word(mark);
+        rows.push(term(c.w(word), TextLook::Small, tip(word)));
+        let Some(t) = f.told.get(told as usize) else { continue };
+        if !t.source.is_empty() { rows.push(faint(t.source.clone())); }
+        rows.extend(t.surer.iter().map(|(field, mark)| small(c.say(&surer(c, field, *mark)))));
+    }
+    column(2.0, rows)
 }
 
 /// Goods, the cheapest fuel that serves, wages, and power where a kilowatt hour costs so much,
@@ -364,6 +405,7 @@ pub(crate) fn recipe(c: &Ctx, id: RecipeId) -> El<Act> {
         out.push(term(c.w("recipe.knows"), TextLook::Faint, tip("recipe.knows")));
         out.push(column(2.0, r.knows.iter().map(|i| pair(pictured::before(c, Thing::Idea(*i), 17.0, El::Term { text: c.thing(Thing::Idea(*i)), look: TextLook::Body, tip: tips::idea(c, *i), act: Some(Act::ChooseIdea(*i)) }), faint(known_in(c, *i)))).collect()));
     }
+    out.push(numbers(c, r));
     let users: Vec<El<Act>> = c.board().works.iter().filter(|(_, w)| w.site.is_some() && w.makes.iter().any(|m| m.recipe == id)).take(8).map(|(w, _)| super::maps::place_link(c, Thing::Works(w))).collect();
     if !users.is_empty() { out.push(faint(c.w("recipe.used_by"))); out.push(column(2.0, users)); }
     if let Some(card) = c.run.player.card(Thing::Recipe(id)) { out.push(cards::blocks(c, &card)); }

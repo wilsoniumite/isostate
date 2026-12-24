@@ -34,6 +34,9 @@ pub struct Catalogue {
     pub ores: Table<OreId, Ore>,
     /// Everything a market can trade.
     pub wares: Table<WareId, Ware>,
+    /// Where the numbers of recipes and builds come from ([`Recipe::told`]). Each text stands once,
+    /// however many ways were written out of one entry.
+    pub told: Vec<Told>,
     /// Newtons a kilogram, beside Earth at 1. Belongs to the planet; hauling and
     /// spans were worked out with it.
     pub gravity: f64,
@@ -194,6 +197,14 @@ pub struct Turns {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hours { pub trade: TradeId, pub task: Task, pub hours: f64 }
 
+/// What whoever wrote an entry says of its numbers, for the pages. No rule reads it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Told {
+    pub source: String,
+    /// Fields that are surer than the rest, as the files name them: "hours", "takes.charcoal".
+    pub surer: Vec<(String, Mark)>,
+}
+
 /// One way to make things. All amounts are for one run, as fractions of a measure;
 /// they become whole [`Amount`]s when a run is carried out.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -228,7 +239,10 @@ pub struct Recipe {
     /// And how deep that lies, and how rich it is. One way of digging is written out for
     /// several stretches of depth and richness ([`crate::load::suits`]).
     pub lies: Option<Lies>,
+    /// That of its weakest number, those of the parts asked for by property among them.
     pub mark: Mark,
+    /// Which of [`Catalogue::told`] says where its numbers come from.
+    pub told: u32,
     /// Forbidden by the player. Kept, so that the card can say so.
     pub forbidden: bool,
 }
@@ -262,6 +276,8 @@ pub struct Build {
     /// It is put into walls that stand, and has none of its own.
     pub within: bool,
     pub mark: Mark,
+    /// Which of [`Catalogue::told`] says where its numbers come from.
+    pub told: u32,
 }
 
 /// A part with its goods. Where a property asked for could be met by several
