@@ -546,17 +546,17 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         let least = Price::from_f64(if Some(o.good) == main { least } else { 0.0 });
         let stood = o.ask;
         o.ask = if seen.raw { g.habit.of_the_day(worth, least, weeks, WEEKS_WANTED) } else { g.habit.next_ask(worth, least, weeks, WEEKS_WANTED) };
-        // While people go home without, he does not begin again from what a coat was worth in other years, but goes on
-        // from his own last price, week by week, up to what those would have given who went without: as every
-        // workshop does. Else a town could stand before empty shelves for a year with coats at the old price, and
-        // nobody in it could pay for the yarn.
+        // While his shelf is all but empty he does not begin again from what a coat was worth in other years, but goes on
+        // from his own last price, week by week: as far as the next door, where some are left, and beyond that in the measure
+        // in which people go home without, up to what those would have given. So does every workshop. Else a town
+        // could stand before empty shelves for a year with coats at the old price, and nobody in it could
+        // pay for the yarn.
         let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
-        if !seen.raw && weeks < WEEKS_WANTED && stood.0 > 0 && line.lacking().is_some()
-            && let Some(would_give) = line.turned_away
-        {
-            let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
-            let up = g.habit.next_among(stood, least, weeks, WEEKS_WANTED, line.price, vain);
-            o.ask = o.ask.max(up.min(would_give));
+        let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
+        let most = if line.lacking().is_some() { line.turned_away.or(line.next) } else { line.next };
+        if !seen.raw && weeks < WEEKS_WANTED && stood.0 > 0 && let Some(most) = most {
+            let up = g.habit.next_among(stood, least, weeks, WEEKS_WANTED, line.next.or(line.price), vain);
+            o.ask = o.ask.max(up.min(most));
         }
     }
     if b.steps.is_empty() {
