@@ -253,7 +253,7 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     for w in &mut g.wants { w.had = w.plan; }
     // Its own day of the week comes in so many days. Of the week that ends then, this part lies before the first
     // morning.
-    let visit = (1..=7).find(|n| (ctx.day.0 + n + (g.phase % 7) as i32).rem_euclid(7) == 0).unwrap_or(7);
+    let visit = making::days_to(ctx, g);
     let before = 1.0 - visit as f64 / 7.0;
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let sales: f64 = g.benches.iter().map(|b| b.a_week()).sum();
@@ -388,6 +388,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
             sit(n, w, hours, &mut groups, &mut spare);
         }
     }
+    if std::env::var("SHOW").is_ok() { for w in open.iter().filter(|w| w.hours > 20.0) { eprintln!("not seated in {}: {} {:.0} h, trade {:?}; set up by first: {:?}", town.id.0, ctx.look.facts.recipes[w.recipe].name, w.hours, w.trade.map(|t| &ctx.look.facts.trades[t].name), groups.iter().map(|g| (making::hours_of(ctx, g, w.recipe).is_some(), making::as_ever(ctx, town, g, w.recipe, 10.0).is_some())).take(6).collect::<Vec<_>>()); } }
     town.groups = groups;
 }
 

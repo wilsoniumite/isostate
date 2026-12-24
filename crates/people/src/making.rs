@@ -32,7 +32,7 @@ use crate::town::{Ctx, Town};
 use crate::working::{common_hour, grade, rest};
 use crate::{TAG_MAKE, TAG_SERVE};
 use base::*;
-use board::Tray;
+use board::{Look, Tray};
 use books::{BookAct, Why};
 use market::{Ask, Bid};
 use serde::{Deserialize, Serialize};
@@ -403,7 +403,9 @@ fn fuel_for(ctx: &Ctx, recipe: RecipeId, cost: &dyn Fn(GoodId) -> Option<f64>) -
 }
 
 /// Hours of these hands for an hour of practised ones. None where the work asks for years
-/// at school that nobody here has had.
+/// at school that nobody here has had. Where that is only a part of the work and not what the thing is
+/// ([`whose`]) they do it themselves as well as they can: no dairymaid sends for a manager to say when the cheese
+/// is ripe, and nobody could make butter, pots or carry letters while she had to.
 fn slowness(ctx: &Ctx, g: &Group, trade: TradeId) -> Option<f64> {
     let t = ctx.kit.trade(trade);
     if g.kind.trade == Some(trade) {
@@ -419,7 +421,9 @@ fn slowness(ctx: &Ctx, g: &Group, trade: TradeId) -> Option<f64> {
 }
 
 pub(crate) fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
-    ctx.look.facts.recipes[recipe].hours.iter().map(|h| slowness(ctx, g, h.trade).map(|s| s * h.hours)).sum()
+    let r = &ctx.look.facts.recipes[recipe];
+    let main = whose(r);
+    r.hours.iter().map(|h| slowness(ctx, g, h.trade).or_else(|| (Some(h.trade) != main).then(|| 1.0 + ctx.kit.trade(h.trade).work)).map(|s| s * h.hours)).sum()
 }
 
 /// Which bench a tag on the tray is about, and which step of it.
@@ -746,15 +750,22 @@ pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours
     b.since = ctx.day - 2 * NEW_BENCH;
     // What was worked up last week.
     b.used = runs * b.stuff(ctx, town);
-    let mut beside: Vec<(GoodId, Amount)> = b.needs.iter().map(|&(good, n)| (good, Amount::from_f64(n * runs * LAY_IN))).filter(|x| x.1.is_some()).collect();
+    // Stuff is bought on its market day and a week of it is worked up on their own day. So as much lies there as after
+    // whichever of the two came last: if everybody had just been to market, nobody would buy any in the first week,
+    // and the spinners would have sold nothing. With what was made it is the other way round.
+    let been_to_market = |good: GoodId| !(1..days_to(ctx, g)).any(|n| Look { day: ctx.day + n, ..ctx.look }.meets(town.id, ctx.look.facts.ware(facts::Ware::Good(good))));
+    let mut beside: Vec<(GoodId, Amount)> = b.needs.iter().map(|&(good, n)| (good, Amount::from_f64(n * runs * if been_to_market(good) { LAY_IN } else { LAY_IN - 1.0 }))).filter(|x| x.1.is_some()).collect();
     for (o, (_, n)) in b.outs.iter_mut().zip(&b.steps[0].gives) {
         o.pace = n * runs;
         if served(ctx, o.good) { continue; }
-        o.stock = Amount::from_f64(o.pace * WEEKS_WANTED);
+        o.stock = Amount::from_f64(o.pace * if been_to_market(o.good) { WEEKS_WANTED } else { WEEKS_WANTED + 1.0 });
         if o.stock.is_some() { beside.push((o.good, o.stock)); }
     }
     Some((b, beside))
 }
+
+/// Days until a group next sits down over its own affairs, 1 to 7.
+pub(crate) fn days_to(ctx: &Ctx, g: &Group) -> i32 { (1..=7).find(|n| (ctx.day.0 + n + (g.phase % 7) as i32).rem_euclid(7) == 0).unwrap_or(7) }
 
 /// Plans a thing from what can be bought here, and whatever has to be made for it first.
 fn set_up(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId) -> Option<Bench> {

@@ -211,6 +211,8 @@ pub trait Households: Sync {
     /// Hours that hands from another trade need for an hour of practised ones at their own bench.
     /// None where they could not do it at all.
     fn slowness(&self, trade: TradeId) -> Option<f64>;
+    /// The hours of one run of something made at home, as whoever makes it does all of it himself.
+    fn by_one(&self, hours: &[(TradeId, f64)]) -> Vec<(TradeId, f64)>;
     /// Can this be made with what stands in every house?
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
     /// What lies in a larder on the first day, a head.

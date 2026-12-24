@@ -822,9 +822,12 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
         };
         let size = match place { Place::Home => 1.0, Place::Plant(b) | Place::Yard(b) => 1.0f64.clamp(facts.builds[b].sizes[0], facts.builds[b].sizes[1].max(facts.builds[b].sizes[0])) };
         let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
-        let Some(run) = cost::run(look, &ask) else { continue };
+        let Some(mut run) = cost::run(look, &ask) else { continue };
         let mut each = run.each;
         if place == Place::Home {
+            let before: f64 = run.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum();
+            run.hands = asks.folk.by_one(&run.hands);
+            each += (run.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum::<f64>() - before) / r.makes[0].1;
             // Hours between meals cost little, and those of somebody who has learnt it what he would
             // be paid elsewhere.
             let paid: f64 = run.hands.iter().map(|(t, h)| h * cost::wage(look, town, *t)).sum();

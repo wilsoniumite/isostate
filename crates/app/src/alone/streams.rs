@@ -27,7 +27,8 @@ pub(super) fn begin(world: &mut World) { world.listen(Some(world::Ear::default()
 /// What has been added up since it was last told, by good and by whom: made and used a year.
 struct Flows { made: Vec<[f64; 4]>, used: Vec<[f64; 4]>, spoiled: Vec<f64> }
 
-fn lived(world: &mut World, goods: usize, days: f64) -> Flows {
+fn lived(world: &mut World, facts: &facts::Catalogue, days: f64) -> Flows {
+    let goods = facts.goods.len();
     let mut out = Flows { made: vec![[0.0; 4]; goods], used: vec![[0.0; 4]; goods], spoiled: vec![0.0; goods] };
     for ((who, why, good), n) in world.sums() {
         let g = good.index();
@@ -35,6 +36,11 @@ fn lived(world: &mut World, goods: usize, days: f64) -> Flows {
         if why == "spoiled" { out.spoiled[g] -= a_year; continue; }
         let at = match who { "people" => HOMES, "works" | "firms" => WORKS, "farms" => FARMS, _ => OTHERS };
         if a_year > 0.0 { out.made[g][at] += a_year } else { out.used[g][at] -= a_year }
+    }
+    // A dinner at an inn and an hour of a nurse are gone when they are made, and whoever paid for them had them.
+    for (g, _) in facts.goods.iter().filter(|(_, good)| good.spoils_a_day > 0.5) {
+        out.used[g.index()][HOMES] += out.made[g.index()].iter().sum::<f64>();
+        out.spoiled[g.index()] = 0.0;
     }
     out
 }
@@ -64,7 +70,7 @@ fn planned(years: &[TownYear], heads: &[f64], facts: &facts::Catalogue) -> Flows
 /// So many days have passed since the last time.
 pub(super) fn tell(world: &mut World, setup: &Setup, first: &[Vec<f64>], days: f64, all: bool) {
     let facts = &setup.facts;
-    let lived = lived(world, facts.goods.len(), days);
+    let lived = lived(world, facts, days);
     let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
     let plan = planned(world.planned(), &heads, facts);
 

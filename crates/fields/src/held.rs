@@ -436,8 +436,9 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     let mut steps = [(0.0f32, 0.0f32); 5];
     let mut n = 0;
     // What the month brings says what an hour bears; how many are wanted this week the last days
-    // have shown.
-    let now = if whole > 0.0 { s.asks[0] / whole } else { 0.0 };
+    // have shown. On the evening on which an old country is laid out there were no last days, and the month
+    // itself has to say it: else no family would lift a hand on its own fields until the second week.
+    let now = if whole <= 0.0 { 0.0 } else if s.asks == [0.0; 2] { 1.0 } else { s.asks[0] / whole };
     for (pays, hours) in &coming {
         steps[n].0 = if steps[n].1 == 0.0 { *pays } else { steps[n].0.min(*pays) };
         steps[n].1 += hours * now / WORKING;

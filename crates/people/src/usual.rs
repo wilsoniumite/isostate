@@ -297,6 +297,11 @@ impl Households for Folk {
         let t = self.kit.trade(trade);
         (t.quick || t.at_home).then(|| 1.0 + t.work * 0.5)
     }
+    fn by_one(&self, hours: &[(TradeId, f64)]) -> Vec<(TradeId, f64)> {
+        let Some(main) = hours.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|h| h.0) else { return Vec::new() };
+        let slow = |k: TradeId| if k == main { 1.0 } else { self.slowness(k).unwrap_or(1.0 + self.kit.trade(k).work) };
+        vec![(main, hours.iter().map(|(k, h)| h * slow(*k)).sum())]
+    }
     fn at_a_bench(&self, recipe: RecipeId) -> bool { self.kit.crafts.binary_search(&recipe).is_ok() }
     fn larder(&self, look: &Look, town: TownId) -> Vec<(GoodId, f64)> {
         if !self.new_land { return Vec::new(); }
