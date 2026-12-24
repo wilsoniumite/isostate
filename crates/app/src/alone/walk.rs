@@ -49,6 +49,7 @@ macro_rules! steps_help {
     size WIDE,HIGH      of the window
     text TIMES          size of all text, 1 to 2
     shot NAME           a picture, once everything on the page is there; `snap NAME` at once
+    film                takes a film of the town that is chosen, and waits until it is done
     words [NAME]        prints all that is written on the screen, under this name
     check               prints what is plainly wrong with it: texts cut or on one another,
                         keys in place of words, whatever is wider than its panel
@@ -245,6 +246,11 @@ impl<'a> Walk<'a> {
                 let to = match want(1, "a date")? { "now" => None, text => Some(day(text)?) };
                 self.screens.act(Act::ChooseDay(to));
                 self.settle()?;
+            }
+            "film" => {
+                self.screens.act(Act::Film);
+                let begun = now();
+                self.until("the film", |s| !s.takes_pictures() || begun.elapsed() > Duration::from_secs(900))?;
             }
             "glance" => {
                 let to = day(want(1, "a date")?)?;

@@ -63,6 +63,9 @@ pub enum Act {
     CloseTool,
     /// The next line drawn on the map with the button held shuts in an area.
     DrawArea,
+    /// The same walk round a town through all its years, a picture for each; and enough of it.
+    Film,
+    StopFilm,
     LetGoOfArea,
     /// A small choice a page keeps for itself: which tab, which column.
     Put(String, String),

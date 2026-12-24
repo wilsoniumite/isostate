@@ -267,21 +267,32 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     // The panels that lie over the land just now, and the window that they leave free.
     let room = c.st.room(run.graph_out);
     let mut panels: Vec<Rect> = Vec::new();
-    let mut free = Rect { x: 4.0, y: 4.0, w: w - 8.0, h: h - 8.0 };
+    let free = c.st.free_window(run);
     if !run.hidden {
         panels.extend([room.find, room.rail, room.date, room.foot]);
         if run.side.is_some() { panels.push(room.panel); }
         if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
         panels.extend(pages::news::slides(c, room.maps.x - 12.0, 12.0).iter().map(|p| p.at));
-        let left = if run.side.is_some() { room.panel } else { room.rail };
-        let x = left.x + left.w + 6.0;
-        let foot = if run.graph_out { room.graph.y } else { room.foot.y };
-        free = Rect { x, y: 6.0, w: (room.maps.x - 6.0 - x).max(1.0), h: (foot - 12.0).max(1.0) };
     }
     let meet = |a: &Rect, b: &Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     let mut taken: Vec<Rect> = Vec::new();
     let mut out = Vec::new();
+    // Where the window cuts off a wide flow, the town at its other end. The arrow beside it is drawn
+    // with the other marks over the land (`pointer`).
+    for l in c.st.leaving(run) {
+        let look = TextLook::Small;
+        let text = c.thing(Thing::Town(l.town));
+        let (wide, high) = ((c.st.ruler.wide(&text, look) + 12.0) * k, (c.st.ruler.high(look) + 4.0) * k);
+        // Inward from the arrow, whichever side that is.
+        let inward = if l.out { [-l.way[0], -l.way[1]] } else { l.way };
+        let at = [l.at[0] + inward[0] * (wide / 2.0 + 18.0), l.at[1] + inward[1] * (high / 2.0 + 18.0)];
+        let rect = Rect { x: (at[0] - wide / 2.0).clamp(free.x, (free.x + free.w - wide).max(free.x)), y: (at[1] - high / 2.0).clamp(free.y, (free.y + free.h - high).max(free.y)), w: wide, h: high };
+        if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
+        taken.push(rect);
+        let about = tip(if l.out { "flow.goes_to" } else { "flow.comes_from" }).title(Arg::Town(l.town));
+        out.push(place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }));
+    }
     let mut names = run.stage.labels(sight, &run.camera.now);
     let chosen = run.choice.place;
     names.sort_by(|a, b| (Some(b.of) == chosen).cmp(&(Some(a.of) == chosen)).then(b.weight.total_cmp(&a.weight)));
@@ -402,6 +413,12 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
 fn in_the_hand(c: &Ctx) -> Option<El<Act>> {
     let run = c.run;
     let close = || button(c.w("place.let_go"), Act::CloseTool);
+    // A film takes a while, and says how far it is.
+    if let Some(film) = &c.st.shots.film {
+        let (taken, all) = film.so_far();
+        let said = Said::new("film.taking").with(Arg::Number(taken as f64, Unit::Count)).with(Arg::Number(all as f64, Unit::Count));
+        return Some(row(8.0, vec![fill(column(5.0, vec![body(c.say(&said)), gauge(taken as f64 / all.max(1) as f64, inks::navy(), 4.0)])), button(c.w("film.stop"), Act::StopFilm)]));
+    }
     if let Some(p) = &run.preview { return Some(a_way(c, p)); }
     let said = match run.placing.as_ref()? {
         Placing::Town { people } => Said::new("place.town").with(Arg::Number(f64::from(*people), Unit::Count)),

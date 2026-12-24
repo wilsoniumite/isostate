@@ -152,6 +152,8 @@ pub(crate) struct Shots {
     pub with_pages: Vec<PathBuf>,
     /// The same view in several years, taken one after another.
     pub sheet: Option<maps::Sheets>,
+    /// The same walk round a town, a picture for each year.
+    pub film: Option<crate::film::Film>,
 }
 
 /// The things of the world as small pictures, painted from the same shapes that stand on the map.
@@ -345,6 +347,7 @@ impl State {
             || self.behind.waits()
             || self.coming.is_some()
             || self.shots.sheet.is_some()
+            || self.shots.film.is_some()
             || self.run.as_ref().is_some_and(|r| r.waits())
     }
 
@@ -509,7 +512,10 @@ impl State {
             let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, sheet: pages }, dots[0], dots[1]);
             write(&path, &png);
         }
-        maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
+        let film = crate::film::next(&mut self.shots.film, run, &self.words, &mut |run, wide, high| {
+            painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
+        });
+        film || maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
             painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
         })
     }

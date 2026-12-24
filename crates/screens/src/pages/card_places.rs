@@ -83,12 +83,13 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         let word = if key == "rings" { "town.rings" } else { key };
         pictured(c.icon(key), c.w(word), false, act, Some(tip(word)))
     };
-    out.push(lines_of(5.0, 3, vec![
+    out.push(lines_of(5.0, 4, vec![
         to("page.goods", Act::Open(crate::Page::Goods)),
         to("page.people", Act::Open(crate::Page::People)),
         to("page.ideas", Act::Open(crate::Page::Ideas)),
         to("making", Act::Show(Side::Making(Some(id)))),
         to("story", Act::Show(Side::Story(Thing::Town(id)))),
+        to("film", Act::Film),
         to("rings", Act::Put("town.outward".to_string(), if c.st.put("town.outward") == "on" { String::new() } else { "on".to_string() })),
     ]));
     if c.st.put("town.outward") == "on" { out.push(super::graphs::outward(c, id)); }

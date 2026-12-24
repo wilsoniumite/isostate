@@ -19,6 +19,8 @@
 //! | `figures`, `held`, `naming`, `later` | lines from the record, tables that hold still, names, work on other threads |
 //! | `through` | a way from town to town as one thing |
 //! | `area` | a piece of country that was drawn on the map, as a place with its sums |
+//! | `film` | the same walk round a town through all its years |
+//! | `leaving` | arrows where the window cuts off a flow |
 //! | `given` | names that the player gave to rivers, roads and hills |
 //! | `twins` | what is the same in two histories, whatever number it has in each |
 //! | `parts`, `inks` | the small pieces every page is laid out with |
@@ -39,6 +41,7 @@ mod area;
 mod camera;
 mod doing;
 mod figures;
+mod film;
 mod globe;
 mod held;
 mod inks;
@@ -47,6 +50,7 @@ mod keys;
 mod gallery;
 mod given;
 mod later;
+mod leaving;
 mod naming;
 pub mod pages;
 mod parts;
@@ -181,6 +185,8 @@ impl Screens {
     /// have time to wait.
     pub fn ready(&self) -> bool { self.inside.st.is_ready() }
     /// What is still on its way when [`Screens::ready`] says no.
+    /// Is a film being taken, or a sheet of pictures?
+    pub fn takes_pictures(&self) -> bool { self.inside.st.shots.film.is_some() || self.inside.st.shots.sheet.is_some() }
     pub fn waits_for(&self) -> String { self.inside.st.waits_for() }
     /// The region on show and how the game stands, if one is open.
     pub fn sight(&self) -> Option<Arc<record::Sight>> { self.inside.st.run.as_ref()?.sight.clone() }

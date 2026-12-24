@@ -469,6 +469,14 @@ impl State {
             marks.push(Shape::Line { points: vec![[x, 0.0], [x, self.size[1]]], wide: 3.0, colour: inks::navy(), dash: 0.0 });
             marks.push(Shape::Disc { at: [x, self.size[1] / 2.0], across: 18.0, fill: inks::navy(), edge: Some((2.0, inks::pale())), from: 0.0, to: 1.0 });
         }
+        // Where the window cuts off a flow, an arrow in its own ink.
+        for l in self.leaving(run) {
+            let (tip, back) = (l.at, [l.at[0] - l.way[0] * 13.0, l.at[1] - l.way[1] * 13.0]);
+            let side = [-l.way[1] * 8.0, l.way[0] * 8.0];
+            for (wide, colour) in [(6.5, inks::light()), (4.0, l.colour)] {
+                marks.push(Shape::Line { points: vec![[back[0] + side[0], back[1] + side[1]], tip, [back[0] - side[0], back[1] - side[1]]], wide, colour, dash: 0.0 });
+            }
+        }
         // Edits set for a later day have a stake on their ground.
         for (_, edit) in run.game.history(run.standing.played).into_iter().flat_map(|h| h.to_come(run.standing.day)) {
             let Some(at) = pages::edits::where_is(run, &edit.what) else { continue };

@@ -291,6 +291,10 @@ impl State {
             Act::PictureSheet => if let Some(run) = &mut self.run {
                 self.shots.sheet = pages::maps::Sheets::begin(run, &self.shelf.folder);
             },
+            Act::Film => if let Some(run) = &mut self.run {
+                if self.shots.film.is_none() { self.shots.film = crate::film::Film::begin(run, &self.shelf.folder); }
+            },
+            Act::StopFilm => if let (Some(run), Some(film)) = (&mut self.run, self.shots.film.take()) { film.end(run, &self.words); },
             Act::Picture => if let Some(run) = &self.run {
                 let name = format!("{} {}.png", run.game.name, run.day().year());
                 self.shots.of_view.push(self.shelf.folder.join("pictures").join(safe(&name)));
