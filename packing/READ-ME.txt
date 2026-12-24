@@ -10,8 +10,14 @@ What you make is kept in a folder of your own:
 Make a folder called "saves" beside the program and everything is kept in there instead, so the
 whole of it can be carried on a stick.
 
+The first time a planet is wanted it is made, which takes some minutes; after that it opens at once. A
+region takes about a minute to begin. This is an early version: a game that is saved in it will
+probably not open in the next one, and games of versions before 0.11 do not open here.
+
 The computer may warn that it does not know who made this program: it has not been signed.
   Windows   More info, then Run anyway
+            A virus scanner may be suspicious of a program that few people have. If you would rather
+            not trust it, leave it alone, or build it yourself: github.com/wilsoniumite/isostate
   macOS     right-click the app, Open, and Open once more
 
 CREDITS.txt says who made it and what an AI model did. LICENCES.txt holds the licence of

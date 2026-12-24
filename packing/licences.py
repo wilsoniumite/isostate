@@ -55,8 +55,8 @@ out = ["Isolated State holds the work of others. This file names each library in
        "end, with the words that the licence they name usually has.", "", line, "The libraries", line, ""]
 out += [f"{p['name']} {p['version']}  ({p['license'] or 'see its licence below'})  {p['repository'] or ''}".rstrip() for p in libraries]
 out += ["", line, "The letters: Fredoka", line, "", (root / "fonts" / "OFL-Fredoka.txt").read_text(encoding="utf-8").strip()]
-for name in sorted((root / "crates" / "drawn").glob("LICENSE*")):
-    out += ["", line, f"The shapes of houses, works and trains, from the earlier version of the game: {name.name}", line, "", name.read_text(encoding="utf-8").strip()]
+for name in sorted(root.glob("LICENSE*")):
+    out += ["", line, f"The game itself, and the shapes of houses, works and trains that came from its earlier version: {name.name}", line, "", name.read_text(encoding="utf-8").strip()]
 for key in sorted(texts, key=lambda k: (-len(holders[k]), holders[k][0])):
     out += ["", line, ", ".join(holders[key]), line, "", texts[key]]
 if bare:
