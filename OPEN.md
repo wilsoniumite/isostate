@@ -324,7 +324,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
   head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;
   the one from the line and the modern one have none, though both are known. So councils, who lay a car park by the cars that their
-  people own, lay none.
+  people own, lay none. In a trial where one in eight had a car, four of eight councils
+  wished for one before anything else, found the ground, and had no coin for it.
 * A town's bus lines come and go with the month in which they are counted, and nobody mourns them.
 * Boats that do not go out keep their hands for as long as they are hired, and pay them for nothing.
 
