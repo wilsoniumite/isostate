@@ -249,15 +249,17 @@ What each mender said of their own work, before anything had been run. Check in 
 * A railway between towns has a station at both ends. Roads to a works are laid. A branch of rails into its yard is reckoned
   without a cart at that end since the night of 24 December. In four trials such a branch was laid, of 1.3 to 3.9 km
   (`iso-run ways --trial railway`). Works change what they do and rest often: one of the four carried half a tonne a day,
-  since its works had come to rest before it opened, another 126.
+  since its works had come to rest before it opened, another 126. With all that came in on 24 December two were laid in eleven years: to Oakridge (1.5 km,
+  with a rope; 162, 12 and 61 tonnes a day) and to Ludley (4 km; 117, 222, 145 and 116).
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
   400 people a day that the trial sends, and those were taken away four weeks after it opened, on the first day of 1755 (`--stops 1755`).
   From then on it brought £23 a year, and it was closed in November 1761.
-* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 120 m long at the least. No company has
-  been seen to choose one by itself: the usual planet has no pit on such a slope. One was watched on a hill that was put
-  there by hand (`shape`, then `way`), and one stands among the twelve small landscapes. What goes up it counts it as four kilometres; in the picture there is the engine house, and no rope and no wagon that hangs on one.
+* **Wagons on a rope**: one slope for each line, at one of its ends, on rails only, and 120 m long at the least. In a trial a company laid
+  one of 750 m by itself, on a branch to a works, and each opening from 1900 to 1950 that was looked at has one or two of 500 to 1,100 m where a line comes to a town: also under
+  electric trains, of which nobody has asked whether they were still wound up on ropes. What goes up it counts it as four kilometres; in the
+  picture there is the engine house, and no rope and no wagon that hangs on one, and where another line crosses the slope both are drawn at one height.
 * **Whoever raises the land leaves the roads where they were**: a road through a new hill of 200 m lies in a trench as deep (`shape` in
   `iso-run edits`).
 * A hole for a well or for ore is lined with iron pipe over its whole depth, so most of them stop for "No pipes to be had" or
