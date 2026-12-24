@@ -310,7 +310,7 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
     let cars = face.map_or(0.0, |f| f.cars) as f64 * 2.4;
     if lived_in && cars > 0.0 && own.why("a car").happens(cars) {
         let made = year - own.why("how old the car is").below(12) as i32;
-        let car = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Car, decade: decade(made), load: kit::Load::Empty });
+        let car = PieceWhat::Vehicle(Vehicle { what: of_ones_own(made), decade: decade(made), load: kit::Load::Empty });
         let turn = turn_of(own.why("which car"));
         if gap * 2.0 > 6.0 {
             Item::new(car, f.spot(half - gap * 0.9 - 0.5, side * (p.body.back + 8.0)), to_street, of).turn(turn).put(b);
@@ -333,3 +333,7 @@ fn has_kerb(plan: StreetPlan) -> bool { !matches!(plan, StreetPlan::OldRoad | St
 
 /// People about in a street with so many drawn houses.
 pub(super) fn walkers(houses: usize) -> usize { (houses as f64 / given::HOUSES_A_WALKER.value).round() as usize }
+
+/// What a household that has something of its own to drive had in a year: a carriage with a horse, and
+/// later a car. The coach of the facts, which lives on hay, counts as one as much as a car does.
+pub(super) fn of_ones_own(made: i32) -> VehicleWhat { if made < 1896 { VehicleWhat::Cab } else { VehicleWhat::Car } }
