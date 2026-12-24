@@ -120,7 +120,7 @@ fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
 /// After the market: what the sales say about the usual week, and what to ask next time.
 pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let shelf = &w.shelves[s];
-    if shelf.offered <= 0.0 { return; }
+    if shelf.offered <= 0.0 { return had_none(w, s, look); }
     let line = ware_line(look.board, w.town, shelf.ware);
     let left = (shelf.offered - shelf.sold).max(0.0);
     let gone = left <= shelf.offered * look.given(&SOLD_OUT);
@@ -182,6 +182,21 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     else if !gone { shelf.ask = shelf.ask.times(1.0 - mind.step.clamp(0.0, 0.5)).max(Price(1)); }
     shelf.offered = 0.0;
     shelf.sold = 0.0;
+}
+
+/// He had nothing to sell. Those who came for it in vain tell him as much as an emptied shelf would, and what he makes
+/// next is dearer, up to what they would have given. Without this a shoemaker who had run out of leather still had last
+/// year's price on his door when half the town stood before it, and never earned enough on the few pairs he made to buy more.
+fn had_none(w: &mut Workplace, s: usize, look: &Look) {
+    let shelf = &w.shelves[s];
+    // What comes out of the ground has the price of the day, whoever asks it.
+    if !shelf.made || shelf.ask.0 <= 0 || look.facts.find.raw[shelf.good] { return; }
+    let line = ware_line(look.board, w.town, shelf.ware);
+    let (Some(would_give), true) = (line.turned_away, line.lacking().is_some()) else { return };
+    let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
+    let weeks = w.cover_of(shelf.good, look);
+    let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price, vain);
+    w.shelves[s].ask = would.min(would_give).max(shelf.ask);
 }
 
 // ---------------------------------------------------------------- buying
