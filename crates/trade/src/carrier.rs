@@ -728,7 +728,7 @@ impl Carrier {
     /// Pounds that it lays out in a week for hands and feed.
     fn lays_out(&self, look: &Look, common: &Common, needs: &Needs) -> f64 {
         let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
-        wages + needs.goods.iter().map(|(good, a_day, _)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * a_day * 7.0).sum::<f64>()
+        wages + needs.goods.iter().map(|(good, a_day, _)| common.manger.cheapest(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * a_day * 7.0).sum::<f64>()
     }
 
     /// Pounds for a measure of something at which whoever carries loads here would be as well
@@ -897,9 +897,10 @@ impl Carrier {
             j.until > look.day && deal.ended.is_none() && deal.from == me
         });
 
-        // What it lays out in a week, and the vehicles it still wants, stay in the purse.
+        // What it lays out in a week, and the vehicles it still wants, stay in the purse. For beasts as much as the cheapest of them that would do: whoever lacks
+        // ten horses at three hundred pounds buys oxen for sixty.
         let a_week = self.lays_out(look, common, needs);
-        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.costs(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
+        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.cheapest(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
         let keeps = a_week * look.given(&PURSE_WEEKS) + lacking;
         self.spare = (look.books.coin(purse).to_f64() - keeps).max(0.0) as f32;
         if look.turn(self.key, 30, "shares") {

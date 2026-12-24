@@ -97,7 +97,10 @@ impl Manger {
     /// Pounds for one measure of a good, or for what does as much by the cheapest that is to be had. Of beasts each has its own
     /// price, since a yoke of oxen costs more than its price beside a horse.
     pub fn costs(&self, good: GoodId, price: impl Fn(GoodId) -> Option<f64>) -> Option<f64> {
-        if self.is_beast(good) { return price(good); }
+        if self.is_beast(good) { price(good) } else { self.cheapest(good, price) }
+    }
+    /// The same of beasts too: what it takes to have the work of so many horses in the yard, by whichever costs least.
+    pub fn cheapest(&self, good: GoodId, price: impl Fn(GoodId) -> Option<f64>) -> Option<f64> {
         self.instead(good).into_iter().filter_map(|(g, times)| price(g).map(|p| p * times)).min_by(f64::total_cmp)
     }
 
