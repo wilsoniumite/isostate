@@ -306,7 +306,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
         let saves = new_buyers(look, w.town, usual, need * WEEKS_IN_MONTH / look.given(&USE));
         let inside = Place { lode: None, ..place.clone() };
         let mut ways: Vec<(RecipeId, BuildId)> = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].joins && facts.recipes[**r].digs.is_none() && facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, w.town, *r).map(|b| (*r, b))).collect();
-        taking::in_mind(look, &mut ways, &other_trade);
+        taking::in_mind(look, w.town, &mut ways, &other_trade);
         for (r, build) in ways.into_iter().take(4) {
             if let Some(p) = weigh(&eye, &inside, &saves, r, build) { found.push((p, false)); }
         }
@@ -390,7 +390,7 @@ fn step_after(eye: &Eye, place: &Place, w: &Workplace, luck: &Chance, unheard: &
     let recipe = users[luck.why("the step after").below(users.len() as u64) as usize];
     let build = plant_for(look, w.town, recipe)?;
     let mut way = vec![(recipe, build)];
-    taking::in_mind(look, &mut way, unheard);
+    taking::in_mind(look, w.town, &mut way, unheard);
     if way.is_empty() { return None; }
     let good = look.facts.recipes[recipe].main();
     if w.lines.iter().any(|l| l.main(look.facts) == good) { return None; }

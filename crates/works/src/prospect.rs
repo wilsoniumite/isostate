@@ -506,7 +506,7 @@ fn step_for(eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<Befor
         .filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good)
         .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
         .collect::<Vec<_>>();
-    taking::in_mind(look, &mut ways, &eye.unheard);
+    taking::in_mind(look, place.town, &mut ways, &eye.unheard);
     let mut ways: Vec<(RecipeId, BuildId, Option<Working>, TownId, Spot, f64)> = ways.into_iter().take(6).map(|(r, b)| (r, b, None, place.town, place.at, 0.0)).collect();
     // The ore under this town first, and then that to which the way is shortest. A bed that runs
     // under both is looked for here as well as there.

@@ -815,6 +815,10 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
         if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0 }); }
     }
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
+    // Ways that differ only in what they do without are one: where stainless steel is to be had nobody
+    // plans a second row of works without it.
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    out.retain(|w| seen.insert(facts::load::kind_name(&facts.recipes[w.recipe].name)));
     let Some(least) = out.first().map(|w| w.each) else { return out };
     for w in &mut out { w.share = maths::pow(least / w.each, look.given(&SHARPLY)); }
     new_and_plain(look, town, &mut out);
@@ -827,13 +831,16 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
 /// tonne each half of such a ring looks cheap, and a plan that went by it would grow without end.
 fn leave_out_rings(facts: &facts::Catalogue, ways: &mut [Vec<Way>]) {
     let goods = ways.len();
-    let takes = |ways: &[Vec<Way>], g: usize| -> Vec<(usize, f64)> {
-        let all: f64 = ways[g].iter().map(|w| w.share).sum();
-        ways[g].iter().flat_map(|w| w.takes.iter().map(move |(x, n)| (x.index(), n * w.share / all / facts.recipes[w.recipe].makes[0].1))).collect()
+    // Each thing once, however many of the ways take it.
+    let takes = |ways: &[Way]| -> Vec<(usize, f64)> {
+        let all: f64 = ways.iter().map(|w| w.share).sum();
+        let mut out = std::collections::BTreeMap::<usize, f64>::new();
+        for w in ways { for (x, n) in &w.takes { *out.entry(x.index()).or_default() += n * w.share / all / facts.recipes[w.recipe].makes[0].1; } }
+        out.into_iter().collect()
     };
     // Which goods lead back to themselves at all: those that are left when whatever takes none of the
     // others, and whatever none of the others takes, has been put aside.
-    let edges: Vec<Vec<(usize, f64)>> = (0..goods).map(|g| takes(ways, g)).collect();
+    let mut edges: Vec<Vec<(usize, f64)>> = ways.iter().map(|w| takes(w)).collect();
     let mut in_ring: Vec<bool> = edges.iter().map(|e| !e.is_empty()).collect();
     loop {
         let mut taken = vec![false; goods];
@@ -846,7 +853,7 @@ fn leave_out_rings(facts: &facts::Catalogue, ways: &mut [Vec<Way>]) {
     const STEPS: usize = 12;
     for g in 0..goods {
         if !in_ring[g] { continue; }
-        let comes_back = |way: &Way, ways: &[Vec<Way>]| -> f64 {
+        let comes_back = |way: &Way| -> f64 {
             let mut now: Vec<(usize, f64)> = way.takes.iter().map(|(x, n)| (x.index(), n / facts.recipes[way.recipe].makes[0].1)).collect();
             let mut back = 0.0;
             for _ in 0..STEPS {
@@ -854,16 +861,18 @@ fn leave_out_rings(facts: &facts::Catalogue, ways: &mut [Vec<Way>]) {
                 for (x, n) in now {
                     if x == g { back += n; continue; }
                     if !in_ring[x] || n < 1e-9 { continue; }
-                    for (y, m) in takes(ways, x) { *next.entry(y).or_default() += n * m; }
+                    for (y, m) in &edges[x] { *next.entry(*y).or_default() += n * m; }
                 }
                 now = next.into_iter().collect();
                 if back >= 1.0 || now.is_empty() { break; }
             }
             back
         };
-        let mine = std::mem::take(&mut ways[g]);
-        let keeps: Vec<bool> = mine.iter().map(|w| comes_back(w, ways) < 1.0).collect();
-        ways[g] = mine.into_iter().zip(keeps).filter(|w| w.1).map(|w| w.0).collect();
+        let keeps: Vec<bool> = ways[g].iter().map(|w| comes_back(w) < 1.0).collect();
+        if keeps.iter().all(|k| *k) { continue; }
+        let mut keeps = keeps.into_iter();
+        ways[g].retain(|_| keeps.next().unwrap_or(true));
+        edges[g] = takes(&ways[g]);
     }
 }
 

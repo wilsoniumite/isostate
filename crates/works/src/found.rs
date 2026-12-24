@@ -309,7 +309,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
             .filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b)))
             .collect(),
     };
-    taking::in_mind(look, &mut ways, &eye.unheard);
+    taking::in_mind(look, place.town, &mut ways, &eye.unheard);
     // The cheapest one everybody talks about, and some others that this one has heard of.
     let talked_of = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].recipe).flatten();
     eye.luck.why("which way").shuffle(&mut ways, |w| look.facts.recipes[w.0].key);
