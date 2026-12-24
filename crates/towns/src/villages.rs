@@ -78,7 +78,6 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
     let land = look.land;
     let g = look.givens;
     let at = me.villages[id].at;
-    let offers = today.offers(look);
     const NEAR_M: f64 = 3500.0;
     let mut best: Option<(f64, VillageId, Cause)> = None;
     for (o, v) in me.villages.iter() {
@@ -86,7 +85,7 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
         // A market is given to people. Where everybody has left there is nobody to keep it.
         if !v.stands() || v.people == 0 || far > NEAR_M || !d.comes.contains(&v.tract) || me.shut.iter().any(|s| s.far(v.at) < SHUT_M) { continue; }
         let t = &land.tracts[v.tract];
-        let mut p = offers.get(&v.tract).copied().unwrap_or_default();
+        let mut p = today.offers(look, v.tract);
         if t.by_sea { p.harbour = place::harbour(land, v.at); }
         // Whoever lives there already will keep it. A works with many hands is a reason by itself.
         let living = v.people as f64 / (g.get(&FIRST_HANDS) * g.get(&HEADS_A_HAND));

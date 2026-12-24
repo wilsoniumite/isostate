@@ -139,13 +139,62 @@ pub(crate) fn lands(name: &str, usual: f64) -> f64 {
 /// Deeper than this nobody wades with a loaded cart.
 const WADES_M: f64 = 0.9;
 
+/// One thing that a river or an ore gives to the spot where it is, and how much of it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Gift { Mouth(f64), Head(f64), Meeting(f64), Ford(f64), Mills(f64), Ore(OreId) }
+
+impl Gift {
+    fn to(self, p: &mut Place) {
+        match self {
+            Gift::Mouth(x) => p.mouth = p.mouth.max(x),
+            Gift::Head(x) => p.head = p.head.max(x),
+            Gift::Meeting(x) => p.meeting = p.meeting.max(x),
+            Gift::Ford(x) => p.ford = p.ford.max(x),
+            Gift::Mills(x) => p.mills = p.mills.max(x),
+            Gift::Ore(o) => p.ore = Some(o),
+        }
+    }
+}
+
 /// Everything rivers and ores have to offer, by the tract it lies in. Harbours are looked
 /// for apart, since that takes looking about.
 pub(crate) fn offers(land: &Land, all: &Catalogue) -> BTreeMap<TractId, Place> {
     let mut out: BTreeMap<TractId, Place> = BTreeMap::new();
-    let mut at = |s: Option<Spot>, put: &mut dyn FnMut(&mut Place)| {
-        if let Some(t) = s.and_then(|s| land.tract_at(s)) { put(out.entry(t).or_default()); }
-    };
+    for (s, gift) in gifts(land, all) { if let Some(t) = land.tract_at(s) { gift.to(out.entry(t).or_default()); } }
+    out
+}
+
+/// The same for whoever asks of one tract and then of another, year after year. Rivers and ores
+/// stay where they are, and only tracts are cut: so what is given is kept by the tract of the first
+/// day, and whoever asks looks which of it lies in his piece.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Offers { by: BTreeMap<TractId, Vec<(Spot, Gift)>>, beds: usize }
+
+impl Offers {
+    pub fn of(land: &Land, all: &Catalogue) -> Offers {
+        let mut by: BTreeMap<TractId, Vec<(Spot, Gift)>> = BTreeMap::new();
+        for (s, gift) in gifts(land, all) { if let Some(t) = land.tract_at(s) { by.entry(first(land, t)).or_default().push((s, gift)); } }
+        Offers { by, beds: land.beds.len() }
+    }
+    /// A player can lay ore where there was none.
+    pub fn is_for(&self, land: &Land) -> bool { self.beds == land.beds.len() && !self.by.is_empty() }
+    pub fn to(&self, land: &Land, tract: TractId) -> Place {
+        let mut p = Place::default();
+        for (s, gift) in self.by.get(&first(land, tract)).into_iter().flatten() { if land.tract_at(*s) == Some(tract) { gift.to(&mut p); } }
+        p
+    }
+}
+
+/// The tract of the first day that a piece was cut from.
+fn first(land: &Land, mut tract: TractId) -> TractId {
+    while let Some(from) = land.tracts[tract].from { tract = from; }
+    tract
+}
+
+/// All of it, spot by spot.
+fn gifts(land: &Land, all: &Catalogue) -> Vec<(Spot, Gift)> {
+    let mut out: Vec<(Spot, Gift)> = Vec::new();
+    let mut at = |s: Option<Spot>, gift: Gift| out.extend(s.map(|s| (s, gift)));
     let mut ups: Vec<Vec<ReachId>> = vec![Vec::new(); land.reaches.len()];
     for (id, r) in land.reaches.iter() {
         if let Some(d) = r.down { if let Some(u) = ups.get_mut(d.index()) { u.push(id); } }
@@ -155,15 +204,15 @@ pub(crate) fn offers(land: &Land, all: &Catalogue) -> BTreeMap<TractId, Place> {
         let along = |m: f64| r.line.at(m.clamp(0.0, long)).map(|x| x.0);
         let flow = r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0;
         if r.ends == ReachEnd::Sea {
-            at(along(long - 400.0), &mut |p| p.mouth = p.mouth.max(maths::ease(3.0, 60.0, flow)));
+            at(along(long - 400.0), Gift::Mouth(maths::ease(3.0, 60.0, flow)));
         }
         let above = &ups[id.index()];
         if boats(r) && !above.is_empty() && !above.iter().any(|u| boats(&land.reaches[*u])) {
-            at(along(100.0), &mut |p| p.head = p.head.max(maths::ease(2.0, 40.0, flow)));
+            at(along(100.0), Gift::Head(maths::ease(2.0, 40.0, flow)));
         }
         if let Some(other) = above.iter().map(|u| land.reaches[*u].wide_m).filter(|w| *w >= 8.0).min_by(|a, b| a.total_cmp(b)) {
             if above.len() > 1 {
-                at(r.line.0.first().copied(), &mut |p| p.meeting = p.meeting.max(maths::ease(8.0, 45.0, other as f64)));
+                at(r.line.0.first().copied(), Gift::Meeting(maths::ease(8.0, 45.0, other as f64)));
             }
         }
         if r.wide_m >= 12.0 && low_m(r) <= WADES_M {
@@ -172,7 +221,7 @@ pub(crate) fn offers(land: &Land, all: &Catalogue) -> BTreeMap<TractId, Place> {
             let lowest = r.down.is_none_or(|d| low_m(&land.reaches[d]) > WADES_M);
             let (m, worth) = if lowest { (long - 200.0, 1.0) } else { (long / 2.0, 0.4) };
             let wide = maths::ease(8.0, 40.0, r.wide_m as f64);
-            at(along(m), &mut |p| p.ford = p.ford.max(worth * wide));
+            at(along(m), Gift::Ford(worth * wide));
         }
         // Kilowatts in a kilometre of river, as a wheel could take them.
         let kw = 9.81 * flow * r.fall_m as f64 / (long / 1000.0).max(0.1);
@@ -180,7 +229,7 @@ pub(crate) fn offers(land: &Land, all: &Catalogue) -> BTreeMap<TractId, Place> {
         if mills > 0.0 {
             let mut m = 500.0;
             while m < long {
-                at(along(m), &mut |p| p.mills = p.mills.max(mills));
+                at(along(m), Gift::Mills(mills));
                 m += 1500.0;
             }
         }
@@ -188,7 +237,7 @@ pub(crate) fn offers(land: &Land, all: &Catalogue) -> BTreeMap<TractId, Place> {
     for (_, l) in land.beds.iter() {
         if !l.bed.shows || !all.ores.get(l.bed.ore).is_some_and(|o| o.key_ground) { continue; }
         let ore = l.bed.ore;
-        at(Some(l.edge.middle()), &mut |p| p.ore = Some(ore));
+        at(Some(l.edge.middle()), Gift::Ore(ore));
     }
     out
 }

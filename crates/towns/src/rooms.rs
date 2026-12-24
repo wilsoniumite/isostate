@@ -32,7 +32,8 @@ use board::{Look, Tray};
 use books::{BookAct, Leased, Terms};
 use land::{GroundAct, Houses};
 use market::{Ask, Habit};
-use std::collections::BTreeMap;
+use rayon::prelude::*;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What came of one market day in rooms, to be entered when all towns are through.
 #[derive(Default)]
@@ -44,6 +45,21 @@ pub(crate) struct Letting {
     pub called: Vec<Called>,
     /// Who lives in the town and who in its villages.
     pub housed: Option<Housed>,
+}
+
+/// Streets that are gone through by one thread at a time.
+const TOGETHER: usize = 64;
+
+/// The same of some streets of a town.
+#[derive(Default)]
+struct Quarter {
+    tray: Tray,
+    streets: Vec<(StreetId, Told)>,
+    called: Vec<Called>,
+    /// For each street its rooms, and those in which nobody lives.
+    rooms: Vec<(f64, f64)>,
+    /// Landlords who have no purse in this town.
+    away: Vec<Party>,
 }
 
 /// What there is to remember of a street after its market day.
@@ -92,12 +108,8 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
     // Pounds a year for each room and each kilometre that its people have to market.
     let trips = markets::goes(look.givens)[0].trips;
     let a_km = 2.0 * trips / look.given(&WALKS_KMH) * look.given(&HOUR_WORTH) * hour / look.given(&ROOMS_A_HEAD);
-    // How each landlord reckons, and his purse here. He has houses in many streets.
-    let mut landlords: BTreeMap<Party, Option<(PurseId, Habit)>> = BTreeMap::new();
-    let (mut all, mut empty) = (0.0f64, 0.0f64);
     // A town has thousands of rows of houses and a handful of kinds: rooms in one, and for each
     // room what it takes to keep, to warm and to pay for.
-    let mut kinds: Vec<(BuildId, u8, f64, [f64; 3])> = Vec::new();
     let kind_of = |h: &Houses| {
         let home = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build));
         let each = home.map_or([0.0, t.usual_warm as f64, 0.0], |x| {
@@ -107,113 +119,132 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, homes_m
         (h.build, h.storeys, homes::rooms_in(look.facts, h.build, h.storeys), each)
     };
 
-    for sid in &t.streets {
-        let (Some(a), Some(s)) = (me.streets.get(*sid).and_then(|a| a.as_ref()), look.land.streets.get(*sid)) else { continue };
-        if s.gone.is_some() { continue; }
-        let mut rows: Vec<Row> = s
-            .houses
-            .iter()
-            .map(|h| {
-                let like = kinds.iter().position(|k| (k.0, k.1) == (h.build, h.storeys)).unwrap_or_else(|| {
-                    kinds.push(kind_of(h));
-                    kinds.len() - 1
+    let some_streets = |some: &[StreetId]| {
+        let mut out = Quarter::default();
+        // How each landlord reckons, and his purse here. He has houses in many streets.
+        let mut landlords: BTreeMap<Party, Option<(PurseId, Habit)>> = BTreeMap::new();
+        let mut kinds: Vec<(BuildId, u8, f64, [f64; 3])> = Vec::new();
+        for sid in some {
+            let (Some(a), Some(s)) = (me.streets.get(*sid).and_then(|a| a.as_ref()), look.land.streets.get(*sid)) else { continue };
+            if s.gone.is_some() { continue; }
+            let mut rows: Vec<Row> = s
+                .houses
+                .iter()
+                .map(|h| {
+                    let like = kinds.iter().position(|k| (k.0, k.1) == (h.build, h.storeys)).unwrap_or_else(|| {
+                        kinds.push(kind_of(h));
+                        kinds.len() - 1
+                    });
+                    let (_, _, rooms_each, [keep, warm, cost]) = kinds[like];
+                    Row { houses: h, rooms_each, free: 0.0, keep, warm, cost }
+                })
+                .collect();
+            let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
+            let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
+            let free = rooms - let_out;
+            // The pace is that of the whole market; but whose street is emptier than the others has
+            // waited longer than they have, and comes down further until somebody takes it. If all
+            // moved by the same step, one that once asked too much would stand empty for ever.
+            let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
+            let home_weeks = (home_weeks * beside).min(52.0);
+            let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
+            let mut told = Told { rooms: rooms as f32, let_out: let_out as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
+            if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
+                if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
+            }
+
+            // Houses that are to make way are let no more, and come down one by one as their
+            // leases run out. Nobody is put on the street: the families look for other rooms
+            // when their time is up, like anybody.
+            let mut kept_back = 0.0;
+            if let Some(c) = &mut told.clearing {
+                // Some may have fallen down by themselves meanwhile.
+                c.count = c.count.min(s.houses.iter().filter(|h| h.build == c.build && h.built == c.built).map(|h| h.count).sum());
+                let down = ((free / c.rooms_each.max(0.1) as f64).floor() as u32).min(c.count);
+                if down > 0 {
+                    out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, build: c.build, built: c.built, count: down });
+                    c.count -= down;
+                }
+                kept_back = free.min(c.count as f64 * c.rooms_each as f64) + down as f64 * c.rooms_each as f64;
+            }
+            if told.clearing.as_ref().is_some_and(|c| c.count == 0) {
+                if let Some(c) = told.clearing.take() {
+                    let (call, called) = streets::call(look, id, *sid, s.plan, &c.then);
+                    out.tray.call(call);
+                    out.called.push(called);
+                }
+            }
+
+            // The best rooms are the ones that are let; what is free is free in the worst.
+            rows.sort_by(|x, y| (y.warm + y.keep).total_cmp(&(x.warm + x.keep)).then(x.houses.built.cmp(&y.houses.built)).then(x.houses.build.cmp(&y.houses.build)));
+            let mut left = (free - kept_back).max(0.0);
+            for r in &mut rows {
+                r.free = left.min(r.rooms_each * r.houses.count as f64);
+                left -= r.free;
+            }
+            // A house that is nearly down is no room to let, and nobody counts on it.
+            let unfit: f64 = rows.iter().map(|r| r.free - r.fit()).sum();
+            out.rooms.push((rooms - unfit, (free - unfit).max(0.0)));
+            for r in &rows {
+                // For the picture: whole houses with nobody in them.
+                let whole = (r.free / r.rooms_each.max(0.1)).floor() as u32;
+                if homes_meet && whole != r.houses.empty {
+                    out.tray.ground(r.houses.owner, NO_ANSWER, GroundAct::Empty { street: *sid, row: r.houses.row(), empty: whole });
+                }
+                // Rooms are let whole.
+                let free = (r.fit() + 1.0e-6).floor();
+                if free < 1.0 || r.houses.owner == Party::Nobody { continue; }
+                let who = r.houses.owner;
+                let landlord = landlords.entry(who).or_insert_with(|| {
+                    let p = today::purse_in(look, who, id);
+                    // Somebody who lives elsewhere lets through an agent with a purse here.
+                    if p.is_none() { out.away.push(who); }
+                    let draw = || Habit::draw(look.givens, look.chance.who(today::key_of_party(look, who)).why("how a landlord asks"), today::patience(look, who), look.given(&DIFFER));
+                    p.map(|p| (p, draw()))
                 });
-                let (_, _, rooms_each, [keep, warm, cost]) = kinds[like];
-                Row { houses: h, rooms_each, free: 0.0, keep, warm, cost }
-            })
-            .collect();
-        let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.count as f64).sum();
-        let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
-        let free = rooms - let_out;
-        // The pace is that of the whole market; but whose street is emptier than the others has
-        // waited longer than they have, and comes down further until somebody takes it. If all
-        // moved by the same step, one that once asked too much would stand empty for ever.
-        let beside = if t.empty > 0.0 && t.rooms > 0.0 && rooms > 0.0 { (free / rooms) / (t.empty as f64 / t.rooms as f64) } else { 1.0 };
-        let home_weeks = (home_weeks * beside).min(52.0);
-        let walks = a.village.and_then(|v| me.villages.get(v)).map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
-        let mut told = Told { rooms: rooms as f32, let_out: let_out as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
-        if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
-            if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
-        }
+                let Some((purse, habit)) = landlord else { continue };
+                let purse = *purse;
+                let month = |year: f64| Price::from_f64(year / 12.0);
+                let floor = month(r.keep);
+                let cost = if r.cost > 0.0 { month(r.cost) } else { Price::from_f64(hour * look.given(&FIRST_RENT)) };
+                let since = a.asked.map_or(i32::MAX, |d| look.day - d);
+                let last = if since <= 60 && a.ask.0 > 0 { Some(a.ask) } else { habit.expects(&seen_home, Some(cost)) };
+                let last = last.unwrap_or(cost);
+                let ask = habit.next_ask(last, floor, home_weeks, look.given(&WAITS_WEEKS));
+                // What a tenant would have to be let off for a colder room, or one further out. Where the
+                // rain comes in as much warmth goes out again.
+                let leaks = r.warm.max(0.0) * r.houses.worn[1] as f64 / 1000.0;
+                let worse = (r.warm + leaks - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64 + walks;
+                let least = |p: Price| Price::from_f64(p.to_f64() + worse / 12.0).max(floor);
+                if homes_meet { told.ask = Some(ask); }
 
-        // Houses that are to make way are let no more, and come down one by one as their
-        // leases run out. Nobody is put on the street: the families look for other rooms
-        // when their time is up, like anybody.
-        let mut kept_back = 0.0;
-        if let Some(c) = &mut told.clearing {
-            // Some may have fallen down by themselves meanwhile.
-            c.count = c.count.min(s.houses.iter().filter(|h| h.build == c.build && h.built == c.built).map(|h| h.count).sum());
-            let down = ((free / c.rooms_each.max(0.1) as f64).floor() as u32).min(c.count);
-            if down > 0 {
-                out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, build: c.build, built: c.built, count: down });
-                c.count -= down;
+                let front = if shops_meet { (free / r.houses.storeys.max(1) as f64).ceil() } else { 0.0 };
+                if front >= 1.0 {
+                    let of_shops = habit.expects(&seen_shop, None).unwrap_or(ask);
+                    let of_shops = habit.next_ask(of_shops, ask, shop_weeks, look.given(&WAITS_WEEKS));
+                    put(&mut out.tray, id, today.wares.shop, who, purse, *sid, front, least(of_shops.max(ask)));
+                }
+                let rest = free - front;
+                if homes_meet && rest >= 1.0 { put(&mut out.tray, id, today.wares.home, who, purse, *sid, rest, least(ask)); }
             }
-            kept_back = free.min(c.count as f64 * c.rooms_each as f64) + down as f64 * c.rooms_each as f64;
+            out.streets.push((*sid, told));
         }
-        if told.clearing.as_ref().is_some_and(|c| c.count == 0) {
-            if let Some(c) = told.clearing.take() {
-                let (call, called) = streets::call(look, id, *sid, s.plan, &c.then);
-                out.tray.call(call);
-                out.called.push(called);
-            }
-        }
-
-        // The best rooms are the ones that are let; what is free is free in the worst.
-        rows.sort_by(|x, y| (y.warm + y.keep).total_cmp(&(x.warm + x.keep)).then(x.houses.built.cmp(&y.houses.built)).then(x.houses.build.cmp(&y.houses.build)));
-        let mut left = (free - kept_back).max(0.0);
-        for r in &mut rows {
-            r.free = left.min(r.rooms_each * r.houses.count as f64);
-            left -= r.free;
-        }
-        // A house that is nearly down is no room to let, and nobody counts on it.
-        let unfit: f64 = rows.iter().map(|r| r.free - r.fit()).sum();
-        all += rooms - unfit;
-        empty += (free - unfit).max(0.0);
-        for r in &rows {
-            // For the picture: whole houses with nobody in them.
-            let whole = (r.free / r.rooms_each.max(0.1)).floor() as u32;
-            if homes_meet && whole != r.houses.empty {
-                out.tray.ground(r.houses.owner, NO_ANSWER, GroundAct::Empty { street: *sid, row: r.houses.row(), empty: whole });
-            }
-            // Rooms are let whole.
-            let free = (r.fit() + 1.0e-6).floor();
-            if free < 1.0 || r.houses.owner == Party::Nobody { continue; }
-            let who = r.houses.owner;
-            let landlord = landlords.entry(who).or_insert_with(|| {
-                let p = today::purse_in(look, who, id);
-                // Somebody who lives elsewhere lets through an agent with a purse here.
-                if p.is_none() { out.tray.book(who, NO_ANSWER, BookAct::Open { owner: who, town: id }); }
-                let draw = || Habit::draw(look.givens, look.chance.who(today::key_of_party(look, who)).why("how a landlord asks"), today::patience(look, who), look.given(&DIFFER));
-                p.map(|p| (p, draw()))
-            });
-            let Some((purse, habit)) = landlord else { continue };
-            let purse = *purse;
-            let month = |year: f64| Price::from_f64(year / 12.0);
-            let floor = month(r.keep);
-            let cost = if r.cost > 0.0 { month(r.cost) } else { Price::from_f64(hour * look.given(&FIRST_RENT)) };
-            let since = a.asked.map_or(i32::MAX, |d| look.day - d);
-            let last = if since <= 60 && a.ask.0 > 0 { Some(a.ask) } else { habit.expects(&seen_home, Some(cost)) };
-            let last = last.unwrap_or(cost);
-            let ask = habit.next_ask(last, floor, home_weeks, look.given(&WAITS_WEEKS));
-            // What a tenant would have to be let off for a colder room, or one further out. Where the
-            // rain comes in as much warmth goes out again.
-            let leaks = r.warm.max(0.0) * r.houses.worn[1] as f64 / 1000.0;
-            let worse = (r.warm + leaks - t.usual_warm as f64) - (a.saves - t.usual_saves) as f64 + walks;
-            let least = |p: Price| Price::from_f64(p.to_f64() + worse / 12.0).max(floor);
-            if homes_meet { told.ask = Some(ask); }
-
-            let front = if shops_meet { (free / r.houses.storeys.max(1) as f64).ceil() } else { 0.0 };
-            if front >= 1.0 {
-                let of_shops = habit.expects(&seen_shop, None).unwrap_or(ask);
-                let of_shops = habit.next_ask(of_shops, ask, shop_weeks, look.given(&WAITS_WEEKS));
-                put(&mut out.tray, id, today.wares.shop, who, purse, *sid, front, least(of_shops.max(ask)));
-            }
-            let rest = free - front;
-            if homes_meet && rest >= 1.0 { put(&mut out.tray, id, today.wares.home, who, purse, *sid, rest, least(ask)); }
-        }
-        out.streets.push((*sid, told));
+        out
+    };
+    let (parts, housed) = rayon::join(
+        || t.streets.par_chunks(TOGETHER).map(some_streets).collect::<Vec<Quarter>>(),
+        || homes_meet.then(|| villages::housed(me, look, today, id, &lets)),
+    );
+    let (mut all, mut empty) = (0.0f64, 0.0f64);
+    let mut away: BTreeSet<Party> = BTreeSet::new();
+    for p in parts {
+        for who in p.away { if away.insert(who) { out.tray.book(who, NO_ANSWER, BookAct::Open { owner: who, town: id }); } }
+        out.tray.join(p.tray);
+        out.streets.extend(p.streets);
+        out.called.extend(p.called);
+        for (rooms, free) in p.rooms { (all, empty) = (all + rooms, empty + free); }
     }
-    if homes_meet { out.housed = Some(villages::housed(me, look, today, id, &lets)); }
+    out.housed = housed;
     out.lets = Some(lets);
     out.town = Some((all as f32, empty as f32));
     out
