@@ -57,7 +57,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
             if seat == Some(n) {
                 // The court, and the clerks who write down the taxes.
                 if let Some(Size::Heads(seats)) = SERVICES.iter().find(|s| s.key == "court").map(|s| s.size) { of_size("court", look.given(seats) * whole / 1000.0, &mut put); }
-                let dues = whole / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR);
+                let dues = crate::chores::dues(look, whole, &crate::laws::Book::open(look).in_force(all));
                 put(services::usual(all, Task::Clerking), dues * look.given(&HOURS_A_DUE));
             }
             out.goods.extend(goods);

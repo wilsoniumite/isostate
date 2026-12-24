@@ -144,6 +144,15 @@ base::givens! { pub GIVENS:
     /// The part of the hours a wife could hire out that stays at home when her pay is her husband's.
     WIFE_STAYS = 0.35, "share", Chosen, "a guess";
 
+    // Servants
+    /// Rooms of a house for each servant that it has work for.
+    ROOMS_A_SERVANT = 1.5, "rooms", Chosen, "design page 9: a landowner's twelve rooms and eight servants";
+    /// The part of its income that a household gives for servants who live in: wages, and their board
+    /// at the family's table, which is paid here with the wage.
+    SERVANTS_COST = 0.21, "share", Unchecked, "wages of 7 in 100 of an income of 150 to 700 pounds, 1888 to 1905 (comparison/reading/spending.md, checked), and twice as much again for their keep, from memory";
+    /// Of the day of one servant, so much has to be wanted and paid for before a household takes on any.
+    TAKES_ON = 0.5, "share", Chosen, "a guess: two houses may share a girl";
+
     // At one's own bench
     /// What an hour at home is reckoned at beside a labourer's hour for hire.
     HOME_HOUR = 0.6, "ratio", Chosen, "a guess: hours between meals, in one's own house";

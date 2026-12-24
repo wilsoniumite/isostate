@@ -25,6 +25,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
     let mut me = Towns::default();
     me.sells = Table::filled(look.land.tracts.len(), None);
     me.began = look.day;
+    me.laid = Some(0);
     let new_land = opening.beginning.start == Start::NewLand;
     for f in &opening.towns {
         let id = me.towns.next_id();
@@ -190,4 +191,49 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
         }
         crate::ground::take(look, tray, &w.ground, owner(0), None);
     }
+}
+
+/// The rooms of an old country, on the evening on which it is laid out: those by the market place first,
+/// and the lanes of its villages after them, so that whoever works in the town finds a roof there.
+pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
+    let ware = look.facts.ware(facts::Ware::Room(facts::RoomKind::Home));
+    for (id, t) in me.towns.iter().filter(|(_, t)| t.stands()) {
+        let mut streets: Vec<(bool, i64, StreetId)> = t
+            .streets
+            .iter()
+            .filter_map(|s| {
+                let (a, land) = (me.streets.get(*s)?.as_ref()?, look.land.streets.get(*s)?);
+                let middle = land.line.at(land.line.length_m() / 2.0)?.0;
+                (land.gone.is_none() && !land.houses.is_empty()).then(|| (a.village.is_some(), middle.far(t.at) as i64, *s))
+            })
+            .collect();
+        streets.sort_unstable();
+        for (_, _, street) in streets {
+            for h in &look.land.streets[street].houses {
+                let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
+                let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).round();
+                if rooms < 1.0 { continue; }
+                tray.ask(id, ware, market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
+            }
+        }
+    }
+}
+
+/// Who lives where, counted for the first time: how many rooms stand empty, and who has gone to live out
+/// in the villages.
+pub(crate) fn count_rooms(me: &mut Towns, look: &Look, tray: &mut Tray) {
+    crate::rooms::enter(me, look);
+    let today = Today::of(me, look);
+    let ids: Vec<TownId> = me.towns.iter().filter(|(id, t)| t.stands() && crate::today::posted(look, *id)).map(|t| t.0).collect();
+    for id in ids {
+        let letting = crate::rooms::market(me, look, &today, id, true, false);
+        // Nobody asks for a tenant tonight: only what is written in the land goes on the tray.
+        let mut asked = Tray::new();
+        me.enter_letting(look, id, letting, &mut asked);
+        asked.asks.clear();
+        tray.join(asked);
+    }
+    let today = Today::of(me, look);
+    me.count(look, &today);
+    me.live = today.live;
 }

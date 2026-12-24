@@ -7,7 +7,7 @@
 //! own rules.
 //!
 //! A game can open later than 1750. Then the years between are gone through first, and what came of
-//! them stands in [`Past`] (`TREATIES.md`, 115 and 116).
+//! them stands in [`Past`] (`TREATIES.md`, 116 and 117).
 
 use base::*;
 use crate::LivesOn;
@@ -131,9 +131,34 @@ pub struct LandYear {
     /// Hours that felling a measure of each good of the woods takes. They grow whether or not
     /// anybody fells them, so what is felled is what is wanted.
     pub felled: Vec<(GoodId, f64)>,
+    /// How it lies, and when it asks for hands.
+    pub lies: LiesYear,
     /// What can be made in a yard of its farms, and for how many runs a year nature gives enough: no
     /// more fish is landed than grows again, and none where there is no water near.
     pub yards: Vec<(RecipeId, f64)>,
+}
+
+/// How the land that sells in a town lies in a usual year, and when it asks for hands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LiesYear {
+    /// Hectares under the plough and of those really sown, of meadow, of pasture and common, of trees.
+    pub plough: f64,
+    pub sown: f64,
+    pub meadow: f64,
+    pub grass: f64,
+    pub trees: f64,
+    /// Hours of hands in each month, on the fields and with the beasts.
+    pub months: [f64; 12],
+    /// Which part of them is with the beasts, on any day alike.
+    pub beasts: f64,
+}
+
+impl LiesYear {
+    /// So many times another tract like this one.
+    pub fn add(&mut self, one: &LiesYear, times: f64) {
+        for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.beasts, one.beasts)] { *a += x * times; }
+        for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
+    }
 }
 
 /// Hours a year of each head of people who live in one way, children and the old counted in.
@@ -180,6 +205,9 @@ pub trait Households: Sync {
     fn farmers(&self, look: &crate::Look) -> f64;
     /// How somebody lives who works at a trade, and how long they went to school.
     fn lives(&self, trade: TradeId) -> (LivesOn, f64);
+    /// Hours a year of servants for each head of people who have so many pounds a year and live in so
+    /// many rooms: who does this, and how much. The rest of the pounds buys what is in the basket.
+    fn servants(&self, look: &crate::Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)>;
     /// Work that anybody can take up.
     fn quick(&self, trade: TradeId) -> bool;
     /// Hours that hands from another trade need for an hour of practised ones at their own bench.
@@ -204,6 +232,8 @@ pub struct YearAsks<'a> {
     pub land: &'a [LandYear],
     /// What halls, houses and roads take to stay as they are, and those who are paid by all.
     pub upkeep: &'a [Takes],
+    /// Of that, what the menders of houses and halls do.
+    pub mended: &'a [Takes],
     /// What a tonne takes for each kilometre from town to town.
     pub carts: &'a Takes,
 }
@@ -220,6 +250,8 @@ pub struct YearAsks<'a> {
 pub struct TownYear {
     /// Who lives how, and on what.
     pub folk: Vec<FolkYear>,
+    /// Nobody has lived here before: everybody has brought what a first year takes.
+    pub new_land: bool,
     /// What is made by whom.
     pub work: Vec<WorkYear>,
     /// By [`TradeId`]: hours that are wanted here in a year, hours for hire of those who live by
@@ -235,6 +267,11 @@ pub struct TownYear {
     /// Measures for each head that lie in the larders and on the woodpiles on the first day. The rest
     /// of the harvest and of the winter's wood is in the barns and yards.
     pub larder: Vec<(GoodId, f64)>,
+    /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
+    pub lies: LiesYear,
+    pub rent: f64,
+    /// What the menders of its houses and halls take.
+    pub mended: Takes,
     /// What is brought from other towns.
     pub comes: Vec<(GoodId, TownId, f64)>,
     /// Tonnes and kilometres that the carriers of this town go for others.
@@ -259,6 +296,9 @@ pub struct FolkYear {
     pub stands: Vec<(GoodId, f64)>,
     /// The part of their homes into which a pipe or a wire leads, by what comes through it.
     pub joined: Vec<(GoodId, f64)>,
+    /// Rooms a head, and hours a year a head of servants who live in the house.
+    pub rooms: f64,
+    pub servants: f64,
 }
 
 /// Something made in a town in a usual year.

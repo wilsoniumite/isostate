@@ -532,6 +532,11 @@ impl Part for Trade {
     fn name(&self) -> &'static str { "trade" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
+    fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        let carts = fares::usual_carts(look);
+        for c in &self.carriers { c.keeps(look, opening, &carts, tray); }
+    }
+
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh = Fresh::default();
         self.common.wake(look);

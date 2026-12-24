@@ -82,6 +82,7 @@ fn hands_of(facts: &Catalogue, givens: &Givens, recipe: RecipeId, build: BuildId
 
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works::default();
+    let users = roofs::Users::of(look, opening);
     for (n, year) in opening.year.iter().enumerate() {
         for work in &one_way(look, opening, &year.work) {
             let (build, size, lode) = match work.place {
@@ -93,7 +94,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                     (build, size, Some((Working { open: mine::from_above(look, build), ..lode }, at)))
                 }
             };
-            place(&mut all, look, opening, n, work, build, size, lode, tray);
+            place(&mut all, &users, look, opening, n, work, build, size, lode, tray);
         }
     }
     if !opening.towns.is_empty() { commons(&mut all, look, opening); }
@@ -160,7 +161,7 @@ const MOST_ROWS: u32 = 24;
 
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
-fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
+fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
     let facts = look.facts;
     let recipe = work.recipe;
     let town = TownId(n as u32);
@@ -185,17 +186,19 @@ fn place(all: &mut Works, look: &Look, opening: &Opening, n: usize, work: &WorkY
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;
     for k in 0..rows {
         let key = key.and(k as u64);
-        if !small && lode.is_none() && let Some(host) = roofs::host(all, look, town, recipe) {
+        if !small && lode.is_none() && let Some(host) = roofs::host(all, users, look, town, recipe) {
             roofs::add(all, host, recipe, build, one, key, a_week, look);
             continue;
         }
         let mind = mind(look, key);
-        let with = if small { None } else { roofs::firm_of(all, look, town, recipe) };
+        let with = if small { None } else { roofs::firm_of(all, users, look, town, recipe) };
         let firm = with.unwrap_or_else(|| all.new_firm(town, key, mind.patience, look, tray));
         let at = lode.map_or(opening.towns[n].at, |l| l.1);
         let id = all.new_works(firm, town, good, at, small, key, mind, look, tray);
         let size = if small { one * many as f64 } else { one };
-        let paid = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
+        // Whoever sank the shaft paid for all its metres, down to where the first ore lies.
+        let sunk = lode.filter(|l| !l.0.open).and_then(|l| cost::shaft(look, town, build, size, l.0.depth_m as f64)).map_or(0.0, |b| b.coin);
+        let paid = cost::build(look, town, build, size).map_or(0.0, |x| x.coin) + sunk;
         // The small mills of a town stand on the streams of its villages.
         all.works[id].river = if small && lode.is_none() { crate::water::streams(look, opening.towns[n].tracts.iter().copied(), many) } else { crate::water::river(look, at, look.given(&LEAT)) };
         stand_up(all, id, recipe, build, size, if small { many } else { 1 }, paid, lode.map(|l| l.0), Some(a_week), look);

@@ -312,6 +312,14 @@ impl Part for State {
     fn name(&self) -> &'static str { "state" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
+    fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        if opening.beginning.start == Start::NewLand || opening.year.is_empty() { return; }
+        let force = self.book.in_force(look.facts);
+        visits::count_all(self, look, opening);
+        council::as_ever(self, look, tray, &force);
+        treasury::as_ever(self, look, tray, &force);
+    }
+
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.book.today(look, tray);
         council::keep_up(self, look);

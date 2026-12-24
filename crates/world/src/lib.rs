@@ -23,6 +23,7 @@
 //! | `laid` | the ways that such a country has laid since |
 //! | `between` | what came about before a game that opens later than the calendar begins |
 //! | `begin` | cutting a region, opening the parts, the years before the first day |
+//! | `standing` | the bargains that an old country opens with: whose hands work for whom |
 //! | `day` | the order above, and nothing else |
 //! | `parts` | doing something with all nine |
 //! | `edits` | what a player changes that belongs to no part |
@@ -89,6 +90,7 @@ mod leavings;
 mod market_day;
 mod paid;
 mod parts;
+mod standing;
 mod wares;
 
 /// For whoever reads the promises of a world from outside.

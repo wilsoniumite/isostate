@@ -50,6 +50,8 @@ base::givens! { pub GIVENS:
     LEARNED_YEARS = 9.0, "years", Chosen, "engineers, chemists, doctors, programmers in facts/people/trades.toml";
     /// Hours of teaching a student gets in a year.
     TEACHING_A_STUDENT = 120.0, "hours", Unchecked, "one teacher to fifteen students, 1,800 hours a year";
+    /// Hours of a parson for each seat in a church in a year.
+    PARSON_A_SEAT = 8.0, "hours", Chosen, "one to a church of 300 seats (facts/builds/public.toml), 2,400 hours a year";
     /// Hours of judges for each place in a court house in a year.
     JUDGING_A_SEAT = 200.0, "hours", Chosen, "a guess: three judges to a court of thirty";
 
