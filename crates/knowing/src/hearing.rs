@@ -24,7 +24,7 @@
 
 use crate::{Knowing, given::*, seen::ROUND};
 use base::*;
-use board::{By, Ear, HearLine, LIVINGS, LivesOn, Look};
+use board::{By, Ear, Happening, HearLine, LIVINGS, LivesOn, Look, Thing, Tray, What};
 use facts::Tells;
 
 const LIVES: usize = LIVINGS.len();
@@ -61,7 +61,7 @@ impl Made {
         for w in look.board.works.rows() {
             for m in &w.makes {
                 let r = &look.facts.recipes[m.recipe];
-                let Some(tells) = r.tells.filter(|_| m.a_month > 0.0) else { continue };
+                let Some(tells) = r.tells.or(look.facts.goods[r.main()].tells).filter(|_| m.a_month > 0.0) else { continue };
                 match all.iter_mut().find(|a| a.0 == r.main() && a.1 == w.town && a.2 == tells) {
                     Some(a) => a.3 += m.a_month as f64,
                     None => all.push((r.main(), w.town, tells, m.a_month as f64)),
@@ -97,7 +97,7 @@ impl Made {
 
 /// The towns whose turn it is, and at once all of whom nobody has reckoned it yet. Before anybody
 /// listens to them today.
-pub(crate) fn today(k: &mut Knowing, look: &Look, towns: &[TownId]) {
+pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray, towns: &[TownId]) {
     k.hears.clear();
     let new = |t: &TownId| look.board.hearing.towns.get(*t).is_none_or(|l| l.day.is_none());
     let mut all: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| t.index() < k.known.rows() && (towns.contains(t) || new(t))).collect();
@@ -123,8 +123,22 @@ pub(crate) fn today(k: &mut Knowing, look: &Look, towns: &[TownId]) {
     }
     for (t, mut line, late) in reckoned {
         from_market_to_market(k, look, t, &late, &made, &mut line);
+        first_wire(look, tray, t, &line);
         k.hears.push((t, line));
     }
+}
+
+/// The day on which a wire first brings news is told, with what it changes for whoever trades: how old the news from
+/// the town that is furthest off was a month ago, and how old it is now.
+fn first_wire(look: &Look, tray: &mut Tray, t: TownId, line: &HearLine) {
+    if line.wired != Some(look.day) || Some(look.day) <= look.board.hearing.began.map(|d| d + ROUND) { return; }
+    let trades = LivesOn::Business as usize;
+    let before = |ear: &Ear| look.board.news_takes(t, LivesOn::Business, ear.town);
+    let gained = line.from.iter().filter_map(|e| Some((e.town, before(e)?, e.days[trades] as f64))).max_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2)).then(b.0.cmp(&a.0)));
+    let Some((from, was, now)) = gained else { return };
+    let said = Said::new("knowing.wired").with(Arg::Town(t)).with(Arg::Town(from)).with(Arg::Number(was.round(), Unit::Days)).with(Arg::Number(now.round().max(1.0), Unit::Days));
+    let because = line.from.iter().find_map(|e| if let By::Wire(good) = e.by { Some(Said::new("knowing.because.wire").with(Arg::Town(e.town)).with(Arg::Town(t)).with(Arg::Good(good))) } else { None });
+    tray.tell(Happening { day: look.day, what: What::NewsQuicker, of: vec![Thing::Town(t), Thing::Town(from)], at: look.board.towns.get(t).map(|l| l.middle), said, because, weight: 1.5 });
 }
 
 /// Pounds' worth of goods a month between each of these towns and every other, both ways:
@@ -262,7 +276,9 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
     let bought: f64 = news.iter().map(|(_, hours)| hours.iter().zip(&heads).map(|(x, h)| *x as f64 * h).sum::<f64>()).sum();
     // The same thing heard twice is no news, so it goes by the root.
     let word = maths::sqrt((beyond + bought) / beyond) as f32;
-    (HearLine { day: Some(look.day), from: ears, word }, late)
+    let had = look.board.hearing.towns.get(t).and_then(|l| l.wired);
+    let comes = ways.iter().zip(&parts).any(|((hours, w), parts)| w.tells.by_wire && !w.tells.to_all && hours.iter().any(|h| *h > 0.0) && parts.iter().any(|p| *p > 0.0));
+    (HearLine { day: Some(look.day), from: ears, wired: had.or(comes.then_some(look.day)), word }, late)
 }
 
 /// From market to market: a town is heard of as soon as anybody on the way has it and tells it on. And

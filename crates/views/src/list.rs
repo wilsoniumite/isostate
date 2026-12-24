@@ -150,6 +150,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
     view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
     view("taught", F::Ideas, D::Arcs).needs(Needs::Idea).ink(3).may(TOWN).whole(drawn!(folk::taught)).empty("view.empty.nobody_knows_it"),
+    view("hears", F::Ideas, D::Arcs).may(TOWN).ink(2).whole(drawn!(folk::hears)).says(folk::says_hears).empty("view.empty.nobody_hears"),
     view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).even(),
     // Government.
     view("tax", F::Government, D::Ground).own(change::tax).sides().empty("view.empty.no_taxes"),

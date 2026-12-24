@@ -62,6 +62,8 @@ pub struct HearLine {
     pub day: Option<Day>,
     /// Those it hears most of, the most first. The rest it hears of through the ones between.
     pub from: Vec<Ear>,
+    /// The day on which the first news came in by a wire, from somebody one knows.
+    pub wired: Option<Day>,
     /// How many times as fast word gets about here, from one to another, as in the country of 1750.
     pub word: f32,
 }
@@ -286,6 +288,16 @@ impl Board {
         if all <= 0.0 { return [0.0; LIVINGS.len()]; }
         let own = if heads[lives as usize] > 0.0 { self.hearing.own_kind as f64 } else { 0.0 };
         std::array::from_fn(|n| (1.0 - own) * heads[n] / all + if n == lives as usize { own } else { 0.0 })
+    }
+
+    /// Of all that the people of a town hear, all of them together, the share that comes from other towns.
+    pub fn hears_of_others(&self, town: TownId) -> f64 {
+        let (Some(line), Some(living)) = (self.hearing.towns.get(town), self.living.get(town)) else { return 0.0 };
+        let (all, far) = LIVINGS.iter().fold((0.0, 0.0), |(all, far), l| {
+            let n = living.lives[*l as usize] as f64;
+            (all + n, far + n * (1.0 - line.at_home(*l)))
+        });
+        if all > 0.0 { far / all } else { 0.0 }
     }
 
     /// How many times as fast word gets about in a town as in the country of 1750.

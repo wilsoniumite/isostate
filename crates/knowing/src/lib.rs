@@ -230,7 +230,7 @@ impl Part for Knowing {
             using::month(self, look, *t);
             gain::month(self, look, *t);
         }
-        hearing::today(self, look, &today);
+        hearing::today(self, look, tray, &today);
         spread::today(self, look, tray, &today);
         effects::region(self, look, false);
         for t in &today { effects::town(self, look, *t); }

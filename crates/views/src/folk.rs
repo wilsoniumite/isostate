@@ -174,6 +174,63 @@ pub(crate) fn taught(asked: &Asked) -> Laid {
     laid
 }
 
+/// Whom the people of a town hear: an arc from each town of which anything is told there, wide by how much, and
+/// coloured by how old it is when it comes. Without a town, for every town the two of whom it hears most: the threads by
+/// which the region hangs together.
+pub(crate) fn hears(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let only = asked.chosen.town;
+    // As whoever trades has it. He has it first, and the others within the week.
+    let trades = board::LivesOn::Business as usize;
+    let mut told: Vec<(TownId, &board::Ear)> = Vec::new();
+    for (t, _) in board.towns_alive().filter(|(t, _)| only.is_none_or(|o| o == *t)) {
+        let Some(line) = board.hearing.towns.get(t) else { continue };
+        let most = if only.is_some() { usize::MAX } else { 2 };
+        told.extend(line.from.iter().filter(|e| e.days[trades].is_finite() && board.towns.get(e.town).is_some_and(|x| x.gone.is_none())).take(most).map(|e| (t, e)));
+    }
+    let days = told.iter().map(|t| t.1.days[trades].max(1.0));
+    let (Some(first), Some(last)) = (days.clone().reduce(f32::min), days.reduce(f32::max)) else { return Laid::nothing(asked) };
+    let ends = (first, last.max(first + 1.0));
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let all: Vec<Arc> = told
+        .iter()
+        .filter_map(|(t, e)| Some(Arc { from: board.towns.get(e.town)?.middle, to: board.towns[*t].middle, much: e.talk.max(1e-6), ink: shades.mark(e.days[trades].max(1.0)), of: Some(Thing::Town(e.town)) }))
+        .collect();
+    let mut laid = Laid::new(asked, Vec::new());
+    // A thread for each, however little is told: that nothing comes from there would be wrong.
+    let top = top_of(all.iter().map(|a| a.much), 3);
+    let closer = nearness(asked);
+    let lines = all.iter().map(|a| { let w = wide(a.much, top, closer).max(1.4); FlowLine { line: vec![a.from, a.to], wide: [w, (w * 0.45).max(0.9)], colour: a.ink, moving: true, arc: true, of: a.of } }).collect();
+    laid.layers.push(Layer::Flows { lines });
+    key::scale(&mut laid.key, &shades, ends, false, Unit::Days);
+    // Under each name stands how many days its news takes; of a view of all, the part of what is heard there that comes from others.
+    laid.towns = match only {
+        Some(_) => told.iter().map(|(_, e)| (e.town, e.days[trades].max(1.0))).collect(),
+        None => Vec::new(),
+    };
+    laid
+}
+
+/// What the town under the pointer has to do with it.
+pub(crate) fn says_hears(asked: &Asked, at: Spot) -> Option<Said> {
+    let board = &asked.sight.board;
+    let there = town_at(asked, at)?;
+    let trades = board::LivesOn::Business as usize;
+    let Some(here) = asked.chosen.town.filter(|t| *t != there) else {
+        return Some(Said::new("view.says.hears_all").with(Arg::Town(there)).with(Arg::Number(board.hears_of_others(there), Unit::Share)));
+    };
+    let ear = board.hearing.towns.get(here)?.ear(there).filter(|e| e.days[trades].is_finite())?;
+    let word = match ear.by {
+        board::By::Road => "view.says.hears.road",
+        board::By::Trade => "view.says.hears.trade",
+        board::By::Movers => "view.says.hears.movers",
+        board::By::Told(_) => "view.says.hears.told",
+        board::By::Wire(_) => "view.says.hears.wire",
+    };
+    let said = Said::new(word).with(Arg::Town(here)).with(Arg::Town(there)).with(Arg::Number((ear.days[trades].round() as f64).max(1.0), Unit::Days));
+    Some(match ear.by { board::By::Told(g) | board::By::Wire(g) => said.with(Arg::Good(g)), _ => said })
+}
+
 // ---------------------------------------------------------------- works
 
 /// The trades of works in six lots. A family that somebody adds later falls among the rest.
