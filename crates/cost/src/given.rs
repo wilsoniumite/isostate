@@ -61,6 +61,11 @@ base::givens! { pub GIVENS:
     /// the day is held against this one ([`crate::day_by_law`]). The mean day of the year is
     /// shorter, since there are days on which nobody is hired.
     WORKED_DAY = 10.5, "hours", Unchecked, "from memory: about eleven in summer and nine in winter, meals left out";
+    /// Rooms that a student has. Most share one.
+    STUDENTS_ROOM = 0.6, "rooms", Chosen, "a guess";
+    /// What a student lives on beside the least a body can live on. The law gives as much where it
+    /// pays for everything, and a family sends it where the law does not.
+    STUDENT_LIVES = 1.3, "ratio", Chosen, "a guess: plainly, and warm";
     /// Hands that one overseer can mind, and overseers that one manager can.
     SPAN = 12.0, "hands", Unchecked, "from memory: foremen of the nineteenth century had ten to twenty";
     /// Clerk's hours for each load that comes in or goes out.

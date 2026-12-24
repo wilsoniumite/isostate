@@ -305,6 +305,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
         }
         Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
+        Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         Call::TownGone { town, into } => all.town_gone(*town, *into, look, tray),
         _ => {}

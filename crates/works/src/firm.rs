@@ -189,6 +189,7 @@ impl Works {
                     LivesOn::Property => 2.0,
                     LivesOn::Shopwork | LivesOn::Office | LivesOn::Savings => 0.5,
                     LivesOn::Land => 0.2,
+                    LivesOn::Study => 0.0,
                 };
                 (id, near * (g.women + g.men) as f64)
             })

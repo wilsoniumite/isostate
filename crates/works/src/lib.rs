@@ -19,7 +19,7 @@
 //!   `water`: mills that share a river.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
-//!   `ending`: closing, failing, changing hands. `mine`: ore. `commons`: where villages dig.
+//!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
 //! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
 //!   on it. `page`, `card`, `edit`: for others.
@@ -65,6 +65,7 @@ mod names;
 mod open;
 mod page;
 mod prospect;
+mod refit;
 mod road;
 mod roofs;
 mod sums;

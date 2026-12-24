@@ -12,7 +12,9 @@ use crate::making::{Craft, Dig, HandWay, Untried};
 use crate::passing::Pass;
 use crate::shelf::Shelf;
 use crate::stakes::Asker;
-use crate::{buying, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
+use crate::sickness::Fever;
+use crate::studies::{self, Going, Studies};
+use crate::{buying, cures, lends, life, making, own, purse, rooms, sickness, stakes, using, working};
 use base::*;
 use board::{LivingLine, Look, Tray, WishLine};
 use serde::{Deserialize, Serialize};
@@ -31,6 +33,8 @@ pub(crate) struct Ctx<'a> {
     pub now: f64,
     /// The month whose middle is past, and how far it is to the middle of the next.
     pub month: (usize, f64),
+    /// Where one can study, and who does.
+    pub studies: &'a Studies,
 }
 
 impl<'a> Ctx<'a> {
@@ -45,8 +49,10 @@ impl<'a> Ctx<'a> {
             day: look.day,
             now: year_of(look.day),
             month: if through >= 0.5 { (month, through - 0.5) } else { ((month + 11) % 12, through + 0.5) },
+            studies: &studies::NOWHERE,
         }
     }
+    pub fn with(self, studies: &'a Studies) -> Ctx<'a> { Ctx { studies, ..self } }
     pub fn given(&self, given: &Given) -> f64 {
         self.look.given(given)
     }
@@ -113,6 +119,8 @@ pub(crate) struct Times {
     pub grown: f64,
     pub old: f64,
     pub crowding: f64,
+    /// How much of the good that clean water does comes of what runs from the taps here.
+    pub water_clean: f64,
     pub births: f64,
     pub house: f64,
     /// Hours for hire on each of the six working days of a week, by custom and by law. The
@@ -120,7 +128,6 @@ pub(crate) struct Times {
     pub day_hours: f64,
     pub work_from: f64,
     pub school_to: f64,
-    pub university_paid: f64,
     pub trade_open: bool,
     /// Unions of workers: 0 forbidden, 1 allowed, 2 only members are hired.
     pub union: f64,
@@ -138,12 +145,12 @@ impl Times {
             grown: times("deaths.grown"),
             old: times("deaths.old"),
             crowding: times("deaths.crowding"),
+            water_clean: law("water.clean").unwrap_or(ctx.given(&UNFILTERED)),
             births: times("births"),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),
             work_from: law("law.work_from_age").unwrap_or(0.0),
             school_to: law("law.school_to_age").unwrap_or(0.0),
-            university_paid: law("law.university_paid").unwrap_or(0.0).clamp(0.0, 1.0),
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
             union: law("law.union").unwrap_or(0.0),
             own_purse: law("law.wife_purse").unwrap_or(0.0) > 0.5,
@@ -204,6 +211,7 @@ pub(crate) struct Face {
     pub hungry: f64,
     pub life: f64,
     pub fever: f64,
+    pub fevers: Vec<Fever>,
     /// What the council keeps for everybody, as a share of a living.
     pub kept: f64,
 }
@@ -262,9 +270,13 @@ pub(crate) struct Town {
     pub land: OwnLand,
     /// Those who ask for coin to begin something with.
     pub askers: Vec<Asker>,
-    /// People to a square kilometre of built ground, and how clean its water and drains are.
+    /// People to a square kilometre of built ground, and how much of it has a main and a drain.
     pub crowd: f64,
-    pub clean: f64,
+    pub water: f64,
+    pub drains: f64,
+    /// What everything that heals leaves of deaths and births here where it is had, by place in
+    /// `Kit::heals`.
+    pub cures: Vec<cures::Leaves>,
     /// Evenings a year that the town gives each of its people for nothing, in its park, its church
     /// and its library; whether there are books enough; and what all of it is worth, as a share
     /// of a living.
@@ -273,8 +285,8 @@ pub(crate) struct Town {
     pub kept: f64,
     pub schools: f64,
     pub bank: Option<(BankId, PurseId)>,
-    pub fever: f64,
-    pub immune: f64,
+    /// By their place in the facts.
+    pub fevers: Vec<Fever>,
     pub counted: Counted,
     pub went_to: Vec<(TownId, f64)>,
     /// Everybody who left for another town in the last ten years or so: where kin live.
@@ -297,9 +309,12 @@ pub(crate) struct Town {
 pub(crate) struct Out {
     pub tray: Tray,
     pub passes: Vec<Pass>,
+    /// Those who leave to study.
+    pub going: Vec<Going>,
     /// Groups grown so small that they move in with the next.
     pub folds: Vec<GroupId>,
-    pub fevers: Vec<(TownId, f64)>,
+    /// Which sickness has come to which town, and how bad.
+    pub fevers: Vec<(TownId, usize, f64)>,
     /// People who took ship.
     pub sailed: u32,
 }
@@ -330,14 +345,15 @@ impl Town {
             land: OwnLand::default(),
             askers: Vec::new(),
             crowd: 0.0,
-            clean: 0.0,
+            water: 0.0,
+            drains: 0.0,
+            cures: Vec::new(),
             treats: 0.0,
             library: 0.0,
             kept: 0.0,
             schools: 0.0,
             bank: None,
-            fever: 0.0,
-            immune: 0.0,
+            fevers: Vec::new(),
             counted: Counted::default(),
             went_to: Vec::new(),
             kin: Vec::new(),
@@ -447,10 +463,9 @@ impl Town {
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
-        (self.clean, self.schools) = match board.councils.get(self.id) {
-            Some(c) => (((c.water + c.drains) as f64 / 2.0).clamp(0.0, 1.0), (c.schools as f64).clamp(0.0, 1.0)),
-            None => (0.0, 0.0),
-        };
+        let of = |x: f32| (x as f64).clamp(0.0, 1.0);
+        (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
+        self.cures = cures::known(ctx, self.id);
         (self.treats, self.library, self.kept) = match board.councils.get(self.id) {
             Some(c) => {
                 let evenings = [(&PARK_EVENINGS, c.park), (&CHURCH_EVENINGS, c.church), (&LIBRARY_EVENINGS, c.library)];
@@ -474,7 +489,7 @@ impl Town {
         self.wishes = self.wish_for(ctx, groups);
         making::reckon(ctx, self);
         working::town_trades(ctx, self, groups);
-        sickness::week(ctx, self, out);
+        sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
@@ -486,9 +501,9 @@ impl Town {
     fn wish_for(&self, ctx: &Ctx, groups: &[Group]) -> Vec<WishLine> {
         let goods = 0..ctx.kit.goods.len();
         let mut out: Vec<WishLine> = goods
-            .filter(|h| self.shelf.offers[*h].sure <= 0.0 && !ctx.kit.goods[*h].serves.is_empty())
+            .filter(|h| self.shelf.offers[*h].sure <= 0.0 && (ctx.kit.goods[*h].cure.is_some() || !ctx.kit.goods[*h].serves.is_empty()))
             .filter(|h| cost::to_have(&ctx.look, self.id, ctx.kit.goods[*h].good).is_some())
-            .filter_map(|h| self.shelf.wish(ctx, groups, h))
+            .filter_map(|h| if ctx.kit.goods[h].cure.is_some() { cures::wish(ctx, groups, h) } else { self.shelf.wish(ctx, groups, h) })
             .collect();
         out.sort_by_key(|w| w.good);
         out
@@ -538,6 +553,7 @@ impl Town {
         let board = ctx.look.board;
         let town = &board.towns[self.id];
         let life = if heads > 0.0 { life / heads } else { 0.0 };
+        let [students, away] = studies::counted(ctx, self.id);
         let mean = {
             let (sum, n) = ctx.faces.iter().filter(|f| f.alive).fold((0.0, 0.0), |(s, n), f| (s + f.life * f.people, n + f.people));
             if n > 0.0 && sum > 0.0 { sum / n } else { life }
@@ -559,6 +575,8 @@ impl Town {
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
             schooled: if grown > 0.0 { (schooled / grown) as f32 } else { 0.0 },
+            students,
+            away,
             moved_to: {
                 self.went_to.retain(|(_, n)| *n >= 0.5);
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -580,7 +598,8 @@ impl Town {
             empty: if town.rooms > 0 { town.rooms_empty as f64 / town.rooms as f64 } else { 0.0 },
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
-            fever: self.fever,
+            fever: self.fevers.iter().map(|f| f.now).fold(0.0, f64::max),
+            fevers: self.fevers.clone(),
             kept: self.kept,
         };
         sickness::hunger_news(ctx, self, groups, out);

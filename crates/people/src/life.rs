@@ -9,10 +9,11 @@
 
 use crate::given::*;
 use crate::group::{Group, Kid, Kind, MEN, WAGES, WOMEN, decade, whole};
+use crate::kit::{FIRST, HIGH_SCHOOL};
 use crate::passing::{Pass, PassWhy};
 use crate::purse::{heads, mouths};
 use crate::town::{Ages, Ctx, Out, Town, Turn};
-use crate::{learning, working};
+use crate::{cures, learning, sickness, working};
 use base::*;
 use board::LivesOn;
 
@@ -24,7 +25,7 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     let before = g.grown_ups();
     deaths(ctx, town, g, years);
     births(ctx, town, g, years);
-    learning::grow(ctx, town, g, years);
+    learning::grow(ctx, town, g, years, out);
     leave_home(ctx, town, g, years, out);
     g.tidy();
     let now = g.grown_ups();
@@ -33,7 +34,10 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     }
     working::hands(ctx, town, g);
     heads(ctx, town, g);
-    let few = if matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) { ctx.given(&FEW_OWNERS) } else { ctx.given(&FEW) };
+    // However few they are, students are nobody's household but their own.
+    let few = if g.kind.lives == LivesOn::Study {
+        1.0
+    } else if matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) { ctx.given(&FEW_OWNERS) } else { ctx.given(&FEW) };
     if (now as f64) < few {
         out.folds.push(g.id);
     }
@@ -63,22 +67,20 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 4] {
     let street = among * town.crowd / (town.crowd + ctx.given(&CROWDED));
     let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / 8.0).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
-    let dirt = 1.0 - ctx.given(&CLEAN_SAVES) * town.clean;
+    let dirt = sickness::dirt(ctx, town);
     let crowd = 1.0 + ctx.given(&CROWDING_KILLS) * (street * dirt + ctx.given(&ROOM_CROWDS) * room) * times.crowding;
-    // Hours of a nurse or a doctor, the first of them the most.
-    let care = match kit.care {
-        Some(w) => {
-            let hours = g.wants[w].had as f64 / (g.wants[w].heads as f64).max(1e-6);
-            1.0 - ctx.given(&CARE_SAVES) * hours / (hours + ctx.given(&CARE_HOURS))
-        }
-        None => 1.0,
-    };
-    let sick = 1.0 + ctx.given(&FEVER_KILLS) * town.fever;
+    // Hours of a nurse or a doctor, the first of them the most: somebody who feeds the sick and
+    // turns them over. What they know how to do, and everything that is swallowed, stands with
+    // the cures.
+    let hours = cures::hours_of_care(ctx, g);
+    let care = 1.0 - ctx.given(&CARE_SAVES) * hours / (hours + ctx.given(&CARE_HOURS));
+    let healed = cures::leaves(ctx, town, g);
+    let sick = sickness::kills(ctx, town, g);
     let (grown, old) = (ctx.given(&GROWN_FEEL), ctx.given(&OLD_FEEL));
     [
-        times.young * food * cold * crowd * care * sick,
-        times.grown * (1.0 + grown * (food - 1.0)) * (1.0 + grown * (crowd - 1.0)) * care * sick,
-        times.old * food * cold * (1.0 + old * (crowd - 1.0)) * care * sick,
+        times.young * healed[0] * food * cold * crowd * care * sick[0],
+        times.grown * healed[1] * (1.0 + grown * (food - 1.0)) * (1.0 + grown * (crowd - 1.0)) * care * sick[1],
+        times.old * healed[2] * food * cold * (1.0 + old * (crowd - 1.0)) * care * sick[2],
         starving,
     ]
 }
@@ -147,7 +149,8 @@ fn child_costs(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     // It is to live as its parents do, on the smaller part of what one of them has.
     let keep = g.yearly() / mouths(g) * food * ctx.given(&CHILD_LIVES);
     let bed = shelf.rent * 12.0 * ctx.kit.room.map_or(0.0, |w| ctx.kit.wants[w].young * ctx.given(&CHILD_ROOM));
-    let fees = if g.children() > 0 { ctx.kit.schooling.and_then(|h| shelf.price(h as usize)).unwrap_or(0.0) * g.school_need as f64 / g.children() as f64 } else { 0.0 };
+    let price = |level: usize| ctx.kit.schools[level].and_then(|h| shelf.price(h as usize)).unwrap_or(0.0);
+    let fees = [FIRST, HIGH_SCHOOL].map(|n| price(n) * g.school_need[n] as f64).iter().sum::<f64>() / (g.children() as f64).max(1.0);
     // The hours it takes, at what its mother could be paid for them.
     let pay = g.other.map_or(0.0, |t| town.trades[t.index()].pay[WOMEN]);
     let hours = pay * ctx.given(&CHILD_HOURS) / ctx.given(&cost::WORKED_DAY).max(1.0) * ctx.given(&CHILD_HOLDS);
@@ -168,7 +171,8 @@ fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     for c in &g.grown {
         bearing += c.n[WOMEN] as f64 * Ages::at(&ctx.ages.bears, ctx.age(c.born));
     }
-    if bearing <= 0.0 {
+    // Nobody has a family before he can feed one.
+    if bearing <= 0.0 || g.kind.lives == LivesOn::Study {
         return;
     }
     // Do we live better than we did as children?
@@ -185,7 +189,7 @@ fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     // So many must be born for so many to live; and no more than a body can bear.
     let wish = living / town.expected_to_live.max(1e-3);
     let most = ctx.given(&CHILDREN_AT_MOST);
-    let each = wish / maths::sqrt(1.0 + (wish / most) * (wish / most)) * town.times.births;
+    let each = wish / maths::sqrt(1.0 + (wish / most) * (wish / most)) * town.times.births * cures::leaves(ctx, town, g)[3];
     // A hungry year has few births.
     let fit = maths::ease(ctx.given(&BARREN), ctx.given(&FERTILE), g.body as f64);
     let luck = ctx.luck(g.key, "birth");
@@ -216,7 +220,7 @@ fn leave_home(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) 
         }
         let (Some(trade), true) = (k.trade.or(g.other), age >= g.school_to as f64) else { continue };
         let t = ctx.kit.trade(trade);
-        let done = if t.work > 0.0 { (k.learnt as f64 / t.work).min(1.0) } else { 1.0 };
+        let done = if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 };
         let mut went = [0u32; 2];
         for sex in [WOMEN, MEN] {
             let covers = town.trades[trade.index()].pay[sex] * working::grade(ctx, done) / alone;

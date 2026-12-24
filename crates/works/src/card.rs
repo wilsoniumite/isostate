@@ -133,6 +133,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
             measure: None,
         }));
     }
+    if let Some(old) = w.walls.first() { out.push(fact("works.walls", Value::Said(Said::new("works.walls_of").with(Arg::Build(old.build)).with(Arg::Year(old.year as i32))))); }
     if let Some(coin) = w.for_sale { out.push(number("works.for_sale", coin.to_f64(), Unit::Pounds)); }
 
     if let Some(t) = &w.told {

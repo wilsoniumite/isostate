@@ -20,6 +20,9 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Seen on whole regions while 0.11.0 was made ready (24 December).** For `first_morning`: towns lose up to half of their
+  people to the land within the first half year (Taronmeet from 17,938 to 8,781 by June 1750). For `money`: a bank with next to
+  nothing of its own breaks when it is a millionth of a pound short.
 * **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
   region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
   the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
@@ -305,3 +308,15 @@ well:
   that was built already, and packed as it should.
 * Deaths beyond the usual are told against 35 in a thousand a year at most (`marks.rs`), by memory of
   Wrigley and Schofield.
+
+**Later life** (students, cures, old walls, work by wire; what the second reader saw on 24 December)
+* A university is known by the places it offers, and with the learning times of the facts hardly anybody
+  of 1750 has the seven years of school that come before it. In trials with three years of school and one
+  of study students came, stayed and finished; with the real numbers nobody has gone yet.
+* A works that was made into flats stands for ever, even where the flats were given up or have fallen. If a
+  founder and somebody who lets rooms want the same walls on one day, the second pays for walls that he
+  does not get.
+* Nobody asks whether old walls suit what goes in: a charcoal furnace moved into a coach works.
+* Foul ground and its cleaning, and a dead line that becomes a path, do not exist.
+* How far old walls, students and work by wire slow a year down has not been measured against a program without them.
+* `iso-run view --edits` does not live the same history twice; without edits it does.

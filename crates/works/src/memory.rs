@@ -38,6 +38,10 @@ pub struct Workplace {
     pub since: Day,
     pub founded: Day,
     pub lines: Vec<Line>,
+    /// Older walls in which they stand, if it was made of a works that had died ([`crate::refit`]).
+    pub walls: Vec<Walls>,
+    /// People live in them, and nothing is made there any more.
+    pub homes: bool,
     /// Every good it makes, needs or still has lying about, in the order of the goods.
     pub shelves: Vec<Shelf>,
     /// Every trade it has work for, in the order of the trades.
@@ -89,6 +93,9 @@ pub struct Workplace {
     pub touched: Day,
 }
 
+/// Walls, floors and a roof that have outlived what was in them.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Walls { pub build: BuildId, pub year: i16, pub size: f64 }
 /// Pounds to live on in the first years, and over how many years they are used up once everything
 /// stands that was planned. Until then all of it is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

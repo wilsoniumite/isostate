@@ -1,0 +1,65 @@
+# What goes about from town to town now and then (design page 9, "Birth, age and death").
+#
+# All of it is from memory and none of it is dated: these were known in 1750 or had close kin
+# that were. `often` shares out among them the fevers that `people` counts (the given FEVERS),
+# so the four add up to one. `young`, `grown` and `old` say whom each takes, beside a fever on
+# the middle; they are guesses at what the tables of deaths of the last three centuries show.
+#
+# `by_water` is how much of it goes from the privy to the pump. That part ends where water is
+# clean and drains are laid. The rest goes from mouth to mouth, faster where people are crowded,
+# and only a vaccine keeps it off.
+
+[[sickness]]
+key = "smallpox"
+often = 0.25
+by_water = 0.0
+young = 2.4
+grown = 0.7
+old = 0.4
+safe_years = 25
+held_by = "vaccines"
+held_from = "smallpox_vaccine"
+wikipedia = "Smallpox"
+mark = "chosen"
+source = "From memory: whoever had it never had it again, so it came back when enough children had been born, and took mostly them."
+
+[[sickness]]
+key = "bowel_fever"
+often = 0.35
+by_water = 0.9
+young = 1.1
+grown = 1.1
+old = 1.0
+safe_years = 6
+cured_by = "antibiotics"
+wikipedia = "Cholera"
+mark = "chosen"
+source = "From memory: cholera, typhoid and the flux together. It followed the pump and spared nobody."
+
+[[sickness]]
+key = "throat_fever"
+often = 0.25
+by_water = 0.0
+young = 2.0
+grown = 0.4
+old = 0.4
+safe_years = 9
+held_by = "vaccines"
+held_from = "childhood_vaccines"
+cured_by = "antibiotics"
+wikipedia = "Diphtheria"
+mark = "chosen"
+source = "From memory: diphtheria, scarlet fever, whooping cough and measles together, which went through the schools."
+
+[[sickness]]
+key = "influenza"
+often = 0.15
+by_water = 0.0
+young = 0.6
+grown = 0.7
+old = 2.2
+safe_years = 4
+cured_by = "antibiotics"
+wikipedia = "Influenza"
+mark = "chosen"
+source = "From memory: it changes from year to year, so nobody is safe for long, and it takes the old. What kills is mostly the lungs afterwards, and that can be cured."

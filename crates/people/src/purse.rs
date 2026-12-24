@@ -14,7 +14,7 @@
 
 use crate::given::*;
 use crate::group::{Group, Held, RELIEF, SHARES, WAGES, WantNow};
-use crate::kit::WantKit;
+use crate::kit::{LEVELS, WantKit};
 use crate::town::{Ctx, Town};
 use crate::working;
 use crate::{TAG_BANK, TAG_KIN};
@@ -207,7 +207,8 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     };
     // The hungry do not save: they eat what they have put by.
     let spend = spend.max(bare.min(coming + 2.0 * kept)).max(0.0);
-    let school = ctx.kit.schooling.map_or(0.0, |h| town.shelf.price(h as usize).unwrap_or(0.0)) * (g.school_need * g.school_got) as f64;
+    let price = |level: usize| ctx.kit.schools[level].map_or(0.0, |h| town.shelf.price(h as usize).unwrap_or(0.0));
+    let school: f64 = (0..LEVELS).map(|n| price(n) * (g.school_need[n] * g.school_got[n]) as f64).sum();
     set_worth(ctx, town, g, (spend - school).max(0.0));
 
     // How well it lives. Lives in two centuries are compared by it.
@@ -368,7 +369,7 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         let can = |g: &Group| -> f64 {
             let younger = (g.kind.born - born) as i32;
             // Hunger is weighed by today's bread, on both sides.
-            if !(20..=60).contains(&younger) || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives }
+            if g.kind.lives == LivesOn::Study || !(20..=60).contains(&younger) || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives }
         };
         let all: f64 = groups.iter().map(can).sum();
         if all <= 0.0 {

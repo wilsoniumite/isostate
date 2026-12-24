@@ -82,6 +82,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         taken[h] += stock[h] * (WEEK / k.lasts).min(1.0);
     }
 
+    crate::cures::week(ctx, g, &stock, &mut taken);
+
     let fill = crate::own::fill(ctx, g);
     // What is left of each want is eaten, burnt or worn, as far as it is there.
     let mut had = vec![0.0f64; kit.wants.len()];

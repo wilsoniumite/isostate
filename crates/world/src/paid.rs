@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 /// Days that a figure by the month looks back over.
 pub(crate) const MONTH: i64 = 30;
 
-const WHO: [Who; 14] = [
+const WHO: [Who; 15] = [
     Who::People(LivesOn::Land),
     Who::People(LivesOn::Shopwork),
     Who::People(LivesOn::Office),
@@ -29,6 +29,7 @@ const WHO: [Who; 14] = [
     Who::Projects,
     Who::Hand,
     Who::Nobody,
+    Who::People(LivesOn::Study),
 ];
 const KINDS: usize = WHO.len();
 
@@ -64,6 +65,7 @@ fn place(who: Who) -> usize {
         Who::Projects => 11,
         Who::Hand => 12,
         Who::Nobody => 13,
+        Who::People(LivesOn::Study) => 14,
     }
 }
 

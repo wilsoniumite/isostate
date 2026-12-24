@@ -25,7 +25,7 @@ pub struct PartBill {
 
 /// So much of one part, by the way that costs least for each year it lasts at its owner's own
 /// patience. None when nobody here knows how, or something for it is not to be had.
-fn cheapest_to_own(look: &Look, town: TownId, part: &BuildPart, times: f64, patience: f64) -> Option<PartBill> {
+pub(crate) fn cheapest_to_own(look: &Look, town: TownId, part: &BuildPart, times: f64, patience: f64) -> Option<PartBill> {
     let rate = patience.max(0.01);
     part.ways
         .iter()
@@ -136,9 +136,15 @@ pub fn sell_old(id: WorksId, w: &mut Workplace, goods: &[(GoodId, f64)], look: &
 
 /// Everything a line was built of and all that was bought for it since, for the day it is
 /// pulled down.
-pub fn all_of(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> {
+pub fn all_of(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> { taken_out(look, town, line, patience, false) }
+
+/// The same where the walls, the floors and the roof stay.
+pub fn all_but_shell(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> { taken_out(look, town, line, patience, true) }
+
+fn taken_out(look: &Look, town: TownId, line: &Line, patience: f64, shell_stays: bool) -> Vec<(GoodId, f64)> {
     let mut all: Vec<(GoodId, f64)> = line.machines.iter().map(|m| (m.good, m.count)).collect();
     for part in 0..line.worn.len() {
+        if shell_stays && look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell) { continue; }
         if let Some(bill) = bill_of(look, town, line, part, 1.0, patience) {
             for (g, a) in bill.goods { put(&mut all, g, a); }
         }
