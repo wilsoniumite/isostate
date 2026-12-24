@@ -817,7 +817,7 @@ well:
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
 * What lies there on the first day differs from one year of opening to the next, because each has its own plan:
   on this ground 46 km of railway in 1850, 170 in 1900, 248 in 1931, 178 in 1950 and none in 1990, but 295 km of motorway.
-  With the plan of the first day as it was before the afternoon of 24 December it was 99, 34, 42 in 1950, and 63 km of motorway.
+  It is also another with each change to the plan of the first day: 1950 had 42, 178 and 192 km of railway in three builds of one afternoon.
   Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
 * **No railway is left in 1990.** Lines of the years before ask tolls and are given up like any other since 24 December. Those of 1950
@@ -828,8 +828,8 @@ well:
   a plan is thrown away now, and there is no canal there; a flight of locks would be right.
 * Canals and railways of the years before may run through streets that were built after them: a town grows without looking what lies in its way.
 * **Roads round a town are few and short-lived.** One round Wulfcote was reckoned for 171 tonnes a day, carried 218 as soon as it lay in 1910 and
-  247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the openings of 1950 and 1990 on the
-  small region there is none, and on 200 by 240 km one of 1940 that lies empty. None has been watched in a live year, and no ring.
+  247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the last opening of 1950 that was
+  looked at one round Greyclearing carries 98 tonnes a day and one round Stenwood nothing. None has been watched in a live year, and no ring.
 * **Nobody lays an airfield on a region of this size.** Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
   the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
   the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
