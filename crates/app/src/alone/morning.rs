@@ -107,6 +107,23 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         println!("  {name:<16}{:>9}{:>9}{:>9}{:>9}{:>9}  {wage}", n(r.heads), n(r.work), n(r.looking), n(r.open), n(r.offered));
     }
 
+    // Works: which stand still or nearly so, by what they make.
+    const HARDLY: f32 = 0.1;
+    let mut makes: BTreeMap<GoodId, [f64; 3]> = BTreeMap::new();
+    for (_, w) in board.works.iter().filter(|(_, w)| !matches!(w.state, board::WorksState::Rising | board::WorksState::Gone)) {
+        let Some(m) = w.makes.first() else { continue };
+        let row = makes.entry(facts.recipes[m.recipe].main()).or_default();
+        let many = f64::from(w.how_many.max(1));
+        let runs = matches!(w.state, board::WorksState::Running | board::WorksState::Slack) && w.busy >= HARDLY;
+        row[0] += many;
+        if !runs { row[1] += many; }
+        row[2] += f64::from(w.hands);
+    }
+    let (all_works, still) = makes.values().fold((0.0, 0.0), |s, r| (s.0 + r[0], s.1 + r[1]));
+    let mut stand: Vec<(&GoodId, &[f64; 3])> = makes.iter().filter(|r| r.1[1] >= r.1[0] * 0.5).collect();
+    stand.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(b.0)));
+    println!("  works: {} of {} stand still or do less than a tenth of what they could; at least half of those that make {}", n(still), n(all_works), if stand.is_empty() { "nothing".to_string() } else { stand.iter().take(if all { usize::MAX } else { 40 }).map(|(g, r)| format!("{} ({:.0} of {:.0})", facts.goods[**g].name, r[1], r[0])).collect::<Vec<_>>().join(", ") });
+
     // Goods: what was asked for at the old price and did not come, in pounds at the first price;
     // and how far each price has gone, as a mean of the towns by what is sold and asked for there.
     struct Good { id: GoodId, vain: f64, sold: f64, none: u32, towns: u32, ratio: f64, most: f64, least: f64 }
