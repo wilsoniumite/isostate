@@ -4,8 +4,9 @@
 
 use crate::boxes::Boxes;
 use crate::given::*;
+use crate::ice::Still;
 use crate::kept::in_cm;
-use crate::{Link, Node, NodeWhat, Piece, Ways};
+use crate::{Link, Node, NodeWhat, Piece, SHUT, Water, Ways};
 use base::*;
 use facts::Medium;
 use std::sync::{Arc, OnceLock};
@@ -165,6 +166,15 @@ impl Link {
     pub(crate) fn boats_a_year(&self) -> f64 {
         self.boats.iter().map(|b| *b as f64).sum::<f64>() / (12.0 * 255.0)
     }
+    /// The same on the days on which there is no ice.
+    fn boats_when_open(&self) -> f64 { self.water.map_or(1.0, |w| (self.boats_a_year() / w.open_a_year().max(0.01)).min(1.0)) }
+    /// Tells it what water it is.
+    pub(crate) fn lies_on(&mut self, water: Water) {
+        for m in 0..12 { self.boats[m] = (water.open[m] as f64 * water.loads[m] as f64 / 255.0).round() as u8; }
+        self.water = Some(water);
+    }
+    /// Can one count on it in every month of a usual year?
+    pub(crate) fn goes_always(&self) -> bool { self.boats.iter().all(|b| *b as f64 >= ALWAYS_LOADS.value * 255.0) }
 }
 
 impl Ways {
@@ -208,8 +218,8 @@ impl Ways {
         for e in link.ends { self.nodes[e].links.push(id); }
         self.put_near(|near| near.links.put_line(&link.line.0, id));
         self.links.add(link);
-        let felt = self.feels(&self.links[id]);
-        self.links[id].felt = felt;
+        let feels = self.feels(&self.links[id]);
+        (self.links[id].felt, self.links[id].now) = (feels[0], feels[1]);
         self.joined_anew();
         id
     }
@@ -223,10 +233,11 @@ impl Ways {
         for s in [first, last] { key = key.and(s.x as i64 as u64).and(s.y as i64 as u64); }
         let medium = self.kinds.get(kind).map(|k| k.medium);
         let middle = strip.line.get(strip.line.len() / 2).copied().unwrap_or_default();
-        let boats = match medium {
-            Some(Medium::Canal | Medium::River) => self.ground.open_at(middle),
-            _ => [255; 12],
-        };
+        // Rivers, lakes and lanes at sea are told of their own water by whoever finds them (`water.rs`).
+        let water = (medium == Some(Medium::Canal)).then(|| {
+            let open = self.ground.open_at(middle);
+            Water { reach: None, salt: false, deep_m: Still::Canal.deep_m() as f32, open, loads: [255; 12], today: 255, shut: None }
+        });
         let locks = strip.pieces.iter().any(|p| p.what == crate::PieceWhat::Lock);
         let top_water = strip.highest().filter(|_| locks && medium == Some(Medium::Canal)).map(|(at, high)| self.ground.water_for(at, high) as f32);
         let mut link = Link {
@@ -247,9 +258,11 @@ impl Ways {
             tonnes: [0.0; 2],
             people: [0.0; 2],
             near: [0.0; 2],
-            boats,
+            boats: water.map_or([255; 12], |w| w.open),
+            water,
             top_water,
             felt: 1.0,
+            now: 1.0,
             became: None,
             was: Vec::new(),
             passed: [0.0; 4],
@@ -325,7 +338,8 @@ impl Ways {
         let Some(k) = self.kinds.get(kind) else { return f64::INFINITY };
         let c = carrier.or_else(|| self.carriers.get(kind).copied()).unwrap_or(k.first) as usize;
         let one = |list: &[f32]| list.get(c).or(list.get(k.first as usize)).copied().unwrap_or(0.0) as f64;
-        let lanes = one(&k.fills) * lanes as f64 * l.boats_a_year();
+        // What passes is counted by the day, so it is the days without ice that count.
+        let lanes = one(&k.fills) * lanes as f64 * l.boats_when_open();
         // Every boat that goes over the top takes a lock of water down on either side.
         let water = l.top_water.map_or(f64::INFINITY, |m3| m3 as f64 * 86_400.0 / (2.0 * LOCK_M3.value) * one(&k.carries));
         lanes.min(water)
@@ -342,10 +356,21 @@ impl Ways {
     }
 
     /// How much farther a kilometre of a link is to a carrier than one of a new, empty way
-    /// on which boats go all year.
-    pub(crate) fn feels(&self, l: &Link) -> f32 {
+    /// on which boats go all year: in the mean of a year, and today.
+    ///
+    /// A boat that lies in the ice for three months has to earn its year in nine, and one that floats
+    /// half a load has twice the way for each tonne. Taken over the months, each by what goes in it,
+    /// the second of these figures comes to the first.
+    pub(crate) fn feels(&self, l: &Link) -> [f32; 2] {
         let rough = 1.0 + ROUGH.value * (1.0 - l.sound as f64).clamp(0.0, 1.0);
-        (slowed(self.fullness(l, None)) * rough / l.boats_a_year().max(0.01)).min(1.0e9) as f32
+        let slow = slowed(self.fullness(l, None)) * rough;
+        let usual = (slow / l.boats_a_year().max(0.01)).min(1.0e9) as f32;
+        let now = l.water.map_or(usual, |w| {
+            if w.today == 0 { return SHUT; }
+            let lies = 1.0 / w.open_a_year().max(0.05);
+            (slow * lies * 255.0 / w.today as f64).min(1.0e9) as f32
+        });
+        [usual, now]
     }
 
     /// Notes how a link feels now, if that has changed enough for anybody to tell. Routes
@@ -353,9 +378,10 @@ impl Ways {
     pub(crate) fn note_feeling(&mut self, id: LinkId) {
         let l = &self.links[id];
         if l.closed.is_some() { return; }
-        let now = self.feels(l);
-        if (now - l.felt).abs() <= NOTICED.value as f32 * l.felt { return; }
-        self.links[id].felt = now;
+        let feels = self.feels(l);
+        let same = |new: f32, old: f32| (new - old).abs() <= NOTICED.value as f32 * old;
+        if same(feels[0], l.felt) && same(feels[1], l.now) { return; }
+        (self.links[id].felt, self.links[id].now) = (feels[0], feels[1]);
         self.weigh_anew(id);
     }
 

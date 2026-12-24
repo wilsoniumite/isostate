@@ -10,10 +10,11 @@ pub(crate) fn routes_from(w: &Ways, from: NodeId, towns: &[NodeId], rates: &Rate
     RoutesFrom {
         loads: every(w, from, towns, &Fares::for_loads(rates, travels, all)),
         people: every(w, from, towns, &Fares::for_people(rates, hour.max(0.0), all)),
+        ..RoutesFrom::default()
     }
 }
 
-fn every(w: &Ways, from: NodeId, towns: &[NodeId], fares: &Fares) -> Table<TownId, Option<Route>> {
+pub(crate) fn every(w: &Ways, from: NodeId, towns: &[NodeId], fares: &Fares) -> Table<TownId, Option<Route>> {
     let pack = w.pack();
     let joins = from_node(w, pack, fares, from, false);
     let corners: Vec<Option<u32>> = towns.iter().map(|n| pack.corner(*n)).collect();

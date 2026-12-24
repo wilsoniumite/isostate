@@ -18,6 +18,10 @@ use rayon::prelude::*;
 
 #[derive(Clone, Debug, Default)]
 pub struct Lay {
+    /// Every link on which boats go with the tract whose sky lies over it, and how many links have been
+    /// looked through for them.
+    pub boats_on: Vec<(u32, u32)>,
+    pub waters_to: usize,
     /// Every good that comes off the land, and the place of a good in that list.
     pub goods: Vec<GoodId>,
     pub at: Vec<u16>,

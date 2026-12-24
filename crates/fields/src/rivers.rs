@@ -43,6 +43,27 @@ pub struct Drains {
     km2: Vec<f32>,
     /// What runs off them in a usual year, in mm a day over a square metre.
     usual: Vec<f64>,
+    /// What each stretch carries in each month of a usual year beside its mean, by the rules of this
+    /// page: what [`Fields::runs`] would be if every month were the usual one.
+    course: Vec<[f32; 12]>,
+}
+
+/// What runs off a hectare of open ground in a day, in mm: of the rain and of the snow that melts.
+struct RunsOff { runs: f64, cool: f64, dried: f32, melts: f32, snow_mm: f32, melt_runs: f32 }
+
+impl RunsOff {
+    fn of(look: &Look) -> RunsOff {
+        RunsOff { runs: look.given(&RUNS_OFF), cool: look.given(&COOL_RUNS), dried: look.given(&SUMMER_DRIES) as f32, melts: look.given(&SNOW_MELTS) as f32, snow_mm: look.given(&SNOW_MM) as f32, melt_runs: look.given(&MELT_RUNS) as f32 }
+    }
+    /// What freezes stays where it fell. In summer most of it goes back into the sky.
+    fn rain(&self, mm: f32, c: f32) -> f64 {
+        if c < 0.0 { return 0.0; }
+        let dries = 1.0 - self.dried * ((c - 5.0) / 20.0).clamp(0.0, 1.0);
+        mm as f64 * self.runs * dries as f64 * self.cool
+    }
+    /// Of a cover of snow, what goes in so many days so warm, and the water of it.
+    fn melts(&self, snow: f32, c: f32, days: f32) -> f32 { snow.min(c.max(0.0) * self.melts * days) }
+    fn melt(&self, melts: f32) -> f32 { melts * self.snow_mm * self.melt_runs }
 }
 
 impl Drains {
@@ -75,20 +96,55 @@ impl Drains {
             }
             at += 1;
         }
-        let (mut km2, mut usual) = (vec![0.0f32; many], vec![0.0f64; many]);
+        let (mut km2, mut usual, mut course) = (vec![0.0f32; many], vec![0.0f64; many], vec![[0.0f64; 12]; many]);
+        let off = RunsOff::of(look);
         for (id, t) in land.in_use().filter(|(id, _)| id.index() < n && of[id.index()] != u32::MAX) {
             let r = of[id.index()] as usize;
             km2[r] += (t.area_m2 as f64 / 1e6) as f32;
             usual[r] += t.area_m2 as f64 * lay.place[id.index()].rain_year as f64 / calendar::DAYS_IN_YEAR as f64 * runs;
+            // Month by month, with the snow of a winter before.
+            let mut snow = 0.0f32;
+            for m in 0..24 {
+                let (c, mm) = (lay.warmth[id.index()][m % 12], lay.rain[id.index()][m % 12]);
+                const DAYS: f32 = 30.4;
+                let gone = off.melts(snow, c, DAYS);
+                snow = if c < 0.0 { (snow + mm / off.snow_mm).min(1.0) } else { snow - gone };
+                if m >= 12 { course[r][m - 12] += t.area_m2 as f64 * (off.rain(mm, c) + off.melt(gone) as f64) / DAYS as f64; }
+            }
         }
         for r in &order {
             if let Some(d) = land.reaches[ReachId(*r)].down {
                 km2[d.index()] += km2[*r as usize];
                 usual[d.index()] += usual[*r as usize];
+                for m in 0..12 { course[d.index()][m] += course[*r as usize][m]; }
             }
         }
-        Drains { of, order, km2, usual }
+        let ground = look.given(&FROM_THE_GROUND);
+        let course = (0..many).map(|i| course[i].map(|w| carries(ground, from_here(&land.reaches[ReachId(i as u32)], usual[i]), w, usual[i]) as f32)).collect();
+        Drains { of, order, km2, usual, course }
     }
+
+    /// Cubic metres a second in a stretch today, if it `runs` so. The planet has worked out what each
+    /// month brings in a usual year. This one is as much higher or lower as its rain and its thaw are
+    /// beside what they usually are at this time of the year.
+    pub fn flow(&self, r: &land::Reach, reach: usize, runs: f32, today: &sky::Today) -> f64 {
+        let usually = self.course.get(reach).map_or(1.0, |c| today.of_month(c)).max(0.05);
+        let beside = if r.tidal { 1.0 } else { (runs / usually).min(20.0) as f64 };
+        today.of_month(&r.flow) as f64 * beside
+    }
+}
+
+/// Of what a stretch carries, the part that fell on this region. What comes from beyond it comes as in a
+/// usual year: nobody here knows its sky.
+fn from_here(r: &land::Reach, usual: f64) -> f64 {
+    let mean = r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0;
+    (usual / 1000.0 / 86_400.0 / mean.max(1e-6)).min(1.0)
+}
+
+/// What a stretch carries beside the mean of a usual year when so much runs off the land above it.
+fn carries(ground: f64, from_here: f64, water: f64, usual: f64) -> f64 {
+    if usual <= 0.0 { return 1.0; }
+    ground + (1.0 - ground) * (from_here * water / usual + 1.0 - from_here)
 }
 
 /// How much of a month's rain falls in this week over each district, beside an even share. The
@@ -129,8 +185,7 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let many = look.land.reaches.len();
     f.runs.resize(many, 1.0);
     let storms = storms(look, f.lay.skies.len());
-    let (melts, snow_mm, holds, ground) = (look.given(&SNOW_MELTS) as f32, look.given(&SNOW_MM) as f32, look.given(&WOOD_HOLDS) as f32, look.given(&FROM_THE_GROUND));
-    let (dried, cool, melt_runs) = (look.given(&SUMMER_DRIES) as f32, look.given(&COOL_RUNS), look.given(&MELT_RUNS) as f32);
+    let (holds, ground, runs_off) = (look.given(&WOOD_HOLDS) as f32, look.given(&FROM_THE_GROUND), RunsOff::of(look));
 
     // What runs off each tract today, in square metres times mm.
     let lay = &f.lay;
@@ -145,12 +200,10 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let c = sky.of_month(&lay.warmth[i]) + warm;
             let storm = storms[p.under[0] as usize] * (1.0 - p.mix) + storms[p.under[1] as usize] * p.mix;
             let mm = sky.of_month(&lay.rain[i]) * falls * storm / 30.4;
-            // What freezes stays where it fell. In summer most of it goes back into the sky.
             if c < 0.0 { return 0.0; }
-            let dries = 1.0 - dried * ((c - 5.0) / 20.0).clamp(0.0, 1.0);
             let woods = if farms[i].area_ha > 0.0 { (grounds[i][WOOD] + grounds[i][PLANTED]) / farms[i].area_ha } else { 0.0 };
-            let rain = mm as f64 * runs * (dries * (1.0 - holds * woods.min(1.0))) as f64 * cool;
-            let melt = lives[i].snow.min(c * melts) * snow_mm * melt_runs;
+            let rain = runs_off.rain(mm, c) * (1.0 - holds * woods.min(1.0)) as f64;
+            let melt = runs_off.melt(runs_off.melts(lives[i].snow, c, 1.0));
             (rain + melt as f64) * farms[i].area_ha as f64 * 10_000.0
         })
         .collect();
@@ -180,10 +233,7 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
         let usual = lay.drains.usual[i];
         let r = &look.land.reaches[ReachId(i as u32)];
         if usual <= 0.0 || r.tidal { continue; }
-        // What comes from beyond the region comes as in a usual year: nobody here knows its sky.
-        let mean = r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0;
-        let from_here = (usual / 1000.0 / 86_400.0 / mean.max(1e-6)).min(1.0);
-        let now = ground + (1.0 - ground) * (from_here * water[i] / usual + 1.0 - from_here);
+        let now = carries(ground, from_here(r, usual), water[i], usual);
         let days = 1.0 + maths::sqrt(lay.drains.km2[i] as f64) / look.given(&RISES_KM);
         f.runs[i] += ((now - f.runs[i] as f64) / days.max(1.0)) as f32;
         rise[i] = (over_the_bank(look, r, f.runs[i] as f64) * (1.0 + look.given(&PUSHED_ON) * walled[i] as f64)) as f32;

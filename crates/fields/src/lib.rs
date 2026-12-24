@@ -70,6 +70,7 @@ mod grow;
 mod ground;
 mod hands;
 mod held;
+mod ice;
 mod lay;
 mod open;
 mod owners;
@@ -141,6 +142,8 @@ pub struct Fields {
     /// days together; and which of them stand over their banks.
     #[serde(default)]
     pub(crate) runs: Vec<f32>,
+    /// How cold the water is on which boats go, by link.
+    pub(crate) frost: Vec<Option<ways::Cold>>,
     /// By tract: hectares and pounds a year that are lost for want of water in summer.
     #[serde(default)]
     pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,
@@ -335,6 +338,7 @@ impl Part for Fields {
         {
             let _step = watch!("act/fields/rivers");
             rivers::day(self, look, tray);
+            ice::day(self, look, tray);
         }
         let sums = grow::day(self, look);
         town::barns(self, look, sums, tray);

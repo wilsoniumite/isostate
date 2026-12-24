@@ -25,6 +25,8 @@ the towns.
   --years N           lives so many years (default 5)
   --edits FILE        changes made on the way, as for `iso-run run`
   --all               a line for every flood, on the day it goes back
+  --ice               month by month what boats could load on each river, lake and lane, beside a
+                      usual year, and when ice shut them
 ",
         setup_help!()
     ),
@@ -33,6 +35,7 @@ the towns.
         let years: i32 = args.number("years", 5)?;
         let edits = Edits::from(args)?;
         let all = args.flag("all");
+        let ice = args.flag("ice");
         args.done()?;
         let mut world = run::begin(&setup)?;
         let mut kept = Seen::default();
@@ -40,14 +43,17 @@ the towns.
         println!("{} stretches of river, {:.0} km of them, half of them over {:.1} m wide", rivers, world.land().reaches.iter().map(|(_, r)| r.line.length_m()).sum::<f64>() / 1000.0, middle(world.land().reaches.iter().map(|(_, r)| r.wide_m).collect()));
         for _ in 0..years {
             let mut year = Year::default();
+            let mut months: BTreeMap<LinkId, [[f32; 2]; 12]> = BTreeMap::new();
             loop {
                 let day = world.today() + 1;
                 let changes = edits.on(day, &world);
                 world.day(&changes).map_err(|why| run::why_stopped(&why, &setup, world.board()))?;
                 year.look(&world, &mut kept, all);
+                if ice { boats(&world, &mut months); }
                 if day.is_year_end() { break; }
             }
             year.say(&world, rivers);
+            if ice { say_boats(&world, &months); }
         }
         nets(&world);
         Ok(())
@@ -117,6 +123,41 @@ impl Year {
             "{}  {} floods on {} stretches, {:.0}% of all; half of them under {:.2} m, the highest {:.2} m; {} held by walls; {:.0} ha, {:.0} pounds of crops; {} walls",
             world.today().year(), self.floods, self.over.len(), 100.0 * self.over.len() as f64 / rivers.max(1) as f64, middle(peaks), most, self.held, self.ha, self.lost, world.board().walls.len()
         );
+    }
+}
+
+/// What a boat could load on each water today, and whether ice stopped it.
+fn boats(world: &World, months: &mut BTreeMap<LinkId, [[f32; 2]; 12]>) {
+    let (day, m) = (world.today(), world.today().month().0 as usize);
+    let days = day.month().days() as f32;
+    for (id, l) in world.ways().links.iter().filter(|(_, l)| l.closed.is_none()) {
+        let Some(w) = l.water else { continue };
+        let of = &mut months.entry(id).or_insert([[0.0; 2]; 12])[m];
+        of[0] += w.today as f32 / 255.0 / days;
+        if w.today == 0 { of[1] += 1.0; }
+    }
+}
+
+fn say_boats(world: &World, months: &BTreeMap<LinkId, [[f32; 2]; 12]>) {
+    let line = |list: &[f32; 12]| list.iter().map(|x| format!("{:>4.0}", x)).collect::<String>();
+    let mut rows: Vec<(LinkId, &ways::Link, ways::Water)> = world.ways().links.iter().filter(|(id, _)| months.contains_key(id)).filter_map(|(id, l)| Some((id, l, l.water?))).collect();
+    rows.sort_by(|a, b| (a.1.kind, b.1.length_m).partial_cmp(&(b.1.kind, a.1.length_m)).unwrap_or(std::cmp::Ordering::Equal));
+    println!("  what boats load, in 100 of a full load, and days under ice, January to December");
+    let mut kinds: BTreeMap<WayKindId, (f64, [[f32; 12]; 4])> = BTreeMap::new();
+    for (n, (id, l, w)) in rows.iter().enumerate() {
+        let seen = &months[id];
+        let of = [w.open.map(|x| x as f32 / 2.55), l.boats.map(|x| x as f32 / 2.55), seen.map(|x| x[0] * 100.0), seen.map(|x| x[1])];
+        let k = kinds.entry(l.kind).or_default();
+        k.0 += l.length_m;
+        for i in 0..4 { for m in 0..12 { k.1[i][m] += of[i][m] * l.length_m as f32; } }
+        if n % (rows.len() / 12).max(1) != 0 { continue; }
+        let (x, y) = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |m| m.0.m());
+        println!("  {} at {:.1},{:.1}, {:.0} km, {:.1} m deep", world.facts().way_kinds[l.kind].name, x / 1000.0, y / 1000.0, l.length_m / 1000.0, w.deep_m);
+        for (name, list) in ["usually open", "usual load", "load now", "days of ice"].iter().zip(&of) { println!("    {name:<13}{}", line(list)); }
+    }
+    for (kind, (long, sums)) in &kinds {
+        println!("  all of {}, {:.0} km", world.facts().way_kinds[*kind].name, long / 1000.0);
+        for (name, list) in ["usually open", "usual load", "load now", "days of ice"].iter().zip(sums) { println!("    {name:<13}{}", line(&list.map(|x| x / *long as f32))); }
     }
 }
 

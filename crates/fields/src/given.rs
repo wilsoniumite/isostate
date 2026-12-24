@@ -75,6 +75,11 @@ base::givens! { pub GIVENS:
     /// What is left of that one stretch further down.
     PUSHED_LEFT = 0.7, "share", Chosen, "a guess: it spreads over the next open meadows";
 
+    /// How far the warmth of a week strays from that of its month.
+    WEEKS_STRAY_C = 2.5, "°C", Unchecked, "from memory: days of an English January stray by about 3.5 degrees from its mean and hang together for four or five of them, which leaves some 2.5 for a week";
+    /// A change in what a boat can load that is worth a word along the river.
+    TELLS_WATER = 0.05, "share", Chosen, "a hand's breadth on the gauge";
+
     // ------------------------------------------------ ground
     /// Up to this slope machines do all they can do.
     LEVEL_TO = 0.05, "ratio", Chosen, "one in twenty";

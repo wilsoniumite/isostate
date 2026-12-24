@@ -22,8 +22,15 @@
 //!
 //! **What everybody uses becomes slower.** A full way costs more, with the fourth power of
 //! how full it is, reckoned from the mean of thirty days. Nothing is ever shut for being
-//! full. Ice and low water are in the cost of the whole year, a boat's hands being paid
-//! while it lies still, so nobody leaves the river in one January and comes back in March.
+//! full.
+//!
+//! **Water has its seasons.** A river low in August floats half a load, and one under ice floats none.
+//! So what a way costs depends on when one asks, and [`When`] says it: whoever sends a load today asks
+//! for [`When::Today`], whoever means to build, move or settle for the mean of a usual year, and whoever
+//! lays in for the winter for the ways that stay open all through it ([`When::Always`]). The hands of a
+//! boat are paid while it lies still, so every month in which it goes bears a part of those in which it
+//! does not. What the ice does is said in `ice.rs`; the day's water is told by `fields`
+//! ([`WayAct::Water`]).
 //!
 //! # Building
 //!
@@ -46,6 +53,7 @@ mod boxes;
 mod fares;
 mod given;
 mod ground;
+mod ice;
 mod kept;
 mod kinds;
 mod lanes;
@@ -63,6 +71,7 @@ mod words;
 
 pub use given::{FERRY_KM, GIVENS};
 pub use ground::wade_km;
+pub use ice::{Cold, sky_over};
 pub use reach::Sends;
 
 use base::geo::Bounds;
@@ -141,12 +150,16 @@ pub struct Link {
     /// Which part of a full load a boat carries on it in each month, in 255ths: low water
     /// takes some of it and ice all. 255 all year on land.
     pub boats: [u8; 12],
+    /// The water it is, if boats go on it.
+    pub water: Option<Water>,
     /// Cubic metres a second that can be led to the highest lock of a canal. A boat takes a
     /// lock of it down on either side, so this is what a canal passes at most.
     pub top_water: Option<f32>,
     /// How many times as far a kilometre of it feels as one of a new and empty way: worn,
-    /// full or shallow. Noted when it has changed by more than anybody would overlook.
+    /// full or shallow. Noted when it has changed by more than anybody would overlook. `felt` in the
+    /// mean of a usual year, `now` with the water of today: [`SHUT`] while ice stops the boats.
     pub felt: f32,
+    pub now: f32,
     /// What took its place when it was closed. Acts that still name it are done to that.
     pub became: Option<LinkId>,
     /// Kinds it has been, and the day on which each of them ended.
@@ -154,6 +167,49 @@ pub struct Link {
     /// What passed since it was last smoothed: tonnes each way, people each way.
     pub(crate) passed: [f32; 4],
     pub(crate) passed_near: [f32; 2],
+}
+
+/// What a way feels like on which nobody can go today.
+pub const SHUT: f32 = 1.0e15;
+
+/// The water of a river, a lake, a canal or a lane at sea.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Water {
+    /// The stretch of river it is.
+    pub reach: Option<ReachId>,
+    pub salt: bool,
+    /// Metres of water that have to grow cold before there is ice.
+    pub deep_m: f32,
+    /// In 255ths: the part of each month in which there is no ice that stops a boat, and which part of
+    /// a full load a boat takes then, both in the mean of many years. `Link::boats` is one times the
+    /// other.
+    pub open: [u8; 12],
+    pub loads: [u8; 12],
+    /// Which part of a full load a boat takes today, in 255ths. Nought while ice stops it.
+    pub today: u8,
+    /// The day on which the ice shut it.
+    pub shut: Option<Day>,
+}
+
+impl Water {
+    /// Which part of a full load a boat takes on a river that carries so much. Where the tide comes in
+    /// there is water every day.
+    pub fn loads_at(r: &land::Reach, flow: f64) -> u8 { (water::load(r, flow) * 255.0).round() as u8 }
+    /// Which part of a usual year boats can go at all.
+    pub fn open_a_year(&self) -> f64 { self.open.iter().map(|m| *m as f64).sum::<f64>() / (12.0 * 255.0) }
+}
+
+/// For when somebody asks what a way costs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum When {
+    /// In the mean of a usual year: for whoever builds, settles or plans.
+    #[default]
+    Usual,
+    /// With the ice and the low water of today: for whoever sends something.
+    Today,
+    /// Only by what is open and floats a good load in every month of a usual year: how it goes when the
+    /// rest is shut.
+    Always,
 }
 
 /// A stretch of a link by what carries it.
@@ -215,12 +271,30 @@ pub struct Route {
     pub links: Vec<(LinkId, bool)>,
 }
 
-/// From one node to every town. `None` where nothing leads.
+/// From one node to every town, in the mean of a usual year. `None` where nothing leads.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RoutesFrom {
     pub loads: Table<TownId, Option<Route>>,
     /// For a traveller: `tonne` is then pounds for one person, with their time.
     pub people: Table<TownId, Option<Route>>,
+    /// Where it is another way today, or costs something else, because of ice or low water: that one.
+    /// `None` where nobody gets there until the thaw. By town.
+    pub loads_today: Vec<(TownId, Option<Route>)>,
+    pub people_today: Vec<(TownId, Option<Route>)>,
+}
+
+impl RoutesFrom {
+    /// How a load gets there today.
+    pub fn load_today(&self, to: TownId) -> Option<&Route> { today(&self.loads, &self.loads_today, to) }
+    /// How a traveller does.
+    pub fn person_today(&self, to: TownId) -> Option<&Route> { today(&self.people, &self.people_today, to) }
+}
+
+fn today<'a>(usual: &'a Table<TownId, Option<Route>>, today: &'a [(TownId, Option<Route>)], to: TownId) -> Option<&'a Route> {
+    match today.binary_search_by_key(&to, |t| t.0) {
+        Ok(i) => today[i].1.as_ref(),
+        Err(_) => usual.get(to).and_then(Option::as_ref),
+    }
 }
 
 /// Which market lies nearest to a tract, and which next, by the cost of a tonne.
@@ -249,6 +323,15 @@ impl Ways {
     pub fn routes_from(&self, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, hour: f64, all: &Catalogue) -> RoutesFrom {
         routes::routes_from(self, from, towns, rates, travels, hour, all)
     }
+    /// For loads alone, and at another time of the year than the usual.
+    pub fn loads_from(&self, from: NodeId, towns: &[NodeId], rates: &Rates, travels: Travels, when: When, all: &Catalogue) -> Table<TownId, Option<Route>> {
+        routes::every(self, from, towns, &fares::Fares::for_loads(rates, travels, all).at(when))
+    }
+    /// Does ice stop the boats on it today?
+    pub fn is_shut(&self, link: LinkId) -> bool { self.links.get(link).is_some_and(|l| l.water.is_some_and(|w| w.today == 0)) }
+    /// Is any water on which boats go another today than in the mean of a year, by so much that
+    /// somebody would go another way for it?
+    pub fn has_seasons(&self) -> bool { self.links.iter().any(|(_, l)| l.closed.is_none() && l.now != l.felt) }
     /// The two markets nearest to every tract in use, all found in one sweep outward from
     /// every town at once, over open ground and along the ways.
     ///
@@ -427,6 +510,9 @@ pub enum WayAct {
     Mend { link: LinkId, by: f32 },
     /// A flood, or whatever else breaks a part of it on one day.
     Hurt { link: LinkId, by: f32 },
+    /// What boats find on the water today, where that has changed: which part of a full load they can
+    /// take, in 255ths, and nought where ice stops them.
+    Water { on: Vec<(LinkId, u8)> },
     /// A day's wear on everything; what nobody uses or mends grows over.
     Weather { days: i32 },
     Close { link: LinkId },

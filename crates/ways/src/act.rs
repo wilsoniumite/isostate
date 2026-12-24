@@ -50,8 +50,8 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             l.was.push((day, old));
             l.kind = kind;
             l.sound = 1.0;
-            let felt = w.feels(&w.links[id]);
-            w.links[id].felt = felt;
+            let feels = w.feels(&w.links[id]);
+            (w.links[id].felt, w.links[id].now) = (feels[0], feels[1]);
             w.joined_anew();
             Ok(WayDone::Done)
         }
@@ -104,6 +104,17 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             const LEFT: f32 = 0.05;
             if by.is_finite() { w.links[id].sound = (w.links[id].sound - by.max(0.0)).max(LEFT.min(w.links[id].sound)); }
             w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
+        WayAct::Water { on } => {
+            for (link, today) in on {
+                let Ok(id) = standing(w, link) else { continue };
+                let Some(water) = w.links[id].water.as_mut() else { continue };
+                if today == 0 && water.today > 0 { water.shut = Some(day); }
+                if today > 0 { water.shut = None; }
+                water.today = today;
+                w.note_feeling(id);
+            }
             Ok(WayDone::Done)
         }
         WayAct::Weather { days } => {

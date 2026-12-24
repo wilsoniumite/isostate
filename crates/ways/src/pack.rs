@@ -15,7 +15,7 @@
 use crate::given::*;
 use crate::ground::Ground;
 use crate::queue::Queue;
-use crate::{Link, NodeWhat, PieceWhat, Ways};
+use crate::{Link, NodeWhat, PieceWhat, SHUT, Ways};
 use base::*;
 use facts::Medium;
 
@@ -38,8 +38,9 @@ pub(crate) struct Stretch {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Weight {
     pub km: f32,
-    /// Kilometres as a carrier feels them: longer where it is rough, full or shallow.
-    pub felt: f32,
+    /// Kilometres as a carrier feels them: longer where it is rough, full or shallow. In the mean of a
+    /// year, today, and in every month of a year ([`crate::When`]).
+    pub felt: [f32; 3],
     pub up: f32,
     pub down: f32,
     /// Pounds for a tonne and for a traveller.
@@ -85,9 +86,10 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
         _ => 0.0,
     }).sum();
     let (up, down) = if forth { (l.climb_m[0], l.climb_m[1]) } else { (l.climb_m[1], l.climb_m[0]) };
+    let always = if l.goes_always() { l.felt } else { SHUT };
     Weight {
         km: km as f32,
-        felt: (km * l.felt as f64 + waits) as f32,
+        felt: [l.felt, l.now, always].map(|f| (km * f as f64 + waits) as f32),
         up,
         down,
         toll: [(l.toll[0].to_f64() * km) as f32, (l.toll[1].to_f64() * km) as f32],
@@ -97,7 +99,7 @@ pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
 impl Weight {
     pub fn add(&mut self, o: Weight) {
         self.km += o.km;
-        self.felt += o.felt;
+        for i in 0..3 { self.felt[i] += o.felt[i]; }
         self.up += o.up;
         self.down += o.down;
         for i in 0..2 { self.toll[i] += o.toll[i]; }
@@ -105,14 +107,14 @@ impl Weight {
     /// This part of a way that is the same all along.
     pub fn times(self, share: f64) -> Weight {
         let s = share as f32;
-        Weight { km: self.km * s, felt: self.felt * s, up: self.up * s, down: self.down * s, toll: self.toll.map(|t| t * s) }
+        Weight { km: self.km * s, felt: self.felt.map(|f| f * s), up: self.up * s, down: self.down * s, toll: self.toll.map(|t| t * s) }
     }
     /// The same way gone back.
     pub fn back(self) -> Weight { Weight { up: self.down, down: self.up, ..self } }
     /// Over open ground, in metres.
     pub fn walk(along: f64, up: f64, down: f64) -> Weight {
         let km = (along / 1000.0) as f32;
-        Weight { km, felt: km, up: up as f32, down: down as f32, toll: [0.0; 2] }
+        Weight { km, felt: [km; 3], up: up as f32, down: down as f32, toll: [0.0; 2] }
     }
 }
 
