@@ -39,3 +39,10 @@ table says which, and who takes them up (names of briefs in `.claude/workflows/m
 | Getting about is a want for kilometres | It is a want for hours out of the house; faster carriers turn it into distance | `true_bills` |
 | Houses last a stated number of years | A kept house has no such year. Each year: is it worth mending? In shrinking towns they stand half empty for generations and then go in a wave | `losses` |
 | Goods weigh too little against wages: a tonne of rails 28 hours, of bricks 15 | About 230 in 1902, and about 28 | `sourced_numbers` |
+
+The four rows of `lives` are in since 24 December 2026: `crates/people/src/couples.rs` (who marries and when, and how
+many children come), `dying.rs` and `sickness.rs` (each cause of death with its own remedy, and hunger that breeds
+fever), `moving.rs` and `season.rs` (leaving home, going home, the passage, the road, the harvest elsewhere). The numbers
+they use stand in `given.rs` and `facts/ideas/health.toml`, each with the row of these pages it is from. Two things
+the pages ask for were left: small children and babies still answer the town by one curve, and what a mother
+loses follows where she works and not her trade.
