@@ -830,7 +830,7 @@ well:
 * **Roads round a town are few and short-lived.** One round Wulfcote was reckoned for 171 tonnes a day, carried 218 as soon as it lay in 1910 and
   247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the last opening of 1950 that was
   looked at one round Greyclearing carries 98 tonnes a day and one round Stenwood nothing. None has been watched in a live year, and no ring.
-* **Nobody lays an airfield on a region of this size.** Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
+* **Nobody lays an airfield on a region of this size.** Stella is content with that; what might be done about such things one day stands at the end of `TOY.md`. Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
   the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
   the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
   Really people fly further than the ground reaches, and nobody here travels beyond its edge.

@@ -124,6 +124,10 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   leases, fields, the births of the year. Twelve faults, and thousands of dead, were something that stayed behind.
 - **Do not let a run wait for a trifle.** A run in the books does as much as its scarcest thing allows. Things that do
   not need one another are runs of their own, and what only wears out is not waited for (`cost::needed`).
+- **Not as in life? Say which of four it is:** broken, small, hard ground, or not there yet (end of `TOY.md`), and how you
+  tried it. Try what you build on sensible ground (`--quick --number 5 --cut 120,160`: coal, coke, iron, limestone, 17,000 km² of land) and
+  beside it on hard ground (`--number 7`: half sea, no coal). "The region is too small" can hide a fault, so it has to be shown: the thing comes when the ways are longer or
+  the people more. Mend what is broken; make nothing cheaper so that it turns up.
 - **Say it in keys.** No sentence for the player in the code: `Said::new("works.closed.no_buyers")`
   with its arguments. Write the English for every key you use into `words/en/<crate>.toml`,
   flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term
