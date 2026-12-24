@@ -89,10 +89,16 @@ impl Building {
                 towns.par_iter().filter_map(|t| track(node(*t)?, landing_of(look, *t)?)).collect()
             }
             Next::Lanes => {
-                if old.lanes.is_empty() { old.lanes = self.village_lanes(look); }
-                // A lane that leads to another village is looked for when the one from there on lies.
+                if old.lanes.is_empty() {
+                    old.lanes = self.village_lanes(look);
+                    old.lanes.sort_by(|a, b| a.from.far(a.to).total_cmp(&b.from.far(b.to)).then(a.ends.cmp(&b.ends)));
+                }
+                // A lane that leads to another village is looked for when the one from there on lies. And as with
+                // the roads each place has one of its lanes laid in a round, the shortest first: whoever comes later
+                // from the same side turns into it.
                 let waits: BTreeSet<NodeId> = old.lanes.iter().map(|l| l.ends[0]).collect();
-                let (now, later): (Vec<Lane>, Vec<Lane>) = std::mem::take(&mut old.lanes).into_iter().partition(|l| !waits.contains(&l.ends[1]));
+                let mut busy: BTreeSet<NodeId> = BTreeSet::new();
+                let (now, later): (Vec<Lane>, Vec<Lane>) = std::mem::take(&mut old.lanes).into_iter().partition(|l| !waits.contains(&l.ends[1]) && busy.insert(l.ends[1]));
                 // Each leads nearer to its town, so there is always one that waits for nobody.
                 debug_assert!(!now.is_empty() || later.is_empty());
                 if later.is_empty() || now.is_empty() { old.next = Next::Over; }
