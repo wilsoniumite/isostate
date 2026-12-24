@@ -133,7 +133,10 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let asks = matches!(founder.whose, Whose::Group(_));
     // A firm that has looms in one works does not have to hear of them again.
     let has = |i: &IdeaId| if let Whose::Firm(id) = founder.whose { all.firms[id].works.iter().any(|w| all.works[*w].took.iter().any(|t| t.idea == *i && t.share > 0.0)) } else { false };
-    let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, luck).into_iter().filter(|i| !has(i)).collect();
+    // A firm looks about every year and does not forget what it has once thought of. Out of a group
+    // somebody else comes each time.
+    let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
+    let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
     let eye = Eye { all, look, mind, coin: could_raise(look, &founder, all), asks, luck, but: None, unheard };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;

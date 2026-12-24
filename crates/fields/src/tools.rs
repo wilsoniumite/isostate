@@ -337,7 +337,7 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
                 share + (1.0 - share) * cost::takes_to_it(look.givens, pace, known.seen as f64, 1.0)
             } as f32;
             if let Some((_, good, each, price)) = would {
-                let farms = tf.farmed_ha as f64 * sizes[s] / crate::taking::USUAL_HA[s];
+                let farms = tf.farmed_ha as f64 * sizes[s] / crate::taking::usual_ha(look)[s];
                 board::add_would_have(&mut would_have, good, farms * each * (1.0 - now.share[s] as f64), price * gain.pays);
             }
         }
@@ -360,13 +360,13 @@ fn jobs_of<'a>(lay: &'a Lay, look: &'a Look, idea: IdeaId) -> impl Iterator<Item
 /// machine is, how many a farm would have, and what one costs.
 fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, size: usize, skill: Option<f64>) -> Option<(cost::Gain, GoodId, f64, f64)> {
     let wage = tf.wage as f64;
-    let ha = crate::taking::USUAL_HA[size];
+    let ha = crate::taking::usual_ha(look)[size];
     let patience = crate::prices::patience(look, tf.key);
     let shared = 1.0 / look.given(&SHARE_ONE).max(1.0);
     let of_farm = ha / (tf.farmed_ha as f64).max(1.0);
     // What a farmer owns: his beasts and ricks, and what he could borrow on the lease or the land.
     let hours_a_year: f64 = tf.yearly.iter().map(|h| *h as f64).sum::<f64>() * of_farm;
-    let owns = (tf.rent.max(0.0) as f64 / patience.max(0.01) * ha + hours_a_year * wage * 0.5).max(1.0);
+    let owns = (tf.rent.max(0.0) as f64 / patience.max(0.01) * ha + hours_a_year * wage * look.given(&RICKS)).max(1.0);
     let known = |h: &HelperLay| crate::prices::knows(look, town, &look.facts.helpers[h.helper].knows);
     jobs_of(lay, look, idea)
         .filter(|(job, h)| tf.yearly[*job] > 0.0 && known(h))

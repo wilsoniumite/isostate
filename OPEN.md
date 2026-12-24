@@ -213,7 +213,7 @@ well:
 * **works**: a machine does as much in one works as in the next (`cost::Sheet::does` goes by the town),
   while hands differ (`Workplace::knack`).
 * **fields**: a farm of a hundred hectares and one of a thousand are one size, and all farms under the plough
-  of families are taken to have ten hectares (`taking::USUAL_HA`).
+  of families are taken to have ten hectares (`USUAL_SMALL`).
 * No region has lived long enough to show a whole S. `iso-run taking` shows the rule alone beside what was
   counted, and `iso-run run --ideas` who goes by what in a region.
 

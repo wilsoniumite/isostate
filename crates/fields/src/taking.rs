@@ -94,8 +94,7 @@ pub fn would_bring(look: &Look, idea: &facts::Idea, skill: f64, [fields, woods]:
             "crop.yield" => fields * (times - 1.0) * e.of.as_ref().map_or(1.0, |of| crops.iter().filter(|c| c.0 == of).map(|c| c.1).sum()),
             // So much less of the ploughland lies fallow, beside what bears.
             "soil.rest" => fields * rest * (1.0 - times) / (1.0 - rest).max(0.1),
-            // What comes back by itself is about a fifth of what a crop lives by.
-            "soil.back" => fields * (times - 1.0) * 0.2,
+            "soil.back" => fields * (times - 1.0) * look.given(&BY_ITSELF),
             "herd.gives" => beasts(0) * (times - 1.0),
             "herd.meat" => beasts(1) * (times - 1.0),
             "wood.grows" => woods * (times - 1.0),
@@ -114,7 +113,7 @@ pub fn land_by_size(look: &Look, own: f64) -> [f64; SIZES] {
 }
 
 /// Hectares of the usual farm of each size.
-pub const USUAL_HA: [f64; SIZES] = [10.0, 45.0, 150.0];
+pub fn usual_ha(look: &Look) -> [f64; SIZES] { [&USUAL_SMALL, &USUAL_MIDDLING, &USUAL_LARGE].map(|g| look.given(g).max(1.0)) }
 
 /// Once a month, each town on a day of its own.
 pub(crate) fn count(f: &mut Fields, look: &Look) {
@@ -140,6 +139,7 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
         let mine: Vec<(usize, f64)> = (0..f.farms.len()).filter(|i| f.town_of[*i] == town.0 && !f.farms[*i].gone).map(|i| (i, farmed(&f.ground[i]) as f64)).filter(|x| x.1 > 0.0).collect();
         let small: f64 = mine.iter().map(|x| x.1 * f.farms[x.0].own as f64).sum();
         let great = mine.iter().map(|x| x.1).sum::<f64>() - small;
+        let usual = usual_ha(look);
         for (i, ha) in mine {
             let sizes = land_by_size(look, f.farms[i].own as f64);
             for (line, n) in out.iter_mut().zip(&known) {
@@ -147,7 +147,7 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
                 for s in 0..SIZES {
                     let part = ha * sizes[s];
                     // A tract holds several small farms and a piece of a large one.
-                    let farms = part / USUAL_HA[s];
+                    let farms = part / usual[s];
                     let (all, does) = (farms, if took { 1.0 } else { 0.0 });
                     let at_work = if s == 0 { hands[0] * part / small.max(1e-9) } else { hands[1] * part / great.max(1e-9) };
                     line.enter(s, all, at_work, does, if dear { WhyNot::TooDear } else { WhyNot::NotThought });
@@ -165,7 +165,7 @@ pub(crate) fn who_does(f: &Fields, look: &Look, town: TownId) -> Vec<UseLine> {
 /// kind could take from hands, what is done by it today. A farm that means to have one and waits for
 /// it does its work as before, so it stands among those who wait and is nobody to look at yet.
 fn by_machine(lay: &Lay, look: &Look, town: TownId, tf: &TownFarm) -> Vec<UseLine> {
-    let sizes = tf.land_by_size(look);
+    let (sizes, usual) = (tf.land_by_size(look), usual_ha(look));
     let year = look.given(&cost::YEAR_HOURS).max(1.0);
     let knows = |h: &HelperLay| &look.facts.helpers[h.helper].knows;
     let took = |h: &HelperLay| cost::newest(look.facts, knows(h)).map(|i| tf.newer.iter().find(|t| t.idea == i));
@@ -206,7 +206,7 @@ fn by_machine(lay: &Lay, look: &Look, town: TownId, tf: &TownFarm) -> Vec<UseLin
         let Some(t) = tf.newer.iter().find(|t| t.idea == idea).or_else(|| by.min_by_key(|t| look.facts.ideas[t.idea].year)) else { continue };
         let mut line = UseLine::new(idea, Users::Farms);
         for s in 0..SIZES {
-            let (farms, hands) = (tf.farmed_ha as f64 * sizes[s] / USUAL_HA[s], could * sizes[s] / year);
+            let (farms, hands) = (tf.farmed_ha as f64 * sizes[s] / usual[s], could * sizes[s] / year);
             let (does, waits) = ((does[s] / could).min(1.0), (waits[s] / could).min(1.0));
             let rest = (1.0 - does - waits).max(0.0);
             // Those who have taken to it and do the work by something that costs less.

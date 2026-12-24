@@ -281,7 +281,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
         }
     }
     // In a trade that is not its own its owner knows what any founder does.
-    let other_trade: Vec<IdeaId> = taking::not_thought_of(look, w.town, luck).into_iter().filter(|i| !w.took.iter().any(|t| t.idea == *i && t.share > 0.0)).collect();
+    let other_trade: Vec<IdeaId> = taking::not_thought_of(look, w.town, look.chance.who(w.key)).into_iter().filter(|i| !w.took.iter().any(|t| t.idea == *i && t.share > 0.0)).collect();
     // Make or buy: the step before, for what weighs most in its bill.
     if let Some((good, need, usual)) = heaviest_input(w, &luck, look) {
         let saves = new_buyers(look, w.town, usual, need * WEEKS_IN_MONTH / look.given(&USE));

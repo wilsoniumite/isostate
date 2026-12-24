@@ -31,7 +31,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     let skill = match ask.skill {
         // Whoever says how well they do it knows how it is done, whatever the town knows.
         // Some are better at it than the recipe has it, and most are not.
-        Some(skill) => skill.clamp(0.0, BEST),
+        Some(skill) => limit::hold("cost: how good somebody is", skill, 0.0, BEST),
         None if town.knows(ideas) => town.skill(ideas),
         None => return None,
     };
