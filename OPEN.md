@@ -195,8 +195,8 @@ What each mender said of their own work, before anything had been run. Check in 
   same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
   (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
   rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
-  (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen towns of the whole
-  region from which people went sent them to a smaller one, and in the small region the largest town goes to a smaller one too.
+  (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen markets of the whole
+  region from which people went sent them to a smaller one, the two largest among them.
   Up to eight homes in ten go in some years, since after the first year many towns lack pottery, lamps, bottles or cloth
   altogether, and where they go changes from year to year with what is on the stalls. Their hours on the way are in their sum and are not taken off their day.
   (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. Of weaving sheds set
@@ -212,7 +212,12 @@ What each mender said of their own work, before anything had been run. Check in 
   coin with them. (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
   only a town without any takes the old ones over. (j) People who move into a post bring nothing to eat: at Winterham
   up to 81 of 5,500 were hungry in its first year, 72 of them such newcomers. (k) A hall may stand unfinished for years, for want of timber or
-  because the rest is not worth its cost. The market goes on beside it.
+  because the rest is not worth its cost. The market goes on beside it. (l) On new land a post can hardly begin. In the small region
+  some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
+  have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
+  and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
+  for a farm while another is nearer, whatever the sum says. Nobody has tried how far the sum alone, with the way of those who live
+  there in it, would hold them.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
