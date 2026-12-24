@@ -106,7 +106,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             Some(since) => {
                 let years = look.day.years_since(since);
                 // A plant that cannot get at the ore any more is not lit for that.
-                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| facts::load::suits(&facts.recipes[l.recipe], x.depth_m as f64, x.grade as f64))) {
+                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| facts::load::suits(&facts.recipes[l.recipe], x.depth_m as f64, x.grade as f64) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))) {
                     if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
                     continue;
                 }

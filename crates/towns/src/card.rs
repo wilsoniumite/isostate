@@ -265,6 +265,11 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
         .map(|h| (Said::new("towns.card.build_of").with(Arg::Number(h.count as f64, Unit::Count)).with(Arg::Build(h.build)).with(Arg::Year(h.built)), h.count as f64))
         .collect();
     if !parts.is_empty() { out.push(Block::Shares { term: "towns.card.by_kind".into(), parts }); }
+    // Of all its houses, how far the usual one is on the way from sound to fallen.
+    let (gone, houses) = s.houses.iter().fold((0.0, 0u32), |n, h| (n.0 + h.worn[0] as f64 * (h.count - h.empty) as f64 + h.worn[1] as f64 * h.empty as f64, n.1 + h.count));
+    if gone > 0.0 { out.push(number("towns.card.worn", gone / 1000.0 / houses.max(1) as f64, Unit::Share)); }
+    let fallen: u32 = s.fallen.iter().map(|f| f.count).sum();
+    if fallen > 0 { out.push(number("towns.card.fallen", fallen as f64, Unit::Count)); }
     let mut lords: Vec<Party> = s.houses.iter().map(|h| h.owner).collect();
     lords.sort_unstable();
     lords.dedup();

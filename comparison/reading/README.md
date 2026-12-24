@@ -32,7 +32,7 @@ table says which, and who takes them up (names of briefs in `.claude/workflows/m
 | Beyond the bare least a poor household spends nothing more on food | Poor families put about half of each further shilling into better food | `households` |
 | The working year is one number, cut only by laws on the day | It changed by days: Mondays and holy days, then holidays and the short week | `households` |
 | Hours that pipes and machines give back are free hours | They went into cleaner homes and better meals first, and so into health | `households` |
-| Once a town knows an idea, everybody uses it | Knowing and using are decades apart; the gain and the size of the user decide; much stops short of everybody | `taking_up`, built (TREATIES 78, 79) |
+| Once a town knows an idea, everybody uses it | Knowing and using are decades apart; the gain and the size of the user decide; much stops short of everybody | `taking_up`, built (TREATIES 84, 85) |
 | Owners of a bank lose only what they put in; a failed bank is settled in a day; banks lend coin only; no cap on interest | Owners answered with all they had until a law said otherwise; winding up took years; country banks lent their own notes; 5 in 100 was the most the law allowed | `money` |
 | Every ask creeps a little each market day, by one set of weights | Raw goods do. Shops and works post a price and hold it until it is a tenth off | `money` |
 | A promoter knows the true cost of a line; companies count tolls only | Lines cost 1.4 to 2 times what was thought; whoever lived along a road paid for it to be cheaper to cart | `true_bills` |

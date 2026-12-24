@@ -1,6 +1,6 @@
 //! What a bank shows: its line on the board, and its card.
 
-use crate::memory::{Bank, at};
+use crate::memory::Bank;
 use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
@@ -23,6 +23,7 @@ fn line(b: &Bank) -> BankLine {
         town: b.town,
         till: c.till,
         lent: c.all_lent(),
+        doubt: c.all_doubt(),
         to_banks: c.to_banks,
         owes_savers: c.savers,
         own: c.own(),
@@ -51,8 +52,8 @@ impl Bank {
                 term: Word::new("banks.card.coin_is"),
                 parts: vec![
                     (Said::new("banks.card.till"), c.till.to_f64()),
-                    (Said::new("banks.card.safe"), c.lent[at(LoanKind::Safe)].to_f64()),
-                    (Said::new("banks.card.venture"), c.lent[at(LoanKind::Venture)].to_f64()),
+                    (Said::new("banks.card.safe"), c.good(LoanKind::Safe).to_f64()),
+                    (Said::new("banks.card.venture"), c.good(LoanKind::Venture).to_f64()),
                     (Said::new("banks.card.other_banks"), c.to_banks.to_f64()),
                 ],
             },
@@ -76,6 +77,7 @@ impl Bank {
             });
         }
 
+        if c.all_doubt().is_some() { blocks.push(fact("banks.card.doubt", c.all_doubt().to_f64(), Unit::Pounds)); }
         let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, n)| match look.books.deal(*id).terms {
             Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
             _ => Coin::NONE,
@@ -86,15 +88,18 @@ impl Bank {
         blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));
         blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
 
-        let mut owing: Vec<(Coin, Party)> = look.books.is_owed(who).into_iter().filter_map(|id| {
+        let mut owing: Vec<(Coin, Party, Coin)> = look.books.is_owed(who).into_iter().filter_map(|id| {
             let deal = look.books.deal(id);
             match deal.terms {
-                Terms::Loan { owed, .. } if owed.is_some() => Some((owed, deal.from)),
+                Terms::Loan { owed, .. } if owed.is_some() => Some((owed, deal.from, self.loans.get(&id).map_or(owed, |n| n.good(owed)))),
                 _ => None,
             }
         }).collect();
         owing.sort_unstable_by(|a, b| b.cmp(a));
-        links(&mut blocks, "banks.card.borrowers", owing.into_iter().map(|(coin, p)| (p, Said::new("banks.card.owes").with(Arg::Coin(coin)))));
+        links(&mut blocks, "banks.card.borrowers", owing.into_iter().map(|(coin, p, good)| {
+            let said = if good < coin { Said::new("banks.card.owes_and").with(Arg::Coin(coin)).with(Arg::Coin(good)) } else { Said::new("banks.card.owes").with(Arg::Coin(coin)) };
+            (p, said)
+        }));
         let owners = look.books.owners(who);
         let all: u32 = owners.iter().map(|o| o.3).sum();
         links(&mut blocks, "banks.card.owners", owners.into_iter().map(|o| {

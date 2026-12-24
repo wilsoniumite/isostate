@@ -188,7 +188,9 @@ fn streets_of(here: &Here, bounds: &Bounds, n: &mut Number) {
             n.add(h.built);
             n.put(h.storeys as u64 | (h.material.map_or(0, |m| m.0 as u64 + 1)) << 8);
             n.share(h.empty as f32 / h.count.max(1) as f32);
+            if h.empty > 0 { n.share(h.worn[1] as f32 / 1000.0); }
         }
+        for f in &s.fallen { n.put(f.build.0 as u64 | (f.count as u64) << 32); }
         for p in here.ix.rising_in.get(&id).into_iter().flatten() { project(here, *p, n); }
         if let Some(f) = here.face(s.town) { n.put(f.shops.get(&id).copied().unwrap_or(0) as u64); }
     }

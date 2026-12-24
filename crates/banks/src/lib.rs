@@ -18,7 +18,8 @@
 //! | loans meet in the town | offers what is free, in four parts, each dearer | `lend` |
 //! | the night after | reads the papers, sends back what a pledge does not bear | `papers` |
 //! | once a week | counts; fills the purses of plants that rise; looks into those behind | `till`, `papers`, `fail` |
-//! | once a month | pays savers and owners, learns, moves coin to and from other banks | `till` |
+//! | once a month | goes through the ledger and takes what it has lost | `ledger` |
+//! | the same day | pays savers and owners, learns, moves coin to and from other banks | `till` |
 //! | once a month, while it lacks coin of its own | asks people to put some in | `found` |
 //! | once a year, each plan | reads it again, on what is still to pay | `papers` |
 //!
@@ -29,6 +30,7 @@
 mod fail;
 mod found;
 mod given;
+mod ledger;
 mod lend;
 mod memory;
 mod papers;
@@ -59,6 +61,18 @@ impl Banks {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Self::open_all(look, opening, tray) }
+
+    /// Borrowers who paid this morning all that was due, after they had been given time.
+    fn kept(&mut self, look: &Look, done: &Done) {
+        for k in done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due) {
+            let deal = look.books.deal(k.deal);
+            if let (books::Terms::Loan { .. }, Party::Bank(lender)) = (&deal.terms, deal.to)
+                && let Some(note) = self.banks.get_mut(lender).and_then(|b| b.loans.get_mut(&k.deal))
+            {
+                note.waits = false;
+            }
+        }
+    }
 
     /// Coin that came into the tills today, and what for: interest from banks that have some of
     /// theirs, a part of what is left over in what they own, and coin of new owners. Savings
@@ -133,6 +147,7 @@ impl Part for Banks {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         self.paid_in(done);
+        self.kept(look, done);
         for (who, tag, answer) in &done.book {
             let Party::Bank(by) = who else { continue };
             if *tag >= fail::LETS_GO {

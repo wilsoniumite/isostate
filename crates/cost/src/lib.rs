@@ -222,6 +222,13 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     })
 }
 
+/// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
+/// within reach, or could somebody there make it with what stands there today? What costs a
+/// reckoned sum and is nowhere to be had says no.
+pub fn is_to_be_had(look: &Look, town: TownId, good: GoodId) -> bool {
+    with(look, town, |t| t.soon(good))
+}
+
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that
 /// is burnt or eaten by the hour, and gone.
 ///
@@ -329,6 +336,11 @@ pub struct Bill {
     pub upkeep: f64,
     /// Which material each part is made of, for the picture and the card.
     pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// What some parts would rather have been made of: good, how much, and the pounds for
+    /// one at which it would be as cheap to own as what is there. Nobody has it for sale, so
+    /// nothing was planned with it, and it is not among the goods. Whoever builds asks for it at
+    /// the market all the same: that is how somebody comes to make it.
+    pub rather: Vec<(GoodId, f64, f64)>,
 }
 impl Bill {
     /// One thing after another: the months add up as well.
@@ -355,6 +367,7 @@ impl Bill {
                 self.made_of.push(part.clone());
             }
         }
+        self.rather.extend_from_slice(&other.rather);
     }
     /// So many of the same, side by side: they take no longer than one.
     pub fn times(&self, n: f64) -> Bill {
@@ -381,6 +394,7 @@ impl Bill {
             months: self.months,
             upkeep: self.upkeep * n,
             made_of: self.made_of.clone(),
+            rather: self.rather.iter().map(|(g, a, each)| (*g, a * n, *each)).collect(),
         }
     }
 }
@@ -396,6 +410,36 @@ pub fn build(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<Bil
 pub fn build_by(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64) -> Option<Bill> {
     with(look, town, |t| bill::bill(t, build, size, 1.0, &Patience::new(patience)))
 }
+/// The metres that a shaft of a mine goes deeper than its bill in the facts knows, before the
+/// first tonne: digging, lining and the months that takes. Nothing for what is dug from above.
+pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) -> Option<Bill> {
+    with(look, town, |t| bill::shaft(t, build, size, deep_m))
+}
+/// How deep whoever begins a mine in a town could wind, with the ropes that are known and to be had
+/// there. A rope hangs by its own strength, and past a certain depth it can only just hold itself;
+/// which depth that is follows from what it is made of. No end for what has no rope.
+pub fn winds_to(look: &Look, town: TownId, build: BuildId) -> f64 { winds(look, town, build, None) }
+/// Can a mine that winds from one depth go on from another? It has a rope. Nobody sends the hands
+/// home because the ropewalk has none to sell this month. Which rope it is nobody has written down:
+/// it is taken to be the weakest of those known that reaches where it winds from today. Only where
+/// the ore goes deeper than that one bears does it take a better, and that has to be had.
+pub fn winds_on(look: &Look, town: TownId, build: BuildId, from_m: f64, to_m: f64) -> bool { to_m <= winds(look, town, build, Some(from_m)) }
+fn winds(look: &Look, town: TownId, build: BuildId, from_m: Option<f64>) -> f64 {
+    let Some(b) = look.facts.builds.get(build).filter(|b| b.mine.is_some_and(|m| m.worked == facts::Worked::Shaft)) else { return f64::INFINITY };
+    let bears = |w: &PartWay| {
+        let m = look.facts.materials.get(w.material?)?;
+        Some(m.pull * 1.0e6 / (m.density * EARTH_PULL * look.facts.gravity.max(0.01)) * look.given(&given::ROPE_BEARS))
+    };
+    let reach = |p: &BuildPart| {
+        let known: Vec<(f64, &PartWay)> = p.ways.iter().filter(|w| w.knows.iter().all(|i| look.board.knows(town, *i))).filter_map(|w| Some((bears(w)?, w))).collect();
+        let has = from_m.and_then(|from| known.iter().map(|w| w.0).filter(|m| *m >= from).min_by(f64::total_cmp));
+        let new = known.iter().filter(|(_, w)| w.goods.iter().all(|(g, _)| is_to_be_had(look, town, *g))).map(|w| w.0).fold(0.0, f64::max);
+        has.unwrap_or(0.0).max(new)
+    };
+    b.parts.iter().filter(|p| p.name.contains("rope")).map(reach).fold(f64::INFINITY, f64::min)
+}
+/// Newtons a kilogram.
+const EARTH_PULL: f64 = 9.81;
 /// Years that a part stands when it is made in this way. Where its entry does not say, it
 /// lasts as long as its material does, and no longer than its use lets it: a furnace is
 /// relined every few years, whatever firebrick could bear elsewhere.
@@ -403,6 +447,47 @@ pub fn lasts(all: &Catalogue, part: &BuildPart, way: &PartWay) -> f64 {
     let material = way.material.and_then(|m| all.materials.get(m)).map(|m| m.lasts).filter(|years| *years > 0.0);
     let usual = material.map_or(part.years, |years| if part.years > 0.0 { years.min(part.years) } else { years });
     (if way.years > 0.0 { way.years } else { usual }).max(0.1)
+}
+/// Years after which a house or a hall falls when nobody mends it. The roof goes first, and what
+/// stands without a roof does not stand long.
+pub fn stands_unmended(look: &Look, build: BuildId, material: Option<MaterialId>) -> f64 {
+    let Some(b) = look.facts.builds.get(build) else { return look.given(&given::OPEN_YEARS) };
+    let years = |p: &BuildPart| p.ways.iter().find(|w| material.is_some() && w.material == material).or(p.ways.first()).map_or(p.years, |w| lasts(look.facts, p, w));
+    // What keeps the rain out: the cover, else whatever of the roof goes first, else the walls.
+    let roof = b.parts.iter().filter(|p| p.name.contains("cover")).map(years).reduce(f64::min);
+    let roof = roof.or_else(|| b.parts.iter().filter(|p| p.name.contains("roof")).map(years).reduce(f64::min)).or_else(|| b.parts.first().map(years)).unwrap_or(0.0);
+    roof * look.given(&given::UNMENDED) + look.given(&given::OPEN_YEARS)
+}
+/// Rooms in one house of a kind that was built so many storeys high. The facts give a house at
+/// its usual height, the middle of its storeys, and more storeys are more of the same.
+pub fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 {
+    let Some(b) = all.builds.get(build) else { return 0.0 };
+    let lo = b.storeys[0].max(1) as f64;
+    let hi = (b.storeys[1] as f64).max(lo);
+    b.rooms * storeys.max(1) as f64 / ((lo + hi) / 2.0)
+}
+
+/// What a loan of a kind is lent at round about, as a yearly rate: the least that a bank with
+/// coin in its till asks for the next pound, here or in a town that can be reached. None where
+/// no bank has any to lend.
+///
+/// Whoever needs coin asks this before they say how much they would give for it. However much a
+/// plan should bring in, nobody pays six times what the bank of the next town asks.
+pub fn lends_at(look: &Look, town: TownId, kind: facts::LoanKind) -> Option<f64> {
+    let routes = look.board.routes.get(town);
+    let near = |there: TownId| there == town || routes.and_then(|r| r.loads.get(there)).is_some_and(|r| r.is_some());
+    let kind = facts::Ware::LOANS.iter().position(|k| *k == kind)?;
+    let banks = look.board.banks.iter().filter(|(_, b)| b.gone.is_none() && !b.stopped && b.own.is_some() && b.till.is_some() && near(b.town));
+    banks.map(|(_, b)| b.asks[kind] as f64).filter(|a| *a > 0.0).min_by(f64::total_cmp)
+}
+/// How many of those who have savings at a bank would come for them this week, from what
+/// everybody can see: what it lost in the last thirty days, against what it has left of its
+/// own. If the next month were like the last, would it come out of the savings? Nought for a
+/// bank that has lost little, 1 for one that owns nothing any more.
+pub fn fear_for(look: &Look, bank: BankId) -> f64 {
+    let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.owes_savers.is_some()) else { return 0.0 };
+    if !b.own.is_some() { return 1.0; }
+    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64())
 }
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {

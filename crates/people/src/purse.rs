@@ -18,6 +18,7 @@ use crate::kit::WantKit;
 use crate::town::{Ctx, Town};
 use crate::working;
 use crate::{TAG_BANK, TAG_KIN};
+use cost::fear_for;
 use base::*;
 use board::{LivesOn, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
@@ -54,6 +55,14 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Savings { owed } => {
                 g.savings.push(id);
                 g.saved += owed;
+                // Whoever hears that the bank has lost much comes for what they have there, and
+                // stands in line with the others. If the till is empty they come again.
+                if let Party::Bank(bank) = deal.from
+                    && owed.is_some()
+                    && ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank))
+                {
+                    tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
+                }
             }
             Terms::Lease { what, .. } => {
                 g.owns = true;
@@ -298,7 +307,7 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     } else if coin > 1.5 * wish && wish > 0.0 {
         // A promise with something owed in it is opened by paying that in, and joined to the
         // book the group already has at that bank.
-        let Some((bank, till)) = town.bank else { return };
+        let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0) else { return };
         tray.book(
             g.party(),
             TAG_BANK,
