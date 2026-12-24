@@ -915,10 +915,13 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
     let runs = hours / b.run_hours;
     // What a run brings, less all the stuff in it and the hours at what they are worth for
     // rest: so much dearer than now any one thing in it may be, and no more. Without that
-    // end the stuff and the thing would chase each other up without anybody gaining by it.
+    // end the stuff and the thing would chase each other up without anybody gaining by it. He reckons with what he
+    // asks for it himself, if that is more than it fetched last: whoever strains oil for lamps adds an hour to
+    // twenty pounds of it, and by last week's price of lamp oil he would have sat idle beside a full mill
+    // for every penny that the oil had gone up.
     let brings: f64 = b.steps[0].gives.iter().map(|&(made, much)| {
         let ask = b.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
-        much * price_of(ctx, town.id, made).unwrap_or(ask)
+        much * price_of(ctx, town.id, made).map_or(ask, |p| p.max(ask))
     }).sum();
     let over = brings - b.stuff(ctx, town) - b.run_hours * rest(town.times.rest, g);
     for &(good, per) in &b.needs {
