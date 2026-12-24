@@ -133,10 +133,12 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;
         // On its feet one brings the price, if somebody takes it: when more stand at the market than are sold, fewer are driven there next week and
         // the others are killed at home; and more again when all of them went. Where the knife makes more of it all but a few are killed. But whatever brings so much
-        // alive that it pays to wait for the one buyer in ten is not killed for its hide: so it went with nearly every young horse, at a hundred times what the hide brought.
+        // alive that it pays to wait some weeks for a buyer is not killed for its hide: so it went with nearly every young horse, at a hundred times what the hide brought.
+        // The same horse stands at the market week after week, so the chance that somebody takes it is counted over all those weeks.
         let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
         let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
-        let would = if herd.killed.is_empty() || tf.price(herd.good) * goes > yard { 1.0 } else if yard > tf.price(herd.good) { A_FEW } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(A_FEW, 1.0) };
+        let taken = 1.0 - maths::pow((1.0 - goes).max(0.0), look.given(&WAITS_FOR_A_BUYER));
+        let would = if herd.killed.is_empty() || tf.price(herd.good) * taken > yard { 1.0 } else if yard > tf.price(herd.good) { A_FEW } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(A_FEW, 1.0) };
         tf.on_foot[h] += (would as f32 - tf.on_foot[h]) * A_WEEK;
     }
     if monthly { learn(look, lay, town, tf); }

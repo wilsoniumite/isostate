@@ -273,6 +273,8 @@ base::givens! { pub GIVENS:
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// How many times as many beasts are bought when they cost half: at 1 people spend the same on them.
     BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
+    /// For how long a farmer goes to market with the same beast before he gives it to the butcher.
+    WAITS_FOR_A_BUYER = 13.0, "weeks", Chosen, "a guess: from one season to the next";
     /// When so large a part of the beasts at a market finds a buyer, as many are driven there next week.
     MOST_GO = 0.8, "share", Chosen, "a guess: some always go home again";
     /// Days until a steer goes well under the yoke, and hours that it takes.
