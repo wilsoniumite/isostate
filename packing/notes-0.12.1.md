@@ -1,6 +1,6 @@
 # Isolated State 0.12.1
 
-**The country grows.** That was the great fault of 0.11: a region lost a fifth of its people in twelve years. In a trial of a small region 189,000 people have become 253,000 in twenty years, and hardly anybody was hungry in most of them.
+**Found after this version was put out:** the country grows in it (in a trial 189,000 people became 253,000 in twenty years, where 0.11 lost a fifth in twelve), but not on its own bread. Only about four tenths of what people eat is taken out of a larder. When a family has drunk its milk, nothing else leaves the shelf that week, and everybody is full all the same. So do not believe this version about hunger, the price of corn or how many people a country can feed. With the fault mended people starve again, and why they do is what is being worked on now.
 
 A game that was saved by 0.11 or 0.12.0 does not open in 0.12.1.
 
