@@ -12,7 +12,7 @@
 //! for some years, and in calm times they are cheap, though never for nothing.
 //!
 //! How much the first belief weighs is written nowhere. It counts for as much as having had out all he
-//! owns, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
+//! owned before the loss, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
 //! not a banker with ten thousand.
 
 use crate::REMEMBERS;
