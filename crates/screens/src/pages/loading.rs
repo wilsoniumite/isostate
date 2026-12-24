@@ -7,7 +7,8 @@ use crate::act::Act;
 use crate::later::{Come, Later};
 use crate::parts::*;
 use crate::running::Running;
-use game::{Game, Order, Player, Speed};
+use game::{Game, Order, Player};
+use base::{Arg, Said, Unit};
 use planet::Region;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,7 +75,7 @@ impl State {
             match later.come() {
                 Come::NotYet => {}
                 Come::Here(Ok(player)) => {
-                    let mut run = Running::new(player, super::new_stage(), shape);
+                    let mut run = Running::new(player, super::new_stage(), shape, crate::speed_named(&self.settings.speed));
                     run.surprise = coming.surprise.take();
                     coming.region = Some(run.game.region.clone());
                     // An opened game brings its own planet.
@@ -129,7 +130,7 @@ impl State {
         let Some(Coming { run: Some(mut run), plays, .. }) = self.coming.take() else { return true };
         super::start::first_look(&mut run);
         super::surprise::begun(&mut run);
-        if plays { run.order(Order::Play(Speed::Steady)); }
+        if plays { run.order(Order::Play(run.speed)); }
         self.run = Some(run);
         self.at = Where::Game;
         self.games = self.shelf.games();
@@ -146,7 +147,17 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         _ => (st.w("loading.begins"), 0.0),
     };
     let name = if coming.name.is_empty() { st.w("loading.game") } else { coming.name.clone() };
-    let mut at = st.middle(420.0, 104.0);
+    let mut kids = vec![heading(name), small(said), gauge(share, crate::inks::navy(), 6.0)];
+    // A new game takes some minutes to be ready, and whoever waits wants to know for what.
+    if coming.plays { kids.push(faint(st.say(&Said::new("loading.why").with(Arg::Number(f64::from(board::Beginning::default().years_before), Unit::Count))))); }
+    let k = st.settings.text.max(1.0);
+    let mut at = st.middle(460.0 * k.sqrt(), (if coming.plays { 148.0 } else { 104.0 }) * k);
     at.y = st.size[1] - at.h - 24.0;
-    vec![place(at, panel(column(8.0, vec![heading(name), small(said), gauge(share, crate::inks::NAVY, 6.0)])))]
+    let mut out = vec![place(at, panel(column(8.0, kids)))];
+    // Somebody's first game: while they wait they can read how one gets about in it.
+    if st.games.len() <= 1 {
+        let k = st.settings.text.max(1.0);
+        out.push(place(draw::Rect { x: 24.0, y: 24.0, w: (350.0 * k).min(st.size[0] - 48.0), h: 196.0 * k }, panel(super::questions::ways_about(st))));
+    }
+    out
 }

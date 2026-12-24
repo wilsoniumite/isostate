@@ -61,7 +61,7 @@ impl LookRow {
 fn four(v: Vec3, w: f32) -> [f32; 4] { [v.x, v.y, v.z, w] }
 
 /// Everything but what a map view adds.
-pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, night: bool, seconds: f64, shades: Option<&[Shade; SHADES]>, narrow: bool) -> SceneRow {
+pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades: Option<&[Shade; SHADES]>, narrow: bool) -> SceneRow {
     let s = view.stands;
     let fine = |v: f64| v.rem_euclid(FINE_M) as f32;
     let cloud = |v: f64, pace: f64| (v / CLOUD_M + seconds * pace).rem_euclid(CLOUD_CELLS) as f32;
@@ -76,7 +76,7 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, night: bool, seconds:
         right: four(view.right * view.half[0], 0.0),
         up: four(view.up * view.half[1], 0.0),
         sun: four(sun.way(), if shades.is_some() { light.dark } else { 0.0 }),
-        sunlight: four(light.sun, if night { 1.0 } else { 0.0 }),
+        sunlight: four(light.sun, sun.dark.clamp(0.0, 1.0)),
         skylight: four(light.sky, (seconds.rem_euclid(ROUND_S)) as f32),
         bounce: four(light.bounce, view.hills),
         haze: four(light.haze, thick),
@@ -87,7 +87,7 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, night: bool, seconds:
             fine(seconds * 0.9),
             fine(seconds * -0.5),
         ],
-        drift: [fine(seconds * -0.6), fine(seconds * 0.8), view.dots_a_metre(view.near) * view.near, 0.0],
+        drift: [fine(seconds * -0.6), fine(seconds * 0.8), view.dots_a_metre(view.near) * view.near, sun.up.clamp(0.0, 1.0)],
         cut: [0.0; 4],
         focus: [view.far, if narrow { 1.6 } else { 0.0 }, f32::MAX, 0.0],
         overlay: [0.0, 0.0, 1.0, 1.2],

@@ -242,7 +242,8 @@ impl<'a> Here<'a> {
 
         let council = board.councils.get(id);
         let lamp = council.and_then(|c| c.lamps).and_then(|g| all.goods.get(g)).map(|g| {
-            let by = |t: Travels| g.uses.iter().any(|u| all.goods[u.0].travels == t);
+            // What is burnt in them: gas and current themselves, or a bulb that takes current.
+            let by = |t: Travels| g.travels == t || g.uses.iter().any(|u| all.goods[u.0].travels == t);
             if by(Travels::Wire) { if g.common.is_some_and(|y| y >= 1990) { 3 } else { 2 } } else if by(Travels::Pipe) { 1 } else { 0 }
         });
 

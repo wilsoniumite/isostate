@@ -172,7 +172,7 @@ fn layers(sight: &Sight, face: &Face, columns: &[Column], out: &mut SliceFace, n
         let Some(rock) = sight.facts.rocks.get(k.1) else { continue };
         let [from, to] = extent(k, at, at, 0);
         let to = to.min(face.deep);
-        let label = Label { at: [0.0; 3], text: format!("rock.{}", rock.name), of: Thing::Region, weight: (thick / face.deep) as f32, under: Some(metres(from, to)) };
+        let label = Label { at: [0.0; 3], text: format!("rock.{}", rock.name), of: Thing::Region, weight: (thick / face.deep) as f32, under: Some(metres(from, to)), lie: None };
         names.put(face, at.along, at.top, (from + to) / 2.0, label);
     }
 }
@@ -238,7 +238,7 @@ fn ores(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: 
         }
         let (Some((_, i)), Some(ore)) = (middle, sight.facts.ores.get(l.bed.ore)) else { continue };
         let Some([top, foot]) = there[i] else { continue };
-        let label = Label { at: [0.0; 3], text: format!("ore.{}", ore.name), of: Thing::Bed(id), weight: if found { 1.0 } else { 0.6 }, under: Some(metres(top, top + l.bed.thick_m as f64)) };
+        let label = Label { at: [0.0; 3], text: format!("ore.{}", ore.name), of: Thing::Bed(id), weight: if found { 1.0 } else { 0.6 }, under: Some(metres(top, top + l.bed.thick_m as f64)), lie: None };
         names.put(face, columns[i].along, columns[i].top, (top + foot) / 2.0, label);
     }
 }
@@ -298,7 +298,7 @@ fn dug(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: &
         }
         if mesh.points.is_empty() { continue; }
         out.tunnels.push(mesh);
-        out.labels.push(Label { at: face.on_sheet(along, here.top, 0.0), text: w.name.clone(), of: Thing::Works(id), weight: 1.0, under: (down > 1.0).then(|| format!("{:.0} m", w.depth_m)) });
+        out.labels.push(Label { at: face.on_sheet(along, here.top, 0.0), text: w.name.clone(), of: Thing::Works(id), weight: 1.0, under: (down > 1.0).then(|| format!("{:.0} m", w.depth_m)), lie: None });
     }
 }
 

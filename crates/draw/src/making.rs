@@ -1,12 +1,13 @@
 //! Making a patch ready for the card: its ground laid out by clean zones of ink, equal pieces
 //! put together, everything that moves measured, and the heights that others stand on.
 
-use crate::pieces::{self, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, AT_WORK_ALL_NIGHT, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use kit::{Kit, Piece};
 use scene::{GroundMesh, LARGER, Lit, Mover, Patch, Weather};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[repr(C)]
@@ -61,9 +62,9 @@ pub(crate) struct Ready {
     pub tall: Tall,
 }
 
-/// Light on the ground round a lamp.
+/// Light on the ground round a lamp; or, seen from afar, the glow of a house with lights in it.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3] }
+pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub from_afar: bool }
 
 /// On a thread of its own: works out everything about a patch that does not need the card.
 pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measures: &Measures) -> Ready {
@@ -77,10 +78,17 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
     let sizes: Vec<pieces::Measure> = used(&patch, rows.len()).into_iter().map(|used| if used.1 { measures.of(kit, &rows[used.0]) } else { Default::default() }).collect();
     let (things, groups, owners) = arrange(&patch, rows, &sizes, wide);
     let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes, &patch.weather, wide)).collect();
+    // From so far that no window and no lamp can be told from the next a street with gas or
+    // electric light is a glow, and each of its houses has a share in it.
     let pools = patch
         .placed
         .iter()
-        .filter_map(|p| pieces::lamp(rows.get(p.piece as usize)?).map(|(w, ink)| Pool { at: p.at, wide: w * p.size[0], ink }))
+        .filter_map(|p| {
+            let piece = rows.get(p.piece as usize)?;
+            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, from_afar: false }); }
+            let [w, ink] = [6.5 * p.size[0], if p.lit == Lit::Gas { 0.35 } else { 0.6 }];
+            (p.lit >= Lit::Gas && p.risen >= 1.0 && pieces::is_lived_in(piece)).then_some(Pool { at: p.at, wide: w, ink: [ink, ink * 0.78, ink * 0.46], from_afar: true })
+        })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
     Ready { points: ground.points, corners: ground.corners, ground: land, things, groups, owners, movers, pools, tall, patch }
@@ -115,6 +123,9 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         patch.placed.iter().enumerate().filter(|(_, p)| (p.piece as usize) < rows.len()).map(|(n, p)| (p.piece, cell(p.at), n)).collect();
     order.sort_unstable();
 
+    // Where one oven of a works is kept hot the men about it are awake as well.
+    let all_night: BTreeSet<Of> = patch.placed.iter().filter(|p| rows.get(p.piece as usize).is_some_and(pieces::never_rests)).map(|p| p.of).collect();
+
     let mut things = Vec::with_capacity(order.len());
     let mut groups: Vec<Group> = Vec::new();
     let mut owners = Vec::with_capacity(order.len());
@@ -138,7 +149,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
-        if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY; }
+        if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
         owners.push((p.of, things.len() as u32));
         things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: 0.0, more, spare: 0 });
