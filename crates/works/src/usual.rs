@@ -98,6 +98,8 @@ pub struct OldYear {
     country: Vec<f64>,
     /// Pounds a year that all owners of the country have.
     owners: f64,
+    /// The part of the rents of the land that there is coin for in the end.
+    pays_rent: f64,
 }
 
 struct Plan<'a> {
@@ -154,6 +156,7 @@ impl OldYear {
             country: opening.towns.iter().map(|t| t.country_people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect(),
             // A guess, and soon forgotten: a sixth of what everybody earns.
             owners: people * look.given(&FIRST_BUDGET) * look.given(&FIRST_WAGE) / 6.0,
+            pays_rent: 1.0,
         }
     }
 
@@ -319,15 +322,26 @@ impl<'a> Plan<'a> {
         // for it. The rest is rent, and what is asked for waiting.
         let paid = |rows: [&Vec<f64>; 2]| rows.iter().map(|r| r.iter().zip(&self.wages).map(|(h, w)| h * w).sum::<f64>()).sum::<f64>();
         let kept: f64 = self.asks.upkeep.iter().enumerate().map(|(t, k)| k.goods.iter().map(|(g, n)| n * self.price(t, *g)).sum::<f64>() + k.hours.iter().map(|(k, h)| h * self.wages[k.index()]).sum::<f64>()).sum();
-        let wages: f64 = hours.iter().map(|[a, b]| paid([a, b])).sum();
+        // An hour at a bench at home is paid what it is worth between meals, and what is made there is sold at that price.
+        // Counted at the wage of a day it would leave nothing over for those who own the ground.
+        let common = self.common.map_or(self.look.given(&FIRST_WAGE), |c| self.wages[c.index()]);
+        let nothing = vec![0.0; self.wages.len()];
+        let at_home = |row: &Vec<f64>| row.iter().enumerate().map(|(k, h)| h * self.asks.folk.at_home(self.look, TradeId::new(k), self.wages[k], common)).sum::<f64>();
+        let wages: f64 = hours.iter().map(|[hired, bench]| paid([hired, &nothing]) + at_home(bench)).sum();
         let sums = self.share_out(&hours);
         let earn: f64 = self.y.folk.iter().zip(&self.people).map(|(f, n)| f.iter().map(|w| w.share * (w.income[0] + w.income[1])).sum::<f64>() * n).sum();
         let over = (sold + kept) / wages.max(1e-9) - 1.0;
         // Halls and houses are kept up out of it, and families who work ground of their own have its rent.
         // Those who find no work this year pay no rent for it.
-        let owned: f64 = self.asks.land.iter().map(|l| l.owned).sum();
         let at_work = (wages / earn.max(1e-9)).min(1.0);
-        let owners = (earn * at_work * over.clamp(0.05, 1.5) - kept - owned).max(0.02 * earn);
+        let left = (earn * at_work * over.clamp(0.05, 1.5) - kept).max(0.0);
+        // But no more of it than is there: a farmer reckons what his ground leaves by the best that he could grow, and in a wide
+        // country of poor soils that came to four times what everybody had over, so the landlords ate less than their
+        // farmhands.
+        let rents: f64 = self.asks.land.iter().map(|l| l.rent).sum();
+        self.y.pays_rent = if rents > 0.0 { (left / rents).min(1.0) } else { 1.0 };
+        let owned: f64 = self.asks.land.iter().map(|l| l.owned).sum::<f64>() * self.y.pays_rent;
+        let owners = (left - owned).max(0.02 * earn);
         self.y.owners += (owners - self.y.owners) * TOWARDS;
         // Hands that are left over in the whole country, beside all there are.
         let all: f64 = self.people.iter().sum();
@@ -690,7 +704,7 @@ impl<'a> Plan<'a> {
                     if self.field == Some(k) { out.land += away } else { out.hire += away }
                     out.bench += home;
                     // What their own ground leaves is theirs.
-                    let left = if self.field == Some(k) { asks.land[t].owned / (w.share * n).max(1e-9) } else { 0.0 };
+                    let left = if self.field == Some(k) { asks.land[t].owned * self.y.pays_rent / (w.share * n).max(1e-9) } else { 0.0 };
                     let bench = if away + home > 0.0 { home / (away + home) } else { 0.0 };
                     income = [income[0] + h.own * (1.0 - bench) * self.wages[k.index()], income[1] + h.own * bench * at_home(k.index()), left];
                 }
