@@ -32,7 +32,7 @@ each in the code first: some were done by their owner in the same hour.
   (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
   (d) *What the usual price is* follows the last three years, so in a dearth of some months the dear price becomes the usual one and the store is filled at it. (e) *A works* thinks of
   everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
-  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) *Farms* sell their corn by the calendar, as before (`sell.rs`): of what lies in their barns in summer nine tenths of the food is oil seed that
+  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) *Farms* sell their corn by the calendar, as before (`sell.rs`): of the food that lies in their barns in summer three quarters is oil seed that
   nobody presses. (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It takes `people` 2 to 3 milliseconds more a day on one thread (9.7 to 12.5).
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
