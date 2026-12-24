@@ -45,8 +45,9 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // Of all they have, what would be out of reach.
             let has = (g.last_coin + g.lent).to_f64().max(1.0);
             let tied = ((g.lent + some).to_f64() / has).clamp(0.0, 1.0);
-            let easy = (ctx.given(&cost::SAVERS_ASK) * g.temper.patience() / ctx.given(&cost::WAITING)).max(pays);
-            let asks = judging::asks(maths::lerp(easy, g.temper.patience().max(easy), tied), g.fears(look.givens, look.day, sort_of(kind)));
+            // He means what his coin will buy when it comes back, and the bank pays in coin.
+            let easy = cost::in_coin(look, ctx.given(&cost::SAVERS_ASK) * g.temper.patience() / ctx.given(&cost::WAITING)).max(pays);
+            let asks = judging::asks(maths::lerp(easy, cost::in_coin(look, g.temper.patience()).max(easy), tied), g.fears(look.givens, look.day, sort_of(kind)));
             tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: Some([Amount::from_f64(ctx.given(&cost::LEAST_LOAN)), Amount(some.0)]), what: None });
         }
     }

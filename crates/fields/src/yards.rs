@@ -269,7 +269,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     let Some(bill) = cost::build(look, town, yard.build, new) else { return };
     let Some(run) = cost::run(look, &ask(true, new)) else { return };
     let a_year = (brings - (run.whole + run.beside) * harder) * new * runs_a_year;
-    let hope = cost::Hope { a_year, grows: cost::dearer(look), years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
+    let hope = cost::Hope { a_year, grows: 0.0, years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
     if hope.worth() <= bill.coin { return; }
     let Some(purse) = tf.purse else { return };
     let own = (look.books.coin(purse).to_f64() * 0.1).min(bill.coin);

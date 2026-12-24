@@ -114,7 +114,7 @@ impl Bank {
         // How many times as far as where a banker is known half as well as at home.
         let far = 1.0 / nearness(look, town, self.town)?.max(1e-3) - 1.0;
         let home = Some(self.asks[at(kind)]).filter(|a| *a > 0.0)?;
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::partners_ask(look, town));
+        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, town)));
         Some(home + look.given(&given::RIDES_THERE) * far).filter(|a| *a <= most)
     }
 

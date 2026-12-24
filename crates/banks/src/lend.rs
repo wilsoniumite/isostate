@@ -264,7 +264,7 @@ impl Bank {
             return;
         }
         // More than a partner would want no banker asks, and no more than the law lets him.
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::partners_ask(look, self.town));
+        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, self.town)));
         for kind in Ware::LOANS {
             let ware = look.facts.ware(Ware::Loan(kind));
             if !look.meets(self.town, ware) {

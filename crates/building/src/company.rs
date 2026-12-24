@@ -154,7 +154,7 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
     let metre = look.facts.way_kinds.get(leg.line.kind).and_then(|k| k.metre.first());
     let lender = cost::Hope {
         a_year: leg.a_year,
-        grows: cost::dearer(look),
+        grows: 0.0,
         years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
         // As many weeks as the line takes, and the quarter of a year before the first spade that
         // its own line on the board speaks of.
@@ -238,9 +238,9 @@ pub fn saved_in(savings: &BTreeMap<TownId, f64>, towns: &[TownId]) -> f64 {
 }
 
 /// What lenders ask for a pound a year in a town, of somebody who begins something: by the last
-/// loan that was agreed, else by what they offer.
+/// loan that was agreed, else by what they offer. In what coin buys, as everything it is held against.
 fn lenders_ask(look: &Look, town: TownId) -> Option<f64> {
-    prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.next).or(w.slow)).map(|p| p.to_f64())
+    prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.next).or(w.slow)).map(|p| p.to_f64() - cost::dearer(look))
 }
 
 /// What a pound put in by an owner earns, if the whole earns so much and the rest of it is

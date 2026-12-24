@@ -264,7 +264,7 @@ impl Works {
             let w = &self.works[*w];
             let stands = w.standing();
             let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
-            let hope = Hope { a_year: w.accounts.earns(), grows: cost::dearer(look), years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
+            let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
             let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
             worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + w.tab.stock + w.tab.owed;
             owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>() + w.tab.owes;

@@ -46,7 +46,7 @@ pub struct Board {
     pub wishes: Table<TownId, Vec<WishLine>>,
     /// How much dearer a living has become in a year, on the mean of a good many years: 0.01 is one in a hundred, and
     /// below nought it has become cheaper. The one figure for how coin loses or gains, by which everybody reckons who
-    /// lends, saves or builds for years (`cost::dearer`).
+    /// lends or borrows (`cost::in_coin`).
     pub dearer: f32,
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,

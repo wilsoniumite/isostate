@@ -213,7 +213,7 @@ pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: O
     let laid = done.min((line.spent.to_f64() - yard.kept).max(0.0));
     let hope = Hope {
         a_year: brings(look, line, then),
-        grows: cost::dearer(look),
+        grows: 0.0,
         years,
         wait: (line.ready - look.day).max(0) as f64 / 365.0,
         scrap: 0.0,
@@ -253,7 +253,7 @@ pub(crate) fn works(look: &Look, id: WorksId, paid: Option<f64>, patience: f64) 
     let again = bill.map(|b| b.coin * many);
     let hope = Hope {
         a_year: w.earns as f64,
-        grows: cost::dearer(look),
+        grows: 0.0,
         years: (life - age).max(1.0),
         wait: 0.0,
         scrap: again.or(paid).unwrap_or(0.0) * (1.0 - worn) * look.given(&given::SCRAP),
@@ -266,7 +266,7 @@ pub(crate) fn works(look: &Look, id: WorksId, paid: Option<f64>, patience: f64) 
 
 /// Something that brings a rent, bought by its rent.
 fn by_rent(look: &Look, a_year: f64, years: f64) -> f64 {
-    Hope { a_year, grows: cost::dearer(look), years, wait: 0.0, scrap: 0.0, patience: look.given(&given::GROUND_AT) }.worth().max(0.0)
+    Hope { a_year, grows: 0.0, years, wait: 0.0, scrap: 0.0, patience: look.given(&given::GROUND_AT) }.worth().max(0.0)
 }
 
 /// Land does not wear out. A century is as good as for ever at any rate that is paid.

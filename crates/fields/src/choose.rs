@@ -1166,7 +1166,7 @@ impl Eye<'_> {
                 (order.build, order.m2, order.coin, order.why, order.takes) = (ditch, main * wide, costs.coin, "fields.digs.main", 0.0);
             }
             // It has to be stood upon that what is dug lasts about a lifetime.
-            let hope = cost::Hope { a_year: order.a_year, grows: cost::dearer(look), years: 40.0, wait: 1.0, scrap: 0.0, patience: self.patience };
+            let hope = cost::Hope { a_year: order.a_year, grows: 0.0, years: 40.0, wait: 1.0, scrap: 0.0, patience: self.patience };
             order.over = hope.worth() - coin;
             if order.over > 0.0 && best.as_ref().is_none_or(|b| order.over > b.over) { best = Some(order); }
         }
