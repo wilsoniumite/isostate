@@ -53,9 +53,9 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     }
 
     if let Some((trade, wants)) = w.studies {
-        let has: f64 = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants);
+        let has = crate::study::has(w);
         out.push(Block::Fact(Fact {
-            term: Word::new("works.studies"),
+            term: Word::new(if has > 0.0 { "works.studies" } else { "works.would_study" }),
             value: Value::Thing(Thing::Trade(trade)),
             parts: vec![(Word::new("works.hours_wanted"), wants), (Word::new("works.hours_had"), has)],
             measure: None,
@@ -284,9 +284,9 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Party::Works(id) = who else { return Vec::new() };
     let Some(w) = all.works.get(id) else { return Vec::new() };
     let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.made.cost)];
-    if let Some((trade, wants)) = w.studies {
+    if let Some((_, wants)) = w.studies {
         out.push(("studies.wants".to_string(), wants));
-        out.push(("studies.has".to_string(), w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants)));
+        out.push(("studies.has".to_string(), crate::study::has(w)));
     }
     for t in &w.took {
         let name = &look.facts.ideas[t.idea].name;

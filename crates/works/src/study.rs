@@ -62,10 +62,15 @@ pub fn keeps(w: &Workplace, look: &Look) -> Option<(TradeId, f64)> {
     (n >= 0.5).then(|| (trade, n * cost::day_hours(look, w.town)))
 }
 
+/// Hours a day that it has of them. A chemist in an acid works stands at the pans first: only what is left over
+/// when the making has its hands goes into study.
+pub fn has(w: &Workplace) -> f64 {
+    let Some((trade, wants)) = w.studies else { return 0.0 };
+    w.post(trade).map(|p| &w.posts[p]).map_or(0.0, |p| (p.have - (p.want - wants).max(0.0)).clamp(0.0, wants))
+}
+
 /// Of all that study can do for a works, the part that those do whom it has: nought to one.
 pub fn does(w: &Workplace, look: &Look) -> f64 {
-    let Some((trade, wants)) = w.studies else { return 0.0 };
-    let has = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>().clamp(0.0, wants);
-    let n = has / cost::day_hours(look, w.town).max(1e-9);
+    let n = has(w) / cost::day_hours(look, w.town).max(1e-9);
     if n > 0.0 { n / (n + reached(w, look)) } else { 0.0 }
 }
