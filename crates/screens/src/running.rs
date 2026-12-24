@@ -300,7 +300,7 @@ impl Running {
             (Some(a), Some(b)) => a.id != b.id || !Arc::ptr_eq(&a.sight, &b.sight),
             (a, b) => a.is_some() != b.is_some(),
         });
-        let flying = self.playing() && self.standing.looking_at.is_none() && self.pulled.is_none();
+        let flying = self.playing() && self.pulled.is_none();
         let taken = (stale && !flying) || ((stale || caught_up) && clock - self.read_at > 0.45);
         if taken {
             self.read_at = clock;

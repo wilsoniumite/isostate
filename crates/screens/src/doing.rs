@@ -222,8 +222,8 @@ impl State {
             Act::Order(order) => self.order(order),
             Act::PlayPause => if let Some(run) = &mut self.run {
                 run.over_and_over = None;
-                // Playing from an earlier day would be another history; that is asked for by name.
-                if run.standing.looking_at.is_some() { run.look_at(None); run.choice.day = None; }
+                // In an earlier year the past runs on as it did, until it meets the present. To live
+                // on from there otherwise is asked for by name, and so is the way back.
                 run.order(if run.playing() { Order::Pause } else { Order::Play(run.speed) });
             },
             Act::Faster => self.pace(|s| s.faster()),

@@ -471,7 +471,7 @@
 "date" = "Date"
 "tip.date" = "The day on show. Every year has 365 days and there are no leap years."
 "time.play" = "Play"
-"tip.time.play" = "Space does the same. The arrow keys go a month on or back, and with Shift a year."
+"tip.time.play" = "Space does the same. In an earlier year the past runs on as it did. The arrow keys go a month on or back, and with Shift a year."
 "time.pause" = "Pause"
 "time.speed" = "Speed"
 "tip.time.speed" = "How quickly the years go by. The keys up and down change it."
