@@ -586,12 +586,12 @@ well:
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* The world does not stop and the books balance, but its works do. Of 695,700 people of 1950 280,000 are at work on the
-  first day, 385,000 after a month and 302,000 after three. Works that do less than a tenth of what they could: about
-  one in ten or fewer on the first day and after a month, and after three months a third in 1750, 1800 and 1850,
-  three quarters in 1900 and more than nine tenths in 1950 and 1990. The later the year, the more a works needs from
+* The world does not stop and the books balance, but its works do. Of 690,400 people of 1950 253,000 are at work on the
+  first day, 409,000 after a month and 338,000 after three. Works that do less than a tenth of what they could: about
+  one in ten or fewer on the first day and after a month, and after three months a third in 1750, four in ten in
+  1800 and 1850, three quarters in 1900 and more than nine tenths in 1950 and 1990. The later the year, the more a works needs from
   others, and one that lacks one thing leaves the next without. By then the bakers and millers of 1950 and 1990 stand
-  still as well, some people go hungry and some take ship: 6 and 8 in a thousand are gone after the quarter.
+  still as well, some people go hungry and some take ship: 6 and 9 in a thousand are gone after the quarter.
 * Seen in 1950: five post offices with petrol, paper and hands did nothing for three months, because each wanted
   five megawatt hours at 0.011 pounds and the power station asked 0.024. That is a tenth of a pound against 180 that
   the post would have brought. A works offers for each thing by its weight in the bill (treaty 31), so it stands still for
@@ -601,8 +601,8 @@ well:
   town of 1950 uses: 0.4 kg of acid a head and year. So each asks half as much again as the plan reckoned,
   and sells nothing. `works/usual.rs`, `made_of`, leaves out a town only as long as another one is left that is busier.
   That the country uses so little acid and cement is another question.
-* Owners live for 84 to 89 of 100 pounds of their income in rooms of their own houses in 1750, 1950 and 1990, and for 40 in
-  the years between (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
+* Owners live for 72 of 100 pounds of their income in rooms of their own houses in 1750, and for 32 to 54 in later years
+  (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
   many hands idle.
 * No debts stand, and banks open by a sum a head that is meant for 1750. Companies that laid a railway in 1870 have
   shares and no debts. The treasury and the councils have three months of what they pay in their chests; that of 1950 is
@@ -612,7 +612,7 @@ well:
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
   goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
 * What lies there on the first day differs a good deal from one year of opening to the next, because each has its own plan:
-  on this ground one railway of 32 km in 1850, none in 1900 (189 km on the whole region), five and three canals in 1950, two and two
+  on this ground 142 km of railway in 1850, 31 in 1900 (276 km on the whole region), 69 and two canals in 1950, 223 and two
   canals in 1990. Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
   cheap now looks as if it had been worth building then. What it goes with is of its year.
 * No line is closed before the first day. On the morning of 1950 all loads go by free roads and nothing by rail or canal, and it is
