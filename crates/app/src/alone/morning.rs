@@ -330,7 +330,8 @@ fn holds(world: &World, setup: &Setup, days: i32, all: bool) {
             now = [now[0] + l.made.to_f64(), now[1] + l.used.to_f64()];
             price += uses * l.slow.map_or(0.0, Price::to_f64);
         }
-        if plan[1] <= 0.0 || price <= 0.0 { continue; }
+        // Less than anybody could buy is no use that a month could be held against.
+        if Amount::from_f64(plan[1]).is_none() || price <= 0.0 { continue; }
         let worth = price;
         whole += worth;
         kept += worth * (now[1] / plan[1]).min(1.0);
