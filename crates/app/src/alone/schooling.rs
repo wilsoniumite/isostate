@@ -16,10 +16,12 @@ pub(crate) const SCHOOLING: Command = Command {
     short: "lessons sold and asked for in vain, who teaches, who learns a learned trade, who can read",
     help: concat!(
         "
-iso-run schooling: lives a region and prints two tables, a line for each month. The first has the
+iso-run schooling: lives a region and prints four tables, a line for each month. The first has the
 three levels of school: months of one pupil that were sold in thirty days, that were asked for and not
 to be had, and what one cost. The second has every trade that asks for some years at school: those who
-live by it, those of them who are at work, and those who are learning it.
+live by it, those of them who are at work, and those who are learning it. The third has what parents
+mean to buy, whether or not they ask for it, and what they could give. The fourth has the study that
+somebody pays for.
 
   iso-run schooling --quick --number 7 --cut 120,160 --before 0 --years 3
   iso-run schooling --quick --number 7 --cut 120,160 --before 0 --years 8 --every 365 --edits act.toml --towns
@@ -72,6 +74,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     for r in &rows {
         println!("{:<11}{}", written(r.day), learned.iter().map(|t| { let x = r.trades.get(t).copied().unwrap_or_default(); format!("{:>21}", format!("{:.0}/{:.0}/{:.0}", x[0], x[1], x[2])) }).collect::<String>());
     }
+    println!("\nWhat parents would buy in thirty days, first and high school: months that their children should have, those of them in families that have nothing to give for it, and the pounds that the others would give for one");
+    for r in &rows { println!("{:<11}{}", written(r.day), r.asks.map(|a| format!("{:>10.0}{:>10.0}{:>10}", a[0], a[1], if a[0] > a[1] { format!("{:.4}", a[2] / (a[0] - a[1])) } else { "-".to_string() })).join("   ")); }
     println!("\nStudy that somebody pays for: works that would keep an engineer, hours a day that they want of them and have, and hours a day of scholars in rich houses");
     for r in &rows { println!("{:<11}{:>8.0}{:>10.1}{:>10.1}{:>10.1}", written(r.day), r.study[0], r.study[1], r.study[2], r.study[3]); }
     if towns { by_town(&world, facts); }
@@ -83,6 +87,9 @@ struct Row {
     day: Day,
     people: f64,
     lessons: [[f64; 3]; 3],
+    /// Of the two levels that parents buy: months that they mean their children to have in thirty days, those in
+    /// families that can give nothing for it, and what the others would give for theirs.
+    asks: [[f64; 3]; 2],
     benches: usize,
     students: u32,
     places: f64,
@@ -96,7 +103,7 @@ struct Row {
 impl Row {
     fn of(world: &World, facts: &Catalogue) -> Row {
         let board = world.board();
-        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], benches: 0, students: 0, places: 0.0, read: 0.0, study: [0.0; 4], trades: BTreeMap::new() };
+        let mut r = Row { day: world.today(), people: 0.0, lessons: [[0.0; 3]; 3], asks: [[0.0; 3]; 2], benches: 0, students: 0, places: 0.0, read: 0.0, study: [0.0; 4], trades: BTreeMap::new() };
         for (n, name) in LEVELS.iter().enumerate() {
             let Some(good) = facts.good(name) else { continue };
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -123,7 +130,14 @@ impl Row {
                 let row = r.trades.entry(t).or_default();
                 (row[0], row[1]) = (row[0] + (g.women + g.men) as f64, row[1] + g.at_work as f64);
             }
-            for (name, n) in world.thinks(Party::Group(id)) {
+            let thinks = world.thinks(Party::Group(id));
+            let of = |name: &str| thinks.iter().find(|x| x.0 == name).map_or(0.0, |x| x.1);
+            for (a, level) in r.asks.iter_mut().zip(["first", "high"]) {
+                let (months, gives) = (of(&format!("school.{level}.asks")) * 30.0 / 365.0, of(&format!("school.{level}.gives")));
+                a[0] += months;
+                if gives > 0.0 { a[2] += months * gives; } else { a[1] += months; }
+            }
+            for (name, n) in thinks {
                 if let Some(t) = name.strip_prefix("learns.").and_then(|t| facts.trade(t)) { r.trades.entry(t).or_default()[2] += n; }
                 r.benches += (name == "makes.schooling") as usize;
                 if name == "keeps.scholars" { r.study[3] += n; }

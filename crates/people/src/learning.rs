@@ -35,9 +35,14 @@ use books::Terms;
 /// that all pay for, as a share of the children there are.
 pub(crate) fn paid(town: &Town, age: f64) -> f64 { if age < town.times.school_to { town.schools } else { 0.0 } }
 
-/// Which school a child of this age goes to that has had so many years of it. Whoever comes to the first letters
-/// at thirteen learns the first letters.
-fn level(ctx: &Ctx, age: f64, had: f64) -> usize { if age < ctx.given(&HIGH_FROM) || had + 1.0 < ctx.given(&HIGH_FROM) - ctx.given(&SCHOOL_FROM) { FIRST } else { HIGH_SCHOOL } }
+/// Which school somebody of this age goes to who has been there from the first year on.
+fn level(ctx: &Ctx, age: f64) -> usize { if age < ctx.given(&HIGH_FROM) { FIRST } else { HIGH_SCHOOL } }
+
+/// Of children of this age who have had so many years of school on the mean, the part that goes to the high
+/// school. The others are still at their first letters, whatever their age. Three years on the mean of a whole
+/// year of children are not three years for each: lessons come and go, and a school has places for some, so
+/// half of them had all of it and half had none.
+fn in_high(ctx: &Ctx, age: f64, had: f64) -> f64 { if level(ctx, age) == FIRST { 0.0 } else { (had / (ctx.given(&HIGH_FROM) - ctx.given(&SCHOOL_FROM)).max(1e-9)).clamp(0.0, 1.0) } }
 
 /// Is this child at school, or would it be if somebody taught? From six on until it has had as much of it as
 /// its parents mean to give, or the law. Where nobody taught for a year it goes when somebody does: a child who
@@ -68,12 +73,14 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
     for (k, goes) in g.kids.iter_mut().zip(goes) {
         let age = ctx.age(k.born);
         if goes {
-            let (free, level) = (paid(town, age), level(ctx, age, k.school as f64));
-            let bought = g.school_got[level] as f64;
+            let (free, high) = (paid(town, age), in_high(ctx, age, k.school as f64));
+            let bought = maths::lerp(g.school_got[FIRST] as f64, g.school_got[HIGH_SCHOOL] as f64, high);
             // Parents who can read teach their own a little where there is no school.
             let home = if (k.school as f64) < parents { ctx.given(&HOME_TEACHES) + ctx.given(&LIBRARY_TEACHES) * town.library } else { 0.0 };
             k.school += (years * f64::max(free + (1.0 - free) * bought, home)) as f32;
-            need[level] += (k.n[0] + k.n[1]) as f64 * months * (1.0 - free);
+            let buys = (k.n[0] + k.n[1]) as f64 * months * (1.0 - free);
+            need[FIRST] += buys * (1.0 - high);
+            need[HIGH_SCHOOL] += buys * high;
         }
         if let Some(t) = k.trade {
             let now = &town.trades[t.index()];
@@ -346,7 +353,7 @@ pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) 
 fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     let patience = g.habit.patience.max(0.01);
     // Where nobody teaches, what it would cost if somebody did: they go on wishing for it, and ask.
-    let price = |age: f64| town.shelf.school(ctx.kit, level(ctx, age, age - ctx.given(&SCHOOL_FROM)));
+    let price = |age: f64| town.shelf.school(ctx.kit, level(ctx, age));
     let common = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]);
     // What a year at this age costs, or None where nobody could teach it.
     let year = |age: f64| -> Option<f64> {
