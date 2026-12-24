@@ -38,6 +38,7 @@ mod sounds;
 mod stopwatch;
 mod streams;
 mod lives;
+mod hungry;
 mod taking;
 mod towns;
 mod view;
@@ -71,6 +72,7 @@ static COMMANDS: &[Command] = &[
     same::SAME,
     towns::TOWNS,
     lives::LIVES,
+    hungry::HUNGRY,
     schooling::SCHOOLING,
     mine::MINE,
     water::WATER,
