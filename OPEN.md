@@ -217,7 +217,9 @@ What each mender said of their own work, before anything had been run. Check in 
   have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
   and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
   for a farm while another is nearer, whatever the sum says. Nobody has tried how far the sum alone, with the way of those who live
-  there in it, would hold them.
+  there in it, would hold them (`gaps_close` tries it). (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
+  `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
+  that was counted over five and twenty years is one run of luck.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
