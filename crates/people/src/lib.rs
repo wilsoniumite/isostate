@@ -63,6 +63,7 @@ mod studies;
 mod taking;
 mod telling;
 mod town;
+mod trust;
 mod usual;
 mod using;
 mod working;

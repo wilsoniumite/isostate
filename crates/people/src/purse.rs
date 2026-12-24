@@ -87,6 +87,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
+    crate::trust::week(ctx, g);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
     for id in books.owes(who) {

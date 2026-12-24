@@ -201,6 +201,9 @@ pub struct TownFarm {
     pub small: Small,
     /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
     pub board: Vec<(DealId, f32)>,
+    /// How the farms stand in trade, and what they have to find within the month for what they had on trust.
+    pub trust: board::TrustLine,
+    pub bound: f32,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -273,6 +276,8 @@ impl TownFarm {
             kept: 1.0,
             fed: [1.0; 2],
             small: Small::new(lay),
+            trust: Default::default(),
+            bound: 0.0,
             ..Self::default()
         }
     }

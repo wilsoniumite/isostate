@@ -1,0 +1,33 @@
+//! On trust: how whoever works at a bench of his own stands with those who sell him stuff (design page 11).
+//!
+//! The weaver has his yarn from a spinner or a merchant and pays when the cloth is sold. So a bench that has run out of coin does
+//! not have to stand idle beside a full shelf at the tanner's. What anybody lets him have is asked of `cost::buyer`; here
+//! stands only what they can see of him. Families let nobody have goods on trust: what they sell has to buy bread this week.
+
+use crate::group::Group;
+use crate::town::Ctx;
+use base::*;
+use board::TrustLine;
+
+/// Once a week, when a family looks into the books.
+pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
+    let (Some(b), Some(purse), Some(store)) = (&g.bench, g.purse, g.store) else {
+        g.trust = TrustLine::default();
+        return;
+    };
+    let look = &ctx.look;
+    let (a_month, stock) = b.in_trade(ctx, g.kind.town, store);
+    let (line, [_, _, soon, comes]) = cost::stand(look, g.party(), cost::InHand {
+        key: g.key,
+        // A shop goes from father to son, and is known for as long as the family is.
+        since: if g.trust.since == Day::default() { b.since.min(look.day) } else { g.trust.since },
+        coin: look.books.can_pay(purse).to_f64(),
+        stock,
+        plant: 0.0,
+        a_month,
+        keeps: 0.0,
+        patience: look.given(&cost::WAITING),
+    });
+    g.trust = TrustLine { lets: Coin::NONE, ..line };
+    g.bound = (soon - comes).max(0.0) as f32;
+}

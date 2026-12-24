@@ -13,6 +13,9 @@ use board::{Block, Board, Card, Fact, GroupLine, Happening, LivesOn, LivingLine,
 use rayon::prelude::*;
 
 pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
+    board.trust.retain(|l| !matches!(l.0, Party::Group(_)));
+    board.trust.extend(me.towns.iter().flat_map(|t| &t.groups).filter(|g| g.trust.a_month.is_some()).map(|g| (g.party(), g.trust)));
+    board.trust.sort_unstable_by_key(|l| l.0);
     let enough: Vec<f64> = night.facts.wants.rows().iter().map(|w| w.enough.max(1e-9)).collect();
     if board.groups.len() < me.places.len() {
         let blank = GroupLine {

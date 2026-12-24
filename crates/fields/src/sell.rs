@@ -54,6 +54,26 @@ pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
     for t in trays { tray.join(t); }
 }
 
+/// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they would buy. They let the tanner have
+/// hides and the clothier wool as others do, as long as their own hands and landlords are paid.
+pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm) {
+    let Some(purse) = tf.purse else { return };
+    let quarter: f64 = tf.wants.iter().map(|w| (w.amount * w.worth) as f64).sum();
+    let (line, [_, _, soon, comes]) = cost::stand(look, Party::Farms(town), cost::InHand {
+        key: tf.key,
+        // There were always farms.
+        since: Day(look.day.0.min(0) - 30 * 365),
+        coin: look.books.coin(purse).to_f64(),
+        stock: tf.barn_worth as f64,
+        plant: 0.0,
+        a_month: quarter / 3.0,
+        keeps: 0.0,
+        patience: prices::patience(look, tf.key),
+    });
+    tf.trust = line;
+    tf.bound = (soon - comes).max(0.0) as f32;
+}
+
 #[allow(clippy::too_many_arguments)]
 fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
     let who = Party::Farms(town);
@@ -101,7 +121,9 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
 }
 
 fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
-    let coin = look.books.coin(purse);
+    let coin = (look.books.coin(purse) - Coin::from_f64(tf.bound as f64)).at_least_none();
+    // A farm has its plough of the smith and pays when the corn is sold.
+    let how = if !tf.trust.a_month.is_some() { market::NO_TRUST } else if coin.to_f64() > tf.outlay as f64 * look.given(&KEEP_WEEKS) { market::COIN_FIRST } else { market::TRUST_FIRST };
     for w in tf.wants.iter().filter(|w| w.day == weekday && w.worth > 0.0) {
         let lacks = w.amount as f64 - look.books.has(store, w.good).to_f64();
         if lacks <= 1e-6 { continue; }
@@ -113,7 +135,7 @@ fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId
             store: Some(store),
             steps: [step(1.0, 0.4), step(0.8, 0.3), step(0.62, 0.2), step(0.45, 0.1)],
             spend: coin.share(look.given(&SPEND_SHARE)),
-            days: 0,
+            days: how,
             pledge: None,
         };
         out.bid(town, look.facts.ware(Ware::Good(w.good)), bid);
