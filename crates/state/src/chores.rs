@@ -10,7 +10,6 @@ use crate::{
     laws::InForce,
     roads::Mending,
     services::{self, SERVICES, Service, Size, Whose},
-    sums,
 };
 use base::*;
 use board::Look;

@@ -50,16 +50,16 @@ impl Told {
             at: town.and_then(|t| look.board.towns.get(t)).map(|l| l.middle),
             said,
             because: why.map(|n| Said::new(format!("state.because.{}.{}", if up { "more" } else { "less" }, PARTS[n]))),
-            weight: if town.is_some() { 0.4 } else { 1.5 },
+            weight: if town.is_some() { 0.4 } else { 2.0 },
         });
         (self.at, self.on, self.parts) = (at, Some(look.day), parts);
     }
 
     /// The government has borrowed today. Lenders come with small sums, week after week, so the first is told, and then all of
-    /// a quarter of a year together.
+    /// a year together.
     pub fn borrowed(&mut self, look: &Look, tray: &mut Tray, much: f64, rate: Price, for_towns: bool) {
         self.owes += much;
-        if self.owed_on.is_some_and(|d| look.day - d < crate::sums::QUARTER) { return; }
+        if self.owed_on.is_some_and(|d| look.day - d < calendar::DAYS_IN_YEAR) { return; }
         self.owed_on = Some(look.day);
         borrows(look, tray, Coin::from_f64(std::mem::take(&mut self.owes)), rate, for_towns);
     }
@@ -73,7 +73,7 @@ fn borrows(look: &Look, tray: &mut Tray, much: Coin, rate: Price, for_towns: boo
         at: None,
         said: Said::new("state.borrows").with(Arg::Coin(much)).with(Arg::Number(rate.to_f64(), Unit::Share)),
         because: Some(Said::new(if for_towns { "state.because.for_towns" } else { "state.because.chest_low" })),
-        weight: 1.0,
+        weight: 2.0,
     });
 }
 
