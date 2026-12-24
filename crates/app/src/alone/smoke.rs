@@ -465,9 +465,19 @@ fn hearsay() -> Result<String, String> {
     let mut paid: Vec<(Day, Vec<Vec<Option<Price>>>)> = Vec::new();
     let mut told = 0;
     let mut other = 0;
+    let mut knew: std::collections::BTreeMap<(TownId, TownId, usize), Day> = Default::default();
     for _ in 0..60 {
         live(&mut world, 1, &setup)?;
         let board = world.board();
+        // Roads freeze and close in these weeks. What somebody has heard once he does not forget by that.
+        for (here, there) in board.towns_alive().flat_map(|a| board.towns_alive().filter(move |b| b.0 != a.0).map(move |b| (a.0, b.0))) {
+            for (n, lives) in LIVINGS.into_iter().enumerate() {
+                let now = board.knows_until(here, lives, there);
+                if let Some(was) = knew.insert((here, there, n), now) && now < was {
+                    return Err(format!("yesterday they knew in {} of {} until day {}, and today only until day {}", board.towns[here].name, board.towns[there].name, was.0, now.0));
+                }
+            }
+        }
         paid.push((board.day, (0..board.wares.rows()).map(|t| board.wares.row(TownId::new(t)).iter().map(|w| w.price).collect()).collect()));
         for (here, _) in board.towns_alive() {
             let line = board.hearing.towns.get(here).filter(|l| l.day.is_some()).ok_or(format!("nobody has reckoned whom {} hears", board.towns[here].name))?;
