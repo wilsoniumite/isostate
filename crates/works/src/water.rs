@@ -17,7 +17,7 @@ use crate::given::*;
 use crate::memory::*;
 use base::*;
 use board::{Look, MillLine, Power, WorksState};
-use facts::{BuildKind, Measure};
+use facts::BuildKind;
 use land::Reach;
 use std::collections::{BTreeMap, BTreeSet};
 

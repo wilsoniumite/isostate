@@ -17,7 +17,7 @@ use crate::{machine, mine, taking};
 use base::*;
 use board::{CostParts, Look, Power};
 use cost::Hope;
-use facts::{BuildKind, Measure};
+use facts::BuildKind;
 use land::{Plot, PlotWant};
 use market::Habit;
 use serde::{Deserialize, Serialize};
