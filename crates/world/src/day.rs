@@ -243,6 +243,8 @@ impl World {
         let (had, towns) = (self.board.costs.rows(), self.board.towns.len());
         self.board.wares.grow_to(towns);
         self.board.costs.grow_to(towns);
+        // `knowing` hears of a new town tomorrow. Until then it stands there and knows nothing.
+        self.board.known.grow_to(towns);
         self.figures.make_room(towns, &self.facts);
         for new in (had..towns).map(TownId::new) {
             if let Some(old) = self.mother_of(new, moved) {
