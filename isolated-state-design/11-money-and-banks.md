@@ -20,6 +20,7 @@ A shoemaker of 1750 did not buy leather for coin. The tanner let him have it and
 - **He goes by what he has seen.** How often this one paid on the day, how long the shop has stood, how much it works up, what it has beside its debts, and what is told of it at the market. A new shop gets a fifth of what an old one does. Whoever could not pay on some day gets nothing from anybody until that is paid.
 - **He goes by his own purse.** About half of all he has may stand out with customers. When his hands and those he owes himself want coin, he sells to whoever has some.
 - **Whoever buys** keeps his coin for what cannot wait, such as wages, and takes the rest on trust. If his purse is full he pays, since that is cheaper.
+- **Families have bread on the slate.** When the purse is empty before pay day whoever knows a family chalks up what it cannot do without: bread, fuel, shoes. It pays within the month, or, if it lives from the land, when the corn is in, and is good for about half of what it earns by then. A family that could not pay goes without until it has. Rent stands over in the same way, as it always did.
 - **A promise can be paid with.** A merchant hands on the word of a known house to somebody he owes himself, or takes it to a bank, which gives coin for it with something off. He puts his name on its back and is good for it. Such bills are short, a sale that is over pays them, and two houses stand for them: that is what a bank of the time liked best to lend on.
 - **Nobody falls alone.** Two months after the day whoever waits goes to the attorney. Somebody who has more than he owes is given a quarter of a year. If he has less, his hands and landlord come first, and those who sold to him share the rest with his other lenders, one share for all ([below](#when-a-loan-fails)). What they lose is missing when their own bills fall due. A sound house can be brought down by a customer, and the News says by whom.
 
@@ -85,8 +86,6 @@ And signs that it does not:
 - A ruined house trades for ever, while all it takes in goes to old debts and its town has no bread.
 
 ## Open
-
-- **Bread, shoes and rent on the slate** until pay day or harvest, by the shop that knows a family, with what follows when it is not paid. Meant, and not built yet.†
 
 - **What a pound is:** the coin of 1750 and no more, a weight of silver with new coin from the region's mines, or an hour of common work by decree. Recommended: coin that grows only when silver is dug.†
 - **How much the owner puts up.** Recommended: what a lender would lose by selling the thing in a hurry, which is less for grain than for a furnace.†

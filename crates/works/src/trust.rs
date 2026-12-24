@@ -56,6 +56,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         a_month: if w.stands() && !w.shut { a_month } else { 0.0 },
         keeps: 0.0,
         patience: w.mind.patience,
+        slate: 0,
     });
     w.tab = Tab { line, owes, owed, soon, comes, stock };
     for act in cost::pays_late(look, Party::Works(id), w.free(look) - w.wages()) { tray.book(Party::Works(id), 0, act); }

@@ -746,7 +746,7 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Opti
             let left = left.get_or_insert_with(|| ctx.look.books.coin(purse).to_f64());
             // What the bench cannot pay for today it may have on trust. Bread comes first, so its coin stays in the purse as long
             // as somebody trusts it.
-            let trusted = g.trust.a_month.is_some();
+            let trusted = g.trust.a_month.is_some() && g.trust.slate > 0;
             let free = (*left - g.bound as f64).max(0.0);
             // Half of what is in the purse at the most: the family eats first.
             let spend = f64::min(free * 0.5, want * price * 1.7);

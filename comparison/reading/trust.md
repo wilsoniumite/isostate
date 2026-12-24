@@ -20,5 +20,5 @@ its own words. Not checked by a second reader. Two sources were opened; the rest
 day. What a seller adds is his patience, about ten in a hundred a year, and what he loses: together 15 to 20 in a hundred a year,
 which is what Earle's three or four times the lawful five comes to. That was not fitted; it came out so.
 
-**What it does not have.** Fairs and journeys on which debts were gathered in, bills drawn on a London house, imprisonment for debt,
-and the slate of a village shop.
+**What it does not have.** Fairs and journeys on which debts were gathered in, bills drawn on a London house, and imprisonment for debt.
+How much families had on the slate was not read anywhere: that part is a choice (`ON_THE_SLATE`).

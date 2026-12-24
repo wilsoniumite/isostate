@@ -83,6 +83,7 @@ impl House {
             a_month: self.desks.iter().map(|d| d.outlay as f64).sum::<f64>() * WEEKS_IN_YEAR / 12.0,
             keeps: (needs - bound) / 2.0,
             patience: self.habit.patience,
+            slate: 0,
         });
         (self.owes, self.owed) = (owes_for_goods as f32, owed as f32);
         let gained = worth - self.worth as f64 + self.paid_out as f64;

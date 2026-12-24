@@ -9,6 +9,8 @@
 //! * **By trade.** Nobody needs more on trust than he works up or sells on in the time that he is given. Somebody new
 //!   gets a part of that, and more with every promise that he keeps.
 //! * **By what he has.** All that he has from others is a claim on it already, as far as it is talked about.
+//! * **On the slate.** A family that is short of coin has bread of the baker who knows it until pay day, or until the corn is in, and is good
+//!   for as much as it earns by then.
 //! * **By his word.** Whoever could not pay on some day gets nothing from anybody until that is paid, and is a new man for years.
 
 use crate::given::*;
@@ -79,11 +81,13 @@ impl Buyer {
     /// How much he would let him have today, beside what he has had already. None: not for anything.
     ///
     /// Nobody waits longer for the price of a thing than the thing itself lasts: a drover has his money at the next fair,
-    /// and a tanner in the summer.
-    pub fn trusted_by(&self, look: &Look, seller: Party, good: GoodId) -> Option<OnTrust> {
+    /// and a tanner in the summer. `pays` is what the buyer said of coin and trust ([`market::Bid::days`]).
+    pub fn trusted_by(&self, look: &Look, seller: Party, good: GoodId, pays: i32) -> Option<OnTrust> {
         if seller == self.who { return None; }
+        // Stuff for a bench is paid when what is made of it is sold, bread for the table on pay day.
+        let to_live = self.line.slate > 0 && pays == market::COIN_FIRST;
         let gives = in_trade(look, seller).filter(|l| l.lets.is_some())?;
-        let days = gives.days.min(keeps(look, good));
+        let days = if to_live { self.line.slate } else { gives.days.min(keeps(look, good)) };
         let believed = self.believed_by(look, seller);
         let first = look.given(&FIRST_TRUST);
         let has = self.owes.iter().find(|o| o.0 == seller).map_or(0.0, |o| o.1);
@@ -182,6 +186,8 @@ pub struct InHand {
     /// What he likes to have in the purse beside what he has promised to pay within the month.
     pub keeps: f64,
     pub patience: f64,
+    /// Of a family: in how many days it can pay what it had on the slate. Nought for a trade.
+    pub slate: i32,
 }
 
 /// How somebody stands in trade, once a week: what he says on the board, and what he owes and is owed ([`both_ways`]). One sum for
@@ -220,6 +226,7 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
         owed: Coin::from_f64(owed),
         a_month: Coin::from_f64(has.a_month.max(0.0)),
         worth: Coin::from_f64((all + has.plant - owes - debts).max(0.0)),
+        slate: has.slate,
         days,
         asks: has.patience.max(0.0) as f32,
         lets: Coin::from_f64((all * look.given(&STANDS_OUT) * spares - owed).max(0.0)),

@@ -518,7 +518,7 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
             sold.iter().enumerate().filter_map(move |(n, a)| {
                 let who = ask_of(a).who;
                 if sold[..n].iter().any(|b| ask_of(b).who == who) { return None; }
-                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who, good)?))
+                Some(((s.tray, s.at), (a.tray, a.at), buyer.as_ref()?.trusted_by(look, who, good, bid_of(s).days)?))
             })
         })
         .collect();

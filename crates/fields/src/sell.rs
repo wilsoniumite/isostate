@@ -84,6 +84,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         a_month: quarter / 3.0,
         keeps: 0.0,
         patience: prices::patience(look, tf.key),
+        slate: 0,
     });
     for act in cost::pays_late(look, Party::Farms(town), look.books.coin(purse).to_f64() / 2.0) { out.book(Party::Farms(town), 0, act); }
     tf.trust = line;

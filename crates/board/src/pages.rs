@@ -1062,6 +1062,9 @@ pub struct TrustLine {
     pub a_month: Coin,
     /// What it has beside what it owes: coin, stock, claims, and half of its plant.
     pub worth: Coin,
+    /// A family pays when it has coin again, on pay day or after the harvest: so many days from now. Nought for a trade, which
+    /// keeps to whatever is the custom of the house it buys from.
+    pub slate: i32,
     /// How long it lets people wait, what it asks for a year of that, and how much more it would let stand out today.
     pub days: i32,
     pub asks: f32,
@@ -1070,7 +1073,7 @@ pub struct TrustLine {
 
 impl Default for TrustLine {
     /// Of somebody in no trade. He buys nothing, lets nobody have anything, and is trusted by nobody.
-    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, days: 0, asks: 0.0, lets: Coin::NONE } }
+    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, slate: 0, days: 0, asks: 0.0, lets: Coin::NONE } }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

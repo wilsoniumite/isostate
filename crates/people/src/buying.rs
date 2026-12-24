@@ -74,7 +74,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // Whoever has one can have it.
             const SMALLEST: Coin = Coin(1);
             let spend = if can >= SMALLEST.to_f64() && dearest > 0.0 { Coin::from_f64(can.min(dearest)).max(SMALLEST) } else { Coin::NONE };
-            if !spend.is_some() {
+            // What nobody can do without, and the purse does not reach for, goes on the slate.
+            let how = if first && can < plan && g.trust.a_month.is_some() { market::COIN_FIRST } else { market::NO_TRUST };
+            if !spend.is_some() && how == market::NO_TRUST {
                 continue;
             }
             *left -= plan.min(can);
@@ -86,7 +88,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
                 rungs[n] = (Price::from_f64(bid), Amount::from_f64((take[n] - asked).max(0.0)));
                 asked = f64::max(asked, take[n]);
             }
-            tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps: rungs, spend, days: 0, pledge: None });
+            tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps: rungs, spend, days: how, pledge: None });
         }
     }
     making::stuff(ctx, town, groups, &mut purses, tray);
