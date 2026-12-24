@@ -27,6 +27,7 @@
 
 "start.title" = "Isolated State"
 "start.years" = "1750 to 2050"
+"start.version" = "Version {0}"
 "start.continue" = "Continue"
 "tip.start.continue" = "The last game, in the month it was left."
 # {0} the game, {1} its year
@@ -1852,7 +1853,6 @@
 "new.names" = "Rivers, hills, bays and woods have names. Several towns turn out to have been called after a river all along, and never said so."
 "new.ready" = "Ten worlds stand ready on the first page. Seventy others were looked at and not chosen, and took it well."
 "new.night" = "Night is a switch. Until a town pays for lamps it is very dark."
-"new.older" = "A game kept by an older version says so in plain words, and waits. Nothing you have kept is ever thrown away for being old."
 "new.planet" = "Planets are made before your eyes: ten ages of plates, rain, rivers and ice."
 "new.everything_costs" = "Everything costs what goes into it. Nothing has a price of its own any more, not even a viaduct."
 "new.locks" = "Canals no longer climb mountains by a billion locks in a row. Somebody has to pay for each of them now, and nobody would."
