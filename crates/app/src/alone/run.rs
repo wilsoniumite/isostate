@@ -311,7 +311,7 @@ fn speed(paper: &Paper, keeping: f64) {
     println!("remembering them took {:.2} s a year beside that", keeping / many);
 }
 
-fn tell(happenings: &[board::Happening], least: f32, setup: &Setup, board: &Board) {
+pub(crate) fn tell(happenings: &[board::Happening], least: f32, setup: &Setup, board: &Board) {
     let names = Plain { board: Some(board), ..setup.names() };
     for h in happenings.iter().filter(|h| h.weight >= least) {
         let because = h.because.as_ref().map(|b| format!(". {}", names.say(b))).unwrap_or_default();

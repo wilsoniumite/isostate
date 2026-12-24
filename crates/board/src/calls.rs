@@ -134,7 +134,15 @@ pub struct RowToMend { pub row: land::Row, pub work: f64, pub by: [i32; 2] }
 
 /// What is to become of a project. The words that go with it are for people only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Halt { Stop, GoOn, GiveUp }
+pub enum Halt {
+    Stop,
+    GoOn,
+    GiveUp,
+    /// A law wants it. It goes on, and nobody asks whether it is worth what it costs: whoever pays for it
+    /// finds more, or it is drawn up again of what is cheaper. Said again each month for as long as the law
+    /// stands; when nobody has said it for two months it is weighed like anything else.
+    Must,
+}
 
 /// Something somebody has decided to have built.
 #[derive(Clone, Debug, Serialize, Deserialize)]

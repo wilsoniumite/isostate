@@ -58,6 +58,8 @@ pub(crate) struct Kit {
     pub schools: [Option<u16>; LEVELS],
     /// Places in `goods` of everything that heals: hours of whoever does, and cures.
     pub heals: Vec<u16>,
+    /// The trades for which one goes to a university, and the ways of making that ask for each.
+    pub learned: Vec<(TradeId, Vec<RecipeId>)>,
     /// Whoever is hired to carry and dig: the work anybody can do.
     pub common: Option<TradeId>,
     /// Work on the land.
@@ -144,6 +146,9 @@ pub(crate) struct HomeGood {
     pub uses: Vec<(u16, f64)>,
     /// Its own place in [`Kit::slots`], if something uses it up.
     pub slot: Option<u16>,
+    /// Wanted for the sake of something that a home has, or of a child, and of nothing else: what a horse
+    /// eats, and lessons.
+    pub needed: bool,
     /// Places in [`Kit::gates`] that have to be open.
     pub gates: Vec<u16>,
     /// Gives hours of housework back: a machine that runs on something, a service, a pipe.
@@ -335,6 +340,7 @@ impl Kit {
                 spoils: g.spoils_a_day,
                 uses: Vec::new(),
                 slot: None,
+                needed: schools.contains(&Some(id)),
                 gates: Vec::new(),
                 spares: home && runs,
                 burns: g.burns.is_some(),
@@ -396,6 +402,7 @@ impl Kit {
         }
         for (n, &h) in slots.iter().enumerate() {
             goods[h as usize].slot = Some(n as u16);
+            goods[h as usize].needed = true;
         }
         for (h, g) in goods.iter().enumerate() {
             for &(w, _) in &g.serves {
@@ -467,6 +474,7 @@ impl Kit {
             grown,
             crafts,
             digs,
+            learned: all.trades.iter().filter(|(_, t)| t.study_years > 0.0).map(|(t, _)| (t, all.recipes.iter().filter(|(_, r)| r.hours.iter().any(|h| h.trade == t)).map(|(id, _)| id).collect())).collect(),
             common,
             field,
             plans: all.ideas.iter().filter(|(_, i)| i.effects.iter().any(|e| e.what == cost::PLANNED)).map(|(id, _)| id).collect(),

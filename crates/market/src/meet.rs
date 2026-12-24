@@ -196,7 +196,7 @@ fn wish(bid: &Bid) -> i64 {
 
 /// How much of all that was wanted in vain has to be wanted at a price before it is told as what
 /// people would give.
-const IN_EARNEST: f64 = 0.1;
+pub const IN_EARNEST: f64 = 0.1;
 
 /// What people offered who went without: the price at which a tenth of all that they wanted would
 /// still have been bought. The very highest offer says nothing. A builder whose house waits for

@@ -223,7 +223,11 @@ impl State {
             // Coin that comes from nobody is silver that was struck.
             let why = if r.from == Party::Nobody { silver.map_or(r.why, Why::Bought) } else { r.why };
             if let Some(h) = self.hall_of(r.to) { h.took.add(why, pounds); }
-            if let Some(h) = self.hall_of(r.from) { h.spent.add(why, pounds); }
+            if let Some(h) = self.hall_of(r.from) {
+                h.spent.add(why, pounds);
+                // What it puts into its own building comes out of what was laid by for that.
+                if why == Why::Founded && r.from != Party::State { h.laid_by = (h.laid_by - pounds).max(0.0); }
+            }
         }
     }
 
@@ -396,6 +400,8 @@ impl Part for State {
             _ => None,
         }
     }
+
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { cards::thinks(self, look, who) }
 
     fn check(&self, look: &Look) -> Vec<String> {
         let mut out: Vec<String> = build::unknown(look).iter().map(|k| format!("{k} is not in the facts any more")).collect();
