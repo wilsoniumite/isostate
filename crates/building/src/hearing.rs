@@ -219,6 +219,7 @@ impl Building {
             match into {
                 Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Net { .. }) => {
                     p.town = t;
+                    p.hire_days = 0;
                     p.plan.town = t;
                     tray.book(p.party(), tag::OTHER, BookAct::Rehome { owner: p.party(), home: t });
                 }

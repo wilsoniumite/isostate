@@ -29,19 +29,25 @@ use ways::WayAct;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Turn { luck: u64, tray: u32, at: u32 }
 
-fn in_turn<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance: Chance, board: &Board, turns: &mut Vec<Turn>) {
+fn in_turn<A: Sync>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], chance: Chance, board: &Board, turns: &mut Vec<Turn>) {
+    const AT_ONCE: usize = 2048;
     turns.clear();
     for (n, tray) in trays.iter().enumerate() {
-        // Most ask for several things in a row, and draw once for all of them.
-        let mut last: Option<(Party, u64)> = None;
-        for (at, (who, ..)) in list(tray).iter().enumerate() {
-            let luck = match last {
-                Some((before, luck)) if before == *who => luck,
-                _ => chance.who(key_of(board, *who)).draw(),
+        let some = |(k, some): (usize, &[(Party, u32, A)])| {
+            // Most ask for several things in a row, and draw once for all of them.
+            let mut last: Option<(Party, u64)> = None;
+            let one = |(i, (who, ..)): (usize, &(Party, u32, A))| {
+                let luck = match last {
+                    Some((before, luck)) if before == *who => luck,
+                    _ => chance.who(key_of(board, *who)).draw(),
+                };
+                last = Some((*who, luck));
+                Turn { luck, tray: n as u32, at: (k * AT_ONCE + i) as u32 }
             };
-            last = Some((*who, luck));
-            turns.push(Turn { luck, tray: n as u32, at: at as u32 });
-        }
+            some.iter().enumerate().map(one).collect::<Vec<Turn>>()
+        };
+        let list = list(tray);
+        if list.len() <= AT_ONCE { turns.extend(some((0, list))); } else { turns.par_extend(list.par_chunks(AT_ONCE).enumerate().flat_map_iter(some)); }
     }
     turns.par_sort_unstable();
 }

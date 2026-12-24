@@ -335,6 +335,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         cut: Vec::new(),
         over: None,
         fresh: true,
+        hire_days: 0,
         also: extra.also,
         plan,
     }

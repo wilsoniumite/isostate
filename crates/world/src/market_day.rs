@@ -74,10 +74,11 @@ fn week_of(look: &Look, town: TownId) -> [Vec<WareId>; 7] {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Slip { town: TownId, ware: WareId, tray: u32, at: u32 }
 
-fn line_up<A>(trays: &[Tray], list: impl Fn(&Tray) -> &[(TownId, WareId, A)], slips: &mut Vec<Slip>) {
+fn line_up<A: Sync>(trays: &[Tray], list: impl Fn(&Tray) -> &[(TownId, WareId, A)], slips: &mut Vec<Slip>) {
     slips.clear();
     for (n, tray) in trays.iter().enumerate() {
-        slips.extend(list(tray).iter().enumerate().map(|(at, a)| Slip { town: a.0, ware: a.1, tray: n as u32, at: at as u32 }));
+        let one = |(at, a): (usize, &(TownId, WareId, A))| Slip { town: a.0, ware: a.1, tray: n as u32, at: at as u32 };
+        slips.par_extend(list(tray).par_iter().enumerate().with_min_len(2048).map(one));
     }
     slips.par_sort_unstable();
 }

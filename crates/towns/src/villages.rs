@@ -112,16 +112,17 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let t = &me.towns[id];
     let ours = |g: GroupId| look.board.groups.get(g).is_some_and(|l| l.town == id && l.gone.is_none());
     let tenant = |l: &Let| if l.shop { None } else if let Party::Group(g) = look.books.deal(l.deal).from { Some(g).filter(|g| ours(*g)) } else { None };
+    let tenants: Vec<Option<GroupId>> = lets.iter().map(tenant).collect();
     let mut rooms: BTreeMap<GroupId, f64> = BTreeMap::new();
-    for l in lets { if let Some(g) = tenant(l) { *rooms.entry(g).or_default() += l.rooms as f64; } }
+    for (l, g) in lets.iter().zip(&tenants) { if let Some(g) = g { *rooms.entry(*g).or_default() += l.rooms as f64; } }
 
     let heads = |g: GroupId| look.board.groups.get(g).map_or(0.0, |l| (l.women + l.men + l.children) as f64);
     let kind = |g: GroupId| look.board.groups[g].lives_on as usize;
     // Everybody of each kind, and those of them who live out there.
     let (mut all, mut outside) = ([0.0f64; board::LIVINGS.len()], [0.0f64; board::LIVINGS.len()]);
     let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
-    for l in lets {
-        let Some(g) = tenant(l) else { continue };
+    for (l, g) in lets.iter().zip(tenants) {
+        let Some(g) = g else { continue };
         let Some(v) = me.streets.get(l.street).and_then(|a| a.as_ref()).and_then(|a| a.village) else { continue };
         let n = heads(g) * l.rooms as f64 / rooms[&g].max(1.0e-9);
         *out.entry(v).or_default() += n;
