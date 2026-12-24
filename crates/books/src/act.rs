@@ -138,8 +138,8 @@ pub(crate) fn close(b: &mut Books, owner: Party, day: Day) -> bool {
     }
     for id in of.owes.into_iter().chain(of.owed) {
         if let Terms::Trust { owed, .. } = b.deals[id].terms {
-            let to = b.deals[id].to;
-            b.trust.loses(to, owed, day);
+            let (to, from) = (b.deals[id].to, b.deals[id].from);
+            b.trust.loses(to, from, owed, day);
         }
         finish(b, id, day);
     }
@@ -704,7 +704,8 @@ fn write_off(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
     if let Terms::Trust { owed, .. } = b.deals[id].terms {
         let (lost, to) = (coin.min(owed), b.deals[id].to);
         owe(b, id, -lost.0);
-        b.trust.loses(to, lost, day);
+        let from = b.deals[id].from;
+        b.trust.loses(to, from, lost, day);
         if lost == owed { finish(b, id, day); }
         return BookDone::Paid(lost);
     }

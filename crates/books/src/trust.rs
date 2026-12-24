@@ -58,7 +58,13 @@ pub(crate) struct Names {
     names: BTreeMap<Party, Name>,
     /// By seller, then buyer.
     pairs: BTreeMap<(Party, Party), Known>,
+    /// What each seller let buyers of a kind have (families, works, merchants), and never saw again. Families may pay worse than shops, and
+    /// whoever has learnt that asks more of them and not of the others.
+    kinds: BTreeMap<(Party, u8), Sold>,
 }
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+struct Sold { gave: Coin, lost: Coin, on: Day }
 
 impl Name {
     /// Old stories fade before a new one is told.
@@ -84,6 +90,7 @@ impl Names {
     /// Somebody let somebody else have so much.
     pub fn gives(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
         self.of(seller, day).gave += much;
+        self.sold(seller, buyer, day).gave += much;
         self.of(buyer, day);
         self.pairs.entry((seller, buyer)).or_insert(Known { since: day, ..Known::default() });
     }
@@ -102,7 +109,20 @@ impl Names {
         if paid >= due { (known.kept, known.late) = (known.kept.saturating_add(1), 0) } else { known.late = known.late.saturating_add(1); known.kept /= 2; }
     }
 
-    pub fn loses(&mut self, seller: Party, much: Coin, day: Day) { self.of(seller, day).lost += much; }
+    pub fn loses(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
+        self.of(seller, day).lost += much;
+        self.sold(seller, buyer, day).lost += much;
+    }
+
+    fn sold(&mut self, seller: Party, buyer: Party, day: Day) -> &mut Sold {
+        let sold = self.kinds.entry((seller, crate::index::place(buyer).0 as u8)).or_insert(Sold { on: day, ..Sold::default() });
+        let days = (day - sold.on).max(0);
+        sold.on = day;
+        for c in [&mut sold.gave, &mut sold.lost] { c.0 = (c.0 as i128 * HALF as i128 / (HALF + days) as i128) as i64; }
+        sold
+    }
+    /// What a seller let buyers of the same kind have, and what of that he lost.
+    pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.kinds.get(&(seller, crate::index::place(buyer).0 as u8)).map_or([Coin::NONE; 2], |s| [s.gave, s.lost]) }
 
     /// Somebody else has the shop now, and what was said of the last one is no story about him.
     pub fn anew(&mut self, who: Party) {
@@ -120,6 +140,7 @@ impl Names {
     pub fn forget(&mut self, who: Party) {
         self.names.remove(&who);
         self.pairs.retain(|(seller, buyer), _| *buyer != who && *seller != who);
+        self.kinds.retain(|(seller, _), _| *seller != who);
     }
 }
 

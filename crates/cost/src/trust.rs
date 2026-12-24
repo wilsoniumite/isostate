@@ -97,7 +97,7 @@ impl Buyer {
         let by_worth = self.line.worth.to_f64() - has - others;
         let most = by_trade.min(by_worth).min(gives.lets.to_f64());
         if most <= 0.0 { return None; }
-        let adds = gives.asks as f64 * days as f64 / 365.0 + risk(look, seller, gives) * (1.5 - believed);
+        let adds = gives.asks as f64 * days as f64 / 365.0 + risk(look, seller, self.who, gives) * (1.5 - believed);
         Some(OnTrust { most: Coin::from_f64(most), adds, days })
     }
 }
@@ -118,11 +118,11 @@ fn keeps(look: &Look, good: GoodId) -> i32 {
 }
 
 /// Of a pound that somebody lets others have, what he reckons never to see again. He begins with what everybody says,
-/// and every pound that he gave himself weighs beside that.
-fn risk(look: &Look, seller: Party, line: &TrustLine) -> f64 {
-    let own = look.books.name(seller).copied().unwrap_or_default();
+/// and every pound that he gave to such people himself weighs beside that: to families, to shops, to merchants.
+fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
+    let [gave, lost] = look.books.with_such(seller, buyer);
     let told = line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN);
-    ((own.lost.to_f64() + look.given(&BAD_DEBTS) * told) / (own.gave.to_f64() + told).max(1.0)).min(1.0)
+    ((lost.to_f64() + look.given(&BAD_DEBTS) * told) / (gave.to_f64() + told).max(1.0)).min(1.0)
 }
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he
@@ -135,7 +135,7 @@ pub fn takes_word(look: &Look, taker: Party, deal: DealId) -> Option<f64> {
     // Whoever has it now puts his name on it too.
     let best = backs.iter().copied().chain([d.to]).filter(|w| *w != taker).filter_map(good).fold(good(d.from)?, f64::max);
     if d.from != taker && best < look.given(&KNOWN_HOUSE) { return None; }
-    let (asks, lost) = in_trade(look, taker).map_or((look.given(&WAITING), look.given(&BAD_DEBTS)), |l| (l.asks as f64, risk(look, taker, l)));
+    let (asks, lost) = in_trade(look, taker).map_or((look.given(&WAITING), look.given(&BAD_DEBTS)), |l| (l.asks as f64, risk(look, taker, d.from, l)));
     let year = (d.until.map_or(30, |u| (u - look.day).max(1)) as f64 / 365.0).max(1.0 / 365.0);
     Some(if d.from == taker { 0.0 } else { asks + lost * (1.5 - best) / year })
 }

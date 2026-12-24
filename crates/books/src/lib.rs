@@ -401,6 +401,8 @@ impl Books {
     pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
     /// What people say of how somebody pays for what he has on trust. None of whoever never had anything so.
     pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
+    /// What a seller let buyers of the same kind as this one have in the last years, and what of that he never saw again.
+    pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.trust.with_such(seller, buyer) }
     /// On the first day of an old country: these two have done business for years. So many promises were kept, each as large as this one,
     /// that was given on that day.
     pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) { self.trust.old_custom(seller, buyer, kept, much, since); }
