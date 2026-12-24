@@ -129,7 +129,7 @@ fn together(world: &World) {
     let sold: f64 = towns.iter().map(|t| facts.goods.ids().map(|g| board.wares[(*t, ware(g))].sold.to_f64() * price(*t, g)).sum::<f64>()).sum::<f64>() * 7.0 / 30.0;
     println!("  merchants have {lies:.0} pounds of goods in store, {:.2} weeks of all that is sold; {:.0} pounds a month go from town to town", lies / sold.max(1e-9), board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>());
     // How long they mean a shelf to last that is filled from another town, beside what is laid in for a season, each weighed by what it sells.
-    let (mut means, mut sells) = (0.0, 0.0);
+    let (mut means, mut sells, mut each) = (0.0, 0.0, Vec::new());
     let mut houses: Vec<Party> = world.books().stores().map(|(_, s)| s.owner).filter(|o| matches!(o, Party::Merchant(_))).collect();
     houses.sort_unstable();
     houses.dedup();
@@ -141,9 +141,11 @@ fn together(world: &World) {
             if of(".buys") > 0.0 || week <= 0.0 { continue; }
             means += (want - of(".laid")).max(0.0) * of(".worth");
             sells += week;
+            each.push((want - of(".laid")).max(0.0) / of(".sells"));
         }
     }
-    println!("  what they fetch from other towns they mean to last {:.2} weeks", means / f64::max(sells, 1e-9));
+    each.sort_by(f64::total_cmp);
+    println!("  what they fetch from other towns they mean to last {:.2} weeks, the middle one of {} shelves {:.2}", means / f64::max(sells, 1e-9), each.len(), each.get(each.len() / 2).copied().unwrap_or(0.0));
     println!("  oldest news anywhere {:.0} days; what each market said is kept in {} sheets", board.hearing.oldest(), board.hearing.sheets.rows().iter().map(Vec::len).sum::<usize>());
 }
 

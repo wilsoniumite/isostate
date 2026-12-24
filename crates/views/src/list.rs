@@ -87,6 +87,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("goes", F::Good, D::Flows).needs(Needs::Good).of("went").may(TOWN).whole(drawn!(goods::where_goes)).empty("view.empty.no_trade"),
     view("price", F::Good, D::Ground).needs(Needs::Good).of("price").ink(0).empty("view.empty.nobody_sells"),
     view("cost", F::Good, D::Ground).needs(Needs::Good).of("cost").ink(0).empty("view.empty.nobody_can"),
+    view("price_told", F::Good, D::Ground).needs(Needs::GoodAndTown).own(folk::price_told).ink(0).by_ratio().empty("view.empty.nobody_told"),
     view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().empty("view.empty.no_gap"),
     view("use", F::Good, D::Ground).needs(Needs::Good).of("use_a_head").ink(1).empty("view.empty.nobody_uses"),
     view("surplus", F::Good, D::Discs).needs(Needs::Good).of("surplus").sides().empty("view.empty.nobody_uses"),

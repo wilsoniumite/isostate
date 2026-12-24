@@ -4,13 +4,13 @@
 use crate::colour::{self, Shades, solid, tint};
 use crate::goods::sent;
 use crate::lay::{self, LARGEST_DISC, LARGEST_SQUARE, Laid, across, nearness, top_of, wide};
-use crate::numbers::{fetch, town_of};
+use crate::numbers::{Numbers, fetch, town_of};
 use crate::places::{town_at, works_near};
 use crate::{Asked, ends, key};
 use base::*;
 use board::{Thing, WorksLine, WorksState};
 use facts::Ware;
-use record::{ALL, At, MeasureId};
+use record::{ALL, At, MeasureId, Over, Scale};
 use scene::{Colour, Disc, FlowLine, Layer};
 use std::collections::BTreeMap;
 
@@ -209,6 +209,21 @@ pub(crate) fn hears(asked: &Asked) -> Laid {
         None => Vec::new(),
     };
     laid
+}
+
+/// What a merchant of the chosen town has heard that a thing costs in each of the others. Laid beside what it does cost there, it
+/// says how old his news is.
+pub(crate) fn price_told(asked: &Asked, _: Day) -> Numbers {
+    let board = &asked.sight.board;
+    let mut at = Vec::new();
+    if let (Some(here), Some(ware)) = (asked.chosen.town, asked.chosen.ware) {
+        for (t, _) in board.towns_alive() {
+            let line = board.ware_heard(here, board::LivesOn::Business, t, ware);
+            if let Some(p) = line.price { at.push((At::Town(t), p.to_f64() as f32)); }
+        }
+        at.sort_by_key(|a| a.0);
+    }
+    Numbers { over: Over::Towns, unit: Unit::PoundsEach, scale: Scale::Ratio, at }
 }
 
 /// What the town under the pointer has to do with it.
