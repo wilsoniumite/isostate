@@ -454,6 +454,14 @@ impl Hall {
         by_bill.max(took)
     }
 
+    /// The part of that which is for houses that the law asked for: whoever ordered a school pays for its roof as well as for its
+    /// teacher. A town that had to find it had eight schools, menders at the door and nothing left for whoever taught there.
+    pub fn mending_of_law(&self, look: &Look, force: &crate::laws::InForce) -> f64 {
+        let by_bill: f64 = self.places.iter().map(|p| p.upkeep).sum();
+        let of_law: f64 = self.places.iter().map(|p| p.upkeep * crate::services::SERVICES[p.service as usize].paid(force)).sum();
+        if by_bill > 0.0 { self.mending(look) * of_law / by_bill } else { 0.0 }
+    }
+
     /// Houses that were pulled down, by the player or because they were never mended.
     pub fn forget_ruins(&mut self, look: &Look) { self.places.retain(|p| look.land.sites.get(p.site).is_some_and(|s| s.gone.is_none())); }
 

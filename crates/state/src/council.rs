@@ -208,13 +208,14 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // by all and does not have to be found here.
     let sold: f64 = c.hall.sold.iter().map(|x| x.1 * 12.0 * hall::price(look, t, x.0).unwrap_or(0.0)).sum();
     // Roofs come before anything that is done under them.
-    let mending = c.hall.mending(look);
+    let of_law = c.hall.mending_of_law(look, force);
+    let mending = c.hall.mending(look) - of_law;
     let means = could + sold - mending;
     chores::plan(&mut c.hall, look, force, &reach, &roads, means);
     c.roads = roads.links;
     c.lamp = c.hall.places.iter().find(|p| services::SERVICES[p.service as usize].key == "lamps").and_then(|p| chores::lamp_light(look, t, p.size)).map(|l| l.0);
 
-    // What the government owes it: the chores the law asks for, what it still pays on houses
+    // What the government owes it: the chores the law asks for and the roofs over them, what it still pays on houses
     // built for them, and what it saves for the next.
     build::as_the_law_stands(&mut c.hall, force);
     let saving = build::saving(&c.hall, look);
@@ -226,7 +227,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if let Some((project, _)) = wanting { tray.call(board::Call::Halt { project, how: board::Halt::Must, why: Said::new("state.why.must") }); }
     let rest = wanting.map_or(0.0, |w| w.1);
     let kept = saving * of_wish;
-    c.grant = c.hall.of_law + law_loans + kept + rest;
+    c.grant = c.hall.of_law + of_law + law_loans + kept + rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, the poor, a chest for some months, and what it saves for.
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
@@ -297,7 +298,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
             meet(s, &mut c, look, &mut Tray::new(), force, t, 1.0);
             if c.stands {
                 c.hall.as_ever(look, tray);
-                let need = c.hall.need - c.hall.of_law + c.hall.mending(look);
+                let need = c.hall.need - c.hall.of_law + c.hall.mending(look) - c.hall.mending_of_law(look, force);
                 c.rate = sums::level(look, &[(c.base, 1.0)], need);
                 let brings = sums::brings(look, c.rate) * c.base;
                 c.hall.took.add(Why::Tax, brings);
