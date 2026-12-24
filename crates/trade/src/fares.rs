@@ -89,6 +89,9 @@ pub(crate) struct Kilometre {
     pub hours: f64,
     pub days: f64,
     pub sure: bool,
+    /// What of `burns` and of `waiting` is for the beasts themselves, and is it only their price that nobody knows?
+    beast: [f64; 2],
+    only_beast: bool,
 }
 impl Kilometre {
     pub fn whole(&self) -> f64 { self.hands + self.burns + self.vehicle + self.waiting + self.keeps }
@@ -96,6 +99,18 @@ impl Kilometre {
         let mine = [&mut self.hands, &mut self.burns, &mut self.vehicle, &mut self.waiting, &mut self.keeps, &mut self.hands_h, &mut self.hours, &mut self.days];
         for (x, y) in mine.into_iter().zip([k.hands, k.burns, k.vehicle, k.waiting, k.keeps, k.hands_h, k.hours, k.days]) { *x += y * part; }
         self.sure &= k.sure;
+    }
+    /// The same with beasts that cost less, so that all of it comes to no more than `most`. What they eat stays what it is.
+    fn beasts_for(mut self, most: f64, keeps: f64) -> Kilometre {
+        let beast = self.beast[0] + self.beast[1];
+        let less = ((self.whole() - most) / (1.0 + keeps)).clamp(0.0, beast);
+        if less <= 0.0 { return self; }
+        self.burns -= self.beast[0] * less / beast;
+        self.waiting -= self.beast[1] * less / beast;
+        self.keeps -= less * keeps;
+        self.beast = self.beast.map(|b| b * (1.0 - less / beast));
+        self.sure |= self.only_beast;
+        self
     }
 }
 
@@ -107,19 +122,20 @@ pub(crate) fn driven(sees: &Sees, kind: usize, at: usize, c: &Kind) -> Kilometre
     let all = || teams.iter().map(|t| kilometre(sees, t));
     let work: f64 = sees.drawn.iter().zip(teams).map(|w| w.0).sum();
     if work <= 0.0 { return all().min_by(|a, b| b.sure.cmp(&a.sure).then(a.whole().total_cmp(&b.whole()))).unwrap_or_else(|| kilometre(sees, c)); }
-    // A horse that is past work is followed by whatever does its work for least by then. So it costs no more than the best of the others
-    // would, though a horse should fetch a hundred pounds this week; but the days and the hours are those of the horse.
+    // A horse that is past work is followed by whatever does its work for least by then. So the beast costs him no more than would make up for what
+    // the best of the others saves, though a horse should fetch a hundred pounds this week. What it eats it eats: as long as that was taken from
+    // the others too, oats seemed worth nothing to whoever had horses, and with oxen for sale in a town its horses stood before empty mangers.
     let best = all().filter(|k| k.sure).min_by(|a, b| a.whole().total_cmp(&b.whole()));
     let mut mean = Kilometre { sure: true, ..Kilometre::default() };
     for (k, part) in all().zip(sees.drawn).filter(|x| *x.1 > 0.0) {
-        let k = match best { Some(b) if !k.sure || b.whole() < k.whole() => Kilometre { hands_h: k.hands_h, hours: k.hours, days: k.days, ..b }, _ => k };
-        mean.add(&k, part / work);
+        mean.add(&best.map_or(k, |b| k.beasts_for(b.whole(), sees.keeps)), part / work);
     }
     mean
 }
 
 pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
     let speed = c.km_an_hour.max(0.01);
+    let mut others = true;
     let mut k = Kilometre { sure: true, hours: 1.0 / speed, days: 1.0 / (speed * c.hours_a_day.max(0.1)), ..Kilometre::default() };
     for (trade, n) in &c.crew {
         let hours = n / speed;
@@ -132,11 +148,14 @@ pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
             // A beast is not burnt. It stands in the yard for years, half of what was paid for it is tied up in the mean, and
             // when it is past work the butcher gives something for it: for an ox most of what it cost.
             (Some(p), Some((years, killed))) => {
-                k.burns += (p - killed.min(p)) * n;
-                k.waiting += sees.patience * 0.5 * (p + killed.min(p)) * n * years;
+                let [worn, waits] = [(p - killed.min(p)) * n, sees.patience * 0.5 * (p + killed.min(p)) * n * years];
+                k.beast = [k.beast[0] + worn, k.beast[1] + waits];
+                k.burns += worn;
+                k.waiting += waits;
             }
             (Some(p), None) => k.burns += p * n,
-            (None, _) => k.sure = false,
+            (None, Some(_)) => (k.sure, k.only_beast) = (false, true),
+            (None, None) => (k.sure, others) = (false, false),
         }
     }
     if let Some(vehicle) = c.vehicle {
@@ -145,14 +164,17 @@ pub(crate) fn kilometre(sees: &Sees, c: &Kind) -> Kilometre {
                 k.vehicle = p / c.life_km.max(1.0);
                 // On average it is half worn, and half of what was paid is still tied up.
                 let a_year = speed * c.hours_a_day.max(0.1) * sees.work_days * sees.under_way;
-                k.waiting = sees.patience * p * 0.5 / a_year;
+                k.waiting += sees.patience * p * 0.5 / a_year;
             }
-            None => k.sure = false,
+            None => (k.sure, others) = (false, false),
         }
     }
     if !k.sure {
         // What has no price yet is taken to cost as much again as everything else.
-        k.burns += (k.hands + k.burns + k.vehicle).max(sees.hour / speed);
+        let guess = (k.hands + k.burns + k.vehicle).max(sees.hour / speed);
+        k.burns += guess;
+        k.only_beast &= others;
+        if k.only_beast { k.beast[0] += guess; }
     }
     k.keeps = (k.hands + k.burns + k.vehicle + k.waiting) * sees.keeps;
     k
