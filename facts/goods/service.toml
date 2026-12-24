@@ -321,7 +321,7 @@ family = "service"
 measure = "journey"
 half_spoiled_days = 0.05
 travels = "never"
-serves = { pleasure = 2, food = 0.003, room = 0.0027 }
+serves = { pleasure = 2, food = 0.003, table = 0.004, room = 0.0027 }
 common = 1000
 wikipedia = "Inn"
 mark = "unchecked"

@@ -7,7 +7,7 @@
 //! own rules.
 //!
 //! A game can open later than 1750. Then the years between are gone through first, and what came of
-//! them stands in [`Past`] (`TREATIES.md`, 125 and 126).
+//! them stands in [`Past`] (`TREATIES.md`, 128 and 129).
 
 use base::*;
 use crate::LivesOn;

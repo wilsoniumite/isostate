@@ -19,6 +19,7 @@
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
 //! | `using` | eating, burning, wearing out |
+//! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
 //! | `season` | hours for hire in another town, for some weeks |
@@ -49,6 +50,7 @@ mod dying;
 mod frontier;
 mod given;
 mod group;
+mod hours;
 mod kit;
 mod learning;
 mod lends;

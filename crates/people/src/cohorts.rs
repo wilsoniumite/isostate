@@ -106,7 +106,7 @@ impl Cohorts {
 
     /// What a child earns for its parents before it leaves them, as a share of what a couple has.
     /// The mother's hours for pay are taken to come to a third of the father's.
-    fn earned(&self, from: f64) -> f64 { (from.max(9.0) as usize..GROWN as usize).map(|a| self.ages.works[a]).sum::<f64>() / GROWN / (4.0 / 3.0) }
+    fn earned(&self, from: f64) -> f64 { (from.max(9.0) as usize..GROWN as usize).map(|a| self.ages.does(a as f64, 0.5)).sum::<f64>() / GROWN / (4.0 / 3.0) }
 
     /// One year later.
     pub fn year(&mut self, t: &Times) {

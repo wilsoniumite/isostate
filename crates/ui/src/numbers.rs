@@ -131,7 +131,8 @@ impl Words {
         } else if size >= 99.5 {
             plain(size, 0)
         } else if size >= 9.95 {
-            trimmed(plain(size, if unit == Unit::Ratio { 1 } else { 0 }))
+            // A day of ten hours and a half is no day of ten.
+            trimmed(plain(size, if matches!(unit, Unit::Ratio | Unit::Hours) { 1 } else { 0 }))
         } else if size >= 0.995 {
             trimmed(plain(size, if unit == Unit::Ratio { 2 } else { 1 }))
         } else {

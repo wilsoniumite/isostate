@@ -73,6 +73,7 @@ static GRAPHS: &[GraphSpec] = &[
     graph("ways", K::SharesOverTime, A::Region, &["carried_road", "carried_canal", "carried_river", "carried_sea", "carried_rail"]),
     graph("land", K::SharesOverTime, A::RegionOrTown, &["fields", "grass", "woods", "built", "wild_land"]),
     graph("income_from", K::SharesOverTime, A::RegionOrTown, &["income_wages", "income_business", "income_rent", "income_shares", "income_relief"]),
+    graph("days_of_a_year", K::SharesOverTime, A::RegionOrTown, &["worked_days", "holy_days", "mondays_off", "saturdays_off", "holidays_off"]),
     graph("buyers", K::SharesOverTime, A::Good, &["bought_by_people", "bought_by_works", "bought_by_builders", "bought_by_merchants", "bought_by_public"]),
     // A price and what it is made of.
     graph("price_parts", K::Parts, A::Good, &["cost_goods", "cost_fuel", "cost_wages", "cost_ground", "cost_wear", "cost_waiting", "cost_carriage"]),

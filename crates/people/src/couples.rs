@@ -157,7 +157,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
     let hours = pay * ctx.given(&CHILD_HOLDS) * out_for_hire(ctx, g);
     // It earns from about ten, or from the end of school, where hands find work; and until it leaves.
     let start = school_to.max(town.times.work_from).max(9.0) as usize;
-    let strong: f64 = (start..GROWN as usize).map(|a| Ages::at(&ctx.ages.works, a as f64)).sum();
+    let strong: f64 = (start..GROWN as usize).map(|a| ctx.ages.does(a as f64, 0.5)).sum();
     let earns = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].pay[MEN]) * finds_work(g) * strong / GROWN;
     // Whoever has next to nothing cannot give more for it than that.
     ((keep + bed + fees + hours - earns).max(0.0) / has).min(1.0)

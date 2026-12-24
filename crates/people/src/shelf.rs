@@ -16,6 +16,11 @@
 //!   next cheapest. Otherwise people would wait for cheap potatoes, of which there is one
 //!   sack for twenty, and starve beside the flour.
 //!
+//! * some things can give only a part of a want, however cheap they are: shoes are no coat, and
+//!   nobody dines on sugar (`at_most` in the facts);
+//! * much of what is bought serves another want along the way. Bacon is bought because it is
+//!   liked, and it fills as well, so there is less bread to buy ([`Shelf::along`]).
+//!
 //! What a single group adds is only how much of the want it can afford ([`crate::purse`])
 //! and which of the goods it has no stove or wire for.
 //!
@@ -73,7 +78,14 @@ pub(crate) struct Offer {
     pub every: u8,
     /// Which of the wants it serves it is bought for here, by place in `HomeGood::serves`.
     pub main: u8,
+    /// How strongly it pulls at somebody who asks of it only that it fills him, whatever it is bought for
+    /// otherwise: the cube of its pull, as for the cheapest form of a want. Nought for what is no food.
+    pub fills: f64,
 }
+
+/// Of what is bought for one want, how many units of another each unit of it brings.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Along { pub with: u8, pub of: u8, pub liked: f32, pub plain: f32 }
 
 /// How a want is filled from all that is for sale.
 #[derive(Clone, Copy, Debug, Default)]
@@ -87,16 +99,20 @@ struct Filled {
     cost: f64,
 }
 
-/// Fills one unit of a want from a list of goods: the pull of each, the share of those who ask
-/// for it that get it, and pounds for a unit. Whatever pulls so strongly that one would ask for
-/// more of it than the whole unit is asked for whole, and gives as much as comes.
-fn fill(list: &mut [(f64, f64, f64)]) -> Filled {
-    list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.total_cmp(&b.2)));
+/// One good among those that fill a want: its pull, the share of those who ask for it that get it,
+/// pounds for a unit, and the most of the want that can come of it.
+type One = (f64, f64, f64, f64);
+
+/// Fills one unit of a want from a list of goods. Whatever pulls so strongly that one would ask for
+/// more of it than can come of it is asked for as far as that goes, and gives as much as comes.
+fn fill(list: &mut [One]) -> Filled {
+    let strong = |g: &One| g.0 / g.3.max(1e-9);
+    list.sort_by(|a, b| strong(b).total_cmp(&strong(a)).then(a.2.total_cmp(&b.2)));
     let mut out = Filled { left: 1.0, pool: list.iter().map(|g| g.0 * g.1).sum(), ..Filled::default() };
     let mut whole = 0;
-    for (pull, sure, unit) in list.iter() {
-        if out.left <= 0.0 || out.left * pull <= out.pool { break; }
-        let comes = sure.min(out.left);
+    for (pull, sure, unit, most) in list.iter() {
+        if out.left <= 0.0 || out.left * pull <= out.pool * most { break; }
+        let comes = (sure * most).min(out.left);
         out.left -= comes;
         out.units += comes;
         out.cost += comes * unit;
@@ -105,13 +121,29 @@ fn fill(list: &mut [(f64, f64, f64)]) -> Filled {
         out.pool = list[whole..].iter().map(|g| g.0 * g.1).sum();
     }
     if out.pool > 0.0 && out.left > 0.0 {
-        for (pull, sure, unit) in &list[whole..] {
+        for (pull, sure, unit, _) in &list[whole..] {
             let comes = out.left * pull * sure / out.pool;
             out.units += comes;
             out.cost += comes * unit;
         }
     }
     out
+}
+
+/// Which part of a want each of some goods gives, where all of them can be had: by its pull and the
+/// most that can come of it.
+pub(crate) fn parts(goods: &[(f64, f64)]) -> Vec<f64> {
+    let mut parts = vec![0.0; goods.len()];
+    let mut order: Vec<usize> = (0..goods.len()).filter(|n| goods[*n].0 > 0.0).collect();
+    let strong = |n: usize| goods[n].0 / goods[n].1.max(1e-9);
+    order.sort_by(|a, b| strong(*b).total_cmp(&strong(*a)).then(a.cmp(b)));
+    let mut left = 1.0f64;
+    for (at, &n) in order.iter().enumerate() {
+        let pool: f64 = order[at..].iter().map(|m| goods[*m].0).sum();
+        parts[n] = (left * goods[n].0 / pool.max(f64::MIN_POSITIVE)).min(goods[n].1);
+        left = (left - parts[n]).max(0.0);
+    }
+    parts
 }
 
 /// Everything that serves one want.
@@ -146,6 +178,9 @@ impl Aisle {
 pub(crate) struct Shelf {
     pub offers: Vec<Offer>,
     pub aisles: Vec<Aisle>,
+    /// What comes along with what is bought for one want, of another: units for a unit, where it is bought
+    /// as people like it, and in its cheapest form.
+    pub along: Vec<Along>,
     /// On which day of the week each ware meets here, by [`WareId`].
     pub weekday: Vec<u8>,
     /// The goods of a home that meet on each day, the most needed first.
@@ -179,6 +214,8 @@ pub(crate) struct Among {
     all: f64,
     left_least: f64,
     all_least: f64,
+    /// The most of the want that can come of it.
+    most: f64,
     /// Pounds for a unit in the cheapest form, and the logarithm of a unit as people like it.
     pub least: f64,
     pub ln_more: f64,
@@ -189,11 +226,11 @@ impl Among {
     /// and which cannot use so much of the rest.
     fn share(&self, open: f64, miss: f64) -> f64 {
         let own = open * self.pull;
-        if own > 0.0 { (self.left * own / (self.all * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
+        if own > 0.0 { (self.left * own / (self.all * (1.0 - miss)).max(own)).min(self.most) } else { 0.0 }
     }
     fn share_least(&self, open: f64, miss: f64) -> f64 {
         let own = open * cube(self.pull);
-        if own > 0.0 { (self.left_least * own / (self.all_least * (1.0 - miss)).max(own)).min(1.0) } else { 0.0 }
+        if own > 0.0 { (self.left_least * own / (self.all_least * (1.0 - miss)).max(own)).min(self.most) } else { 0.0 }
     }
 }
 
@@ -332,6 +369,7 @@ impl Shelf {
                 // What it runs on cannot be had here, so it is only a thing to look at.
                 None => o.sure = 0.0,
             }
+            o.fills = self.fills(ctx, h, o.price + o.haul).map_or(0.0, |f| f.1);
         }
         self.offers[h] = o;
     }
@@ -350,6 +388,27 @@ impl Shelf {
 
     fn pull(&self, ctx: &Ctx, want: usize, unit: f64) -> f64 {
         maths::pow(unit.max(1e-9), -ctx.kit.wants[want].swaps)
+    }
+
+    /// Pounds for a unit of food in this good, if it were bought to fill somebody and for nothing else, and how
+    /// strongly it pulls by that ([`Offer::fills`]).
+    fn fills(&self, ctx: &Ctx, h: usize, price: f64) -> Option<(f64, f64)> {
+        let (food, k) = (ctx.kit.food?, &ctx.kit.goods[h]);
+        let much = k.serves.iter().find(|s| s.0 == food).filter(|_| k.lasts <= 0.0)?.1;
+        let unit = self.yearly(ctx, h, price)? / much;
+        Some((unit, cube(self.pull(ctx, food, unit))))
+    }
+
+    /// Measures a year of a good that is bought for something else, at a price, for somebody who has less
+    /// than keeps him alive and lacks so many units of food a year. He does not ask what a thing is
+    /// liked for. Of all that is for sale he takes what fills him for the least coin, for as much as he has for it.
+    pub fn to_fill(&self, ctx: &Ctx, h: usize, price: f64, lacks: f64, coin: Option<f64>) -> f64 {
+        let Some((unit, pull)) = self.fills(ctx, h, price) else { return 0.0 };
+        if Some(self.offers[h].main) == ctx.kit.goods[h].serves.iter().position(|s| Some(s.0) == ctx.kit.food).map(|n| n as u8) { return 0.0; }
+        let others: f64 = self.offers.iter().enumerate().filter(|o| o.0 != h).map(|(_, o)| o.fills * o.sure).sum();
+        let part = (pull / (pull + others).max(f64::MIN_POSITIVE)).min(ctx.kit.goods[h].at_most);
+        let units = coin.map_or(lacks, |c| lacks.min(c / unit.max(1e-12))) * part;
+        units * unit / self.yearly(ctx, h, price).unwrap_or(f64::INFINITY).max(1e-12)
     }
 
     /// A small liking for finished things while they are new in a town (design page 9).
@@ -389,7 +448,9 @@ impl Shelf {
             return Some(yearly / much);
         }
         let all: f64 = ctx.kit.goods[h].serves.iter().map(|&(b, n)| n * self.aisles[b].more).sum::<f64>() * self.beyond_walking(ctx.kit, h);
-        (all > 0.0).then(|| yearly * own / all)
+        // Where bacon fills for less than bread does, its taste is had for next to nothing, and not for
+        // nothing: people would eat it alone.
+        (all > 0.0).then(|| yearly * (own / all).max(ctx.given(&NEXT_TO_NOTHING) / much))
     }
 
     /// The cold of this week in this town, beside a cool country's year.
@@ -418,6 +479,7 @@ impl Shelf {
         if let Some(p) = line.price.or(line.next).or(line.slow).filter(|p| p.0 > 0) {
             self.rent = p.to_f64();
         }
+        self.along.clear();
         for (w, want) in kit.wants.iter().enumerate() {
             let mut sum = Aisle::default();
             let (mut liked, mut plain) = (Vec::with_capacity(want.goods.len()), Vec::with_capacity(want.goods.len()));
@@ -426,20 +488,31 @@ impl Shelf {
                 if !self.on_sale(kit, h as usize, w) { continue; }
                 sum.pull += o.pull * o.sure;
                 sum.pull_least += cube(o.pull) * o.sure;
-                liked.push((o.pull, o.sure, o.unit));
-                plain.push((cube(o.pull), o.sure, o.unit));
+                let most = kit.goods[h as usize].at_most;
+                liked.push((o.pull, o.sure, o.unit, most));
+                plain.push((cube(o.pull), o.sure, o.unit, most));
             }
             let (liked, plain) = (fill(&mut liked), fill(&mut plain));
+            let mut along = vec![[0.0f64; 2]; kit.wants.len()];
             let mut hours = 0.0;
             for &h in &want.goods {
                 if !self.on_sale(kit, h as usize, w) { continue; }
                 let kmh = if kit.goods[h as usize].seat { self.seat_kmh } else { kit.goods[h as usize].kmh };
                 let o = &mut self.offers[h as usize];
-                o.asked = if liked.pool > 0.0 { (liked.left * o.pull / liked.pool).min(1.0) } else { 1.0 };
+                let k = &kit.goods[h as usize];
+                o.asked = if liked.pool > 0.0 { (liked.left * o.pull / liked.pool).min(k.at_most) } else { k.at_most };
+                let simply = if plain.pool > 0.0 { (plain.left * cube(o.pull) / plain.pool).min(k.at_most) } else { k.at_most };
+                let much = k.serves[o.main as usize].1;
+                for (n, &(b, gives)) in k.serves.iter().enumerate() {
+                    if n != o.main as usize { along[b] = [along[b][0] + o.asked * o.sure * gives / much, along[b][1] + simply * o.sure * gives / much]; }
+                }
                 sum.units += o.asked * o.sure;
                 sum.cost += o.asked * o.sure * o.unit;
                 // A thousand kilometres beyond what one would have walked meanwhile take so long.
                 if want.hours > 0.0 { hours += o.asked * o.sure * 1000.0 / (kmh - kit.walks).max(0.1); }
+            }
+            for (b, [likes, simply]) in along.into_iter().enumerate().filter(|a| a.1[0] > 0.0 || a.1[1] > 0.0) {
+                self.along.push(Along { with: w as u8, of: b as u8, liked: (likes / sum.units.max(1e-9)) as f32, plain: (simply / plain.units.max(1e-9)) as f32 });
             }
             let a = &mut self.aisles[w];
             if want.hours > 0.0 && sum.units > 0.0 {
@@ -477,11 +550,38 @@ impl Shelf {
         w.least * a.cold * unit
     }
 
+    /// The goods for which coin goes that is spent on a want here, and which part of it each takes.
+    pub fn goes_on(&self, ctx: &Ctx, want: usize) -> Vec<(usize, f64)> {
+        let mut out: Vec<(usize, f64)> = ctx.kit.wants[want]
+            .goods
+            .iter()
+            .map(|h| *h as usize)
+            .filter(|h| self.on_sale(ctx.kit, *h, want))
+            .filter_map(|h| {
+                let o = &self.offers[h];
+                Some((h, o.asked * o.sure * self.yearly(ctx, h, o.price + o.haul)? / self.main(ctx.kit, h)?.1))
+            })
+            .collect();
+        let all: f64 = out.iter().map(|x| x.1).sum();
+        out.iter_mut().for_each(|x| x.1 /= all.max(1e-12));
+        out.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        out
+    }
+
     /// Lamp oil gives light and heat. It is bought for whichever would cost more to have another way,
     /// and the habit changes only when that is plain.
     fn bought_for(&mut self, ctx: &Ctx, h: usize) {
         let g = &ctx.kit.goods[h];
-        let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * self.aisles[w].more);
+        if g.always { return; }
+        // A want for which nothing is bought yet is worth what it would cost by the cheapest thing that
+        // serves it, if it were bought for that alone.
+        let alone = |w: usize| {
+            let goods = ctx.kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| self.offers[*b].sure > 0.0);
+            let each = goods.filter_map(|b| Some(self.yearly(ctx, b, self.offers[b].price + self.offers[b].haul)? / ctx.kit.goods[b].serves.iter().find(|s| s.0 == w)?.1));
+            each.fold(f64::INFINITY, f64::min)
+        };
+        let unit = |w: usize| if self.aisles[w].open() || Some(w) == ctx.kit.room { self.aisles[w].more } else { Some(alone(w)).filter(|x| x.is_finite()).unwrap_or(0.0) };
+        let worth = |n: usize| g.serves.get(n).map_or(0.0, |&(w, much)| much * unit(w));
         let now = self.offers[h].main as usize;
         if let Some(best) = (0..g.serves.len()).max_by(|a, b| worth(*a).total_cmp(&worth(*b)).then(b.cmp(a)))
             && worth(best) > 1.5 * worth(now)
@@ -575,28 +675,30 @@ impl Shelf {
             let (Some(unit), Some(yearly)) = (self.unit(ctx, h, price), self.yearly(ctx, h, price)) else { continue };
             s.serves = true;
             s.yearly[n] = yearly;
-            s.at[n] = self.among(ctx, w, unit, liking, &others);
+            s.at[n] = self.among(ctx, w, unit, (liking, ctx.kit.goods[h].at_most), &others);
         }
         Some(s)
     }
 
-    /// Everything else that is on sale for the same want: pull, how surely it is had, a unit.
-    fn beside(&self, kit: &Kit, h: usize, w: usize) -> Vec<(f64, f64, f64)> {
+    /// Everything else that is on sale for the same want.
+    fn beside(&self, kit: &Kit, h: usize, w: usize) -> Vec<One> {
         let beside = kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| *b != h && self.on_sale(kit, *b, w));
-        beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit)).collect()
+        beside.map(|b| (self.offers[b].pull, self.offers[b].sure, self.offers[b].unit, kit.goods[b].at_most)).collect()
     }
 
-    /// A good for which a unit of its want costs so much, among the others that are on sale.
-    fn among(&self, ctx: &Ctx, w: usize, unit: f64, liking: f64, others: &[(f64, f64, f64)]) -> Among {
+    /// A good for which a unit of its want costs so much, among the others that are on sale. `its`: how
+    /// it is liked as a new thing, and the most of the want that can come of it.
+    fn among(&self, ctx: &Ctx, w: usize, unit: f64, its: (f64, f64), others: &[One]) -> Among {
+        let (liking, most) = its;
         let pull = self.pull(ctx, w, unit) * liking;
         // Whoever asks for it reckons with getting it.
         let filled = |by: fn(f64) -> f64| {
-            let mut list: Vec<(f64, f64, f64)> = others.iter().map(|g| (by(g.0), g.1, g.2)).chain(std::iter::once((by(pull), 1.0, unit))).collect();
+            let mut list: Vec<One> = others.iter().map(|g| (by(g.0), g.1, g.2, g.3)).chain(std::iter::once((by(pull), 1.0, unit, most))).collect();
             fill(&mut list)
         };
         let (liked, plain) = (filled(|p| p), filled(cube));
         // Where it is asked for whole itself nothing is left for the rest.
-        let of = |f: &Filled, own: f64| if f.pool > 0.0 && f.left > 0.0 && f.left * own <= f.pool { (f.left, f.pool) } else { (1.0, own) };
+        let of = |f: &Filled, own: f64| if f.pool > 0.0 && f.left > 0.0 && f.left * own <= f.pool * most { (f.left, f.pool) } else { (1.0, own) };
         let ((left, all), (left_least, all_least)) = (of(&liked, pull), of(&plain, cube(pull)));
         Among {
             pull,
@@ -604,6 +706,7 @@ impl Shelf {
             all,
             left_least,
             all_least,
+            most,
             least: plain.cost / plain.units.max(f64::MIN_POSITIVE),
             ln_more: maths::ln((liked.cost / liked.units.max(f64::MIN_POSITIVE)).max(1e-12)),
         }
@@ -649,7 +752,7 @@ impl Shelf {
         let mut line = WishLine { good: k.good, want: WantId::new(main.0), steps: [WishStep::default(); WISH_STEPS] };
         let mut pounds = all * 4.0;
         for step in &mut line.steps {
-            let among = self.among(ctx, main.0, pounds * own / main.1, liking, &others);
+            let among = self.among(ctx, main.0, pounds * own / main.1, (liking, k.at_most), &others);
             let (mut many, mut homes) = (0.0, 0.0);
             for g in groups.iter().filter(|g| g.ln_worth != 0.0) {
                 let (measures, share) = self.a_year(kit, g, main, &among, would_open(kit, g, k));

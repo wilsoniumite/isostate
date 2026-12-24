@@ -314,6 +314,13 @@ pub struct Good {
     pub travels: Travels,
     /// Which wants it serves, and how much of a want one measure gives.
     pub serves: Bill,
+    /// The most of a want that can come of this one good, as a share, for each that it serves: a man
+    /// needs shoes, and they are no coat. Left out: all of it.
+    pub at_most: Option<f64>,
+    /// Of several wants that it serves, the one for whose sake anybody buys it, whatever the others cost.
+    /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
+    /// another way.
+    pub bought_for: Option<String>,
     /// Of what carries people: kilometres in an hour, from door to door. What serves the want for
     /// getting about says by this how many hours its kilometres take. Nought for a seat that is
     /// bought: how fast it goes, whoever sells it says.
@@ -889,6 +896,8 @@ pub struct Want {
     pub least: f64,
     /// As much as anybody has a use for in a year. Every want has an end.
     pub enough: f64,
+    /// How much more of it is enough for whoever does a year of the heaviest work, as a share.
+    pub by_work: f64,
     /// How soon it is worth less as one has more: 1 is even, 3 is quickly.
     pub sates: f64,
     /// Its weight in what is left of a purse after the least is bought.

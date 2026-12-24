@@ -32,8 +32,7 @@ impl Building {
     fn line_of(&self, night: &Night, board: &Board, id: ProjectId) -> Option<ProjectLine> {
         if let Some(p) = self.project(id) { 
             // Under a law on the working day it takes more hands for the same hours.
-            let law = board.effects.to(Some(p.town), "law.day_hours", None);
-            return Some(of_project(night, p, cost::day_by_law(night.givens, law)));
+            return Some(of_project(night, p, cost::day_hours_on(night.givens, board, p.town)));
         }
         if let Some(a) = self.past.get(&id) { return Some(a.line()); }
         if let Some(c) = self.companies.iter().find(|c| c.id == id) { return Some(of_company(c)); }

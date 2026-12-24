@@ -96,12 +96,13 @@ fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
         let need = crate::treasury::needs(s, look, &then);
         for i in 0..KINDS { pays[i] -= need * bears[i]; }
     }
-    if about("law.day_hours") {
-        // Last year's pay was for the day of the law in force. Each answer is held against a
-        // day without any law, at what an hour of that pay comes to.
-        let day = |law: Option<f64>| cost::day_by_law(look.givens, law);
-        let paid_for = day(s.book.in_force(look.facts).day_hours).max(1e-9);
-        let lost = (day(None) - day(then.day_hours)) / paid_for;
+    if about("law.day_hours") || about("law.free_days") {
+        // Last year's pay was for the year of the law in force. Each answer is held against a
+        // year without any law, at what an hour of that pay comes to.
+        let custom = custom(look);
+        let hours = |f: &InForce| cost::under_law(custom, f.day_hours, Some(f.free_days)).all();
+        let paid_for = hours(&s.book.in_force(look.facts)).max(1e-9);
+        let lost = (custom.all() - hours(&then)) / paid_for;
         for i in 0..KINDS { pays[i] -= kinds[i].wages * lost; }
     }
     if about("law.work_from_age") {
@@ -115,6 +116,20 @@ fn reckon(s: &State, look: &Look, law: LawId, answer: usize) -> [f32; KINDS] {
     std::array::from_fn(|i| if kinds[i].heads > 0.0 { (pays[i] / kinds[i].heads) as f32 } else { 0.0 })
 }
 
+/// The year of work as the people of the region have it by custom, on the mean of them.
+fn custom(look: &Look) -> board::YearOfWork {
+    let (mut sum, mut people) = ([0.0f64; 5], 0.0);
+    for (id, t) in look.board.towns_alive() {
+        let Some(y) = look.board.living.get(id).map(|l| l.year).filter(|y| y.hours > 0.0) else { continue };
+        let n = t.everybody() as f64;
+        for (s, x) in sum.iter_mut().zip([y.hours, y.church, y.mondays, y.saturdays, y.holidays]) { *s += x as f64 * n; }
+        people += n;
+    }
+    if people <= 0.0 { return cost::usual_year(look.givens); }
+    let [hours, church, mondays, saturdays, holidays] = sum.map(|s| (s / people) as f32);
+    board::YearOfWork { hours, church, mondays, saturdays, holidays }
+}
+
 /// Pounds for one child's year at school: what the towns spend on it, or what a teacher to
 /// forty would cost where no town has a school yet.
 fn school_year(s: &State, look: &Look) -> f64 {
@@ -126,7 +141,7 @@ fn school_year(s: &State, look: &Look) -> f64 {
             desks += p.size * look.facts.builds[p.build].rooms;
         }
     }
-    if desks > 0.0 { cost / desks } else { look.given(&cost::YEAR_HOURS) / 40.0 * teacher(s, look) }
+    if desks > 0.0 { cost / desks } else { cost::usual_day(look.givens, look.board) * cost::WORK_DAYS / 40.0 * teacher(s, look) }
 }
 
 /// An hour of a teacher at the seat.

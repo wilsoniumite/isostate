@@ -10,7 +10,7 @@ use facts::{Grows, Task};
 /// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town.
 pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
     let all = look.facts;
-    let year = cost::usual_day(look.givens) * cost::WORK_DAYS;
+    let year = cost::usual_day(look.givens, look.board) * cost::WORK_DAYS;
     let seat = crate::seat_of(opening);
     let schools = crate::old_universities(look, opening);
     let whole: f64 = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();

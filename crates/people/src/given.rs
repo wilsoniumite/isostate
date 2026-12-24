@@ -2,8 +2,8 @@
 //! rest is worth, how far ahead a family looks. What they do with it comes out.
 //!
 //! What others have to know as well stands once, in `cost`: how patient people are
-//! (`cost::WAITING`), how long they work in a year and what the first of them were paid
-//! (`cost::given::{YEAR_HOURS, WORKED_DAY, FIRST_WAGE}`).
+//! (`cost::WAITING`), how long they work in a year
+//! (`cost::year`), and what the first of them were paid (`cost::given::FIRST_WAGE`).
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
@@ -96,12 +96,29 @@ base::givens! { pub GIVENS:
     RENT_AT_MOST = 0.5, "share", Chosen, "a guess; the worth of a coin nearly always decides sooner";
 
     // Work
-    /// What an hour of rest is worth, in the units of worth of facts/people/wants.toml.
-    REST = 0.012, "worth", Chosen, "a guess: about a third of what a labourer of 1750 could buy with an hour's pay";
-    /// What an hour of rest later is worth beside one now, when somebody weighs putting a coin by.
-    LATER = 0.7, "share", Chosen, "a guess: some years of waiting";
+    /// What an hour of rest is worth where people work the year of 1750, in the units of worth of
+    /// facts/people/wants.toml.
+    REST = 0.012, "worth", WorkedOut, "a third of what an hour's pay is worth to a labourer of 1750 by the reckoning at the head of wants.toml (0.036)";
+    /// How much more a further hour of rest is worth as the year of work grows longer.
+    REST_BENDS = 5.0, "power", WorkedOut, "by the same reckoning an hour's pay was worth 0.0197 in 1904, when people worked 2,650 hours, 0.0049 in 1950 (2,050) and 0.0018 in 2002 (1,600; comparison/reading/spending.md): each tenth off the year goes with some two fifths off that";
+    /// Weeks over which somebody who finds work feels that he has no rest, and the other way round.
+    RESTS_WEEKS = 6.0, "weeks", Chosen, "a guess";
+    /// How many times the worth of an hour's rest an hour's pay has to be worth before anybody goes to work for it: the way there, and the tired evening.
+    TOIL = 1.7, "ratio", WorkedOut, "the mean of 1904, 1950 and 2002 in the same reckoning (1.7, 1.5 and 1.9). In 1750 it was 3: custom, and not the wish of those who worked, kept the days few";
+    /// Years over which the custom of a town follows what people there would like.
+    CUSTOM_YEARS = 20.0, "years", Chosen, "a guess: Voth has Saint Monday gone in the fifty years after 1750, others find it in Birmingham a century later";
+    /// Years over which a day grows shorter once those who work may agree among themselves.
+    AGREES_YEARS = 45.0, "years", Unchecked, "from memory: ten and a half hours before 1824, nine from 1872, eight by 1919";
+    /// The length of day that tires least for what is done in it, the way there and back counted.
+    SHORT_DAY = 7.8, "hours", Unchecked, "from memory: where the day has stood since the 1930s, while the year went on growing shorter by Saturdays and holidays";
+    /// The longest day that anybody keeps at all the year.
+    LONGEST_DAY = 12.0, "hours", Unchecked, "from memory of the first mills, meals left out";
+    /// Years for which a coin waits that is put by for rest: what an hour is worth then is counted at the patience of today.
+    LATER = 20.0, "years", Chosen, "a guess: from the middle of a working life to the end of it";
     /// How much less an hour of a woman does than a man's in work that asks for nothing but strength.
-    WEAKER = 0.5, "share", ReadBefore, "for day work of the 1750s that asked for no skill women had 0.60 of a man's pay (J. Humphries and J. Weisdorf 2015, table A1); the labourer's strength of 0.8 is all that parts them here, so (1 - 0.60) / 0.8. It is what they were paid, which may be less than what they did";
+    WEAKER = 0.25, "share", Chosen, "a guess: for day work of the 1750s that asked for no skill women had 0.60 of a man's pay (J. Humphries and J. Weisdorf 2015, table A1, read). How much of that was strength and how much closed doors is disputed (comparison/reading/spending.md); half of each is taken, at the labourer's strength of 0.8";
+    /// How much less women are paid than the same hands would bring, for the places that are left to them, until the law asks for a man's pay for a man's work and a generation has passed.
+    KEPT_DOWN = 0.25, "share", Chosen, "the other half of the same 0.60. Girls of the mills of 1833 earned what boys did until about sixteen, and women of thirty 0.43 of a man; the middle pay of all women stood at 0.51 of the men's in 1886, 0.47 in 1938 and 0.54 in 1970, and only then rose, to 0.81 in 2010 (the same page)";
     /// What somebody does who has only begun to learn a trade, beside one who knows it.
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
     /// Years of work over which half of those in a trade and more leave it.
@@ -126,19 +143,39 @@ base::givens! { pub GIVENS:
     QUICK_YEARS = 0.5, "years", Chosen, "design page 9: weeks, and half a year on the land";
 
     // The house
-    /// Hours of a long day that a home takes: water, fire, bread, washing, spinning for itself.
-    HOUSE_HOURS = 7.5, "hours", Unchecked, "from memory: some fifty hours a week about 1750 and still about 1900";
+    /// As much housework as a home of ordinary size has a use for in a day, in hours by hand: beyond it nothing is cleaner.
+    HOUSE_ENOUGH = 13.0, "hours a day", WorkedOut, "with the two below it, from three readings: 5 hours a home about 1750, 7.5 about 1900 with a tap and a range, 7 in 2005 when machines did three sevenths of it (comparison/reading/spending.md, point 4)";
+    /// How soon it is enough, as in facts/people/wants.toml.
+    HOUSE_SATES = 0.8, "power", WorkedOut, "the same";
+    /// What it weighs beside the wants there.
+    HOUSE_WEIGHT = 0.245, "worth", WorkedOut, "the same, with an hour of hers worth 1.8 times REST in 1750, 0.8 in 1904 and 0.12 in 2002";
+    /// What an hour of hers is worth on the first day, in hours of rest.
+    HOUR_AT_FIRST = 1.8, "ratio", WorkedOut, "an hour's pay is worth three hours of rest to a labourer of 1750, and hers was 0.6 of that";
+    /// Hours a day that a home of 1900 gave to what things and services have taken over since.
+    HOUSE_BY_HAND = 7.5, "hours a day", Read, "54 hours a week of a man and a woman together in 1900 (Ramey and Francis 2009, table 4, in the same page); goods/house.toml says of each machine what it saves in such a home";
     /// Rooms of a home that takes so much. One with more takes more by its rooms, to those who live
     /// in it or to their servants.
     HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
     /// The same for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
-    /// The part of all this that nothing takes away.
-    HOUSE_LEAST = 0.3, "share", Unchecked, "from memory: some fifteen to twenty hours a week are left about 2000";
+    /// The least that keeps a home going: fire, water and porridge.
+    HOUSE_LEAST = 2.2, "hours a day", Chosen, "a guess: less than half of what a home of 1750 gave";
     /// The part of a child's strength that the house has of it while it is at school.
     PUPILS_HELP = 0.2, "share", Chosen, "a guess: before and after school";
-    /// The part of it that falls to women by custom.
-    HOUSE_BY_WOMEN = 0.85, "share", Chosen, "a guess, and the same in every century, which is not true";
+    /// How much more than half of it falls to women who are not paid for any work.
+    HOUSE_CUSTOM = 0.45, "share", WorkedOut, "0.93 of it was theirs in 1900 and 0.64 in 2005 (the same page), when they worked for pay a twentieth and some seven tenths of what men did";
+    /// Units of a good table that a year of the best kept house adds for each grown person.
+    HOT_DINNERS = 0.2, "units a year", Chosen, "a guess: as much as twenty kilograms of meat, for a stew instead of cold bread";
+    /// The most of a want that is met by what comes for nothing. Whoever goes to church still goes to the fair, and buys half of what he would have.
+    AT_MOST_FREE = 0.5, "share", Chosen, "a guess: people want a change";
+    /// The least part of its price that somebody pays for the sake of the want for which he buys a thing, however much it is worth for others besides.
+    NEXT_TO_NOTHING = 0.05, "share", Chosen, "a guess: bacon that fills for less than bread is not liked for nothing, or people would eat it alone";
+    /// Days in which somebody who has just sat down in a place has had nothing yet that he could count on.
+    SITS_DOWN_DAYS = 60.0, "days", Chosen, "a guess: as many market days as it takes to have everything in the house once";
+    /// How well a house was kept in 1750, by the same measure.
+    KEPT_THEN = 0.38, "share", WorkedOut, "5 hours of the 13";
+    /// The part of what a crowded street does that stays outside the best kept house, beside one of 1750.
+    CLEAN_SAVES = 0.5, "share", Chosen, "a guess: hands and linen washed, milk kept covered, no lice; part of why children died less from 1900 on where nothing else had changed";
     /// Hours that a unit of home things gives back when it is a machine, a service or a pipe.
     HOURS_BACK = 3.0, "hours", Chosen, "facts/goods/house.toml counts about half of the hours a machine saves, at some 0.6 hours a unit; a guess at what that means for a home that did it all by hand";
     /// The part of the hours a wife could hire out that stays at home when her pay is her husband's.
@@ -210,7 +247,7 @@ base::givens! { pub GIVENS:
     /// How quickly a trade is learnt where there is no work of the kind.
     WITHOUT_WORK = 0.2, "share", Chosen, "a guess: from a father who used to do it";
     /// The part of a year for pay that a wife works, over a life with children in it.
-    HER_YEAR = 0.5, "share", Chosen, "a guess";
+    HER_YEAR = 0.3, "share", Read, "English budgets of 1750 to 1850: 35 in 100 wives in steady work, 25 now and then (Horrell, Humphries and Weisdorf 2022, in comparison/reading/spending.md, point 7)";
     /// What the grown know of a trade that is learnt in weeks when they have just taken it up.
     NEW_HAND = 0.6, "share", Chosen, "a guess";
     /// The same of a trade that takes longer.
@@ -272,8 +309,8 @@ base::givens! { pub GIVENS:
     OLD_DIE = 0.021, "a year", Unchecked, "from memory of English life tables";
     /// How that grows with each year of age.
     OLD_GROWS = 0.088, "a year", Unchecked, "Gompertz: it doubles in about eight years, in every country and century";
-    /// Food at which more does no more good, beside the least a body can live on.
-    WELL_FED = 1.7, "ratio", Chosen, "about 3,500 kilocalories a day of plain food";
+    /// Food at which more does no more good, beside the least a body can live on, for somebody whose table is as good as a labourer's of 1750 ([`GOOD_TABLE`]).
+    WELL_FED = 1.45, "ratio", Read, "2,977 kilocalories a day, the best fed national mean that was opened, over the 2,050 of the least (Harris, Floud and Hong 2015, appendix 1, in comparison/numbers/world.csv). It was 1.7 while meat counted for half as much again as it fills";
     /// How much likelier people die who have no more than the least.
     THIN = 0.6, "share", Chosen, "a guess: sickness finds the thin";
     /// How much of that the grown feel, beside children.
@@ -285,6 +322,15 @@ base::givens! { pub GIVENS:
     /// Food beside the least under which people are said to go hungry. One who is a hair under it
     /// may live to be old, and is nobody's hungry man.
     HUNGRY_UNDER = 0.93, "share", Unchecked, "from memory: hunger is reported where people have under 1,900 kilocalories a day for long; the least of wants.toml is 2,050";
+    /// The share of a day's work that a body can do on the least that keeps it alive.
+    TIRED = 0.7, "share", Unchecked, "from memory of R. W. Fogel: of the poorest fifth in England about 1790 most had the strength for a few hours of light work a day";
+    /// Food beside the least from which nobody is tired for want of it.
+    RESTED = 1.25, "ratio", Unchecked, "some 2,400 kilocalories a day, near what labouring families of 1750 had, whose hours are those that the recipes tell";
+    /// Units of good food a year at which somebody is as well fed as his bread says. With none of it he
+    /// is worse off, with much better.
+    GOOD_TABLE = 0.4, "units a year", Chosen, "a guess: what a labourer of 1750 has, some 20 kg of meat with milk and cheese";
+    /// How much better he can be fed by it as sickness sees it.
+    TABLE_HELPS = 0.2, "share", Chosen, "a guess: meat and milk against rickets, wasting and the fevers that find the thin";
     /// Weeks over which a body forgets what it ate.
     BODY_WEEKS = 8.0, "weeks", Chosen, "a guess: two months of fat";
     /// How much likelier the young and the old die without any fire.

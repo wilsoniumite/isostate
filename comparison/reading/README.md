@@ -29,9 +29,9 @@ table says which, and who takes them up (names of briefs in `.claude/workflows/m
 | Hunger and fever do not know each other | Most who die in a famine die of fever, the small and the old first | `lives` |
 | The hungry are asked for no passage money, sail or stay, and nobody ever goes home | The passage cost half a year's pay, so the poorest could not go; many took to the roads towards towns; two in five came back | `lives` |
 | Smoking never raises deaths, coal smoke is nowhere, clean water and drains are averaged | Smoke took a third of the towns' extra dead in the 1850s; water and drains work together or hardly at all | `lives` |
-| Beyond the bare least a poor household spends nothing more on food | Poor families put about half of each further shilling into better food | `households` |
-| The working year is one number, cut only by laws on the day | It changed by days: Mondays and holy days, then holidays and the short week | `households` |
-| Hours that pipes and machines give back are free hours | They went into cleaner homes and better meals first, and so into health | `households` |
+| Beyond the bare least a poor household spends nothing more on food | Poor families put about half of each further shilling into better food | `households`, in |
+| The working year is one number, cut only by laws on the day | It changed by days: Mondays and holy days, then holidays and the short week | `households`, in |
+| Hours that pipes and machines give back are free hours | They went into cleaner homes and better meals first, and so into health | `households`, in |
 | Once a town knows an idea, everybody uses it | Knowing and using are decades apart; the gain and the size of the user decide; much stops short of everybody | `taking_up`, built (TREATIES 100, 101) |
 | Owners of a bank lose only what they put in; a failed bank is settled in a day; banks lend coin only; no cap on interest | Owners answered with all they had until a law said otherwise; winding up took years; country banks lent their own notes; 5 in 100 was the most the law allowed | `money`, built (TREATIES 105 to 110) |
 | Every ask creeps a little each market day, by one set of weights | Raw goods do. Shops and works post a price and hold it until it is a tenth off | `money`, built (TREATIES 103, 104) |

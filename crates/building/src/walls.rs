@@ -180,7 +180,7 @@ impl Building {
             return;
         }
         if f.ha < 1.0 && houses == 0 && bridges == 0 { return; }
-        let year = prices::common(look, town).map_or(0.0, |c| c.1) * look.given(&cost::YEAR_HOURS);
+        let year = prices::common(look, town).map_or(0.0, |c| c.1) * cost::year_hours(look, town);
         let all = built + f.lost as f64;
         tray.tell(Happening {
             day: look.day,

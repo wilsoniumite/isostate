@@ -84,6 +84,10 @@ pub(crate) struct WantNow {
     /// How many grown people would want as much, with the cold of the place counted.
     pub heads: f32,
     pub plan: f32,
+    /// As much of that as is the least of it, and is bought in its cheapest form.
+    pub base: f32,
+    /// The least of it for all of them, whether they can pay for it or not.
+    pub least: f32,
     /// What it really had, a slow mean over some weeks.
     pub had: f32,
     /// Units that were bought and enjoyed on the spot since the last week was added up.
@@ -97,11 +101,30 @@ pub(crate) struct WantNow {
     pub dear: f32,
     /// Pounds a year set aside for it by a group that cannot buy the least of everything.
     pub coin: f32,
+    /// How much more than for others is enough for them: heavy work makes hungry.
+    pub hard: f32,
+    /// Units of it that come along with what is bought for other wants: what bacon fills.
+    pub aside: f32,
+    /// Units that come for nothing: a walk in the park, a hot dinner out of what is in the house.
+    pub free: f32,
+}
+
+impl WantNow {
+    /// Of what comes for nothing, as much as takes the place of something bought. People want a
+    /// change: whoever goes to church still goes to the fair, and buys half of what he would have.
+    pub fn instead(&self, kit: &Kit, plan: f64) -> f64 { (self.free as f64).min(plan * kit.most_free) }
+    /// The share of the plan that has to be bought for the want itself. Whoever cannot pay for the least
+    /// plans for less than he needs, and what comes along goes to the rest of that first: a sip of
+    /// milk is no reason to leave the bread.
+    pub fn to_buy(&self, kit: &Kit) -> f64 {
+        let plan = self.plan.max(self.least) as f64;
+        if plan > 0.0 { ((plan - self.aside as f64 - self.instead(kit, plan)) / plan).clamp(0.0, 1.0) } else { 1.0 }
+    }
 }
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0 }
     }
 }
 
@@ -173,6 +196,12 @@ pub(crate) struct Able {
     pub house: f32,
     /// Grown people and working children, as whole days.
     pub hands: f32,
+    /// How clean and well cooked for the house is, 0 to 1; and the part of a year that a woman has for
+    /// hire beside a man's ([`crate::hours`]).
+    pub kept: f32,
+    pub hers: f32,
+    /// Of the hours in work that anybody can do (`other`), the part that is women's.
+    pub her_part: f32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -233,6 +262,10 @@ pub(crate) struct Group {
     /// The logarithm of what a coin more is worth to it (units of worth a pound).
     pub ln_worth: f64,
     pub poor: bool,
+    /// What an hour of rest is worth to it beside what it is to whoever is at work all the year, 0 to 1.
+    pub rests: f32,
+    /// Pounds a year that it means to spend, as it last reckoned.
+    pub spends: f32,
     /// Grown people it takes to eat as much as it does.
     pub mouths: f32,
     pub wants: Vec<WantNow>,
@@ -254,6 +287,9 @@ pub(crate) struct Group {
     pub lets: Vec<StreetId>,
     /// The trade it takes up when its own has no place, and for whoever has none.
     pub other: Option<TradeId>,
+    /// And the one that its women take up: not always the same, for a wheel asks for no strength and
+    /// nobody keeps them from it.
+    pub hers: Option<TradeId>,
     /// Weeks that hands have been looking for work.
     pub idle_weeks: f32,
     /// The town to which some of them mean to go for work ([`crate::season`]).
@@ -352,6 +388,8 @@ impl Group {
             taken: 0.0,
             ln_worth: 0.0,
             poor: false,
+            spends: 0.0,
+            rests: 0.5,
             mouths: 0.0,
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],
@@ -365,6 +403,7 @@ impl Group {
             lasting: 0.0,
             lets: Vec::new(),
             other: kit.common,
+            hers: None,
             idle_weeks: 0.0,
             away: None,
             bench: None,
@@ -459,6 +498,18 @@ impl Group {
         // Whoever took other work than they were taught cannot do both.
         let over = (other - self.able.other).max(0.0);
         [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]
+    }
+    /// Of the hours still to be hired out in work that anybody can do, those that the women have for the
+    /// trade they take up. The rest are the men's and the children's.
+    pub fn free_hers(&self) -> f32 {
+        let free = self.free()[1];
+        if self.hers.is_none() || self.hers == self.other { return free * self.able.her_part; }
+        let taken: f32 = self.jobs.iter().filter(|j| Some(j.trade) == self.hers && Some(j.trade) != self.kind.trade).map(|j| j.hours).sum();
+        (self.able.other * self.able.her_part - taken).clamp(0.0, free)
+    }
+    /// Units of food a year that it has less than keeps its people alive, once they feel it.
+    pub fn starves_for(&self, kit: &Kit) -> f64 {
+        kit.food.filter(|_| self.body < 1.0).map_or(0.0, |f| (self.wants[f].least - self.wants[f].had).max(0.0) as f64)
     }
     /// How much better its people live than they did as children. 1 is as well.
     pub fn better(&self) -> f64 {
