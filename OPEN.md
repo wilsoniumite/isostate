@@ -79,8 +79,8 @@ each in the code first: some were done by their owner in the same hour.
   a region the makers used to fall away within months: weavers waited for the milk in which linen is bleached, and eighty-five
   groups doubled thread that nobody spun. Both are mended (`making.rs`: what wears holds up nothing; a bench makes its own stuff where
   nobody has it for a sensible price, and reckons with what can be had). In the small region of planet 7 people buy half as much
-  clothing at the end of 1750 as the plan has, at twelve times its price, beside 40,000 hands who look for work. A bench is
-  looked at four times a year, and by a whole group at once. (b) The
+  clothing at the end of 1750 as the plan has, at twelve times its price, beside 40,000 hands who look for work. A group
+  sits at several benches since, and a part of those at one leaves it at a time. (b) The
   weights of the wants follow from budgets that were read, but at prices of a unit of which only those of food were
   read; the rest are from memory. The shares in a game follow what things cost there: drink costs a sixth of its true
   price in work and takes one to three in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
@@ -419,8 +419,9 @@ well:
   (2) those who own have 1.5 to 2.5 pounds for each head of all, and buy goods for 0.5: the table of wants is
   soon full for them. Servants who live in take a fifth of it since 24 December (57 to 130 hours a head of
   all); the rest lies in their purses, and no rule lets them spend it;
-  (3) those for whom there is no work are planned as if they were paid, so the plan sells more than its
-  people can buy. Within a quarter of a year what is used falls to two fifths of the plan.
+  (3) those for whom there is no work are planned as if they were paid. That closes as long as all of it is spent, and since 24
+  December those who own do spend it (a landlord need not save for his old age). Paid by the hour they work the plan
+  sinks round by round to nothing, so it was tried and taken back.
   By month the land asks for between 37 and 98 in 100 of the hours of those who live from it on the whole of planet 7, July
   most, and for 32 to 70 on planet 4. The small region has two harvests and no slack season (39 in January, 36 in
   July): the hands that look for work there on the first morning have none in any month of the plan.
@@ -437,19 +438,49 @@ well:
   At the end of 1750, 1751 and 1752 it is 39, 26 and 30 in the small region, and 51, 49 and 45 without; at the end of 1750 on
   all of planet 7 40 and 50. After twenty unseen years (`--before 20`, small region, two lucks) nothing of it is left: 121,900 and
   134,600 of 192,700 people live with it and 115,200 and 132,000 without, and 59 and 60 in 100 look for work, 43 and 50 without. What is asked for in vain by the end of March is nine tenths of all with it and without.
-  **Why so many more have work after a month:** the plan does not know of it. In the first weeks families and farms begin to clear wild
-  ground, to hedge and to fell. On all of planet 7 the farms have 44,000 hands on the first morning, as
-  the plan has it, 100,000 after a month and 120,000 at the end of March, and of those who live from a farm of their own
-  75,000 and then 172,000 are at work. In one town 10,400 of the 14,300 hours a day that families gave their own ground
-  after two weeks were clearing. A country that has stood for centuries has cleared what is worth it: either the opening
-  leaves too much wild ground beside idle hands, or clearing is thought too cheap. The carriers
-  go the other way: 36,000 hands on the first morning and 8,000 at the end of March, for the loads of the plan are not there.
-  **What moves in the first quarter** (the same command says it good by good; its first figure for what is
-  sold is the plan's own month, which nobody has lived yet): of what the plan uses in a month 83 in 100 is used after a week,
-  60 after a month and some 41 at the end of March. After a month 7 to 11 of a hundred prices have left their first value more than threefold,
-  at the end of March 19 to 22. Services go first (coaches, post, lodging, shows): a group keeps to one bench, a town has few
-  groups for two hundred things, and whoever changes his bench leaves a service with nobody. Then flour, since corn gets cheap and
-  is ground at home.
+  **Where the days leave the plan** (24 December, `leaves_its_plan`; `iso-run morning --plan --streams` says it good by good,
+  job by job and trade by trade). Of what the plan uses in a month so much is used, in 100 by worth, after a week, a month, two
+  months and at the end of March, small region of planet 7, four lucks:
+
+  | | luck 1 | 2 | 3 | 4 |
+  |---|---|---|---|---|
+  | before | 81 64 52 41 | 84 64 49 29 | 81 59 42 32 | 82 60 44 30 |
+  | now | 86 66 58 52 | 86 67 56 48 | 84 66 56 51 | 85 67 58 49 |
+  | and with the dinner (below) | 87 75 69 62 | 87 75 68 58 | 86 74 68 64 | QD4 |
+
+  Prices more than three times off at the end of March: PB before, PN now. The faults that were found, each
+  with its sum in the commit that mends it: the first morning had no week before it, so every bench stood still on it. The plan ate
+  apples in May. It laid the ground out by knobs, 1.06 million hectares under the plough for 0.6 that were sown, and farmers began to turn it
+  over at once. A family had one bench. Milk soured from day to day while a town met once a week to buy it. A goat's milking was charged to her
+  wool. Yarn spun between meals was planned at a day's wage. A works that takes forty days to make bacon or a year to
+  make leather opened with nothing begun. Families ploughed before they threshed, and half of all corn lay in their ricks through the
+  hungry months. Their longer hours on small fields (`SMALL_HOURS`) were not in the plan. Farms opened with half of all coin. A
+  mill that stood idle four days in the week asked twenty pounds for oil that cost it nine. Ground was broken by the
+  prices of the month. A fifth of the last harvest was missing from the barns.
+  **The dinner.** The food, the fuel and the wear of a family's week are one run in the books, and a run does as much as its scarcest thing allows.
+  When the milk was drunk in the morning nothing else left the larder in the evening, but the family was full. So two thirds of all food,
+  0.35 eaten of 1.02 million kilocalories a head and year, is eaten by nobody who bought or grew it, and every figure of hunger,
+  of the price of corn and of what a wage buys has been read in a country that eats for nothing. The mend is one commit on the branch
+  `piece/leaves-its-plan-dinner`. With it the small region goes from 190,000 to PD50 at the end of 1750 and PD51 a year
+  later (four lucks), and of 480,000 in 1900 280,000 are left after a year. It waits because the country of 1900 has to live, and
+  it ought to be the first thing that the next piece on food takes in. What the country lacks, on the small region in 1750 with the dinner, million
+  kilocalories a head and year: 1.25 come off the land and the plan has 1.43; 0.25 rot, of which the plan knows the fruit only; and oil, bacon, butter, flour,
+  sugar and fish are pressed, salted, churned, ground and landed at a third of the plan, so people eat twice its corn, and corn is five times as dear by July.
+  **Still apart, the largest first.** (a) *Hands on the land.* It takes 475 hours a head in the first year where the plan has 340 to 370: 55 for
+  clearing and marling where the plan has 8, 70 for picking (50), 105 for ploughing (100), 37 for sowing (16). Ploughland grows from 57,000 to
+  100,000 hectares in ten months, tobacco from 1,400 to 17,000, at the prices of three years too, since a dear spring is in those. The
+  families' own ground asks for twice the hours that they have from February to October. (b) *Homes.* The first rent of a room
+  is 1.20 pounds a year (`FIRST_ROOM_HOURS`, 200 hours from memory), and a new one costs 0.27 at the edge of a town
+  (`Curve::edge_room`). So building pays four times over: 3,400 houses are begun in the first year, a seventh of the bills is
+  spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. Without any new house the year was no better, so
+  it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
+  off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
+  year go in the plan, and 0.3 to 0.4 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 93 of the 118 hours that
+  farms want in the plan and for 101 of 148 elsewhere. (e) *Benches* stand at half of their hours at the end of March, most for want of stuff:
+  a chain from fleece to coat has four markets, one a week, and each looks at last month. (f) *Feed.* A farm bids up to
+  what a beast is worth to it, so barley went from 3 to 40 pounds a tonne in a hungry August with 3,300 pounds of the farms' coin behind it. People's own horses
+  were not looked at, nor ploughs and horses that nobody offers. (g) *Cane* goes bad in days and is cut in one month. The plan of 1900 had a
+  fifth of all food from it and not a stalk came to a mill; it is left out of the plan now, and in life nobody can press it either.
   **What a hall bids for a post** (`state`, `Hall::to_market`) is the wage of the day and a little more for each week in vain, and
   the wage of the day is what it paid last. The taxes follow the bill (`treasury::needs`). So where one post too many is wanted, the wage of
   clerks has no end: a hundred times the usual and more within some weeks at the seat of planet 7, whenever they run short. The plan had half of the clerks that
@@ -473,22 +504,12 @@ well:
   fears is sourced for hay, wheat, barley, oats and rye; for the other thirty it is from memory. Blight is
   not in: potatoes only fear a wet August like anything else. (c) New ground begins without mould. The
   black earth of a prairie holds more than a dunged field, and bore for decades without any; no figure
-  was looked for. (d) The plan of the first day stands on a
-  knife's edge between corn and fruit. A tonne of fruit is 76 hours of work in the facts and hardly anything but ground; where
-  less corn is grown ground is cheap, fruit with it, and a price a third lower brings nine times as many buyers
-  (`CHOOSES` 6). Nobody asks what people live on from January to the next apples. Region 48,20 of planet 7 reckons with 300 to
-  385 kg a head (four lucks; 500 to 640 without the harvests). Two rules of this piece pushed it over the edge and were taken out again: one
-  that priced meat by the corn a pig eats, and one that was to make fruit dear where there is no room for trees. With
-  them it was 850 to 1040 kg, of which three quarters were there, a tenth of a hectare sown a head, and 20,700 dead in 1750
-  and 1751 over seven lucks, where it is 13,600 now and 14,100 without the harvests. What the first of them was for is open again:
-  the plan feeds 80 to 290 kg of beans and corn a head to pigs which lose money, for 55 to 90 kg of meat. (e) Hides are wanted three times over in
-  the plan and cost next to nothing, because `wanted_over` leaves out what any recipe makes.
-  (f) The plan ploughs three to six times what it sows, for that is how `LaidOut::ploughed` finds more
-  hay; what lies bare is turned to pasture in the first years, quicker than beasts can be bred for it.
-  Laying it to grass in the plan itself gave half as many beasts again and starved 25,000 people of
-  region 48,20 in the first year, who live there from what is sown on that bare ground in spring, while
-  the plan has them live on fruit that is not there. So it was taken back (commits c0ca458 and d2ba2ee of
-  `piece/harvests`); it wants a plan that feeds people first. (g) Corn and milk in many towns sell at
+  was looked for. (d) The plan of the first day no longer stands on a
+  knife's edge between corn and fruit: it knows what an apple costs in January, and how the ground lies follows from what each
+  use leaves on it (`choose::lies`). (e) What pigs and hens are worth in the plan is reckoned by their meat, tallow and hides together, and
+  yards differ in what a pig costs them (`SHEDS_DIFFER`, a guess), so nobody plans sties that lose money. In a dear year their number grows tenfold all
+  the same. (f) The plan ploughs what it sows and a tenth more for fallow.
+  (g) Corn and milk in many towns sell at
   what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
   buy, and most of the country eats its own. That is why boats hardly go out: a tonne of fish costs
   5 to 7 pounds there, and meat is had for one.
