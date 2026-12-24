@@ -127,6 +127,13 @@
 //! | Goes by | the last price, the same week last year, the slow mean | cost, one's own last price, the slow mean |
 //! | Too little of it | the price climbs until some go without | the most pressing wants come first, and the rest go without |
 //!
+//! # On trust
+//!
+//! In 1750 most of what one master sold to another was not paid for on the day ([`Trusted`]). The market knows as
+//! much of that as it has to: how much each seller lets each buyer have, and what he adds for it. The price it
+//! tells is what is paid for with coin. Coin goes first, because what is had on trust costs more; whoever has better use for
+//! his coin brings less of it.
+//!
 //! **What to measure first,** before any number in here is changed, over a few histories:
 //!
 //! 1. In which share of meetings the price was a scarcity, by ware and by decade. If it is
@@ -212,9 +219,34 @@ pub struct Trade {
     pub ask: usize,
     pub bid: usize,
     pub amount: Amount,
-    /// Where all pay one price, that price; where each seller has posted one, his.
+    /// Where all pay one price, that price; where each seller has posted one, his. For what is had on trust
+    /// the wait is in it.
     pub price: Price,
+    /// Had on trust: goods today, and coin in some months.
+    pub later: bool,
 }
+
+/// So much one seller would let one buyer have today and be paid for later.
+///
+/// Who trusts whom is not known here. Whoever holds the market finds it out beforehand, for each two who meet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Trusted {
+    /// Their places in the two lists. The list of these is in the order of the buyers, then of the sellers.
+    pub bid: usize,
+    pub ask: usize,
+    pub most: Coin,
+    /// What he adds for each pound, for the wait and the risk.
+    pub adds: Price,
+}
+
+impl Trusted {
+    /// What a measure costs somebody who pays later.
+    fn price(&self, price: i64) -> i64 { ((price as i128 * (ONE + self.adds.0.max(0)) as i128 + ONE as i128 - 1) / ONE as i128).min(i64::MAX as i128 / 4) as i64 }
+}
+
+/// What can be had on trust at a market: by whom from whom, and how much each seller lets stand out in all, by his place in the list.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct OnTrust<'a> { pub pairs: &'a [Trusted], pub lets: &'a [Coin] }
 
 /// What came of one market day in one ware.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -253,7 +285,9 @@ pub struct Meeting {
 ///
 /// For what is brought to market to be gone by evening, corn and cattle, and for hours, rooms and
 /// ground. What stands on a shelf with a price on it is sold by [`posted`].
-pub fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::meet(asks, bids, luck) }
+///
+/// Whoever has not the coin for all he came for has the rest on trust, from those who trust him.
+pub fn meet(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting { meet::meet(asks, bids, trust, luck) }
 
 /// Sellers have written their price on the door, and nobody haggles. Buyers bring the same list as to [`meet`], and
 /// go where it is cheapest and still to be had, and then to the next door, for as long as the price there is one they
@@ -265,7 +299,10 @@ pub fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::meet(as
 /// (Design page 10 recommends "whoever comes first, in an order that changes every market day". It was built so at first.
 /// But then leather goes to whoever happens to be there, and a shoemaker stands idle beside people who have some to
 /// spare. Among equals the order still changes every day.)
-pub fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting { meet::posted(asks, bids, luck) }
+///
+/// At each door he pays with the coin he brought. What that does not reach for he has on trust there, if he is trusted
+/// there and would still have it at what the wait is asked; and if not he goes to the next door.
+pub fn posted(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting { meet::posted(asks, bids, trust, luck) }
 
 /// The same for loans, which a lender does not give to whoever is keenest: that is mostly somebody who will not pay. Those
 /// come first whom he likes best, by `likes`, one number for each bid. Nobody may take more than `most`, by law; whoever would ask

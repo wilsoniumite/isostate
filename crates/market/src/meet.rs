@@ -7,7 +7,7 @@
 //!
 //! Prices and amounts are whole numbers all the way through. Two machines find the same price.
 
-use crate::{Ask, Bid, Meeting, Trade};
+use crate::{Ask, Bid, Meeting, OnTrust, Trade, Trusted};
 use base::*;
 use std::cell::RefCell;
 
@@ -27,6 +27,9 @@ struct Slate {
     /// What is left behind each door, and what each buyer has bought so far and has left to spend.
     left: Vec<i64>,
     got: Vec<(i64, i64)>,
+    /// What each seller still lets stand out, and each two of them between themselves.
+    lets: Vec<i64>,
+    trusts: Vec<i64>,
     /// Who goes when: how keen, whose turn among equals, which buyer, and for how much if not for all.
     errands: Vec<(i64, u32, u32, Option<i64>)>,
 }
@@ -35,19 +38,26 @@ thread_local! {
     static SLATE: RefCell<Slate> = RefCell::new(Slate::default());
 }
 
-pub(crate) fn posted(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
-    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, luck, None))
+pub(crate) fn posted(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting {
+    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, trust, luck, None))
 }
 
 pub(crate) fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting {
-    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, luck, Some((most, likes))))
+    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, OnTrust::default(), luck, Some((most, likes))))
 }
 
-pub(crate) fn meet(asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
-    SLATE.with_borrow_mut(|slate| held(slate, asks, bids, luck))
+pub(crate) fn meet(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting {
+    if trust.pairs.is_empty() { return SLATE.with_borrow_mut(|slate| held(slate, asks, bids, None, luck)); }
+    // At a price for all, whoever is trusted can buy as if he had so much more coin with him.
+    let mut with: Vec<Bid> = bids.to_vec();
+    for t in trust.pairs {
+        let most = t.most.min(trust.lets.get(t.ask).copied().unwrap_or(Coin::NONE)).0.max(0);
+        with[t.bid].spend.0 += (most as i128 * ONE as i128 / (ONE + t.adds.0.max(0)) as i128) as i64;
+    }
+    SLATE.with_borrow_mut(|slate| held(slate, asks, &with, Some((bids, trust)), luck))
 }
 
-fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting {
+fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: Option<(&[Bid], OnTrust)>, luck: Chance) -> Meeting {
     let mut out = Meeting::default();
     let offered = line_up(slate, asks, luck.why("among sellers"));
     out.left = Amount(offered);
@@ -93,7 +103,10 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance) -> Meeting 
     out.price = Some(Price(price));
     out.unmet = Amount(wanted - sold);
     who_gets(slate, bids, price, sold, luck.why("among buyers"));
-    let (sold, next) = pair_up(slate, asks, bids, price, &mut out.trades);
+    let (sold, next) = match trust {
+        Some((purses, trust)) => pair_on_trust(slate, asks, purses, trust, price, &mut out.trades),
+        None => pair_up(slate, asks, bids, price, &mut out.trades),
+    };
     out.sold = Amount(sold);
     out.left = Amount(offered - sold);
     out.next = next.map(Price);
@@ -333,7 +346,7 @@ fn pair_up(slate: &Slate, asks: &[Ask], bids: &[Bid], price: i64, trades: &mut V
                 break;
             }
             let ask = slate.sources[at].2;
-            trades.push(Trade { ask: ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(price) });
+            trades.push(Trade { ask: ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(price), later: false });
             touched = true;
             sold += amount;
             coin -= cost;
@@ -350,12 +363,76 @@ fn pair_up(slate: &Slate, asks: &[Ask], bids: &[Bid], price: i64, trades: &mut V
     (sold, next)
 }
 
+/// The pairs of one buyer.
+fn of_bid(pairs: &[Trusted], bid: usize) -> std::ops::Range<usize> {
+    let from = pairs.partition_point(|t| t.bid < bid);
+    from..from + pairs[from..].partition_point(|t| t.bid == bid)
+}
+
+/// The same as [`pair_up`] where some buy on trust. Those go first, each to whoever trusts him, the cheapest source
+/// first; and then everybody goes with his coin to what is left.
+fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, price: i64, trades: &mut Vec<Trade>) -> (i64, Option<i64>) {
+    let Slate { sources, gets, left, lets, .. } = slate;
+    left.clear();
+    left.extend(sources.iter().map(|s| asks[s.2 as usize].amount.0));
+    lets.clear();
+    lets.extend(asks.iter().enumerate().map(|(n, _)| trust.lets.get(n).map_or(0, |c| c.0.max(0))));
+    let mut sold = 0i64;
+    for (bid, gets) in gets.iter_mut() {
+        let coin = bids[*bid as usize].spend.0.max(0);
+        let mut lacks = *gets - within(*gets, coin, price);
+        *gets -= lacks;
+        let pairs = &trust.pairs[of_bid(trust.pairs, *bid as usize)];
+        if lacks <= 0 || pairs.is_empty() { continue; }
+        // The keenest steps are paid with coin. Of the rest he wants no more than he would have at the dearer price.
+        for (at, (_, _, ask)) in sources.iter().enumerate() {
+            if lacks <= 0 { break; }
+            let Ok(n) = pairs.binary_search_by_key(&(*ask as usize), |t| t.ask) else { continue };
+            let dear = pairs[n].price(price);
+            let would: i64 = bids[*bid as usize].steps.iter().filter(|(p, a)| p.0 >= dear && a.0 > 0).fold(0, |s, x| s.saturating_add(x.1.0));
+            let room = pairs[n].most.0.min(lets[*ask as usize]);
+            let amount = lacks.min(would - *gets).min(left[at]);
+            let amount = within(amount.max(0), room, dear);
+            if amount <= 0 { continue; }
+            trades.push(Trade { ask: *ask as usize, bid: *bid as usize, amount: Amount(amount), price: Price(dear), later: true });
+            lets[*ask as usize] -= costs(amount, dear);
+            left[at] -= amount;
+            lacks -= amount;
+            sold += amount;
+        }
+    }
+    let mut at = 0;
+    for (bid, gets) in gets.iter() {
+        let (mut gets, mut coin) = (*gets, bids[*bid as usize].spend.0.max(0));
+        while gets > 0 && at < sources.len() {
+            if left[at] == 0 {
+                at += 1;
+                continue;
+            }
+            let mut amount = gets.min(left[at]);
+            if costs(amount, price) > coin {
+                amount = buys(coin, price).min(amount);
+                gets = amount;
+            }
+            if amount <= 0 { break; }
+            trades.push(Trade { ask: sources[at].2 as usize, bid: *bid as usize, amount: Amount(amount), price: Price(price), later: false });
+            coin -= costs(amount, price);
+            gets -= amount;
+            left[at] -= amount;
+            sold += amount;
+        }
+    }
+    trades.sort_by_key(|t| (t.bid, t.ask, t.later));
+    let next = sources.iter().enumerate().find(|(n, s)| left[*n] == asks[s.2 as usize].amount.0).map(|(_, s)| s.0);
+    (sold, next)
+}
+
 // ---------------------------------------------------------------- prices on the door
 
 /// Buyers go from door to door, the cheapest first. With `by`, one after another in the order in which the seller likes
 /// them; and else by how much each part of what they came for matters to them. Whoever has no bread in the house
 /// stands there at dawn, and whoever fills his larder comes in the afternoon.
-fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: Option<(Price, &[f64])>) -> Meeting {
+fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance, by: Option<(Price, &[f64])>) -> Meeting {
     let law = by;
     let mut out = Meeting::default();
     let offered = line_up(slate, asks, luck.why("among sellers"));
@@ -395,6 +472,10 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: 
     slate.left.extend(slate.sources.iter().map(|s| asks[s.2 as usize].amount.0));
     slate.got.clear();
     slate.got.extend(bids.iter().map(|b| (0i64, b.spend.0.max(0))));
+    slate.lets.clear();
+    slate.lets.extend(trust.lets.iter().map(|c| c.0.max(0)));
+    slate.trusts.clear();
+    slate.trusts.extend(trust.pairs.iter().map(|t| t.most.0.max(0)));
     let mut at = 0;
     let (mut sold, mut paid) = (0i64, 0i128);
     // The dearest door at which anybody bought, and how many doors anybody has been to.
@@ -404,6 +485,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: 
         let bid = &bids[i as usize];
         let (mut got, mut coin) = slate.got[i as usize];
         let mut here = 0i64;
+        let trusted = of_bid(trust.pairs, i as usize);
         while at < slate.left.len() && slate.left[at] == 0 { at += 1; }
         let mut door = at;
         while let Some(&(price, _, ask)) = slate.sources.get(door) {
@@ -418,6 +500,39 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: 
                 None => bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0i64, |s, x| s.saturating_add(x.1.0)) - got,
             };
             let more = within(wishes.max(0), coin, price);
+            if !trusted.is_empty() {
+                if wishes <= 0 { break; }
+                let mut buys_here = |amount: i64, each: i64, later: bool, left: &mut i64| {
+                    out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(each), later });
+                    (sold, paid, last, opened) = (sold + amount, paid + costs(amount, price) as i128, last.max(price), opened.max(door + 1));
+                    (got, here) = (got + amount, here + amount);
+                    *left -= amount;
+                };
+                let with_coin = more.min(slate.left[door]);
+                let with_coin = if costs(with_coin, price) > coin { buys(coin, price).min(with_coin) } else { with_coin };
+                if with_coin > 0 {
+                    coin -= costs(with_coin, price);
+                    buys_here(with_coin, price, false, &mut slate.left[door]);
+                }
+                let rest = (wishes - with_coin.max(0)).min(slate.left[door]);
+                if rest > 0
+                    && let Ok(n) = trust.pairs[trusted.clone()].binary_search_by_key(&(ask as usize), |t| t.ask)
+                {
+                    let n = trusted.start + n;
+                    let dear = trust.pairs[n].price(price);
+                    let room = slate.trusts[n].min(slate.lets[ask as usize]);
+                    let amount = if dear <= -keen { within(rest, room, dear) } else { 0 };
+                    if amount > 0 {
+                        let owes = costs(amount, dear);
+                        slate.trusts[n] -= owes;
+                        slate.lets[ask as usize] -= owes;
+                        buys_here(amount, dear, true, &mut slate.left[door]);
+                    }
+                }
+                // Another may trust him where this one does not.
+                door += 1;
+                continue;
+            }
             if more <= 0 { break; }
             let [least, most] = asks[ask as usize].each.map_or([0, i64::MAX], |e| [e[0].0, e[1].0]);
             if more < least {
@@ -431,7 +546,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: 
                 break;
             }
             let cost = costs(amount, price);
-            out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(price) });
+            out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(price), later: false });
             (sold, paid, last, opened) = (sold + amount, paid + cost as i128, last.max(price), opened.max(door + 1));
             coin -= cost;
             got += amount;
@@ -446,9 +561,9 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], luck: Chance, by: 
     slate.gets.clear();
     slate.gets.extend(slate.buyers.iter().map(|b| (b.1, slate.got[b.1 as usize].0)));
     // What one buyer had of one seller in several steps is one sale.
-    out.trades.sort_by_key(|t| (t.bid, t.ask));
+    out.trades.sort_by_key(|t| (t.bid, t.ask, t.later));
     out.trades.dedup_by(|b, a| {
-        let same = (a.bid, a.ask) == (b.bid, b.ask);
+        let same = (a.bid, a.ask, a.later) == (b.bid, b.ask, b.later);
         if same { a.amount += b.amount; }
         same
     });

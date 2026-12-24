@@ -145,6 +145,7 @@ fn falls_due(b: &Books, id: DealId, on: Day) -> Option<Owing> {
             }
         }
         Terms::Savings { owed } => if crate::act::shut(b, id) { 0 } else { d.behind.0.min(owed.0) },
+        Terms::Trust { owed, .. } => owed.0,
         Terms::Supply { good, .. } => supply(b, id).map_or(0, |(from, _, price)| price.of(d.brings(days).min(b.has(from, good))).0),
         _ => d.behind.0 + d.asks(days),
     };
@@ -238,6 +239,11 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
             over = false;
         }
         Terms::Supply { .. } => deal.behind = Coin::NONE,
+        Terms::Trust { owed, .. } => {
+            owed.0 -= paid;
+            deal.behind = *owed;
+            over = owed.0 <= 0;
+        }
         _ => deal.behind = Coin(o.due - paid),
     }
     deal.missed = if paid < o.due { deal.missed.saturating_add(1) } else { 0 };
@@ -249,6 +255,8 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
     if o.due > 0 {
         kept.push(Kept { deal: o.deal, due: Coin(o.due), paid: Coin(paid) });
     }
+    let trust = matches!(b.deals[o.deal].terms, Terms::Trust { .. });
+    if trust { crate::trust::fell_due(b, o.deal, Coin(o.due), Coin(paid), on); }
     if over {
         finish(b, o.deal, on);
     }

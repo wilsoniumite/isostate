@@ -36,6 +36,9 @@
 //!   hand to hand ([`Paper`]). Whoever asks what somebody has ([`Books::coin`]) hears of both together, and that is
 //!   right for all but banks and mints. A bank's own till can pay more than lies in it, by
 //!   the notes it may still write ([`Books::can_pay`]).
+//! * **Goods had on trust** ([`Terms::Trust`]) are paid for in one sum on the last day, and tried again every month
+//!   after it. How somebody has kept such promises is written down here ([`Books::name`], [`Books::known`]), and a
+//!   promise can be passed on ([`BookAct::HandOn`]). See [`trust`].
 //! * **A promise that has ended keeps its place for [`RESTS`] days** and then gives it to
 //!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
 //!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
@@ -48,8 +51,10 @@ mod due;
 mod index;
 mod notes;
 mod stock;
+pub mod trust;
 
 pub use notes::Paper;
+pub use trust::{Known, Name};
 
 use base::*;
 use facts::Catalogue;
@@ -76,6 +81,8 @@ pub struct Books {
     pub(crate) deals: Table<DealId, Deal>,
     /// The notes of each bank.
     pub(crate) paper: Table<BankId, Paper>,
+    /// How people have paid for what they had on trust.
+    pub(crate) trust: trust::Names,
     pub(crate) tally: Tally,
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
@@ -91,6 +98,7 @@ struct Written {
     stores: Table<StoreId, Store>,
     deals: Table<DealId, Deal>,
     paper: Table<BankId, Paper>,
+    trust: trust::Names,
     tally: Tally,
     morning: Day,
 }
@@ -98,7 +106,7 @@ struct Written {
 impl From<Written> for Books {
     fn from(w: Written) -> Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, tally: w.tally, morning: w.morning, index }
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust: w.trust, tally: w.tally, morning: w.morning, index }
     }
 }
 
@@ -146,6 +154,8 @@ pub enum Why {
     Toll, Freight, Compensation, Inherited, Moved, Founded, WoundUp, ByHand,
     /// Whoever owned a thing that failed is called on for what it could not pay.
     Called,
+    /// What was had on trust some months ago is paid for.
+    OnTrust,
     // Goods. `Built` is also said of coin that was spent on building and mending, where
     // somebody adds up what they spent.
     Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,
@@ -193,6 +203,10 @@ pub enum Terms {
     /// Goods brought at an agreed price, out of the store of whoever is paid into the
     /// store of whoever pays, both in the payer's town. Only what is brought is paid.
     Supply { good: GoodId, a_week: Amount, price: Price },
+    /// Goods that somebody has had and not paid for yet, all he fetched there in one month together: `good` is the
+    /// first of them. All of it is due on the last day, without interest. `backs` has
+    /// passed the promise on, the last of them last, and is good for it if it is not paid.
+    Trust { owed: Coin, good: GoodId, backs: Vec<Party> },
     /// So many parts in a thousand of what is left over. Never falls due by itself: whoever
     /// runs the thing works out what is left and pays each owner by [`BookAct::Settle`].
     Owned { of: Party, parts: u32 },
@@ -287,6 +301,12 @@ pub enum BookAct {
     /// long. Paid from `purse`, which has to be theirs. Not for what somebody was lent, or has
     /// saved or put in: that was given to them and to nobody else.
     TakeOver { deal: DealId, by: Party, purse: PurseId },
+    /// Whoever has a promise for goods had on trust passes it on, or so much of it, to the owner of `purse`, and
+    /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
+    /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.
+    HandOn { deal: DealId, purse: PurseId, much: Coin },
+    /// Somebody else keeps this shop now. What was said of how the last one paid is forgotten.
+    Anew { who: Party },
     /// By the player, or silver from a mine to the mint. Counted apart.
     Coin { purse: PurseId, coin: Coin },
     /// A bank says from which purse its notes are paid, how much it means to have out of them, and in
@@ -368,6 +388,10 @@ impl Books {
         self.index.of(owner)?.stores.iter().copied().find(|s| self.stores[*s].town == town)
     }
     pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
+    /// What people say of how somebody pays for what he has on trust. None of whoever never had anything so.
+    pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
+    /// What a seller has seen of a buyer himself.
+    pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.trust.known(seller, buyer) }
     /// For an id out of the books themselves, as with [`Books::purse`].
     pub fn deal(&self, id: DealId) -> &Deal { &self.deals[id] }
     pub fn get_deal(&self, id: DealId) -> Option<&Deal> { self.deals.get(id) }

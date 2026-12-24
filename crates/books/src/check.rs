@@ -100,7 +100,7 @@ fn deals(b: &Books) -> Vec<Fault> {
             }
             let owes = owed(d);
             if owes < 0 || d.behind.0 < 0 { faults.push(fault("debt_below_nought", Some(d.from), None, owes.min(d.behind.0))); }
-            if matches!(d.terms, Terms::Loan { .. } | Terms::Savings { .. }) && d.behind.0 > owes {
+            if matches!(d.terms, Terms::Loan { .. } | Terms::Savings { .. } | Terms::Trust { .. }) && d.behind.0 > owes {
                 faults.push(fault("behind_with_more_than_owed", Some(d.from), None, d.behind.0 - owes));
             }
             faults
