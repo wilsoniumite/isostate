@@ -18,7 +18,7 @@ its own words. Not checked by a second reader. Two sources were opened; the rest
 
 **What the game takes.** `TRUST_DAYS` 120, each house its own between 60 and 180. `STANDS_OUT` 0.47. `NOT_PAID_YET` 0.67 for the first
 day. What a seller adds is his patience, about ten in a hundred a year, and what he loses: together 15 to 20 in a hundred a year,
-which is what Earle's three or four times the lawful five comes to. That was not fitted; it came out so.
+which is what Earle's three or four times the lawful five comes to. That was not fitted; it came out so. What did not: of small works' coin, stock and claims only 7 to 18 in 100 is owed to them in the first five years, against 37 for artisans.
 
 **What it does not have.** Fairs and journeys on which debts were gathered in, bills drawn on a London house, and imprisonment for debt.
 How much families had on the slate was not read anywhere: that part is a choice (`ON_THE_SLATE`).
