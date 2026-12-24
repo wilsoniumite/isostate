@@ -31,7 +31,7 @@ pub enum What {
     /// A line, a mine or a large works that is being built will cost more than was thought.
     CostsMore,
     IdeaFirst, IdeaSpread, IdeaForgotten,
-    HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Hunger, Sickness, Settlers, Graduates,
+    HarvestPoor, HarvestGood, WoodKept, LandSold, LandTaken, Flood, Ice, Hunger, Sickness, Settlers, Graduates,
     /// Hungry people come to a town on foot from others.
     OnTheRoad,
     PriceRan, GoodFirst, GoodGone,

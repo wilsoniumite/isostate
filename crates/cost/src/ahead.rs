@@ -1,0 +1,76 @@
+//! Laying in (design page 4: "A town that lives by its canal lays in coal and grain in the autumn").
+//!
+//! What comes by water comes dearly, or not at all, while there is ice, and in the dry month of a small
+//! river. Everybody along it knows when that is in a usual year. Whoever needs the thing in those weeks
+//! can have it brought before and let it lie, and does so for as many of them as lying costs less than
+//! the dearer way. So a coal merchant fills his yard in October for the whole winter, a dealer in silk
+//! hardly notices, and milk is not laid in at all.
+//!
+//! One rule for merchants and for works, each at their own patience.
+
+use crate::given::*;
+use base::*;
+use board::Look;
+
+const MONTHS: usize = 12;
+/// Weeks in a month.
+const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0 / 12.0;
+
+/// Weeks from today to the middle of the month after so many others; nought for this one.
+fn until(day: Day, k: usize) -> f64 { if k == 0 { 0.0 } else { (k as f64 + 0.5 - day.through_month()) * WEEKS } }
+
+/// So many weeks' use, beside what one always has, that should lie there today, when bringing a measure
+/// costs so much in each month of a usual year, and so much today. `keeps` is the part of its worth that
+/// it loses in a week on the shelf.
+///
+/// For each month to come the cheapest time to bring what will be used in it is found, the lying counted
+/// in. What falls on today lies there today. A few weeks before the ice all boats are wanted at once, and
+/// so is all coin: what one month cannot bring is brought in the one before, as far as that still pays.
+pub fn lays_in(look: &Look, by_month: &[f32; MONTHS], today: f64, worth: f64, keeps: f64) -> f64 {
+    if worth <= 0.0 { return 0.0; }
+    lays(look.day, look.given(&BEFORE_WINTER).max(1.0), look.given(&LAYS_IN_FOR), by_month, today, worth, keeps)
+}
+
+fn lays(day: Day, most: f64, least: f64, by_month: &[f32; MONTHS], today: f64, worth: f64, keeps: f64) -> f64 {
+    let lying = worth * keeps.max(0.0);
+    let first = day.month().0 as usize;
+    let brings = |k: usize| if k == 0 { today } else { by_month[(first + k) % MONTHS] as f64 };
+    let costs = |used: usize, brought: usize| brings(brought) + lying * (until(day, used) - until(day, brought));
+    // Of the use of each month (the row) the part that is brought in each other, this month being the first.
+    let mut comes = [[0.0f64; MONTHS]; MONTHS];
+    for used in 1..MONTHS {
+        // The latest, unless an earlier one saves something worth the thought.
+        let mut best = used;
+        for brought in (0..used).rev() {
+            if costs(used, brought) + worth * least < costs(used, best) { best = brought; }
+        }
+        comes[used][best] = 1.0;
+    }
+    for brought in (1..MONTHS).rev() {
+        // Its own use first, and then that of the months after it in their order.
+        let mut room = most;
+        for used in brought..MONTHS {
+            let much = comes[used][brought];
+            let stays = much.min(room);
+            room -= stays;
+            if much <= stays { continue; }
+            comes[used][brought] = stays;
+            let to = if costs(used, brought - 1) < brings(used) { brought - 1 } else { used };
+            comes[used][to] += much - stays;
+        }
+    }
+    let now: f64 = (1..MONTHS).map(|used| comes[used][0]).sum();
+    // As much of it can still come before the month is over as beside the usual use.
+    ((now - (1.0 - day.through_month()) * (most - 1.0)) * WEEKS).max(0.0)
+}
+
+/// Weeks until it is cheaper to bring something than it is today, where today is one of the dear times:
+/// so long what lies there has to last. Nought in good times.
+pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
+    let first = day.month().0 as usize;
+    let cheap = by_month.iter().copied().fold(f32::INFINITY, f32::min) as f64;
+    // Dear is what costs at least as much again as in the best month.
+    if today < 2.0 * cheap { return 0.0; }
+    let half = (today + cheap) / 2.0;
+    (1..MONTHS).find(|k| (by_month[(first + k) % MONTHS] as f64) < half).map_or(0.0, |k| ((k as f64 - day.through_month()) * WEEKS).max(0.0))
+}

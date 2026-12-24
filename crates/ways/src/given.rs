@@ -13,12 +13,24 @@ base::givens! { pub GIVENS:
     /// A river on which boats carry less than this part of a year's full loads is left to
     /// the carts. Not a wall: at a tenth of its load a boat is dearer than a wagon beside it.
     BOAT_LEAST = 0.1, "share", WorkedOut, "a boat's cost for a tonne beside a wagon's, facts/ways.toml";
-    /// Mean warmth of a month in which ice begins to hold boats up, and at which nothing moves.
-    ICE_FROM_C = -1.0, "°C", Chosen, "a month a little below freezing has open weeks";
-    /// Mean warmth of a month in which nothing moves on fresh water.
-    ICE_SHUT_C = -5.0, "°C", Chosen, "Dutch canals shut in months of about four or five below";
-    /// How much colder it has to be for salt water to freeze.
-    ICE_SALT_C = 3.0, "°C", Chosen, "the sea freezes two degrees lower, and it moves";
+    /// Days in which water a metre deep comes most of the way to the warmth of the air above it.
+    COOLS_DAYS = 2.4, "days/m", WorkedOut, "4.2 MJ for a degree in a cubic metre, and about 20 W lost from a square metre for each degree that the air is colder";
+    /// Degrees below nought at which salt water freezes.
+    SALT_FREEZES_C = 1.8, "°C", Unchecked, "sea water of 33 parts in a thousand";
+    /// Ice after one day of frost of one degree. It grows with the root of days and degrees.
+    ICE_GROWS_CM = 1.7, "cm", Unchecked, "Stefan's rule, 1891; Michel 1971 gives 3.5 for clean ice, 1.7 to 2.4 for a lake under snow and 1.4 to 1.7 for a river under snow";
+    /// Ice that a degree above nought takes off in a day.
+    ICE_MELTS_CM = 0.5, "cm", Unchecked, "about 5 mm of water for a degree and a day, as for snow and glaciers";
+    /// Ice through which no laden boat goes.
+    ICE_STOPS_CM = 5.0, "cm", Chosen, "a guess: men with poles and a barge with an iron bow break less, and are cut by it";
+    /// How far the warmth of one winter strays from that of the usual one.
+    WINTERS_STRAY_C = 1.8, "°C", Unchecked, "Central England 1.3, Berlin about 2.2, both from December to February";
+    /// Water of a usual lake, and of the sea within reach of a harbour, that takes part in the cooling.
+    LAKE_DEEP_M = 8.0, "m", Chosen, "a guess: most lakes are shallow, and freeze from the shore";
+    SHORE_DEEP_M = 20.0, "m", Chosen, "a guess: the water over which boats go along a coast";
+    /// A boat that takes less than this in some month of a usual year is not counted on by whoever has to
+    /// have his load in that month.
+    ALWAYS_LOADS = 0.35, "share", Chosen, "a guess: at a third of a load a boat costs what a cart does on a fair road";
     /// Length over which the fall of a river is looked at when rapids are searched for.
     RAPIDS_M = 800.0, "m", Chosen, "shorter ones are hauled over with a rope";
     /// A calm stretch shorter than this between two rapids is of no use to a boat.

@@ -23,8 +23,14 @@ pub struct Named {
 /// Is this something of which ways are made, or with which they end? Whatever a kind of way
 /// names, that at every height it is written for, and the few things above.
 pub fn of_ways(all: &Catalogue, build: BuildId) -> bool {
-    let named = all.way_kinds.rows().iter().flat_map(|k| k.metre.iter().map(|m| m.0).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten()));
+    let named = all.way_kinds.rows().iter().flat_map(|k| k.metre.iter().map(|m| m.0).chain(k.wider.iter().copied()).chain([k.bridge, k.viaduct, k.tunnel, k.lock, k.ferry].into_iter().flatten()));
     Named::of(all).all().contains(&Some(build)) || named.into_iter().any(|b| b == build || cost::heights(all, b).contains(&build))
+}
+
+/// Or something that is laid in the streets for whoever sells by it (`nets`), a bank along a river
+/// (`walls`), or the well of a village (`wells`)?
+pub fn of_places(all: &Catalogue, build: BuildId) -> bool {
+    all.goods.iter().any(|(_, g)| g.laid_as == Some(build)) || [crate::walls::bank(all), crate::wells::shaft(all)].contains(&Some(build))
 }
 
 impl Named {

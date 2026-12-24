@@ -96,6 +96,8 @@ pub struct Also {
     pub town: TownId,
     /// Its outline and its level when the water is in.
     pub lake: Option<(Ring, f32)>,
+    /// Metres of pipe from the lake to those who drink of it.
+    pub main_m: f64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

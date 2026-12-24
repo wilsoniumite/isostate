@@ -64,10 +64,10 @@ fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, siz
 #[derive(Clone, Copy, PartialEq)]
 enum Built { Timber, Stone, Iron, Truss, Concrete, Hung }
 
-fn built(here: &Here, link: &Link, high: bool) -> Built {
+fn built(here: &Here, link: &Link, by: Option<BuildId>, high: bool) -> Built {
     let all = &here.sight.facts;
     let kind = &all.way_kinds[link.kind];
-    let named = if high { kind.viaduct.or(kind.bridge) } else { kind.bridge.or(kind.viaduct) };
+    let named = if by.is_some() { by } else if high { kind.viaduct.or(kind.bridge) } else { kind.bridge.or(kind.viaduct) };
     // The word before the first line of its name says what it is of.
     let name = named.and_then(|b| all.builds.get(b)).map_or("", |b| b.name.as_str());
     let year = link.opened.year();
@@ -84,7 +84,9 @@ fn built(here: &Here, link: &Link, high: bool) -> Built {
 fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half: f64, of: Thing) {
     let land = &here.sight.land;
     let long = s.to - s.from;
-    let how = built(here, link, s.what == Holds::Viaduct || long > 90.0);
+    let middle = ((s.from + s.to) / 2.0) as f32;
+    let by = link.pieces.iter().find(|p| p.what == Holds::Bridge && p.from_m <= middle && middle <= p.to_m).and_then(|p| p.by);
+    let how = built(here, link, by, s.what == Holds::Viaduct || long > 90.0);
     // Over wide water, where no pier can stand, a road hangs on cables.
     let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
     let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;

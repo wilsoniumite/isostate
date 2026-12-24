@@ -60,6 +60,7 @@ fn matters(what: What) -> (f32, f32) {
         LandSold => (0.3, 0.0),
         LandTaken => (0.6, 1.0),
         Flood => (0.9, 0.0),
+        Ice => (0.6, 0.0),
         WayOpened => (0.8, 3.5),
         WayBettered => (0.5, 3.5),
         WayClosed => (0.6, 0.0),

@@ -128,7 +128,7 @@ impl Index {
                 let year = sight.day.year();
                 for f in &sight.board.flows {
                     let Some(good) = sight.facts.goods.get(f.good) else { continue };
-                    let Some(route) = sight.board.routes.get(f.from).and_then(|r| r.loads.get(f.to)).and_then(|r| r.as_ref()) else { continue };
+                    let Some(route) = sight.board.load_goes(f.from, f.to) else { continue };
                     let kind = inks::load(&sight.facts, f.good, year) as usize;
                     let tonnes = (f.a_month.to_f64() * good.weight_t.max(1e-6)) as f32;
                     for (link, forth) in &route.links { all.entry(*link).or_default()[if *forth { 0 } else { 1 }][kind] += tonnes; }

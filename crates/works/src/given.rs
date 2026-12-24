@@ -4,7 +4,7 @@
 //! How patient people are, how long they work in a year, the first wage and the share of
 //! whoever holds the ground above a mine are said once for everybody, in `cost`.
 
-pub use cost::{FIRST_WAGE, WAITING, YEAR_HOURS};
+pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -64,10 +64,6 @@ base::givens! { pub GIVENS:
     TO_MARKET = 1.0, "hours", Unchecked, "from memory";
     /// Weeks of an input kept back in case a market fails.
     SAFETY = 1.5, "weeks", Chosen, "a guess: one market may bring nothing";
-    /// Weeks for which new tools and machines can be put off while the old ones hold, and how
-    /// much slower everything goes after that.
-    PUT_OFF = 26.0, "weeks", Chosen, "a guess";
-    BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
     /// Of its machines so much can be worn out before new ones are sent for.
     WORN_FROM = 0.1, "share", Chosen, "a guess: nobody goes to market for one bobbin";
     /// Of its machines so much can be worn out before the work goes slower for it.
