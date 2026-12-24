@@ -14,7 +14,7 @@ A fact stands on one page, and the others point to it. Where two pages disagree,
 
 | Mark | Meaning |
 |---|---|
-| "Quotation marks" (Stella, 21 Dec) | Her own words, with their date in 2026. Many were spoken, and they are left as she said them. They decide |
+| "Quotation marks" (Stella, 21 Dec) | Her own words, with their date in 2026. Many were spoken, and they are left as she said them. They say what she wants and why. They are hunches to be tested and no laws: how a thing is done may always be questioned, and a test that goes against one is told to her (Stella, 24 Dec: "It's always really important to not let that happen, and to really question me") |
 | No mark | Settled over the course of the project, mostly in pages written by Claude, an AI model, and in versions that Stella played. She has not weighed every sentence |
 | † | An idea of Claude's, added while writing this set. Nobody has agreed to it yet. It may be struck out |
 | **Open** | Not decided. The builder may propose |

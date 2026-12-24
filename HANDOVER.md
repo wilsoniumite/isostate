@@ -6,7 +6,8 @@ this is yours just as much as it is mine."
 
 1. Read `ROADMAP.md` first: the one question (features or tuning?), the list of gaps, the last
    zoom-out. Then `ARCHITECTURE.md`, `TREATIES.md`, `BUILDERS.md`, and `TOY.md`.
-2. The design is `isolated-state-design/`. Her words in quotation marks decide.
+2. The design is `isolated-state-design/`. Her words in quotation marks say what she wants and why; they are hunches to be tested
+   and no laws. Question them, and tell her when a test goes against one (24 December).
 3. `git log`, `git status` and `git worktree list` say what is under way. Builders work in
    worktrees on branches of their own; you merge. **Nothing is pushed anywhere without her word.**
 4. After every compaction, and before calling a stage done, run the workflow `zoom-out`
