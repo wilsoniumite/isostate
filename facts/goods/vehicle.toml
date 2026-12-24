@@ -85,7 +85,7 @@ novelty = true
 common = 1700
 wikipedia = "Coach (carriage)"
 mark = "unchecked"
-source = "Twelve kilometres an hour on a made road, as the coach of ways.toml. from memory: four inside and some on the roof; 3,000 km a year with three people, a pair of horses kept for it"
+source = "Twelve kilometres an hour on a made road, as the coach of ways.toml. From memory: four inside and some on the roof; 3,000 km a year with three people, a pair of horses kept for it"
 
 [[recipe]]
 key = "coach.by_hand"
@@ -594,7 +594,7 @@ novelty = true
 common = 1895
 wikipedia = "Safety bicycle"
 mark = "unchecked"
-source = "Fifteen kilometres an hour from door to door, from memory. from memory: 2,500 km a year for somebody who rides to work"
+source = "Fifteen kilometres an hour from door to door. From memory: 2,500 km a year for somebody who rides to work"
 
 [[recipe]]
 key = "bicycle.steel"
@@ -638,7 +638,7 @@ novelty = true
 common = 1910
 wikipedia = "Brass Era car"
 mark = "unchecked"
-source = "As fast as in ways.toml. from memory: built one by one; 6,000 km a year with nearly two people, 0.12 kg of petrol a km"
+source = "As fast as in ways.toml. From memory: built one by one; 6,000 km a year with nearly two people, 0.12 kg of petrol a km"
 
 [[recipe]]
 key = "motor_car.fitted"
@@ -672,7 +672,7 @@ novelty = true
 common = 1925
 wikipedia = "Ford Model A (1927–1931)"
 mark = "unchecked"
-source = "As fast as in ways.toml. from memory: 9,000 km a year with nearly two people, 0.1 kg of petrol a km"
+source = "As fast as in ways.toml. From memory: 9,000 km a year with nearly two people, 0.1 kg of petrol a km"
 
 [[recipe]]
 key = "line_built_car.line"
@@ -725,7 +725,7 @@ novelty = true
 common = 1990
 wikipedia = "Volkswagen Golf Mk3"
 mark = "unchecked"
-source = "As fast as in ways.toml. from memory: 13,000 km a year with a person and a half, 0.05 kg of petrol a km; safer, warmer and quieter than it says here"
+source = "As fast as in ways.toml. From memory: 13,000 km a year with a person and a half, 0.05 kg of petrol a km; safer, warmer and quieter than it says here"
 
 [[recipe]]
 key = "modern_car.works"
@@ -780,7 +780,7 @@ novelty = true
 common = 2025
 wikipedia = "Electric car"
 mark = "unchecked"
-source = "As fast as in ways.toml. from memory: 13,000 km a year with a person and a half, 0.17 kWh a km"
+source = "As fast as in ways.toml. From memory: 13,000 km a year with a person and a half, 0.17 kWh a km"
 
 [[recipe]]
 key = "electric_car.works"

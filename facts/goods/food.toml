@@ -610,7 +610,7 @@ wikipedia = "Horse"
 turns = { by = "beast", kw = 0.407, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
 mark = "unchecked"
 marks = { turns = "read_before" }
-source = "Under the saddle nine kilometres an hour over a day, walk and trot, from memory. broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
+source = "Under the saddle nine kilometres an hour over a day, walk and trot, from memory. Broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
 
 [[good]]
 key = "oxen"
