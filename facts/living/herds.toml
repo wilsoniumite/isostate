@@ -21,6 +21,7 @@
 #          in a day, each beside a horse. `trade` reckons the hands, the carts and the days from it.
 # broken_from  Beasts of another kind that can be broken to the same work in a winter: any steer makes an ox. So oxen
 #          come out of the drover's cattle wherever they are worth the trouble, and not only out of herds kept for them.
+#          Until he has learnt it a steer draws nothing, and has no `draught` of his own.
 # limits   Read as in plants.toml. They say where a herd thrives without a warm shed.
 
 [[herd]]
@@ -52,9 +53,8 @@ grown_years = 4.0
 hours_a_year = 14.0
 limits = { coldest_month_c = [-26.0, 28.0], warmest_month_c = [9.0, 35.0], warm_months = 2.0, rain_mm = [230.0, 3500.0], driest_months = 9.0, wetness = [0.05, 0.85], steepest = 0.6 }
 walks_km = 20.0
-draught = { pull = 0.62, pace = 0.67, hours = 0.75 }
 mark = "unchecked"
-source = "Hill and range cattle that live out: one herder to 150 or 200 head. Drovers made 12 to 15 miles a day. From memory. As draught: a steer can be broken to the yoke in a winter; pull by its weight as with the ox, and a shorter day because it is young: from memory"
+source = "Hill and range cattle that live out: one herder to 150 or 200 head. Drovers made 12 to 15 miles a day. From memory"
 
 [[herd]]
 key = "oxen"

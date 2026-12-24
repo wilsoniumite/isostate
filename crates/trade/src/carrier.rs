@@ -687,8 +687,10 @@ impl Carrier {
             let ware = look.facts.ware(Ware::Good(good));
             if !look.meets(self.town, ware) { continue; }
             let l = line(look, self.town, ware);
-            // For camels he asks where there are camels.
-            if good != needed && l.stored.is_none() && l.offered.is_none() { continue; }
+            // For camels he asks where there are camels, and for oxen where there are steers: somebody has to hear that they are wanted before he puts
+            // one under the yoke.
+            let there = |g: GoodId| { let l = line(look, self.town, look.facts.ware(Ware::Good(g))); l.stored.is_some() || l.offered.is_some() };
+            if good != needed && !there(good) && !common.manger.beast(good).and_then(|b| b.from).is_some_and(there) { continue; }
             let made = (self.town.index() < look.board.costs.rows()).then(|| look.board.costs[(self.town, good)].cost).flatten();
             // What one costs to make, or has cost here for years if that is more.
             let Some(costs) = made.max(l.slow).or(l.price).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, good)).filter(|p| *p > 0.0) else { continue };

@@ -41,6 +41,8 @@ pub fn feed(all: &Catalogue, givens: &Givens) -> Feed {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Puller {
     pub good: GoodId,
+    /// The beasts of which one can be made in a winter: an ox of a steer.
+    pub from: Option<GoodId>,
     /// How many of them draw what one horse draws, and how many times as fast they go, and for how many times as long in a day.
     pub many: f64,
     pub pace: f64,
@@ -67,6 +69,7 @@ pub fn pullers(all: &Catalogue) -> Vec<Puller> {
     let part = |x: f64, y: f64| if y > 0.0 { x / y } else { 0.0 };
     herds.iter().map(|(h, d)| Puller {
         good: h.good,
+        from: h.broken_from,
         many: best.pull / d.pull.max(1e-6),
         pace: d.pace / best.pace.max(1e-6),
         hours: d.hours / best.hours.max(1e-6),
