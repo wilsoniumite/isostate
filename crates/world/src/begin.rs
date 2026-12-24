@@ -298,12 +298,16 @@ impl World {
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
             if tried == 0 { continue; }
-            closed = if maths::ln(country.crowded()).abs() < CLOSE { closed + 1 } else { 0 };
-            if closed == 3 { break; }
-            // Between the towns corn is dearer where the land round about does not feed the people.
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
+            // In the first rounds the ground may be just as full as it should be of orchards alone, before
+            // anybody has asked for corn. A country whose fields bear not even half of what it eats is
+            // not through.
+            let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
+            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE { closed + 1 } else { 0 };
+            if closed == 3 { break; }
+            // Between the towns corn is dearer where the land round about does not feed the people.
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
             // Far at first and less far each time, or the plough and the rent would chase each other.
             let calm = maths::pow(GROUND_CALMS, (tried as f64 - BOLD).max(0.0));

@@ -51,14 +51,19 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     };
     let mut cohorts = people::Cohorts::begin(givens);
     let each = first / cohorts.heads();
-    let fertiliser = facts.good("fertiliser");
+    // Fertiliser enough for a whole country: made in works, and not of what is left of its beasts, of which
+    // there is no more than there are beasts. Bones broken with a sledge feed a garden.
+    let left_over = |g: GoodId| !facts.find.made_by[g].is_empty() && facts.find.made_by[g].iter().all(|r| facts.recipes[*r].main() != g);
+    let in_works: Vec<&facts::Recipe> = facts.good("fertiliser").map_or(Vec::new(), |g| {
+        facts.find.made_by[g].iter().map(|r| &facts.recipes[*r]).filter(|r| r.main() == g && !r.at_home && !r.knows.is_empty() && !r.takes.iter().any(|t| left_over(t.0))).collect()
+    });
     let mut fed_since = None;
     let mut last = Harvest::of_old(facts);
     let mut fed = towns::fed(land, facts, &last, &opening.old_country);
     for year in calendar::FIRST_YEAR + 1..=until {
         let now = cohorts.heads() * each;
         years.year(year, if new_land { HOME } else { now });
-        if fed_since.is_none() && fertiliser.is_some_and(|g| years.had(g)) { fed_since = Some(year); }
+        if fed_since.is_none() && in_works.iter().any(|r| r.knows.iter().all(|i| years.knew(*i, year)) && r.takes.iter().all(|t| years.had(t.0))) { fed_since = Some(year); }
         let next = harvest(facts, givens, &years, fed_since, year);
         // Asked anew every few years, and in the last.
         if year % 5 == 0 || year == until {

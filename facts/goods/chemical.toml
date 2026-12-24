@@ -797,31 +797,6 @@ mark = "unchecked"
 source = "rock pounded to flour and rotted with dung; works slowly, and best on sour soil"
 
 [[recipe]]
-key = "fertiliser.bone_dust"
-makes = { fertiliser = 1.0 }
-takes = { bones = 1.0 }
-hours = { hauling = 3.0, tending = 30.0 }
-moves = [{ tonnes = 2, along_m = 40 }]
-at_home = true
-mark = "unchecked"
-source = "bones broken small with a sledge on a stone, as farmers of Yorkshire did from about 1770. Raw bones hold some 250 kg of plant food in a tonne and give it up over years, so a tonne counts for one of the mixture. From memory; the hours are a guess"
-
-[[recipe]]
-key = "fertiliser.bone_mill"
-makes = { fertiliser = 1.0 }
-takes = { bones = 1.0 }
-hours = { hauling = 2.0, tending = 4.0, judging = 0.2 }
-moves = [{ tonnes = 2, along_m = 40, up_m = 3 }]
-craft = "machine_hand"
-power_kwh = 30
-plant = "workshop"
-runs_a_year = 1000
-wears = { cast_iron = 0.0005 }
-joins = true
-mark = "unchecked"
-source = "toothed rollers of iron, one pair over another, turned by water or steam: the bone mills of Hull and Sheffield about 1820. From memory"
-
-[[recipe]]
 key = "fertiliser.superphosphate"
 makes = { fertiliser = 1.0 }
 takes = { phosphorite = 0.6, sulphuric_acid = 0.37 }

@@ -793,8 +793,6 @@
 "recipe.explosives.dynamite" = "Dynamite works"
 "recipe.explosives.ammonia" = "With ammonia"
 "recipe.fertiliser.ground_rock" = "Ground rock and dung"
-"recipe.fertiliser.bone_dust" = "Bones broken by hand"
-"recipe.fertiliser.bone_mill" = "Bone mill"
 "recipe.fertiliser.superphosphate" = "Superphosphate"
 "recipe.fertiliser.mixed" = "Mixed grains"
 "recipe.fertiliser.oven_ammonia" = "From coke-oven ammonia"
