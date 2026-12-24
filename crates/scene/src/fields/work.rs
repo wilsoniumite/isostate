@@ -245,9 +245,10 @@ fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -
     let all = &scope.sight.facts;
     // Small beasts that live on grass have somebody with them; cattle find their way.
     let flock = line.herds.iter().filter(|(h, heads)| *heads >= 25.0 && all.herds.get(*h).is_some_and(|k| k.grass > 0.4 && all.goods.get(k.good).is_some_and(|g| (0.01..0.2).contains(&g.weight_t)))).max_by(|a, b| a.1.total_cmp(&b.1));
-    let field = plan.lots.iter().filter(|l| matches!(l.what, Use::Pasture | Use::Common)).max_by(|a, b| a.m2.total_cmp(&b.m2));
+    let kind = flock.and_then(|f| all.herds.get(f.0)).map_or(Key(0), |k| k.key);
+    let field = crate::wild::grazed(plan, &[Use::Pasture, Use::Common], kind, scope.sight.day).first().copied();
     if let (Some((herd, _)), Some(lot)) = (flock, field) {
-        let far = maths::sqrt(lot.m2) * 0.3;
+        let far = (maths::sqrt(lot.m2) * 0.33).min(44.0);
         let angle = unit(lot.key, 90) * maths::TAU;
         let at = [lot.middle[0] + maths::cos(angle) * far, lot.middle[1] + maths::sin(angle) * far];
         if scope.is_mine(at) && free(at, 3.0) { out.posts.push(Post::Flock { tract: id, at: scope.stand(at, 0.0), key: lot.key, herd: *herd }); }

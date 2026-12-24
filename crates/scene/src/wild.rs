@@ -82,23 +82,36 @@ fn kept(scope: &Scope, out: &mut Laid) {
         let on: &[Use] = if grass(&[Use::Pasture, Use::Common]) > 2000.0 { &[Use::Pasture, Use::Common] } else { &[Use::Meadow] };
         let whole = grass(on);
         if whole < 1000.0 { continue; }
-        // Some of them are out on the ploughland that rests (`fields::work`).
+        // Some of the small ones are out on the ploughland that rests (`fields::work`).
         let rests = crate::fields::work::REST_GRASS * crate::fields::work::resting_m2(scope.sight, *id);
-        for lot in plan.lots.iter().filter(|l| on.contains(&l.what)) {
-            for (h, (herd, heads)) in line.herds.iter().enumerate() {
-                let Some(kind) = all.herds.get(*herd) else { continue };
-                let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);
-                // Hens and what lives in sheds are not out on the grass.
-                if weight < 0.01 || kind.grass < 0.4 { continue; }
-                let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
-                let key = lot.key.and(700 + h as u64);
-                let elsewhere = if weight > 0.2 { 0.0 } else { rests };
-                let many = *heads as f64 * lot.m2 / (whole + elsewhere) / stands_for;
-                let n = (many.floor() + (unit(key, 0) < many.fract()) as i32 as f64).min(14.0) as u64;
-                herd_of(scope, *id, plan, lot.key, lot.middle, maths::sqrt(lot.m2) * 0.33, n, kind.key, key, out);
+        for (h, (herd, heads)) in line.herds.iter().enumerate() {
+            let Some(kind) = all.herds.get(*herd) else { continue };
+            let weight = all.goods.get(kind.good).map_or(0.2, |g| g.weight_t);
+            // Hens and what lives in sheds are not out on the grass.
+            if weight < 0.01 || kind.grass < 0.4 { continue; }
+            let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
+            let lots = grazed(plan, on, kind.key, scope.sight.day);
+            let here = if weight > 0.2 { 1.0 } else { whole / (whole + rests) };
+            let many = *heads as f64 * here / stands_for;
+            let mut left = (many.floor() + (unit(plan.lots[0].key.and(700 + h as u64), 0) < many.fract()) as i32 as f64) as u64;
+            for lot in lots {
+                if left == 0 { break; }
+                let n = left.min(((lot.m2 / 600.0) as u64).clamp(1, 14));
+                left -= n;
+                herd_of(scope, *id, plan, lot.key, lot.middle, (maths::sqrt(lot.m2) * 0.33).min(12.0 + 9.0 * maths::sqrt(n as f64)), n, kind.key, lot.key.and(700 + h as u64), out);
             }
         }
     }
+}
+
+/// The fields on which the beasts of one kind are this month, the first of them first. A herd is
+/// together, in one field or a few of them, and the next month in others: the grass has to rest. A cow
+/// in every field would be nobody's herd.
+pub(crate) fn grazed<'a>(plan: &'a Plan, on: &[Use], kind: Key, day: Day) -> Vec<&'a crate::fields::plan::Lot> {
+    let key = kind.and(day.month().0 as u64);
+    let mut lots: Vec<_> = plan.lots.iter().filter(|l| on.contains(&l.what)).collect();
+    lots.sort_by(|a, b| unit(a.key.and(key.0), 0).total_cmp(&unit(b.key.and(key.0), 0)));
+    lots
 }
 
 #[allow(clippy::too_many_arguments)]

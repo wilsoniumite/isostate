@@ -46,6 +46,8 @@ pub(crate) fn shape(sight: &Sight, relief: &Relief, key: PatchKey, when: When) -
         mark = stir(mark, open as u64);
         if seen_close {
             mark = stir(mark, crate::fields::work::is_felled(sight, id) as u64);
+            // Herds are in other fields next month.
+            if !l.herds.is_empty() { mark = stir(mark, sight.day.month().0 as u64); }
             for (h, heads) in &l.herds { mark = stir(mark, (h.0 as u64) << 32 | (*heads / 4.0) as u64); }
             mark = stir(mark, (l.wild * 10.0) as u64 | ((l.machines > 0.7) as u64) << 8);
         }

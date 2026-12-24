@@ -68,7 +68,7 @@ I would play it the same way. By a sum in our reading, half of the towns have a 
 
 > "I want to know what can I use coal for and what can I use iron for?"
 
-Rest on any good and you see its tree: above it everything that eats it, below it what it is made of. A box is solid if somebody in the region makes the thing, and gives the towns and last year's tons. It is an outline if somebody at your table has heard of it. The others are empty, without a name or a year. On the map the towns light up.
+Rest on any good and you see its tree: above it everything that eats it, below it what it is made of. A box is solid if somebody in the region makes the thing, and gives the towns and last year's tons. It is an outline if somebody at your table has heard of it. The others are pale, but every one has its name ([22](22-the-first-clicks.md)). On the map the towns light up.
 
 Then look at the roads. In 1834 bar iron leaves Garing for Oldmouth, and nails come back on the same cart. Nobody tells you that this is silly. It is only drawn.
 
@@ -140,7 +140,6 @@ It has 227 ideas, each with its year and what it waits for. It knows what every 
 
 ## What I threw out
 
-- **Names and years on the empty boxes.** One would read the future there.
 - **A chance of success.** The shed shows what was, and that is enough.
 
 ## Open
