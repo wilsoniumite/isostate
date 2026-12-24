@@ -285,6 +285,9 @@ pub struct TownYear {
     /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
     pub lies: LiesYear,
     pub rent: f64,
+    /// Which part that is of what its farmers reckon, each by the best that he could grow himself. No more is
+    /// paid than is left over in the country.
+    pub pays_rent: f64,
     /// What the menders of its houses and halls take.
     pub mended: Takes,
     /// What is brought from other towns.

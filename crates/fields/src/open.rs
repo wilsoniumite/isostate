@@ -53,6 +53,13 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     if !opening.year.is_empty() { as_wanted(&f, look, &SoilRules::of(look.givens), &mut thoughts, &wanted, 1.0); }
     if new_land { for v in &mut thoughts { (v.would, v.own) = (1.0, 1.0); } }
     for v in thoughts { plant(&mut f, look, v.tract, v); }
+    // Let for what has been paid for it, and not for what each farmer thinks he could make of it. In 1900 that was
+    // twelve times all that anybody earned, and the farms opened with seven million pounds to pay it.
+    for (farm, t) in f.farms.iter_mut().zip(&f.town_of) {
+        let pays = opening.year.get(*t as usize).map_or(1.0, |y| y.pays_rent) as f32;
+        farm.rent *= pays;
+        farm.parts.iter_mut().for_each(|p| *p *= pays);
+    }
     f.laid = Some(0);
     for t in 0..f.towns.len() { store_up(&mut f, look, t, opening.towns[t].at, opening.towns[t].people + opening.towns[t].country_people, opening.year.get(t)); }
     f
