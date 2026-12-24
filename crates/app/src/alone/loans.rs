@@ -22,7 +22,8 @@ iso-run loans: lives some years and writes a sheet with a row for each town and 
 the whole region (its town is called \"all\"): what is owed on loans to banks and to neighbours, what
 was newly lent and at what rate, and what was given up for lost, each for safe loans and for ventures;
 and beside it the coin that people put into works, banks and lines, how many works opened and closed,
-and the bills of all plants that were begun. For a graph of interest beside losses.
+the bills of all plants that were begun, and what families reckon to lose of a pound in a year, the mean by
+the coin they have. For a graph of interest beside losses.
 
   iso-run loans --number 7 --quick --cut 120,160 --years 10 --luck 2 --out loans_2.csv
 
@@ -92,15 +93,15 @@ fn run(args: &mut Args) -> Result<(), String> {
         for by in ["bank", "people"] { for what in ["owed", "new", "rate", "lost"] { let _ = write!(sheet, ",{kind}_{by}_{what}"); } }
         let _ = write!(sheet, ",{kind}_asked");
     }
-    sheet.push_str(",opened,closed,failed,begun,bills,staked,dividends,called,hands\n");
+    sheet.push_str(",opened,closed,failed,begun,bills,staked,dividends,called,hands,fears_safe,fears_venture,fears_share\n");
 
     let mut stood = Stood::new();
     let mut works: Vec<(WorksState, u32)> = Vec::new();
     let mut plans = world.board().projects.len();
     let mut failed: Vec<TownId> = Vec::new();
     let mut lost: BTreeMap<TownId, ByLender> = BTreeMap::new();
-    let last = Day::of(world.today().year() + years, world.today().date().month, 1);
-    while world.today() + 1 < last {
+    let last = world.today() + years * calendar::DAYS_IN_YEAR;
+    while world.today() < last {
         let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         for h in paper.happenings.iter().filter(|h| h.what == What::FirmFailed) {
             if let Some(board::Thing::Town(t)) = h.of.iter().find(|t| matches!(t, board::Thing::Town(_))) { failed.push(*t); }
@@ -164,6 +165,16 @@ fn run(args: &mut Args) -> Result<(), String> {
             if rates.is_empty() { String::new() } else { format!("{:.4}", rates.iter().sum::<f64>() / rates.len() as f64) }
         };
         let hands = |town: Option<TownId>| board.works.rows().iter().filter(|w| town.is_none_or(|t| w.town == t)).map(|w| w.hands as f64).sum::<f64>();
+        // What families reckon to lose, those with much coin before the others.
+        let feared = |town: Option<TownId>| {
+            let mut sums = [0.0; 4];
+            for (_, g) in board.groups_alive().filter(|(_, g)| g.gone.is_none() && town.is_none_or(|t| g.town == t)) {
+                let coin = g.coin.to_f64();
+                sums[3] += coin;
+                for (sum, l) in sums.iter_mut().zip(g.loses) { *sum += coin * l as f64; }
+            }
+            [0, 1, 2].map(|n| sums[n] / sums[3].max(1e-9))
+        };
         let people = |town: TownId| board.towns[town].everybody() as f64;
         let mut line = |name: &str, heads: f64, m: &Sums, town: Option<TownId>| {
             let date = day.date();
@@ -177,7 +188,9 @@ fn run(args: &mut Args) -> Result<(), String> {
             }
             let _ = write!(sheet, ",{},{},{},{},{:.0}", m.opened, m.closed, m.failed, m.begun, m.bills);
             if town.is_none() { let _ = write!(sheet, ",{:.0},{:.0},{:.0}", whole[0], whole[1], whole[2]); } else { sheet.push_str(",,,"); }
-            let _ = writeln!(sheet, ",{:.0}", hands(town));
+            let _ = write!(sheet, ",{:.0}", hands(town));
+            for fears in feared(town) { let _ = write!(sheet, ",{fears:.5}"); }
+            sheet.push('\n');
         };
         for (t, l) in board.towns_alive() { line(&l.name, people(t), &rows[t.index()], Some(t)); }
         line("all", board.towns_alive().map(|(t, _)| people(t)).sum(), &all, None);

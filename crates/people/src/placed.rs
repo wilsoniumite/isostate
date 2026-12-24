@@ -17,7 +17,7 @@
 use crate::group::Group;
 use crate::town::Ctx;
 use base::*;
-use board::Look;
+use board::{Block, Fact, Look, Value};
 use books::{Terms, Why};
 use facts::LoanKind;
 use judging::On;
@@ -93,6 +93,28 @@ fn by_its_books(look: &Look, of: Party, parts: u32) -> Option<Coin> {
     };
     let all: u32 = look.books.owners(of).iter().map(|o| o.3).sum();
     Some(own.share(parts as f64 / all.max(1) as f64)).filter(|c| c.is_some())
+}
+
+/// What a card says of coin that is out with others: how much of it, on what, and what the family asks for a year of it, its
+/// patience and what it has learnt to fear. Nothing where none is out and none was lost.
+pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
+    let fears = |on: On| g.fears(ctx.look.givens, ctx.day, on);
+    let out = |on: On| g.placed.iter().filter(|p| p.on == on).map(|p| p.coin.to_f64()).sum::<f64>();
+    let all: f64 = judging::ON.iter().map(|on| out(*on)).sum();
+    // A shilling in a hundred pounds is not worth a line.
+    if all < 1.0 && fears(On::Share) < 0.0005 { return Vec::new(); }
+    let fact = |term: &'static str, value: f64, unit: Unit, parts: Vec<(&'static str, f64)>| {
+        let parts = parts.into_iter().filter(|p| p.1 > 0.0).map(|(w, x)| (Word::new(w), x)).collect();
+        Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts, measure: None })
+    };
+    let asks = |on: On| judging::asks(g.temper.patience(), fears(on));
+    let mut card = vec![
+        Block::Heading(Word::new("people.card.coin_out")),
+        fact("people.card.out", all, Unit::Pounds, vec![("people.out.shares", out(On::Share)), ("people.out.ventures", out(On::Venture)), ("people.out.safe", out(On::Safe))]),
+        fact("people.card.asks_share", asks(On::Share), Unit::ShareAYear, vec![("people.asks.patience", g.temper.patience()), ("people.asks.fear", fears(On::Share))]),
+    ];
+    if out(On::Safe) + out(On::Venture) > 0.0 { card.push(fact("people.card.loses_loans", fears(On::Venture), Unit::ShareAYear, Vec::new())); }
+    card
 }
 
 /// Coin that comes back out of something, and is no gain.

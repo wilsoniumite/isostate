@@ -107,6 +107,7 @@ dependencies = [
  "facts",
  "game",
  "glam",
+ "judging",
  "kit",
  "land",
  "market",
