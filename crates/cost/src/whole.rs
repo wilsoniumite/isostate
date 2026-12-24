@@ -76,6 +76,9 @@ pub(crate) struct Closing<'c> {
     seen: Vec<bool>,
     queued: Vec<bool>,
     later: Vec<RecipeId>,
+    /// The same as `made` for what a run is done for, if what falls off beside it brought no more than its part ([`Closing::in_earnest`]).
+    fair: Vec<Option<Made>>,
+    earnest: bool,
 }
 
 /// A plant of size 1 for a year: its wear, its ground and whoever minds it.
@@ -126,8 +129,7 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
     closing.in_earnest();
     for (line, made) in lines.iter_mut().zip(&closing.made) {
         let Some(made) = made else { continue };
-        line.earnest = Some(Price::from_f64(made.cost)).map(|e| line.cost.map_or(e, |c| c.min(e)));
-        line.earnest_by = made.recipe;
+        (line.earnest, line.earnest_by) = (Some(Price::from_f64(made.cost)), made.recipe);
     }
     lines
 }
@@ -164,6 +166,8 @@ impl<'c> Closing<'c> {
             seen: vec![false; facts.recipes.len()],
             queued: vec![false; facts.recipes.len()],
             later: Vec::new(),
+            fair: vec![None; facts.goods.len()],
+            earnest: false,
         }
     }
 
@@ -186,8 +190,11 @@ impl<'c> Closing<'c> {
     /// The same once more for whoever does not take the prices of today as given: what is sold here for more than
     /// a proper plant would ask goes in at what that would ask, and so does an ore that a little is sold of near by.
     /// What only falls off beside something else is left at its price: nobody can make more of it
-    /// without the rest.
+    /// without the rest. But the price of a few hides is not that of a thousand, so where all that comes of a run would fetch more
+    /// than the run costs everything gets cheaper alike, and the meat is not had for nothing.
     fn in_earnest(&mut self) {
+        self.earnest = true;
+        for (made, fair) in self.made.iter_mut().zip(&self.fair) { if fair.is_some() { *made = *fair; } }
         let facts = self.town.facts();
         for good in facts.goods.ids() {
             let at = good.index();
@@ -341,6 +348,9 @@ impl<'c> Closing<'c> {
         let from = if named { 1 } else { 0 };
         let beside: f64 = gives[from..].iter().map(brings).sum();
         let left = (all - beside).max(0.0);
+        let fetches = if named { brings(&gives[0]) } else { 0.0 };
+        let fair = if fetches > 0.0 && fetches + beside > all { all * fetches / (fetches + beside) } else { left };
+        let left = if self.earnest { fair } else { left };
         // What the main product is worth in this sum: its price, or else what is left for it
         // to bear.
         let main = if named { Some(brings(&gives[0])).filter(|b| *b > 0.0).unwrap_or(left) } else { 0.0 };
@@ -356,6 +366,11 @@ impl<'c> Closing<'c> {
                 continue;
             };
             let cost = (bears / one.1).max(town.least(one.0));
+            if n < from && !self.earnest {
+                let cost = (fair / one.1).max(town.least(one.0));
+                let known = &mut self.fair[one.0.index()];
+                if known.is_none_or(|m| cost < m.cost) { *known = Some(Made { cost, recipe, sum: sum.times(cost / all), share: cost / all }); }
+            }
             self.sinks(one.0, Made { cost, recipe, sum: sum.times(cost / all), share: cost / all });
         }
     }

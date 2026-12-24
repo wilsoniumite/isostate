@@ -5,7 +5,7 @@ use super::args::Args;
 use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
-use board::{Thing, What, WorksState};
+use board::{ProjectState, ProjectWhat, Thing, What, WorksState};
 use std::collections::BTreeMap;
 use world::World;
 use world::works::{Origin, Venture};
@@ -45,7 +45,7 @@ fn kind(o: &Origin) -> usize {
 }
 
 #[derive(Clone, Default)]
-struct Story { opened: Option<Day>, shut: Option<Day>, failed: Option<Day>, lost: f64, best: f64 }
+struct Story { opened: Option<Day>, shut: Option<Day>, failed: Vec<Day>, best: f64 }
 
 fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
@@ -72,7 +72,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             if !failed_firm { continue; }
             // As they stood at the end of last week: today they are written down already.
             let works: Vec<Venture> = h.of.iter().filter_map(|t| if let Thing::Works(w) = t { was.get(w.index()).cloned() } else { None }).collect();
-            for w in &works { let s = stories.entry(w.works).or_default(); s.failed.get_or_insert(day); }
+            for w in &works { let s = stories.entry(w.works).or_default(); s.failed.push(day); }
             let firm = h.of.iter().find_map(|t| if let Thing::Firm(f) = t { Some(*f) } else { None });
             let age = firm.and_then(|f| world.board().firms.get(f)).map_or(0.0, |f| day.years_since(f.founded));
             failed.push((day, works, age));
@@ -102,12 +102,13 @@ fn run(args: &mut Args) -> Result<(), String> {
         let nothing = |v: &Venture| v.state == WorksState::Gone && story(v).opened.is_none();
         println!(
             "{name:<34}{:>8}{:>9}{:>9}{:>9}{:>9}{:>9}{:>11.0}{:>11.0}{:>10.0}",
-            of.len(), count(&at_work), count(&|v| v.state == WorksState::Rising), count(&|v| !at_work(v) && v.state != WorksState::Rising && !nothing(v)), count(&nothing), count(&|v| story(v).failed.is_some()),
+            of.len(), count(&at_work), count(&|v| v.state == WorksState::Rising), count(&|v| !at_work(v) && v.state != WorksState::Rising && !nothing(v)), count(&nothing), count(&|v| !story(v).failed.is_empty()),
             of.iter().map(|v| v.origin.map_or(0.0, |o| o.outlay)).sum::<f64>(),
             of.iter().filter(|v| story(v).shut.is_some()).map(|v| story(v).best).sum::<f64>(),
             of.iter().filter(|v| at_work(v)).map(|v| v.earns).sum::<f64>()
         );
     }
+    where_they_are(&world, &was, from);
     let hopes: Vec<f64> = was.iter().filter_map(|v| v.origin).filter(|o| o.on >= from).map(|o| maths::ln(o.daring.hopes.max(1e-9))).collect();
     if !hopes.is_empty() { println!("Whoever founded something hoped for {:.2} times what his sums said, on the mean", maths::exp(hopes.iter().sum::<f64>() / hopes.len() as f64)); }
     all_hopes(&world);
@@ -118,9 +119,10 @@ fn run(args: &mut Args) -> Result<(), String> {
             let (o, s) = (v.origin.unwrap_or_else(|| unreachable!()), stories.get(&v.works).cloned().unwrap_or_default());
             let [price, each, _] = v.told.unwrap_or_default();
             println!(
-                "{:<11}{:<22}{:<14}{:>7.2}{:>10.0}{:>10.0}{:>9.3}{:>9.3}{:>10.0}{:>9}  {}{}{}",
+                "{:<11}{:<22}{:<14}{:>7.2}{:>10.0}{:>10.0}{:>9.3}{:>9.3}{:>10.0}{:>9}  {}{}{}{}",
                 super::names::written(o.on), good(v.good), world.board().towns[v.town].name, o.daring.hopes, o.daring.plain, o.outlay, price, each, v.earns, format!("{:?}", v.state), KINDS[kind(&o)],
-                o.daring.counts_on.map_or(String::new(), |g| format!(" ({})", good(g))), s.failed.map_or(String::new(), |d| format!(", ruined {}", d.year()))
+                o.daring.counts_on.map_or(String::new(), |g| format!(" ({})", good(g))), s.failed.first().map_or(String::new(), |d| format!(", ruined {}", d.year())),
+                if v.beside.is_empty() { String::new() } else { format!("; under its roof {}", v.beside.iter().map(|r| facts.recipes[*r].name.as_str()).collect::<Vec<_>>().join(", ")) }
             );
         }
     }
@@ -136,8 +138,31 @@ fn run(args: &mut Args) -> Result<(), String> {
     let words: std::collections::BTreeSet<String> = told.keys().map(|k| k.1.clone()).collect();
     println!("{:<34}{}", "", (first.year() + 1..=last.year()).map(|y| format!("{y:>7}")).collect::<String>());
     for w in words { println!("{w:<34}{}", (first.year() + 1..=last.year()).map(|y| format!("{:>7}", told.get(&(y, w.clone())).copied().unwrap_or(0))).collect::<String>()); }
+    let often = |n: usize| stories.values().filter(|s| s.failed.iter().filter(|d| **d >= from).count() == n).count();
+    let many = stories.values().filter(|s| s.failed.iter().any(|d| *d >= from)).count();
+    println!("\n{many} works could not pay at least once: {} once, {} twice, {} three times, {} more often", often(1), often(2), often(3), many - often(1) - often(2) - often(3));
     of_what(&failed.into_iter().filter(|f| f.0 >= from).collect::<Vec<_>>(), each_failed, &world);
     Ok(())
+}
+
+/// What became of the plans for works that have never opened: whether the list ever filled, and how the builders are getting on.
+fn where_they_are(world: &World, was: &[Venture], from: Day) {
+    let (board, day) = (world.board(), world.today());
+    let mut of: BTreeMap<WorksId, Vec<ProjectId>> = BTreeMap::new();
+    for (id, p) in board.projects.iter().filter(|(_, p)| matches!(p.what, ProjectWhat::Plant { .. })) {
+        if let Party::Works(w) = p.for_whom { of.entry(w).or_default().push(id); }
+    }
+    let new: Vec<&Venture> = was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from)).collect();
+    let none = new.iter().filter(|v| !of.contains_key(&v.works));
+    let gone = none.clone().filter(|v| v.state == WorksState::Gone).count();
+    println!("Of all of them the list never filled for {gone}, and is open for {}; with the builders:", none.count() - gone);
+    println!("  {:<12}{:>8}{:>10}{:>12}{:>12}{:>10}", "", "plants", "years", "bill", "spent", "done");
+    for state in [ProjectState::Finished, ProjectState::Rising, ProjectState::Waiting, ProjectState::Stopped, ProjectState::GivenUp] {
+        let these: Vec<&board::ProjectLine> = new.iter().filter_map(|v| of.get(&v.works)).flatten().map(|p| &board.projects[*p]).filter(|p| p.state == state).collect();
+        if these.is_empty() { continue; }
+        let mean = |x: &dyn Fn(&board::ProjectLine) -> f64| these.iter().map(|p| x(p)).sum::<f64>() / these.len() as f64;
+        println!("  {:<12}{:>8}{:>10.1}{:>12.0}{:>12.0}{:>10.2}", format!("{state:?}"), these.len(), mean(&|p| (if state == ProjectState::Finished { p.ready } else { day }).years_since(p.since)), mean(&|p| p.bill.to_f64()), mean(&|p| p.spent.to_f64()), mean(&|p| p.share_done as f64));
+    }
 }
 
 /// How much families hope: all of them, by heads, and those whose coin is out in shares.

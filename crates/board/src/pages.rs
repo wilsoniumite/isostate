@@ -453,8 +453,9 @@ pub struct CostLine {
     /// Could somebody here make it within a season, with what stands here and of what is to be had?
     pub soon: bool,
     /// What it would cost if all that goes into it were made in earnest: whatever is sold here for more than a proper
-    /// plant would ask for it goes in at what such a plant would ask, and so do the ores of the towns round about. Never more
-    /// than `cost`. Where it is much less, something on the way is dear only because so little of it is made.
+    /// plant would ask for it goes in at what such a plant would ask, and so do the ores of the towns round about. Where it
+    /// is much less than `cost`, something on the way is dear only because so little of it is made. It can be more: what falls off beside it
+    /// would not fetch so much if there were more of it.
     pub earnest: Option<Price>,
     /// By which way it would come to that: often another one than the cheapest today.
     pub earnest_by: Option<RecipeId>,

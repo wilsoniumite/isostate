@@ -47,6 +47,8 @@ pub struct Venture {
     pub owes: [f64; 3],
     pub behind: f64,
     pub rising: bool,
+    /// Every way of making that stands in it or is being built, but for its own.
+    pub beside: Vec<RecipeId>,
 }
 
 impl Works {
@@ -94,6 +96,7 @@ impl Works {
             owes: [of_works + of_firm / many, w.tab.owes, if w.state == WorksState::Gone { 0.0 } else { unpaid(look, who) }],
             behind: behind + late / many,
             rising: w.is_half_done(),
+            beside: w.lines.iter().map(|l| l.recipe).chain(w.coming.iter().map(|c| c.recipe)).chain(w.later.iter().map(|l| l.step.recipe)).filter(|r| look.facts.recipes[*r].main() != w.good).collect(),
         }
     }
 }

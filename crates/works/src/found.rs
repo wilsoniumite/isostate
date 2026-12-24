@@ -253,7 +253,7 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
     let few = look.given(&GOODS_SEEN) as usize;
     let costs = (home.town.index() < look.board.costs.rows()).then(|| look.board.costs.row(home.town));
     // Whoever thinks of making for himself what goes into a thing does not mind that a little of it is sold dear.
-    let costs_him = |c: &board::CostLine| if eye.itself > 0 { c.earnest.or(c.cost) } else { c.cost };
+    let costs_him = |c: &board::CostLine| if eye.itself > 0 { c.earnest.into_iter().chain(c.cost).min() } else { c.cost };
     // One of the towns they have been to, picked for the day.
     let other = (home.towns.len() > 1).then(|| home.towns[1 + eye.luck.why("has been to").below(home.towns.len() as u64 - 1) as usize]);
     let mut weights: Vec<f64> = look
