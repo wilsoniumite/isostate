@@ -105,7 +105,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     if let Some(plan) = v.build {
         f.farms[i].digging = true;
         if v.takes_water > 0.0 {
-            let river = f.lay.place[i].river.or_else(|| f.led.get(&(i as u32)).copied());
+            let river = digs::river_of(f, look, i);
             digs::draw(&mut f.drawn, look, river, v.takes_water);
         }
         tray.call(Call::Build(plan));
@@ -533,7 +533,7 @@ pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::Pro
                 let part = look.land.tracts[TractId(i as u32)].area_m2 as f32 / look.land.tracts[*tract].area_m2.max(1) as f32;
                 let ha = ha * part.min(1.0);
                 let source = if Some(*build) == ids.main_ditch { digs::source(f, look, i) } else { None };
-                let river = f.lay.place[i].river;
+                let river = digs::river_of(f, look, i);
                 let farm = &mut f.farms[i];
                 farm.digging = false;
                 if Some(*build) == ids.terrace {
@@ -574,8 +574,7 @@ pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::
             for i in heirs(look, *tract) { f.farms[i].digging = false; }
             // The river keeps the water that was meant for it.
             if Some(*build) == f.lay.ids.ditch {
-                let i = tract.index();
-                let river = f.lay.place.get(i).and_then(|p| p.river).or_else(|| f.led.get(&(i as u32)).copied());
+                let river = digs::river_of(f, look, tract.index());
                 digs::draw(&mut f.drawn, look, river, -(*m2 as f64 / M2 * look.given(&WATER_L_S_HA) / 1000.0) as f32);
             }
         }

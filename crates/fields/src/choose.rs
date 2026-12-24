@@ -1060,7 +1060,7 @@ impl Eye<'_> {
         let (look, ids, p) = (self.look, &self.f.lay.ids, self.p);
         let has = self.farm.works(tilled(self.ground));
         let knows = |b: BuildId| prices::knows(look, gate.town, &look.facts.builds[b].knows);
-        let litres = look.given(&WATER_L_S_HA) / 1000.0;
+        let (litres, keeps) = (look.given(&WATER_L_S_HA) / 1000.0, digs::Keeps::of(look.givens));
         // Ground that could be tilled if it were drained or stepped, a fifth at a time.
         let area = g.iter().sum::<f32>() as f64;
         let base = r.uses[PLOUGH].leaves().max(r.uses[PASTURE].leaves()).max(0.0);
@@ -1079,8 +1079,10 @@ impl Eye<'_> {
                 self.plough(gate, works).1.leaves() - base
             });
             if gains <= 0.0 { continue; }
-            // What pumps lift out of a fen is lifted every year.
-            let gains = gains - if Some(build) == ids.pumps { look.given(&LIFTS_HOURS) * gate.hour[WATERING] } else { 0.0 };
+            // Every year a mill is minded and pumps lift. That ditches silt up the bill knows: it digs them anew
+            // when they are worn out.
+            let [_, minds, lifted] = keeps.a_hectare(ids, build);
+            let gains = gains - minds * gate.hour[OTHER] - lifted * gate.hour[WATERING];
             let open = (tilled(g) as f64 * (1.0 - has[n])).max(area * 0.1);
             let mut ha = (open / look.given(&COURSE_YEARS)).max(2.0).min(area * 0.25);
             let mut main = 0.0;

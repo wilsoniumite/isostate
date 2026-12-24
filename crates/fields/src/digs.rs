@@ -23,7 +23,7 @@
 use crate::Fields;
 use crate::tools::WATERING;
 use crate::given::*;
-use crate::lay::{Lay, Place};
+use crate::lay::{Ids, Lay, Place};
 use crate::plot::*;
 use crate::soil::{self, SoilRules};
 use base::*;
@@ -95,12 +95,17 @@ pub fn draw(drawn: &mut Vec<f32>, look: &Look, river: Option<ReachId>, m3_s: f32
     }
 }
 
+/// The river from which a tract has its water: the one beside it, unless that is salt, or the one from which
+/// somebody has led it there.
+pub fn river_of(f: &Fields, look: &Look, i: usize) -> Option<ReachId> {
+    let fresh = |r: &ReachId| look.land.reaches.get(*r).is_some_and(|r| !r.salt);
+    f.lay.place.get(i)?.river.filter(fresh).or_else(|| f.led.get(&(i as u32)).copied())
+}
+
 /// Water for the fields of a tract: the river it comes from, and metres of main ditch that somebody still
 /// has to dig. Nought beside the river, and where water has been led already.
 pub fn source(f: &Fields, look: &Look, i: usize) -> Option<(ReachId, f64)> {
-    let fresh = |r: ReachId| look.land.reaches.get(r).is_some_and(|r| !r.salt);
-    let has = |k: usize| f.lay.place[k].river.filter(|r| fresh(*r)).or_else(|| f.led.get(&(k as u32)).copied());
-    if let Some(r) = has(i) { return Some((r, 0.0)); }
+    if let Some(r) = river_of(f, look, i) { return Some((r, 0.0)); }
     // Upward from the field, over ground from which water would run down to it, the nearest first.
     let most = look.given(&LEADS_KM) * 1000.0;
     let tracts = &look.land.tracts;
@@ -117,7 +122,7 @@ pub fn source(f: &Fields, look: &Look, i: usize) -> Option<(ReachId, f64)> {
             let far = so_far + here.middle.far(there.middle) * look.given(&LEADS_ROUND);
             if there.height_m < here.height_m - 0.5 || far > most || been.get(&n).is_some_and(|x| *x <= far) { continue; }
             been.insert(n, far);
-            match has(n) {
+            match river_of(f, look, n) {
                 Some(r) => if best.is_none_or(|b| far < b.1) { best = Some((r, far)); },
                 None => next.push_back(n),
             }
@@ -133,6 +138,14 @@ pub struct Keeps { scours: f32, minds: f32, lifts: f32 }
 
 impl Keeps {
     pub fn of(givens: &Givens) -> Keeps { Keeps { scours: givens.get(&SCOURS_HOURS) as f32, minds: givens.get(&MILL_MINDS_HOURS) as f32, lifts: givens.get(&LIFTS_HOURS) as f32 } }
+
+    /// What a hectare that is dug as this wants every year: hours to scour its ditches, of the miller, and of
+    /// lifting. Pipes under the ground and steps on a hillside want nobody.
+    pub fn a_hectare(&self, ids: &Ids, build: BuildId) -> [f64; 3] {
+        let is = |b: Option<BuildId>| b == Some(build);
+        if is(ids.drains) || is(ids.terrace) || is(ids.main_ditch) { return [0.0; 3]; }
+        [self.scours, if is(ids.mill) { self.minds } else { 0.0 }, if is(ids.pumps) { self.lifts } else { 0.0 }].map(f64::from)
+    }
 
     /// Hours with a spade and at the sails, and hours of lifting. Where the ground lies `low` a mill turns for
     /// what is drained and not pumped.
@@ -159,36 +172,35 @@ pub fn of_old(f: &mut Fields, look: &Look, tracts: &[usize]) {
     let known = |b: BuildId| crate::prices::knows(look, TownId(0), &look.facts.builds[b].knows);
     let years = maths::annuity(look.given(&OLD_PATIENCE), 40.0);
     // What a hectare wants each year from then on. Water is lifted by the best that anybody knows of.
-    let ids = f.lay.ids.clone();
+    let ids = f.lay.ids;
     let lifts = f.lay.tools_for[WATERING].iter().map(|k| &f.lay.helpers[*k as usize]).filter(|h| crate::prices::knows(look, TownId(0), &look.facts.helpers[h.helper].knows)).map(|h| h.does as f64).fold(1.0, f64::max);
-    let a_year = |b: BuildId| {
-        let b = Some(b);
-        let ditch = if b == ids.drains { 0.0 } else { look.given(&SCOURS_HOURS) };
-        ditch + if b == ids.pumps { look.given(&LIFTS_HOURS) / lifts } else if b == ids.mill { look.given(&MILL_MINDS_HOURS) } else { 0.0 }
-    };
+    let keeps = Keeps::of(look.givens);
+    let a_year = |b: BuildId| { let [scours, minds, lifted] = keeps.a_hectare(&ids, b); scours + minds + lifted / lifts };
     let mut watered: Vec<(f64, usize, f64)> = Vec::new();
     for &i in tracts {
         let (p, area) = (f.lay.place[i], f.farms[i].area_ha);
-        let as_is = bears(f, look, &rules, i, [0.0; 3]);
+        // What it bears with what has been dug so far.
+        let mut so_far = bears(f, look, &rules, i, [0.0; 3]);
         let mut has = [0.0f64; 3];
         let mut dry_by = None;
         for work in [DRY, STEPS] {
             // Of several ways to the same end the one that costs least in the long run.
-            let costs = |b: BuildId| hours(b) + if work == DRY { a_year(b) * years } else { 0.0 };
+            let costs = |b: BuildId| hours(b) + a_year(b) * years;
             let least = ways(&f.lay, &p).into_iter().filter(|(n, b)| *n == work && known(*b)).filter(|(_, b)| { let most = look.facts.builds[*b].steepest; work == STEPS || most <= 0.0 || p.slope as f64 <= most }).map(|(_, b)| (costs(b), b)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
             let Some((costs, build)) = least else { continue };
             let mut with = has;
             with[work] = 1.0;
-            if (bears(f, look, &rules, i, with) - as_is) * years > costs { has = with; if work == DRY { dry_by = Some(build); } }
+            let then = bears(f, look, &rules, i, with);
+            if (then - so_far) * years > costs { (has, so_far) = (with, then); if work == DRY { dry_by = Some(build); } }
         }
         (f.farms[i].drained, f.farms[i].stepped) = (has[DRY] as f32 * area, has[STEPS] as f32 * area);
         f.farms[i].piped = if dry_by.is_some() && dry_by == ids.drains { f.farms[i].drained } else { 0.0 };
         f.farms[i].pumped = if dry_by.is_some() && dry_by == ids.pumps { f.farms[i].drained } else { 0.0 };
         let mut with = has;
         with[WET] = 1.0;
-        let gains = bears(f, look, &rules, i, with) - bears(f, look, &rules, i, has);
+        let gains = bears(f, look, &rules, i, with) - so_far;
         if let Some(ditch) = f.lay.ids.ditch.filter(|b| known(*b) && p.slope as f64 <= look.facts.builds[*b].steepest) {
-            let costs = hours(ditch);
+            let costs = hours(ditch) + a_year(ditch) * years;
             if gains * years > costs { watered.push((gains * years - costs, i, area as f64 * PLOUGH_MOST.value)); }
         }
     }
