@@ -25,6 +25,9 @@ pub(crate) struct Leg {
     pub days: f32,
     /// Hands' hours for a tonne, all the way.
     pub hours: f32,
+    /// How many times as hard the way is as an empty one in good repair, when it was last looked for. What
+    /// carriers ask changes more often than that, and says nothing about the road.
+    pub felt: f32,
     /// Kilometres on each kind of way, climbing, mud and crowding put in as length; and how
     /// often a tonne is put on or taken off there.
     pub on: Vec<(WayKindId, f32, f32)>,
@@ -126,7 +129,9 @@ pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Tr
 
 /// The towns a merchant here keeps an eye on: the cheapest to get to, and of those further
 /// off the ones with most people for what it costs.
-pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, routes: &RoutesFrom, pipe: bool) -> Vec<Leg> {
+/// `old` are the legs as they were, for routes that were not looked for again today.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, routes: &RoutesFrom, old: Option<&[Leg]>, pipe: bool) -> Vec<Leg> {
     let mut there: Vec<(TownId, &Route)> = routes
         .loads
         .iter()
@@ -139,13 +144,14 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
     let pull = |t: &(TownId, &Route)| heads(look, t.0) / (t.1.tonne + 1e-6);
     far.sort_by(|a, b| pull(b).total_cmp(&pull(a)).then(a.0.cmp(&b.0)));
     far.truncate(look.given(&FAR_TOWNS).max(0.0) as usize);
-    there.into_iter().chain(far).map(|(to, r)| leg(look, common, fares, from, to, r, pipe)).collect()
+    let felt = |to: TownId| old.and_then(|o| o.iter().find(|l| l.to == to.0 && l.pipe == pipe)).map(|l| l.felt as f64).filter(|f| *f > 0.0);
+    there.into_iter().chain(far).map(|(to, r)| leg(look, common, fares, to, r, felt(to), pipe)).collect()
 }
 
 /// The route was found by what carriers ask over the whole region, and knows how full, how
 /// worn and how shallow every way is and where a boat finds a quay. So its price stands, and
 /// is only turned into what the carriers of this town ask, who may pay other wages.
-fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, route: &Route, pipe: bool) -> Leg {
+fn leg(look: &Look, common: &Common, fares: &[Fare], to: TownId, route: &Route, was_felt: Option<f64>, pipe: bool) -> Leg {
     let mut l = Leg { to: to.0, pipe, km: route.km, ..Leg::default() };
     let mut on: Vec<(WayKindId, f64, f64)> = Vec::new();
     let (mut toll, mut days, mut hours) = (0.0, 0.0, 0.0);
@@ -187,7 +193,8 @@ fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, r
     }
     // How many times as hard the real way is as an empty one in good repair. It takes so many
     // times the hours and the feed as well, or the carriers would be paid for nothing.
-    let felt = if usual > 0.0 { (route.tonne - toll).max(0.0) / usual } else { 0.0 };
+    let felt = was_felt.unwrap_or(if usual > 0.0 { (route.tonne - toll).max(0.0) / usual } else { 0.0 });
+    l.felt = felt as f32;
     if felt > 0.0 {
         l.tonne = (own * felt + toll) as f32;
         l.days = (days * felt) as f32;

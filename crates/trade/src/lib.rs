@@ -245,11 +245,11 @@ impl Trade {
                 let fares = &carriers[*at].fares;
                 let new = fresh.iter().find(|f| f.0 == *town).map(|f| &f.1);
                 let mut legs = match new.or_else(|| look.board.routes.get(*town)) {
-                    Some(routes) => legs::legs(look, common, fares, *town, routes, false),
+                    Some(routes) => legs::legs(look, common, fares, *town, routes, common.legs.get(*town).filter(|_| new.is_none()).map(|l| l.as_slice()), false),
                     None => Vec::new(),
                 };
                 match piped.iter().find(|p| p.0 == *town) {
-                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, true)),
+                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
                     // Not looked for today: what is known of pipes stands.
                     None if !due.contains(town) => legs.extend(common.legs.get(*town).into_iter().flatten().filter(|l| l.pipe).cloned()),
                     None => {}

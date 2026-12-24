@@ -174,8 +174,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
     *since = now;
     let facts = world.facts();
     for (t, _) in board.towns_alive() {
-        for (g, good) in facts.goods.iter().filter(|(_, g)| !matches!(g.travels, facts::Travels::Never | facts::Travels::Wire | facts::Travels::Signal | facts::Travels::Pipe)) {
-            let _ = good;
+        for (g, _) in facts.goods.iter().filter(|(_, g)| !matches!(g.travels, facts::Travels::Never | facts::Travels::Wire | facts::Travels::Signal | facts::Travels::Pipe)) {
             let l = &board.wares[(t, facts.ware(Ware::Good(g)))];
             sum.sold += l.sold.to_f64() * l.going.map_or(0.0, Price::to_f64) * 7.0 / 30.0;
         }
@@ -204,7 +203,9 @@ fn spread_of(world: &World, asked: &Asked) -> Vec<GoodId> {
 /// The dearest town over the cheapest, and the spread of the logarithm of the price, where it was paid in the last month.
 fn apart(board: &Board, facts: &facts::Catalogue, good: GoodId) -> Option<(f64, f64)> {
     let ware = facts.ware(Ware::Good(good));
-    let paid: Vec<f64> = board.towns_alive().filter_map(|(t, _)| board.wares[(t, ware)].going).map(|p| p.to_f64().ln()).collect();
+    // A crumb at a mad price is no price.
+    let sold = |l: &board::WareLine| l.sold.to_f64() * facts.goods[good].weight_t >= 0.5 || l.sold.to_f64() * l.going.map_or(0.0, Price::to_f64) >= 5.0;
+    let paid: Vec<f64> = board.towns_alive().map(|(t, _)| &board.wares[(t, ware)]).filter(|l| sold(l)).filter_map(|l| l.going).map(|p| p.to_f64().ln()).collect();
     if paid.len() < 3 { return None; }
     let (low, high) = paid.iter().fold((f64::MAX, f64::MIN), |s, p| (s.0.min(*p), s.1.max(*p)));
     let mean = paid.iter().sum::<f64>() / paid.len() as f64;
