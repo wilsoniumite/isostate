@@ -178,8 +178,17 @@ fn may_plan(all: &Works, w: &Workplace, id: WorksId) -> bool { w.coming.is_empty
 fn no_pay(w: &Workplace, l: &Line, look: &Look) -> Said {
     let good = l.main(look.facts);
     let line = good_line(look, w.town, good);
-    // What kept it from making anything comes before what it might have fetched.
-    if l.able < look.given(&LIT_WITH) {
+    // What kept it from making anything comes before what it might have fetched: something that he has looked for at one market
+    // after another, and of which there is none in the house.
+    let none = |good: GoodId| w.store.is_none_or(|store| !look.books.has(store, good).is_some());
+    let sought = l.sum.takes.iter().filter(|(g, _)| needed(look, l.recipe, *g) && none(*g)).filter_map(|(g, _)| w.shelf(*g).map(|s| (w.shelves[s].vain, *g))).max();
+    if let Some((vain, input)) = sought
+        && vain as f64 >= look.given(&POOR_WEEKS) * 0.5
+    {
+        return Said::new("works.closed.lacks").with(Arg::Good(good)).with(Arg::Good(input));
+    }
+    // Whoever means to make nothing, because nobody would have it, has no use for coin either.
+    if l.able < look.given(&LIT_WITH) && l.wished > look.given(&SPARE) * 0.5 * l.most(look.facts) {
         if let Some(input) = w.lacks { return Said::new("works.closed.lacks").with(Arg::Good(good)).with(Arg::Good(input)); }
         if w.free(look) < l.sum.gross * l.most(look.facts) { return Said::new("works.closed.no_coin").with(Arg::Good(good)); }
     }
