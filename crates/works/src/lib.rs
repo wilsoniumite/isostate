@@ -329,12 +329,19 @@ impl Works {
         let mut said: Vec<(WorksId, usize, bool)> = Vec::new();
         for (id, w) in self.works.iter() {
             if w.coming.is_empty() || !look.turn(w.key, 365, "reads the plan again") { continue; }
+            // What it makes for itself, under this roof or in a pit that was begun with it, stands and falls with the rest: such a
+            // step is not read by itself, and what it gives costs what it takes to make it and not what others ask.
+            let ways = || w.coming.iter().map(|c| c.recipe).chain(w.lines.iter().map(|l| l.recipe)).chain(w.later.iter().map(|l| l.step.recipe));
+            let pits = |g: GoodId| self.firms[w.firm].works.iter().any(|o| *o != id && self.works[*o].good == g && self.works[*o].founded == w.founded);
+            let its_own = |g: GoodId| ways().any(|r| look.facts.recipes[r].main() == g) || pits(g);
+            let goes_into = |g: GoodId| ways().any(|r| { let r = &look.facts.recipes[r]; r.main() != g && r.takes.iter().any(|t| t.0 == g) });
             for (n, c) in w.coming.iter().enumerate() {
                 let Some(project) = c.project else { continue };
                 let Some(line) = look.board.projects.get(project) else { continue };
                 let stands = line.state == ProjectState::Stopped && c.halted;
                 if !(stands || line.state == ProjectState::Rising) || look.day - c.since < 180 { continue; }
                 let r = &look.facts.recipes[c.recipe];
+                if r.main() != w.good && goes_into(r.main()) { continue; }
                 let kw = w.river.map_or(0.0, |x| x.1 as f64);
                 let a_year = r.runs_a_year * c.size * look.given(&given::USE);
                 let Some(run) = sums::run_of(look, w.town, c.recipe, c.size, a_year, None, None, w.mind.patience, kw, true) else { continue };
@@ -350,7 +357,8 @@ impl Works {
                 let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
                 // And whoever counts on others to dig counts on them until it stands.
                 let counts_on = w.origin.is_some_and(|o| o.daring.counts_on.is_some_and(|g| run.takes.iter().any(|t| t.0 == g)));
-                let cheaper: f64 = if counts_on { run.takes.iter().filter_map(|(g, much)| Some((cost::to_have(look, w.town, *g)? - look.board.costs[(w.town, *g)].earnest?.to_f64()).max(0.0) * much)).sum::<f64>() / r.makes[0].1 } else { 0.0 };
+                let saves = |(g, much): &(GoodId, f64)| Some((cost::to_have(look, w.town, *g)? - look.board.costs[(w.town, *g)].earnest?.to_f64()).max(0.0) * much);
+                let cheaper: f64 = run.takes.iter().filter(|t| counts_on || its_own(t.0)).filter_map(saves).sum::<f64>() / r.makes[0].1;
                 let earns = (price - run.each + cheaper - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
