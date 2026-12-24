@@ -71,6 +71,8 @@ pub const WORKING_DAYS: i64 = 6;
 /// What loses more than this in a day does not keep from one market to the next, and what loses more than the
 /// second is gone by the evening: a service.
 pub const FRESH: [f64; 2] = [0.09, 0.5];
+/// Does something of which so much is lost in a day go bad within days ([`Books::sour`])?
+pub fn sours(a_day: f64) -> bool { a_day > FRESH[0] && a_day <= FRESH[1] }
 
 /// Days for which a promise that has ended can still be looked up. Longer than the longest
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.

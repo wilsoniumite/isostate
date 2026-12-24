@@ -699,12 +699,14 @@ fn look_round(ctx: &Ctx, town: &Town, g: &mut Group) {
         choose(ctx, town, g, Some(n), hours);
     }
     // As many live benches as somebody can keep an eye on: those of the smallest go to the largest.
-    while g.benches.iter().filter(|b| !b.steps.is_empty()).count() > BENCHES {
-        let live = |b: &&mut Bench| !b.steps.is_empty();
-        let Some(small) = g.benches.iter_mut().filter(live).min_by(|a, b| a.seats.total_cmp(&b.seats)) else { break };
-        let seats = std::mem::take(&mut small.seats);
-        small.steps.clear();
-        if let Some(large) = g.benches.iter_mut().filter(live).max_by(|a, b| a.brought.total_cmp(&b.brought)) { large.seats += seats; }
+    loop {
+        let live = g.benches.iter().filter(|b| !b.steps.is_empty()).count() as f64;
+        if limit::hold("people: benches of a group", live, 0.0, BENCHES as f64) >= live { break; }
+        let Some(small) = (0..g.benches.len()).filter(|n| !g.benches[*n].steps.is_empty()).min_by(|a, b| g.benches[*a].seats.total_cmp(&g.benches[*b].seats)) else { break };
+        let seats = std::mem::take(&mut g.benches[small].seats);
+        // And the stuff that lay there goes to market, like that of any bench that nobody sits at.
+        close(ctx, town, g, small);
+        if let Some(large) = g.benches.iter_mut().filter(|b| !b.steps.is_empty()).max_by(|a, b| a.brought.total_cmp(&b.brought)) { large.seats += seats; }
     }
 }
 

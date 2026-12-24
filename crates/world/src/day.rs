@@ -134,7 +134,7 @@ impl World {
         {
             let _step = watch!("what sours");
             let before = self.weigh_stores();
-            let fresh = |good: GoodId| self.facts.goods.get(good).is_some_and(|g| g.spoils_a_day > books::FRESH[0] && g.spoils_a_day <= books::FRESH[1]);
+            let fresh = |good: GoodId| self.facts.goods.get(good).is_some_and(|g| books::sours(g.spoils_a_day));
             let mut bought: Vec<(Party, TownId, GoodId, Amount)> = done.trades.iter().filter_map(|t| match self.facts.wares[t.ware] { facts::Ware::Good(g) if fresh(g) => Some((t.buyer, t.town, g, t.amount)), _ => None }).collect();
             bought.sort_unstable_by_key(|b| (b.0, b.1, b.2));
             let look = look!(self);
