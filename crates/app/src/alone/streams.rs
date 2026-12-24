@@ -131,6 +131,38 @@ pub(super) fn between(world: &World, setup: &Setup, first: &[Vec<f64>]) {
     println!("  from town to town, pounds a head and year, plan>now: {:.2}>{:.2}; {}", sum(0), sum(1), rows.iter().take(30).map(|(g, [a, b])| format!("{} {a:.2}>{b:.2}", facts.goods[*g].name)).collect::<Vec<_>>().join("; "));
 }
 
+/// How long what comes off the land would last, in days at which the plan uses it: in the barns of the farms, in houses,
+/// with merchants and in the works.
+pub(super) fn lasts(world: &World, setup: &Setup, first: &[Vec<f64>]) {
+    let facts = &setup.facts;
+    let heads: Vec<f64> = world.board().towns.iter().map(|(_, t)| f64::from(t.everybody())).collect();
+    let people: f64 = heads.iter().sum();
+    let plan = planned(world.planned(), &heads, facts);
+    let mut lies: BTreeMap<GoodId, [f64; 7]> = BTreeMap::new();
+    // Beside that what is still in the ricks, in the barns of families, and ripe in the field.
+    let by_name: BTreeMap<&str, GoodId> = facts.goods.iter().map(|(id, g)| (g.name.as_str(), id)).collect();
+    for (t, _) in world.board().towns_alive() {
+        for (name, x) in world.thinks(Party::Farms(t)) {
+            for (n, begins) in [(4, "ricks."), (5, "small.has."), (6, "ripe.")] {
+                if let Some(g) = name.strip_prefix(begins).and_then(|k| by_name.get(k)) { lies.entry(*g).or_default()[n] += x; }
+            }
+        }
+    }
+    for (_, s) in world.books().stores() {
+        let at = match s.owner { Party::Farms(_) => 0, Party::Group(_) => 1, Party::Merchant(_) => 2, _ => 3 };
+        for (g, much) in &s.goods { lies.entry(*g).or_default()[at] += much.to_f64(); }
+    }
+    let ware = |g: GoodId| facts.ware(Ware::Good(g)).index();
+    let mean = |g: GoodId| first.iter().map(|t| t[ware(g)]).sum::<f64>() / first.len().max(1) as f64;
+    let mut rows: Vec<(f64, String)> = facts.goods.ids().filter(|g| plan.made[g.index()][FARMS] > 0.0).map(|g| {
+        let a_day = plan.used[g.index()].iter().sum::<f64>() / DAYS;
+        let has = lies.get(&g).copied().unwrap_or_default().map(|x| if a_day > 0.0 { x / a_day } else { 0.0 });
+        (a_day * DAYS * mean(g) / people, format!("{} {:.0} ({})", facts.goods[g].name, has.iter().sum::<f64>(), has.map(|x| format!("{x:.0}")).join(" ")))
+    }).collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("  lies there for so many days of the plan's use, all (farms, homes, merchants, works, ricks, barns of families, ripe): {}", rows.iter().take(40).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
+}
+
 /// What those who live in one way or another pay for, in pounds a head and year: in the plan at the first prices,
 /// and in the last month at those of the time. Those who live from the land are left out, since the board enters
 /// what their farms buy with what they buy themselves.
