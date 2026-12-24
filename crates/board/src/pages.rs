@@ -409,6 +409,11 @@ impl HoldLine {
 
 /// How many figures [`LivingLine::in_a_year`] has.
 pub const TURNS: usize = 9;
+/// Of those, the places of the ones who came home again, of those who came hungry and on foot, and of
+/// new couples.
+pub const CAME_HOME: usize = 6;
+pub const BY_ROAD: usize = 7;
+pub const WEDDINGS: usize = 8;
 
 /// What people die of (`people::dying`). `small`, `sickness` and `age` are the dangers of a good life
 /// in open country in 1750, less what medicine has taken off them; the others are what a hard life

@@ -57,7 +57,14 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
             // Whoever sells stands behind the table, and looks out over it.
             if b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Selling }, spot.step(looks, -0.9 * LARGE), looks, of).turn(turn_of(own.why("who sells there"))).put(b); }
         }
-        if b.detail == Detail::Near { people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of); }
+        if b.detail == Detail::Near {
+            people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of);
+            // Those who came hungry and on foot sit round the cross with their bags, until they have
+            // found something: a month or so. One is drawn for a family.
+            let came = sight.board.living.get(id).map_or(0.0, |l| l.in_a_year[board::BY_ROAD]) / 12.0;
+            let families = (came / 5.0).round().clamp(0.0, 14.0) as usize;
+            if families > 0 { people::about(b, at, 2.6, 4.6, families, PersonState::Waiting, t.key.and(9), None, of); }
+        }
     }
 }
 

@@ -403,6 +403,11 @@ impl People {
             to_town.counted.add(Turn::Came, n);
             if p.why == PassWhy::WentHome { to_town.counted.add(Turn::Back, n); }
             if p.why == PassWhy::ByRoad { to_town.counted.add(Turn::ByRoad, n); }
+            // They are on the road for some days, and seen there. Nobody lays rails for them: they go
+            // once ("near", treaty 85).
+            if let Some(Some(r)) = look.board.routes.get(home).and_then(|r| r.people.get(into)) {
+                for (link, forth) in &r.links { tray.way(Party::Group(p.from), TAG_PASS, WayAct::Pass { link: *link, forth: *forth, tonnes: 0.0, people: n as f32, near: true }); }
+            }
             let country = look.board.towns.get(home).map_or(0.0, |t| t.out[p.to.lives as usize] as f64);
             let luck = look.luck(to_town.key, "who brought it").nth(p.from.0 as i64);
             crate::sickness::brought(look, &fevers, to_town, n, country, luck);

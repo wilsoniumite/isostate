@@ -292,7 +292,7 @@ fn lives(c: &Ctx) -> El<Act> {
     ];
     let most = rows.iter().map(|r| r.1).fold(1.0, f64::max);
     for (word, n, came) in rows.into_iter().filter(|r| r.1 >= 0.5) {
-        out.push(row(6.0, vec![wide(150.0, body(c.w(word))), fill(gauge(n / most, if came { inks::part(2) } else { inks::part(0) }, 8.0)), wide(44.0, small(c.st.words.short(n, Unit::Count)))]));
+        out.push(row(6.0, vec![wide(150.0, body(c.w(word))), fill(gauge(n / most, if came { inks::part(2) } else { inks::part(0) }, 8.0)), wide(44.0, small(c.st.words.short(n.round(), Unit::Count)))]));
     }
 
     let at = town.map_or(At::Region, At::Town);
