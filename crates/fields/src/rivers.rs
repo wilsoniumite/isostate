@@ -23,7 +23,7 @@
 use crate::given::*;
 use crate::lay::{Lay, Place};
 use crate::plot::*;
-use crate::sky::Sky;
+use crate::sky;
 use crate::Fields;
 use crate::town::TAG_FLOOD;
 use base::*;
@@ -122,13 +122,14 @@ fn over_the_bank(look: &Look, r: &land::Reach, beside_usual: f64) -> f64 {
 }
 
 /// A day on the rivers: what ran off, how high they stand, and what that did to the fields.
-pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
+pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
+    let sky = sky::Today::of(look.day);
     let runs = look.given(&RUNS_OFF);
     if !f.lay.drains.is_of(f.lay.place.len()) { f.lay.drains = Drains::find(look, &f.lay, runs); }
     let many = look.land.reaches.len();
     f.runs.resize(many, 1.0);
     let storms = storms(look, f.lay.skies.len());
-    let (warmth, melts, snow_mm, holds, ground) = (look.given(&SKY_WARMTH) as f32, look.given(&SNOW_MELTS) as f32, look.given(&SNOW_MM) as f32, look.given(&WOOD_HOLDS) as f32, look.given(&FROM_THE_GROUND));
+    let (melts, snow_mm, holds, ground) = (look.given(&SNOW_MELTS) as f32, look.given(&SNOW_MM) as f32, look.given(&WOOD_HOLDS) as f32, look.given(&FROM_THE_GROUND));
     let (dried, cool, melt_runs) = (look.given(&SUMMER_DRIES) as f32, look.given(&COOL_RUNS), look.given(&MELT_RUNS) as f32);
 
     // What runs off each tract today, in square metres times mm.
@@ -140,10 +141,10 @@ pub fn day(f: &mut Fields, look: &Look, sky: &Sky, tray: &mut Tray) {
         .map(|i| {
             let p = &lay.place[i];
             if farms[i].gone || lay.drains.of[i] == u32::MAX { return 0.0; }
-            let (strays, warm) = sky.over(p.under, p.mix);
-            let c = sky.of_month(&lay.warmth[i]) + warm * warmth;
+            let (falls, warm) = sky.over(&lay.sky, p);
+            let c = sky.of_month(&lay.warmth[i]) + warm;
             let storm = storms[p.under[0] as usize] * (1.0 - p.mix) + storms[p.under[1] as usize] * p.mix;
-            let mm = sky.of_month(&lay.rain[i]) * (1.0 + p.swing * strays).max(0.05) * storm / 30.4;
+            let mm = sky.of_month(&lay.rain[i]) * falls * storm / 30.4;
             // What freezes stays where it fell. In summer most of it goes back into the sky.
             if c < 0.0 { return 0.0; }
             let dries = 1.0 - dried * ((c - 5.0) / 20.0).clamp(0.0, 1.0);

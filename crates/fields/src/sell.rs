@@ -18,6 +18,7 @@ use crate::given::*;
 use crate::lay::Lay;
 use crate::owners;
 use crate::prices;
+use crate::tools::THRESHING;
 use crate::town::*;
 use crate::week;
 use base::*;
@@ -66,21 +67,30 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let mut offer = |amount: Amount, least: f64| {
             if amount.is_some() { out.ask(town, ware, Ask { who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None }); }
         };
+        // The seed first, then the beasts.
+        let seed = Amount::from_f64(crate::seed::in_barn(lay, tf, k as u16) as f64).min(*there);
+        let there = &(*there - seed);
         let held = Amount::from_f64(tf.hold[k] as f64).min(*there);
         // What the farms would buy themselves they do not sell, but for what the beasts have.
-        let spare = if tf.wants.iter().any(|w| w.good == *good) { Amount::NONE } else { *there - held };
+        let buys = tf.wants.iter().find(|w| w.good == *good).map(|w| w.worth);
+        let spare = if buys.is_some() { Amount::NONE } else { *there - held };
         if spare.is_some() {
-            let lasts = prices::lasts(look, lay, tf, k, spare.to_f64());
+            let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
             let brings = market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare);
             // Kept until half of the wait is over: less for what spoils and for the wait.
             let kept = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
             // And less for the chance that everybody else has kept theirs too.
             let worth = kept * look.given(&KEPT_WORTH);
+            // And never less than the work that brings it here, nor than it is worth at home, in the churn
+            // or in the trough. Each farmer asks a part of what he expects, so where there was more of
+            // something than anybody wanted it went for less each week than the week before, without an
+            // end: milk for some pence a tonne, and a tonne of maize for what a man earned in a day.
+            let at_home = tf.least.get(k).map_or(0.0, |x| *x as f64);
             let mut left = brings;
             for (n, (share, least)) in STAIR.iter().enumerate() {
                 let amount = if n + 1 == STAIR.len() { left } else { brings.share(*share).min(left) };
                 left -= amount;
-                offer(amount, worth * least);
+                offer(amount, (worth * least).max(at_home));
             }
 
             // The rest of the barn. With so much of it gone each week to come has as much
@@ -96,8 +106,42 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
                 offer(amount, kept * maths::pow((1.0 - missing).max(1e-3), -bends));
             }
         }
-        offer(held, tf.held_at[k] as f64);
+        // And that not for less than they would give for more of it.
+        if buys.is_none_or(|w| w < tf.held_at[k]) { offer(held, tf.held_at[k] as f64); }
+        // For more than it would bring in the ground a farmer lets even the seed go. Not while he looks
+        // for more of it himself, or he would sell it to himself for whatever he would give; and not
+        // before he has reckoned what it is worth to him, in his first week.
+        if buys.is_none() && tf.seed_at[k] > 0.0 { offer(seed, tf.seed_at[k] as f64); }
     }
+}
+
+/// What each good has to fetch before the farms of a town would bring it, once a week.
+pub(crate) fn least(look: &Look, lay: &Lay, tf: &mut TownFarm) { tf.least = (0..lay.goods.len() as u16).map(|k| otherwise(lay, tf, k).max(brought_for(look, lay, tf, k)) as f32).collect(); }
+
+/// Pounds for the work without which a measure of something would not be at the market: the flail, the
+/// milking, the knife, and the cart. Whoever is paid less for it leaves it in the rick, or the calf
+/// with the cow.
+fn brought_for(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
+    let wage = tf.wage as f64;
+    let g = &look.facts.goods[lay.goods[k as usize]];
+    let cart = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k as usize)) };
+    let flail = lay.crops.iter().filter(|c| c.gives[0].0 == k).map(|c| (c.hours[THRESHING] / c.yields.max(1e-6) * week::by_hand(lay, tf, THRESHING, 1.0)) as f64);
+    // The commonest beast that gives it.
+    let milked = lay.herds.iter().enumerate().filter(|(_, h)| h.milked).flat_map(|(n, h)| h.gives.iter().filter(|x| x.0 == k).map(move |x| (tf.heads[n], (h.hours / (x.1 * tf.gives[n]).max(1e-6)) as f64)));
+    let pail = milked.filter(|m| m.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0)).map(|m| m.1 * look.given(&MILKING));
+    let knife = (Some(k) == lay.ids.meat).then(|| look.given(&KILL_HOURS) * crate::plot::DEAD_WEIGHT);
+    let hours = flail.fold(f64::INFINITY, f64::min);
+    let hours = if hours.is_finite() { hours } else { pail.or(knife).unwrap_or(0.0) };
+    hours * wage + cart
+}
+
+/// Pounds that a measure of something leaves on the farm that does not keep: made up into what does,
+/// or fed in place of the cheapest corn.
+fn otherwise(lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
+    let churned = lay.churns.iter().zip(&tf.made_worth).filter(|(c, _)| c.from == k).map(|(_, w)| *w as f64).fold(0.0, f64::max);
+    let corn = lay.corn.iter().map(|(c, dry)| tf.price(*c) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    let fed = lay.slops.iter().find(|s| s.0 == k).map_or(0.0, |s| if corn.is_finite() { corn * s.1 as f64 } else { 0.0 });
+    churned.max(fed)
 }
 
 fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {

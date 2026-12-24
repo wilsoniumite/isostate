@@ -32,7 +32,7 @@ These are the Earth's climates on a small ball, so a region crosses several of t
 
 ## Weather from year to year
 
-One part of a year's weather is shared by the whole region, and another belongs to each district, so one valley can fail while the next does well. The swings follow the climate. Where rain is only just enough for wheat, a small lack ruins the crop, and such places fail more often than others. Ploughed land feels the weather most, grazing less, woods little and mines not at all.
+Each month's weather is drawn by itself. The larger part of it is shared by the whole region, and another belongs to each district, so one valley can fail while the next does well, and now and then the whole country has a bad year at once. Good years come about as often as bad ones and fill the barns, though bad ones go deeper. Every crop fears something else: a dry spring takes the hay and spares the oats, a wet August spoils the potatoes. Whoever sows several things is safer. The swings follow the climate. Where rain is only just enough for wheat, a small lack ruins the crop, and such places fail more often than others. Ploughed land feels the weather most, grazing less, woods little and mines not at all.
 
 A bad harvest is seen coming. The crop stands thin in early summer, and farms hire fewer hands for it. Merchants who kept grain from better years sell it, and carts move toward the places where bread is dearest. Wages buy less, and the poorest households eat less first. A good road or a railway into the district makes the difference between a dear year and a hungry one. When three poor years come in a row, people leave.
 

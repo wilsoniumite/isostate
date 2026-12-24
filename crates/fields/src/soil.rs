@@ -7,6 +7,15 @@
 //! corn a hectare, and ground that rests fills up again. Nobody has to be told to leave a
 //! third of it fallow.
 //!
+//! Dung is a savings bank and not a wage. A third of its nitrogen feeds the next crop; the rest goes
+//! into the mould of the field, and the mould gives back a little of it each year. Of what either sets
+//! free more than half is gone with the rain before a root has it. So a field that is dunged better
+//! bears hardly more next year and a great deal more in thirty, and one that is not dunged any more
+//! lives on what was done for it by the last generation. At Rothamsted two plots have the same 35 t a
+//! year: the one that has had it since 1852 bears a third more than the one that has had it since 2001.
+//! What clover leaves in its roots is not of that kind: it rots in a summer, and feeds the corn that
+//! comes after it.
+//!
 //! What a crop bears follows the law of the minimum (Sprengel, Liebig): it is held back by
 //! whatever is shortest.
 
@@ -28,10 +37,16 @@ pub struct SoilRules {
     pub drained_wet: f64,
     pub watered_wet: f64,
     pub stepped_slope: f64,
-    /// What a season that strays, weeds, and the same crop again take off a harvest.
-    pub strays: f64,
+    /// What weeds, and the same crop again, take off a harvest.
     pub weeds: f64,
     pub again: f64,
+    pub rest: f64,
+    pub fouls_years: f64,
+    /// The part of dung's nitrogen that comes free at once, the part of the mould that does in a year,
+    /// and the part of either that no root ever gets.
+    pub quick: f64,
+    pub frees: f64,
+    pub gone: f64,
 }
 
 impl SoilRules {
@@ -45,12 +60,46 @@ impl SoilRules {
             drained_wet: given.get(&DRAINED_WET),
             watered_wet: given.get(&WATERED_WET),
             stepped_slope: given.get(&STEPPED_SLOPE),
-            strays: given.get(&RAIN_STRAYS),
             weeds: given.get(&WEEDS_COST),
             again: given.get(&SAME_AGAIN),
+            rest: given.get(&REST_SHARE),
+            fouls_years: given.get(&FOULS_YEARS),
+            quick: given.get(&DUNG_QUICK),
+            frees: given.get(&MOULD_FREES),
+            gone: given.get(&FREED_LOST),
         }
     }
 }
+
+/// The part of the ploughland that has to lie bare for a year, where so much of it bears corn and so
+/// much something that is hoed or that shades the ground. Corn after corn fills with weeds, and that
+/// and nothing else is what a fallow is for: what it puts into the ground is little in a wet country.
+/// `helps` is what ideas have made of it.
+pub fn lies_fallow(r: &SoilRules, helps: f64, rests: f64, sown: f64) -> f64 { (r.rest * helps * (1.0 - rests / sown.max(1e-9)) - rests * 0.5).max(0.0) }
+
+/// So many years pass over ploughland of which this share is sown, `rests` of it with what cleans it.
+pub fn weeds(r: &SoilRules, helps: f64, soil: &mut Soil, rests: f64, sown: f64, years: f64) {
+    let needs = lies_fallow(r, helps, rests, sown);
+    let has = (1.0 - sown).max(0.0) * soil.stirred as f64;
+    let aims = if needs > 0.01 { (1.0 - has / needs).clamp(0.0, 1.0) } else { 0.0 };
+    soil.foul += ((aims - soil.foul as f64) * (years / r.fouls_years.max(0.1)).min(1.0)) as f32;
+}
+
+/// Dung with so many kilograms a hectare of each food comes onto a field.
+pub fn dungs(r: &SoilRules, soil: &mut Soil, kg: [f64; 3]) {
+    soil.food[0] += (kg[0] * r.quick * (1.0 - r.gone)) as f32;
+    soil.mould += (kg[0] * (1.0 - r.quick)) as f32;
+    for j in 1..3 { soil.food[j] += kg[j] as f32; }
+}
+/// The mould gives back so many years' worth of itself.
+pub fn frees(r: &SoilRules, soil: &mut Soil, years: f64) {
+    let free = soil.mould as f64 * r.frees * years;
+    soil.mould -= free as f32;
+    soil.food[0] += (free * (1.0 - r.gone)) as f32;
+}
+/// What a kilogram of the nitrogen in dung is worth to somebody who waits like this, beside one
+/// that roots can reach today: a part of it at once, and the rest over a lifetime.
+pub fn dung_counts(r: &SoilRules, patience: f64) -> f64 { (1.0 - r.gone) * (r.quick + (1.0 - r.quick) * r.frees / (r.frees + patience).max(1e-6)) }
 
 /// How well fed a crop is that would take `need` kilograms a hectare at its best: the share
 /// of its best it reaches, and what one kilogram more of each would add to that share.
@@ -91,11 +140,7 @@ pub fn holds(look: &Look) -> [[f64; 3]; 3] {
 pub struct Bears {
     /// Tonnes of the main good, seed not taken off.
     pub tonnes: f64,
-    /// The same with all the food it could use.
-    pub at_best: f64,
-    /// Kilograms a hectare it would take at its best, and what one more in the ground
-    /// would add, in tonnes.
-    pub need: [f64; 3],
+    /// What one kilogram more of each food in the ground would add, in tonnes.
     pub more: [f64; 3],
 }
 
@@ -124,6 +169,9 @@ pub fn bears(rules: &SoilRules, lay: &Lay, tract: usize, works: [f64; 3], soil: 
     let body = (0.7 + 0.5 * p.good as f64) * (1.0 - rules.sour * sour * sour);
     let at_best = c.yields as f64 * rules.fed * fit * body * ideas;
     let need = [0, 1, 2].map(|j| (c.npk[j] as f64 * at_best).max(0.0));
+    // Corn in a field that has had no rest from it fights the weeds of all the years before. What is
+    // hoed, and what stands thick enough to smother them, does not mind.
+    let at_best = if c.cover == PLOUGH && !c.rests { at_best * (1.0 - rules.weeds * soil.foul as f64) } else { at_best };
     let (fed, more) = feeds(rules, soil.food.map(|x| x as f64), need);
-    Bears { tonnes: at_best * fed, at_best, need, more: more.map(|m| m * at_best) }
+    Bears { tonnes: at_best * fed, more: more.map(|m| m * at_best) }
 }

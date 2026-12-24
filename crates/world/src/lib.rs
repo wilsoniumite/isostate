@@ -32,6 +32,7 @@
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
 //! | `fair` | a market without end beside the parts, for trials of one of them |
+//! | `almanac` | years of weather and harvests over a region where nobody lives |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
 //!
 //! # What comes when
@@ -69,6 +70,7 @@ macro_rules! look {
 }
 
 mod acts;
+pub mod almanac;
 mod begin;
 mod cards;
 mod check;

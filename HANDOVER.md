@@ -45,14 +45,15 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning and lives. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives and harvests. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 06:05 |
+| Piece | Copy | Branch | State at 06:50 |
 |---|---|---|---|
 | goods on credit | `.../copies/on-credit` | `piece/on-credit` | builder |
-| a start in a later year | `.../copies/start-later` | `piece/start-later` | builder |
-| harvests | `.../copies/harvests` | `piece/harvests` | second reader |
-| households | `.../copies/households` | `piece/households` | builder |
+| a start in a later year | `.../copies/start-later` | `piece/start-later` | second reader |
+| towns that stay few | `.../copies/few-markets` | `piece/few-markets` | builder |
+| the past told truly | `.../copies/told-truly` | `piece/told-truly` | builder |
+| households | `.../copies/households` | `piece/households` | second reader |
 | speed | `.../copies/quick` | `piece/quick` | builder |
 
 **Release 0.11.0** was made ready by a session of its own (branch `release/0.11.0`, commit `5086d8c`, merged

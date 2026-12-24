@@ -900,12 +900,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
     let straw = all.good("straw");
     for crop in all.crops.rows().iter().filter(|c| knows(&c.knows)) {
         let work = crop.hours.iter().map(|(work, much)| kinds.on_farm(farmhand, on_farm(*work, crop, straw), *much)).collect();
-        let gives = crop
-            .gives
-            .iter()
-            .enumerate()
-            .map(|(n, (good, each))| (*good, crop.yields_t_ha * each * if n == 0 { 1.0 - crop.seed } else { 1.0 }))
-            .collect();
+        let gives = crop.leaves(crop.yields_t_ha);
         // A vineyard is let and tended for years before it bears.
         push(gives, Run { work, ground: terms.hectare_hours, waits: terms.patience * crop.waits_years, ..Default::default() });
     }
