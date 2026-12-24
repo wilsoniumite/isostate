@@ -308,6 +308,24 @@ impl Counted {
         while self.marks.len() > 1 && day - self.marks[1].0 >= calendar::DAYS_IN_YEAR { self.marks.pop_front(); }
         self.marks.push_back((day, self.all));
     }
+    /// So large a part of another town's people belong to this one from tonight, and bring what happened to
+    /// them within the year: their births, their dead, and where they came from. Without that the
+    /// old town would have a year of 50,000 people for the 20,000 it is left with.
+    pub fn take_from(&mut self, other: &mut Counted, part: f64) {
+        let part = part.clamp(0.0, 1.0);
+        let add = |all: &mut [f64; COUNTS], more: &[f64; COUNTS]| for (a, m) in all.iter_mut().zip(more) { *a += m * part; };
+        // A town that is younger than what they bring knows from now on of the time before it as well.
+        let (first, before) = self.marks.front().map_or((None, self.all), |m| (Some(m.0), m.1));
+        for (day, _) in other.marks.iter().rev().filter(|m| first.is_none_or(|f| m.0 < f)) { self.marks.push_front((*day, before)); }
+        for (day, n) in &mut self.marks {
+            if let Some(then) = other.marks.iter().rev().find(|m| m.0 <= *day).or(other.marks.front()) { add(n, &then.1); }
+        }
+        add(&mut self.month, &other.month);
+        add(&mut self.all, &other.all);
+        for n in [&mut other.month, &mut other.all].into_iter().chain(other.marks.iter_mut().map(|m| &mut m.1)) {
+            for x in n { *x *= 1.0 - part; }
+        }
+    }
     /// How many in the last year. Of a town that is younger, what it would come to in a year at
     /// the pace of its first months.
     fn in_a_year(&self, day: Day) -> [f32; COUNTS] {

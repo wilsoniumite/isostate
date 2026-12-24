@@ -606,6 +606,8 @@ impl People {
             tray.book(Party::Group(id), TAG_PASS, BookAct::Rehome { owner: Party::Group(id), home: next });
         }
         // Nobody lives here from tonight, and the board has to say so: they are counted elsewhere.
+        let mut year = std::mem::take(&mut self.towns[town.index()].counted);
+        self.towns[next.index()].counted.take_from(&mut year, 1.0);
         let t = &mut self.towns[town.index()];
         (t.gone, t.line, t.touched) = (true, board::LivingLine::default(), look.day);
         t.wishes.clear();
@@ -666,6 +668,14 @@ impl People {
             // they would stand on both lines.
             let old = &mut self.towns[from.index()];
             old.touched = look.day;
+            // What happened to them within the year goes along.
+            let (go, stay) = (passes.iter().map(|p| p.heads() as f64).sum::<f64>(), old.groups.iter().map(|g| g.heads() as f64).sum::<f64>());
+            let mut year = std::mem::take(&mut old.counted);
+            let part = go / (go + stay).max(1.0);
+            self.towns[to.index()].counted.take_from(&mut year, part);
+            let old = &mut self.towns[from.index()];
+            old.counted = year;
+            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of) { *n *= 1.0 - part as f32; }
             for (born, n) in passes.iter().flat_map(|p| p.grown.iter().map(|c| (c.born, c.n)).chain(p.kids.iter().map(|k| (k.born, k.n)))) {
                 let step = crate::town::step_of(look.day, born);
                 for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }
