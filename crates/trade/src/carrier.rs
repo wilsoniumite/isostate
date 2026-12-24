@@ -493,10 +493,13 @@ impl Carrier {
             // month's loads: for those that would come if he asked no more than that. Whoever did not would
             // see somebody else buy a horse.
             let grows = maths::pow((w.dear as f64).max(1.0), look.given(&BEND));
-            if w.km > 0.0 || w.yard[0] > 0.0 {
+            // He lays in feed for the loads that wait at the inn as well. By what went last month alone a yard whose hay had run out once needed less of it
+            // from week to week, with three thousand pounds in the purse and the barns next door full, until its horses did nothing at all for half a year.
+            let waits = self.fares.get(k).filter(|f| f.hours_km > 0.0).map_or(0.0, |f| w.waits_h as f64 / f.hours_km as f64 / look.given(&CLEARS_DAYS));
+            if w.km > 0.0 || w.yard[0] > 0.0 || waits > 0.0 {
                 for (c, part) in self.teams(look, common, k, false) {
-                    let [km, yard] = [w.km as f64 * grows, (w.yard[0].max(w.km)) as f64 * grows].map(|km| part * km / c.carries_t.max(1e-6));
-                    n.vehicles(look, &common.manger, c, [km / grows, km, yard], under_way, sound);
+                    let [eats, km, yard] = [w.km as f64 + waits, w.km as f64 * grows, (w.yard[0].max(w.km)) as f64 * grows].map(|km| part * km / c.carries_t.max(1e-6));
+                    n.vehicles(look, &common.manger, c, [eats, km, yard], under_way, sound);
                 }
                 if let Some(t) = hand {
                     n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound * grows);
