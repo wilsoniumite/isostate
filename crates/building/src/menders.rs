@@ -126,6 +126,37 @@ impl Menders {
         self.orders.push(o);
     }
 
+    /// The yard of an old country on the evening on which it is laid out. What stands there takes so much
+    /// mending in a `year`, and has always had it: some weeks of orders are paid and in hand, half of the
+    /// slates for them lie in the yard, there is coin for the rest and for the wages, and the masons and
+    /// carpenters who do it have been with the yard for a while.
+    pub fn as_ever(&mut self, look: &Look, year: &board::Takes, tray: &mut Tray) {
+        let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
+        let part = look.given(&given::MENDERS_WEEKS).max(1.0) / 52.0;
+        let good = |g: GoodId| prices::good(look, self.town, g);
+        let goods: Vec<(GoodId, f64)> = year.goods.iter().filter(|g| good(g.0).is_some()).map(|(g, n)| (*g, n * part)).collect();
+        let hours: Vec<(TradeId, f64)> = year.hours.iter().map(|(t, h)| (*t, h * part)).collect();
+        let stuff: f64 = goods.iter().map(|(g, n)| good(*g).unwrap_or(0.0) * n).sum();
+        let work: f64 = hours.iter().map(|(t, h)| prices::wage(look, self.town, *t) * h).sum();
+        // Whose houses they are does not matter any more: they are paid for.
+        let Some((street, owner)) = look.land.streets.iter().find(|(_, s)| s.town == self.town && s.gone.is_none() && !s.houses.is_empty()).map(|(id, s)| (id, s.houses[0].owner)) else { return };
+        if stuff + work <= 0.0 { return; }
+        self.serial += 1;
+        self.orders.push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, what: Minded::Houses(street, owner), goods: goods.clone(), hours: hours.clone(), price: stuff + work, years: 0.0, sounder: 0.0, rows: Vec::new() });
+        self.a_year = (stuff + work) / part;
+        let lies: Vec<(GoodId, Amount)> = goods.iter().map(|(g, n)| (*g, Amount::from_f64(n * 0.5))).filter(|g| g.1.is_some()).collect();
+        tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(stuff * 0.5 + work) });
+        if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand }); }
+        let none = (Price::default(), Amount::NONE);
+        for (t, h) in &year.hours {
+            let a_day = Amount::from_f64(h / cost::WORK_DAYS);
+            if !a_day.is_some() { continue; }
+            let steps = [(Price::from_f64(prices::wage(look, self.town, *t)), a_day), none, none, none];
+            tray.bid(self.town, look.facts.ware(Ware::Hours(*t)), market::Bid { who: self.party(), purse, store: None, steps, spend: Coin::from_f64(work), days: look.given(&given::HIRED_DAYS) as i32, pledge: None });
+        }
+        (self.goods, self.hours) = (goods, hours);
+    }
+
     /// A day at the yard. Tells what was finished that took no goods.
     pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
         let mut done = Vec::new();

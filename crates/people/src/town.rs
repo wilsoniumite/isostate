@@ -409,11 +409,21 @@ impl Town {
         buying::goods(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         working::offer(ctx, self, &groups, &mut out.tray);
+        crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
         lends::offer(ctx, self, &groups, &mut out.tray);
         self.groups = groups;
         out
+    }
+
+    /// On the evening on which an old country is laid out: what everybody in the town has long known of its
+    /// shops, its trades and its crafts. What they would do about it they do on their own days.
+    pub fn as_ever(&mut self, ctx: &Ctx) {
+        self.shelf.refresh(ctx, self.id, &self.warmth);
+        let groups = std::mem::take(&mut self.groups);
+        self.own_day(ctx, &groups, &mut Out::default());
+        self.groups = groups;
     }
 
     /// A group sits down over its own affairs, once a week.
@@ -425,6 +435,7 @@ impl Town {
         // How much they want hangs on what is to be had here too, and that changes by the week.
         purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
+        crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);
         own::week(ctx, self, g, &mut out.tray);
