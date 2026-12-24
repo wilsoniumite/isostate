@@ -292,6 +292,11 @@ fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 
 /// The market day of a trade: hires where hands are missing, and lets some go where there
 /// have been too many for some weeks.
+///
+/// Small shops pay by the piece, as shoemakers, tailors, weavers and nailers did in 1750 (from memory): a week without leather is a week
+/// without pay, and whoever has nothing to sew looks for something else on Monday. A mill keeps its people for some weeks, since it would not find the like
+/// again. When small shops kept them as mills do, two months without an input took all their coin, for hands who sat there, and they ended with the
+/// leather on the shelf and nobody to pay for sewing it.
 pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut Tray) {
     let Some(purse) = w.purse else { return };
     let Post { trade, usual, have, want, .. } = w.posts[p];
@@ -323,12 +328,13 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         tray.bid(w.town, w.posts[p].ware, bid);
         return;
     }
+    let small = w.small;
     let post = &mut w.posts[p];
     if post.have > want * (1.0 + look.given(&LET_GO_FROM)) + 0.05 {
         post.over = post.over.saturating_add(1);
         // With no work at all nobody is kept waiting for it.
-        if want <= 0.0 || post.over as f64 >= look.given(&LET_GO_AFTER) {
-            let many = (post.have - want) * if want <= 0.0 { 1.0 } else { look.given(&LET_GO) };
+        if want <= 0.0 || small || post.over as f64 >= look.given(&LET_GO_AFTER) {
+            let many = (post.have - want) * if want <= 0.0 || small { 1.0 } else { look.given(&LET_GO) };
             let_go(id, w, trade, many, tray, look);
         }
     } else {
