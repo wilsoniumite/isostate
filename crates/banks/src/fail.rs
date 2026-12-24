@@ -265,15 +265,21 @@ impl Bank {
             lost_by.push((purse, lost.to_f64()));
             if matches!(deal.terms, Terms::Trust { .. }) {
                 if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
-                if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost }); }
+                if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost, lent: None }); }
                 if bears > 0.0 { tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + on_trust::GIVEN_TIME) }); }
             }
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
+            // A lender on farmland has the land for what it does not get back, and sells it.
+            let has_the_land = matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. }));
+            // A neighbour who lent has to be told. A bank reads it in its own ledger (`let_go`). Of what was lent on land
+            // `fields` tells him, who knows how much of it the land covers.
+            if let Terms::Loan { kind, .. } = deal.terms && !matches!(deal.to, Party::Bank(_)) && lost.is_some() && !has_the_land {
+                tray.call(Call::NotPaid { who: deal.from, to: deal.to, lost, lent: Some(kind) });
+            }
             // An attorney has lost nothing himself. He tells what those lost whose papers he minds.
             if deal.to == me_party || self.door == Door::Notary { lost_here += lost.to_f64(); }
-            // A lender on farmland has the land for what it does not get back, and sells it. One
-            // piece for all it had lent.
-            if matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. })) && lost.is_some() {
+            // One piece of land for all it had lent.
+            if has_the_land && lost.is_some() {
                 match takes.iter_mut().find(|t| t.0 == deal.to) {
                     Some(t) => t.2 += lost,
                     None => takes.push((deal.to, deal.to_purse, lost)),
@@ -626,8 +632,8 @@ impl Bank {
         let over = (left - last).at_least_none();
         let owners = look.books.owners(who);
         let shares = share_out(over.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
-        for ((deal, ..), share) in owners.iter().zip(shares) {
-            if share > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(share) }); }
+        for ((deal, _, to, _), share) in owners.iter().zip(shares) {
+            if share > 0 { tray.book(who, 0, BookAct::Pay { from: purse, to: *to, most: Coin(share), why: Why::WoundUp }); }
             tray.book(who, 0, BookAct::End { deal: *deal });
         }
         match buyer {

@@ -34,6 +34,7 @@ pub(crate) fn all() -> Vec<&'static Given> {
         land::GIVENS,
         ways::GIVENS,
         market::GIVENS,
+        judging::GIVENS,
         cost::GIVENS,
         people::GIVENS,
         works::GIVENS,

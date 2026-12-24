@@ -205,7 +205,7 @@ fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64,
     let hour = (g.own.hour as f64).max(0.0);
     let coin = coin + c.coin as f64;
     let whole = c.hours as f64 * hour + coin;
-    ((whole / maths::annuity(g.habit.patience.max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
+    ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
 }
 
 /// Pounds a year by which a room of logs or clay with a hole for the smoke is worse to live in than one with
@@ -468,7 +468,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let streets: Vec<(DealId, StreetId, u32)> = g.leases.iter().filter_map(|id| if let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = ctx.look.books.deal(*id).terms { Some((*id, street, rooms)) } else { None }).collect();
     // A part is paid on the day. The rest stands on the house, owed to whoever sold it.
     let on = Mortgage::of(ctx, town);
-    let own = on.down * g.habit.patience.max(0.01) + (1.0 - on.down) * on.rate;
+    let own = on.down * g.temper.patience().max(0.01) + (1.0 - on.down) * on.rate;
     // For one room and one year: what it costs beside the rent of the usual one.
     let a_year = |h: &HouseLine| (h.price as f64 / maths::annuity(own, 60.0) + h.keep as f64) / h.rooms.max(0.1) as f64 - h.better as f64;
     // What is kept for bad weeks is not put into walls, and nobody takes on more than he can pay out of a
@@ -560,7 +560,7 @@ pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mu
         // One deed for one house, or for a row of them.
         let rooms = |h: &land::Houses| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.own as f64;
         let Some((street, _)) = own_rows(ctx, town.id, g).into_iter().filter(|r| r.1.own > 0).max_by(|a, b| rooms(&a.1).total_cmp(&rooms(&b.1)).then(b.0.cmp(&a.0))) else { continue };
-        let step = |rate: f64, share: f64| (Price::from_f64(g.habit.patience.max(0.01) * rate), Amount::from_f64(lacks * share));
+        let step = |rate: f64, share: f64| (Price::from_f64(g.temper.patience().max(0.01) * rate), Amount::from_f64(lacks * share));
         tray.bid(town.id, ware, market::Bid {
             who: g.party(),
             purse,

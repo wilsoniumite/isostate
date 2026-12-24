@@ -701,7 +701,7 @@ impl Carrier {
         if look.turn(self.key, 30, "shares") {
             let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
             if over > 0.0 {
-                pay_owners(look, me, purse, Coin::from_f64(over), &mut out.tray);
+                pay_owners(look, me, purse, Coin::from_f64(over), Why::Share, &mut out.tray);
             }
         }
         // What the freight has in it for whoever owns the carts, beside the waiting.

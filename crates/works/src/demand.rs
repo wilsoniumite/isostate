@@ -224,7 +224,7 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
             Some(p) if line.price.is_some() => (p, 1.0),
             // Nobody sells it, but somebody stood there and asked for it. Not all of them would give what the
             // keenest offered.
-            _ if lacking > 0.0 && line.turned_away.is_some() => line.would_pay(cost::to_have(look, *town, good)).unwrap_or_default(),
+            _ if lacking > 0.0 && line.turned_away.is_some() => judging::would_pay(line.keenest(), line.was(cost::to_have(look, *town, good))).unwrap_or_default(),
             _ => (0.0, 1.0),
         };
         let mut wishes: Vec<Curve> = Vec::new();

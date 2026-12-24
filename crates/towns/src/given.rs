@@ -171,8 +171,6 @@ base::givens! { pub GIVENS:
     /// From so many rooms on a house is put up by a company with an architect, which reckons and has no
     /// custom to keep to.
     COMPANY_ROOMS = 40.0, "rooms", Chosen, "a guess: a block for ten families or more is beyond a master mason and his savings";
-    /// How differently patient people are.
-    PATIENCE_DIFFERS = 0.3, "spread", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess";
     /// Hours to take down a house, for each square metre of its floors.
     DOWN_HOURS_M2 = 3.0, "h/m2", Unchecked, "a quarter of what fitting it out took";
     /// Months of living that somebody keeps in the house before they build another.

@@ -40,6 +40,7 @@ use crate::town::*;
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Thing, Tray, What};
 use books::{BookAct, Leased, Terms};
+use facts::LoanKind;
 use serde::{Deserialize, Serialize};
 
 /// Why somebody sells.
@@ -206,15 +207,17 @@ fn into_hands(tf: &mut TownFarm, to: Party, works: bool, ha: f32) -> f32 {
 }
 
 /// A lender takes ground for a debt that was not paid. It is his at what it would have fetched, and
-/// the farmers work it on and pay him rent until he has sold it.
+/// the farmers work it on and pay him rent until he has sold it. A neighbour is told what the ground does not cover,
+/// for only that is lost to him.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to_purse: PurseId, coin: Coin, notary: &mut Notary, out: &mut Tray) {
     let price = tf.land_m2();
-    if price <= 0.0 { return; }
     let who = Party::Farms(town);
     let leases = owners::leases(look, who);
     // Another lender may have been there before him tonight.
-    let m2 = (coin.to_f64() / price).min((unlet(tf, &leases) - notary.own as f64).max(0.0)) as i64;
+    let m2 = if price > 0.0 { (coin.to_f64() / price).min((unlet(tf, &leases) - notary.own as f64).max(0.0)) as i64 } else { 0 };
+    let lost = coin - Coin::from_f64(m2 as f64 * price);
+    if matches!(by, Party::Group(_)) && lost >= Coin(ONE) { out.call(Call::NotPaid { who, to: by, lost, lent: Some(LoanKind::Safe) }); }
     if m2 <= 0 { return; }
     notary.own += m2;
     notary.more(&leases, by, to_purse, m2);

@@ -11,9 +11,7 @@ base::givens! { pub GIVENS:
     TRIFLE = 0.02, "share", Chosen, "a guess: nobody sends his men home for want of thread that is one part in fifty of what a shoe costs him";
     /// Of what its plant cost, less wear, the part that somebody who lets a works have goods on trust counts on.
     PLANT_SEEN = 0.5, "share", Chosen, "a guess: benches and tools fetch about half when they have to go";
-    /// How far people differ in patience: two in three lie within this share of the middle.
-    PATIENCE_SPREAD = 0.3, "share", Chosen, "a guess: between seven and thirteen in a hundred for two in three";
-    /// How far makers differ in how they reckon, and in how full they keep their shelves.
+    /// How far makers differ in how full they keep their shelves.
     HABIT_SPREAD = 0.3, "share", Chosen, "a guess";
 
     /// How much readier an engineer or a chemist is to found something than somebody with the same coin who works for others.
