@@ -15,17 +15,17 @@
 //! nobody wrote down older ones.
 
 use crate::company::{self, Company, Leg, Standing};
-use crate::project::{Also, Over, Today, tag};
+use crate::project::{Also, Over, Reckons, Today, tag};
 use crate::promote::{Payer, leg_of_old};
 use crate::traffic::{Pair, Traffic};
-use crate::{Building, SELF, begin, given, links, old, roads};
+use crate::{Building, SELF, begin, given, links, old, roads, stretch};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
 use books::BookAct;
 use facts::Medium;
 use market::Habit;
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use ways::WayAct;
 
 /// Years between two looks.
@@ -65,6 +65,8 @@ pub struct Since {
     rounds: BTreeMap<TownId, i32>,
     /// The year in which the owners of the lines last thought about what they ask, and how often in it.
     asked: (i32, u8),
+    /// Stretches of road that were made better, by their first link and the kind they became.
+    bettered: BTreeSet<(LinkId, WayKindId)>,
     /// By the first piece of a line: in how many looks one after another it did not take in what its repair
     /// cost.
     lean: BTreeMap<LinkId, u8>,
@@ -75,7 +77,7 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), lean: BTreeMap::new(), judged: 0, done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), bettered: BTreeSet::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
@@ -164,6 +166,12 @@ impl Building {
             let _step = watch!("ways laid since/lines thought of/round towns");
             self.rounds_worth_laying(look, since)
         };
+        let rounds = if rounds.is_empty() {
+            let _step = watch!("ways laid since/lines thought of/worse roads between better ones");
+            self.stretches_worth_bettering(look, since)
+        } else {
+            rounds
+        };
         if rounds.is_empty() {
             if since.judged != since.year {
                 since.judged = since.year;
@@ -174,6 +182,41 @@ impl Building {
         }
         for (owner, leg, why) in rounds { self.lay_at_once(look, owner, leg, why, tray); }
         true
+    }
+
+    /// Stretches of a public road that carry so much that a better one where they lie would pay: from the end
+    /// of a motorway into the town, or past the works before it.
+    fn stretches_worth_bettering(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
+        /// So many tonnes a day, ten travellers for one, and so many stretches at once.
+        const BUSY: f32 = 20.0;
+        const AT_ONCE: usize = 24;
+        let county = since.of_year(&since.roads) == Some(2);
+        let mut seen: BTreeSet<LinkId> = BTreeSet::new();
+        let mut found: Vec<(f64, TownId, links::Better, stretch::Chain)> = Vec::new();
+        for (id, l) in look.ways.links.iter() {
+            let is_public = matches!(l.owner, Party::Nobody | Party::Council(_) | Party::State);
+            let is_road = look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Road && !roads::is_fenced(k));
+            if l.closed.is_some() || !is_public || !is_road || seen.contains(&id) || l.tonnes[0] + l.tonnes[1] + (l.people[0] + l.people[1]) * 0.1 < BUSY { continue; }
+            let chain = stretch::along(look, id);
+            seen.extend(chain.iter().map(|c| c.0));
+            let Some(town) = l.line.at(l.length_m / 2.0).and_then(|m| links::town_near(look, m.0)) else { continue };
+            let Some(b) = self.best_better(look, town, &chain, l) else { continue };
+            // Another lane is for whoever stands in the jam, and not for a guess.
+            if b.to == l.kind || !since.bettered.insert((chain[0].0, b.to)) { continue; }
+            found.push((b.net / b.cost.max(1e-9), town, b, chain));
+        }
+        found.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.3[0].0.cmp(&y.3[0].0)));
+        found.truncate(AT_ONCE);
+        found
+            .into_iter()
+            .filter_map(|(_, town, b, chain)| {
+                let line = stretch::in_place(look, &chain, b.to)?;
+                let ends = [*line.line.0.first()?, *line.line.0.last()?];
+                let why = Said::new("building.line.better").with(Arg::WayKind(b.to)).with(Arg::Coin(Coin::from_f64(b.saves)));
+                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
+                Some((if county { Party::State } else { Party::Council(town) }, leg, why))
+            })
+            .collect()
     }
 
     /// What the owners of the lines that lie there ask from now on. True when any of them asks another toll.

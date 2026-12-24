@@ -127,7 +127,7 @@ fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     Case { tonnes: (l.tonnes[0] + l.tonnes[1]) as f64 * 365.0, people: (l.people[0] + l.people[1]) as f64 * 365.0, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
 
-struct Better { to: WayKindId, lanes: u8, cost: f64, saves: f64, tolls: f64, toll: [Price; 2], net: f64 }
+pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, tolls: f64, toll: [Price; 2], pub net: f64 }
 
 impl Building {
     pub(crate) fn mind_links(&mut self, look: &Look, tray: &mut Tray) {
@@ -488,7 +488,7 @@ impl Building {
     /// What would be the best thing to do to a road where it lies, if anything pays: a better
     /// kind, or another lane of the same. All of it is reckoned by what a load and a traveller
     /// pay for going along it, and a full road is dearer to go on by as much as the ways say.
-    fn best_better(&self, look: &Look, town: TownId, chain: &[(LinkId, bool)], l: &Link) -> Option<Better> {
+    pub(crate) fn best_better(&self, look: &Look, town: TownId, chain: &[(LinkId, bool)], l: &Link) -> Option<Better> {
         let links: Vec<(LinkId, &Link)> = chain.iter().map(|(id, _)| (*id, &look.ways.links[*id])).collect();
         let metres: f64 = links.iter().map(|(_, l)| l.length_m).sum();
         let (km, climb) = (metres / 1000.0, links.iter().map(|(_, l)| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>());
