@@ -219,8 +219,11 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
     let best = (0..seen.len()).max_by(|a, b| worth[*a].total_cmp(&worth[*b]).then(b.cmp(a)))?;
     let kept = seen.iter().position(|r| r.town as u32 == now);
     let settled = look.day - farm.sells_since > look.given(&MARKET_KEPT_DAYS) as i32;
+    // How much better is a share of all that he sells there. What is left to him of it is a small rest of two large sums and
+    // often next to nothing, and a share of nothing would send his whole village thirty kilometres further for a few shillings.
+    let sells = |r: &Reckon| r.uses.iter().zip(f.ground[i].iter()).map(|(u, ha)| u.gross.max(0.0) * *ha as f64).sum::<f64>();
     let pick = match kept {
-        Some(k) if !settled || worth[best] < worth[k] + look.given(&MARKET_WORTH) * seen[k].worth.abs().max(1.0) => k,
+        Some(k) if !settled || worth[best] < worth[k] + look.given(&MARKET_WORTH) * sells(&seen[k]).max(1.0) => k,
         _ => best,
     };
     let area = farm.area_ha.max(0.1) as f64;

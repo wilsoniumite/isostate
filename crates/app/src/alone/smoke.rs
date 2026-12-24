@@ -46,6 +46,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
@@ -393,6 +394,38 @@ fn on_trust() -> Result<String, String> {
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+}
+
+/// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other
+/// towns, by the carriers. Every gap between two towns has its sum and an answer from each house that has a desk in
+/// one of them, and the page of the good has a sentence for each town that sells it.
+fn a_heap() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 20, &setup)?;
+    let facts = world.facts().clone();
+    let good = facts.good("rye").ok_or("nobody knows rye")?;
+    let (town, name) = world.board().towns_alive().max_by_key(|t| t.1.everybody()).map(|t| (t.0, t.1.name.clone())).ok_or("there is no town")?;
+    let sent = |w: &World| w.board().flows.iter().filter(|f| f.good == good && f.from == town).map(|f| f.a_month.to_f64()).sum::<f64>();
+    let edit = Edit { day: world.today() + 1, what: EditWhat::GiveGoods { town, good, amount: Amount::from_f64(5000.0) }, off: false };
+    world.day(&[edit]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let mut most: f64 = 0.0;
+    for _ in 0..6 {
+        live(&mut world, 15, &setup)?;
+        most = most.max(sent(&world));
+    }
+    if most <= 0.0 { return Err(format!("5000 t of rye lay in {name} for a quarter of a year, and nobody sent any of it anywhere")); }
+    let gaps = world.gaps(0.05);
+    for b in &gaps {
+        let sums = [b.here, b.there, b.left, b.had, b.taken, b.road].into_iter().chain(b.way);
+        if sums.into_iter().any(|x| !x.is_finite()) { return Err(format!("the sum of a gap in {} is no number: {b:?}", facts.goods[b.good].name)); }
+        if b.says.is_empty() { return Err(format!("no merchant has a desk in {} or {}", b.from.0, b.to.0)); }
+    }
+    let sells = world.board().towns_alive().filter(|(t, _)| world.board().wares[(*t, facts.ware(facts::Ware::Good(good)))].going.is_some()).count();
+    let said = world.card(board::Thing::Good(good)).map_or(0, |c| c.blocks.iter().map(|b| if let board::Block::Links { term, to } = b { if &*term.0 == "merchant.why_dear" { to.len() } else { 0 } } else { 0 }).sum::<usize>());
+    if said != sells { return Err(format!("{sells} towns sell rye, and the page says of {said} why it is no cheaper there")); }
+    if world.yards().is_empty() { return Err("no carrier has done anything".to_string()); }
+    Ok(format!("{most:.0} t of rye went from {name} to other towns in a month; {} gaps, each with its answers", gaps.len()))
 }
 
 /// Where a market takes far fewer hands than it does, one pays in many a village. Then somebody of the town

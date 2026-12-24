@@ -12,7 +12,7 @@ at any time.
 | 3. It is all there | every piece of the first release is a full implementation; the drawn assets and sourced numbers brought over | under way |
 | 4. It is quick | the slowest year in under three seconds on eight cores | begun with a stopwatch |
 | 5. Long looks | runs to 2050 read by eye; another review of the architecture; big changes if any | |
-| 6. Tuning | numbers fitted over many histories, real tests, golden copies | |
+| 6. Tuning | numbers fitted over many histories, on three grounds: plenty, sensible and hard (end of `TOY.md`); real tests, golden copies | |
 
 A zoom-out happens after every compaction of the managing session's memory and before a stage
 is called done: `Workflow` with the name `zoom-out`. What it found and what was decided goes

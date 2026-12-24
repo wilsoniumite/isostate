@@ -91,6 +91,7 @@ Stella puts four of these near the end, for they are flavour and not what the ec
 | Politics with a seat | law, and a judgement: who gains by it |
 | A second region with a sea between | a second world, and ways across the sea |
 | Kinds of plants and animals that descend from one another | the land |
+| Things that so small a region never brings about, such as airports | given, as a change that is named and can be switched off. The thought stands at the end of `TOY.md` |
 | Other physics | matter |
 | Insurance | one more kind of promise in ownership, and the judgement of a loss |
 

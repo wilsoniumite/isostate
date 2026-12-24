@@ -4,8 +4,17 @@
 //! A gap in prices is seen by everybody. So each reckons how much more would close it, takes
 //! off what is on the road already, and goes for a share: one of all who deal in it there,
 //! themselves included. Those who look a week later see the shelves of those who looked first.
+//!
+//! Whoever sells a thing somewhere already looks at it no less than he who does not. A shelf that is
+//! filled for the custom it has never finds out that ten times as much would sell there, nor that the
+//! same thing lies cheaper in the next town but one. So he means to sell his share of what is missing
+//! as well, a quarter of it each week ([`House::hears`]), and buys where it is cheap beside where he has always bought.
+//!
+//! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
+//! country begins stand for all the merchants of a town in one kind of goods.
 
-use crate::common::{Common, WEEKS_IN_MONTH, alive, line, price_of};
+use crate::common::{Common, WEEKS_IN_MONTH, goes_for, line, price_of};
+use crate::gaps::{Says, neighbours};
 use crate::given::*;
 use crate::house::{Desk, House, Out};
 use crate::sack::{counter, keeping};
@@ -14,102 +23,165 @@ use board::{Look, WareLine};
 use facts::Ware;
 
 /// Something that might be worth beginning.
-struct Gap {
-    good: GoodId,
+pub(crate) struct Gap {
+    pub good: GoodId,
     /// Bought in the first town and sold in the second. One of the two is home.
-    from: TownId,
-    to: TownId,
+    pub from: TownId,
+    pub to: TownId,
     /// Measures a week, and pounds gained by it in a week.
-    a_week: f64,
-    gains: f64,
-    lands_at: f64,
-    fetches: f64,
+    pub a_week: f64,
+    pub gains: f64,
+    pub lands_at: f64,
+    pub fetches: f64,
     /// On the way.
-    weeks: f64,
+    pub weeks: f64,
+}
+
+/// How much more a week would close a gap. Each more sold there lowers the price there and raises it
+/// here. So much makes a sack worth the same in both.
+///
+/// `there` and `here` are what is used and what is lacking in a month ([`Common::wanted`]), `offered` what is for sale here.
+pub(crate) fn closes(look: &Look, gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount) -> f64 {
+    let use_of = |l: [f64; 2]| (l[0] + l[1]) / WEEKS_IN_MONTH;
+    let bend = look.given(&BEND);
+    let slope = |price: f64, uses: f64| price / (bend * uses.max(1e-9));
+    let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH)));
+    // And what was lacking there before the price climbed is missing beside that.
+    closes + there[1] / WEEKS_IN_MONTH
 }
 
 impl House {
     pub fn look_round(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.clear_shelves(look, out);
         let home = self.home();
-        let near: Vec<TownId> = common.legs.get(home).map_or(Vec::new(), |l| {
-            let mut t: Vec<TownId> = l.iter().map(|l| TownId(l.to)).filter(|t| alive(look, *t)).collect();
-            t.sort();
-            t.dedup();
-            t
-        });
-        let mut found: Vec<Gap> = Vec::new();
-        for f in self.families.clone() {
-            let Some(family) = common.families.get(f as usize) else { continue };
-            for &good in &family.goods {
-                if !common.stirs[good] || common.is_forbidden(home, good) {
-                    continue;
-                }
-                self.keep_for_season(look, common, good, out);
-                let ware = look.facts.ware(Ware::Good(good));
-                let here = line(look, home, ware);
-                for &there in &near {
-                    if common.is_forbidden(there, good) {
-                        continue;
-                    }
-                    let away = line(look, there, ware);
-                    found.extend(self.gap(look, common, good, home, &here, there, &away));
-                    found.extend(self.gap(look, common, good, there, &away, home, &here));
-                }
-            }
+        let near = neighbours(common, look, home);
+        for good in self.trades_in(common) {
+            if common.stirs[good] && !common.is_forbidden(home, good) { self.keep_for_season(look, common, good, out); }
         }
-        found.sort_by(|a, b| b.gains.total_cmp(&a.gains).then((a.good, a.from, a.to).cmp(&(b.good, b.from, b.to))));
-        found.truncate(look.given(&STARTS).max(0.0) as usize);
+        let mut found = self.finds(look, common, &near);
+        found.truncate(self.starts(look, common));
+        // The best of them first, each with a part of what there is to lay out.
+        let mut coin = self.lays_out(look);
         for c in &found {
-            self.begin(c, look, common, out);
+            coin -= self.begin(c, coin / look.given(&STARTS).max(1.0), look, common, out);
         }
         self.try_something(look, common, &near, out);
     }
 
-    /// Is a good so much dearer there than here that it pays to carry it, and how much of it?
-    fn gap(&self, look: &Look, common: &Common, good: GoodId, from: TownId, here: &WareLine, to: TownId, there: &WareLine) -> Option<Gap> {
+    /// The goods it knows about.
+    fn trades_in(&self, common: &Common) -> Vec<GoodId> { self.families.iter().filter_map(|f| common.families.get(*f as usize)).flat_map(|f| f.goods.iter().copied()).collect() }
+
+    /// Does it bring a good from one town to another already?
+    pub fn brings(&self, good: GoodId, from: TownId, to: TownId) -> bool {
+        let shelf = |t: TownId| self.desk_in(t).and_then(|d| self.find(good, d as u8).ok()).map(|s| &self.shelves[s]);
+        shelf(to).is_some_and(|s| s.sells > 0.0) && shelf(from).is_some_and(|s| s.buys)
+    }
+
+    /// On the day on which a good meets where it sells it. With every cart that comes home a merchant hears what the other
+    /// market paid last week. So where he brings a thing already he need not wait until he looks round again: he
+    /// means to sell a week's part more of it, or leaves it.
+    pub fn hears(&mut self, at: usize, look: &Look, common: &Common) {
+        let s = self.shelves[at];
+        if s.sells <= 0.0 { return; }
+        let to = self.desks[s.desk as usize].town;
+        let price = |t: TownId| line(look, t, look.facts.ware(Ware::Good(s.good)));
+        let there = price(to);
+        let from: Vec<TownId> = self.shelves[self.of(s.good)].iter().filter(|o| o.buys && o.desk != s.desk && (o.desk == 0 || s.desk == 0)).map(|o| self.desks[o.desk as usize].town).collect();
+        let best = from.into_iter().filter_map(|f| self.gap(look, common, s.good, f, &price(f), to, &there).ok()).max_by(|a, b| a.gains.total_cmp(&b.gains).then(b.from.cmp(&a.from)));
+        let Some(g) = best else { return };
+        let (papers, coin) = self.first_weeks(&g, self.lays_out(look) / look.given(&STARTS).max(1.0), look, common);
+        if papers * coin < 1.0 { return; }
+        self.shelves[at].sells += (g.a_week * coin * 7.0 / look.given(&LOOKS_DAYS).max(7.0)) as f32;
+    }
+
+    /// Every gap between home and one of the towns near by that would pay it to begin something new, the best first.
+    pub fn finds(&self, look: &Look, common: &Common, near: &[TownId]) -> Vec<Gap> {
+        let home = self.home();
+        let mut found: Vec<Gap> = Vec::new();
+        for good in self.trades_in(common) {
+            if !common.stirs[good] || common.is_forbidden(home, good) {
+                continue;
+            }
+            let ware = look.facts.ware(Ware::Good(good));
+            let here = line(look, home, ware);
+            for &there in near {
+                if common.is_forbidden(there, good) {
+                    continue;
+                }
+                let away = line(look, there, ware);
+                if !self.brings(good, home, there) { found.extend(self.gap(look, common, good, home, &here, there, &away).ok()); }
+                if !self.brings(good, there, home) { found.extend(self.gap(look, common, good, there, &away, home, &here).ok()); }
+            }
+        }
+        found.sort_by(|a, b| b.gains.total_cmp(&a.gains).then((a.good, a.from, a.to).cmp(&(b.good, b.from, b.to))));
+        found
+    }
+
+    /// Is a good so much dearer there than here that it pays to carry it, and how much of it? Or what
+    /// speaks against it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn gap(&self, look: &Look, common: &Common, good: GoodId, from: TownId, here: &WareLine, to: TownId, there: &WareLine) -> Result<Gap, Says> {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
-        let costs = here.price.or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some())?.to_f64();
-        let fetches = there.price.and(there.going).or(there.price).or(there.turned_away)?.to_f64();
+        let costs = here.told.or(here.price).or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some()).ok_or(Says::NoneOffered)?.to_f64();
+        let fetches = goes_for(there).ok_or(Says::NoPrice)?;
         if fetches <= costs || costs <= 0.0 {
-            return None;
+            return Err(Says::WontLast);
         }
-        if self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok_and(|s| self.shelves[s].sells > 0.0)) {
-            return None;
-        }
-        let way = common.way(look, from, to, good)?;
+        let way = common.way(look, from, to, good).ok_or(Says::NoWay)?;
         let keeps = keeping(look, common, &self.habit, to, good, fetches);
         let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + look.given(&SAFETY))) + counter(look, common, to, good);
         let asks = lands_at * (1.0 + self.habit.margin.max(0.0));
         let gap = fetches - asks;
         if gap <= 0.0 {
-            return None;
+            return Err(Says::WontLast);
         }
-        // Each more sold there lowers the price there and raises it here. So much a week
-        // makes a sack worth the same in both.
-        let use_of = |l: &WareLine| (l.used.to_f64().max(l.sold.to_f64()) + l.lacking().to_f64()) / WEEKS_IN_MONTH;
-        let bend = look.given(&BEND);
-        let slope = |price: f64, uses: f64| price / (bend * uses.max(1e-9));
-        let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(here.offered.to_f64() / WEEKS_IN_MONTH)));
-        // And what was lacking there before the price climbed is missing beside that.
-        let closes = closes + there.lacking().to_f64() / WEEKS_IN_MONTH;
+        let closes = closes(look, gap, fetches, common.wanted(to, good, there), costs, common.wanted(from, good, here), here.offered);
+        // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
+        // it is a maker who is wanted, and not a cart.
+        let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
         let crowd = common.crowd(to, good);
         let missing = closes - crowd.road / (way.weeks + 1.0);
-        let a_week = look.given(&ENTRY) * missing / (crowd.shelves as f64 + 1.0);
-        (a_week > 0.0).then_some(Gap { good, from, to, a_week, gains: gap * a_week, lands_at, fetches, weeks: way.weeks })
+        // One of the shelves may be his own.
+        let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
+        let a_week = look.given(&ENTRY) * missing / (crowd.shelves as f64 + if own { 0.0 } else { 1.0 }).max(1.0);
+        if a_week <= 0.0 { return Err(Says::OthersAtIt); }
+        Ok(Gap { good, from, to, a_week, gains: gap * a_week, lands_at, fetches, weeks: way.weeks })
     }
 
-    /// Puts up the shelves at both ends, and the desk if there is none.
-    fn begin(&mut self, c: &Gap, look: &Look, common: &Common, out: &mut Out) {
+    /// How many new things it can take in hand in a month: so many for each family that lives by it.
+    pub fn starts(&self, look: &Look, common: &Common) -> usize {
+        let living = crate::common::wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home());
+        let brings: f64 = self.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * self.habit.margin.max(0.0) * crate::common::WEEKS_IN_YEAR;
+        (look.given(&STARTS) * (brings / living.max(1e-9)).max(1.0)) as usize
+    }
+
+    /// Pounds that it can lay out on something new: its coin, and what others would let it have on trust.
+    pub fn lays_out(&self, look: &Look) -> f64 {
+        let t = &self.trust;
+        let trusted = (t.a_month.to_f64() * t.days as f64 / 30.0).min(t.worth.to_f64()) - self.owes as f64;
+        self.coin(look).to_f64() + trusted.max(0.0)
+    }
+
+    /// How many times over the first weeks of a new thing would pay for their waybill, and how much of them
+    /// so much coin is enough for.
+    pub fn first_weeks(&self, c: &Gap, coin: f64, look: &Look, common: &Common) -> (f64, f64) {
+        let weeks = 2.0 + look.given(&SAFETY);
+        let papers = look.given(&LOT_HOURS) * crate::common::wage(look, common, c.to, common.labourer);
+        (c.a_week * c.fetches * weeks / papers.max(1e-9), (coin / (weeks * c.lands_at * c.a_week).max(1e-9)).min(1.0))
+    }
+
+    /// Puts up the shelves at both ends, and the desk if there is none; or means to sell more on one that stands.
+    /// Says how much coin it will take.
+    fn begin(&mut self, c: &Gap, most: f64, look: &Look, common: &Common, out: &mut Out) -> f64 {
         // Not more at a time than there is coin for: some weeks of it have to be paid for
         // before the first sack is sold.
         let weeks = 2.0 + look.given(&SAFETY);
-        let coin = self.coin(look).to_f64() / look.given(&STARTS).max(1.0);
-        let a_week = c.a_week.min(coin / (weeks * c.lands_at).max(1e-9));
-        if a_week * c.fetches * weeks < look.given(&LOT_HOURS) * crate::common::wage(look, common, c.to, common.labourer) {
+        let (papers, coin) = self.first_weeks(c, most, look, common);
+        let a_week = c.a_week * coin;
+        if papers * coin < 1.0 {
             // It would not pay for the waybill.
-            return;
+            return 0.0;
         }
         let from = self.desk_for(look, common, c.from, &mut out.tray);
         let to = self.desk_for(look, common, c.to, &mut out.tray);
@@ -117,16 +189,17 @@ impl House {
         self.shelves[buys].buys = true;
         let sells = self.shelf_for(look, c.good, to as u8, &mut out.events);
         let s = &mut self.shelves[sells];
-        s.sells = a_week as f32;
+        s.sells += a_week as f32;
         s.worth = c.fetches as f32;
-        s.want = (a_week * weeks) as f32;
-        s.lead = (c.weeks + 1.0 / 7.0) as f32;
+        s.want += (a_week * weeks) as f32;
+        s.lead = s.lead.max((c.weeks + 1.0 / 7.0) as f32);
         if s.paid <= 0.0 {
             s.paid = c.lands_at as f32;
         }
         s.stirred = look.day;
         // The desk that buys has to have coin before its first market day.
         self.desks[from].outlay += (a_week * c.lands_at) as f32;
+        a_week * weeks * c.lands_at
     }
 
     /// A good that comes in once a year is worth keeping at home, bought when there is much
@@ -180,7 +253,7 @@ impl House {
         let weeks = 2.0 + look.given(&SAFETY);
         let fetches = lands_at * (1.0 + 2.0 * self.habit.margin.max(0.0));
         let c = Gap { good, from: home, to: there, a_week: coin / (weeks * lands_at).max(1e-9), gains: 0.0, lands_at, fetches, weeks: way.weeks };
-        self.begin(&c, look, common, out);
+        self.begin(&c, coin, look, common, out);
     }
 
     /// Takes down shelves on which nothing has moved for a long time.

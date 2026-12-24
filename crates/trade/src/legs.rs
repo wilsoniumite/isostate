@@ -25,6 +25,11 @@ pub(crate) struct Leg {
     pub days: f32,
     /// Hands' hours for a tonne, all the way.
     pub hours: f32,
+    /// How many times as hard the way is as an empty one in good repair, when it was last looked for. What
+    /// carriers ask changes more often than that, and says nothing about the road.
+    pub felt: f32,
+    /// What a tonne was to cost by the route that this was reckoned from, on the day on which it was found.
+    pub found: f64,
     /// Kilometres on each kind of way, climbing, mud and crowding put in as length; and how
     /// often a tonne is put on or taken off there.
     pub on: Vec<(WayKindId, f32, f32)>,
@@ -45,6 +50,10 @@ pub(crate) struct Way {
     pub weeks: f64,
     /// Days of those that it waits for a cart or a boat.
     pub waits: f64,
+    /// The town whose carriers take it: that from which it goes, or that to which it goes.
+    pub by: TownId,
+    /// How many measures they would promise somebody today.
+    pub room: f64,
     /// The water that would hold it up if it froze.
     pub ice: Option<LinkId>,
 }
@@ -73,24 +82,47 @@ impl Common {
     }
 
     /// To bring one measure of a good from here to there. None where it cannot go.
+    ///
+    /// Carters of both towns are on that road, and those of the other one go home again. So whoever sends
+    /// something asks at the inn for them too, and gives it to them when his own carters ask more or have no
+    /// cart free for weeks. A letter has to go there first, and a cart to come.
     pub fn way(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<Way> {
-        let leg = self.goes(look, from, to, good)?;
+        let own = self.way_by(look, from, to, from, good);
+        if own.is_some_and(|w| w.waits <= 1.0) || look.facts.goods[good].travels == Travels::Pipe { return own; }
+        let theirs = self.way_by(look, from, to, to, good);
+        // Whoever is in a hurry gives a tenth more for each week.
+        let felt = |w: &Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) * if w.waits > look.given(&CLEARS_DAYS) { NO_WAY } else { 1.0 };
+        match (own, theirs) {
+            (Some(a), Some(b)) => Some(if felt(&b) < felt(&a) { b } else { a }),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// The same with the carriers of one of the two.
+    fn way_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId) -> Option<Way> {
+        let leg = if by == from { self.goes(look, from, to, good) } else { self.goes(look, to, from, good).filter(|l| !l.pipe) }?;
         // It waits where most is waiting on its way. Cattle wait for a drover.
         let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
-        let waits = self.waits.get(from).filter(|_| !on_foot);
-        let wait = match waits {
-            Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold(0.0, |m: f64, w| m.max(*w as f64)),
-            None => self.hauler(from).map_or(0.0, |h| h.wait_days as f64),
+        let hauler = self.hauler(by)?;
+        let (wait, room_h) = match self.waits.get(by).filter(|_| !on_foot) {
+            Some(waits) => leg.on.iter().filter_map(|on| waits.get(on.0.index())).fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w[0] as f64), m.1.min(w[1] as f64))),
+            None => (hauler.drove_days as f64, f64::INFINITY),
         };
+        // Whoever comes to the inn is not the only one that day.
+        let room = look.given(&ONE_SENDER) * room_h / (leg.hours as f64 * self.load_t[good] as f64).max(1e-9);
         let rush = look.given(&RUSH) * wait / 7.0;
+        // A drover needs no cart, so what is asked because carts are short is not asked of him.
+        let dear = self.waits.get(by).filter(|_| on_foot).map_or(1.0, |w| leg.on.iter().filter_map(|on| w.get(on.0.index())).fold(1.0, |m: f64, w| m.max(w[2] as f64)));
+        let tonne = (leg.tonne - leg.toll).max(0.0) as f64 / dear + leg.toll as f64;
         let pays = self.pays_t[good] as f64;
-        let days = if look.facts.goods[good].travels == Travels::OnFoot {
+        let days = if on_foot {
             // Cattle walk. Somebody walks behind them.
             leg.km as f64 / look.given(&DROVE_KM_HOUR) / look.given(&DROVE_HOURS)
         } else {
             leg.days as f64
         };
-        Some(Way { pounds: leg.tonne as f64 * (1.0 + rush) * pays, weeks: (days + wait) / 7.0, waits: wait, ice: leg.ice })
+        let comes = if by == from { 0.0 } else { leg.days as f64 };
+        Some(Way { pounds: tonne * (1.0 + rush) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, room, ice: leg.ice })
     }
 }
 
@@ -206,7 +238,9 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
 /// worn and how shallow every way is and where a boat finds a quay. So its price stands, and
 /// is only turned into what the carriers of this town ask, who may pay other wages.
 fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, route: &Route, pipe: bool) -> Leg {
-    let mut l = Leg { to: to.0, pipe, km: route.km, ..Leg::default() };
+    let mut l = Leg { to: to.0, pipe, km: route.km, found: route.tonne, ..Leg::default() };
+    // How hard it was when this very route was found, if it was not looked for again today.
+    let was_felt = common.legs.get(from).and_then(|o| o.iter().find(|l| l.to == to.0 && l.pipe == pipe && l.found == route.tonne)).map(|l| l.felt as f64).filter(|f| *f > 0.0);
     let mut on: Vec<(WayKindId, f64, f64)> = Vec::new();
     let (mut toll, mut days, mut hours) = (0.0, 0.0, 0.0);
     // On new and empty ways: pounds by the region's rates, and by this town's.
@@ -247,7 +281,8 @@ fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, r
     }
     // How many times as hard the real way is as an empty one in good repair. It takes so many
     // times the hours and the feed as well, or the carriers would be paid for nothing.
-    let felt = if usual > 0.0 { (route.tonne - toll).max(0.0) / usual } else { 0.0 };
+    let felt = was_felt.unwrap_or(if usual > 0.0 { (route.tonne - toll).max(0.0) / usual } else { 0.0 });
+    l.felt = felt as f32;
     if felt > 0.0 {
         l.tonne = (own * felt + toll) as f32;
         l.days = (days * felt) as f32;

@@ -20,7 +20,7 @@
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
-use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, line, price_of, wage};
+use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
 use crate::seasons::lasting;
@@ -97,21 +97,27 @@ impl House {
             if desk.store.is_none() || common.is_forbidden(desk.town, s.good) {
                 continue;
             }
-            let Some(way) = common.way(look, from, desk.town, s.good) else { continue };
-            let worth = s.worth as f64;
-            let keeps = keeping(look, common, &self.habit, desk.town, s.good, worth);
-            // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
-            // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
-            let shelf = (s.want - s.laid).max(0.0) as f64;
-            let weeks = way.weeks + 0.5 * shelf / (s.sells as f64).max(shelf / WEEKS_IN_YEAR).max(1.0e-9);
-            let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, desk.town, s.good);
-            let lacks = s.want as f64 - self.lies(look, i) - s.road;
-            if top > 0.0 && lacks > 0.5 * s.lot as f64 {
-                pulls.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks });
-            }
+            let Some(p) = self.pull(i, from, look, common) else { continue };
+            if p.top > 0.0 && p.lacks > 0.5 * p.lot { pulls.push(p); }
         }
         pulls.sort_by(|a, b| b.top.total_cmp(&a.top).then(a.desk.cmp(&b.desk)));
         pulls
+    }
+
+    /// What a sack in another town is worth because this shelf could sell it, and how much is missing here.
+    pub fn pull(&self, i: usize, from: TownId, look: &Look, common: &Common) -> Option<Pull> {
+        let s = &self.shelves[i];
+        let town = self.desks[s.desk as usize].town;
+        let way = common.way(look, from, town, s.good)?;
+        let worth = s.worth as f64;
+        let keeps = keeping(look, common, &self.habit, town, s.good, worth);
+        // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
+        // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
+        let shelf = (s.want - s.laid).max(0.0) as f64;
+        let weeks = way.weeks + 0.5 * shelf / (s.sells as f64).max(shelf / WEEKS_IN_YEAR).max(1.0e-9);
+        let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, s.good);
+        let lacks = s.want as f64 - self.lies(look, i) - s.road;
+        Some(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
     }
 
     /// From which other desk of this house a good comes here cheapest: that town, and what a measure costs
@@ -156,23 +162,35 @@ impl House {
         let margin = self.habit.margin.max(0.0);
         let have = self.lies(look, at);
 
-        // Where nobody else sells it and nobody wants it at this price, it was bought too dear.
-        if have > 0.0 && s.sold <= 0.0 && line.price.is_none() {
+        // Where nobody else sells it and nobody wants it at this price, it was bought too dear. And so it was if
+        // it goes so slowly that it will lie there for half a year yet, while others sell for less: what it cost
+        // is spent, and he takes a little off that in his own mind every week.
+        let dead = have > s.sold as f64 / 7.0 * look.given(&GIVES_UP_DAYS) && line.price.is_none_or(|p| p.to_f64() < s.paid as f64);
+        if have > 0.0 && dead && (s.sold <= 0.0 || line.price.is_some()) {
             s.paid *= (1.0 - self.habit.step.clamp(0.0, 1.0)) as f32;
         }
         // What this house sells here in a week. An empty shelf does not say how much would
         // have been sold, so then its share of those who went without is added.
         if s.sells > 0.0 || s.sold > 0.0 {
-            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0);
+            // And whoever sold all that he put out has not seen that he would sell no more, though it was little
+            // because the rest is on the road still. Else a shelf that has just been begun would be given up
+            // before the first cart has come.
+            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
-                s.sold.max(s.sells) as f64 + line.lacking().to_f64() / WEEKS_IN_MONTH / others
+                // They come again every week, and are the same who came last week. Whoever added them each time to what he
+                // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
+                (s.sold as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
             } else {
                 s.sold as f64
             };
             s.sells += ((seen - s.sells as f64) * look.given(&FOLLOWS)) as f32;
             s.sold = 0.0;
         }
+
+        self.shelves[at] = s;
+        self.hears(at, look, common);
+        s.sells = self.shelves[at].sells;
 
         // What he adds to what it cost him, and that is more where he is the only one who has it.
         let sold = line.sold.to_f64() / WEEKS_IN_MONTH;
@@ -184,7 +202,7 @@ impl House {
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
-            (None, Some(offered)) => Some(offered.to_f64()),
+            (None, Some(_)) => goes_for(&line),
             (Some(price), _) => thinks.or(Some(price.to_f64())),
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),
@@ -260,6 +278,7 @@ impl House {
         } else {
             self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
         };
+        self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
         self.shelves[at].tag = tag;
         if have > 0.0 && tag.0 > 0 && !raw {
@@ -273,6 +292,7 @@ impl House {
             // So much should go this week at that price; and as much again of what is kept back,
             // for somebody who gives more.
             let first = market::pace(all, 7.0 * lasts, 7.0).min(all);
+            self.shelves[at].put = first.to_f64() as f32;
             let second = (all - first).min(first);
             let dearer = ask.times(1.0 + margin + self.habit.step.max(0.0));
             // The rest is there as well. Whoever takes it takes it from the weeks to come, and
@@ -310,8 +330,11 @@ impl House {
         // Never dearer than what it sells for itself on the same day.
         let below = if have > 0.0 { tag.to_f64() * 0.98 } else { f64::INFINITY };
         let market = line.price.map(Price::to_f64);
+        // While he is pressed for coin he leaves alone what would bring him little on it.
+        let pinch = 1.0 + self.pinch.max(0.0) as f64;
         lists.retain_mut(|p| {
             p.top = p.top.min(below);
+            if market.is_some_and(|m| p.top < m * pinch) && pinch > 1.01 { return false; }
             // A bid far under the price only takes up the list.
             p.lacks > 0.0 && market.is_none_or(|m| p.top > 0.6 * m)
         });
@@ -321,7 +344,8 @@ impl House {
         let at_price = |p: f64| market.map_or(p, |m| m.min(p));
         let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
         let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
-        let finds = coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top));
+        // What nobody will sell him for what he offers takes no coin either.
+        let finds = if market.is_none_or(|m| first.top >= m) { coin.min(line.offered.to_f64() / WEEKS_IN_MONTH * at_price(first.top)) } else { 0.0 };
         Some(Wish { desk: s.desk, ware, steps, coin, finds, gain })
     }
 
@@ -349,6 +373,14 @@ impl House {
             let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;
+                if let Ware::Good(good) = look.facts.wares[w.ware] {
+                    // As far as the coin goes, and at what it cost last week: that is how the board counts what was lacking.
+                    let l = line(look, town, w.ware);
+                    let at = l.price.or(l.going).or(l.slow).unwrap_or(w.steps[0].0);
+                    let would: f64 = w.steps.iter().filter(|s| s.0 >= at).map(|s| s.1.to_f64()).sum();
+                    let much = if trusted { would } else { would.min(most.to_f64() / at.to_f64().max(1e-9)) };
+                    out.events.push(crate::house::Event::Bids { town, good, much });
+                }
                 out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how, pledge: None });
             }
         }

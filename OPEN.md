@@ -247,8 +247,10 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Hops** are those from town to town. Villages on the way have no stop: `ways::reaching` would have to bring their people to
   the train. With towns 45 km apart those are most of the journeys of 15 to 25 km by which real lines lived.
 * **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
-  further off than the nearest: the mean way of the whole region goes from 18 to 27 km in five years, because the price of the
-  same corn, milk or meat differs up to tenfold between two towns 45 km apart for years, and merchants do not level it.
+  further off than the nearest: the mean way of the whole region goes from 17 to 28 km in five years, and in the small region 19 in 100
+  go further than they would have to, by 24 km (`iso-run towns` says so now). It was thought that gaps in prices
+  which merchants leave open were the cause. They are not: merchants close them now (next entry) and the way is no shorter. What such a tract has
+  left over is next to nothing, some pounds a year of several hundred that it sells, so a small difference decides.
   (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
   rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
   (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen markets of the whole
@@ -272,10 +274,57 @@ What each mender said of their own work, before anything had been run. Check in 
   some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
   have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
   and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
-  for a farm while another is nearer, whatever the sum says. Nobody has tried how far the sum alone, with the way of those who live
-  there in it, would hold them (`gaps_close` tries it). (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
+  for a farm while another is nearer, whatever the sum says. It is still needed: without it the mean way is 48 km after five years instead
+  of 28. A ship is why. With water counted at no less than a cart costs, and without the cut, it is 33 km; with both it is 29 to 30. (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
   `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
   that was counted over five and twenty years is one run of luck.
+* **Gaps in prices between towns, what is left of `gaps_close`** (24 December 2026; `iso-run gaps` finds them and says what each merchant answers).
+  Two causes held most of it back. The carriers were ruined: of the five yards of the small region four had no coin left between April 1750 and April 1751
+  and never carried again, and the fifth lay still for half a year, for they paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8 to 20. And a merchant who sold a little of a thing somewhere
+  never asked again whether more of it would sell there, or whether it lay cheaper in another town. Four kinds of
+  luck over five years, with and without the mends, are in the table under this entry.
+  **What holds back most is still the carters' room** (second look, same evening). The tool said "is sending some" of every load that a carter had cut to a part, so
+  the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
+  1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung is half to nine tenths of these pounds in 1750
+  and 1751** in three lucks of four: in `fields/week.rs`, `spread`, the farms bid a quarter more than last week's price for what they lack, every week, with no regard to what it adds to a harvest, so
+  it climbs from a penny to 60 to 500 pounds a tonne (it costs 0.07 to make), and families laid out 70,000 pounds a year on it in Torhaven alone. Until that is mended read `iso-run gaps` with `--good`.
+  **And second the merchants' own price** (`Says::ShelfFull`, 28 to 87 gaps at a time and up to 36 in 100 of the worth): the goods lie in the dear town, and whoever has them asks the going price and no less.
+  In 1751 a house of Longworth had 100 to 165 cattle standing in Stenwood that had cost it 1.2 pounds, asked 2 to 3 and sold 7 to 30 a week. That gap stood over 43 weeks on end in the program first
+  handed in and over 130 after the second look, 92 in main. He is alone with them there, and nobody undercuts him (e). In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
+  (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
+  a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
+  half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,
+  and the towns lie only a little nearer to one another in corn than before. (b) **Freight is reckoned at the inn and not by the hurry of the good:** all
+  loads pay one fare, and a load of silk waits behind bricks. (c) Oxen eat and pull like horses: two for one, and no slower.
+  (d) **Merchants' own bids** are still in `WareLine::short` for everybody else. Whoever would found a cart works reads there what forty houses asked for that
+  mean to sell to one another. (e) A house stands for all merchants of a town in one kind of goods, so it is large and there is one; that two compete is
+  seen only between towns. (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
+  from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
+  (h) Dung goes for 40 to 60 pounds a tonne and potatoes were seen at 30 to 40, beside maize at one to three: whoever wants them in the ground wants them at any price
+  (`fields`, `people`). (i) Farmers cart by what carriers ask, shortage and all, and not by what their own team costs them. (j) The map of prices shows what a crumb went for.
+  Small region of planet 7, mean of four kinds of luck, before the mends and after them, by the program of that afternoon (`iso-run gaps`). What goes from town
+  to town is worth 3,100 to 4,000 pounds a week in every year; before, it fell from 2,800 in 1750 to 700 from 1752 on. The spread is that of the
+  logarithm of the price in five towns, so 0.5 is a dearest town at some three to five times the cheapest:
+
+  | | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | maize | 0.19, 0.15 | 0.40, 0.39 | 0.50, 0.43 | 0.57, 0.53 | 0.58, 0.51 |
+  | wheat | 0.22, 0.17 | 0.49, 0.29 | 0.50, 0.37 | 0.47, 0.42 | 0.52, 0.35 |
+  | rye | 0.53, 0.33 | 0.57, 0.55 | 0.72, 0.67 | 0.80, 0.60 | 0.85, 0.66 |
+  | oats | 0.41, 0.32 | 0.64, 0.47 | 0.71, 0.37 | 0.72, 0.39 | 0.93, 0.55 |
+  | cattle | 0.74, 0.40 | 1.03, 0.51 | 0.59, 0.42 | 0.38, 0.29 | 0.41, 0.39 |
+  | meat | 0.26, 0.22 | 0.59, 0.52 | 0.52, 0.38 | 0.32, 0.29 | 0.37, 0.30 |
+  | milk | 0.32, 0.31 | 0.27, 0.27 | 0.20, 0.22 | 0.25, 0.27 | 0.26, 0.29 |
+  | butter and cheese | 0.10, 0.12 | 0.14, 0.26 | 0.36, 0.26 | 0.30, 0.23 | 0.34, 0.28 |
+  | firewood | 0.80, 0.70 | 1.05, 0.81 | 0.75, 0.56 | 0.64, 0.46 | 0.67, 0.57 |
+
+  Wool, the tenth, is left out: from 1753 on too few towns sell any. After the second look (ports that had stopped taking loads, and shelves that counted the same buyers every week) the
+  same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a quarter to three quarters more tonne-kilometres, and the spreads are no different beyond the noise.
+
+  `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
+  in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 (there; in the small region 16 to 65 from one December to the next) is more than it cost
+  where it was bought, and the shop is not in that; in the America of 1869 shop, wholesale and carriage together kept 32 to 33, and the shop 23 of them. So the way and the merchant take two to
+  three times too large a part, as (a) says and as things cost too little beside wages.
 * **Hours on the way.** FAR_PART (the share of free hours that leads to another town) and OWN_LINES, TALKED_OF, LOST_COUNTS,
   MERCHANTS_KEEP and the pace of a ridden horse are guesses. The nearest school and the way to work are reckoned from the size of
   the town and not from its map. Rich and poor have the same hours, and differ in what they ride.
@@ -840,7 +889,7 @@ well:
 * **Roads round a town are few and short-lived.** One round Wulfcote was reckoned for 171 tonnes a day, carried 218 as soon as it lay in 1910 and
   247 in 1920; then better roads came elsewhere, half of it went another way, and in 1930 no load goes there. In the last opening of 1950 that was
   looked at one round Greyclearing carries 98 tonnes a day and one round Stenwood nothing. None has been watched in a live year, and no ring.
-* **Nobody lays an airfield on a region of this size.** Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
+* **Nobody lays an airfield on a region of this size.** Stella is content with that; what might be done about such things one day stands at the end of `TOY.md`. Three airways lay in the opening of 1990 and carried 0, 0 and 27 people a day, because
   the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
   the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
   Really people fly further than the ground reaches, and nobody here travels beyond its edge.
