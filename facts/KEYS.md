@@ -9,7 +9,7 @@ says what becomes of the entry that names it.
 **food** `wheat` `barley` `oats` `rye` `maize` `rice` `millet` `flour` `bread` `potatoes` `vegetables` `fruit`
 `meat` `milk` `eggs` `butter_cheese` `fish` `salt` `preserved_meat` `canned_food` `frozen_food` `sugar`
 `vegetable_oil` `beer` `wine` `spirits` `tea_coffee` `tobacco` `pond_ice` `hay` `straw` `cattle_feed` `clover_roots` `tallow`
-`beeswax` `hides` `manure` `cottonseed` `cattle`(piece) `sheep`(piece) `pigs`(piece) `horses`(piece) `oxen`(piece)
+`beeswax` `hides` `bones` `manure` `cottonseed` `cattle`(piece) `sheep`(piece) `pigs`(piece) `horses`(piece) `oxen`(piece)
 
 **cloth** `wool` `flax` `hemp` `cotton` `raw_silk` `nylon` `polyester` `yarn` `woollen_cloth` `linen` `cotton_cloth`
 `silk_cloth` `nylon_cloth` `canvas` `plant_dyes` `coal_tar_dyes` `leather` `clothes`(piece: an outfit) `shoes`(piece: a pair) `rope` `rags` `worn_cloth`
@@ -29,7 +29,7 @@ says what becomes of the entry that names it.
 (What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 
 **chemical** `soda_potash` `soap` `detergent` `sulphur` `sulphuric_acid` `chlorine_bleach` `hydrochloric_acid` `hydrofluoric_acid`
-`saltpetre` `explosives` `fertiliser` `pesticides` `ammonia` `coal_tar` `paint` `matches` `carbon_electrodes` `natural_rubber`
+`saltpetre` `explosives` `fertiliser` `glue` `pesticides` `ammonia` `coal_tar` `paint` `matches` `carbon_electrodes` `natural_rubber`
 `synthetic_rubber` `ethylene` `polyethylene` `pvc` `film` `medicines` `vaccines` `antibiotics` `surgical_tools` `xray_scanner`(piece)
 
 **machine**(piece) `water_wheel` `windmill` `pumping_engine` `steam_engine` `steam_turbine` `petrol_engine` `diesel_engine` `jet_engine`

@@ -1453,8 +1453,9 @@ plant = "appliance_works"
 runs_a_year = 5700
 wears = { tools = 0.004 }
 knows = ["induction_motor", "plastics", "high_speed_steel"]
+instead = { high_speed_steel = { takes = { tool_steel = 0.05, carbide = 0.002 } } }
 mark = "unchecked"
-source = "from memory: hand drills and saws with motors, mixed with plain tools"
+source = "from memory: hand drills and saws with motors, mixed with plain tools. Where there is no high-speed steel the drills are of plain hard steel with tips of carbide"
 
 [[good]]
 key = "machinery"
@@ -1551,8 +1552,9 @@ plant = "machine_shop"
 runs_a_year = 140
 wears = { tools = 0.0035 }
 knows = ["machine_shop", "induction_motor", "microprocessor"]
+instead = { stainless_steel = { takes = { steel = 0.08, brass = 0.02 } } }
 mark = "unchecked"
-source = "from memory: packing, filling and process machines that mind themselves"
+source = "from memory: packing, filling and process machines that mind themselves. What food touches is of brass or tinned where there is no stainless steel"
 
 [[good]]
 key = "lathe"
@@ -2799,8 +2801,8 @@ parts = [
   { key = "walls", asks = { wall_mill = 9000 }, grows = "skin", years = 50 },
   { key = "roof", goods = { sheet_tinplate = 240 }, asks = { roof_hall = 30000 }, grows = "volume", years = 40 },
   { key = "floor that does not shake", goods = { cement = 14000, sand_gravel = 80000, steel = 4500 }, grows = "volume", years = 50 },
-  { key = "clean air and pure water", goods = { stainless_steel = 900, sheet_tinplate = 700, pumps = 400, electric_motor = 2500, glass_wool = 90 }, grows = "volume", years = 20 },
-  { key = "cameras, furnaces, ion guns and testers", goods = { machinery = 9500, stainless_steel = 600, copper_wire = 120, glass = 40 }, grows = "volume", years = 7 },
+  { key = "clean air and pure water", goods = { stainless_steel = 900, sheet_tinplate = 700, pumps = 400, electric_motor = 2500, glass_wool = 90 }, instead = { stainless_steel = { takes = { pvc = 380, sheet_tinplate = 300, glass = 30 } } }, grows = "volume", years = 20 },
+  { key = "cameras, furnaces, ion guns and testers", goods = { machinery = 9500, stainless_steel = 600, copper_wire = 120, glass = 40 }, instead = { stainless_steel = { takes = { aluminium = 300, copper = 20 } } }, grows = "volume", years = 7 },
 ]
 hours = { tending = 5000000, judging = 14000000 }
 craft = "engineer"
@@ -2814,7 +2816,7 @@ crew = { tending = 900000, judging = 900000 }
 knows = ["transistor"]
 storeys = [2, 4]
 mark = "chosen"
-source = "without the chips and robots that stand in a real one, or the first could never be built; a guess built up from what one cost: about a thousand million dollars in 2000, most of it engineers' hours in the machines"
+source = "without the chips and robots that stand in a real one, or the first could never be built; a guess built up from what one cost: about a thousand million dollars in 2000, most of it engineers' hours in the machines. Pure water runs as well through plastic pipes, and air through tinned sheet: from memory. Chambers can be milled out of aluminium"
 
 [[build]]
 key = "robot_factory"

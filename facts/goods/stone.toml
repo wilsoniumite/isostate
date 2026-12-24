@@ -1146,9 +1146,9 @@ plant = "glass_cone"
 runs_a_year = 200
 wears = { fireclay = 0.12, tools = 0.002 }
 days = 4
-instead = { soda_potash = { takes = { timber = 137 }, hours = { hauling = 52, tending = 17 } } }
+instead = { soda_potash = { takes = { timber = 137 }, hours = { hauling = 52, tending = 17 } }, fireclay = { takes = { clay = 0.2, quartz_sand = 0.2 }, hours = { hauling = 1.0, tending = 6.0 } } }
 mark = "unchecked"
-source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
+source = "blown, spun to a disc and cut to panes; two tonnes and more of coal for one of glass. Reckoned at a cone of ten pots, some 25 hands, 200 t a year of panes; a quarter goes back as broken glass. Where nobody sells soda, the ashes of so much wood give it, as in the forest. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "glass.cylinder"
@@ -1164,9 +1164,9 @@ runs_a_year = 1500
 wears = { fireclay = 0.06, tools = 0.001 }
 days = 4
 knows = ["sheet_glass"]
-instead = { soda_potash = { takes = { timber = 103 }, hours = { hauling = 39, tending = 13 } } }
+instead = { soda_potash = { takes = { timber = 103 }, hours = { hauling = 39, tending = 13 } }, fireclay = { takes = { clay = 0.1, quartz_sand = 0.1 }, hours = { hauling = 0.5, tending = 3.0 } } }
 mark = "unchecked"
-source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
+source = "blown as a long cylinder, slit, laid flat in a kiln: larger panes and fewer offcuts. Where nobody sells soda, the ashes of so much wood give it, as in the forest. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "glass.drawn"
@@ -1234,9 +1234,9 @@ plant = "glass_cone"
 runs_a_year = 400
 wears = { fireclay = 0.08, tools = 0.002 }
 days = 3
-instead = { soda_potash = { takes = { timber = 95 }, hours = { hauling = 36, tending = 12 } } }
+instead = { soda_potash = { takes = { timber = 95 }, hours = { hauling = 36, tending = 12 } }, fireclay = { takes = { clay = 0.14, quartz_sand = 0.14 }, hours = { hauling = 0.7, tending = 4.0 } } }
 mark = "unchecked"
-source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands. Where nobody sells soda, the ashes of so much wood give it, as in the forest"
+source = "a gang of five blew some 450 to 600 bottles a shift: about 40 hours a tonne, and the furnace hands. Where nobody sells soda, the ashes of so much wood give it, as in the forest. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "bottles.machine"
@@ -1344,9 +1344,10 @@ runs_a_year = 60
 wears = { fireclay = 0.25 }
 water_m3 = 1
 days = 21
+instead = { fireclay = { takes = { clay = 0.5 }, hours = { tending = 6.0 } } }
 mark = "unchecked"
 marks = { hours = "read_before" }
-source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne. Hours: 23 hands, six days of twelve hours, for four and a half long tons of clay a week, 619 a tonne of glazed ware with the kiln's crew and the carrying (Dingler's Polytechnisches Journal 22, 1826, pp. 45-51), painters left out"
+source = "work divided among throwers, turners, dippers and placers; fired twice in saggars, about two tonnes of coal a tonne. Hours: 23 hands, six days of twelve hours, for four and a half long tons of clay a week, 619 a tonne of glazed ware with the kiln's crew and the carrying (Dingler's Polytechnisches Journal 22, 1826, pp. 45-51), painters left out. Where nobody digs fireclay the boxes that hold the ware are of common clay and last a third as long"
 
 [[recipe]]
 key = "pottery.tunnel"
@@ -1383,9 +1384,10 @@ runs_a_year = 25
 wears = { fireclay = 0.5 }
 water_m3 = 1.5
 days = 40
+instead = { fireclay = { takes = { china_clay = 0.6 } } }
 mark = "unchecked"
 marks = { hours = "read_before" }
-source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours. Hours: 2,160 a tonne of tableware with crew and carrying, at Kahla in 1851 to 1855, those who worked at home counted at half time (KAHLA, 150 Jahre Porzellan, pp. 21-22)"
+source = "china clay, quartz and feldspar stone; a third lost in the fire. Painting is a good part of the hours. Hours: 2,160 a tonne of tableware with crew and carrying, at Kahla in 1851 to 1855, those who worked at home counted at half time (KAHLA, 150 Jahre Porzellan, pp. 21-22). Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "porcelain.tunnel"
@@ -1569,7 +1571,7 @@ parts = [
   { key = "cone", goods = { bricks = 900, lime = 60, sand_gravel = 180 }, grows = "skin", years = 100 },
   { key = "furnace", goods = { firebrick = 55, cast_iron = 4 }, grows = "skin", years = 3 },
   { key = "store and pot room", asks = { wall_mill = 330, roof_hall = 350 }, grows = "volume", years = 60 },
-  { key = "pots and irons", goods = { fireclay = 12, tools = 0.8 }, grows = "volume", years = 1 },
+  { key = "pots and irons", goods = { fireclay = 12, tools = 0.8 }, instead = { fireclay = { takes = { clay = 20, quartz_sand = 20 }, hours = { tending = 300 } } }, grows = "volume", years = 1 },
 ]
 hours = { hauling = 5000, tending = 9000, judging = 300 }
 craft = "mason"
@@ -1581,7 +1583,7 @@ months = 14
 sizes = [0.4, 3]
 crew = { tending = 3500, judging = 700 }
 mark = "unchecked"
-source = "from memory: cones some 25 m high and 15 across at the foot; the furnace is built anew every two to four years"
+source = "from memory: cones some 25 m high and 15 across at the foot; the furnace is built anew every two to four years. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[build]]
 key = "sheet_glass_works"

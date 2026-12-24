@@ -165,7 +165,7 @@ heat = 0.75
 serves_to_c = 700
 lasts = 150
 work_hours = [6.5, 5]
-can = ["laid", "holds_water"]
+can = ["laid", "lines", "holds_water"]
 with = { lime = 0.06, sand_gravel = 0.26 }
 mark = "worked_out"
 source = "design page 6: a straight pier of it stands 72 m (brick in lime), 210 m (dressed stone), 430 m (concrete), 2,200 m (steel) before its foot gives; crushing strength follows from that and its weight. The rest: Marks' Standard Handbook for Mechanical Engineers, from memory"
@@ -1312,9 +1312,9 @@ serves_to_c = 1400
 lasts = 3
 work_hours = [16, 8]
 can = ["laid", "lines"]
-with = { fireclay = 0.05 }
+with = { clay = 0.05 }
 mark = "unchecked"
-source = "Chesters, Steelplant Refractories; Marks' Standard Handbook for Mechanical Engineers for what keeps heat in"
+source = "Chesters, Steelplant Refractories; Marks' Standard Handbook for Mechanical Engineers for what keeps heat in. Bedded in common clay with thin joints, which bakes hard behind the stone, as the furnaces were before there was firebrick"
 
 [[material]]
 key = "silica_brick"

@@ -340,12 +340,12 @@ fn offer(least: &mut Table<GoodId, Option<Roots>>, second: &mut Table<GoodId, Op
     false
 }
 
-/// Goods a region can never make although another could, each with what it lacks.
-pub(crate) fn never_made(all: &Catalogue, ores: &[OreId], crops: &[CropId]) -> Vec<(GoodId, Said)> {
+/// Goods a region can never make although another that knows as much could, each with what it lacks.
+pub(crate) fn never_made(all: &Catalogue, ores: &[OreId], crops: &[CropId], known: &dyn Fn(IdeaId) -> bool) -> Vec<(GoodId, Said)> {
     let (ores, crops): (BTreeSet<OreId>, BTreeSet<CropId>) = (ores.iter().copied().collect(), crops.iter().copied().collect());
     // An ore that no recipe digs here (salt from the sea) is never asked for.
-    let here = Ground { all, ores: &|o| ores.contains(&o), crops: &|c| crops.contains(&c), known: &|_| true };
-    let anywhere = Ground { all, ores: &|_| true, crops: &|_| true, known: &|_| true }.can();
+    let here = Ground { all, ores: &|o| ores.contains(&o), crops: &|c| crops.contains(&c), known };
+    let anywhere = Ground { all, ores: &|_| true, crops: &|_| true, known }.can();
     let reach = here.reach();
     all.goods
         .ids()

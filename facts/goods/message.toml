@@ -268,9 +268,9 @@ water_m3 = 800
 wears = { graphite = 0.1, stainless_steel = 0.02 }
 days = 20
 knows = ["transistor", "ammonia_from_air"]
-instead = { graphite = { takes = { carbon_electrodes = 0.12 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.12 } }, stainless_steel = { takes = { steel = 0.03, glass = 0.004 } } }
 mark = "unchecked"
-source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn"
+source = "from memory: arc furnace, trichlorosilane, glowing rods, then a crystal drawn from the melt and sawn. Where there is no stainless steel the columns are of plain steel, which dry gas leaves alone, and of glass at the clean end: a guess"
 
 [[good]]
 key = "solar_silicon"
@@ -297,9 +297,9 @@ water_m3 = 200
 wears = { graphite = 0.04, stainless_steel = 0.005 }
 days = 8
 knows = ["solar_cell", "computer_works"]
-instead = { graphite = { takes = { carbon_electrodes = 0.05 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.05 } }, stainless_steel = { takes = { steel = 0.0075, glass = 0.001 } } }
 mark = "unchecked"
-source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside"
+source = "from memory: 60 to 100 kWh a kilogram for the rods about 2010, and the drawing and sawing beside. Columns without stainless steel as for electronic_silicon.crystal"
 
 [[recipe]]
 key = "solar_silicon.refrozen"
@@ -313,7 +313,7 @@ runs_a_year = 1200
 wears = { graphite = 0.09, stainless_steel = 0.003 }
 days = 9
 knows = ["solar_cell", "computer_works", "arc_furnace"]
-instead = { graphite = { takes = { carbon_electrodes = 0.11 } } }
+instead = { graphite = { takes = { carbon_electrodes = 0.11 } }, stainless_steel = { takes = { steel = 0.005 } } }
 mark = "unchecked"
 source = "from memory of trials in Japan and Norway about 2000 to 2010: silicon of the arc furnace stirred under lime slag, boiled in a vacuum and frozen twice from one end, so that what is foreign gathers at the other. Clean enough for solar cells and never for chips"
 
@@ -325,8 +325,8 @@ parts = [
   { key = "walls", asks = { wall_mill = 2600 }, grows = "skin", years = 50 },
   { key = "roof", goods = { sheet_tinplate = 56 }, asks = { roof_hall = 7000 }, grows = "volume", years = 40 },
   { key = "arc furnace", goods = { firebrick = 160, steel = 90, copper = 6, transformer = 40 }, grows = "volume", years = 15 },
-  { key = "columns, bells and pipes", goods = { stainless_steel = 260, steel = 300, machinery = 120, pumps = 40 }, asks = { vessel_pressure = 600 }, grows = "skin", years = 15 },
-  { key = "crystal pullers and saws", goods = { machinery = 260, stainless_steel = 60, copper_wire = 10 }, grows = "volume", years = 12 },
+  { key = "columns, bells and pipes", goods = { stainless_steel = 260, steel = 300, machinery = 120, pumps = 40 }, asks = { vessel_pressure = 600 }, instead = { stainless_steel = { takes = { steel = 380, glass = 25 } } }, grows = "skin", years = 15 },
+  { key = "crystal pullers and saws", goods = { machinery = 260, stainless_steel = 60, copper_wire = 10 }, instead = { stainless_steel = { takes = { steel = 80, copper = 12 } } }, grows = "volume", years = 12 },
 ]
 hours = { tending = 220000, judging = 60000 }
 craft = "fitter"
@@ -340,7 +340,7 @@ crew = { tending = 40000, judging = 20000 }
 knows = ["transistor"]
 storeys = [1, 3]
 mark = "chosen"
-source = "taken from a chemical works of its throughput; no such works was looked up"
+source = "taken from a chemical works of its throughput; no such works was looked up. Without stainless steel the columns are of plain steel and glass: a guess"
 
 [[good]]
 key = "transistor"
@@ -951,8 +951,9 @@ runs_a_year = 2.5
 wears = { tools = 4 }
 days = 500
 knows = ["satellite"]
+instead = { titanium = { takes = { aluminium = 3, steel = 1.5 } } }
 mark = "unchecked"
-source = "from memory: 100 to 200 million dollars, half of it the rocket; its oxygen is taken from the air"
+source = "from memory: 100 to 200 million dollars, half of it the rocket; its oxygen is taken from the air. Tanks and frames can be of aluminium and steel and weigh more, as the first ones did"
 
 [[recipe]]
 key = "satellite.landed_rocket"

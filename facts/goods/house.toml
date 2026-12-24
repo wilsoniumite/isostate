@@ -1094,8 +1094,9 @@ runs_a_year = 36000
 wears = { tools = 0.00021 }
 days = 1
 knows = ["washing_machine", "plastics", "moving_line", "microprocessor", "stainless_steel"]
+instead = { stainless_steel = { takes = { sheet_tinplate = 0.009, glass = 0.0006 } } }
 mark = "unchecked"
-source = "from memory: a block of concrete keeps it from walking"
+source = "from memory: a block of concrete keeps it from walking. Where there is no stainless steel the drum is enamelled, as in the cheap machines of the 1960s"
 
 [[good]]
 key = "microwave"

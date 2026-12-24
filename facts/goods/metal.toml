@@ -1637,9 +1637,9 @@ wears = { fireclay = 0.35, graphite = 0.03, firebrick = 0.05 }
 days = 2
 knows = ["crucible_steel"]
 joins = true
-instead = { graphite = { takes = { fireclay = 0.12 } } }
+instead = { graphite = { takes = { fireclay = 0.12 } }, fireclay = { takes = { china_clay = 0.5 } } }
 mark = "unchecked"
-source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer. Pots of plain clay, as in Sheffield, last three melts and do"
+source = "Huntsman: 20 kg at a time in clay pots, three or more tonnes of coke for one of steel, then tilted under a hammer. Pots of plain clay, as in Sheffield, last three melts and do. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "tool_steel.electric"
@@ -1676,9 +1676,9 @@ wears = { fireclay = 0.4, graphite = 0.05, firebrick = 0.06 }
 days = 5
 knows = ["high_speed_steel"]
 joins = true
-instead = { graphite = { takes = { fireclay = 0.2 } } }
+instead = { graphite = { takes = { fireclay = 0.2 } }, chromium = { takes = { manganese = 0.03, tungsten = 0.03 } }, fireclay = { takes = { china_clay = 0.6 } } }
 mark = "unchecked"
-source = "forged slowly and hardened near its melting point"
+source = "forged slowly and hardened near its melting point. Mushet's steel of 1868 hardened by itself with tungsten and manganese alone, and cut half as fast again as plain steel: from memory. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "high_speed_steel.electric"
@@ -1749,8 +1749,9 @@ wears = { fireclay = 0.3 }
 days = 3
 knows = ["crucible_steel", "dynamo"]
 joins = true
+instead = { fireclay = { takes = { china_clay = 0.45 } } }
 mark = "unchecked"
-source = "six parts of tungsten in a hundred, for telephones and meters"
+source = "six parts of tungsten in a hundred, for telephones and meters. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "magnet_steel.carbon"
@@ -2333,8 +2334,9 @@ wears = { fireclay = 0.6, firebrick = 0.1 }
 days = 4
 knows = ["zinc_condenser"]
 joins = true
+instead = { fireclay = { takes = { clay = 0.9, quartz_sand = 0.9 }, hours = { hauling = 2.0, tending = 8.0 } } }
 mark = "unchecked"
-source = "Champion of Bristol: closed pots with an iron pipe through the bottom, some 20 t of coal a tonne"
+source = "Champion of Bristol: closed pots with an iron pipe through the bottom, some 20 t of coal a tonne. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "zinc.retort"
@@ -2351,8 +2353,9 @@ wears = { fireclay = 0.2, firebrick = 0.04 }
 days = 3
 knows = ["zinc_condenser", "gasworks"]
 joins = true
+instead = { fireclay = { takes = { clay = 0.3, quartz_sand = 0.3 }, hours = { tending = 2.5 } } }
 mark = "unchecked"
-source = "Belgian and Silesian furnaces: hundreds of clay retorts over a gas flame, emptied and filled by hand every day; 5 to 6 t of coal a tonne in all"
+source = "Belgian and Silesian furnaces: hundreds of clay retorts over a gas flame, emptied and filled by hand every day; 5 to 6 t of coal a tonne in all. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "zinc.electrolytic"
@@ -2541,8 +2544,9 @@ runs_a_year = 600
 wears = { fireclay = 0.05, sand_gravel = 0.2 }
 days = 1
 joins = true
+instead = { fireclay = { takes = { clay = 0.08, quartz_sand = 0.07 } } }
 mark = "unchecked"
-source = "melted in pots and cast"
+source = "melted in pots and cast. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "bronze.home"
@@ -2568,8 +2572,9 @@ plant = "foundry"
 runs_a_year = 600
 wears = { fireclay = 0.05, sand_gravel = 0.2 }
 joins = true
+instead = { fireclay = { takes = { clay = 0.08, quartz_sand = 0.07 } } }
 mark = "unchecked"
-source = "old bronze and copper sweetened with new tin"
+source = "old bronze and copper sweetened with new tin. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "bronze.aluminium"
@@ -2584,8 +2589,9 @@ runs_a_year = 800
 wears = { fireclay = 0.04, sand_gravel = 0.2 }
 knows = ["aluminium_electric"]
 joins = true
+instead = { fireclay = { takes = { clay = 0.06, quartz_sand = 0.06 } } }
 mark = "unchecked"
-source = "bronze without tin: as strong as steel and proof against the sea"
+source = "bronze without tin: as strong as steel and proof against the sea. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "brass.calamine"
@@ -2601,8 +2607,9 @@ runs_a_year = 250
 wears = { fireclay = 0.12 }
 days = 2
 joins = true
+instead = { fireclay = { takes = { clay = 0.18, quartz_sand = 0.18 }, hours = { tending = 1.5 } } }
 mark = "unchecked"
-source = "the old way: copper chips baked a day with roasted zinc ore and charcoal drink up the zinc vapour, so nobody need ever see the metal"
+source = "the old way: copper chips baked a day with roasted zinc ore and charcoal drink up the zinc vapour, so nobody need ever see the metal. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "brass.home"
@@ -2632,8 +2639,9 @@ wears = { fireclay = 0.05 }
 days = 1
 knows = ["zinc_condenser"]
 joins = true
+instead = { fireclay = { takes = { clay = 0.08, quartz_sand = 0.07 } } }
 mark = "unchecked"
-source = "the metals simply melted together"
+source = "the metals simply melted together. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[recipe]]
 key = "brass.electric"
@@ -2692,8 +2700,9 @@ wears = { cast_iron = 0.5, fireclay = 0.6, cryolite = 0.2 }
 water_m3 = 80
 days = 10
 knows = ["alkali_works", "gasworks"]
+instead = { fireclay = { takes = { china_clay = 0.7 } } }
 mark = "unchecked"
-source = "Deville, 1854: sodium burnt out of soda with charcoal takes the chlorine from aluminium. As dear as silver at first; hours from works of about 1885"
+source = "Deville, 1854: sodium burnt out of soda with charcoal takes the chlorine from aluminium. As dear as silver at first; hours from works of about 1885. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "aluminium.electric"
@@ -2772,13 +2781,14 @@ electric_kwh = 19000
 plant = "aluminium_works"
 runs_a_year = 6000
 wears = { firebrick = 0.03, natural_rubber = 0.002, steel = 0.015 }
-instead = { natural_rubber = { takes = { firebrick = 0.02, coal_tar = 0.004 } } } # tanks of acid-proof brick laid in pitch, as before anybody lined them with rubber
+# Tanks of acid-proof brick laid in pitch, as before anybody lined them with rubber.
+instead = { natural_rubber = { takes = { firebrick = 0.02, coal_tar = 0.004 } }, china_clay = { takes = { clay = 10.0, hydrochloric_acid = 1.0 }, hours = { hauling = 4.0, tending = 4.0 } } }
 water_m3 = 25
 days = 8
 knows = ["aluminium_electric", "contact_acid"]
 joins = true
 mark = "unchecked"
-source = "from baked white clay leached with acid, which is mostly won back: done in Germany and Norway in wartime, at about twice the cost, where bauxite could not be had"
+source = "from baked white clay leached with acid, which is mostly won back: done in Germany and Norway in wartime, at about twice the cost, where bauxite could not be had. Common clay holds some 22 in 100 of alumina where china clay has 38, and more iron that has to be washed out: from memory"
 
 [[recipe]]
 key = "aluminium.scrap"
@@ -2832,9 +2842,9 @@ plant = "crucible_steelworks"
 runs_a_year = 60
 wears = { graphite = 0.1, fireclay = 0.2 }
 knows = ["crucible_steel"]
-instead = { graphite = { takes = { fireclay = 0.4 } } }
+instead = { graphite = { takes = { fireclay = 0.4 } }, fireclay = { takes = { china_clay = 0.3 } } }
 mark = "unchecked"
-source = "ferromanganese in pots, about 1865"
+source = "ferromanganese in pots, about 1865. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "manganese.blast"
@@ -2980,7 +2990,7 @@ wears = { fireclay = 0.1, stainless_steel = 0.01 }
 water_m3 = 60
 days = 8
 knows = ["alkali_works"]
-instead = { stainless_steel = { takes = { pottery = 0.02 } } }
+instead = { stainless_steel = { takes = { pottery = 0.02 } }, fireclay = { takes = { clay = 0.3 } } }
 mark = "unchecked"
 source = "melted with soda, thrown down with acid as a yellow powder, reduced with carbon or later hydrogen"
 
@@ -3013,9 +3023,9 @@ plant = "crucible_steelworks"
 runs_a_year = 45
 wears = { graphite = 0.15, fireclay = 0.3 }
 knows = ["cheap_steel"]
-instead = { graphite = { takes = { fireclay = 0.6 } } }
+instead = { graphite = { takes = { fireclay = 0.6 } }, fireclay = { takes = { china_clay = 0.45 } } }
 mark = "unchecked"
-source = "pots at the greatest heat there was, 1875; little and full of carbon"
+source = "pots at the greatest heat there was, 1875; little and full of carbon. Where nobody digs fireclay the pots are of china clay, which bears as much and shrinks more: from memory"
 
 [[recipe]]
 key = "chromium.electric"
@@ -3068,8 +3078,9 @@ wears = { titanium = 0.02, stainless_steel = 0.1 }
 water_m3 = 900
 days = 6
 knows = ["electric_refining", "titanium_metal"]
+instead = { stainless_steel = { takes = { steel = 0.15, lead = 0.05 } } }
 mark = "unchecked"
-source = "red nickel earth cooked with acid under pressure in vessels lined with titanium: for a region without cobaltite"
+source = "red nickel earth cooked with acid under pressure in vessels lined with titanium: for a region without cobaltite. Lead and brick line what is not titanium where there is no stainless steel"
 
 # ================================================================ rare metals
 
@@ -5610,7 +5621,7 @@ size_is = "a shaft furnace and arc furnaces for a million tonnes a year"
 parts = [
   { key = "walls", asks = { wall_mill = 11100 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 30200 }, grows = "volume", years = 50 },
-  { key = "shaft and gas heaters", goods = { steel = 5200, firebrick = 2600, stainless_steel = 260 }, grows = "skin", years = 25 },
+  { key = "shaft and gas heaters", goods = { steel = 5200, firebrick = 2600, stainless_steel = 260 }, instead = { stainless_steel = { takes = { steel = 320, firebrick = 200 } } }, grows = "skin", years = 25 },
   { key = "pellet plant and bins", goods = { steel = 3600, machinery = 2200, firebrick = 1100, cement = 9000, sand_gravel = 52000 }, grows = "skin", years = 30 },
   { key = "arc furnaces and casters", goods = { steel = 4200, machinery = 3600, copper = 190, transformer = 900, firebrick = 700 }, grows = "volume", years = 22 },
 ]
@@ -5625,7 +5636,7 @@ sizes = [0.3, 5]
 crew = { tending = 330000, clerking = 40000, judging = 140000 }
 knows = ["arc_furnace"]
 mark = "unchecked"
-source = "from memory of works that take ore with gas; those with hydrogen are few and new"
+source = "from memory of works that take ore with gas; those with hydrogen are few and new. Brick lines what gets hot where there is no stainless steel"
 
 [[build]]
 key = "rolling_mill"
@@ -5749,7 +5760,7 @@ parts = [
   { key = "walls", asks = { wall_mill = 660 }, grows = "skin", years = 90 },
   { key = "roof", asks = { roof_hall = 864 }, grows = "volume", years = 50 },
   { key = "furnaces and chambers", goods = { firebrick = 260, bricks = 340, wrought_iron = 9 }, grows = "volume", years = 7 },
-  { key = "retort press and kiln", goods = { machinery = 6, fireclay = 40 }, grows = "volume", years = 15 },
+  { key = "retort press and kiln", goods = { machinery = 6, fireclay = 40 }, instead = { fireclay = { takes = { clay = 60, quartz_sand = 60 }, hours = { tending = 400 } } }, grows = "volume", years = 15 },
   { key = "roasting furnace", goods = { bricks = 160, firebrick = 30 }, grows = "skin", years = 15 },
 ]
 hours = { hauling = 5500, tending = 10500, judging = 600 }
@@ -5762,7 +5773,7 @@ months = 10
 sizes = [0.2, 40]
 crew = { tending = 3500, judging = 800 }
 mark = "unchecked"
-source = "from memory of Belgian works; 200 to 300 retorts in a block"
+source = "from memory of Belgian works; 200 to 300 retorts in a block. Where nobody digs fireclay the pots are of the best common clay with as much burnt quartz ground into it; they crack after days and not weeks, and more are baked: from memory"
 
 [[build]]
 key = "aluminium_works"

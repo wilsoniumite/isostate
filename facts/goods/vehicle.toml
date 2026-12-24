@@ -743,8 +743,9 @@ runs_a_year = 3000
 wears = { tools = 0.003 }
 days = 2
 knows = ["motor_vehicle", "moving_line", "microprocessor", "synthetic_rubber", "plastics"]
+instead = { platinum = {} }
 mark = "unchecked"
-source = "from memory: more parts than the older car, and about 100 hours in the end with all helpers"
+source = "from memory: more parts than the older car, and about 100 hours in the end with all helpers. The platinum cleans what comes out of the engine. Where there is none the car runs without, as all did before 1975, and the street breathes it"
 
 [[recipe]]
 key = "modern_car.no_platinum"

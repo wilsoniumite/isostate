@@ -1649,7 +1649,7 @@ key = "nuclear_station"
 kind = "plant"
 size_is = "five hundred megawatts"
 parts = [
-  { key = "reactor and its house", goods = { steel = 16000, cement = 38000, sand_gravel = 230000, stainless_steel = 900 }, grows = "skin", years = 50 },
+  { key = "reactor and its house", goods = { steel = 16000, cement = 38000, sand_gravel = 230000, stainless_steel = 900 }, instead = { stainless_steel = { takes = { steel = 2600 } } }, grows = "skin", years = 50 },
   { key = "steam side", goods = { steam_turbine = 50, dynamo = 500, pipes = 3200, pumps = 700, copper = 450 }, grows = "volume", years = 35 },
   { key = "transformers and switches", goods = { transformer = 2000, copper_wire = 900 }, grows = "volume", years = 35 },
   { key = "halls and stores", asks = { wall_mill = 14000, roof_hall = 16000 }, grows = "skin", years = 60 },
@@ -1666,7 +1666,7 @@ sizes = [0.5, 4]
 crew = { tending = 520000, clerking = 220000, judging = 330000, being_there = 260000 }
 knows = ["nuclear_power"]
 mark = "unchecked"
-source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW. The first were watched with tubes and relays"
+source = "from memory: some 45 t of steel and 200 cubic metres of concrete a megawatt, 25,000 hours and more a megawatt to build, seven years and longer, 700 people to run one of 1,000 MW. The first were watched with tubes and relays. The first great ones, at Calder Hall in 1956, were cooled by gas in a vessel of plain steel, thicker and larger, and had hardly any stainless: from memory"
 
 [[build]]
 key = "dam_power"
