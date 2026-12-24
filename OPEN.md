@@ -152,18 +152,16 @@ each in the code first: some were done by their owner in the same hour.
   hardly (1,800 to 5,300). It is not that parents wish for less: from 1766 on two in three of the months that children should have are in families whose purse holds no more than the bread and rent of the next weeks
   (`buying::keeps_back`), where it was one in five in 1753, and those do not come to market. Why so many purses run empty in the 1760s is a matter of money and was not followed. What is left: (a) **They come and go.** A whole group sits at one bench and holds it, after its first four
   months, against the best that might be hoped for elsewhere, which is ten times what anybody really gets (`making.rs`, `choose`, the branch by the cube). So a dame teaches for some months and the next
-  one begins some weeks later, and in May 1750 only 330 to 2,000 months were sold. Who keeps a bench is `leaves_its_plan`'s. (b) **A school act builds slowly.** With the act of
-  1921 (free to fourteen) set in 1750 the first school opened in 1758, six stood in 1772 and a high school in 1773 (one kind of luck). At the end of 1774 12 in 100 children had a place, 556 people lived by teaching where 39 had, and 28 in 100 could read where
-  16 could. With `main` of midday and what the second reader mended, the first opened in 1764 and five stood in 1772. What holds the building up is mostly doors and windows, timber and glass that nobody sells (21, 5 and 5 of
-  56 stops), and coin in 9. From 1870 on no school of an act was finished in sixteen years: builders bid 4,000 pounds a tonne for timber that was 1.46 on the first day,
-  25,000 tonnes a market, and the farms bring a quarter of a tonne a month (`fields`, forest; not looked into). (c) **Nothing values reading for itself.** Parents weigh what trades pay
-  and what they had themselves. Without a law 16 in 100 read in 1750 and 19 in 1774 (one luck), where England had half of its men from the start. (d) **Doctors die out in 1750 all the same.** A visit counts for 1.7 of a midwife's in the facts, for eleven years of school and
-  four beside a master, so few learn it and the last of the first day are gone by 1753 to 1763. Nurses go the same way, only slower: 1,245 on the first day, 98 after twenty-five years of that act and 118 without it. (e) **Engineers**: a works founded or opened with a new way of making wants some (11 of them in 1900, 67 hours a day), and
+  one begins some weeks later, and in May 1750 only 330 to 2,000 months were sold. Who keeps a bench is `leaves_its_plan`'s. (b) **A school act teaches at once and builds slowly.** Since `law_and_offices` children are taught in the churches of the town and its
+  villages from the month in which an act is passed, by teachers whom everybody pays: with the act of 1921 set in 1750 there were some 700 teachers after half a year on planet 5, where there
+  had been 39, and 5 to 10 in 100 of the town children had a place (three seats in four of the churches of the towns; the villages came in later, see the report). The
+  houses still take years: what holds them up is timber, glass, lime and doors that nobody sells. Nobody has followed a child from there to a clerk's desk. (c) **Nothing values reading for itself.** Parents weigh what trades pay
+  and what they had themselves. Without a law 16 in 100 read in 1750 and 19 in 1774 (one luck), where England had half of its men from the start. (d) **Doctors** have a good of their own since `law_and_offices` (`doctors_visit`), so a visit has its own price and is no hour of a midwife. Of some
+  170 on the first day of planet 5 a third are left after six years, because families have no coin for them (see **Where the coin lies**), but 200 and more are learning it where 60 were; they need fifteen years, and nobody has
+  lived so long yet. Nurses go the same way, only slower: 1,245 on the first day, 98 after twenty-five years of that act and 118 without it. (e) **Engineers**: a works founded or opened with a new way of making wants some (11 of them in 1900, 67 hours a day), and
   ten people had become engineers a year later; then those works stood still. In 1750 no works is large enough. The plan of a later first day has no engineers, scholars or students. (f) **One student** went from a country
-  with schools put down by hand in 1870 and all places paid, and was a chemist in 1877 (seen with an earlier program of this piece, not tried again). More would go if anybody hired what they learn. (g) A council without coin loses its teachers when their year is over: in 1873 a town with eight schools had
-  a fifth of the teachers it wanted, since its menders ask for 15,000 pounds a year and its rates bring 13,000 (`law_and_offices`). (h) **Clerks are learnt beyond all need**: 2,413 lived by it at the end of 1774 under that act, 994 of them with work, and 2,060 were learning it. Under another luck
-  it was 4,835 with 1,764 at work and 4,723 learning. It is the copying of books by hand: where no press works, what would be given for a book in vain comes to 0.05 to 0.13 pounds for an hour of writing, ten times what a clerk is paid, and the few who do
-  it earn that. So each year of children sees the same gap, though those who are learning already are counted. A printing works would end it, and nobody founds one. (i) **Beside the program without it**
+  with schools put down by hand in 1870 and all places paid, and was a chemist in 1877 (seen with an earlier program of this piece, not tried again). More would go if anybody hired what they learn. (g) A council is paid for the teachers it has and for the roofs over them, and its rate counts on what comes in (`law_and_offices`). (h) **Clerks**: nobody learns a trade of some years any more for what might be given for a thing that no neighbour lives by, so the
+  copying of books no longer draws them; and presses are founded within the first year on both planets. Some 1,100 of 1,370 who live by it have work after six years on planet 5, and 780 are learning. (i) **Beside the program without it**
   (no law, `main` 0.12.0, lucks 9 to 12, which nobody had used before): 222,700 people at the end of 1760 where it has 223,700, single lucks from 220,500 to 225,500 on both sides, so neither better nor worse. Two famines of earlier versions of this piece were never followed to their
   cause. (j) **High schools**: of a year of children at twelve as many go on as have had the first school whole (`learning::in_high`), so 50 to 240 months are asked for in thirty days without a law, nearly all in vain, at 1 to 5 pounds a month: a tutor has to be a teacher by trade. Who sits in
   the high school of an act was not looked at. (k) Guesses that carry weight: SPARE_STUDY (evenings are half of all study in 1750), PATRONS_GIVE, HANDS_AN_ENGINEER, FINDS_THE_REST, CALLED_A_WEEK.
@@ -475,13 +473,8 @@ What each mender said of their own work, before anything had been run. Check in 
   an open pit, and a tractor without one, are helpers of miners and farmhands, and the law on
   driving does not reach them.
 * What is stolen goes from merchants only. Works, homes and barns lose nothing.
-* `law_accounts` is asked for by firms with ground of their own, a few hours a week in a town, and
-  in fifteen months of the small region not one hour was sold. Since 24 December the plan of the first day
-  gives the country its managers (some 200 people in the small region), and since `schooling` they last: whoever wants one in vain takes on
-  who reads best. Whoever writes the sale of land should have the notary paid there as well, and the court should
-  buy its advocates.
-* A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
-  whether there is one.
+* What offices make is bought by merchants (`office_work`), banks (`banking_insurance`), and firms, the court and the registers of sold land (`law_accounts`), a few
+  thousand hours a month in a small region: enough for benches and for no office house in 1750. A sale of a house pays no notary yet, and nobody insures anything.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 
