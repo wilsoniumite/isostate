@@ -109,6 +109,7 @@ fn income(c: &Ctx) -> El<Act> {
         out.push(El::Rule);
         out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Region))), body(c.num(s.lent, Unit::Pounds))));
         out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Region))), body(c.num(s.saved, Unit::Pounds))));
+        out.push(pair(term(c.w("measure.dearer"), TextLook::Body, tip("measure.dearer").figure(c.figure(&["dearer"], At::Region))), body(c.num(f64::from(c.board().dearer), Unit::ShareAYear))));
     }
     column(4.0, out)
 }

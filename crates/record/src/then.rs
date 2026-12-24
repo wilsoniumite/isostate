@@ -272,6 +272,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     to(&mut b.treasury.spent, of.region("state_spends"), &|w| Some(w) != silver);
     if let Some(v) = of.region("state_hands") { b.treasury.hands = v as f32; }
     if let Some(v) = of.region("state_clerks") { b.treasury.clerks = v as f32; }
+    if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
     b
 }
