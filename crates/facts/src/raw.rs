@@ -320,6 +320,9 @@ pub struct Good {
     pub needs_at_home: Vec<String>,
     /// What using one measure takes: petrol for a car, power for a lamp.
     pub uses: Bill,
+    /// What has to lie under or over the street before it comes to a house there: the build of
+    /// one metre of it. Left out for whatever is carried to the door.
+    pub laid_as: Option<String>,
     /// Finished, and a pleasure to own because it is new (design page 9).
     pub novelty: bool,
     /// How it burns, if it is a fuel.

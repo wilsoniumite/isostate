@@ -46,8 +46,8 @@ pub fn main_part(look: &Look, what: &ProjectWhat) -> Option<(BuildId, f64)> {
             let wide = look.facts.builds.get(*build)?.floor_m2;
             (*build, if wide > 0.0 { *m2 as f64 / wide } else { *m2 as f64 / 10_000.0 })
         }
-        ProjectWhat::Dam { build, reach, high_m } => (*build, water::dam_size(look, *build, *reach, *high_m as f64)?),
-        ProjectWhat::Net { build, km } => (*build, *km as f64 * 1000.0),
+        ProjectWhat::Dam { build, reach, along_m, high_m } => (*build, water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64)?),
+        ProjectWhat::Net { build, km, .. } => (*build, *km as f64 * 1000.0),
         ProjectWhat::Bore { deep_m, .. } => (Named::of(look.facts).borehole?, *deep_m as f64),
         ProjectWhat::Way { .. } => return None,
     })
@@ -193,11 +193,17 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     let mut works = Vec::new();
     let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
     match &plan.what {
-        ProjectWhat::Plant { build, recipes, onto, .. } => {
+        ProjectWhat::Plant { build, size, recipes, onto, .. } => {
             let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site);
             if let Some(p) = &plan.plot {
                 stakes.push(stake(p, site_use(look, *build, recipes), grows));
                 works.push(p.work.clone());
+                // A works that is a dam has its lake behind it, and that land is bought first.
+                if let Some(lake) = water::behind_a_works(look, *build, p) {
+                    works.push(drowned(look, &lake.edge));
+                    works.push(lake.beyond_the_bill(look, *size as f64));
+                    floods.push((0, lake.edge, lake.level_m));
+                }
             }
         }
         ProjectWhat::Public { build, .. } => {
@@ -217,10 +223,11 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
                 works.push(ground::under_a_track(look, line));
             }
         }
-        ProjectWhat::Dam { reach, high_m, .. } => {
-            let lake = water::lake(look.land, *reach, None, *high_m as f64)?;
+        ProjectWhat::Dam { reach, along_m, high_m, .. } => {
+            let lake = cost::lake(look.land, *reach, Some(*along_m as f64), *high_m as f64)?;
             let (s, w) = dam(look, &lake);
             stakes.push(s);
+            works.push(lake.beyond_the_bill(look, lake.m3 / 1.0e6));
             floods.push((0, lake.edge, lake.level_m));
             works.extend(w);
         }
@@ -237,7 +244,7 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     Some((stakes, floods, works))
 }
 
-fn dam(look: &Look, lake: &water::Lake) -> (Stake, Vec<GroundWork>) {
+fn dam(look: &Look, lake: &cost::Lake) -> (Stake, Vec<GroundWork>) {
     let s = Stake { what: SiteUse::Reservoir, edge: lake.dam.clone(), gate: lake.gate, level_m: lake.level_m, site: None, for_now: false, grows: None, stood: false };
     let at_dam = GroundWork { clears: look.land.clears(&lake.dam), ..GroundWork::default() };
     (s, vec![at_dam, drowned(look, &lake.edge)])
@@ -257,6 +264,7 @@ fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, Option<MaterialId>)
 fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> Result<Project, Said> {
     let town = plan.town;
     if !prices::stands(look, town) { return Err(Said::new("building.why.no_town")); }
+    if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return Err(Said::new("building.why.no_street")); }
     // What goes under the roof of a works that stands has its ground already.
     let under_a_roof = matches!(plan.what, ProjectWhat::Plant { onto: Some(_), .. });
     let on_the_farms = matches!(plan.what, ProjectWhat::Plant { build, .. } if Some(build) == Named::of(look.facts).farmyard);

@@ -45,11 +45,10 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve but water, gas and current. Their reports are in `.claude/reports/`.
+In: all of the first twelve, and release 0.11.0. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 02:20 |
+| Piece | Copy | Branch | State at 03:15 |
 |---|---|---|---|
-| water, gas and current | `.claude/worktrees/wf_8456b590-efa-1` | `worktree-wf_8456b590-efa-1` | second reader |
 | taking up ideas | `.claude/worktrees/wf_f7f2ee84-da3-1` | `worktree-wf_f7f2ee84-da3-1` | second reader |
 | work in the fields | `D:/WS/isostate-work/copies/field-work` | `piece/field-work` | builder |
 | money | `.../copies/money` | `piece/money` | builder |
@@ -59,11 +58,12 @@ In: all of the first twelve but water, gas and current. Their reports are in `.c
 | harvests | `.../copies/harvests` | `piece/harvests` | builder |
 | lives | `.../copies/lives` | `piece/lives` | builder |
 | households | `.../copies/households` | `piece/households` | builder |
+| speed | `.../copies/quick` | `piece/quick` | builder |
 
-**Release 0.11.0** is prepared by a session of its own (branch `release/0.11.0`, copy
-`D:/WS/isostate-work/copies/release-0.11`). Stella asked for it on 24 December and wants to play. It
-asks her before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old game.
+**Release 0.11.0** was made ready by a session of its own (branch `release/0.11.0`, commit `5086d8c`, merged
+into `main`). It asks Stella before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old
+game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no commit that is in it.
 
-Then: `quick` (speed), row 18 of the roadmap once `start_later` is in, the small faults in `OPEN.md`,
+Then: row 18 of the roadmap once `start_later` is in, the small faults in `OPEN.md`,
 a zoom-out, and `pop_in` last of all.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.

@@ -92,6 +92,9 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
     herds(&mut f.lives[i], &v.herds, &f.lay, rears);
     standing(f, i, &v);
+    // What he said last year is over.
+    f.thirst.remove(&(i as u32));
+    if let Some(t) = v.thirsts { f.thirst.insert(i as u32, t); }
     if let Some(plan) = v.build {
         f.farms[i].digging = true;
         if v.takes_water > 0.0 { draw(f, look, i, v.takes_water); }

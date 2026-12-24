@@ -22,7 +22,7 @@ done
 [ "$build" = no ] || cargo build --release --locked -p app
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 from="${CARGO_TARGET_DIR:-target}"
-name="isolated-state-$version-linux-$(uname -m)"
+name="isolated-state-$version-linux-$(uname -m | sed s/x86_64/x64/)"
 to="$from/packed/$name"
 [ ! -e "$to" ] || { echo "There is a folder $to already. Move it away first: this script throws nothing away." >&2; exit 1; }
 mkdir -p "$to"

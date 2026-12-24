@@ -98,6 +98,14 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             w.note_feeling(id);
             Ok(WayDone::Done)
         }
+        WayAct::Hurt { link, by } => {
+            let id = standing(w, link)?;
+            /// Whatever the river takes, the stumps of the piers are there.
+            const LEFT: f32 = 0.05;
+            if by.is_finite() { w.links[id].sound = (w.links[id].sound - by.max(0.0)).max(LEFT.min(w.links[id].sound)); }
+            w.note_feeling(id);
+            Ok(WayDone::Done)
+        }
         WayAct::Weather { days } => {
             weather(w, days, day);
             Ok(WayDone::Done)
