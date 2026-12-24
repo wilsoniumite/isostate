@@ -30,6 +30,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let out = ctx.look.board.towns.get(town.id).map_or([0.0; board::LIVINGS.len()], |t| t.out);
     // What each purse can still spend today, looked up when it is first opened.
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
+    // And what of it each keeps for the bread and the rent of the next weeks.
+    let mut backs: Vec<Option<f64>> = vec![None; groups.len()];
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
         let h = h as usize;
         let k = &kit.goods[h];
@@ -41,7 +43,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         let far_off = town.fair.as_ref().is_some_and(|f| f.sells(h));
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
-        for (g, left) in groups.iter().zip(&mut purses) {
+        for ((g, left), back) in groups.iter().zip(&mut purses).zip(&mut backs) {
             if !comes(g.phase, k.phase, week, offer.every) {
                 continue;
             }
@@ -58,21 +60,22 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             };
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
-            let (take, lays) = wanted(ctx, town, g, h, &steps, have, round);
+            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
+            let back = *back.get_or_insert_with(|| keeps_back(ctx, town, g));
+            // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
+            // as good as that.
+            let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(back)).max(0.0);
+            let (take, lays) = wanted(ctx, town, g, h, &steps, have, round, over > 0.0);
             if take[3] <= 0.0 && lays[3] <= 0.0 {
                 continue;
             }
             let price = offer.price + offer.haul;
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
-            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
-            // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
-            // as good as that.
-            let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(keeps_back(ctx, town, g))).max(0.0);
             let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay);
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
             let first = first || k.eaten && g.starves_for(kit) > 0.0;
-            let keep = if first { 0.0 } else { keeps_back(ctx, town, g) };
+            let keep = if first { 0.0 } else { back };
             let can = (*left - keep).max(0.0);
             // At a dearer price a household spends more on what it needs, but not without end.
             let plan = take[2] * price;
@@ -110,8 +113,9 @@ pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 
 /// How much a group would carry home of one good at each of the four prices, in measures; and how much more of it to have
 /// it lying in the house ([`crate::stores`]). `round` is the part of what it lacks that it comes round to buying this
-/// time, of what lasts.
-pub(crate) fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64, round: f64) -> ([f64; 4], [f64; 4]) {
+/// time, of what lasts, and `lays_in` says that there is coin for more than it eats until the next journey.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps, have: f64, round: f64, lays_in: bool) -> ([f64; 4], [f64; 4]) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
     let every = offer.every as f64 * WEEK;
@@ -123,7 +127,7 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, g: &Group, h: usize, steps: &Steps,
         let (want, now, aisle) = (&kit.wants[w], &g.wants[w], &shelf.aisles[w]);
         let open = g.open_for(&k.gates);
         // What spoils within days nobody lays in, and of what lasts one has as many as one uses.
-        let usual = if k.fresh || k.lasts > 0.0 { None } else { stores::usual(ctx, town.id, g, k.good).map(|p| p + offer.haul) };
+        let usual = if k.fresh || k.lasts > 0.0 || !lays_in && have <= 0.0 { None } else { stores::usual(ctx, town.id, g, k.good).map(|p| p + offer.haul) };
         let how = usual.map(|p| (stores::in_the_house(ctx, town, g, w, h, p), p));
         // Whoever has had less than the least it planned for reaches for whatever there is.
         let short = if want.least > 0.0 && now.plan > 0.0 { (1.0 - (now.had / now.plan) as f64).clamp(0.0, 1.0) } else { 0.0 };

@@ -24,8 +24,8 @@ each in the code first: some were done by their owner in the same hour.
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each) gave way to one sum and nine givens of its own, four of what one has heard of shortages in general,
   three of a hunger. Left in one go against main with people really eating, alive at the end of 1751: planet 7, eight kinds of luck, 165,300 without and 170,400 with it;
   planet 5, two kinds, 260,100 and 263,800; 1900 on planet 7 after two years 336,500 and 363,400. After ten years nothing is left of that: what starves people
-  is that they have no coin for the corn beside them. The price of corn swings less by it (over three and a half years by 0.30 and 0.37 where it was 0.65 and 0.56,
-  two kinds of luck), and in the judge's trial country, where the hungry are fed, 190,000 become 218,000 in twelve years without one bad year. What is weak: (a) *Homes would have
+  is that they have no coin for the corn beside them. The price of corn swings less by it (over four years by 0.43 and 0.41 where it was 0.79 and 0.54, two kinds
+  of luck: a glut no longer makes it worth a fifth), and in the judge's trial country, where the hungry are fed, 190,000 become 218,000 in twelve years without one bad year. What is weak: (a) *Homes would have
   eight to fourteen weeks of corn and have two or three*: there is none to be had at the usual price. When new corn comes in the region holds six to seventeen weeks of the least, seed and
   the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
   (`ENOUGH`): whoever pays three tenths more for a year remembers nothing of it.
