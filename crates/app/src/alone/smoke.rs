@@ -45,6 +45,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
@@ -62,6 +63,26 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
+fn a_loss_is_learnt() -> Result<String, String> {
+    use judging::{Lived, On, Temper};
+    let (givens, day, told, has) = (Givens::default(), |year: i32| Day(year * calendar::DAYS_IN_YEAR), 0.004, 200.0);
+    let mut lived = Lived::default();
+    let fears = |l: &Lived, year: i32| l.loses(&givens, day(year), On::Safe, told, has);
+    if fears(&lived, 0) != told { return Err("whoever has lent nothing does not believe what he was told".to_string()); }
+    // Five calm years with a quarter of it out, and then it is gone.
+    for year in 1..=5 { lived.risks(&givens, day(year), On::Safe, 50.0, 0.0); }
+    let calm = fears(&lived, 5);
+    lived.risks(&givens, day(5), On::Safe, 0.0, 50.0);
+    let (after, later) = (fears(&lived, 5), fears(&lived, 45));
+    if !(calm < told && after > told && later < after && later > told / 2.0) { return Err(format!("told {told}, after calm years {calm}, after the loss {after}, forty years on {later}")); }
+    if lived.loses(&givens, day(5), On::Share, 0.0, has) != 0.0 { return Err("a loan that was lost frightens him of shares".to_string()); }
+    // The same name is the same person, wherever he is asked.
+    let who = Chance::new(NUMBER).who(key_of("a widow"));
+    if Temper::draw(&givens, who, 0.1) != Temper::draw(&givens, who, 0.1) { return Err("one person has two tempers".to_string()); }
+    Ok(format!("of a hundred pounds in a year {:.2} at first, {:.2} after calm years, {:.2} after the loss, {:.2} forty years on", told * 100.0, calm * 100.0, after * 100.0, later * 100.0))
+}
 
 /// Three banks, one of which shuts its doors, and twenty people in four towns who pay one another at random,
 /// save, draw, borrow and bring notes for coin. No world and no reasons: only the books. After every round

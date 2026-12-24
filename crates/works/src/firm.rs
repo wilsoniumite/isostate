@@ -4,12 +4,14 @@ use crate::Works;
 use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
-use crate::memory::{Sells, WEEKS_IN_YEAR};
+use crate::memory::{Sells, WEEKS_IN_YEAR, Workplace};
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
-use board::{LivesOn, Look, Tray};
+use board::{LivesOn, Look, Tray, WorksState};
 use books::{BookAct, Terms};
 use cost::Hope;
+use judging::On;
+use market::Habit;
 
 /// Leases, partnerships, yearly accounts.
 const LAW: &str = "law_accounts";
@@ -69,6 +71,7 @@ impl Works {
             return self.find_owners(id, look, tray);
         }
 
+        self.goes_through(id, look);
         let coin = self.firms[id].free(look);
         let ends = self.firms[id].works.is_empty();
         // Wages and rents that were never paid come before the lenders, and fall due by
@@ -87,6 +90,31 @@ impl Works {
             if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
         }
     }
+
+    /// What it has put into its works was at risk for another quarter. Of one that was let go cold it gives up all that
+    /// still stood, as a banker does with a debt that is not paid (`banks::ledger`); if somebody lights it again it is back.
+    fn goes_through(&mut self, id: FirmId, look: &Look) {
+        let f = &self.firms[id];
+        let (mut risked, mut lost, mut given_up) = (0.0, 0.0, Vec::new());
+        for w in &f.works {
+            let had = f.given_up.iter().find(|g| g.0 == *w).map_or(0.0, |g| g.1);
+            let works = &self.works[*w];
+            if matches!(works.state, WorksState::Cold | WorksState::Derelict) {
+                let gone = if had > 0.0 { had } else { works.standing() };
+                lost += gone - had;
+                given_up.push((*w, gone));
+            } else {
+                risked += works.standing() / 4.0;
+                lost -= had;
+            }
+        }
+        let f = &mut self.firms[id];
+        f.given_up = given_up;
+        f.lived.risks(look.givens, look.day, On::Share, risked, lost);
+    }
+
+    /// How a works reckons when more coin is to go into it: it has to earn back what its firm has seen lost by such plans as well.
+    pub(crate) fn wary(&self, w: &Workplace, look: &Look) -> Habit { Habit { patience: judging::asks(w.mind.patience, self.firms[w.firm].fears(look)), ..w.mind } }
 
     /// Once a year a keeper of a small shop may want to be out of it: he is old, or has seen a better living.
     /// The shop stays and he goes. His part is offered to whoever in the town has the coin, at what the firm
@@ -226,7 +254,7 @@ impl Works {
             let w = &self.works[*w];
             let stands = w.standing();
             let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
-            let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.patience };
+            let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
             let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
             worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + w.tab.stock + w.tab.owed;
             owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>() + w.tab.owes;

@@ -265,10 +265,14 @@ impl Bank {
             lost_by.push((purse, lost.to_f64()));
             if matches!(deal.terms, Terms::Trust { .. }) {
                 if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
-                if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost }); }
+                if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost, lent: None }); }
                 if bears > 0.0 { tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + on_trust::GIVEN_TIME) }); }
             }
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
+            // A neighbour who lent has to be told. A bank reads it in its own ledger (`let_go`).
+            if let Terms::Loan { kind, .. } = deal.terms && !matches!(deal.to, Party::Bank(_)) && lost.is_some() {
+                tray.call(Call::NotPaid { who: deal.from, to: deal.to, lost, lent: Some(kind) });
+            }
             // An attorney has lost nothing himself. He tells what those lost whose papers he minds.
             if deal.to == me_party || self.door == Door::Notary { lost_here += lost.to_f64(); }
             // A lender on farmland has the land for what it does not get back, and sells it. One

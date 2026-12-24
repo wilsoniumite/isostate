@@ -63,6 +63,7 @@ mod moving;
 mod opening;
 mod own;
 mod passing;
+mod placed;
 mod purse;
 mod rooms;
 mod season;
@@ -171,6 +172,10 @@ enum Flow {
     Rent(Coin),
     /// Taxes, and what is given to kin.
     Gave(Coin),
+    /// Coin that was put into something of somebody's and comes back.
+    Back(Party, Coin),
+    /// What it is called on for, of the debts of something that it owned.
+    Called(Coin),
 }
 
 /// Under which head of the board's `income` a household enters what it was paid. None for
@@ -241,7 +246,11 @@ impl People {
                     let went = match (r.from, r.why) {
                         (Party::Group(g), Why::Rent) => Some((g, Flow::Rent(r.coin))),
                         (Party::Group(g), Why::Tax | Why::Relief) => Some((g, Flow::Gave(r.coin))),
-                        _ => None,
+                        (Party::Group(g), Why::Called) => Some((g, Flow::Called(r.coin))),
+                        (from, why) => match r.to {
+                            Party::Group(g) if placed::comes_back(look, from, why) => Some((g, Flow::Back(from, r.coin))),
+                            _ => None,
+                        },
                     };
                     came.into_iter().chain(went)
                 })
@@ -275,11 +284,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     let Town { id, groups, trades: work, shelf, .. } = town;
     for (who, flow) in flows {
         let Some(n) = place_of(groups, *who) else { continue };
-        let week = &mut groups[n].week;
+        let g = &mut groups[n];
         match flow {
-            Flow::Came(kind, coin) => week.came[*kind] += *coin,
-            Flow::Rent(coin) => week.rent += *coin,
-            Flow::Gave(coin) => week.gave += *coin,
+            Flow::Came(kind, coin) => g.week.came[*kind] += *coin,
+            Flow::Rent(coin) => g.week.rent += *coin,
+            Flow::Gave(coin) => g.week.gave += *coin,
+            Flow::Back(from, coin) => g.has_back(*from, *coin),
+            Flow::Called(coin) => g.loses(look, judging::On::Share, *coin),
         }
     }
     for (who, tag, share) in ran {
@@ -556,6 +567,11 @@ impl Part for People {
                         Some(m) => (m.hands, m.people) = (m.hands + hands, m.people + people),
                         None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
                     }
+                }
+                // Whoever it was lent by has it in his own ledger from today.
+                Call::NotPaid { to: Party::Group(id), lost, lent: Some(kind), .. } => {
+                    let id = self.now(*id);
+                    if let Some(g) = self.group_mut(id) { g.loses(look, placed::sort_of(*kind), *lost); }
                 }
                 Call::Stake { by, purse, town, coin, earns, parts, until, gains, .. } => {
                     if let Some(t) = self.towns.get_mut(town.index())

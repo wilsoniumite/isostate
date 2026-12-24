@@ -595,6 +595,7 @@ impl Town {
         // How much they want hangs on what is to be had here too, and that changes by the week.
         purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
+        crate::placed::week(ctx, g);
         crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
         using::week(ctx, self, g, &mut out.tray);

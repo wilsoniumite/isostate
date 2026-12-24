@@ -19,6 +19,7 @@ use crate::project::Project;
 use crate::{Building, given, prices};
 use base::*;
 use board::{CameTo, Happening, Look, ProjectWhat, Thing, Tray, What, WorkSort};
+use judging::Risked;
 use serde::{Deserialize, Serialize};
 
 /// Something in the work that its plan knows nothing of.
@@ -83,28 +84,20 @@ pub struct Unforeseen {
     pub came_out: Vec<CameOut>,
 }
 
-/// What is told of one sort of work, by how often it went how wrong.
+/// What is told of one sort of work, by how often it went how wrong. The same sum as for coin that was lent
+/// ([`judging::expects_to_lose`]), with bills in the place of pounds: so many of them were trusted, a large
+/// one for more than one ([`Project::weight`]), and by so many of them they were too small.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Memory {
-    /// Added up over all that ended, and fading: what they came to beyond their bills, and how many,
-    /// a large one for more than one ([`Project::weight`]).
-    over: f64,
-    of: f64,
-    day: Day,
+    went: Risked,
     /// Ever finished. That does not fade: somebody has it in his hands.
     built: u32,
 }
 
 impl Memory {
-    fn fade(&mut self, look: &Look) {
-        let left = maths::exp(-look.day.years_since(self.day).max(0.0) / look.given(&given::TALKED_OF));
-        (self.over, self.of, self.day) = (self.over * left, self.of * left, look.day);
-    }
-    /// One that nobody has heard anything of is believed. So is the first after a bad one, a little.
-    fn times(&self, day: Day, talked_of: f64) -> f64 {
-        let left = maths::exp(-day.years_since(self.day).max(0.0) / talked_of.max(0.1));
-        1.0 + self.over * left / (self.of * left + 1.0)
-    }
+    /// How many times its bill one comes to. A bill of which nobody has heard anything is believed, and that belief
+    /// weighs as much as one work that came to what was thought: so the first after a bad one is believed a little.
+    fn times(&self, day: Day, talked_of: f64) -> f64 { 1.0 + self.went.expects(day, talked_of, 0.0, 1.0) }
 }
 
 /// Of which sort is this, if it is one whose bill can go far wrong? Founders ask the same of a plant
@@ -171,10 +164,8 @@ impl Building {
         // Whoever owned a part of it has lost all he put in.
         if !finished { times += look.given(&given::LOST_COUNTS); }
         let much = p.weight(look) as f64;
-        let m = self.memory.entry(sort).or_insert(Memory { day: look.day, ..Memory::default() });
-        m.fade(look);
-        m.over += (times - 1.0).max(0.0) * much;
-        m.of += much;
+        let m = self.memory.entry(sort).or_default();
+        m.went.adds(look.day, look.given(&given::TALKED_OF), much, (times - 1.0).max(0.0) * much);
         if finished { m.built += 1; }
     }
 

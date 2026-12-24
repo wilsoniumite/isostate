@@ -34,6 +34,8 @@ pub struct Heard {
     /// Goods made and used up in the whole region since somebody last asked, by everybody: who,
     /// why and which. What was used up stands below nought.
     pub sums: BTreeMap<(&'static str, String, GoodId), f64>,
+    /// Of every debt in the whole region, what was given up for lost since somebody last asked.
+    pub let_go: Vec<(DealId, Coin)>,
 }
 
 #[derive(Clone, Debug)]
@@ -82,6 +84,9 @@ impl World {
 
     /// The sums heard since this was last asked.
     pub fn sums(&mut self) -> BTreeMap<(&'static str, String, GoodId), f64> { std::mem::take(&mut self.bench.heard.sums) }
+
+    /// The same for debts that were given up for lost.
+    pub fn let_go(&mut self) -> Vec<(DealId, Coin)> { std::mem::take(&mut self.bench.heard.let_go) }
 
     /// What lies in all stores, by good, when somebody listens.
     pub(crate) fn weigh_stores(&self) -> Vec<f64> {
@@ -194,8 +199,9 @@ pub fn kind(who: Party) -> &'static str {
 }
 
 impl Heard {
-    /// Adds up what a run took and gave, whoever it was.
+    /// Adds up what a run took and gave, and what is lost on debts, whoever it was.
     pub(crate) fn sum(&mut self, who: Party, act: &BookAct, done: &BookDone) {
+        if let (BookAct::WriteOff { deal, .. }, BookDone::Paid(lost)) = (act, done) { self.let_go.push((*deal, *lost)); }
         let (BookAct::Run { takes, gives, why, .. }, BookDone::Ran(share)) = (act, done) else { return };
         for (g, a) in takes.iter().map(|(g, a)| (*g, -a.to_f64())).chain(gives.iter().map(|(g, a)| (*g, a.to_f64()))) { *self.sums.entry((kind(who), word(*why), g)).or_default() += a * share; }
     }

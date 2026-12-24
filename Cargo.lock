@@ -107,6 +107,7 @@ dependencies = [
  "facts",
  "game",
  "glam",
+ "judging",
  "kit",
  "land",
  "market",
@@ -194,6 +195,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -262,6 +264,7 @@ dependencies = [
  "base",
  "books",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -288,6 +291,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -495,6 +499,7 @@ dependencies = [
  "board",
  "books",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -1114,6 +1119,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "judging"
+version = "0.12.1"
+dependencies = [
+ "base",
+ "market",
+ "serde",
+]
+
+[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1166,6 +1180,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -1903,6 +1918,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -2898,6 +2914,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -3724,6 +3741,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",
@@ -3743,6 +3761,7 @@ dependencies = [
  "cost",
  "facts",
  "fields",
+ "judging",
  "knowing",
  "land",
  "market",

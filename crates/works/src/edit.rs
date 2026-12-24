@@ -70,14 +70,14 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let dam = if crate::water::is_dam(look, recipe, build) { Some(crate::water::valley_by_hand(look, town, at)?) } else { None };
     let at = dam.as_ref().map_or(at, |d| d.lake.gate);
     let key = key_of("by hand").and(look.day.0 as i64 as u64).and(at.x as u32 as u64).and(at.y as u32 as u64);
-    let mind = crate::found::mind(look, key);
+    let temper = crate::found::temper(look, key);
     let lode = r.digs.and_then(|ore| {
         look.land.beds.iter().filter(|(_, l)| l.bed.ore == ore && l.edge.holds(at)).find_map(|(id, _)| mine::next_ore(look, id, at, all.dug.near(look, id, at))).map(|l| Working { open: mine::from_above(look, build), ..l })
     });
     // A mine without ore under it is a hole in the ground.
     if r.digs.is_some() && lode.is_none() { return None; }
-    let firm = all.new_firm(town, key, mind.patience, look, tray);
-    let id = all.new_works(firm, town, r.main(), at, false, key, mind, look, tray);
+    let firm = all.new_firm(town, key, temper, look, tray);
+    let id = all.new_works(firm, town, r.main(), at, false, key, temper.habit, look, tray);
     let cost = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
     let w = &mut all.works[id];
     w.river = crate::water::river(look, at, look.given(&LEAT));

@@ -154,7 +154,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         // The journey of two, and some weeks of living before the first wage, spread over the
         // years that people think ahead when they pack.
         let packing = 2.0 * route.tonne + bare_home(ctx, face) * ctx.given(&SETTLING_WEEKS) / 52.0;
-        let journey = packing / maths::annuity(g.habit.patience.max(0.01), ctx.given(&PACKS_YEARS));
+        let journey = packing / maths::annuity(g.temper.patience().max(0.01), ctx.given(&PACKS_YEARS));
         let gain = (there - journey) / now - 1.0;
         // Kin make a strange town less strange: by the root of how many they are among those at home.
         let friends = maths::sqrt(kin(town, id) / ctx.given(&KIN_ENOUGH)).min(1.0);

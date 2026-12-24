@@ -23,7 +23,7 @@
 //! When a bank has shut its doors (`fail`), another attorney sets up beside it.
 
 use crate::given;
-use crate::memory::Bank;
+use crate::memory::{Bank, told};
 use crate::till::promise;
 use crate::Banks;
 use base::*;
@@ -31,6 +31,7 @@ use crate::worth::line;
 use board::{Call, Door, Happening, Look, Opening, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Ware;
+use judging::Temper;
 
 /// Tag of a founder's payment: this, and the number of the new bank.
 pub(crate) const FOUNDS: u32 = 1 << 24;
@@ -46,8 +47,8 @@ pub(crate) fn nearness(look: &Look, from: TownId, to: TownId) -> Option<f64> {
 /// An attorney sets up. Whoever he is, he would be this patient as a banker.
 fn new_house(look: &Look, key: Key, town: TownId) -> Bank {
     let luck = look.chance.who(key).why("who runs the bank");
-    let patience = luck.around(look.given(&cost::WAITING), look.given(&given::UNLIKE));
-    let loses = [look.given(&given::LOSES_SAFE), look.given(&given::LOSES_VENTURE)];
+    let patience = Temper::draw(look.givens, luck, look.given(&cost::WAITING)).patience();
+    let loses = Ware::LOANS.map(|kind| told(look, kind));
     Bank::new(key, town, look.day, patience, look.given(&given::UNREST), loses)
 }
 
@@ -102,7 +103,6 @@ impl Banks {
         let b = &self.banks[id];
         let clerk = look.facts.trade("clerk")?;
         let part = [look.given(&given::AT_RISK_SAFE), look.given(&given::AT_RISK_VENTURE)];
-        let loses = [look.given(&given::LOSES_SAFE), look.given(&given::LOSES_VENTURE)];
         let (mut lent, mut own, mut earns) = (0.0, 0.0, 0.0);
         for (i, kind) in Ware::LOANS.iter().enumerate() {
             // What neighbours lend one another here, as far as he minds it.
@@ -117,7 +117,7 @@ impl Banks {
             let rate = cost::interest_most(look).map_or(rate, |most| rate.min(most));
             lent += much;
             own += much * part[i];
-            earns += much * (rate - loses[i]);
+            earns += much * (rate - b.loses[i]);
         }
         let own = own.max(1.0);
         // A part of what he lends would be his own paper, on which nobody asks interest. How much of it people take he

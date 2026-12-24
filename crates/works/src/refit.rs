@@ -130,7 +130,7 @@ impl Works {
         let walls = walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         w.good = b.prospect.good;
-        w.mind = market::Habit { patience: b.prospect.patience, ..w.mind };
+        w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;
         let (town, at) = (w.town, w.at);
