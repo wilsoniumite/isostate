@@ -1,6 +1,6 @@
 //! What is given about building, keeping up, and the companies that lay ways.
 
-pub use cost::given::{DRY_DAYS, TOWN_TRIPS, WATER_NEAR_M};
+pub use cost::given::{DRY_DAYS, LAKE_WITHIN_M, TOWN_TRIPS, WATER_NEAR_M, WINDS};
 
 base::givens! { pub GIVENS:
     // At work. Days in a week are the books' to say, and hours in a year `cost`'s.
@@ -135,8 +135,6 @@ base::givens! { pub GIVENS:
     WOULD_COME = 0.3, "share", Chosen, "a guess: makers at home lower their price too";
     /// Of all that passes on the present way, the part that would take a new one beside it.
     WOULD_TURN = 0.7, "share", Chosen, "a guess: some of it is only going to the next village";
-    /// How much longer a line is than the straight way.
-    WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
     /// What a line costs beside its bare surface, before anybody has built one here.
     EARTH_TOO = 3.0, "ratio", Chosen, "a guess, replaced by the first line that is walked";
     /// How far promoters look for a town to join, as the crow flies.
@@ -241,8 +239,6 @@ base::givens! { pub GIVENS:
     WALL_ROTS = 12.0, "years", Chosen, "a guess: moles, cattle and willows";
 
     // Water for towns and fields
-    /// How far from a town, or from the fields, the valley of a lake may lie.
-    LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
 
     /// Years for which somebody waits with a plan for a thing that nobody makes yet.
     ORDER_WAITS = 2.0, "years", Chosen, "a guess: a kiln or a foundry is built in one, once somebody has seen the order";

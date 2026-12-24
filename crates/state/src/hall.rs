@@ -98,6 +98,8 @@ pub(crate) struct Wish { pub what: Wished, pub cost: f64, pub paid: f64, pub sin
 pub(crate) enum Wished {
     House { service: u8, build: BuildId, size: f64 },
     Net { service: u8, build: BuildId, metres: f64 },
+    /// A lake in the hills for a water works whose river has too little in summer, and the pipe from there.
+    Lake { build: BuildId, reach: ReachId, along_m: f64, high_m: f64, main_m: f64, has: f64 },
 }
 
 /// Pounds by reason over the last year, gliding, so that no January empties it.

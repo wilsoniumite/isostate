@@ -351,7 +351,6 @@ impl Part for Building {
         {
             let _step = watch!("act/building/water for the fields");
             self.dams_for_fields(look, tray);
-            self.lakes_for_towns(look, tray);
         }
         {
             let _step = watch!("act/building/floods and walls");

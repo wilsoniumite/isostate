@@ -154,7 +154,6 @@
 "building.told.wall_gone" = "The river wall at {0} is no wall any more"
 "building.tram.saves" = "{0} journeys a day would go by it over {1}, for {2} of fares a year"
 "building.closed.tram" = "The fares no longer kept the rails in the street"
-"building.dam.town" = "In the dry months the river gives the water works of {0} only {1} of what it could lift"
 "building.dam.fields" = "With water in summer {0} more could be led to, and bear {1} a year more"
 "building.card.net" = "In its streets"
 "tip.building.card.net" = "Gas, current, telephone lines, water and drains come to a town street by street. A home can only be joined where they lie before its door"

@@ -286,8 +286,6 @@ What each mender said of their own work, before anything had been run. Check in 
   houses go by the ground itself, so the hectares told are not quite those one sees under water.
 * A river is judged by the share of its water that falls inside the region; what comes from outside
   never floods.
-* The main from a lake in the hills to the water works of its town is on nobody's bill, and the lake makes
-  no difference: a water works on a river too small for it lifts all it wants in August as well.
 * Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
   within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
   that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
@@ -295,12 +293,32 @@ What each mender said of their own work, before anything had been run. Check in 
   from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
 * No power dam has been seen to be built by a company. The rules for it have run only by hand.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
-  1750 are too small, and hardly anybody lives more than half a mile from the market. Buses have no lines
-  of their own; they count where a road leaves the town. A tram whose town has no current goes on running.
+  1750 are too small, and hardly anybody lives more than half a mile from the market. A tram whose town has
+  no current goes on running.
 * A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
   the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
 * What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
   price has run away floods look dearer than they are, and walls along the fields go up for it.
+
+**ice, low water, ditches, bridges, wells, lakes, buses and fish** (24 December 2026, by whoever built them)
+* **Nobody wins ground from a river.** A town takes ground by the water that is flooded like any other, so a wall opens no
+  new ground to it, and there is nothing to weigh against what the land would sell for. Cutting off a loop wants a
+  river whose line can change: in `land` (cells, tracts, banks), in `ways` (boats and bridges on it), and in every wall and
+  dam that is kept by its metres along the river. Not begun.
+* Merchants mean to lay in 5 to 13 weeks before a winter, and what really lies on their shelves hardly follows it: more
+  than that lies there unsold in most towns all the year. Families and farms lay nothing in.
+* Lakes and the sea freeze by the weather for boats, and by a monthly rule in the picture.
+* The one who looks for a line does not know what piers in deep water add, so a line may cross where another place would
+  have been cheaper. The bridge is chosen afterwards.
+* A ditch that nobody scours and a mill that nobody minds cost hours, and where the hours are lacking no harvest suffers.
+* The fuel of a pump house is that of a farm's engine for the same hours, which is too little.
+* A village has a well or has none. It does not run dry, and how many houses draw from it is asked once.
+* What springs give a town (`WELLS_M3_S`) is the same everywhere, in a desert and on chalk.
+* A lake of a town lets down the same all through the dry months and is never found empty.
+* Buses are not drawn in the streets. A car park is wanted by the number of cars that homes own: in 1970, in the small region of
+  planet 7, that was less than one in the whole country (people start without any, and none is for sale), so none is laid.
+* A town's bus lines come and go with the month in which they are counted, and nobody mourns them.
+* Boats that do not go out keep their hands for as long as they are hired, and pay them for nothing.
 
 **what only works together, and what councils and laws do** (23 December 2026)
 * A founder thinks of two halves and never of three. A wireless wants a set, a broadcast and
@@ -336,10 +354,6 @@ What each mender said of their own work, before anything had been run. Check in 
   nobody there is a manager any more, and the few places for them stand empty (`people`: who
   learns a trade that has only a handful of places). Whoever writes the sale of land should have the notary paid there as well, and the court should
   buy its advocates.
-* Nobody raises `great_bridge_metre` and `rail_bridge_metre` (`facts/ways.toml` names one bridge for
-  each kind of way; `building` should choose by the span), `well_shaft` (a village, or a council before
-  it has a waterworks)
-  and `car_park` (a council, once there are cars).
 * A court makes pledges surer (banks, road companies) and nothing else: no sale, lease or order asks
   whether there is one.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
@@ -516,8 +530,7 @@ well:
   the plan has them live on fruit that is not there. So it was taken back (commits c0ca458 and d2ba2ee of
   `piece/harvests`); it wants a plan that feeds people first. (g) Corn and milk in many towns sell at
   what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
-  buy, and most of the country eats its own. That is why boats hardly go out: a tonne of fish costs
-  5 to 7 pounds there, and meat is had for one.
+  buy, and most of the country eats its own.
   (h) Goats crowd out cows, also in a cool country: 180,000 to 320,000 of them in one region after five
   to twelve years. A goat gives as much milk for an hour's work as a cow and wants no corn; what kept them
   out of England is in no rule. (i) The young of a herd that could have been grown up by now are not
@@ -693,8 +706,7 @@ well:
   left to the rule by which any line closes that does not pay for its repair (`building/links.rs`). Now and then a
   station stands where no road gets to.
 * Dirt roads of the old country run through the middle of a town of 1990 in the colour of dirt, between paved streets.
-* Farm drains (`field_drains`) are known and lie nowhere on the first day. Pits are planned without asking whether the rope
-  of that year reaches down.
+* Pits are planned without asking whether the rope of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
   three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.
 * New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 158 works

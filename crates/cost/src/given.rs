@@ -322,4 +322,8 @@ base::givens! { pub GIVENS:
     /// much slower everything goes after that.
     PUT_OFF = 26.0, "weeks", Chosen, "a guess";
     BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
+    /// How far from a town, or from the fields, the valley of a lake may lie.
+    LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
+    /// How much longer a line is than the straight way.
+    WINDS = 1.2, "ratio", Unchecked, "railways in hilly country about 1.2 to 1.3";
 }

@@ -56,7 +56,6 @@ pub(crate) struct Shown {
     pub park: f32,
     pub library: f32,
     pub worth: f32,
-    pub water_worth: f32,
 }
 
 impl Council {
@@ -85,7 +84,6 @@ impl Council {
             park: self.shown.park,
             library: self.shown.library,
             worth: self.shown.worth,
-            water_worth: self.shown.water_worth,
             public: self.hall.places.iter().map(|p| (p.build, p.site, p.built)).collect(),
         }
     }
@@ -323,7 +321,6 @@ fn show(c: &mut Council, look: &Look, t: TownId, force: &InForce, reach: &Reach)
         park: met("park"),
         library: met("library"),
         // By the same figures by which the hall chose what to build.
-        water_worth: services::Service::find("water").map_or(0.0, |n| services::SERVICES[n].is_worth(look, t, reach) * (1.0 + look.given(&KNOWS_WHY) * reach.know_why)) as f32,
         worth: services::SERVICES.iter().filter(|s| s.whose == services::Whose::Town).filter(|s| s.worth.is_some()).map(|s| (s.is_worth(look, t, reach) / reach.income.max(1.0)) as f32 * met(s.key)).sum(),
     };
 }

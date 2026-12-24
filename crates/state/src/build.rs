@@ -68,6 +68,17 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         let why = if s.healthy { 1.0 + look.given(&KNOWS_WHY) * reach.know_why } else { 1.0 };
         let whole_worth = s.is_worth(look, town, reach) * why;
 
+        // A works on a river that has too little for it in the dry months wants a lake above the town. What is
+        // lacking is that part of what water is worth, for as long as the streams are low.
+        let lifts = cost::lifts_m3_s(look, build, hall.has(n));
+        let drinks = if lifts > 0.0 { cost::town_drinks(look, town).counts_on() } else { f64::INFINITY };
+        if drinks < lifts * 0.95 && let Some(l) = cost::town_lake(look, town, hall.who, lifts - drinks) {
+            let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64;
+            let times = worth / (by_the_year(look, l.coin) + l.upkeep).max(1e-9);
+            let what = Wished::Lake { build: l.build, reach: l.site.reach, along_m: l.site.along_m, high_m: l.site.high_m, main_m: l.main_m, has: drinks / lifts };
+            if times > 1.0 { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }
+        }
+
         // Pipes first, where the works could feed more streets than it reaches.
         let pipes = s.net.and_then(|p| look.facts.build(p)).filter(|p| known(look, town, *p));
         if s.net.is_some() && pipes.is_none() { continue; }
@@ -136,6 +147,10 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         Wished::Net { build, metres, .. } => {
             let Some(bill) = bill(look, town, build, metres) else { return };
             (ProjectWhat::Net { build, km: (metres / 1000.0) as f32, streets: Vec::new() }, None, bill.coin, Said::new("state.why.pipes").with(Arg::Build(build)))
+        }
+        Wished::Lake { build, reach, along_m, high_m, main_m, has } => {
+            let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
+            (what, None, wish.cost, Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share)))
         }
     };
     // Dearer than it was thought to be: then it has to save on, with the true sum in mind.
@@ -262,8 +277,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
 /// Lets go of what this hall is waiting for, if that is what is spoken of. It can be a road as
 /// well, or something that the player put there.
 fn no_longer_waits(hall: &mut Hall, what: &ProjectWhat) {
-    let (ProjectWhat::Public { build: of, .. } | ProjectWhat::Net { build: of, .. }) = what else { return };
-    let waited = hall.rising.as_ref().is_some_and(|r| matches!(r.0.what, Wished::House { build, .. } | Wished::Net { build, .. } if build == *of));
+    let (ProjectWhat::Public { build: of, .. } | ProjectWhat::Net { build: of, .. } | ProjectWhat::Dam { build: of, .. }) = what else { return };
+    let waited = hall.rising.as_ref().is_some_and(|r| matches!(r.0.what, Wished::House { build, .. } | Wished::Net { build, .. } | Wished::Lake { build, .. } if build == *of));
     if waited { hall.rising = None; }
 }
 

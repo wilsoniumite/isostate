@@ -4,6 +4,7 @@
 //! that is too little. The works that stands lives by the river as it is today: when that is low there is
 //! less to lift, and what the lake lets down makes up for it, as long as it lasts.
 
+use crate::dams::{DamFor, DamSite, best_dam};
 use crate::given::*;
 use base::*;
 use board::Look;
@@ -50,4 +51,31 @@ pub fn town_drinks(look: &Look, town: TownId) -> Drinks {
 pub fn lifts_m3_s(look: &Look, build: BuildId, size: f64) -> f64 {
     let a_year = look.facts.recipes.iter().filter(|(_, r)| r.plant == Some(build)).map(|(_, r)| r.water_m3 * r.runs_a_year).fold(0.0, f64::max);
     a_year * size / (calendar::DAYS_IN_YEAR as f64 * 86_400.0)
+}
+
+/// A lake that would make up for what a town's river lacks, and the pipe from there.
+#[derive(Clone, Debug)]
+pub struct TownLake {
+    pub build: BuildId,
+    pub site: DamSite,
+    pub main_m: f64,
+    /// Pounds for all of it, with the valley and whoever lives there, and pounds a year to keep it up.
+    pub coin: f64,
+    pub upkeep: f64,
+}
+
+/// The best valley for so many cubic metres a second more in the dry months. None where there is none.
+pub fn town_lake(look: &Look, town: TownId, who: Party, lacks_m3_s: f64) -> Option<TownLake> {
+    let here = look.board.towns.get(town)?.middle;
+    let build = look.facts.build("reservoir_dam")?;
+    if !look.facts.builds[build].knows.iter().all(|i| look.board.knows(town, *i)) { return None; }
+    let m3 = lacks_m3_s * look.given(&DRY_DAYS) * 86_400.0;
+    let site = best_dam(look, town, here, look.given(&LAKE_WITHIN_M), None, DamFor::Water { m3 }, who)?;
+    let main_m = site.lake.gate.far(here) * look.given(&WINDS);
+    let waits = crate::patience_of(look, who);
+    let size = site.lake.m3 / 1.0e6;
+    let dam = crate::build_by(look, town, build, size.max(look.facts.builds[build].sizes[0]), waits)?;
+    let pipe = crate::build_by(look, town, look.facts.build("water_main_metre")?, main_m, waits)?;
+    let earth = crate::ground(look, town, &site.lake.beyond_the_bill(look, size)).coin;
+    Some(TownLake { build, coin: dam.coin + pipe.coin + earth + site.drowned, upkeep: dam.upkeep + pipe.upkeep, site, main_m })
 }

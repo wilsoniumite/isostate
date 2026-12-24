@@ -139,39 +139,6 @@ impl crate::Building {
         }
     }
 
-    /// A town whose water works stands on a river that has grown too small for it, or that never had enough in
-    /// August, looks for a valley once a year. Water at the tap is worth to it what it was when it built the
-    /// works, and what is lacking is that part of it for as long as the streams are low.
-    pub(crate) fn lakes_for_towns(&mut self, look: &Look, tray: &mut board::Tray) {
-        let Some(reservoir) = Named::of(look.facts).reservoir else { return };
-        let Some((works, lifts)) = look.facts.builds.iter().filter(|(_, b)| b.kind == BuildKind::Public).map(|(id, _)| (id, cost::lifts_m3_s(look, id, 1.0))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > 0.0) else { return };
-        let one = { let b = &look.facts.builds[works]; (b.floor_m2 + b.yard_m2).max(1.0) };
-        for (town, line) in look.board.towns_alive() {
-            if !look.turn(line.key, 365, "water for the town") { continue; }
-            let who = Party::Council(town);
-            let there: f64 = look.land.sites.iter().filter(|(_, s)| s.gone.is_none() && s.holder == who && s.what == SiteUse::Public(works)).map(|(_, s)| s.edge.area_m2() / one).sum();
-            let needs = there * lifts;
-            let has = cost::town_drinks(look, town).counts_on();
-            if needs <= 0.0 || has >= needs * 0.95 || self.live.iter().any(|p| p.plan.for_whom == who && matches!(p.plan.what, board::ProjectWhat::Dam { .. })) { continue; }
-            let Some(purse) = crate::prices::purse_of(look.books, who, town) else { continue };
-            let worth = look.board.councils.get(town).map_or(0.0, |c| c.water_worth as f64);
-            let m3 = (needs - has) * look.given(&given::DRY_DAYS) * 86_400.0;
-            if worth <= 0.0 { continue; }
-            let Some(d) = cost::best_dam(look, town, line.middle, look.given(&given::LAKE_WITHIN_M), None, DamFor::Water { m3 }, who) else { continue };
-            let main_m = (d.lake.gate.far(line.middle) * look.given(&given::WINDS)) as f32;
-            let what = board::ProjectWhat::Dam { build: reservoir, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32, main_m };
-            let why = Said::new("building.dam.town").with(Arg::Town(town)).with(Arg::Number(has / needs, Unit::Share));
-            let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
-            let Some((costs, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { continue };
-            let a_year = worth * (1.0 - has / needs) * look.given(&given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64 - upkeep;
-            if a_year * maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS)) < costs { continue; }
-            let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
-            if own < costs * look.given(&given::WALL_LEAST) { continue; }
-            (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(costs), Coin::from_f64(a_year), Coin::from_f64(own.min(costs)));
-            self.begin(look, plan, begin::Extra::default(), tray);
-        }
-    }
-
     /// The dam is there, or will not be.
     pub(crate) fn dam_built(&mut self, project: ProjectId, site: Option<SiteId>) {
         let Some(i) = self.dams.iter().position(|d| d.project == project) else { return };

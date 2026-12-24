@@ -1258,8 +1258,6 @@ pub struct CouncilLine {
     pub library: f32,
     /// What all that it keeps is worth to those who live there, as a share of a living.
     pub worth: f32,
-    /// Pounds a year that water at every tap, all the year round, is worth to them.
-    pub water_worth: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 
