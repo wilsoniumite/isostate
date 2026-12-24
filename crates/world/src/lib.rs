@@ -73,6 +73,7 @@ mod cards;
 mod check;
 mod day;
 mod differ;
+mod drawn;
 mod ear;
 mod edits;
 mod fair;
@@ -88,13 +89,15 @@ mod wares;
 
 /// For whoever reads the promises of a world from outside.
 pub use books;
+pub use building::{EndOfIt, Layer, Sketch, Thought};
+pub use drawn::{Seen, sketch};
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
-pub use fair::Fair;
+pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
-pub use towns::{Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
+pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use works::{Usual, of_an_age};
 
 use base::*;
@@ -209,6 +212,8 @@ impl World {
     pub fn books(&self) -> &Books { &self.books }
     pub fn facts(&self) -> &Arc<Catalogue> { &self.facts }
     pub fn givens(&self) -> &Givens { &self.givens }
+    /// The number that all its luck comes from.
+    pub fn seed(&self) -> u64 { self.seed }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Pounds for an hour of a kind of work in a town, done as it is cheapest there and as the law
@@ -224,6 +229,9 @@ impl World {
     /// Asks the part it belongs to. Where several have something to say of a thing, what
     /// they say is joined, its owner's first.
     pub fn card(&self, of: Thing) -> Option<Card> { cards::card(self, of) }
+
+    /// Every line that somebody in a town would think of today, and what speaks against it.
+    pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
 
     /// Everything, to be read back exactly as it was. The planet is kept by the game.
     ///

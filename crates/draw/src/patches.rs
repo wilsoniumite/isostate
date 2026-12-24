@@ -281,7 +281,7 @@ impl Square {
 /// Smoke of all patches in view, as `smoke.wgsl` reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32 }
+pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, spare: [f32; 3] }
 
 /// The smoke of one patch. From far off a plume is less than a dot and is left out.
 pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
@@ -292,7 +292,7 @@ pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
         // out at its top, so the height above the ground is taken as it is.
         let ground = o.tall.at(s.at[0] / wide, s.at[2] / wide);
         let at = corner + Vec3::new(s.at[0], ground * view.hills + (s.at[1] - ground), s.at[2]);
-        if s.much <= 0.0 || !view.sees(at, 60.0) || view.dots_a_metre(at.length()) * 10.0 < 1.5 { continue; }
-        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0 });
+        if s.much <= 0.0 || !view.sees(at, 90.0 * s.larger) || view.dots_a_metre(at.length()) * 10.0 * s.larger < 1.5 { continue; }
+        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, spare: [0.0; 3] });
     }
 }

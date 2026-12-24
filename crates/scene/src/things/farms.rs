@@ -11,7 +11,7 @@ use super::around::{Around, STEEP, all_of};
 use super::index::Here;
 use super::put::*;
 use super::yard::Yard;
-use super::{given, inks, people, places, seen};
+use super::{given, inks, people, seen};
 use crate::GroundInk;
 use crate::fields::plan::field_ha;
 use crate::fields::work::Stead;
@@ -115,7 +115,7 @@ fn farm(b: &mut Bench, here: &Here, id: TractId, t: &Tract, line: &TractLine, ma
     let year = here.year;
     let own = luck(key, "a farm");
     // From afar one farmstead stands for its neighbours too, and all of it is larger.
-    let larger = places::larger(b.size);
+    let larger = super::afar::larger(b.size);
     if larger > 1.0 && !own.why("seen from afar").happens(maths::pow(larger, -1.4)) { return; }
     let [tilled, grazed] = worked_ha(t);
     let farm_ha = (tilled + grazed) / many as f64;

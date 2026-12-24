@@ -5,7 +5,7 @@
 
 use crate::ground::chunks;
 use crate::project::{Over, Phase, Project, tag};
-use crate::{begin, links, roads, water};
+use crate::{links, roads, stretch, water};
 use base::geo::cross;
 use base::*;
 use board::{Look, ProjectWhat, Tray};
@@ -65,17 +65,33 @@ impl Project {
         let owner = self.plan.for_whom;
         match step {
             0 => {
-                if let Some(link) = begin::betters(look, line) {
-                    // The same line with another surface, another track, or another owner.
-                    let lies = &look.ways.links[link];
+                if line.in_place {
+                    // The same line with another surface, another track, or another owner. What has
+                    // meanwhile become as good, or somebody else's who takes a toll there, is left.
+                    let betters = |k: WayKindId| k == line.kind || look.facts.way_kinds.get(line.kind).is_some_and(|n| n.betters.contains(&k));
+                    let theirs = |p: Party| p != owner && matches!(p, Party::Project(_) | Party::Firm(_) | Party::Works(_));
+                    let mut lie = stretch::lies_under(look, line);
+                    lie.retain(|l| { let l = &look.ways.links[*l]; betters(l.kind) && !theirs(l.owner) });
+                    let Some(first) = lie.first().copied() else {
+                        self.over = Some(Over::GivenUp(Said::new("building.why.road_gone")));
+                        return;
+                    };
                     let to_be_staked = roads::becomes_a_road(look, line);
-                    if to_be_staked { self.lay_open_track(look, tray, line, lies.owner); }
-                    if lies.kind != line.kind { tray.way(self.party(), tag::OTHER, WayAct::Better { link, kind: line.kind }); }
-                    if *lanes > lies.lanes { tray.way(self.party(), tag::OTHER, WayAct::Widen { link, lanes: *lanes }); }
-                    if lies.owner != owner { links::hand_link(look, tray, self.party(), link, owner); }
-                    if self.toll != lies.toll { tray.way(self.party(), tag::OTHER, WayAct::Toll { link, toll: self.toll }); }
-                    self.link = Some(link);
-                    self.links = vec![link];
+                    if to_be_staked {
+                        let mut were: Vec<Party> = lie.iter().map(|l| look.ways.links[*l].owner).collect();
+                        were.sort_unstable();
+                        were.dedup();
+                        for was in were { self.lay_open_track(look, tray, line, was); }
+                    }
+                    for link in &lie {
+                        let (link, lies) = (*link, &look.ways.links[*link]);
+                        if lies.kind != line.kind { tray.way(self.party(), tag::OTHER, WayAct::Better { link, kind: line.kind }); }
+                        if *lanes > lies.lanes { tray.way(self.party(), tag::OTHER, WayAct::Widen { link, lanes: *lanes }); }
+                        if lies.owner != owner { links::hand_link(look, tray, self.party(), link, owner); }
+                        if self.toll != lies.toll { tray.way(self.party(), tag::OTHER, WayAct::Toll { link, toll: self.toll }); }
+                    }
+                    self.link = Some(first);
+                    self.links = lie;
                     self.phase = Phase::Ending(if to_be_staked { 4 } else { 5 });
                     return;
                 }

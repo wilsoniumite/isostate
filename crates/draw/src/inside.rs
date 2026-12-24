@@ -293,7 +293,8 @@ pub(crate) fn sheet_group(card: &Card, layouts: &Layouts, sheet: &wgpu::Buffer, 
     ])
 }
 
-/// A lump of smoke: a ball of twenty flat faces, each corner with the face's own direction.
+/// A puff of smoke: a ball of eighty faces. It is a ball about nought, so each corner is also the
+/// way it looks.
 fn lump() -> Vec<f32> {
     let g = (1.0 + 5f32.sqrt()) / 2.0;
     let p = [
@@ -305,10 +306,12 @@ fn lump() -> Vec<f32> {
         [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
         [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
     ];
-    let mut out = Vec::with_capacity(20 * 3 * 6);
+    let mut out = Vec::with_capacity(80 * 3 * 3);
     for f in FACES {
-        let out_way = (p[f[0]] + p[f[1]] + p[f[2]]).normalize();
-        for n in f { out.extend_from_slice(&p[n].to_array()); out.extend_from_slice(&out_way.to_array()); }
+        let [a, b, c] = f.map(|n| p[n]);
+        let half = |a: Vec3, b: Vec3| (a + b).normalize();
+        let (ab, bc, ca) = (half(a, b), half(b, c), half(c, a));
+        for n in [a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca] { out.extend_from_slice(&n.to_array()); }
     }
     out
 }

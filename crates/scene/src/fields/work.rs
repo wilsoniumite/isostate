@@ -486,7 +486,7 @@ impl Crew<'_> {
         // Whoever cleared a hectare in the last month was at it for all of the month.
         for (i, at) in acre.stumps.iter().rev().take((cleared * 2.0).ceil().clamp(1.0, 4.0) as usize).enumerate() {
             self.put(PieceWhat::Heap { ink: Ink::DarkTimber, wide: 30 }, i as u8, *at, i as f32 * 1.7, of);
-            self.out.smoke.push(Smoke { at: [at[0], at[1] + 1.5, at[2]], ink: Ink::Smoke, much: 0.5 });
+            self.out.smoke.push(Smoke { at: [at[0], at[1] + 1.5, at[2]], ink: Ink::Smoke, much: 0.5, larger: 1.0 });
             let by = [at[0] + 9.0, at[1], at[2] + 3.0];
             self.put(self.person(PersonState::Digging), (i * 2) as u8, by, 2.6, of);
         }
@@ -544,7 +544,7 @@ impl Crew<'_> {
                 if steam {
                     let (engine, at) = (self.vehicle(VehicleWhat::PortableEngine, Load::Empty), step(s.turn, 24.0, 0.0));
                     self.put(engine, 0, at, s.turn, of);
-                    self.out.smoke.push(Smoke { at: [at[0], at[1] + 3.6 * LARGER / 1.6, at[2]], ink: Ink::Smoke, much: 0.45 });
+                    self.out.smoke.push(Smoke { at: [at[0], at[1] + 3.6 * LARGER / 1.6, at[2]], ink: Ink::Smoke, much: 0.45, larger: 1.0 });
                 }
                 for i in 0..4 { let what = self.person(if i % 2 == 0 { PersonState::Reaping } else { PersonState::Carrying }); self.put(what, (i * 2 + 1) as u8, step(s.turn, -8.0 + 5.0 * i as f32, if i % 2 == 0 { 8.0 } else { -8.0 }), s.turn + i as f32 * 1.6, of); }
             },

@@ -13,9 +13,11 @@ mod edits;
 mod figures;
 mod follow;
 mod landscapes;
+mod made_ways;
 mod market;
 mod matter;
 mod mine;
+mod morning;
 mod names;
 mod planet;
 mod real;
@@ -44,12 +46,13 @@ pub(crate) struct Command {
     pub run: fn(&mut Args) -> Result<(), String>,
 }
 
-static COMMANDS: [Command; 18] = [
+static COMMANDS: [Command; 20] = [
     planet::MAKE,
     planet::LOOK,
     planet::READY,
     run::RUN,
     run::CHECK,
+    morning::MORNING,
     follow::FOLLOW,
     same::SAME,
     towns::TOWNS,
@@ -60,6 +63,7 @@ static COMMANDS: [Command; 18] = [
     edits::EDITS,
     market::MARKET,
     landscapes::LINES,
+    made_ways::WAYS,
     matter::MATTER,
     showroom::SHOWROOM,
     sounds::SOUNDS,

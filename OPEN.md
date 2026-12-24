@@ -4,24 +4,18 @@
 follows was asked of a crate in the very last round, when nobody was left to do it. Check
 each in the code first: some were done by their owner in the same hour.
 
-* **building** (asked by planet, land and ways): begin.rs `find_place_again` (line 359) asks with `reuse: false`, so after one refusal a road is looked for as if no old track or road were there. It should ask as promote.rs `leg` does: `reuse: kind.medium == Medium::Road`. It matters less now, since the first line already goes round yards, but a yard built between plan and staking still leads there.
-* **building** (asked by planet, land and ways): begin.rs `asks` grants a right of way (paid, no say) only where a plan betters one single link. A road along several old tracks goes through `ground::price` and `cost::way`, where the holder of a field may refuse (cost FIELD_WILL_NOT, 3 in 100 for each use of a tract, until a court may force a sale). The finder therefore leaves the old track in such a tract, and finds nothing if the tract at the end of the line is one of them. If carts' old ground is to give nobody a say, building and cost have to allow it for every stretch on a worn track, and `LinePrices::ground` would have to tell the finder the court's price there.
-* **building** (asked by planet, land and ways): A lane that a parish paid for is counted by the measure (ground.rs `pay_for_ground` turns fields into `Use::Way`). ending.rs gives that ground back through `lay_open_track` only where a plan betters one single link. Where a road takes the place of several lanes, or a lane grows over, those metres stay `Use::Way` for good, though the new road takes its own ground from the fields beside them.
-* **building** (asked by books, market and banks): links.rs:337-346, `best_better`: when a full way gets another lane or track, `saves` and `tolls` are sent on without the upkeep of that lane, while the betterment above it (lines 333-335) takes `keeps` off. That figure becomes `plan.a_year` through `pay_as_owner_for`, `pay_for_road` or `undertake`, although the board says a_year is after everything it takes. Banks now value a way over 100 years, so this counts for a little more than before. Take one lane's `bill::wear` off both figures.
+* **building**: a lane that a parish paid for is counted by the measure (`Use::Way`). Where a made road takes its place the ground is given back, however many links it had; where a lane only grows over, those metres stay `Use::Way` for good.
 * **cost** (seen by whoever checked the losses, 24 December): `town.rs` `price` and `had` take the mark of the last market for the price of a good, however little was sold there. Where somebody gave a fortune for the last kilogram, everybody plans with that as if it were the price of a load: on planet 7 a farmyard still stands at 235 million pounds and a planner of houses hopes for 1.6 million a year. `building` reckons its bills by the slow price now, in which every market counts for what was sold on it. The page of costs, the founders' sums (`works`) and the rents that `towns` plans with should do the same, or weigh the last mark by its amount.
 * **works** (the same): `roofs::host` and `roofs::firm_of` never act. In three whole regions (0.8 to 1.2 million people) not one step shares a roof or a firm on the first day: the first day has one or two works of twenty hands, cloth both times, and all others are rows of small ones, which the rule leaves out. Whoever writes the plan for the first day decides whether rows can share a roof too.
 * **towns** (asked by books, market and banks): homes.rs:46 and streets.rs:252: `keep` is the bill's upkeep, which already contains the walls anew every so many years, and the same sum also ends when the walls are through. This is the double count of Z1.7, for houses. It needs one decision for all parts, see still_weak.
 * **works** (asked by cost, knowing and state): `works/src/page.rs:40-41` has its own copy of the old rule (`law.min(usual)`), so `WorksLine::hands` on the board now disagrees with `works::page::hands` and everything else that asks `cost::day_hours`. Under the eight-hour law the board would show about a fifth too few hands. Replace both lines by `let full = cost::day_by_law(night.givens, board.effects.to(Some(w.town), "law.day_hours", None));`.
-* **building** (asked by cost, knowing and state): `building/src/posting.rs:65` divides by `cost::usual_day(night.givens)`, while `project.rs:678` divides by `cost::day_hours`. Under the eight-hour law `ProjectLine::hands` is about a quarter too low. `write_lines` has the board: hand the law from `board.effects` to `line_of` and divide by `cost::day_by_law`.
 * **people** (asked by cost, knowing and state): `people/src/telling.rs:255` and `:270` show `cost::usual_day` as the day on a trade's card, whatever the law says. It should follow the law, for instance by `cost::day_by_law` with the region's `law.day_hours`.
 * **fields** (asked by cost, knowing and state): `fields/src/tools.rs:132` and `show.rs:86` reckon the days of a farm's machines with `cost::usual_day`, while `town.rs:242` and `week.rs:402` use `cost::day_hours`. With the law now biting, the first two count on about a third more machine hours a day than the last two allow under the eight-hour law. One of the two should be chosen for all four.
 * **cost** (asked by works): A wish, not a fault: a public function for what a helper does in an hour in a town (`Sheet::does`). works/src/machine.rs has to repeat the power of NOVICE by hand, and would go wrong again if `Practice` changes.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
-* **building** (asked by works): src/posting.rs:65 divides hours by `cost::usual_day`, while project.rs:678 divides by `cost::day_hours`. Under a law on the day the board and the card show different numbers of hands. `cost::day_by_law` with the board's effects would serve both.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
 * **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
-* **building** (asked by ui, views, screens and app): building/src/bill.rs:106 (`by_hand`) divides the minding by the full h.does_hours, while the hired machine on the bill was reckoned at the practised rate. Where the idea is young the extra hours for hands come out somewhat too many. Small. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
 ## Known to be weak
@@ -68,8 +62,33 @@ What each mender said of their own work, before anything had been run. Check in 
 * Cost and the farms now agree on what a machine does in an hour, but not on the waiting for it: cost reckons whole machines on a farm of fixed size, fields spreads the waiting over the hours of the season and halves it where the machine already stands in the yard. So the posted cost of corn and the farmers' own sum can still differ somewhat.
 
 **building and towns**
+
+* **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
+  country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for.
+  A pipeline takes about half a year from the first spade, a canal or a railway one to three.
+* **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
+  three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
+  and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
+  twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.
+* Stone comes in short stretches that touch nothing: a stretch ends where a village takes half of the load off (`stretch::along`).
+* A railway between towns has a station at both ends. Roads to a works are laid; a branch of rails into its yard is planned
+  (`promote::pits`) and none was seen laid.
+* A power line whose town wanted no more current, and toll roads that nobody used, were given up after five lean years. A
+  canal or a railway was not watched so long.
+* Who plans a line counts all that passes on the quietest stretch of the present way, but for carts to market (`Link::near`).
+  What turns off to a third town on the way is still counted as going all the way.
+* While a line waits for its last stage its coin lies idle, and one that is refused its first place starts with what was
+  gathered for the first bill: such lines take two years where one would do.
+* A road that sets out along a street may go some metres up it and back again (`bends::round`): both old ways are followed.
+* A toll is not told from a turnpike's length: whoever goes round a gate by a lane is not modelled.
+* Who goes on foot from town to town (`trade`, ON_FOOT_KM, 60 km a head a year) is a guess, and the same for poor and rich.
+* A wire's worth is what those offer who went without (`turned_away`). Where a town has never asked, promoters suppose
+  half as much again as it costs elsewhere.
+* A way drawn by hand that nobody knows yet is priced by its hours, as if everybody knew it. Goods that are bought today keep
+  their price of today.
 * least_own guesses at the bank from outside: the usual patience, the pencil's weeks, the life of the first metre-build. A bank much less patient than usual still lends less than the owners count on. The margins (DEARER, and OWNERS_PUT above the least) cover a line that such a bank finds worth about 0.15 of its bill less.
-* A line under way that runs short soon after its owners were last asked still waits until ASKS_AGAIN (1 year) is over. The finding named this as well. I left the given alone, because the larger first asking should make it rare.
+* A line under way that runs short soon after its owners were last asked waits until ASKS_AGAIN (1 year) is over, unless what is wanting is a crumb (DEARER of its bill): that is asked for at once.
 * Lines that only just pay now need 0.55 to 0.65 of their cost from owners, so in poor regions fewer of them will be founded. That follows from what banks lend and is not a fault of the sum, but it will show in the histories.
 * On a bettered track the few metres in front of a works' gate are left out of the road's ground as well, since they lie within the margin of its yard.
 
@@ -128,30 +147,53 @@ What each mender said of their own work, before anything had been run. Check in 
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 
-## What a second pair of eyes saw in the first towns at true size (23 December 2026)
+## The look of towns, after the twenty faults of 23 December 2026
 
-True size stays: up to some 5 km it wins clearly. From 20 km outward towns lose against trees and
-farms, which are enlarged there and they are not. He would lay a warm grey patch under each town, let
-it and its roofs grow to about twice their width at 60 km, and hold trees and farms back round it.
+The full list is in `.claude/reports/townstrue.json`. From afar a town keeps its true size, as decided
+that evening (ROADMAP.md). The orchards are mended in part only, and what else is open stands here as
+well:
 
-* **spoils it:** A jagged white line of surf runs through open water in front of the market place, far from any beach. Beside it the pale sea meets the blue river along a hard straight edge with a corner in it. It looks like a broken surface, and it lies in the middle of the picture. *Not checked in the code. It looks as if the surf still follows the coast as it was before the river mouth was cut, and as if the river's water is a separate flat piece laid over the sea with no blending at its end.*
-* **spoils it:** The city does not read as a city from afar but as red confetti on a lawn. Single houses stand evenly apart on green, with no solid middle, hardly a street to be seen and no towers standing out. The town of 11,000 beside it looks denser and more like a town. *The latest rule, that from afar each house keeps as much more ground as its plot has, thins the houses out evenly. The ground between them is drawn as grass and not as street and yard. I would merge houses into blocks from afar, tint the ground under a town as paved, and keep the middle closed.*
-* **spoils it:** The middle of a city of 300,000 in 2040 is a village of 1750 made larger: half-timbered houses of four storeys, tiled gables and chimney pots, with some seven plain slabs dropped among them. There is next to nothing from between 1900 and 2040: no department stores, offices, flats in rows, glass or green roofs. The earlier town-2000.jpg says its year at a glance and this does not. *In part the trial itself, which lays a whole town at once. Still, the share of old houses in the middle is far too high for the worth of that ground, and there are too few kinds of building after 1900. The design wants year, technology and land value to choose.*
-* **seen at once:** Public buildings come in identical pairs and rows. There are at least four pairs of the same small town hall with a bell turret, three pairs of the same red market hall on posts, and rows of the same little bank with columns, all within 300 m of the square. The square in eyes2\t2040\street.png shows the same. *One building is placed for each so many people instead of one larger one, and all are put as near to the middle as possible. A city should have one great town hall, and the rest should be spread over its quarters.*
-* **seen at once:** The railway comes apart. At bends the bed is made of straight pieces that meet in a sharp corner with an open wedge. At the station a green gap lies across it beside the crossing. At the river it stops short, and a narrower bridge begins at another angle. Trains run over these gaps. *Straight strips are laid end to end without a rounded joint, and crossing, bridge and line each work out their own width and direction. The trains in town-1900.jpg ran on real curves with banks.*
-* **seen at once:** A long red-roofed building stands in the river, and several houses beside it hang over the bank. *Houses and halls are enlarged from afar after their ground was tested at true size. The larger outline needs its own test against water, roads and railways, or it should be pushed inland.*
-* **seen at once:** The quay is too small for its ships. The large ship's bow almost touches the boat beside it, its sails hang over the quay, a crane and nearly the wall of the works, and the crane stands behind the sails. The market place slopes into the sea with no wall, and its road runs into the water. Houses stand on bare sand. *Berths are spaced by a fixed step and not by the length of the ship, and a ship at the quay keeps its sails set. The quay wall is built only at the berths. Furled sails, a berth as long as its ship, and a wall along the whole town front would cure it.*
-* **seen at once:** Smoke looks like grey boulders hanging in the air. There are few balls, hard-edged and opaque, far apart, some at the height of the roofs and as large as a dormer. In the harbour they seem to lie on a thatched roof. *There are too few puffs for the length of the plume, they are opaque, and they are not larger and paler with distance. They drift almost level from short chimneys. The plume in trains.jpg, close together and half clear, is the one to copy.*
-* **seen at once:** Every mill has a windowless red block as high as itself or higher, like a brick with no use. On the small works at the left it is as large as the mill. The slabs of 2040 also have whole end walls without a window. *The stair or hoist tower is a plain box of fixed width that does not shrink with the works. It wants a door, small windows, a cornice and perhaps a tank. The design says that no long wall is left bare.*
-* **seen at once:** At 60 km the town is lost. It is about 20 points wide in a picture of 1,600, tree crowns are as large as several of its houses, and red farm specks and red-brown fields are scattered all round in the same colour. The name covers the ground just above it. Neither church nor chimney can be seen. *Trees and farms are enlarged with distance but the town's marks are not, and nothing is kept back for the town alone in colour. See what I say on the scale.*
-* **seen at once:** The parks are pale, empty, straight-edged squares with one dark dot in the middle, all alike. They look like missing tiles. *Park trees are dropped at this distance while the lawn and bandstand stay. The trees should be the last thing to go: a dark green clump is what a park looks like from above.*
-* **seen at once:** Half the land round the town is one endless orchard, with the same small tree at the same spacing up to the horizon. It draws the eye away from the town and reads as a printed pattern. A town of this size could not eat or sell so much fruit. *Either the economy really plants this much, which is worth checking in the figures, or one orchard is drawn for a whole tract. The spacing and tree are the same in every one. 'No pattern that repeats' is a rule of the design.*
-* **seen at once:** In a town of 2,000, houses of four storeys stand at the rim beside open pasture, next to cottages half as high. The market hall is squeezed behind houses that stand on the corner of the market place, and stalls crowd against it. *The number of storeys varies by chance more than by the worth of the ground. The market place seems too small for hall and stalls, and houses are let onto its corner.*
-* **seen at once:** The city stops dead at a river or a railway. Closed rows stand on one side and bare fields on the other for kilometres, without one house at the bridge. *Water and railways bound the town's ground outright. A city of 300,000 would have crossed both long ago. Some houses on the far side by each bridge and crossing would be enough.*
-* **seen at once:** Dull, dark green, sharp-edged areas lie between bright gardens inside the town and in a large bare block beside the railway. They look like a shadow without a cause, or like a hole in the ground cover. *Probably the wet or wild ground of the river mouth showing through where no plot was laid. In town it should become green or yard, and outside it needs reeds or a softer edge.*
-* **small:** Many side streets end in a round grey stub in the grass, leading to nothing. *The street is laid to its full length with a round cap even where no house was built along the last part. Cut it at the last door or join it to the next lane.*
-* **small:** Goods trains look like ladders lying on the track, because empty wagons show only dark frames. Streets hardly differ from yards under the snow, a few roofs are pink, and the blue vats and the fir are free of snow. *The wagons are open and unloaded, with a floor in the colour of snow. Snow covers steep roofs by halves, which mixes red and white to pink. Trodden streets should be darker, with wheel tracks.*
-* **small:** Single tall plank houses in bright yellow, red or teal with a grey metal-like roof stand among brick and plaster and look as if they came from another country. In 1753 two brown shells without roofs also stand among the houses, with no scaffolding to say whether they rise or fall. *The wall and roof are chosen house by house from what is at hand and not by what the town mostly builds with. The shells are either ruins or unfinished houses, and the picture should say which.*
+* **Orchards have several patterns and still no cause and no limit.** By its builder's count one trial had
+  164 km2 of them beside 4,099 km2 of ploughland, and a town of 2,000 at Reedlinn is ringed by them.
+  Whether so much fruit can be eaten or sold was not looked into (`fields`).
+* **A straight line still runs through a large city where one size of patch meets the next.** Leaves
+  hide it in summer. Over a city of 300,000 in 2040 the ground turns from green to red-brown by some
+  nine points of 255 within one row of the picture, from 8 km and again from 15 km. Half of it is the
+  roofs, which close their gaps and get deeper all at once. A greener ground alone moves the line and
+  does not take it away.
+* **The parks are pale, sharp-edged squares again once their trees have shed their leaves**, seen from
+  10 km and more (Brandley in the leafless months).
+* **The outline of a large city is a round one with an even edge**, though it reaches out along its
+  roads a little: at Reedlinn a single arm stands out.
+* **Between the towers and the terraces there is only a thin belt of flats.** Round a court (4 to 6
+  storeys) they win over a terrace only where a room saves some 85 hours a year, one street in
+  twenty about 1900, and offices take many of those: 60 blocks, two rooms in a hundred, in a city of
+  300,000 in 1950. What a journey and the custom of passers-by are worth (`TOWN_TRIPS`, `CUSTOM_HOURS`)
+  are guesses, and they say how broad the belt is.
+* **Nearly half of all rooms in a city of 2040 are in council estates** (45 in 100). The sample reckons
+  in hours and knows no council that has to find the money.
+* **How much floor shops and offices want, and how long after an idea people build with it, is given to
+  the sample by the year** (`towns::sample`), from memory. Where they stand, how high and of what is
+  reckoned. A game founds them in `works`, and nobody has seen the middle of a city grow in one.
+* **Carts drive on over the water beside the ferry** where a road crosses a bay (`traffic`; Cypresshaven,
+  planet 7, 120 by 160 km, at the mouth of its river).
+* **A town at the edge of the region is laid out beyond it**: a house and a tree of Windstrand stand in
+  the water past the cut (planet 7, 120 by 160 km; `towns::layout` or `scene::places`).
+* **Few works have a siding**: eight in twelve towns of 20,000 in 1900, and five of the twelve have any.
+* **A great pit is a bare sheet from afar.** At a kilometre across, with one road round it, it looks
+  like a missing tile beside a town of 1750 (Stratcreek and Ulfkopje on planet 7). It is laid by `mines`.
+* **Shadows cost the most in a large city**: 14 to 22 million triangles in the shadows and 1 to 3
+  million in the picture, between 2.5 and 15 km over a city of 300,000. It was 12 to 19 before the
+  greens and trees came.
+* Slabs still have an end wall without a window (`drawn`).
+* **Half of all houses stand empty by the books in March 1750** (planet 7, region 120 by 160 km). A town
+  with its villages: Stratcreek 20,901 houses, 13,938 of them empty, 43,441 of 70,834 rooms free;
+  Marfell 8,591 of 16,903; Ulfkopje 8,192 of 20,121. The count is wrong or far too much was built
+  (`towns`: what the first day lays out against who moves in).
+* How the old towns were built has changed with this, and with it the first year of a game: five in a
+  hundred fewer people at its end, on six seeds out of six, in a country that starves either way.
+* The region of planet 7 that was looked at has no frost. Snow on roofs and slush in the streets
+  were looked at before the last merge only.
 
 ## Numbers to look up or fit when tuning begins
 
@@ -163,8 +205,27 @@ it and its roofs grow to about twice their width at 60 km, and hold trees and fa
   it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
   the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
   it sinks and arcs add little new land. That would move the continents.
-* **The first day** (fields, trade): FIRST_HAULS (6 t km a head a year), BEAST_WORKS (6 years for an
-  ox) and GROUND_HOURS (200) are from memory.
+* **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
+  (200) are from memory. The plan of the first day (treaty 86) needs only about two thirds of the
+  hours the people have (planet 7; fewer where the land is good). Three causes are known. Clogs
+  serve the want for clothes at a seventh of what a coat costs, so the plan clothes people in clogs and leaves the wheel and the loom, the largest industry
+  of 1750, almost idle: shoes should come with an outfit and not stand in for one. Owners have more
+  than they can spend on what is to be had in 1750. And the hours on a hectare in the facts are few
+  beside what farm people of the time are said to have put into it.
+  What to hold it against: 36.8 in 100 of all who worked in Britain in 1759 did so in farming
+  (S. Broadberry, B. Campbell, A. Klein, M. Overton and B. van Leeuwen 2013, table 7B), and the plan
+  has some 70 who live as farm hands, those included for whom it has no work. And a labourer spent
+  more than half of what he had on food (facts/people/wants.toml), and in the plan 14 to 22 in 100.
+  Weak in the plan itself: hay is short everywhere (a tenth to a half of what is wanted), potatoes by
+  a quarter and fruit by half on some planets. Where a farmer by himself would plough nothing
+  nobody ploughs, however dear corn is: `LaidOut::ploughed` only multiplies what he would do, and it
+  stands at its bound of 20 where people are many. Trees are not the kind each town lacks most, but
+  what the whole country does. Swine eat half as much corn as people. Servants are hours at a bench
+  and no household of a master has any living in, and no trade in the facts is a surveyor's.
+  The fallow is ploughed in the farmer's sum (FALLOW_HOURS) and by nobody in the weeks of the year.
+  Idle hands make what is asked for in vain (people, making.rs) only where nothing at all that is
+  made in the town would pay them, and that is hardly ever so: some eight times in a month among
+  1.4 million people.
 * **What falls off beside something** begins cheaper than its users would pay (straw 0.6 hours a
   tonne, bark 0.1), because the cost of a run is shared by worth and the main thing is worth more
   than it costs. Scrap begins at the walk with the barrow, and no dearer than a quarter of what

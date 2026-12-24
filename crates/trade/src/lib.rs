@@ -81,9 +81,12 @@ struct Fresh {
     reach: Option<Arc<Table<TractId, Reaching>>>,
 }
 
-/// Horses, carts and feed that the roads of an old country use up in a year, for so many
-/// people, at the prices on the board: whoever lays out the country has to breed them.
-pub fn old_hauls(look: &Look, people: f64, villagers: f64) -> Vec<(GoodId, f64)> { fares::old_hauls(look, people, villagers) }
+/// What a tonne takes for each kilometre on the roads of an old country, at the prices on the
+/// board: feed, the wear of horses and carts, and the hours of whoever goes with them.
+pub fn usual_carts(look: &Look) -> board::Takes { fares::usual_carts(look) }
+
+/// Tonnes and kilometres a year on the round out to so many villagers, and back with what they sell.
+pub fn usual_rounds(look: &Look, villagers: f64) -> f64 { fares::first_rounds(look, villagers) }
 
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
@@ -359,6 +362,28 @@ impl Trade {
         }
     }
 
+    /// Whoever goes from one town to another on his own feet buys nothing of anybody, so no trade
+    /// tells of him. But the roads bear him, the inns see him, and whoever thinks of a coach or a
+    /// railway counts him: he is who would ride. One town in seven each day, for its week.
+    fn on_foot(&self, look: &Look, weekday: u32, passing: &mut Passing) {
+        let rides: Vec<(TownId, f64)> = self.carriers.iter().filter(|c| c.sold > 0.0).map(|c| (c.town, c.sold as f64)).collect();
+        for (town, _) in look.board.towns_alive().filter(|(t, _)| t.0 % 7 == weekday) {
+            let Some(routes) = look.board.routes.get(town) else { continue };
+            let ridden = rides.iter().filter(|r| r.0 == town).map(|r| r.1).sum::<f64>();
+            let km = (common::heads(look, town) * look.given(&given::ON_FOOT_KM) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
+            for (there, a_km) in legs::journeys(look, &self.common, town) {
+                let Some(route) = routes.people.get(there).and_then(|r| r.as_ref()) else { continue };
+                // Where the best way is by rail or by water he has to buy a seat.
+                let walks = |id: &LinkId| look.ways.links.get(*id).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road);
+                if !route.links.iter().all(|(id, _)| walks(id)) { continue; }
+                for (id, forth) in &route.links {
+                    passing.pass(*id, *forth, 0.0, km * a_km);
+                    passing.pass(*id, !*forth, 0.0, km * a_km);
+                }
+            }
+        }
+    }
+
     /// People who bought a journey, spread over the towns they are likely to go to: many to
     /// a large town, few to a distant one.
     fn travel(&mut self, look: &Look, at: usize, km: f64, passing: &mut Passing) {
@@ -504,8 +529,11 @@ impl Part for Trade {
         // Farmers and villagers were on the lanes too. A seventh of the links each day, with a
         // week's carts on each.
         let weekday = look.day.of_week() as u32;
-        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { passing.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
-        passing.tell(look, |act| tray.way(Party::Nobody, 0, act));
+        let mut near = Passing::default();
+        near.near = true;
+        for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { near.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
+        self.on_foot(look, weekday, &mut passing);
+        for all in [passing, near] { all.tell(look, |act| tray.way(Party::Nobody, 0, act)); }
     }
 
     fn post(&self, night: &Night, board: &mut Board) {

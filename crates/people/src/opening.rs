@@ -1,28 +1,34 @@
 //! Who lives in the old country on the first day.
 //!
-//! A guess, and meant to be no more: the ages are those that the dangers of the time leave
-//! alive, and trades are common in the measure of how much work asks for them and how soon
-//! they are learnt. The region then lives for some years unseen, and people find their own
-//! places in it.
+//! The ages are those that the dangers of the time leave alive. By what people live is said by
+//! the one plan of the first day ([`board::TownYear`]): as many of each trade as have the hours
+//! that it is wanted for, smiths and spinners, clerks and teachers, masters and landlords, and
+//! those who are left over, who have a cottage and wait for the harvest. Of the work that is done
+//! at home each group has the bench that the plan gives it, with its stuff and with what it made
+//! lately, and in its house stands what somebody with that income has.
 
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN, decade};
 use crate::kit::Kit;
+use crate::group::{RENTS, SALES, SHARES, WAGES};
+use crate::making;
 use crate::town::{Ages, Ctx, Town, year_of};
-use crate::working::year;
+use crate::working::hands;
 use crate::{People, Place, TAG_OPEN};
 use base::*;
-use board::{FirstTown, LivesOn, Look, Opening, Tray};
+use board::{FirstTown, FolkYear, LivesOn, Look, Opening, TownYear, Tray, WorkPlace};
 use books::BookAct;
 use std::sync::Arc;
 
 /// A way of living, and how many of a hundred grown people live by it.
-struct Way {
-    lives: LivesOn,
-    trade: Option<TradeId>,
+struct Way<'a> {
+    folk: &'a FolkYear,
+    /// The decades of birth in which there are such people, the first of them and how many. A trade
+    /// that feeds a dozen in a town has them all of about one age, and the next town of another.
+    born: (i16, i16),
+    /// What of all grown people that is, in those decades.
     share: f64,
-    school: f64,
-    /// Coin in its purse beside the usual.
+    /// Pounds a year beside what everybody here has.
     rich: f64,
 }
 
@@ -37,7 +43,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);
             let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
             let mut town = Town::plain(&ctx, id, key, warmth);
-            settle(&ctx, first, &mut town, &mut me.places, tray);
+            if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &mut town, &mut me.places, tray); }
             me.towns.push(town);
         }
     }
@@ -45,24 +51,29 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     me
 }
 
-fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<GroupId, Place>, tray: &mut Tray) {
+fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, town: &mut Town, places: &mut Table<GroupId, Place>, tray: &mut Tray) {
     let people = first.people + first.country_people;
     if people == 0 {
         return;
     }
     let ages = ages(ctx);
-    let whole: f64 = ages.iter().sum();
-    // Grown people in a tenth part of the ages, at their fullest: how finely trades can be
-    // told apart here without groups of three.
-    let fullest: f64 = people as f64 * ages[20..30].iter().sum::<f64>() / whole;
-    let country = first.country_people as f64 / people as f64;
-    let ways = ways(ctx, country, fullest);
-    let shares: Vec<f64> = ways.iter().map(|w| w.share).collect();
     let this_year = year_of(ctx.day).floor() as i16;
+    let by_age = share_out(people as i64, &ages);
+    // Those who have a household of their own.
+    let grown = |age: usize, n: i64| (n as f64 * maths::ease(14.0, 27.0, age as f64)).round() as i64;
+    let mut decades: Vec<(i16, i64)> = Vec::new();
+    for (age, n) in by_age.iter().enumerate() {
+        let born = decade(this_year - 1 - age as i16);
+        match decades.last_mut() {
+            Some(d) if d.0 == born => d.1 += grown(age, *n),
+            _ => decades.push((born, grown(age, *n))),
+        }
+    }
+    let ways = ways(ctx, town, year, &decades);
 
     let mut groups: Vec<(Kind, usize, Vec<Cell>, Vec<Kid>)> = Vec::new();
     let find = |groups: &mut Vec<(Kind, usize, Vec<Cell>, Vec<Kid>)>, way: usize, born: i16| -> usize {
-        let kind = Kind { town: town.id, lives: ways[way].lives, trade: ways[way].trade, born };
+        let kind = Kind { town: town.id, lives: ways[way].folk.lives, trade: ways[way].folk.trade, born };
         match groups.iter().position(|g| g.0 == kind) {
             Some(n) => n,
             None => {
@@ -71,17 +82,25 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
             }
         }
     };
-    let by_age = share_out(people as i64, &ages);
     // Grown people first, then the children, who go to parents of a likely age.
     let mut at_home: Vec<(i16, i64)> = Vec::new();
+    // What each way of living has had too few or too many of so far. Of a year's people there may be
+    // half a teacher, and if each year were rounded by itself there would never be one.
+    let mut owed = vec![0.0f64; ways.len()];
     for (age, n) in by_age.into_iter().enumerate() {
         let born = this_year - 1 - age as i16;
-        let stay = (n as f64 * (1.0 - maths::ease(14.0, 27.0, age as f64))).round() as i64;
+        let stay = n - grown(age, n);
+        let here = decade(born);
+        let shares: Vec<f64> = ways.iter().map(|w| if (w.born.0..=w.born.1).contains(&here) { w.share } else { 0.0 }).collect();
         if stay > 0 {
             at_home.push((born, stay));
         }
         for (sex, n) in [(WOMEN, (n - stay) / 2), (MEN, (n - stay) - (n - stay) / 2)] {
-            for (way, n) in share_out(n, &shares).into_iter().enumerate().filter(|(_, n)| *n > 0) {
+            let all: f64 = shares.iter().sum::<f64>().max(1e-9);
+            let due: Vec<f64> = shares.iter().zip(&owed).map(|(s, o)| if *s > 0.0 { (n as f64 * s / all + o).max(0.0) } else { 0.0 }).collect();
+            let out = share_out(n, &due);
+            for (o, (s, m)) in owed.iter_mut().zip(shares.iter().zip(&out)) { if *s > 0.0 { *o += n as f64 * s / all - *m as f64; } }
+            for (way, n) in out.into_iter().enumerate().filter(|(_, n)| *n > 0) {
                 let at = find(&mut groups, way, decade(born));
                 let cells = &mut groups[at].2;
                 match cells.iter_mut().find(|c| c.born == born) {
@@ -116,13 +135,12 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
             }
             let way = &ways[groups[i].1];
             let age = (this_year - born) as f64;
-            let trade = if age >= ctx.given(&TAKES_UP_AT) { way.trade.or(ctx.kit.common) } else { None };
+            let trade = if age >= ctx.given(&TAKES_UP_AT) { way.folk.trade.or(ctx.kit.common) } else { None };
             let learnt = trade.map_or(0.0, |t| ctx.kit.trade(t).work.min((age + 1.0 - ctx.given(&TAKES_UP_AT)).max(0.0)));
-            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.school * 0.8).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
+            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * 0.8).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
         }
     }
 
-    let hours = year(town);
     for (kind, way, grown, kids) in groups {
         let way = &ways[way];
         let id = places.add(Place { town: town.id, into: None });
@@ -132,15 +150,18 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
         g.grew = false;
         (g.grown, g.kids) = (grown, kids);
         g.tidy();
-        g.school = way.school as f32;
-        g.school_to = (ctx.given(&SCHOOL_FROM) + way.school) as f32;
+        g.school = way.folk.school as f32;
+        g.school_to = (ctx.given(&SCHOOL_FROM) + way.folk.school * ctx.given(&AS_PARENTS)) as f32;
         g.learnt = crate::learning::knows(ctx, town, kind.trade);
-        g.skill = 0.9;
+        g.skill = FIRST_SKILL;
+        hands(ctx, town, &mut g);
         let heads = g.heads() as f64;
         // What it lives on until it has seen a few weeks of its own.
-        g.income[crate::group::WAGES] = (g.grown_ups() as f64 * 0.6 * hours * ctx.given(&cost::given::FIRST_WAGE) * way.rich) as f32;
+        for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
         g.fed_first = true;
+        g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
+        g.given.extend(laid_in(&ctx.look, ctx.kit, &way.folk.uses).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
         g.counted = ago("first count", ctx.given(&COUNTS_DAYS));
@@ -150,11 +171,88 @@ fn settle(ctx: &Ctx, first: &FirstTown, town: &mut Town, places: &mut Table<Grou
         tray.book(Party::Group(id), TAG_OPEN, BookAct::Open { owner: Party::Group(id), town: town.id });
         town.groups.push(g);
     }
+    // What of its hours for hire the plan has no hirer for, by group: those of the slack months.
+    let left: Vec<f64> = town.groups.iter().map(|g| year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade).map_or(0.0, |f| f.hours.left / (f.hours.left + f.hours.land + f.hours.hire).max(1e-9))).collect();
+    seat(ctx, year, town, &left);
+}
+
+/// Work that the plan leaves to be done at home.
+struct AtHome {
+    recipe: RecipeId,
+    /// Whose work it is, and hours a week of practised hands that nobody has yet.
+    trade: Option<TradeId>,
+    hours: f64,
+    practised: f64,
+}
+
+/// Gives every group the bench at which it has always sat, with the stuff for some weeks and with
+/// what it has made and not sold yet.
+///
+/// A group keeps to one bench. So first there is somebody for each thing that is made at home, or a
+/// country would have a street of clog makers and nobody who can make a plough: those whose trade
+/// it is before others, and of them those who have about the hours it takes. Then everybody who is
+/// left goes where most is still to be done.
+fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town, left: &[f64]) {
+    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let mut open: Vec<AtHome> = year
+        .work
+        .iter()
+        .filter(|w| w.place == WorkPlace::Home)
+        .map(|w| {
+            let r = &ctx.look.facts.recipes[w.recipe];
+            let practised: f64 = w.hours.iter().map(|h| h.1).sum();
+            AtHome { recipe: w.recipe, trade: making::whose(r), hours: w.runs * practised / weeks, practised: r.hours.iter().map(|h| h.hours).sum::<f64>().max(1e-9) }
+        })
+        .collect();
+    open.sort_by(|a, b| b.hours.total_cmp(&a.hours).then(a.recipe.cmp(&b.recipe)));
+    let mut groups = std::mem::take(&mut town.groups);
+    // Hours a week that each has for it: between meals, of its own trade as far as that is done at a
+    // bench, and those that nobody hires.
+    let spare: Vec<f64> = groups
+        .iter()
+        .zip(left)
+        .map(|(g, left)| {
+            let at_bench = g.kind.trade.map_or(0.0, |t| {
+                let [hire, bench] = [&year.wanted, &year.at_home].map(|l| l.get(t.index()).copied().unwrap_or(0.0));
+                if bench > 0.0 { bench / (bench + hire) } else { 0.0 }
+            });
+            (g.able.kitchen as f64 + (g.able.own as f64 * at_bench.max(*left)) + g.able.other as f64 * left) * books::WORKING_DAYS as f64
+        })
+        .collect();
+    let mut stands: Vec<usize> = (0..groups.len()).filter(|n| spare[*n] >= 1.0).collect();
+    let sit = |n: usize, w: &mut AtHome, groups: &mut Vec<Group>| {
+        let slow = making::hours_of(ctx, &groups[n], w.recipe).unwrap_or(w.practised) / w.practised;
+        let does = spare[n].min(w.hours * slow);
+        w.hours -= does / slow;
+        if let Some((bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) {
+            groups[n].bench = Some(bench);
+            groups[n].given.extend(stuff);
+        }
+    };
+    for w in &mut open {
+        let best = stands.iter().enumerate().filter_map(|(at, n)| {
+            let g = &groups[*n];
+            let needs = making::hours_of(ctx, g, w.recipe)? / w.practised * w.hours;
+            let ours = w.trade.is_some() && g.kind.trade == w.trade;
+            // The nearest to what it takes, and rather too many hours than too few.
+            let fits = if spare[*n] >= needs { needs / spare[*n] } else { 0.5 * spare[*n] / needs };
+            Some((at, ours, fits))
+        });
+        let best = best.max_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)).then(b.0.cmp(&a.0)));
+        if let Some((at, ..)) = best { sit(stands.remove(at), w, &mut groups); }
+    }
+    stands.sort_by_key(|n| (ctx.look.chance.who(groups[*n].key).why("who sits down first").draw(), *n));
+    for n in stands {
+        let ours = |w: &AtHome| w.trade.is_some() && groups[n].kind.trade == w.trade;
+        let best = (0..open.len()).filter(|w| open[*w].hours > 0.05 * spare[n] && making::hours_of(ctx, &groups[n], open[*w].recipe).is_some()).max_by(|a, b| ours(&open[*a]).cmp(&ours(&open[*b])).then(open[*a].hours.total_cmp(&open[*b].hours)).then(b.cmp(a)));
+        if let Some(w) = best { sit(n, &mut open[w], &mut groups); }
+    }
+    town.groups = groups;
 }
 
 /// How many are left alive at each age where dangers are those of 1750 and there are a few
 /// more births than deaths.
-fn ages(ctx: &Ctx) -> Vec<f64> {
+pub(crate) fn ages(ctx: &Ctx) -> Vec<f64> {
     let danger = [1.35, 1.2, 1.3];
     let mut alive = 1.0;
     let mut list = Vec::with_capacity(ctx.ages.young.len());
@@ -166,68 +264,54 @@ fn ages(ctx: &Ctx) -> Vec<f64> {
     list
 }
 
-/// By what people live, on the land and in the town together.
-fn ways(ctx: &Ctx, country: f64, fullest: f64) -> Vec<Way> {
-    let (kit, all) = (ctx.kit, ctx.look.facts);
-    let town = 1.0 - country;
-    // Which trades does the work known on the first day ask for, and how often?
-    let mut asked = vec![0.0f64; kit.trades.len()];
-    for (_, r) in all.recipes.iter() {
-        if r.knows.iter().any(|i| all.ideas[*i].year > calendar::FIRST_YEAR) {
-            continue;
+/// By what the people of a town live, as the plan has it. `decades` are the grown people by when they
+/// were born, the youngest first.
+fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) -> Vec<Way<'a>> {
+    let all: f64 = decades.iter().map(|d| d.1 as f64).sum::<f64>().max(1.0);
+    let mean = year.folk.iter().map(|f| f.share * f.income.iter().sum::<f64>()).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
+    // Those at an age to work, from whom the few of a rare trade are taken.
+    let least = ctx.given(&FEW) * 1.5;
+    let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
+    let mut out = Vec::new();
+    for (n, folk) in year.folk.iter().enumerate() {
+        let mut heads = folk.share * all;
+        if working.is_empty() { continue; }
+        // One man who mends clocks lives by something else as well, or there are a dozen here and none
+        // in the next towns: in so many towns there is a household group of them as makes the number of
+        // the plan right for the whole country.
+        if heads < least {
+            if !ctx.look.chance.who(town.key).why("whether there are any").nth(n as i64).happens(heads / least) { continue; }
+            heads = least;
         }
-        let hours: f64 = r.hours.iter().map(|h| h.hours).sum();
-        if hours > 0.0 {
-            for h in &r.hours {
-                asked[h.trade.index()] += h.hours / hours;
-            }
-        }
+        let many = (heads / least).floor().max(1.0) as usize;
+        let (born, share) = if many >= working.len() {
+            ((i16::MIN, i16::MAX), heads / all)
+        } else {
+            let luck = ctx.look.chance.who(town.key).why("of what age they are").nth(n as i64);
+            let from = (luck.unit() * (working.len() - many + 1) as f64) as usize;
+            let some = &working[from.min(working.len() - many)..][..many];
+            let there: f64 = some.iter().map(|d| d.1 as f64).sum();
+            let ends = some.iter().map(|d| d.0);
+            ((ends.clone().min().unwrap_or(i16::MIN), ends.max().unwrap_or(i16::MAX)), heads / there.max(1.0))
+        };
+        out.push(Way { folk, born, share, rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) });
     }
-    let mut trades: Vec<(usize, f64)> = asked
-        .iter()
-        .enumerate()
-        .filter(|(t, n)| **n > 0.0 && Some(TradeId::new(*t)) != kit.field)
-        .map(|(t, n)| (t, maths::sqrt(*n) / (1.0 + 0.3 * (kit.trades[t].school + kit.trades[t].work))))
-        .collect();
-    trades.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    out
+}
 
-    let owners = ctx.given(&FIRST_OWNERS);
-    let on_land = country * ctx.given(&FIRST_ON_LAND);
-    let crafts = 1.0 - on_land - owners * 1.6;
-    // No trade so rare that ten years of it would be a handful of people.
-    let least = ctx.given(&FEW) * 1.5 / fullest.max(1.0);
-    loop {
-        let sum: f64 = trades.iter().map(|t| t.1).sum();
-        match trades.last() {
-            Some(last) if trades.len() > 1 && last.1 / sum * crafts < least => {
-                trades.pop();
-            }
-            _ => break,
-        }
-    }
-    let sum: f64 = trades.iter().map(|t| t.1).sum::<f64>().max(1e-9);
-    let mut ways: Vec<Way> = trades
-        .iter()
-        .map(|&(t, n)| Way {
-            lives: kit.trades[t].lives,
-            trade: Some(TradeId::new(t)),
-            share: n / sum * crafts,
-            school: f64::max(kit.trades[t].school, 1.0),
-            rich: 1.0 + 0.2 * (kit.trades[t].school + kit.trades[t].work),
-        })
-        .collect();
-    if let Some(field) = kit.field {
-        // Those who have a farm to live from, and those who hire themselves out and have a garden
-        // or a strip or two beside it. `fields` shares the ground out between them.
-        let farmers = ctx.given(&FIRST_FARMERS);
-        ways.push(Way { lives: LivesOn::Land, trade: None, share: on_land * farmers, school: 1.0, rich: 1.2 });
-        ways.push(Way { lives: LivesOn::Land, trade: Some(field), share: on_land * (1.0 - farmers), school: 0.8, rich: 0.7 });
-    }
-    // Landlords everywhere, masters where there is a town to sell in.
-    ways.push(Way { lives: LivesOn::Property, trade: None, share: owners, school: 7.0, rich: 12.0 });
-    ways.push(Way { lives: LivesOn::Business, trade: None, share: owners * (0.2 + 0.4 * town), school: 5.0, rich: 6.0 });
-    ways.retain(|w| w.share > 0.0);
-    ways
+/// What lies in the house on the first day of what is used up and is no food, by what is used in a
+/// year: the woodpile for the rest of the winter, and of soap, candles and shoes what a household
+/// lays in at other times.
+pub(crate) fn laid_in(look: &Look, kit: &Kit, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let one = |(good, a_year): &(GoodId, f64)| {
+        let k = &kit.goods[kit.place(*good)?];
+        let serves = |w: Option<usize>| w.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
+        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || serves(kit.food) { return None; }
+        let lies = if serves(kit.warmth) { look.given(&FIRST_FOOD_WEEKS) } else { look.given(&LARDER_WEEKS) };
+        Some((*good, a_year * lies / weeks))
+    };
+    uses.iter().filter_map(one).collect()
 }
 
 /// Food for some months for whoever sits down in a new home: of what keeps, and grows in a

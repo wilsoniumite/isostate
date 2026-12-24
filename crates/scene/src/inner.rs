@@ -38,12 +38,32 @@ pub(crate) struct Bench<'a> {
     /// Trees in gardens and along streets. `woods` plants them, for they have leaves only while
     /// the others have.
     pub trees: Vec<Tree>,
+    /// Ground of a town by the water, where the shore is a wall and no beach, and the quays that have
+    /// a wall of their own already.
+    pub fronts: Vec<Ring>,
+    pub quays: Vec<Ring>,
+    /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
+    pub towns: Vec<Ring>,
+    /// What is being put down is drawn larger, because it is seen from afar (`things::afar`).
+    pub moved: Option<Moved>,
     /// Farmsteads, for `fields::work`, which knows what goes on in their yards in this week.
     pub steads: Vec<Stead>,
 }
 
-/// A tree that somebody planted by his house.
-pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64 }
+/// A tree that somebody planted by his house, so many times as large as from near by.
+pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64, pub larger: f64 }
+
+/// A yard seen from afar: what stands in it is so many times as far from its middle, and each piece of
+/// it so many times as large.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moved { pub from: Spot, pub apart: f64, pub larger: f64 }
+
+impl Moved {
+    pub fn of(&self, at: Spot) -> Spot {
+        let ((fx, fy), (x, y)) = (self.from.m(), at.m());
+        Spot::from_m(fx + (x - fx) * self.apart, fy + (y - fy) * self.apart)
+    }
+}
 
 /// Pieces asked for in this patch, each once. The stage gives them their final numbers.
 #[derive(Default)]
@@ -73,6 +93,7 @@ impl Bench<'_> {
     }
     /// Does this patch have to put up a thing that stands at this spot?
     pub fn mine(&self, at: Spot) -> bool {
+        let at = self.moved.map_or(at, |m| m.of(at));
         at.x >= self.bounds.lo.x && at.x < self.bounds.hi.x && at.y >= self.bounds.lo.y && at.y < self.bounds.hi.y
     }
 }

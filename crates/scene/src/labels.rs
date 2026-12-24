@@ -78,7 +78,7 @@ fn thing_there(land: &land::Land, n: &Name) -> Option<Thing> {
 fn over(people: f64, far_m: f64) -> f64 {
     // About as far as its houses reach, at twenty thousand people to a square kilometre.
     let reach = maths::sqrt(people / 20_000.0 / maths::PI) * 1000.0 + 60.0;
-    1.2 * reach * maths::ease(8.0, 24.0, far_m / reach)
+    1.15 * reach * maths::ease(3.0, 8.5, far_m / reach)
 }
 
 pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {

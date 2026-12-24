@@ -67,11 +67,12 @@ fn ground(ink: GroundInk) -> Shades {
         Meadow => alive(0x9DB676, 0x97CB6C, 0x92C567, 0xA0BA6E, 0xC4BF7A),
         Garden => alive(0x95AC6A, 0x86C05E, 0x7FB858, 0x98AE61, 0xB2B26E),
         Yard => bare(0xD5C6A7, 0.8),
-        Paving => bare(0xDDCFB5, 0.6),
-        Dirt => bare(0xE4D0A3, 0.75),
-        Gravel => bare(0xC9BDA6, 0.7),
+        // Where people walk and drive the snow is trodden into grey slush.
+        Paving => bare(0xDDCFB5, 0.42),
+        Dirt => bare(0xE4D0A3, 0.45),
+        Gravel => bare(0xC9BDA6, 0.45),
         // A road that is used does not stay white.
-        Tar => bare(0x96959A, 0.35),
+        Tar => bare(0x96959A, 0.2),
         Ballast => bare(0x756A60, 0.4),
         Rock1 => bare(0xCBBDB0, 0.7),
         Rock2 => bare(0x6F6A6B, 0.7),
@@ -99,7 +100,10 @@ fn ground(ink: GroundInk) -> Shades {
         OreGrey => bare(0x5C7089, 0.0),
         // Ground too wet to farm: rushes and lush grass, with the water between them.
         Roofs => bare(0xC67A60, 0.8),
-        Marsh => alive(0x93976F, 0x8CA66E, 0x87A169, 0x9B9A68, 0xA99F6E),
+        Town => bare(0xBDB2A2, 0.55),
+        TownGreen => alive(0xADB48C, 0xA8BE84, 0xA4BB80, 0xAFB688, 0xC1B98E),
+        Woods => alive(0x5C6B4C, 0x5F7C4E, 0x5C774B, 0x77754C, 0x75754F),
+        Marsh => alive(0x9AA473, 0x93B26F, 0x8DAE6A, 0xA3A56A, 0xB1A871),
     }
 }
 
@@ -161,12 +165,13 @@ fn piece(ink: Ink) -> Shades {
     }
 }
 
-const GROUND: [GroundInk; 60] = {
+const GROUND: [GroundInk; 63] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
+        Town, Woods, TownGreen,
         Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
     ]
 };
