@@ -4,6 +4,8 @@
 
 > "I want my family to get ahead in the tech tree somehow. I'd be like, pick the right tech given, you know, our situation."
 
+> **Since this page was written:** you may also point at a way that somebody has only heard of and say *I want this one* ([20](20-every-screen.md)). And one gift, *Not out yet*, breaks the rule that nobody has a way before its year, on purpose and once in a life ([16](16-what-only-you-can-see.md)).
+
 **What it would change.** [Page 11](11-the-rules.md) has not been touched yet. Rule 36 gets a few more sentences, and one new rule takes the place of the small kindness in 28 ([wording](#for-page-11)).
 
 **What it overturns.** On [page 3](03-the-company.md) you may ask the company for "what its books will only advise in years". Now somebody must have seen the thing first. And difference 4 on [page 12](12-where-we-went-another-way.md) says that you make it wiser by choosing who sits there. Now you can also bring it something that it could not do.

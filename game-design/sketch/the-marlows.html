@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Marlows of Garing: a sketch to click</title>
+<style>
+:root{--table:#e6e8e0;--card:#f8f8f3;--ink:#25302b;--soft:#59655d;--line:#c2c9bb;--land:#ccd5c2;--land2:#bcc7b1;--sea:#cfe1e8;--river:#8fb4c4;
+--you:#a23b2a;--company:#2b5876;--ashby:#70477c;--all:#5c6a2c;--rival:#5f625f;--pick:#e2b13c;--made:#4f6b57;--used:#b98a3a}
+*{box-sizing:border-box}
+html{background:var(--table)}
+body{margin:0;color:var(--ink);font:15px/1.38 Candara,"Gill Sans Nova","Gill Sans",Optima,"Trebuchet MS",sans-serif;font-variant-numeric:lining-nums tabular-nums}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #1d5fa8;outline-offset:2px}
+.desk{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;padding:8px 16px;background:#33403a;color:#f1f2ea}
+.desk b{font-size:17px;font-weight:600}
+.desk .it{display:flex;flex-direction:column;line-height:1.2}
+.desk small{color:#bcc8be;font-size:12.5px}
+.desk .sp{flex:1}
+.btn{border:1.5px solid var(--ink);background:var(--card);border-radius:4px;padding:6px 12px}
+.btn:hover{background:#fff}
+.btn.go{background:var(--you);border-color:var(--you);color:#fff}
+.btn.go:hover{background:#8c3023}
+.btn.quiet{border-color:var(--line)}
+.desk .btn{color:var(--ink);border-color:transparent}
+.desk .btn.go{color:#fff;font-size:17px;padding:8px 16px}
+.wrap{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);gap:12px;padding:12px 16px;max-width:1500px;margin:auto}
+.left,.right{display:flex;flex-direction:column;gap:10px;min-width:0}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tools .btn{padding:5px 11px;border-color:var(--line)}
+.tools .btn[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hint{color:var(--soft);min-height:21px;font-size:14px}
+.map{border:1.5px solid #8d9a89;border-radius:3px;background:var(--sea);display:block;width:100%;height:auto;touch-action:none}
+.map text{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}
+.map .town,.map .thing{cursor:pointer}
+.map .town:focus,.map .thing:focus{outline:none}
+.map .town:focus-visible .ring,.map .thing:focus-visible .ring{stroke:#1d5fa8;stroke-width:3;opacity:1}
+.halo{paint-order:stroke;stroke:#eef1e8;stroke-width:3.2px;stroke-linejoin:round}
+.yours{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--card);border-radius:4px;padding:3px 9px 3px 5px;text-align:left}
+.chip:hover{background:#fff}
+.chip svg{width:26px;height:26px;flex:none}
+.chip small{display:block;color:var(--soft);font-size:12.5px;line-height:1.15}
+.chip span{line-height:1.15}
+.chip.glow{border-color:var(--pick);background:#fbf0cf}
+.panel{background:var(--card);border:1.5px solid var(--line);border-radius:4px;padding:10px 13px}
+h2{font-size:17px;margin:0 0 6px;font-weight:600;line-height:1.2}
+h3{font-size:14px;margin:11px 0 4px;font-weight:600;color:var(--soft)}
+p{margin:5px 0}
+.soft{color:var(--soft);font-size:14px}
+.trow{display:grid;grid-template-columns:26px 74px minmax(70px,1fr) 82px 86px;gap:7px;align-items:center;width:100%;border:0;border-top:1px solid #e2e5db;background:none;text-align:left;padding:2px 4px}
+.trow.head{color:var(--soft);font-size:12.5px;border:0;padding-bottom:1px}
+.trow:not(.head):hover{background:#eef0e6}
+.trow[aria-pressed=true]{background:#f6e9c4}
+.trow svg{width:24px;height:24px}
+.bars{display:flex;flex-direction:column;gap:2px}
+.bar{display:flex;align-items:center;gap:5px;font-size:12.5px;line-height:1.05}
+.bar i{height:8px;display:block;border-radius:1px;min-width:1px}
+.r{text-align:right;font-size:13.5px;line-height:1.15}
+.k1{color:var(--made);font-weight:600}.k2{color:#8a621b;font-weight:600}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+.kind{border:1.5px solid var(--line);background:#fff;border-radius:4px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.1}
+.kind svg{width:25px;height:25px}
+.kind:hover{border-color:var(--ink)}
+.kind[aria-pressed=true]{border-color:var(--you);background:#f9e8e2}
+.face{display:grid;grid-template-columns:42px 1fr;gap:9px;align-items:center;margin:5px 0}
+.face svg{width:42px;height:42px}
+.face small{color:var(--soft)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:14px;line-height:1.25}
+.three>div{display:grid;grid-template-columns:38px 1fr;gap:7px;align-items:start}
+.three svg{width:38px;height:38px}
+.three small{display:block;color:var(--soft)}
+.pay{display:grid;grid-template-columns:38px 1fr;gap:9px;width:100%;border:1.5px solid var(--line);border-radius:4px;background:#fff;padding:6px 9px;margin:5px 0;text-align:left;align-items:center}
+.pay:hover{border-color:var(--ink)}
+.pay svg{width:38px;height:38px}
+.pay small{display:block;color:var(--soft);font-size:13px;line-height:1.25}
+.pay.no{border-style:dashed;background:transparent}
+.five{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;font-size:13px;line-height:1.15;margin:8px 0}
+.five svg.f{width:46px;height:46px}
+.five .die{display:block;margin:4px auto 2px;width:26px;height:26px}
+.five small{color:var(--soft);display:block}
+.yes{color:var(--made);font-weight:600}.nay{color:var(--you);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px;align-items:center}
+.say{background:#f6e9c4;border-radius:3px;padding:6px 9px;margin:7px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{padding:2px 5px;text-align:right;border-top:1px solid #e2e5db;font-weight:400;vertical-align:top}
+th{color:var(--soft);border:0;font-size:12.5px}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+tr.sum td{border-top:1.5px solid var(--ink);font-weight:600}
+.sentence{font-size:17px;line-height:2;margin:8px 0}
+.sentence select{border:0;border-bottom:2px solid var(--you);background:#f9e8e2;padding:2px 3px;border-radius:2px;max-width:100%}
+select{padding:5px;border:1.5px solid var(--line);border-radius:4px;background:#fff}
+.foot{color:var(--soft);font-size:13px;padding:0 16px 12px;max-width:1500px;margin:auto}
+@media(max-width:1120px){body{font-size:14px}.wrap{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);padding:10px;gap:10px}.trow{grid-template-columns:24px 62px minmax(56px,1fr) 70px 74px;gap:5px}.desk{gap:4px 14px;padding:7px 10px}}
+@media(max-width:760px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@keyframes glow{0%{r:6;opacity:0}25%{opacity:.95}100%{r:34;opacity:.28}}
+.lamp{animation:glow 1s ease-out both}
+@media(prefers-reduced-motion:reduce){.lamp{animation:none}}
+</style>
+</head>
+<body>
+<div class="desk" id="desk"></div>
+<main class="wrap">
+ <div class="left">
+  <div class="tools" id="tools"></div>
+  <svg class="map" id="map" viewBox="0 0 680 440" aria-label="Map of the twelve towns"></svg>
+  <div class="hint" id="hint" role="status" aria-live="polite"></div>
+  <div class="yours" id="people"></div>
+  <div class="yours" id="yours"></div>
+ </div>
+ <div class="right">
+  <section class="panel" id="trade" aria-label="Trade"></section>
+  <section class="panel" id="card" aria-label="On the table"></section>
+ </div>
+</main>
+<div class="foot">A sketch, nothing is simulated. January is reckoned with a few honest sums from the tons on this map, and most of the tons are made up. <button class="btn quiet" style="padding:1px 8px" data-a="again">Begin again</button></div>
+
+<script id="logic">
+"use strict";
+const T=['Garing','Skell','Carr','Stratmoor','Oldmouth','Estham','Blackford','Clayford','Lodegate','Fenwick','Cragness','Wick'];
+const XY=[[205,200],[112,250],[246,325],[190,72],[505,325],[430,225],[335,100],[348,262],[80,122],[395,370],[610,205],[500,128]];
+const GOODS=['sour','good','bars','tools','nails','pots','cloth','corn'];
+const NAME={sour:'sour coal',good:'good coal',bars:'iron bars',tools:'tools',nails:'nails',pots:'pottery',cloth:'cloth',corn:'corn',ore:'ore',clay:'clay',wool:'wool',wood:'wood'};
+const PRICE={sour:.3,good:.6,bars:17,tools:45,nails:32,pots:12,cloth:120,corn:6};
+const RAW={ore:{p:.4,at:[0,8]},clay:{p:.2,at:[7]},wool:{p:40,at:[3,5]}};
+const KIND={
+ sour:{n:'sour coal pit',q:800,c:180,w:.22,eats:{}},
+ good:{n:'good coal pit',q:700,c:300,w:.52,eats:{}},
+ bars:{n:'iron furnace',q:40,c:380,w:7,eats:{}},
+ tools:{n:'tool works',q:10,c:260,w:18,eats:{bars:1.2,sour:3}},
+ nails:{n:'nail works',q:12,c:140,w:10,eats:{bars:1.1,sour:1}},
+ pots:{n:'pottery',q:60,c:220,w:8.6,eats:{good:2.3,clay:1.2}},
+ cloth:{n:'cloth works',q:4,c:240,w:61,eats:{wool:1.2}},
+ corn:{n:'corn farm',q:150,c:480,w:5.75,eats:{}}};
+const many=k=>({pots:'potteries',tools:'tool works',nails:'nail works',cloth:'cloth works'})[k]||KIND[k].n+'s';
+const SOURLAND={1:1,3:.7,0:.4},GOODLAND={10:1,11:.8};
+const CORNLAND=[.8,.75,1.05,.6,.85,.94,.9,.9,.6,1.05,.6,.8];
+const HILLS=[3,8],WATER=[4,9,10,11,0,7];
+const START={
+ made:{sour:[0,2500,0,0,0,0,0,0,0,0,0,0],good:[0,0,0,0,0,0,0,0,0,0,5100,0],bars:[300,0,0,0,0,0,100,0,0,0,0,0],
+  tools:[4,2,4,2,35,4,4,1,1,2,1,0],nails:[10,3,12,3,45,8,6,4,2,6,1,0],pots:[0,0,20,0,40,0,0,660,0,0,0,0],
+  cloth:[2,0,4,6,4,8,50,0,2,2,0,0],corn:[200,60,3600,200,100,900,300,400,40,3100,60,140]},
+ used:{sour:[2230,170,0,0,0,0,0,0,0,0,0,0],good:[0,0,50,10,3200,120,90,1500,10,20,100,0],bars:[30,14,38,9,190,40,33,12,6,22,6,0],
+  tools:[7,8,7,2,14,7,5,2,2,5,1,0],nails:[7,3,8,2,48,12,9,3,1,5,2,0],pots:[70,40,75,25,190,95,80,30,20,45,20,10],
+  cloth:[8,5,9,3,22,11,8,3,2,5,2,2],corn:[900,550,1100,350,2500,1200,950,400,250,550,200,130]},
+ heap:{sour:{1:1900},good:{10:40},bars:{0:15},tools:{},nails:{4:6},pots:{7:90},cloth:{6:9},corn:{2:300}},
+ dh:{sour:{1:100},good:{},bars:{},tools:{},nails:{},pots:{7:20},cloth:{6:-2},corn:{2:20}}};
+const arr=o=>{const a=Array(12).fill(0);for(const i in o)a[i]=o[i];return a};
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const px=(a,b)=>Math.hypot(XY[a][0]-XY[b][0],XY[a][1]-XY[b][1]);
+const miles=(a,b)=>Math.round(px(a,b)/10);
+function noise(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1540483477);h^=h>>>15;return((h>>>0)%10000)/5000-1}
+const OWNER={you:'yours',company:"the company's",pledge:'yours, pledged to Lydia Ashby',all:"nobody's, free for all",vance:'Abel Vance’s',thorne:'Caleb Thorne’s',ashby:'Lydia Ashby’s'};
+const PEOPLE={
+ Tobias:{age:28,home:0,led:8,bias:0,err:.04,what:'Good hands. When Judith leaves Garing he keeps her fire for one year.',
+  w:['It would eat more than it makes, that one.','It would keep the men warm, and that is all.','Slow. I have seen slower.','That would do. I would work in it.','Good, that. Good and hot.','Give me the key. I light it tonight.']},
+ Edmund:{age:24,home:5,led:4,bias:.09,err:.1,what:'Dines at Estham and hears things.',
+  w:['Even I would not put my name on it.','Perhaps, if everybody is very fond of us.','It will do. Things do.','People will say that we were clever.','Handsome. I am ordering a new coat.','We shall be unbearable, all of us.']},
+ Dorothy:{age:57,home:3,led:6,bias:-.05,err:.07,what:'Twenty-four years at Stratmoor. Knows every sheep and most of the farmers.',
+  w:['You will be selling the spoons.','I would sooner buy sheep.','Not in my time, and I am only fifty-seven.','It might pay for its own roof.','Sensible. I dislike saying so.','Do it before a Vance does.']}};
+const CHIEFS=[
+ {n:'Pell',job:'forges',like:['bars','tools','nails'],plan:'second forge',c:280},
+ {n:'Garth',job:'engines',like:['road','canal','sour','good'],plan:'bigger wheel',c:240},
+ {n:'Ott',job:'the pit',like:['sour','good','canal','bars'],plan:'new level at Skell',c:170},
+ {n:'Crewe',job:'selling',like:['pots','cloth','corn','tools','road'],plan:'partner at the harbour',c:90},
+ {n:'Hale',job:'the money',like:[],plan:'wet harvest money',c:120}];
+let S;
+function fresh(){
+ const s={year:1750,made:clone(START.made),used:clone(START.used),bm:clone(START.made),bu:clone(START.used),heap:{},dh:{},
+  box:140,plan:420,builder:40,loan:null,judith:0,keep:null,works:[],ways:[],habits:{},asked:{},n:3,turn:0,garth:true};
+ for(const g of GOODS){s.heap[g]=arr(START.heap[g]);s.dh[g]=arr(START.dh[g])}
+ s.works.push({id:1,k:'bars',t:0,x:183,y:180,own:'company',st:'up',old:true,cost:0,hist:[]});
+ s.works.push({id:2,k:'sour',t:1,x:90,y:232,own:'company',st:'up',old:true,cost:0,hist:[]});
+ s.works.push({id:3,k:'tools',t:2,x:269,y:309,own:'vance',st:'stakes',cost:260,hist:[]});
+ return s}
+const ours=o=>o==='you'||o==='company'||o==='pledge';
+const mine=o=>o==='you'||o==='pledge';
+const fireAt=t=>S.judith===t||!!(S.keep&&S.keep.t===t&&S.year<S.keep.until);
+/* carriage: pounds for a ton between any two towns, over the cheapest line of roads, river, sea and ways */
+function net(ways){
+ const d=[],nx=[];const f={};
+ const put=(a,b,v)=>{const k=Math.min(a,b)+'-'+Math.max(a,b);f[k]=Math.min(f[k]??1,v)};
+ put(0,7,.6);put(7,4,.6);put(4,10,.35);put(4,11,.35);put(10,11,.35);put(4,9,.35);
+ for(const w of ways)if(w.st==='up')put(w.a,w.b,w.kind==='canal'?.18:.5);
+ for(let i=0;i<12;i++){d.push([]);nx.push([]);for(let j=0;j<12;j++){d[i].push(i===j?0:px(i,j)*.005*(f[Math.min(i,j)+'-'+Math.max(i,j)]??1));nx[i].push(j)}}
+ for(let k=0;k<12;k++)for(let i=0;i<12;i++)for(let j=0;j<12;j++)if(d[i][k]+d[k][j]<d[i][j]-1e-9){d[i][j]=d[i][k]+d[k][j];nx[i][j]=nx[i][k]}
+ return{d,nx}}
+function flows(g,N){
+ const bal=T.map((_,i)=>S.made[g][i]-S.used[g][i]-S.dh[g][i]);
+ const src=[],dst=[];bal.forEach((b,i)=>{if(b>0)src.push(i);if(b<0)dst.push(i)});
+ const pairs=[];for(const i of src)for(const j of dst)pairs.push([N.d[i][j],i,j]);
+ pairs.sort((a,b)=>a[0]-b[0]);const out=[];
+ for(const[,i,j]of pairs){const q=Math.min(bal[i],-bal[j]);if(q>0){out.push({i,j,q});bal[i]-=q;bal[j]+=q}}
+ return out}
+const pf=g=>1-.25*Math.min(1.5,sum(S.heap[g])/Math.max(1,sum(S.used[g])));
+function context(){
+ const N=net(S.ways),F={},P={};
+ for(const g of GOODS){F[g]=flows(g,N);const b=PRICE[g]*pf(g);
+  P[g]=T.map((_,j)=>{const inn=F[g].filter(f=>f.j===j);if(inn.length)return b+inn.reduce((s,f)=>s+f.q*N.d[f.i][j],0)/inn.reduce((s,f)=>s+f.q,0);
+   if(S.made[g][j]-S.used[g][j]>0)return b;const src=T.map((_,i)=>i).filter(i=>S.made[g][i]>S.used[g][i]);return b+(src.length?Math.min(...src.map(i=>N.d[i][j])):.5)})}
+ return{N,F,P}}
+const yieldAt=(k,t)=>k==='sour'?(SOURLAND[t]||0):k==='good'?(GOODLAND[t]||0):k==='corn'?CORNLAND[t]:1;
+/* what one works would sell, eat and leave, in one year, with last year's tons */
+function reckon(k,t,own,frac,C,inMade){
+ const K=KIND[k],q=Math.round(K.q*frac*yieldAt(k,t)),magic=k==='bars'&&ours(own)&&fireAt(t);
+ const eats=k==='bars'?(magic?{sour:7,ore:2.5}:{wood:1,ore:2.5}):K.eats;
+ const inp=[];let paid=0;
+ for(const g in eats){const need=eats[g]*q;let p,from;
+  if(g==='wood'){p=9;from=t}
+  else if(RAW[g]){from=RAW[g].at.slice().sort((a,b)=>C.N.d[a][t]-C.N.d[b][t])[0];p=RAW[g].p+C.N.d[from][t]}
+  else{const c=T.map((_,i)=>i).filter(i=>S.made[g][i]-S.used[g][i]>0||S.heap[g][i]>=need&&need>0);
+   from=(c.length?c:[4]).sort((a,b)=>C.N.d[a][t]-C.N.d[b][t])[0];p=PRICE[g]*pf(g)+C.N.d[from][t]}
+  inp.push({g,q:Math.round(need),from,cost:need*p});paid+=need*p}
+ const flood=inMade?1:1-.25*q/Math.max(1,sum(S.used[k]));
+ const opts=T.map((_,j)=>{const m=S.made[k][j]-(j===t?(inMade||0):0);return{j,need:Math.max(0,S.used[k][j]-m)+.15*S.used[k][j],p:C.P[k][j]*flood-C.N.d[t][j]}}).sort((a,b)=>b.p-a.p);
+ let left=q,inc=0;const sells=[];
+ for(const o of opts){if(left<=0||o.p<=0)break;const s=Math.min(left,o.need);if(s<=0)continue;inc+=s*o.p;left-=s;sells.push({j:o.j,q:s})}
+ left=Math.round(left);
+ const wages=K.w*K.q*frac;
+ return{q,magic,inp,paid,wages,inc,left,sells,profit:Math.round(inc-paid-wages)}}
+function costOf(d){
+ if(d.type==='works'){const c=KIND[d.k].c,mud=S.judith===d.t?Math.round(c/3):0;return{c:c-mud,full:c,mud}}
+ const m=miles(d.a,d.b);let c=m*(d.kind==='canal'?80:30);const hill=HILLS.includes(d.a)||HILLS.includes(d.b);if(hill)c*=1.3;
+ return{c:Math.round(c),full:Math.round(c),mud:0,hill,m}}
+function wayTraffic(a,b,C){
+ let tot=0;const by={};
+ for(const g of GOODS)for(const f of C.F[g]){let i=f.i,n=0;while(i!==f.j&&n++<14){const j=C.N.nx[i][f.j];if((i===a&&j===b)||(i===b&&j===a)){tot+=f.q;by[g]=(by[g]||0)+f.q}i=j}}
+ return{tot,by}}
+const tolls=(kind,m,tons)=>tons*m*(kind==='canal'?.009:.003);
+const upkeep=(kind,m)=>m*(kind==='canal'?3:1);
+function worth(d,own,C){
+ if(d.type==='works')return reckon(d.k,d.t,own,1,C).profit/costOf(d).c;
+ const w={a:d.a,b:d.b,kind:d.kind,st:'up'};S.ways.push(w);const D=context();S.ways.pop();
+ const m=miles(d.a,d.b);return(tolls(d.kind,m,wayTraffic(d.a,d.b,D).tot)-upkeep(d.kind,m))/costOf(d).c}
+const band=r=>r<-.03?0:r<.03?1:r<.08?2:r<.15?3:r<.28?4:5;
+function guesses(d,C){
+ const r=worth(d,'you',C),key=[d.type,d.k||d.kind,d.t??d.a,d.b??'',S.year].join();
+ const g=Object.keys(PEOPLE).map(n=>({n,r:r+PEOPLE[n].bias+PEOPLE[n].err*noise(n+key)}));
+ g.forEach(x=>x.b=band(x.r));
+ if(g[0].b===g[1].b&&g[1].b===g[2].b){if(g[2].b>0)g[2].b--;else g[1].b++}
+ return g}
+const draftKey=d=>[d.type,d.k||d.kind,d.t??Math.min(d.a,d.b),d.b!=null?Math.max(d.a,d.b):''].join();
+function leanings(d,cost){
+ const what=d.k||d.kind;
+ const L=CHIEFS.map(c=>{let l=1+(c.like.includes(what)?2:0);if(cost>350)l--;if(c.n==='Hale')l+=cost<160?1:cost>250?-1:0;if(c.n==='Ott'&&(d.t===1||d.a===1||d.b===1))l++;return l});
+ let wait=0;L.forEach((l,i)=>{if(l<L[wait]||(l===L[wait]&&CHIEFS[i].c>CHIEFS[wait].c))wait=i});L[wait]--;
+ return{L,wait}}
+function chairs(d,C){
+ let D=C;if(d.type==='way'){S.ways.push({a:d.a,b:d.b,kind:d.kind,st:'up'});D=context();S.ways.pop()}
+ return T.map((_,i)=>{let l=0;
+  if(d.type==='way'){if(i===d.a||i===d.b)l+=3;else{let s=0;for(let j=0;j<12;j++)s+=C.N.d[i][j]-D.N.d[i][j];l+=s>1.2?2:s>.3?1:s>.05?0:-1}}
+  else{if(i===d.t)l+=3;else if(px(i,d.t)<150)l+=1;if(i!==d.t&&S.made[d.k][i]>sum(S.made[d.k])*.3)l-=2}
+  if(i===0||i===3||i===5)l+=1;return l})}
+const d6=()=>1+Math.floor(Math.random()*6);
+function slot(t){const n=S.works.filter(w=>w.t===t&&!w.free).length;const a=[-2.35,-.8,-1.57,2.75,.35,3.4,-.2,2.2][n%8],r=29+8*Math.floor(n/8);return[XY[t][0]+Math.cos(a)*r,XY[t][1]+Math.sin(a)*r]}
+function place(d,own,st,C,by){
+ const cost=costOf(d),gs=guesses(d,C).map(g=>({n:g.n,b:g.b,r:g.r}));let o;
+ if(d.type==='works'){let[x,y]=d.x!=null?[d.x,d.y]:slot(d.t);
+  const imp=GOODS.includes(d.k)?nearNeed(d.k,d.t):0;
+  o={id:++S.n,k:d.k,t:d.t,x,y,free:d.x!=null,own,st,cost:cost.c,mud:cost.mud,gs,hist:[],since:S.year,imp,by};S.works.push(o)}
+ else{o={id:++S.n,kind:d.kind,a:d.a,b:d.b,own,st,cost:cost.c,gs,hist:[],since:S.year};S.ways.push(o)}
+ return o}
+const nearNeed=(k,t)=>T.reduce((s,_,i)=>px(i,t)<=135?s+S.used[k][i]-S.made[k][i]:s,0);
+const BESIDE={forge:'a forge of ours',pit:'a coal pit',water:'the river or the sea',same:'another of its kind',any:'nothing in particular'};
+function isBeside(b,t,k){
+ if(b==='any')return true;if(b==='water')return WATER.includes(t);
+ if(b==='pit')return S.made.sour[t]+S.made.good[t]>0;
+ if(b==='same')return S.made[k][t]>0;
+ return S.works.some(w=>w.k==='bars'&&w.t===t&&ours(w.own)&&w.st==='up')}
+function habitFrom(w){
+ const h=w.hist[w.hist.length-1],pay=h&&h.profit>0?w.cost/(h.profit/h.frac):20;
+ return{k:w.k,beside:w.k!=='bars'&&isBeside('forge',w.t,w.k)?'forge':isBeside('pit',w.t,w.k)?'pit':isBeside('water',w.t,w.k)?'water':'any',
+  tons:[500,50,10,5,2].find(n=>w.imp>=n)||2,years:[5,8,12,20].find(n=>pay<=n)||20,runs:0,last:''}}
+function runHabit(n,ev){
+ const h=S.habits[n];if(!h)return;const P=PEOPLE[n],C=context();
+ const near=T.map((_,i)=>i).filter(i=>px(i,P.home)<=170);
+ const a=near.filter(i=>isBeside(h.beside,i,h.k)),b=a.filter(i=>nearNeed(h.k,i)>=h.tons);
+ const c=b.map(t=>{const d={type:'works',k:h.k,t};return{t,d,r:worth(d,'you',C)+P.bias+P.err*noise(n+t+S.year)}}).filter(x=>x.r>0&&1/x.r<=h.years).sort((x,y)=>y.r-x.r);
+ const say=(t,s)=>{h.last=s;ev.push({t,who:n,text:s})};
+ if(!a.length)return say(P.home,'found nothing to build beside.');
+ if(!b.length)return say(P.home,'found no place that lacks '+h.tons+' tons.');
+ if(!c.length)return say(P.home,'thinks it would take longer than '+h.years+' years.');
+ const p=costOf(c[0].d).c;
+ if(S.box<p)return say(c[0].t,'would build at '+T[c[0].t]+', but the box is too light.');
+ S.box-=p;h.runs++;place(c[0].d,'you','stakes',C,n);say(c[0].t,'sets stakes at '+T[c[0].t]+' for a '+KIND[h.k].n+', £'+p+' from your box.')}
+function shareOut(b,n,ok){/* spread n whole tons over the makers, largest first */
+ const tot=sum(b.map((v,i)=>ok(i)?v:0));if(!tot||!n)return b.map(()=>0);
+ const c=b.map((v,i)=>ok(i)?Math.trunc(n*v/tot):0);let r=n-sum(c);const o=b.map((v,i)=>i).filter(ok).sort((x,y)=>b[y]-b[x]);
+ for(let i=0;r!==0&&i<200;i++){const j=o[i%o.length],s=Math.sign(r);if(b[j]+c[j]+s>=0){c[j]+=s;r-=s}}return c}
+function january(){
+ const Y=S.year,ev=[],bk=[],reg=[],before=S.box;
+ /* April: the council */
+ const bills=[...S.works,...S.ways].filter(o=>o.st==='bill');
+ for(const o of bills){const roll=o.lean.map(l=>d6()+l>=5),yes=roll.filter(Boolean).length,t=o.t??o.a,nm=o.k?KIND[o.k].n+' at '+T[o.t]:o.kind+' from '+T[o.a]+' to '+T[o.b];
+  ev.push({t:5,who:'The council',text:'voted in April: '+yes+' for the '+nm+', '+(12-yes)+' against.',roll});
+  if(yes>=7){o.st='stakes';o.fresh=true;reg.push('The '+nm+' is law. Everybody pays, and it stands a year from now.')}
+  else{o.st='gone';reg.push('The law for the '+nm+' fell, '+yes+' to '+(12-yes)+'. The stakes are out of the ground.')}}
+ S.works=S.works.filter(w=>w.st!=='gone');S.ways=S.ways.filter(w=>w.st!=='gone');
+ /* what was staked is built, and runs from May */
+ for(const o of[...S.works,...S.ways])if(o.st==='stakes'&&!o.fresh){o.st='up';o.first=true}
+ for(const o of[...S.works,...S.ways])delete o.fresh;
+ const C=context(),eat={};for(const g of GOODS)eat[g]=arr({});
+ const mk={};for(const g of GOODS)mk[g]=arr({});
+ const fire=fireAt(0);
+ S.bm.bars[0]=fire?Math.max(S.bm.bars[0],250):Math.min(S.bm.bars[0],200);S.bu.sour[0]=fire?2230:0;
+ for(const w of S.works)if(w.st==='up'&&!w.old){const f=w.first?.6:1,r=reckon(w.k,w.t,w.own,f,C,w.q||0);
+  w.q=r.q;mk[w.k][w.t]+=r.q;for(const i of r.inp)if(eat[i.g])eat[i.g][w.t]+=i.q;
+  w.hist.push({y:Y,frac:f,...r});
+  if(ours(w.own)){bk.push({o:w,r});
+   if(w.first&&w.mud)ev.push({t:w.t,who:'Judith',text:'stood in the mud, and the '+KIND[w.k].n+' cost £'+w.mud+' less.'});
+   if(r.magic)ev.push({t:w.t,who:S.judith===w.t?'Judith':'Tobias, for Judith,',text:'made '+r.q+' tons of good iron from coal that nobody else can burn.'})}
+  else if(w.first)ev.push({t:w.t,who:w.own==='all'?'The council':OWNER[w.own].replace('’s',''),text:'has a '+KIND[w.k].n+' at '+T[w.t]+' now.'})}
+ ev.push(fire?{t:0,who:S.judith===0?'Judith':'Tobias, for Judith,',text:'kept the old ironworks on sour coal: '+S.bm.bars[0]+' tons of iron.'}:{t:0,who:'Nobody',text:'whispers at Garing. The ironworks burns wood again: '+S.bm.bars[0]+' tons.'});
+ /* the region answers */
+ for(const g of GOODS){
+  const grow=g==='sour'||g==='good'||g==='bars'?1:1.01;S.bu[g]=S.bu[g].map(v=>v*grow);
+  const U=S.bu[g].map((v,i)=>Math.round(v)+eat[g][i]);let B=S.bm[g].slice();const M=B.map((v,i)=>v+mk[g][i]);
+  const ex=sum(M)-sum(U),exp=i=>M[i]-U[i]>0&&B[i]>0;const old=B.slice();
+  if(ex>0&&g!=='sour'){const c=shareOut(B,-Math.floor(ex*.75),B.some((_,i)=>exp(i))?exp:i=>B[i]>0);B=B.map((v,i)=>v+c[i])}
+  if(ex<0){const h=Math.min(-ex,Math.floor(sum(S.heap[g])*.6)),c=shareOut(B,-ex-h,i=>B[i]>0);B=B.map((v,i)=>v+c[i])}
+  S.bm[g]=B;S.made[g]=B.map((v,i)=>v+mk[g][i]);S.used[g]=U;S.dh[g]=arr({});
+  let x=sum(S.made[g])-sum(U);
+  if(x>0){const i=S.made[g].map((v,i)=>[v-U[i],i]).sort((a,b)=>b[0]-a[0])[0][1];S.dh[g][i]=x;S.heap[g][i]+=x}
+  while(x<0){const i=S.heap[g].indexOf(Math.max(...S.heap[g]));const q=Math.min(-x,S.heap[g][i]);if(q<=0)break;S.heap[g][i]-=q;S.dh[g][i]-=q;x+=q}
+  if(x<0){const i=B.indexOf(Math.max(...B));S.bm[g][i]-=x;S.made[g][i]-=x}
+  B.map((v,i)=>[v-old[i],i]).filter(([c,i])=>Math.abs(c)>=Math.max(2,.08*old[i])&&!(g==='bars'&&i===0)).sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).slice(0,1).forEach(([c,i])=>reg.push(T[i]+' made '+Math.abs(c)+' tons '+(c<0?'less ':'more ')+NAME[g]+'.'))}
+ /* ways */
+ const D=context();
+ for(const w of S.ways)if(w.st==='up'){const m=miles(w.a,w.b),f=w.first?.6:1,tr=wayTraffic(w.a,w.b,D),tons=Math.round(tr.tot*f);
+  const inc=w.own==='all'?0:tolls(w.kind,m,tons),up=w.own==='all'?0:upkeep(w.kind,m)*f,top=Object.keys(tr.by).sort((a,b)=>tr.by[b]-tr.by[a])[0];
+  const r={frac:f,tons,inc,paid:0,wages:up,profit:Math.round(inc-up),top};w.hist.push({y:Y,...r});if(w.own!=='ashby')bk.push({o:w,r});
+  ev.push({t:w.a,t2:w.b,who:'The '+w.kind,text:'carried '+tons.toLocaleString('en')+' tons'+(top?', mostly '+NAME[top]:'')+'.'})}
+ /* money */
+ let co=0;for(const b of bk){if(mine(b.o.own))S.box+=b.r.profit;else if(b.o.own==='company')co+=b.r.profit}
+ S.box+=60;const paidOut=[{t:'Your part of the company',v:60}];
+ if(S.builder){S.box-=S.builder;paidOut.push({t:'The builder in the spare room',v:-S.builder});S.builder=0}
+ if(S.loan){if(S.box>=S.loan.per){S.box-=S.loan.per;S.loan.left--;paidOut.push({t:'Lydia Ashby',v:-S.loan.per});
+   if(!S.loan.left){for(const o of[...S.works,...S.ways])if(o.id===S.loan.id&&o.own==='pledge')o.own='you';reg.push('Lydia Ashby is paid. She seems a little sorry.');S.loan=null}}
+  else{const o=[...S.works,...S.ways].find(o=>o.id===S.loan.id);if(o){o.own='ashby';reg.push('You could not pay Lydia Ashby. The '+(o.k?KIND[o.k].n+' at '+T[o.t]:o.kind)+' stands where you put it, with her name on the gate.');ev.push({t:o.t??o.a,who:'Lydia Ashby',text:'takes what you pledged.'})}S.loan=null}}
+ if(S.box<0){const o=S.works.filter(w=>w.own==='you'&&w.st==='up').sort((a,b)=>a.hist.at(-1).profit-b.hist.at(-1).profit)[0];
+  if(o){const v=Math.round(o.cost/2);S.works=S.works.filter(w=>w!==o);S.box+=v;paidOut.push({t:'Sold: the '+KIND[o.k].n+' at '+T[o.t],v})}
+  if(S.box<0){paidOut.push({t:'The company covers the rest',v:-S.box});co+=S.box;S.box=0}}
+ S.plan=Math.max(40,Math.round((fire?420:150)+co));
+ /* rivals: the stakes for next year, by the same sums, without her gift */
+ const E=context(),R=[['thorne',['corn']],['ashby',['cloth']],['vance',['tools','nails','pots']]][S.turn++%3];
+ let best=null;for(const k of R[1])for(let t=0;t<12;t++){const v=reckon(k,t,R[0],1,E).profit/KIND[k].c;if(!best||v>best.v)best={v,k,t}}
+ S.year++;S.asked={};S.garth=false;if(S.keep&&S.year>=S.keep.until)S.keep=null;
+ if(best.v>.06){const[x,y]=slot(best.t);S.works.push({id:++S.n,k:best.k,t:best.t,x,y,own:R[0],st:'stakes',cost:KIND[best.k].c,hist:[]});ev.push({t:best.t,who:OWNER[R[0]].replace('’s',''),text:'puts stakes in the ground at '+T[best.t]+': a '+KIND[best.k].n+'.'})}
+ for(const n in PEOPLE)runHabit(n,ev);
+ for(const o of[...S.works,...S.ways])delete o.first;
+ return{year:Y,ev,bk,reg,paidOut,before,after:S.box,habitCost:0}}
+</script>
+<script id="ui">
+"use strict";
+const $=id=>document.getElementById(id),n0=x=>Math.round(x).toLocaleString('en'),cap=s=>s[0].toUpperCase()+s.slice(1),L=x=>(x<0?'−£':'£')+n0(Math.abs(x));
+const COL={you:'#a23b2a',pledge:'#a23b2a',company:'#2b5876',all:'#5c6a2c',vance:'#5f625f',thorne:'#5f625f',ashby:'#70477c'};
+const IC={
+ sour:'<path d="M3 20l3-7 5-2 3 4 4-2 3 7z" fill="#4a4a3e"/><path d="M8 12l3-6 4 2 1 5-3 2z" fill="#5d5b45"/><circle cx="8" cy="17" r="1.4" fill="#d6b43c"/><circle cx="14" cy="10" r="1.4" fill="#d6b43c"/><circle cx="16.500" cy="17" r="1.200" fill="#d6b43c"/>',
+ good:'<path d="M3 20l3-7 5-2 3 4 4-2 3 7z" fill="#16181a"/><path d="M8 12l3-6 4 2 1 5-3 2z" fill="#2c3034"/><path d="M10 9l2-1" stroke="#fff" stroke-width="1"/>',
+ bars:'<path d="M3 17h13l3-3H6zM3 17v3h13v-3M16 20l3-3v-3" fill="#8b979c" stroke="#3b474c"/><path d="M5 10h13l3-3H8zM5 10v3h13v-3M18 13l3-3V7" fill="#a6b1b5" stroke="#3b474c"/>',
+ tools:'<path d="M11 9l2 1-5 12-3-1z" fill="#99703f"/><path d="M6 5l10 4 4 0-2-4-10-3z" fill="#4c5a60"/>',
+ nails:'<path d="M5 4h6M8 4v15l-1 2-1-2V4M13 6h6M16 6v13l-1 2-1-2V6" stroke="#3b474c" stroke-width="2" fill="none"/>',
+ pots:'<path d="M8 3h8l-1 4c5 3 5 11 1 14H8C4 18 4 10 9 7z" fill="#b8643c"/><path d="M17 9c5 0 4 7 0 7" fill="none" stroke="#b8643c" stroke-width="2"/><path d="M6.500 13h11" stroke="#f0dcc4" stroke-width="1.500"/>',
+ cloth:'<path d="M4 7h13v13H4z" fill="#5a7fa0"/><path d="M17 7c4 0 4 6 0 6v7" fill="#7d9db8"/><path d="M4 11h13M4 15h13" stroke="#dfe8ee" stroke-width="1.200"/>',
+ corn:'<path d="M12 22V6" stroke="#8a6a1c" stroke-width="1.600"/><g fill="#d0a02e"><ellipse cx="12" cy="4.500" rx="1.800" ry="3"/><ellipse cx="8.500" cy="8" rx="1.700" ry="3" transform="rotate(-28 8.500 8)"/><ellipse cx="15.500" cy="8" rx="1.700" ry="3" transform="rotate(28 15.500 8)"/><ellipse cx="8.500" cy="13" rx="1.700" ry="3" transform="rotate(-28 8.500 13)"/><ellipse cx="15.500" cy="13" rx="1.700" ry="3" transform="rotate(28 15.500 13)"/></g>',
+ road:'<path d="M5 22C9 15 6 10 14 2h4c-6 8-3 13-7 20z" fill="#a98f63"/><path d="M9 20c3-6 1-10 6-16" stroke="#fff" stroke-dasharray="2 2" fill="none"/>',
+ canal:'<path d="M4 22C8 15 5 10 13 2h6c-6 8-3 13-7 20z" fill="#5e9ab4"/><path d="M7 14h8l-1.500 3h-5z" fill="#7a4d2c"/>'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+IC[k]+'</svg>';
+function face(o,cls){const h=o.h,s=o.s||'#efcdb0';
+ return '<svg class="'+(cls||'')+'" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="4" fill="'+(o.bg||'#dfe4d6')+'"/>'
+ +(o.long?'<path d="M10 20C8 6 36 6 34 20l1 15H9z" fill="'+h+'"/>':'')
+ +'<path d="M7 44c1-9 8-11 15-11s14 2 15 11z" fill="'+o.c+'"/><path d="M18 28h8v7l-4 3-4-3z" fill="'+s+'"/><ellipse cx="22" cy="21" rx="9" ry="10.500" fill="'+s+'"/>'
+ +(o.bald?'<path d="M13 19c-1-3-1 5 0 6M31 19c1-3 1 5 0 6" stroke="'+h+'" stroke-width="3" fill="none"/>':'<path d="M12.500 20C11 7 33 6 31.500 20c-2-5-5-6.500-9.500-6.500S14 15 12.500 20z" fill="'+h+'"/>')
+ +(o.bun?'<circle cx="22" cy="7" r="4.500" fill="'+h+'"/>':'')+(o.hat?'<path d="M9 13h26l-5-2V4H14v7z" fill="'+o.hat+'"/>':'')
+ +'<circle cx="18.500" cy="21" r="1.200" fill="#26221e"/><circle cx="25.500" cy="21" r="1.200" fill="#26221e"/>'
+ +(o.specs?'<g fill="none" stroke="#3a3a3a"><circle cx="18.300" cy="21" r="3"/><circle cx="25.700" cy="21" r="3"/></g>':'')
+ +(o.beard?'<path d="M13.500 23c1 12 16 12 17 0-3 4-5 3-8.500 3s-6 1-8.500-3z" fill="'+h+'"/>':'')
+ +'<path d="M19 '+(o.sad?27.5:26.5)+'q3 '+(o.sad?-1.5:2)+' 6 0" stroke="#8a4a3a" stroke-width="1.300" fill="none"/>'+(o.soot?'<path d="M14 24l3 1M28 17l2 1" stroke="#444" stroke-width="2"/>':'')+'</svg>'}
+const F={Judith:{h:'#7a3b1e',c:'#a23b2a',long:1},Tobias:{h:'#51361f',c:'#5a5348',soot:1},Edmund:{h:'#c49a4a',c:'#2f5e59'},Dorothy:{h:'#a9a9a2',c:'#5e5470',bun:1},
+ Pell:{h:'#2e2a26',c:'#6b4630',beard:1},Garth:{h:'#8a5a2c',c:'#47586b',soot:1},Ott:{h:'#777168',c:'#3b3b38',hat:'#3b3b38',beard:1},Crewe:{h:'#3c2a20',c:'#31617c',hat:'#22384a'},Hale:{h:'#c9c9c2',c:'#30302f',bald:1,specs:1,sad:1},
+ Lydia:{h:'#2b2422',c:'#70477c',bun:1},box:null};
+const boxIcon='<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="4" fill="#dfe4d6"/><path d="M8 18h28v17H8z" fill="#8c5f36"/><path d="M8 18c0-9 28-9 28 0z" fill="#a8764a"/><path d="M20 17h4v6h-4z" fill="#e2b13c"/></svg>';
+const lawIcon='<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="4" fill="#dfe4d6"/><path d="M12 7h20v28H12z" fill="#fff" stroke="#5c6a2c" stroke-width="1.500"/><path d="M16 13h12M16 17h12M16 21h8" stroke="#59655d"/><circle cx="27" cy="33" r="5" fill="#a23b2a"/></svg>';
+const fiveIcon='<svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="4" fill="#dfe4d6"/><g fill="#2b5876"><circle cx="12" cy="16" r="4"/><circle cx="22" cy="13" r="4"/><circle cx="32" cy="16" r="4"/><path d="M6 32c0-13 12-13 12 0zM16 30c0-14 12-14 12 0zM26 32c0-13 12-13 12 0z"/></g><path d="M5 31h34v4H5z" fill="#8c5f36"/></svg>';
+const die=n=>{const p={1:[[13,13]],2:[[8,8],[18,18]],3:[[8,8],[13,13],[18,18]],4:[[8,8],[18,8],[8,18],[18,18]],5:[[8,8],[18,8],[13,13],[8,18],[18,18]],6:[[8,7],[18,7],[8,13],[18,13],[8,19],[18,19]]}[n];
+ return '<svg class="die" viewBox="0 0 26 26" aria-label="die shows '+n+'"><rect x="2" y="2" width="22" height="22" rx="4" fill="#fff" stroke="#25302b" stroke-width="1.500"/>'+p.map(c=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="2.200" fill="#25302b"/>').join('')+'</svg>'};
+
+const LAND='M0 0H566C556 30 524 52 520 84C517 106 524 118 518 134C514 150 536 160 562 170C590 180 634 178 640 200C643 220 606 226 588 240C562 258 548 280 530 300C520 312 526 326 516 338C500 352 470 356 456 376C440 396 420 404 416 440H0Z';
+const RIVER='M210 60C226 100 196 130 212 165C220 186 224 206 240 226C268 262 306 284 348 284C400 284 430 300 462 314C480 322 494 328 514 332';
+let U;
+function freshUI(){return{sel:new Set([0,1,2,3]),good:'tools',over:null,mode:'look',from:null,draft:null,view:'hello',arg:null,msg:'',lamps:[],books:null,vote:null,timers:[]}}
+function stop(){U.timers.forEach(clearTimeout);U.timers=[]}
+function hint(){
+ if(U.msg)return U.msg;
+ if(U.mode==='works')return 'Click a town or open ground. It may stand anywhere.';
+ if(U.mode==='road'||U.mode==='canal')return U.from==null?'Click the town where the '+U.mode+' begins.':'From '+T[U.from]+' to where?';
+ return 'Click towns to choose them, or drag a box round several. Click open ground to build there.'}
+function drawDesk(){
+ const loan=S.loan?L(S.loan.per)+' to Lydia Ashby each January, '+S.loan.left+' left':'',owes=[S.builder?L(S.builder)+' to the builder by January':'',loan].filter(Boolean).join('; ')||'nothing';
+ const away=[S.garth?'Garth, at Skell, looking down a pit':'',S.judith!==0?'Judith, lives at '+T[S.judith]:''].filter(Boolean).join('; ')||'nobody';
+ $('desk').innerHTML='<div class="it"><small>The Marlows of Garing</small><b>January '+S.year+'</b></div><div class="it"><small>In your box</small><b>'+L(S.box)+'</b></div><div class="it"><small>Company’s plan this year</small><b>'+L(S.plan)+'</b></div><div class="it"><small>You owe</small><span>'+owes+'</span></div><div class="it"><small>Away</small><span>'+away+'</span></div><span class="sp"></span><button class="btn go" data-a="january">January '+(S.year+1)+'</button>'}
+function drawTools(){
+ const b=(m,t)=>'<button class="btn" data-a="mode" data-v="'+m+'" aria-pressed="'+(U.mode===m)+'">'+t+'</button>';
+ $('tools').innerHTML=b('look','Look')+b('works','Build a works')+b('road','A road')+b('canal','A canal')+'<span style="flex:1"></span><button class="btn" data-a="all" aria-label="Choose all towns">All</button><button class="btn" data-a="none" aria-label="Choose no town">None</button>'}
+function stake(x,y,c){return '<g stroke="'+c+'" stroke-width="2"><path d="M'+(x-7)+' '+(y+6)+'v-9M'+(x+7)+' '+(y+6)+'v-9M'+x+' '+(y+8)+'v-15"/><path d="M'+x+' '+(y-7)+'l8 3-8 3z" fill="'+c+'" stroke="none"/><path d="M'+(x-7)+' '+(y-1)+'h14" stroke-width="1" stroke-dasharray="2 2"/></g>'}
+function drawMap(){
+ const C=context(),g=U.over||U.good;let h='<path d="'+LAND+'" fill="#ccd5c2" stroke="#8d9a89" stroke-width="1.500"/>';
+ h+='<g fill="none" stroke="#a3b097" stroke-width="1.500">'+[[150,60],[165,84],[226,48],[120,92],[60,90],[48,142],[100,150],[140,120],[250,86],[30,110],[70,60]].map(p=>'<path d="M'+(p[0]-9)+' '+p[1]+'q9-15 18 0"/>').join('')+[[360,392],[378,404],[348,376],[372,418],[340,404]].map(p=>'<path d="M'+(p[0]-8)+' '+p[1]+'h6m4 0h6"/>').join('')+'</g>';
+ h+='<path d="'+RIVER+'" fill="none" stroke="#8fb4c4" stroke-width="4.500" stroke-linecap="round"/>';
+ h+='<g fill="none" stroke="#a9c7d2" stroke-width="1.200"><path d="M590 60q8-5 16 0t16 0M610 330q8-5 16 0t16 0M560 390q8-5 16 0t16 0M596 290q8-5 16 0t16 0"/></g>';
+ for(const w of S.ways){const[a,b]=[XY[w.a],XY[w.b]],up=w.st==='up',c=w.kind==='canal'?'#3d84a3':'#8f7443',ln='M'+a+'L'+b;
+  h+='<g class="thing" data-a="way" data-v="'+w.id+'" tabindex="0" role="button" aria-label="'+cap(w.kind)+' from '+T[w.a]+' to '+T[w.b]+'"><path class="ring" d="'+ln+'" stroke="#fff" stroke-width="12" opacity="0"/><path d="'+ln+'" stroke="'+c+'" stroke-width="'+(up?6:3)+'" '+(up?'':'stroke-dasharray="3 7"')+' fill="none"/>'+(up?'<path d="'+ln+'" stroke="#fff" stroke-width="1.200" stroke-dasharray="7 5"/>':'')+'</g>'}
+ if(U.draft&&U.draft.type==='way')h+='<path d="M'+XY[U.draft.a]+'L'+XY[U.draft.b]+'" stroke="'+(U.draft.kind==='canal'?'#3d84a3':'#8f7443')+'" stroke-width="5" stroke-dasharray="4 7"/>';
+ /* carts */
+ const all=!U.sel.size;
+ const fl=C.F[g].filter(f=>all||U.sel.has(f.i)!==U.sel.has(f.j)).sort((a,b)=>b.q-a.q).slice(0,6),mx=fl.length?fl[0].q:1;let lab='';const labs=[];
+ h+='<defs><marker id="ar" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0l8 4-8 4z" fill="#7a5a18"/></marker></defs>';
+ for(const f of fl){const a=XY[f.i],b=XY[f.j],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),u=[dx/l,dy/l],s=[a[0]+u[0]*13,a[1]+u[1]*13],e=[b[0]-u[0]*17,b[1]-u[1]*17],m=[(s[0]+e[0])/2-u[1]*l*.13,(s[1]+e[1])/2+u[0]*l*.13],w=1.8+6*Math.sqrt(f.q/mx);
+  h+='<path d="M'+s+'Q'+m+' '+e+'" fill="none" stroke="#b98a3a" stroke-width="'+w.toFixed(1)+'" opacity=".78" marker-end="url(#ar)"/>';
+  const at=k=>[(1-k)*(1-k)*s[0]+2*k*(1-k)*m[0]+k*k*e[0],(1-k)*(1-k)*s[1]+2*k*(1-k)*m[1]+k*k*e[1]],room=p=>Math.min(...XY.map(q=>Math.hypot((q[0]-p[0])*.75,q[1]+12-p[1])),...labs.map(q=>1.4*Math.hypot(q[0]-p[0],q[1]-p[1]))),L1=[.5,.4,.6,.3,.7].map(at).sort((p,q)=>Math.min(36,room(q))-Math.min(36,room(p)))[0];labs.push(L1);
+  lab+='<text class="halo" x="'+L1[0]+'" y="'+(L1[1]+4)+'" text-anchor="middle" font-size="12.500" fill="#5e430d">'+n0(f.q)+'</text>'}
+ T.forEach((t,i)=>{const[x,y]=XY[i],r=5+Math.sqrt(START.used.corn[i])/8,on=U.sel.has(i),from=U.from===i;
+  h+='<g class="town" data-a="town" data-v="'+i+'" tabindex="0" role="button" aria-pressed="'+on+'" aria-label="'+t+(on?', chosen':'')+'"><circle class="ring" cx="'+x+'" cy="'+y+'" r="'+(r+5)+'" fill="'+(from?'#a23b2a':on?'#e2b13c':'#ccd5c2')+'" fill-opacity="'+(on||from?1:0)+'" stroke="#fff" stroke-width="1" opacity="'+(on||from?1:.01)+'"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+(on?'#fff6dc':'#f4f3ea')+'" stroke="#25302b" stroke-width="1.700"/><path d="M'+(x-4)+' '+(y+3.500)+'v-4l4-3.500 4 3.500v4z" fill="#25302b"/><text class="halo" x="'+x+'" y="'+(y+r+16)+'" text-anchor="middle" font-size="14.500" fill="#25302b" '+(on?'font-weight="700"':'')+'>'+t+'</text></g>'});
+ for(const w of S.works){const c=COL[w.own],x=w.x,y=w.y;
+  h+='<g class="thing" data-a="work" data-v="'+w.id+'" tabindex="0" role="button" aria-label="'+cap(KIND[w.k].n)+' at '+T[w.t]+', '+OWNER[w.own]+(w.st==='up'?'':', stakes only')+'"><circle class="ring" cx="'+x+'" cy="'+y+'" r="15" fill="#fff" opacity="0.01"/>'
+  +(w.st==='up'?'<rect x="'+(x-10)+'" y="'+(y-10)+'" width="20" height="20" rx="3" fill="#fbfaf4" stroke="'+c+'" stroke-width="2.500"/><svg x="'+(x-7.5)+'" y="'+(y-7.5)+'" width="15" height="15" viewBox="0 0 24 24">'+IC[w.k]+'</svg>':stake(x,y,c))+'</g>'}
+ if(U.draft&&U.draft.type==='works'){const[x,y]=U.draft.x!=null?[U.draft.x,U.draft.y]:slot(U.draft.t);h+='<circle cx="'+x+'" cy="'+y+'" r="13" fill="none" stroke="#a23b2a" stroke-width="2.500" stroke-dasharray="4 3"/>'}
+ const j=XY[S.judith];h+='<g pointer-events="none"><circle cx="'+(j[0]+13)+'" cy="'+(j[1]+11)+'" r="6.500" fill="#a23b2a" stroke="#fff" stroke-width="1.200"/><path d="M'+(j[0]+13)+' '+(j[1]+6.500)+'c4 4 3 8 0 8.500c-3-.5-4-4 0-8.500z" fill="#ffd36b"/></g>';
+ h+=lab;
+ /* lamps of January */
+ const used=[];
+ U.lamps.forEach((l,i)=>{const[x,y]=l.t2!=null?[(XY[l.t][0]+XY[l.t2][0])/2,(XY[l.t][1]+XY[l.t2][1])/2]:XY[l.t],now=i===U.lamps.length-1;
+  h+='<circle '+(now&&U.running?'class="lamp"':'')+' cx="'+x+'" cy="'+y+'" r="26" fill="#ffd34d" opacity=".32" pointer-events="none"/>';
+  if(l.roll&&now)l.roll.forEach((v,k)=>h+='<circle cx="'+XY[k][0]+'" cy="'+(XY[k][1]-20)+'" r="6" fill="'+(v?'#4f6b57':'#a23b2a')+'" stroke="#fff" pointer-events="none"/>')});
+ const l=U.lamps[U.lamps.length-1];
+ if(l&&U.running){const y=XY[l.t][1]>330?XY[l.t][1]-88:XY[l.t][1]+38,w=250,x=Math.max(6,Math.min(424,XY[l.t][0]-125));
+  h+='<foreignObject x="'+x+'" y="'+y+'" width="'+w+'" height="74" pointer-events="none"><div xmlns="http://www.w3.org/1999/xhtml" style="background:#fffbe8;border:1.500px solid #c9982a;border-radius:4px;padding:4px 8px;font-size:13px;line-height:1.25"><b>'+l.who+'</b> '+l.text+'</div></foreignObject>'}
+ h+='<rect id="band" fill="#e2b13c" fill-opacity=".2" stroke="#8a621b" stroke-dasharray="4 3" width="0" height="0" pointer-events="none"/>';
+ $('map').innerHTML=h;return C}
+function drawTrade(C){
+ const sel=U.sel.size?[...U.sel]:T.map((_,i)=>i),all=sel.length===12,has=i=>sel.includes(i);
+ const names=all?'The whole region':sel.length>4?sel.length+' towns':sel.map(i=>T[i]).join(', ');
+ let h='<h2>'+names+' <span class="soft">in '+(S.year-1)+', tons</span></h2><div class="trow head"><span></span><span></span><span><span class="k1">made</span> and <span class="k2">used</span></span><span class="r">elsewhere</span><span class="r">in heaps</span></div>';
+ for(const g of GOODS){const m=sum(sel.map(i=>S.made[g][i])),u=sum(sel.map(i=>S.used[g][i])),hp=sum(sel.map(i=>S.heap[g][i])),dh=sum(sel.map(i=>S.dh[g][i]));
+  const inn=sum(C.F[g].filter(f=>!has(f.i)&&has(f.j)).map(f=>f.q)),out=sum(C.F[g].filter(f=>has(f.i)&&!has(f.j)).map(f=>f.q)),mx=Math.max(m,u,1);
+  h+='<button class="trow" data-a="good" data-v="'+g+'" aria-pressed="'+(U.good===g)+'">'+icon(g)+'<span>'+NAME[g]+'</span><span class="bars"><span class="bar"><i style="width:'+(62*m/mx)+'%;background:var(--made)"></i>'+n0(m)+'</span><span class="bar"><i style="width:'+(62*u/mx)+'%;background:var(--used)"></i>'+n0(u)+'</span></span><span class="r">'+([inn?n0(inn)+' came':'',out?n0(out)+' left':''].filter(Boolean).join('<br>')||'–')+'</span><span class="r">'+(hp||dh?n0(hp)+(dh>0?' <b class="nay">▲</b>'+n0(dh):dh<0?' <b class="yes">▼</b>'+n0(-dh):' ='):'–')+'</span></button>'}
+ $('trade').innerHTML=h}
+const chip=(a,v,i,t,s,gl)=>'<button class="chip'+(gl?' glow':'')+'" data-a="'+a+'" data-v="'+v+'">'+i+'<span>'+t+'<small>'+s+'</small></span></button>';
+function drawYours(){
+ $('people').innerHTML=chip('person','Judith',face(F.Judith),'Judith','lives at '+T[S.judith])+Object.keys(PEOPLE).map(n=>chip('person',n,face(F[n]),n,S.habits[n]?'builds '+many(S.habits[n].k):'at '+T[PEOPLE[n].home])).join('');
+ const o=S.works.filter(w=>ours(w.own)||w.own==='all').map(w=>({w,a:'work',i:icon(w.k),n:cap(KIND[w.k].n)+', '+T[w.t]})).concat(S.ways.filter(w=>w.own!=='ashby').map(w=>({w,a:'way',i:icon(w.kind),n:cap(w.kind)+', '+T[w.a]+' to '+T[w.b]})));
+ const bad=x=>{const h=x.w.hist.at(-1);return h&&x.w.gs&&x.w.own!=='all'?Math.max(h.profit<0?1:0,...x.w.gs.map(g=>Math.abs(g.r-h.profit/h.frac/x.w.cost))):0};
+ const gl=o.filter(x=>bad(x)>.12).sort((a,b)=>bad(b)-bad(a)).slice(0,3);
+ $('yours').innerHTML=o.map(x=>{const h=x.w.hist.at(-1);return chip(x.a,x.w.id,x.i,x.n,x.w.st==='bill'?'before the council in April':x.w.st==='stakes'?'stakes':x.w.old?'the company’s, old':x.w.own==='all'?'nobody’s':(x.w.own==='company'?'the company’s, ':'')+(h?'left '+L(h.profit):''),gl.includes(x))}).join('')}
+
+const btn=(a,v,t,c)=>'<button class="btn '+(c||'')+'" data-a="'+a+'" data-v="'+(v??'')+'">'+t+'</button>';
+const back=btn('close','','Back','quiet');
+const thing=d=>d.type==='works'?KIND[d.k].n+' at '+T[d.t]:d.kind+' from '+T[d.a]+' to '+T[d.b];
+function priceLine(d){const c=costOf(d);return '<b>'+L(c.c)+'</b>'+(c.mud?' <span class="soft">('+L(c.full)+', less '+L(c.mud)+' because Judith stands in the mud)</span>':'')+(c.hill?' <span class="soft">(hills in the way)</span>':'')}
+function drawCard(C){
+ const v=U.view,d=U.draft;let h='';
+ if(v==='hello')h='<h2>Your table</h2><p>All figures are true, and they are last year’s. What will be, nobody knows. Ask your family, they guess.</p><p class="soft">The small stakes at Carr are Abel Vance’s. The little flame is Judith.</p>';
+ if(v==='works'){
+  h='<h2>'+(d.k?cap(KIND[d.k].n):'A works')+(d.x!=null?' near ':' at ')+T[d.t]+'</h2><div class="kinds">'+GOODS.map(k=>'<button class="kind" data-a="kind" data-v="'+k+'" aria-pressed="'+(d.k===k)+'">'+icon(k)+KIND[k].n+'</button>').join('')+'</div>';
+  if(d.k){const r=reckon(d.k,d.t,'you',1,C),K=KIND[d.k];
+   const ground=d.k==='sour'?(SOURLAND[d.t]?'Sour coal lies here'+(SOURLAND[d.t]<1?', in a thin seam.':'.'):'Nobody has ever found sour coal here.'):d.k==='good'?(GOODLAND[d.t]?'Good coal lies here'+(GOODLAND[d.t]<1?', in a thin seam.':'.'):'Nobody has ever found good coal here.'):d.k==='corn'?(CORNLAND[d.t]>1?'Heavy, good land.':CORNLAND[d.t]<.7?'Thin, wet land.':'Middling land.'):'';
+   h+='<p>Costs '+priceLine(d)+'. Makes up to '+n0(r.q||K.q)+' tons a year. '+ground+' ';
+   if(r.inp.length)h+='Eats '+r.inp.map(i=>i.g==='wood'?'the wood of the hills round it':n0(i.q)+' tons of '+NAME[i.g]+' '+(i.from===d.t?'from '+T[d.t]+' itself':'from '+T[i.from]+', '+miles(i.from,d.t)+' miles')).join('; ')+'.';h+='</p>';
+   if(d.k==='bars')h+='<p class="say">'+(r.magic?'<b>The furnace whisperer:</b> here it burns sour coal, and the iron is good.':'Judith does not live here, so it burns wood like everybody’s.')+'</p>';
+   h+=faces(d,C)+'<div class="row">'+btn('purse','','Who pays?','go')+back+'</div>'}
+  else h+='<div class="row">'+back+'</div>'}
+ if(v==='way'){const m=miles(d.a,d.b),tr=wayTraffic(d.a,d.b,C),top=Object.keys(tr.by).sort((a,b)=>tr.by[b]-tr.by[a]).slice(0,3);
+  h='<h2>'+cap(thing(d))+'</h2><p>'+m+' miles. Costs '+priceLine(d)+'.</p><p>Last year '+(tr.tot?n0(tr.tot)+' tons went between them: '+top.map(g=>n0(tr.by[g])+' '+NAME[g]).join(', ')+'.':'nothing much went between them.')+'</p><p class="soft">'+(d.kind==='canal'?'A boat carries for about a fifth of what a cart asks. You have heard of railways, and nobody else has.':'On a good road a cart carries for half.')+'</p>'+faces(d,C)+'<div class="row">'+btn('purse','','Who pays?','go')+btn('swap','',d.kind==='canal'?'Make it a road':'Make it a canal')+back+'</div>'}
+ if(v==='purse'){const c=costOf(d).c,asked=S.asked[draftKey(d)];
+  const p=(a,i,t,s,no)=>'<button class="pay'+(no?' no':'')+'" data-a="'+a+'">'+i+'<span><b>'+t+'</b><small>'+s+'</small></span></button>';
+  h='<h2>Who pays '+L(c)+' for the '+thing(d)+'?</h2>'
+  +p('paybox',boxIcon,'You, from the box',S.box>=c?'It is yours, the gain and the loss.':'There are '+L(S.box)+' in it, '+L(c-S.box)+' too little.',S.box<c)
+  +p('company',fiveIcon,'The company',S.plan<c?'Its plan has only '+L(S.plan)+' this year.':asked?'They have said no to this once this year.':'It is the company’s, and makes next year’s plan larger. Asking costs a dinner, £5.',S.plan<c||asked||S.box<5)
+  +p('lydia',face(F.Lydia),'Lydia Ashby lends',S.loan?'One loan at a time. You still owe her '+S.loan.left+' payments.':'It is yours, and her pledge. Miss a year, and it is hers.',!!S.loan)
+  +p('law',lawIcon,'Everybody, by a law','It is nobody’s, and free for all, the Vances too. The council sits in April.')
+  +'<div class="row">'+btn('undraft','','Back','quiet')+'</div>'}
+ if(v==='lydia'){const c=costOf(d).c;
+  h='<h2>Three sizes</h2><div class="face">'+face(F.Lydia)+'<span>“You will have it by Friday, my dear.”</span></div>'
+  +[150,400,800].map(a=>{const per=Math.round(a*1.25/7),ok=a+S.box>=c;return '<button class="pay'+(ok?'':' no')+'" style="grid-template-columns:62px 1fr" data-a="borrow" data-v="'+a+'"><b style="font-size:19px">'+L(a)+'</b><span>'+L(per)+' each January, seven times<small>'+(ok?'After building, '+L(a+S.box-c)+' in the box.':'With your box that is still '+L(c-a-S.box)+' too little.')+'</small></span></button>'}).join('')
+  +'<p class="soft">Pledge: the '+thing(d)+'.</p><div class="row">'+btn('purse','','Back','quiet')+'</div>'}
+ if(v==='company'){const c=costOf(d).c,X=leanings(d,c),V=U.vote,w=l=>l>=3?'nods already':l===2?'leans your way':l===1?'either way':l===0?'leans away':'studies the ceiling';
+  h='<h2>Five round a goose</h2><p>'+cap(thing(d))+', '+L(c)+'. Three must agree. '+(X.wait===4?'Hale’s '+CHIEFS[4].plan:CHIEFS[X.wait].n+'’s '+CHIEFS[X.wait].plan)+' would have to wait.</p><div class="five">'
+  +CHIEFS.map((k,i)=>'<div>'+face(F[k.n],'f')+'<div>'+k.n+'</div><small>'+k.job+'</small>'+(V?die(V.d[i])+(V.done?(V.y[i]?'<span class="yes">yes</span>':'<span class="nay">no</span>'):'<small>…</small>'):'<small style="color:var(--ink)">'+w(X.L[i])+'</small>')+'</div>').join('')+'</div>';
+  if(!V)h+='<div class="row">'+btn('roll','','Ask them (a dinner, £5)','go')+btn('purse','','Back','quiet')+'</div>';
+  else if(V.done)h+=V.ok?'<p class="say">'+V.n+' of five. The company builds it.</p><div class="row">'+btn('done','','Put the stakes in','go')+'</div>':'<p class="say">Only '+V.n+' of five. The goose was good.</p><div class="row">'+btn('purse','','Who else could pay?','go')+back+'</div>'}
+ if(v==='law'){const X=chairs(d,C),yes=X.filter(l=>l>=2).length,no=X.filter(l=>l<=0).length;
+  h='<h2>A law for the '+thing(d)+'</h2><p>Twelve chairs, seven must say yes. Edmund has listened at Estham:</p><table><tr><td>For it, probably</td><td style="text-align:left">'+(X.map((l,i)=>l>=2?T[i]:0).filter(Boolean).join(', ')||'nobody')+'</td></tr><tr><td>Could go either way</td><td style="text-align:left">'+(X.map((l,i)=>l===1?T[i]:0).filter(Boolean).join(', ')||'nobody')+'</td></tr><tr><td>Would rather not pay</td><td style="text-align:left">'+(X.map((l,i)=>l<=0?T[i]:0).filter(Boolean).join(', ')||'nobody')+'</td></tr></table><p class="soft">If it passes, it stands a year later. You take no tolls and carry no loss.</p><div class="row">'+btn('bill','','Lay it before the council (£5)','go')+btn('purse','','Back','quiet')+'</div>'}
+ if(v==='work'){const w=S.works.find(w=>w.id===U.arg);if(!w)h='<h2>It is gone</h2>'+back;else{const r=w.hist.at(-1);
+  h='<h2>'+cap(KIND[w.k].n)+(w.free?' near ':' at ')+T[w.t]+'</h2><p>It is '+OWNER[w.own]+'.'+(w.by?' '+w.by+' built it, out of habit.':'')+'</p>';
+  if(w.old)h+=w.k==='bars'?'<p>Josiah built it. In '+(S.year-1)+' it made '+n0(S.bm.bars[0])+' tons and '+(S.bu.sour[0]?'burned '+n0(S.bu.sour[0])+' tons of sour coal.':'burned wood.')+' It fills the company’s plan.</p><p class="say">Only a house with Judith can burn that coal.</p>':'<p>In '+(S.year-1)+' it dug '+n0(S.bm.sour[1])+' tons. '+n0(S.heap.sour[1])+' lie on the heap.</p>';
+  else if(w.st==='bill')h+='<p>Stakes, until the council has voted in April.</p><p>Edmund counts '+w.lean.filter(l=>l>=2).length+' towns for it.</p>';
+  else if(w.st==='stakes')h+='<p>Only stakes yet. '+(ours(w.own)||w.own==='all'?'It stands by May and runs until January.':'Everybody can see them. It stands by May. You may still build before it, beside it, or something that feeds on it.')+'</p>'+(w.gs&&w.own!=='all'?said(w):'');
+  else if(r)h+=(ours(w.own)?bookOf(w,r)+said(w,r):'<p>It made '+n0(r.q)+' tons in '+r.y+'.</p>');
+  h+='<div class="row">'+(ours(w.own)&&!w.old&&r?btn('always',w.id,'ALWAYS','go'):'')+(w.own==='you'&&w.st==='up'&&!w.old?btn('sell',w.id,'Sell it for '+L(Math.round(w.cost/2))):'')+(w.own==='ashby'&&w.gs?btn('buyback',w.id,'Buy it back for '+L(w.cost)):'')+back+'</div>'}}
+ if(v==='wayc'){const w=S.ways.find(w=>w.id===U.arg);if(!w)h='<h2>It is gone</h2>'+back;else{const r=w.hist.at(-1);
+  h='<h2>'+cap(w.kind)+' from '+T[w.a]+' to '+T[w.b]+'</h2><p>It is '+OWNER[w.own]+'. '+miles(w.a,w.b)+' miles.</p>'+(w.st==='bill'?'<p>The council votes on it in April.</p>':w.st==='stakes'?'<p>Stakes in a long row. Boys pull them out and are chased.</p>':r?'<p>'+n0(r.tons)+' tons in '+r.y+(r.top?', mostly '+NAME[r.top]:'')+'. '+(w.own==='all'?'Free for everybody.':'Tolls '+L(r.inc)+', mending '+L(r.wages)+', left '+L(r.profit)+'.')+'</p>'+(w.own!=='all'?said(w,r):''):'')+'<p class="soft">There are few of these. They stay in your hands and never become a habit.</p><div class="row">'+(w.own==='ashby'?btn('buybackway',w.id,'Buy it back for '+L(w.cost)):'')+back+'</div>'}}
+ if(v==='person'){const n=U.arg;
+  if(n==='Judith')h='<div class="face" style="grid-template-columns:64px 1fr">'+face(F.Judith).replace('<svg','<svg style="width:64px;height:64px"')+'<span><h2>Judith Marlow, 26</h2>lives at '+T[S.judith]+'</span></div><p class="say"><b>The furnace whisperer.</b> Where she lives, the furnaces of the house burn sour coal, and the iron is good. Anybody else’s is spoiled by it.</p><p class="say"><b>Not afraid of mud.</b> A works that is built where she lives costs a third less.</p>'+(S.keep?'<p>Tobias keeps her fire at '+T[S.keep.t]+' through '+(S.keep.until-1)+'.</p>':'')+'<div class="row"><label for="mv">She could live at</label><select id="mv">'+T.map((t,i)=>'<option value="'+i+'"'+(i===S.judith?' selected':'')+'>'+t+'</option>').join('')+'</select>'+btn('move','','Pack the trunks')+back+'</div>';
+  else{const P=PEOPLE[n],hb=S.habits[n];h='<div class="face" style="grid-template-columns:64px 1fr">'+face(F[n]).replace('<svg','<svg style="width:64px;height:64px"')+'<span><h2>'+n+' Marlow, '+P.age+'</h2>lives at '+T[P.home]+'</span></div><p>'+P.what+'</p><p>Ledger '+P.led+' of 10: how near the truth the guesses are.</p>'
+   +(hb?'<h3>Carries a habit</h3><p class="say">'+plain(hb)+'</p><p class="soft">'+(hb.runs?'Built '+hb.runs+' so far. ':'')+(hb.last?'Last January: '+n+' '+hb.last:'Begins next January.')+'</p><div class="row">'+btn('rewrite',n,'Change the sentence')+btn('strike',n,'Strike it out')+back+'</div>':'<p class="soft">Carries no habit yet. Press ALWAYS on something you have built.</p><div class="row">'+back+'</div>')}}
+ if(v==='habit'){const H=U.habit,s=(f,o)=>'<select data-h="'+f+'" aria-label="'+f+'">'+o.map(([a,b])=>'<option value="'+a+'"'+(String(H[f])===String(a)?' selected':'')+'>'+b+'</option>').join('')+'</select>';
+  h='<h2>Always</h2><p class="sentence">We build '+s('k',GOODS.map(k=>[k,many(k)]))+' beside '+s('beside',Object.entries(BESIDE))+', where '+s('tons',[[2,'two tons or more'],[5,'five tons or more'],[10,'ten tons or more'],[50,'fifty tons or more'],[500,'five hundred or more']])+' come from elsewhere, and we wait '+s('years',[[5,'five'],[8,'eight'],[12,'twelve'],[20,'twenty']])+' years for our money.</p><p class="sentence">'+s('who',Object.keys(PEOPLE).map(n=>[n,n+(S.habits[n]&&n!==H.was?' (gives up the '+many(S.habits[n].k)+')':'')]))+' carries it.</p><p class="soft">'+H.who+' does this near '+T[PEOPLE[H.who].home]+', from your box, as well as '+(H.who==='Dorothy'?'she':'he')+' can guess.</p><div class="row">'+btn('sobeit','','So be it','go')+back+'</div>'}
+ if(v==='lights')h='<h2>'+S.running+' goes by</h2><p>'+U.lamps.map(l=>'<b>'+l.who+'</b> '+l.text).join('<br>')+'</p><div class="row">'+btn('skip','','To the books','go')+'</div>';
+ if(v==='books'){const B=U.books;h='<h2>What the books say of '+B.year+'</h2>';
+  const l=o=>o.k?cap(KIND[o.k].n)+', '+T[o.t]:cap(o.kind)+', '+T[o.a]+' to '+T[o.b];
+  h+='<table><tr><th></th><th>took</th><th>paid</th><th>left</th></tr>'+B.bk.map(b=>'<tr><td>'+l(b.o)+(b.o.own==='company'?' <span class="soft">(company’s)</span>':b.o.own==='all'?' <span class="soft">(nobody’s)</span>':'')+(b.r.frac<1?' <span class="soft">from May</span>':'')+(b.r.magic?'<br><span class="soft">furnace whisperer: '+n0(b.r.inp.find(i=>i.g==='sour').q)+' tons of sour coal</span>':'')+'</td><td>'+L(b.r.inc)+'</td><td>'+L(b.r.paid+b.r.wages)+'</td><td class="'+(b.r.profit<0?'nay':'')+'">'+L(b.r.profit)+'</td></tr>').join('')+B.paidOut.map(p=>'<tr><td>'+p.t+'</td><td></td><td></td><td class="'+(p.v<0?'nay':'')+'">'+L(p.v)+'</td></tr>').join('')
+  +(B.spent?'<tr><td>Built out of habit</td><td></td><td></td><td class="nay">'+L(-B.spent)+'</td></tr>':'')+'<tr class="sum"><td>In your box, '+L(B.before)+' before</td><td></td><td></td><td>'+L(B.after)+'</td></tr></table>';
+  const g=B.bk.filter(b=>b.o.gs&&b.o.own!=='all'&&b.o.hist.length===1);
+  if(g.length){const b=g[0],near=b.o.gs.slice().sort((x,y)=>Math.abs(x.r-b.r.profit/b.r.frac/b.o.cost)-Math.abs(y.r-b.r.profit/b.r.frac/b.o.cost))[0];h+='<div class="face">'+face(F[near.n])+'<span>'+near.n+' guessed nearest about the '+l(b.o).toLowerCase().replace(/, (.)/,(m,c)=>' at '+c.toUpperCase())+': “'+PEOPLE[near.n].w[near.b]+'”</span></div>'}
+  if(B.reg.length)h+='<h3>And the region</h3><p>'+B.reg.slice(0,6).join('<br>')+'</p>';
+  const mineNew=S.works.find(w=>ours(w.own)&&!w.old&&w.hist.length);
+  h+='<div class="row">'+(mineNew?btn('work',(B.bk.find(b=>b.o.k&&S.works.includes(b.o))||{o:mineNew}).o.id,'Look at the '+KIND[(B.bk.find(b=>b.o.k&&S.works.includes(b.o))||{o:mineNew}).o.k].n):'')+btn('close','','Close the books','go')+'</div>'}
+ $('card').innerHTML='<div tabindex="-1" id="cardtop" style="outline:none"></div>'+h}
+function plain(h){return 'We build '+many(h.k)+' beside '+BESIDE[h.beside]+', where '+h.tons+' tons or more come from elsewhere, and we wait '+h.years+' years for our money.'}
+const three=GS=>'<div class="three">'+GS.map(g=>'<div>'+face(F[g.n])+'<span>“'+PEOPLE[g.n].w[g.b]+'”<small>'+g.n+'</small></span></div>').join('')+'</div>';
+function faces(d,C){return '<h3>They guess</h3>'+three(guesses(d,C))}
+function said(w,r){if(!w.gs)return '';const off=r?w.gs.filter(g=>Math.abs(g.r-r.profit/r.frac/w.cost)>.12).length:0;return '<h3>'+(r?(off===3?'What they had guessed, all three far off':'What they had guessed'):'They guess')+'</h3>'+three(w.gs)}
+function bookOf(w,r){return '<table><tr><td>Made in '+r.y+(r.frac<1?', from May':'')+'</td><td>'+n0(r.q)+' tons</td></tr>'+(r.sells.length?'<tr><td>Sold at '+r.sells.slice(0,4).map(s=>T[s.j]).join(', ')+(r.sells.length>4?' and further':'')+'</td><td>'+L(r.inc)+'</td></tr>':'')+(r.left?'<tr><td>Unsold, on a heap</td><td>'+n0(r.left)+' tons</td></tr>':'')+r.inp.map(i=>'<tr><td>'+cap(NAME[i.g])+(i.g==='wood'?'':', '+n0(i.q)+' tons from '+T[i.from])+'</td><td>'+L(-i.cost)+'</td></tr>').join('')+'<tr><td>Hands</td><td>'+L(-r.wages)+'</td></tr><tr class="sum"><td>Left</td><td>'+L(r.profit)+'</td></tr></table>'}
+
+function draw(focus){
+ const a=document.activeElement,k=a&&a.dataset&&a.dataset.a?'[data-a="'+a.dataset.a+'"]'+(a.dataset.v!=null?'[data-v="'+a.dataset.v+'"]':''):null,box=a&&a.closest&&a.closest('#map,#card,#trade,#desk,#tools,#yours,#people');
+ drawDesk();drawTools();const C=drawMap();drawTrade(C);drawYours();drawCard(C);$('hint').textContent=hint();
+ if(focus)$('cardtop').focus({preventScroll:true});
+ else if(k){const e=(box&&document.querySelector('#'+box.id+' '+k));if(e)e.focus({preventScroll:true});else if(box&&box.id==='card')$('cardtop').focus({preventScroll:true})}
+ if(focus&&innerWidth<=760)$('card').scrollIntoView({block:'nearest'})}
+const show=(v,arg)=>{U.view=v;U.arg=arg??null;U.vote=null;draw(true)};
+function startWorks(t,x,y){U.draft={type:'works',k:null,t,x,y};U.msg='';U.mode='look';show('works')}
+function finish(o,m){U.draft=null;U.msg=m;U.mode='look';show(o.k?'work':'wayc',o.id)}
+const ACT={
+ again(){stop();S=fresh();U=freshUI();draw(true)},
+ mode(v){U.mode=v;U.from=null;U.draft=null;U.msg='';if(['works','way','purse','lydia','company','law'].includes(U.view))U.view='hello';draw()},
+ all(){U.sel=new Set(T.map((_,i)=>i));draw()},none(){U.sel=new Set();U.msg='No town chosen shows the whole region.';draw()},
+ good(v){U.good=v;U.over=null;draw()},
+ town(v){v=+v;U.msg='';if(U.mode==='works')return startWorks(v);
+  if(U.mode==='road'||U.mode==='canal'){if(U.from==null){U.from=v;return draw()}if(U.from===v){U.from=null;return draw()}
+   const a=U.from,b=v,kind=U.mode;if(S.ways.some(w=>w.kind===kind&&(w.a===a&&w.b===b||w.a===b&&w.b===a))){U.msg='There is one already.';U.from=null;return draw()}
+   U.draft={type:'way',kind,a,b};U.from=null;U.mode='look';return show('way')}
+  U.sel.has(v)?U.sel.delete(v):U.sel.add(v);draw()},
+ work(v){U.draft=null;show('work',+v)},way(v){U.draft=null;show('wayc',+v)},person(v){U.draft=null;show('person',v)},
+ kind(v){U.draft.k=v;U.good=v;draw()},
+ swap(){const d=U.draft,k=d.kind==='canal'?'road':'canal';if(S.ways.some(w=>w.kind===k&&(w.a===d.a&&w.b===d.b||w.a===d.b&&w.b===d.a)))U.msg='There is a '+k+' already.';else d.kind=k;draw()},
+ close(){U.draft=null;U.msg='';show('hello')},
+ purse(){show('purse')},undraft(){show(U.draft.type==='works'?'works':'way')},
+ paybox(){const c=costOf(U.draft).c;if(S.box<c){U.msg='The box is '+L(c-S.box)+' too light. Somebody else would have to pay.';return draw()}
+  const o=place(U.draft,'you','stakes',context());S.box-=c;finish(o,'Stakes in the ground. Everybody can see them.')},
+ company(){const c=costOf(U.draft).c;if(S.plan<c)U.msg='The company cannot find '+L(c)+' this year.';else if(S.asked[draftKey(U.draft)])U.msg='They have answered that. Ask again next January.';else if(S.box<5)U.msg='There is not even £5 for the goose.';else return show('company');draw()},
+ roll(){const d=U.draft,X=leanings(d,costOf(d).c);if(S.box<5){U.msg='There is not even £5 for the goose.';return draw()}S.box-=5;S.asked[draftKey(d)]=true;const fin=X.L.map(d6),y=fin.map((r,i)=>r+X.L[i]>=5),n=y.filter(Boolean).length;
+  let i=0;const tick=()=>{if(i++<7){U.vote={d:X.L.map(d6)};draw();U.timers.push(setTimeout(tick,90))}else{U.vote={d:fin,y,n,ok:n>=3,done:true};draw();const b=document.querySelector('#card .btn');if(b)b.focus({preventScroll:true})}};tick()},
+ done(){if(!U.vote||!U.vote.ok)return;const c=costOf(U.draft).c,o=place(U.draft,'company','stakes',context());S.plan-=c;finish(o,'The company’s stakes are in the ground.')},
+ lydia(){if(S.loan){U.msg='One loan at a time. '+S.loan.left+' payments are still to come.';return draw()}show('lydia')},
+ borrow(v){v=+v;const c=costOf(U.draft).c;if(v+S.box<c){U.msg='That is still '+L(c-v-S.box)+' too little.';return draw()}
+  const o=place(U.draft,'pledge','stakes',context());S.box+=v-c;S.loan={per:Math.round(v*1.25/7),left:7,id:o.id};finish(o,'Lydia Ashby counts it out twice.')},
+ law(){show('law')},
+ bill(){if(S.box<5){U.msg='Even the clerk wants £5.';return draw()}const C=context(),l=chairs(U.draft,C);S.box-=5;const o=place(U.draft,'all','bill',C);o.lean=l;finish(o,'The council votes on it in April.')},
+ always(v){const w=S.works.find(w=>w.id===+v),n=Object.keys(PEOPLE).find(n=>!S.habits[n])||'Tobias';U.habit={...habitFrom(w),who:n,was:null};show('habit')},
+ rewrite(n){U.habit={...S.habits[n],who:n,was:n};show('habit')},
+ strike(n){delete S.habits[n];U.msg='Struck out. '+n+' is a little relieved.';draw(true)},
+ sobeit(){const{who,was,...h}=U.habit;if(was&&was!==who)delete S.habits[was];S.habits[who]={...h,last:''};U.msg=who+' has it by heart. It begins next January.';show('person',who)},
+ sell(v){const w=S.works.find(w=>w.id===+v);if(!w)return;S.box+=Math.round(w.cost/2);S.works=S.works.filter(x=>x!==w);U.msg='Sold. It is taken down by people with a cart.';show('hello')},
+ buyback(v){const w=S.works.find(w=>w.id===+v);if(S.box<w.cost)U.msg='The box is '+L(w.cost-S.box)+' too light.';else{S.box-=w.cost;w.own='you';U.msg='Your name is on the gate again.'}draw()},
+ buybackway(v){const w=S.ways.find(w=>w.id===+v);if(S.box<w.cost)U.msg='The box is '+L(w.cost-S.box)+' too light.';else{S.box-=w.cost;w.own='you';U.msg='The tolls are yours again.'}draw()},
+ move(){const v=+$('mv').value;if(v===S.judith){U.msg='She lives there already.';return draw()}
+  const a=S.judith;if(a===0)S.keep={t:0,until:S.year+1};if(v===0)S.keep=null;S.judith=v;U.msg=v===0?'Judith is home, and the furnace knows it.':a===0?'Judith leaves for '+T[v]+'. Tobias keeps her fire at Garing for one year.':'Judith leaves for '+T[v]+'.';draw()},
+ january(){stop();U.draft=null;U.mode='look';U.from=null;U.msg='';S.running=S.year;const lit=S.box;U.books=january();
+  const B=U.books,sp=B.paidOut.reduce((s,p)=>s+p.v,0)+B.bk.reduce((s,b)=>s+(mine(b.o.own)||b.o.own==='ashby'&&b.r.inc!=null?b.r.profit:0),0);B.after=S.box;B.spent=Math.max(0,Math.round(lit+sp-S.box));
+  U.lamps=[];U.running=true;const ev=B.ev;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){U.lamps=ev;return ACT.skip()}
+  let i=0;U.view='lights';const step=()=>{if(i<ev.length){U.lamps.push(ev[i++]);draw(i===1);if(i===1){const b=document.querySelector('#card .btn');if(b)b.focus({preventScroll:true})}U.timers.push(setTimeout(step,1700))}else ACT.skip()};step()},
+ skip(){stop();U.running=false;U.lamps=U.books.ev.slice();show('books')}};
+function act(e){const b=e.target.closest('[data-a]');if(!b)return false;const a=b.dataset.a;
+ if(U.running&&a!=='skip'&&a!=='again'&&a!=='good'){ACT.skip();return true}
+ if(!['good','town','all','none','skip'].includes(a)&&U.lamps.length&&a!=='january')U.lamps=[];
+ if(['good','kind','all','person','work','way','purse'].includes(a))U.msg='';
+ ACT[a](b.dataset.v);return true}
+document.addEventListener('click',e=>{if(e.target.closest('#map'))return;act(e)});
+document.addEventListener('change',e=>{const h=e.target.dataset&&e.target.dataset.h;if(!h)return;U.habit[h]=h==='tons'||h==='years'?+e.target.value:e.target.value;draw();const s=document.querySelector('[data-h="'+h+'"]');if(s)s.focus()});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!U.running){U.mode='look';U.from=null;U.draft=null;U.msg='';show('hello');return}
+ if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('#map [data-a]')){e.preventDefault();act(e)}});
+const over=e=>{const b=e.target.closest&&e.target.closest('#trade [data-a=good]');const g=b?b.dataset.v:null;if(g!==U.over){U.over=g;drawMap()}};
+$('trade').addEventListener('mouseover',over);$('trade').addEventListener('mouseleave',()=>{if(U.over){U.over=null;drawMap()}});
+$('trade').addEventListener('focusin',over);$('trade').addEventListener('focusout',e=>{if(!e.relatedTarget||!$('trade').contains(e.relatedTarget)){if(U.over){U.over=null;drawMap()}}});
+/* the map by hand: a click, or a box drawn round several towns */
+const M=$('map');let from=null;
+const pt=e=>{const r=M.getBoundingClientRect();return[(e.clientX-r.left)*680/r.width,(e.clientY-r.top)*440/r.height]};
+M.addEventListener('pointerdown',e=>{if(e.button)return;from={p:pt(e),t:e.target,drag:false}});
+addEventListener('pointermove',e=>{if(!from)return;const p=pt(e);if(!from.drag&&Math.hypot(p[0]-from.p[0],p[1]-from.p[1])>8&&U.mode==='look')from.drag=true;
+ if(from.drag){const b=$('band');b.setAttribute('x',Math.min(p[0],from.p[0]));b.setAttribute('y',Math.min(p[1],from.p[1]));b.setAttribute('width',Math.abs(p[0]-from.p[0]));b.setAttribute('height',Math.abs(p[1]-from.p[1]))}});
+addEventListener('pointercancel',()=>{from=null;draw()});
+addEventListener('pointerup',e=>{if(!from)return;const f=from,p=pt(e);from=null;
+ if(U.running)return ACT.skip();
+ if(f.drag){const inn=T.map((_,i)=>i).filter(i=>XY[i][0]>=Math.min(p[0],f.p[0])&&XY[i][0]<=Math.max(p[0],f.p[0])&&XY[i][1]>=Math.min(p[1],f.p[1])&&XY[i][1]<=Math.max(p[1],f.p[1]));
+  if(inn.length){U.sel=new Set(inn);U.msg=''}return draw()}
+ const el=f.t.closest('[data-a]');
+ if(el&&(U.mode==='look'||el.dataset.a==='town'))return act({target:f.t});
+ if(U.mode==='road'||U.mode==='canal'){U.msg='A '+U.mode+' goes from a town to a town.';return draw()}
+ const land=M.querySelector('path');let on=true;try{const q=M.createSVGPoint();q.x=p[0];q.y=p[1];on=land.isPointInFill(q)}catch(_){}
+ if(!on){U.msg='That is the sea. Even the Vances do not build there.';return draw()}
+ let t=0;XY.forEach((_,i)=>{if(Math.hypot(XY[i][0]-p[0],XY[i][1]-p[1])<Math.hypot(XY[t][0]-p[0],XY[t][1]-p[1]))t=i});
+ U.lamps=[];startWorks(t,p[0],p[1])});
+S=fresh();U=freshUI();draw();
+</script>
+</body>
+</html>
