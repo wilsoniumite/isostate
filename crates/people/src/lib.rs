@@ -553,10 +553,6 @@ impl Part for People {
             match call {
                 Call::Opened { owner: Party::Group(id), purse, store } => self.opened(look, &kit, *id, *purse, *store, tray),
                 Call::TownGone { town, into } => ended.push((*town, *into)),
-                Call::Failed { who: Party::Group(id), to, pledge: Some(books::Pledge::Houses(street)) } => {
-                    let id = self.now(*id);
-                    if let Some(g) = self.group(id) { roofs::loses_house(look, g, *street, *to, tray); }
-                }
                 Call::Built { for_whom: Party::Group(id), what, .. } | Call::GivenUp { for_whom: Party::Group(id), what, .. } => {
                     let id = self.now(*id);
                     if let Some(g) = self.group_mut(id) { roofs::built(look, g, what, matches!(call, Call::Built { .. })); }

@@ -303,6 +303,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     g.roofs.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
     if g.roofs.out < 1.0 { (g.roofs.out, g.roofs.since) = (0.0, None); } else if g.roofs.since.is_none() { g.roofs.since = Some(ctx.day); }
 
+    is_put_out(ctx, town, g, tray);
     house_in_the_street(ctx, town, g, homes, tray);
 }
 
@@ -487,13 +488,37 @@ impl Mortgage {
     }
 }
 
-/// A family has not paid what stood on its house: whoever lent on it has it, as far as the debt goes, and it
-/// looks for a room.
-pub(crate) fn loses_house(look: &board::Look, g: &Group, street: StreetId, to: Party, tray: &mut Tray) {
-    let Some(s) = look.land.streets.get(street) else { return };
-    for h in s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0) {
-        tray.ground(g.party(), TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: 0 });
-        tray.ground(g.party(), TAG_ROOMS, GroundAct::HandHouses { street, build: h.build, built: h.built, count: h.own, from: g.party(), to });
+/// Whoever has not paid for a year what stands on his house loses it to whoever lent on it, as many houses of a
+/// group as the debt comes to at what they would let for, and at least one. With that the debt is done with. A
+/// debt whose house has fallen goes on standing.
+///
+/// The seller lent, and no bank knows of it: so he comes for it himself (`banks` looks after its own loans).
+fn is_put_out(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
+    let me = g.party();
+    if g.roofs.street[1] <= 0.0 { return; }
+    for id in ctx.look.books.owes(me) {
+        let deal = ctx.look.books.deal(id);
+        let Terms::Loan { owed, against: Pledge::Houses(street), .. } = deal.terms else { continue };
+        if (deal.missed as f64) < ctx.given(&HOUSE_WAITED_FOR) || matches!(deal.to, Party::Bank(_)) { continue; }
+        let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
+        let waits = cost::lends_at(&ctx.look, town.id, facts::LoanKind::Safe).unwrap_or(ctx.given(&cost::WAITING));
+        let (mut left, mut any) = (owed.to_f64(), false);
+        for h in s.houses.iter().filter(|h| h.owner == me && h.own > 0) {
+            if left <= 0.0 { break; }
+            let rooms = cost::rooms_in(ctx.look.facts, h.build, h.storeys);
+            let each = (town.shelf.rent * 12.0 * rooms * maths::annuity(waits, 60.0)).max(1e-6);
+            let n = ((left / each).ceil().max(1.0) as u32).min(h.own);
+            left -= n as f64 * each;
+            any = true;
+            // Nobody lives in them when they are handed over, and in the others they live as before.
+            tray.ground(me, TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: 0 });
+            tray.ground(me, TAG_ROOMS, GroundAct::HandHouses { street, build: h.build, built: h.built, count: n, from: me, to: deal.to });
+            if h.own > n { tray.ground(me, TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - n }); }
+            let gone = (n as f64 * rooms) as f32;
+            g.roofs.street = [(g.roofs.street[0] - gone).max(0.0), (g.roofs.street[1] - n as f32).max(0.0)];
+            (g.rooms, g.lasting) = ((g.rooms - gone).max(0.0), (g.lasting - gone).max(0.0));
+        }
+        if any { tray.book(me, TAG_ROOMS, BookAct::WriteOff { deal: id, coin: owed }); }
     }
 }
 
