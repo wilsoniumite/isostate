@@ -278,6 +278,8 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let one = |but: &[IdeaId]| run_but(look, but, w.town, line.recipe, line.size / n, a_year / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true);
     let (old, new) = (one(&without)?, one(&with)?);
     let (olds, helps) = (machine::in_a_run(look, w.town, line.recipe, &old, &without), machine::in_a_run(look, w.town, line.recipe, &new, &with));
+    // Where hands, or what stands there, do it for less the machine is of no use to him.
+    if new.each >= old.each * (1.0 - 1e-6) { return Some((Gain { pays: 0.0, weighs: 0.0 }, 0.0)); }
     // Those that stand there already, or would be bought anyway, are no reason for or against.
     let more = |h: &&Help| !olds.iter().any(|o| o.good == h.good) || facts.goods[h.good].lasts_years <= 0.0;
     let mut laid_out = 0.0;
