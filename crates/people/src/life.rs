@@ -11,7 +11,7 @@ use crate::given::*;
 use crate::group::{Group, Kid, Kind, MEN, WAGES, WOMEN, decade, whole};
 use crate::passing::{Pass, PassWhy};
 use crate::purse::{heads, mouths};
-use crate::town::{Ages, Ctx, Out, Town};
+use crate::town::{Ages, Ctx, Out, Town, Turn};
 use crate::{learning, working};
 use base::*;
 use board::LivesOn;
@@ -112,7 +112,7 @@ fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     for (i, k) in g.kids.iter_mut().enumerate() {
         take(k.born, &mut k.n, 1000 + i as i64);
     }
-    town.counted.died += dead as f64;
+    town.counted.add(Turn::Died, dead as f64);
     // The town's usual dangers, for the length of a life here.
     let weight = (g.heads() as f64 / town.face.people.max(1.0)).min(1.0);
     for (r, d) in town.risk.iter_mut().zip(danger) {
@@ -198,8 +198,8 @@ fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
         let year = ctx.now.floor() as i16;
         g.kids.push(Kid { born: year, n: [live - boys, boys], ..Kid::default() });
     }
-    town.counted.born += born as f64;
-    town.counted.died += (born - live) as f64;
+    town.counted.add(Turn::Born, born as f64);
+    town.counted.add(Turn::Died, (born - live) as f64);
 }
 
 /// A child leaves when its pay covers a room and a living, and stays longer where rooms are

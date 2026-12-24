@@ -98,7 +98,7 @@ pub fn tell(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
             continue;
         };
         for (tonnes, forth) in [(out, *forth), (back, !*forth)] {
-            if tonnes > 0.0 { tray.way(who, 0, WayAct::Pass { link: *link, forth, tonnes: tonnes as f32, people: 0.0 }); }
+            if tonnes > 0.0 { tray.way(who, 0, WayAct::Pass { link: *link, forth, tonnes: tonnes as f32, people: 0.0, near: true }); }
         }
         let due = Coin::from_f64(l.toll[0].to_f64() * l.length_m / 1000.0 * (out + back));
         if due.is_some()

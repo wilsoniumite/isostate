@@ -63,7 +63,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let size = if travellers > 40_000.0 { 4 } else if travellers > 9000.0 { 3 } else if travellers > 1500.0 { 2 } else if travellers > 200.0 { 1 } else { 0 };
     // The outline decides in the end: a yard has no station house, and a small one no hall.
     let passengers = travellers >= 1.0 || tonnes <= 0.0;
-    let goods = tonnes > 0.0 && (site.edge.area_m2() > 9_000.0 || !passengers);
+    let goods = tonnes > 0.0 && (site.edge.area_m2() > 6_500.0 || !passengers);
 
     if passengers {
         let mut size: u8 = size;

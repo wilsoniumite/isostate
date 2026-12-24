@@ -536,7 +536,7 @@ fn crop(c: &mut raw::Crop, names: &Names, lost: &mut Vec<String>) -> Stands {
 fn herd(h: &mut raw::Herd, names: &Names, lost: &mut Vec<String>) -> Stands {
     names.need("good", [&h.good])?;
     names.need("idea", &h.knows)?;
-    for gives in [&mut h.gives, &mut h.killed] {
+    for gives in [&mut h.gives, &mut h.killed, &mut h.calf] {
         gives.retain(|key, _| {
             let stands = key == PULL || names.has("good", key);
             if !stands {

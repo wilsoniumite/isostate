@@ -193,7 +193,8 @@ fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
 
 /// A sum shown as a sum, and beside it the same sum for the next best.
 fn sum(c: &Ctx, w: &Word, lines: &[(Word, f64)], beside: Option<&(Said, Vec<f64>)>, unit: Unit) -> El<Act> {
-    let col = 86.0;
+    // One column alone has room for the unit as well.
+    let col = if beside.is_some() { 86.0 } else { 160.0 };
     let cell = |n: f64, last: bool| wide(col, row(0.0, vec![spring(), El::Text { text: c.num(n, unit), look: if last { if n >= 0.0 { TextLook::Good } else { TextLook::Bad } } else { TextLook::Number } }]));
     let mut heads = vec![fill(term(name(c, w), TextLook::Body, tip(w.clone())))];
     if let Some((said, _)) = beside {

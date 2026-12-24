@@ -155,6 +155,10 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
     }
+    // A house of twelve rooms wants more hands than one of three.
+    if let Some(w) = ctx.kit.home_things {
+        g.wants[w].heads *= g.large_house(ctx.given(&HOUSE_ROOMS)) as f32;
+    }
     let (child, aged) = ctx.kit.food.map_or((1.0, 1.0), |w| (ctx.kit.wants[w].young, ctx.kit.wants[w].old));
     g.mouths = (young * child + grown + old * aged) as f32;
 }
@@ -228,7 +232,7 @@ pub(crate) fn mouths(g: &Group) -> f64 {
 
 /// Finds the worth of a coin at which so many pounds a year are just spent, and the plan
 /// that goes with it.
-fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
+pub(crate) fn set_worth(ctx: &Ctx, town: &Town, g: &mut Group, spend: f64) {
     let kit = ctx.kit;
     let shelf = &town.shelf;
     let left = spend - g.rent as f64;

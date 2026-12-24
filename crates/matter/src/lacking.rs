@@ -131,7 +131,7 @@ impl Ground<'_> {
         }
         for herd in all.herds.rows().iter().filter(|h| self.knows(&h.knows)) {
             gives.insert(herd.good);
-            gives.extend(herd.gives.iter().chain(&herd.killed).map(|(g, _)| *g));
+            gives.extend(herd.leaves());
         }
         if all.plants.rows().iter().any(|p| p.timber_m3_ha > 0.0) {
             gives.extend(all.good(load::TIMBER));

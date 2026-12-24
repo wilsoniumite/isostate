@@ -80,7 +80,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
 
     // The house comes first, and by custom most of it falls to the women.
     let homes = g.homes();
-    let asks = homes * ctx.given(&HOUSE_HOURS) * times.house + small * ctx.given(&CHILD_HOURS);
+    let asks = homes * ctx.given(&HOUSE_HOURS) * times.house * g.large_house(ctx.given(&HOUSE_ROOMS)) + small * ctx.given(&CHILD_HOURS);
     let house = (asks - g.spared as f64 - help * long).max(asks * ctx.given(&HOUSE_LEAST));
     let by_women = ctx.given(&HOUSE_BY_WOMEN);
     let (w, m) = (days[WOMEN] * by_women, days[MEN] * (1.0 - by_women));

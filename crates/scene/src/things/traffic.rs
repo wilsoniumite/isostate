@@ -11,7 +11,7 @@ use super::course::Course;
 use super::given::*;
 use super::index::Here;
 use super::put::*;
-use super::{around, inks, people, places, seen, ways as laid};
+use super::{around, inks, people, seen, ways as laid};
 use crate::Mover;
 use crate::inner::Bench;
 use base::*;
@@ -164,7 +164,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let key = link.key.and(n as u64);
     let half = around::half_way(here.sight, id).max(3.0);
     // From afar fewer go there, and larger.
-    let larger = places::larger(b.size);
+    let larger = super::afar::larger(b.size);
     let seen_from_afar = |own: Chance| larger <= 1.0 || own.why("seen from afar").happens(1.0 / larger);
     let tracks = link.lanes.max(1) as usize;
     let one_track = course.medium == Medium::Rail && tracks < 2;
@@ -292,7 +292,8 @@ fn pieces(b: &mut Bench, here: &Here, s: &Stream, way: usize, own: Chance) -> Ve
     // Bought some time in the last dozen years, and not before there were any.
     let made = |since: i32| decade((year - own.why("how old it is").below(14) as i32).max(since));
     let load = |own: Chance| -> Load {
-        let Some(list) = &s.load[way] else { return Load::Empty };
+        // Where nobody says what it is there is some of everything that is carted about.
+        let Some(list) = &s.load[way] else { return [Load::Crates, Load::Coal, Load::Sacks, Load::Crates, Load::Timber, Load::Barrels, Load::Coal][own.why("what it carries").below(7) as usize] };
         let weights: Vec<f64> = list.iter().map(|l| l.1 as f64).collect();
         own.why("what it carries").pick(&weights).map_or(Load::Empty, |i| list[i].0)
     };
