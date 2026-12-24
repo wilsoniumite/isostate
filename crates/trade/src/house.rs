@@ -208,7 +208,8 @@ impl House {
             reckons: (key.0 % 7) as u8,
             first_coin: Coin::NONE,
             from: None,
-            trust: TrustLine { since: look.day, ..TrustLine::default() },
+            // In an old country nobody remembers when most houses began.
+            trust: TrustLine { since: if look.day.0 < 0 { look.day + -(look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 } else { look.day }, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,
             borrows: 0.0,

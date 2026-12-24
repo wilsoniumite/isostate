@@ -134,7 +134,9 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     });
     // Wages, rents and taxes that he is behind with come before every lender, today as on the day on which he fails
     // (`fail`). Whoever did not ask for them lent on a barn that was his hands' already.
-    let first = worth::owes(look, who).1;
+    // And whoever sold him goods on trust has the same right to them as a lender.
+    let [had, comes, ..] = cost::both_ways(look, who, None);
+    let first = worth::owes(look, who).1 + (had - comes).max(0.0);
     let most = (bears - first - owed).max(0.0);
     let likes = if waits { 0.0 } else { bears / (bears + first + owed + asks.min(most)).max(1e-9) };
     Read { most, likes }

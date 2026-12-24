@@ -47,6 +47,7 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       homes of each town would give for what they cannot have
   --wishes
   --towns             at the end: every town
+  --works             at the end: how works stand, what the idle ones lack, and what the others ended of
   --ideas             at the end, for every idea: who knows it, who goes by it and why the rest do not
   --stopwatch         how long each step of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
@@ -116,6 +117,7 @@ struct Asked {
     first: Vec<GoodId>,
     wishes: bool,
     towns: bool,
+    works: bool,
     ideas: bool,
     stopwatch: bool,
 }
@@ -141,6 +143,7 @@ impl Asked {
             })?,
             wishes: args.flag("wishes"),
             towns: args.flag("towns"),
+            works: args.flag("works"),
             ideas: args.flag("ideas"),
             stopwatch: args.flag("stopwatch"),
         })
@@ -217,6 +220,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         stopwatch::lists(&world);
     }
     if asked.towns { towns(world.board()); }
+    if asked.works {
+        println!("\nHow works stand");
+        for l in world.how_works_stand() { println!("  {l}"); }
+    }
     if asked.books { books(&world, &setup); }
     if asked.limits { limits(); }
     for good in &asked.first { first(&world, *good); }
@@ -336,6 +343,7 @@ fn books(world: &World, setup: &Setup) {
     }
 
     debts(world, setup);
+    on_trust(world, setup);
 
     println!("\n  Goods since the first day, by what they weigh: come, gone, there now, in tonnes");
     let mut goods: Vec<(f64, String)> = tally
@@ -352,6 +360,48 @@ fn books(world: &World, setup: &Setup) {
     goods.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     for (_, line) in goods.iter().take(30) { println!("    {line}"); }
     println!("    {} kinds of goods in all", goods.len());
+}
+
+/// Goods that were had and not paid for yet: who waits for whom, and how it has gone so far.
+fn on_trust(world: &World, setup: &Setup) {
+    let (books, today) = (world.books(), world.today());
+    let kind = |p: Party| match p {
+        Party::Works(_) => "works",
+        Party::Firm(_) => "firms",
+        Party::Merchant(_) => "merchants",
+        Party::Group(_) => "families",
+        Party::Farms(_) => "farms",
+        Party::Bank(_) => "banks",
+        _ => "others",
+    };
+    // By who sold and who bought: how many, pounds, pounds that are behind, pounds times days that they run.
+    let mut sums: BTreeMap<(&str, &str), [f64; 4]> = BTreeMap::new();
+    let (mut passed_on, mut goods): (f64, BTreeMap<GoodId, f64>) = (0.0, BTreeMap::new());
+    for (_, d) in books.deals() {
+        let Terms::Trust { owed, good, backs } = &d.terms else { continue };
+        let s = sums.entry((kind(d.to), kind(d.from))).or_default();
+        let owed = owed.to_f64();
+        s[0] += 1.0;
+        s[1] += owed;
+        if d.behind.is_some() { s[2] += owed; }
+        s[3] += owed * d.until.map_or(0, |u| u - d.since) as f64;
+        *goods.entry(*good).or_default() += owed;
+        if !backs.is_empty() { passed_on += owed; }
+    }
+    println!("\n  Goods had on trust and not yet paid for, in pounds");
+    for ((to, from), [n, owed, behind, days]) in &sums { println!("    {owed:>14.2}  {from} owe {to}, {n:.0} promises, {behind:.2} of it behind, given {:.0} days", days / owed.max(1e-9)); }
+    let (mut gave, mut lost, mut kept, mut late, mut failed) = (0.0, 0.0, 0.0, 0.0, 0);
+    for (_, n) in books.names() {
+        gave += n.gave.to_f64();
+        lost += n.lost.to_f64();
+        kept += n.kept.to_f64();
+        late += n.late.to_f64();
+        if n.failed_on.is_some_and(|d| today - d < 365) { failed += 1; }
+    }
+    println!("    {passed_on:>14.2}  of it passed on to others. By what people remember: {gave:.0} given, {lost:.0} lost; {kept:.0} paid on the day, {late:.0} not; {failed} could not pay on some day of the last year");
+    let mut goods: Vec<(f64, GoodId)> = goods.into_iter().map(|(g, c)| (c, g)).collect();
+    goods.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    println!("    for {}", goods.iter().take(12).map(|(c, g)| format!("{} {c:.0}", setup.facts.goods[*g].name)).collect::<Vec<_>>().join(", "));
 }
 
 /// Who owes how much to whom and at what rate, what the banks think of it, and what is left lying

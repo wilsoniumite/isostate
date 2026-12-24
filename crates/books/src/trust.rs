@@ -77,6 +77,7 @@ impl Names {
         name.fade(day);
         name
     }
+    pub fn all(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.names.iter().map(|(who, n)| (*who, n)) }
     pub fn name(&self, who: Party) -> Option<&Name> { self.names.get(&who) }
     pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.pairs.get(&(seller, buyer)) }
 
@@ -143,7 +144,7 @@ pub(crate) fn paid_before(b: &mut Books, id: DealId, paid: Coin, day: Day) {
 }
 
 /// Nobody paid it, a month after its day. Whoever has it goes to the one from whom he got it.
-fn send_back(b: &mut Books, id: DealId, on: Day) {
+pub(crate) fn send_back(b: &mut Books, id: DealId, on: Day) {
     let holder = (b.deals[id].to, b.deals[id].to_purse);
     let Terms::Trust { owed, good, backs } = &mut b.deals[id].terms else { return };
     let (owed, good) = (*owed, *good);

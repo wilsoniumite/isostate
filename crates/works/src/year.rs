@@ -41,7 +41,7 @@ pub enum Step {
     /// Pulled down for what is in it.
     Scrap { line: usize },
     /// Of many small ones, this share gives up.
-    Fewer { line: usize, share: f64 },
+    Fewer { line: usize, share: f64, why: Word },
     /// More plant, or a better one in place of an old one; on its own ground, or `apart`,
     /// as a second works of the same firm.
     Build { prospect: Box<Prospect>, change: bool, apart: bool },
@@ -85,18 +85,20 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 if w.small && l.count > 1 {
                     let idle = 1.0 - l.runs / l.most(facts).max(1e-9);
                     if brings < gross && l.poor as f64 >= look.given(&POOR_WEEKS) * 0.5 {
-                        steps.push(Step::Fewer { line: n, share: 0.5 });
+                        steps.push(Step::Fewer { line: n, share: 0.5, why: no_pay(w, l, look).word });
                     } else if idle > look.given(&IDLE_MANY) && w.accounts.earns() < w.standing() * w.mind.patience * 0.5 {
                         // Too many for the custom there is: a part of what is too much
                         // gives up each year, and the rest live.
-                        steps.push(Step::Fewer { line: n, share: (idle - look.given(&IDLE_FEW)).max(0.0) * look.given(&IDLE_GO) });
+                        // If they had what they work up, it is custom that is lacking.
+                        let why = if l.able < look.given(&LIT_WITH) { no_pay(w, l, look).word } else { Word::new("works.closed.too_many") };
+                        steps.push(Step::Fewer { line: n, share: (idle - look.given(&IDLE_FEW)).max(0.0) * look.given(&IDLE_GO), why });
                     }
                     // And in good years and bad somebody dies without an heir, or takes a place in a counting
                     // house. His shop is empty, and whoever sees that may open one.
-                    steps.push(Step::Fewer { line: n, share: look.given(&GIVES_UP) });
+                    steps.push(Step::Fewer { line: n, share: look.given(&GIVES_UP), why: Word::new("works.closed.no_heir") });
                     warm += 1;
                 } else if w.small && look.luck(w.key, "the last one gives up").nth(n as i64).happens(look.given(&GIVES_UP)) {
-                    steps.push(Step::Fewer { line: n, share: 1.0 });
+                    steps.push(Step::Fewer { line: n, share: 1.0, why: Word::new("works.closed.no_heir") });
                 } else if !w.small && n == 0 && look.luck(w.key, "nobody goes on with it").happens(look.given(&GIVES_UP_LARGE)) {
                     steps.push(Step::Close { why: Said::new("works.closed.no_heir") });
                     return steps;
@@ -461,8 +463,13 @@ impl Works {
                 }
                 Step::Light { line } => self.light(id, line, look, tray),
                 Step::Scrap { line } => gone.push(line),
-                Step::Fewer { line, share } => {
-                    if self.fewer(id, line, share, look, tray) { gone.push(line); }
+                Step::Fewer { line, share, why } => {
+                    let had = self.works[id].lines[line].count;
+                    let empty = self.fewer(id, line, share, look, tray);
+                    let shops = had - self.works[id].lines[line].count;
+                    let last = empty && self.works[id].lines.iter().all(|l| l.count == 0 || l.cold.is_some());
+                    if shops > 0 { self.ended(look.day, true, why, u32::from(last), shops); }
+                    if empty { gone.push(line); }
                 }
                 Step::Build { prospect, change, apart } => self.build_on(id, *prospect, change, apart, look, tray),
                 Step::Save { coin } => {
@@ -580,9 +587,18 @@ impl Works {
         self.start(id, firm, p, None, means, false, change, look, tray);
     }
 
+    /// Writes down what works end of.
+    fn ended(&mut self, day: Day, small: bool, why: Word, works: u32, shops: u32) {
+        let n = self.ends.entry((day.year(), small, why)).or_default();
+        n[0] += works;
+        n[1] += shops;
+    }
+
     /// The fires go out. Everybody goes home, what is on the shelves is sold off, and the
     /// walls stand there for whoever wants them.
     pub(crate) fn close(&mut self, id: WorksId, why: Said, look: &Look, tray: &mut Tray) {
+        let shops = if self.works[id].small { self.works[id].lines.iter().filter(|l| l.count > 0).map(|l| l.count).sum() } else { 1 };
+        if shops > 0 { self.ended(look.day, self.works[id].small, why.word.clone(), 1, shops); }
         let w = &mut self.works[id];
         let hands = w.hours() / day_hours(look, w.town);
         for l in &mut w.lines {

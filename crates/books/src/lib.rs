@@ -305,6 +305,9 @@ pub enum BookAct {
     /// is good for it from then on. What he gets for it is an act of its own. If it is the word of that same
     /// owner, it is kept with that. Tells which promise the other has now. Refused for one that is behind.
     HandOn { deal: DealId, purse: PurseId, much: Coin },
+    /// Whoever has such a promise goes back with it to the last who passed it on, and has his word for it from
+    /// now on; that one has the claim on the debtor again. Happens by itself a month after a day on which nobody paid.
+    GoesBack { deal: DealId },
     /// Somebody else keeps this shop now. What was said of how the last one paid is forgotten.
     Anew { who: Party },
     /// By the player, or silver from a mine to the mint. Counted apart.
@@ -390,6 +393,8 @@ impl Books {
     pub fn has(&self, id: StoreId, good: GoodId) -> Amount { self.stores.get(id).map_or(Amount::NONE, |s| stock::has(&s.goods, good)) }
     /// What people say of how somebody pays for what he has on trust. None of whoever never had anything so.
     pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
+    /// Everybody of whom anything is said, in the order of their names.
+    pub fn names(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.trust.all() }
     /// What a seller has seen of a buyer himself.
     pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.trust.known(seller, buyer) }
     /// For an id out of the books themselves, as with [`Books::purse`].

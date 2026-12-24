@@ -443,6 +443,8 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
     let claims: f64 = look.books.is_owed(who).into_iter().map(|d| match look.books.deal(d).terms {
         Terms::Loan { owed, .. } => owed.to_f64(),
+        // Goods that others had and will pay for. Of one who is behind already nobody expects anything.
+        Terms::Trust { owed, .. } => if look.books.deal(d).behind.is_some() { 0.0 } else { owed.to_f64() },
         // What lies at a house that is shut comes back in part, some day.
         Terms::Savings { owed } => if matches!(look.books.deal(d).from, Party::Bank(b) if look.books.is_shut(b)) { 0.0 } else { owed.to_f64() },
         _ => 0.0,
@@ -477,14 +479,14 @@ pub(crate) fn has(look: &Look, who: Party, patience: f64) -> Has {
     all
 }
 
-/// What somebody owes: all their loans, and what they are behind with on everything that
+/// What somebody owes: all their loans and what they had on trust, and what they are behind with on everything that
 /// comes before a lender.
 pub(crate) fn owes(look: &Look, who: Party) -> (Vec<(DealId, Coin)>, f64) {
     let (mut loans, mut first) = (Vec::new(), 0.0);
     for id in look.books.owes(who) {
         let deal = look.books.deal(id);
         match deal.terms {
-            Terms::Loan { owed, .. } => loans.push((id, owed)),
+            Terms::Loan { owed, .. } | Terms::Trust { owed, .. } => loans.push((id, owed)),
             Terms::Savings { .. } | Terms::Owned { .. } => {}
             _ => first += deal.behind.to_f64(),
         }

@@ -244,7 +244,9 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     // What the coin does not reach for he would have on trust, from whoever knows him.
     let trusted = w.tab.line.a_month.is_some();
     if !spend.is_some() && !trusted { return; }
-    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: i32::from(trusted), pledge: None };
+    // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
+    let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
+    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, now + soon), spend, days: how, pledge: None };
     tray.bid(w.town, w.shelves[s].ware, bid);
 }
 

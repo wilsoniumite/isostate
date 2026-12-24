@@ -79,7 +79,7 @@ fn heir(look: &Look, who: Party) -> Option<Party> {
 
 /// Nobody is left of them. The lenders have what there is, and what is over belongs to all.
 fn falls_to_all(look: &Look, tray: &mut Tray, who: Party) {
-    let owed = |d: &DealId| match look.books.deal(*d).terms { Terms::Loan { owed, .. } if owed.is_some() => Some(owed), _ => None };
+    let owed = |d: &DealId| match look.books.deal(*d).terms { Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some() => Some(owed), _ => None };
     let debts: Vec<(DealId, Coin)> = look.books.owes(who).into_iter().filter_map(|d| Some((d, owed(&d)?))).collect();
     if !debts.is_empty() {
         let coin: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p)).sum();

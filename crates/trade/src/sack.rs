@@ -320,9 +320,12 @@ impl House {
             left = Some((w.desk, coin - most.min(Coin::from_f64(w.finds))));
             // And beyond that on trust, as far as whoever sells it lets him.
             let trusted = self.trust.a_month.is_some();
+            // He pays today where his purse is as full as he likes it, and keeps what is in it where it is not.
+            let full = spare.to_f64() > self.desks[w.desk as usize].outlay as f64 * look.given(&PURSE_WEEKS);
+            let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;
-                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: i32::from(trusted), pledge: None });
+                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how, pledge: None });
             }
         }
     }

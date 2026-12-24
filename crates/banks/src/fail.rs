@@ -56,7 +56,8 @@
 
 use crate::Banks;
 use crate::given;
-use crate::memory::{Bank, Called, Winding, at};
+use crate::memory::{Bank, Called, Hurt, Winding, at};
+use crate::on_trust;
 use crate::worth;
 use base::*;
 use board::{Call, Door, Happening, LivesOn, Look, Thing, Tray, What};
@@ -139,6 +140,14 @@ pub(crate) fn name_of(who: Party) -> Arg {
     }
 }
 
+/// Why somebody could not pay: another took him along, or he owed more than he had.
+fn because(has: f64, owes: f64, along: Option<&Hurt>) -> Said {
+    match along {
+        Some(h) => Said::new("banks.failed.taken_along").with(name_of(h.by)).with(Arg::Coin(h.coin)),
+        None => Said::new("banks.failed.owes_more").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes))),
+    }
+}
+
 /// Whoever takes over a stranger's debtors pays for them what they would bring if they had to pay now.
 fn ledger_goes_for(look: &Look, good: Coin) -> Coin { good.share(1.0 - worth::haste(look, &given::HASTE_GOING)) }
 
@@ -160,7 +169,7 @@ impl Banks {
 
 impl Bank {
     /// Looks into every borrower who has missed a payment, each about once a month.
-    pub fn look_into(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub fn look_into(&mut self, look: &Look, me: BankId, hurt: &[Hurt], tray: &mut Tray) {
         let late: Vec<DealId> = self
             .loans
             .iter()
@@ -177,11 +186,26 @@ impl Bank {
             // Two loans of one borrower are one question.
             if done.contains(&who) { continue; }
             done.push(who);
-            self.judge(look, me, id, who, tray);
+            self.judge(look, me, id, who, hurt, tray);
         }
     }
 
-    fn judge(&mut self, look: &Look, me: BankId, id: DealId, who: Party, tray: &mut Tray) {
+    /// Those of its town who have been waited for in vain for the price of goods.
+    pub fn wait_in_vain(&mut self, look: &Look, me: BankId, late: &[(TownId, DealId)], hurt: &[Hurt], tray: &mut Tray) {
+        let town = self.town;
+        let from = late.partition_point(|l| l.0 < town);
+        let here = late[from..].iter().take_while(|l| l.0 == town);
+        let mut done: Vec<Party> = Vec::new();
+        for (_, id) in here {
+            if done.is_empty() && !on_trust::on_duty(look, me, self.town) { return; }
+            let who = worth::head(look, look.books.deal(*id).from);
+            if done.contains(&who) { continue; }
+            done.push(who);
+            self.judge(look, me, *id, who, hurt, tray);
+        }
+    }
+
+    fn judge(&mut self, look: &Look, me: BankId, id: DealId, who: Party, hurt: &[Hurt], tray: &mut Tray) {
         let family = worth::family(look, who);
         let mut has = worth::Has::default();
         let (mut loans, mut first) = (Vec::new(), 0.0);
@@ -195,6 +219,13 @@ impl Bank {
         let me_party = Party::Bank(me);
         if has.kept >= first + owed {
             let deal = look.books.deal(id);
+            // Whoever sold him goods waits another quarter, all of them alike.
+            for (id, _) in &loans {
+                let d = look.books.deal(*id);
+                if matches!(d.terms, Terms::Trust { .. }) && d.behind.is_some() {
+                    tray.book(me_party, 0, BookAct::Alter { deal: *id, terms: d.terms.clone(), until: Some(look.day + on_trust::GIVEN_TIME) });
+                }
+            }
             let Terms::Loan { days, .. } = deal.terms else { return };
             // Half as long again as it was to run, from today.
             let from = deal.until.map_or(look.day, |u| Day(u.0.max(look.day.0)));
@@ -227,7 +258,14 @@ impl Bank {
         for (loan, owed) in &loans {
             let deal = look.books.deal(*loan);
             let lost = *owed - owed.share(bears);
-            lost_by.push((deal.to_purse, lost.to_f64()));
+            // A promise that was passed on goes back to whoever is good for it, and he loses by it.
+            let (loser, purse) = on_trust::stands_for(look, *loan);
+            lost_by.push((purse, lost.to_f64()));
+            if matches!(deal.terms, Terms::Trust { .. }) {
+                if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
+                if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost }); }
+                if bears > 0.0 { tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + on_trust::GIVEN_TIME) }); }
+            }
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
             // An attorney has lost nothing himself. He tells what those lost whose papers he minds.
             if deal.to == me_party || self.door == Door::Notary { lost_here += lost.to_f64(); }
@@ -258,16 +296,21 @@ impl Bank {
             for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 
-        let deal = look.books.deal(id);
-        let Terms::Loan { against, .. } = deal.terms else { return };
+        let against = if let Terms::Loan { against, .. } = look.books.deal(id).terms { Some(against) } else { None };
         // A firm, a merchant or a company has owners, and they change. A town, the state, the
         // farms of a district and a household stay who they are, with less debt.
         let to = match who {
             Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Project(_) => self.new_owner(look, me, who),
             _ => who,
         };
-        tray.call(Call::Failed { who, to, pledge: Some(against) });
-        self.tell_failed(look, me, who, has.kept, first + owed, lost_here, tray);
+        tray.call(Call::Failed { who, to, pledge: against });
+        let along = on_trust::taken_along(hurt, who, first + owed - has.kept);
+        if against.is_none() {
+            let waited: Vec<Party> = loans.iter().filter(|l| matches!(look.books.deal(l.0).terms, Terms::Trust { .. })).map(|l| on_trust::stands_for(look, l.0).0).collect();
+            let lost: f64 = loans.iter().map(|l| l.1.to_f64()).sum::<f64>() * (1.0 - bears);
+            return self.tell_not_paid(look, me, who, [has.kept, first + owed, lost], waited, along, tray);
+        }
+        self.tell_failed(look, me, who, has.kept, first + owed, lost_here, along, tray);
     }
 
     /// Whoever takes over: somebody of this town who lives by business, or by what they own,
@@ -291,7 +334,7 @@ impl Bank {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn tell_failed(&self, look: &Look, me: BankId, who: Party, has: f64, owes: f64, lost: f64, tray: &mut Tray) {
+    fn tell_failed(&self, look: &Look, me: BankId, who: Party, has: f64, owes: f64, lost: f64, along: Option<&Hurt>, tray: &mut Tray) {
         // The borrower's own story is told by whoever runs it. This is the bank's side of it,
         // so that a crash can be followed from the loan that failed first.
         let what = if matches!(who, Party::State | Party::Council(_)) { What::TreasuryShort } else { What::FirmFailed };
@@ -305,9 +348,30 @@ impl Bank {
             of: vec![Thing::Bank(me), Thing::Town(self.town)],
             at: look.board.towns.get(self.town).map(|t| t.middle),
             said: Said::new(if private { "banks.failed.neighbour" } else { "banks.failed.borrower" }).with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Coin(Coin::from_f64(lost))),
-            because: Some(Said::new("banks.failed.owes_more").with(Arg::Coin(Coin::from_f64(has))).with(Arg::Coin(Coin::from_f64(owes)))),
+            because: Some(because(has, owes, along)),
             // A loss of a tenth of what the bank owns is ordinary news.
             weight: (lost / beside * 10.0).min(10.0) as f32,
+        });
+    }
+
+    /// Somebody failed who owed for goods. It is the town's news and not the bank's: who waited, and whether he himself was
+    /// taken along by another.
+    #[allow(clippy::too_many_arguments)]
+    fn tell_not_paid(&self, look: &Look, me: BankId, who: Party, [has, owes, lost]: [f64; 3], mut waited: Vec<Party>, along: Option<&Hurt>, tray: &mut Tray) {
+        waited.sort_unstable();
+        waited.dedup();
+        let mut of = vec![Thing::Bank(me), Thing::Town(self.town)];
+        of.extend(waited.iter().chain([&who]).filter_map(|p| match p { Party::Works(w) => Some(Thing::Works(*w)), Party::Firm(f) => Some(Thing::Firm(*f)), _ => None }));
+        let people = look.board.towns.get(self.town).map_or(1.0, |t| (t.people + t.country) as f64).max(1.0);
+        tray.tell(Happening {
+            day: look.day,
+            what: What::FirmFailed,
+            of,
+            at: look.board.towns.get(self.town).map(|t| t.middle),
+            said: Said::new("banks.failed.on_trust").with(name_of(who)).with(Arg::Town(self.town)).with(Arg::Coin(Coin::from_f64(owes))).with(Arg::Number(waited.len() as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(lost))),
+            because: Some(because(has, owes, along)),
+            // By how many are hurt, and by what is gone beside a shilling a head of the town and its land.
+            weight: (0.2 * waited.len() as f64 + lost / (people * 0.05)).min(10.0) as f32,
         });
     }
 

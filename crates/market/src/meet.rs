@@ -380,9 +380,11 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
     let mut sold = 0i64;
     for (bid, gets) in gets.iter_mut() {
         let coin = bids[*bid as usize].spend.0.max(0);
-        let mut lacks = *gets - within(*gets, coin, price);
-        *gets -= lacks;
         let pairs = &trust.pairs[of_bid(trust.pairs, *bid as usize)];
+        let with_coin = within(*gets, coin, price);
+        let first = bids[*bid as usize].days == crate::TRUST_FIRST && !pairs.is_empty();
+        let mut lacks = if first { *gets } else { *gets - with_coin };
+        *gets -= lacks;
         if lacks <= 0 || pairs.is_empty() { continue; }
         // The keenest steps are paid with coin. Of the rest he wants no more than he would have at the dearer price.
         for (at, (_, _, ask)) in sources.iter().enumerate() {
@@ -400,6 +402,8 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
             lacks -= amount;
             sold += amount;
         }
+        // What nobody would let him have he pays for after all.
+        if first { *gets = lacks.min(with_coin); }
     }
     let mut at = 0;
     for (bid, gets) in gets.iter() {
@@ -502,31 +506,34 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
             let more = within(wishes.max(0), coin, price);
             if !trusted.is_empty() {
                 if wishes <= 0 { break; }
-                let mut buys_here = |amount: i64, each: i64, later: bool, left: &mut i64| {
+                let mut buys_here = |amount: i64, each: i64, later: bool, left: &mut i64, here: &mut i64| {
                     out.trades.push(Trade { ask: ask as usize, bid: i as usize, amount: Amount(amount), price: Price(each), later });
                     (sold, paid, last, opened) = (sold + amount, paid + costs(amount, price) as i128, last.max(price), opened.max(door + 1));
-                    (got, here) = (got + amount, here + amount);
+                    got += amount;
+                    *here += amount;
                     *left -= amount;
                 };
-                let with_coin = more.min(slate.left[door]);
-                let with_coin = if costs(with_coin, price) > coin { buys(coin, price).min(with_coin) } else { with_coin };
-                if with_coin > 0 {
-                    coin -= costs(with_coin, price);
-                    buys_here(with_coin, price, false, &mut slate.left[door]);
-                }
-                let rest = (wishes - with_coin.max(0)).min(slate.left[door]);
-                if rest > 0
-                    && let Ok(n) = trust.pairs[trusted.clone()].binary_search_by_key(&(ask as usize), |t| t.ask)
-                {
-                    let n = trusted.start + n;
-                    let dear = trust.pairs[n].price(price);
-                    let room = slate.trusts[n].min(slate.lets[ask as usize]);
-                    let amount = if dear <= -keen { within(rest, room, dear) } else { 0 };
-                    if amount > 0 {
+                let here_on_trust = trust.pairs[trusted.clone()].binary_search_by_key(&(ask as usize), |t| t.ask).ok().map(|n| trusted.start + n);
+                let first = bid.days == crate::TRUST_FIRST;
+                for on_trust in [first, !first] {
+                    let rest = (much_left(step, keen, price, &here)).min(slate.left[door]);
+                    if rest <= 0 { break; }
+                    if on_trust {
+                        let Some(n) = here_on_trust else { continue };
+                        let dear = trust.pairs[n].price(price);
+                        let room = slate.trusts[n].min(slate.lets[ask as usize]);
+                        let amount = if dear <= -keen { within(rest, room, dear) } else { 0 };
+                        if amount <= 0 { continue; }
                         let owes = costs(amount, dear);
                         slate.trusts[n] -= owes;
                         slate.lets[ask as usize] -= owes;
-                        buys_here(amount, dear, true, &mut slate.left[door]);
+                        buys_here(amount, dear, true, &mut slate.left[door], &mut here);
+                    } else {
+                        let amount = within(rest, coin, price);
+                        let amount = if amount > 0 && costs(amount, price) > coin { buys(coin, price).min(amount) } else { amount };
+                        if amount <= 0 { continue; }
+                        coin -= costs(amount, price);
+                        buys_here(amount, price, false, &mut slate.left[door], &mut here);
                     }
                 }
                 // Another may trust him where this one does not.
@@ -583,6 +590,9 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     out.turned_away = went_without(slate, bids);
     out
 }
+
+/// What is still wanted of one step at a price.
+fn much_left(step: Option<i64>, keen: i64, price: i64, here: &i64) -> i64 { if price <= -keen { step.unwrap_or(0) - here } else { 0 } }
 
 /// The same as [`in_earnest`], for those parts of the lists that were not filled: what they had is
 /// taken off from the keenest step down.

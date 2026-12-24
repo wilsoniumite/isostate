@@ -131,8 +131,8 @@
 //!
 //! In 1750 most of what one master sold to another was not paid for on the day ([`Trusted`]). The market knows as
 //! much of that as it has to: how much each seller lets each buyer have, and what he adds for it. The price it
-//! tells is what is paid for with coin. Coin goes first, because what is had on trust costs more; whoever has better use for
-//! his coin brings less of it.
+//! tells is what is paid for with coin. What is had on trust costs more, so whoever has coin lying idle pays with that first,
+//! and whoever has better use for it says so ([`Bid::days`]).
 //!
 //! **What to measure first,** before any number in here is changed, over a few histories:
 //!
@@ -209,10 +209,18 @@ pub struct Bid {
     /// Never more coin than this, whatever the price.
     pub spend: Coin,
     /// For work, rooms, ground and loans: how many days the agreement should last, and
-    /// what a loan is for.
+    /// what a loan is for. For goods: whether he would have them on trust ([`NO_TRUST`], [`COIN_FIRST`], [`TRUST_FIRST`]);
+    /// for how many days is for the seller to say.
     pub days: i32,
     pub pledge: Option<books::Pledge>,
 }
+
+/// Whoever buys goods pays for them on the day.
+pub const NO_TRUST: i32 = 0;
+/// He pays with coin as far as he brought any, since what is had on trust costs more, and has the rest on trust.
+pub const COIN_FIRST: i32 = 1;
+/// He has as much on trust as anybody lets him, and keeps his coin for what cannot wait: hands, rent, and those who trust nobody.
+pub const TRUST_FIRST: i32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trade {
@@ -300,8 +308,8 @@ pub fn meet(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting
 /// But then leather goes to whoever happens to be there, and a shoemaker stands idle beside people who have some to
 /// spare. Among equals the order still changes every day.)
 ///
-/// At each door he pays with the coin he brought. What that does not reach for he has on trust there, if he is trusted
-/// there and would still have it at what the wait is asked; and if not he goes to the next door.
+/// Somebody who is trusted at a door can have things there without paying today, if he would still have them at what the
+/// wait is asked. Whether that or his coin goes first is for him to say; and where he is not trusted he goes on to the next door.
 pub fn posted(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting { meet::posted(asks, bids, trust, luck) }
 
 /// The same for loans, which a lender does not give to whoever is keenest: that is mostly somebody who will not pay. Those
