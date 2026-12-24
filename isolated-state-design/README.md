@@ -25,6 +25,7 @@ The lists called "Signs that it works" are Claude's throughout.
 
 | | | |
 |---|---|---|
+| 0 | [The systems](00-the-systems.md) | The list of what the game is made of. Whatever is new gets its place here first (draft, under review) |
 | 1 | [The game](01-the-game.md) | What it is, what one does in it, what comes in the first release and what after |
 | 2 | [Principles](02-principles.md) | The rules every other page obeys |
 | | **The world** | |
