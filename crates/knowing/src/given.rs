@@ -85,6 +85,8 @@ base::givens! { pub GIVENS:
     WINDING = 1.3, "ratio", Unchecked, "from memory: country roads are a quarter to a half longer than the straight line";
     /// Years after it was first had until a carrier goes to every town.
     GOES_EVERYWHERE = 25.0, "years", Chosen, "a guess: the railways of Britain reached every town of any size between 1830 and 1855";
+    /// Of those whom a cure or a doctor could help, the part that has any.
+    HEALS_SO_MANY = 0.75, "share", Chosen, "a guess: whoever lives far from a town or has no coin does without";
     /// How often in a year a hidden bed that the borers of the time reach is found, where the signs
     /// can be read perfectly.
     BORED_A_YEAR = 0.04, "a year", Chosen, "a guess: most of the coal that could be reached was known a generation after borers went so deep";

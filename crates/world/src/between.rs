@@ -67,7 +67,7 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
         }
         let law = |what: &str| state::set_by(facts, givens, what, year).unwrap_or(0.0);
         cohorts.year(&people::Times {
-            deaths: ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None)),
+            deaths: ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what)),
             births: years.times(year, "births", None),
             work_from: law("law.work_from_age"),
             school_to: law("law.school_to_age"),

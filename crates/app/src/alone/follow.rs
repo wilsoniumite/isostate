@@ -32,8 +32,8 @@ asked, got and paid. By the week; or by the day.
                       P7 for one by its number (default: poor,rich,farmers,farms)
   --good LIST         goods, trades, rooms, loans, by the names of `iso-run figures --wares`:
                       what each did at its stall every week it met, and who stood there
-  --from DAY          says nothing before it (1750-03 or 1750-03-01)
-  --to DAY            stops before it (default 1750-04)
+  --since DAY         says nothing before it (1750-03 or 1750-03-01)
+  --to DAY            stops before it (default: a quarter of a year after it opens)
   --every N           sums up N days in one paragraph (default 7)
   --acts              also everything they had done in the books
   --thinks [NAMES]    what they have in mind: figures whose names begin like this, with commas
@@ -73,8 +73,8 @@ impl Asked {
             town: args.text("town")?,
             who: list(&args.text("who")?.unwrap_or_else(|| "poor,rich,farmers,farms".to_string())),
             goods: list(&args.text("good")?.unwrap_or_default()).iter().map(|n| ware(facts, n)).collect::<Result<_, _>>()?,
-            from: args.text("from")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day(i32::MIN / 2)),
-            to: args.text("to")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day::of(calendar::FIRST_YEAR, Month(3), 1)),
+            from: args.text("since")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day(i32::MIN / 2)),
+            to: args.text("to")?.map(|t| names::day(&t)).transpose()?.unwrap_or(Day(i32::MIN)),
             every: args.number("every", 7)?.max(1),
             acts: args.flag("acts"),
             thinks: args.text("thinks")?.map(|t| list(&t)),

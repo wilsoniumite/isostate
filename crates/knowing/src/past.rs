@@ -84,6 +84,20 @@ impl<'a> Years<'a> {
             .product()
     }
 
+    /// The same of what heals only those who have had something of it (a cure, an hour of a doctor), as
+    /// far as people came to it in those years: not at all while nobody here could have any.
+    pub fn healed(&self, year: i32, what: &str) -> f64 {
+        let reaches = self.givens.get(&HEALS_SO_MANY);
+        self.facts
+            .ideas
+            .iter()
+            .filter_map(|(id, idea)| Some((idea, self.ideas[id].filter(|y| *y <= year)?)))
+            .flat_map(|(idea, came)| idea.effects.iter().map(move |e| (e, idea.year, came)))
+            .filter(|(e, ..)| e.what == what && e.of.as_deref().and_then(|g| self.facts.good(g)).is_some_and(|g| self.had(g)))
+            .filter_map(|(e, old, came)| Some(1.0 + (e.times? - 1.0) * able(self.givens, old, came, year) * reaches))
+            .product()
+    }
+
     /// How often in this year an idea comes for which nothing is missing (`coming::how_often`).
     fn how_often(&self, year: i32, people: f64, branch: &str) -> f64 {
         let g = self.givens;
