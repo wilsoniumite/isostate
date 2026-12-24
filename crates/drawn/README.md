@@ -11,7 +11,7 @@ goes. The wild plants and animals (`src/old/flora.rs`, `src/old/fauna.rs`) and t
 | `colours.toml` | Every colour they are put together in, by name |
 | `src/lib.rs` | The door, and `Drawn`, which implements `kit::Kit` by calling the box |
 | `src/hand.rs` | The hand with which everything new is built, in metres, with the houses' own walls, windows and eaves |
-| `src/civic.rs`, `spans.rs`, `stops.rs`, `boats.rs`, `wheels.rs`, `heavy.rs`, `rest.rs`, `folk.rs` | What the old game never drew: public buildings, bridges, stations and what stands by a way, ships, road vehicles, heavy works, scaffolds and fences, people |
+| `src/civic.rs`, `spans.rs`, `stops.rs`, `boats.rs`, `wheels.rs`, `afield.rs`, `heavy.rs`, `rest.rs`, `folk.rs` | What the old game never drew: public buildings, bridges, stations and what stands by a way, ships, road vehicles, what goes over the fields, heavy works, scaffolds and fences, people |
 | `pictures.toml`, `src/pictures.rs`, `src/wares.rs`, `src/globes.rs` | The small pictures of the pages |
 | the other files in `src/` | One for each family of pieces: which old generator answers to which piece, and what it is told |
 

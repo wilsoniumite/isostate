@@ -41,7 +41,7 @@ struct Scene {
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }
-struct Palette { ground: array<InkRow, 56>, pieces: array<InkRow, 56> }
+struct Palette { ground: array<InkRow, 64>, pieces: array<InkRow, 56> }
 
 struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 

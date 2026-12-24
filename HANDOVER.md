@@ -14,7 +14,7 @@ this is yours just as much as it is mine."
 
 What holds, in short: few towns a person can grasp (some fifteen in a region) at true sizes,
 over a true economy. No tuning and no tests of the economy before the roadmap says so; smoke
-tests only. Causes, never caps. Builders run at effort `xhigh`, some eight at a time.
+tests only. Causes, never caps. Builders run at effort `xhigh`, six at a time.
 The earlier version lies in `../econsimgame`: read it, never change it. What the comparison with
 it found is in `comparison/`. The folder `game-design/` belongs to Stella and another session (the
 game above the sandbox, after the first release): leave it alone, and add files to a commit by
@@ -45,14 +45,13 @@ the report and mends. A finished branch is merged at once, with `join.sh` in
 `D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
 tests), then `git merge --ff-only merge-1` in the main folder.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas. Their reports are in `.claude/reports/`.
+In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas and work in the fields. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 03:00 |
+| Piece | Copy | Branch | State at 04:50 |
 |---|---|---|---|
-| work in the fields | `D:/WS/isostate-work/copies/field-work` | `piece/field-work` | second reader |
-| money | `.../copies/money` | `piece/money` | builder |
-| true bills | `.../copies/true-bills` | `piece/true-bills` | builder |
-| the first morning | `.../copies/first-morning` | `piece/first-morning` | builder |
+| money | `.../copies/money` | `piece/money` | second reader |
+| true bills | `.../copies/true-bills` | `piece/true-bills` | second reader |
+| the first morning | `.../copies/first-morning` | `piece/first-morning` | second reader |
 | a start in a later year | `.../copies/start-later` | `piece/start-later` | builder |
 | harvests | `.../copies/harvests` | `piece/harvests` | builder |
 | lives | `.../copies/lives` | `piece/lives` | builder |
@@ -63,6 +62,9 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 into `main`). It asks Stella before anything goes to GitHub, where `wilsoniumite/isostate` still holds the old
 game; if she says yes that commit is pushed and tagged `v0.11.0`. Rewrite no commit that is in it.
 
-Then: row 18 of the roadmap once `start_later` is in, the small faults in `OPEN.md`,
-a zoom-out, and `pop_in` last of all.
+Then, in this order and never more than six builders at a time: the family's corn (row C of the third
+zoom-out in `ROADMAP.md`; small, done by whoever merges `money`), `schooling`, `few_markets`, `told_truly`,
+`every_need`, `water_rest`, `ways_rest`, `law_and_offices`; row 18 once `start_later` is in; `OPEN.md` sorted
+by crate and cleared; `quick` again with the computer to itself; `pop_in` last of all. Whoever merges gives
+treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
