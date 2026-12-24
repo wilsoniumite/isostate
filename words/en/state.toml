@@ -44,6 +44,7 @@
 "state.poor.nobody" = "In {0} {1} people have no bread. They beg, live on their kin or leave"
 "state.because.no_bread" = "They have neither bread in the house nor the coin for it"
 "state.because.no_relief" = "The law has nobody feed them"
+"state.because.no_council" = "It has no council that could lay a rate for them"
 "state.law.poor.lacks" = "Cannot buy their bread now"
 "tip.state.law.poor.lacks" = "People in all towns who had neither the bread in the house nor the coin for it when the overseers last went round."
 "state.law.poor.fed" = "Fed by their parish"

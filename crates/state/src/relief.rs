@@ -94,7 +94,8 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
         line.fed = list.iter().map(|l| l.heads * l.given * share).sum::<f64>() as f32;
         line.gives = Coin::from_f64(need * share);
     }
-    tells(&mut s.poor[t], look, tray, force, t, line, town);
+    let feeds = matches!(force.relief_to, 1 | 2);
+    tells(&mut s.poor[t], look, tray, [feeds, chest.is_some()], t, line, town);
     s.poor[t].line = line;
 }
 
@@ -206,18 +207,18 @@ fn laid(look: &Look, pays: &[Pays], need: f64) -> (f64, f64) {
     (high, comes(high))
 }
 
-/// The town talks of its poor when they are many, or when nobody feeds them, once in a year for each.
-fn tells(p: &mut Poor, look: &Look, tray: &mut Tray, force: &InForce, t: TownId, line: PoorLine, town: f64) {
+/// The town talks of its poor when they are many, or when nobody feeds them, once in a year for each. Does the law have them
+/// fed, and is there a council that could lay a rate for it?
+fn tells(p: &mut Poor, look: &Look, tray: &mut Tray, [feeds, council]: [bool; 2], t: TownId, line: PoorLine, town: f64) {
     let many = look.given(&POOR_TOLD);
     let begs = (line.lacks - line.fed).max(0.0) as f64;
-    let feeds = matches!(force.relief_to, 1 | 2);
     let (talk, heads) = if begs > many * town { (if feeds { Talk::Short } else { Talk::Nobody }, begs) } else if line.fed as f64 > many * town { (Talk::Fed, line.fed as f64) } else { return };
     if p.told.is_some_and(|(day, of)| of == talk && look.day - day < calendar::DAYS_IN_YEAR) { return; }
     p.told = Some((look.day, talk));
     let people = Arg::Number(heads.round(), Unit::Count);
     let (said, because) = match talk {
         Talk::Fed => (Said::new("state.poor.fed").with(Arg::Town(t)).with(people).with(Arg::Number(line.rate as f64, Unit::Share)), "state.because.no_bread"),
-        Talk::Short => (Said::new("state.poor.short").with(Arg::Town(t)).with(people), "state.because.no_rate_enough"),
+        Talk::Short => (Said::new("state.poor.short").with(Arg::Town(t)).with(people), if council { "state.because.no_rate_enough" } else { "state.because.no_council" }),
         Talk::Nobody => (Said::new("state.poor.nobody").with(Arg::Town(t)).with(people), "state.because.no_relief"),
     };
     tray.tell(Happening {
