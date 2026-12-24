@@ -230,10 +230,10 @@ fn families(world: &World, many: usize) {
         })
         .collect();
     rows.sort_by(|a, b| b.2[2].total_cmp(&a.2[2]).then(a.0.cmp(&b.0)));
-    println!("\n{:<14}{:<10}{:>8}{:>10}{:>10}{:>10}{:>10}{:>9}{:>6}{:>9}{:>9}{:>9}", "town", "live on", "people", "coin", "out", "shares", "lost", "patience", "bold", "safe", "venture", "share");
+    println!("\n{:>7}  {:<14}{:<10}{:>8}{:>10}{:>10}{:>10}{:>10}{:>9}{:>6}{:>9}{:>9}{:>9}", "number", "town", "live on", "people", "coin", "out", "shares", "lost", "patience", "bold", "safe", "venture", "share");
     for (id, coin, w) in rows.iter().take(many) {
         let g = &board.groups[*id];
-        println!("{:<14}{:<10}{:>8}{coin:>10.0}{:>10.0}{:>10.0}{:>10.0}{:>9.1}{:>6.2}{:>9.2}{:>9.2}{:>9.2}", board.towns[g.town].name, format!("{:?}", g.lives_on), g.women + g.men + g.children, w[2], w[7], w[8], 100.0 * w[0], w[1], 100.0 * w[3], 100.0 * w[4], 100.0 * w[5]);
+        println!("{:>7}  {:<14}{:<10}{:>8}{coin:>10.0}{:>10.0}{:>10.0}{:>10.0}{:>9.1}{:>6.2}{:>9.2}{:>9.2}{:>9.2}", id.0, board.towns[g.town].name, format!("{:?}", g.lives_on), g.women + g.men + g.children, w[2], w[7], w[8], 100.0 * w[0], w[1], 100.0 * w[3], 100.0 * w[4], 100.0 * w[5]);
     }
     let all = |of: &dyn Fn(&(GroupId, f64, [f64; WORDS.len()])) -> f64| rows.iter().map(of).sum::<f64>();
     println!("all {} families of a kind: {:.0} pounds of coin, {:.0} out with others, {:.0} of that in shares; {:.0} lost by shares and still remembered", rows.len(), all(&|r| r.1), all(&|r| r.2[2]), all(&|r| r.2[7]), all(&|r| r.2[8]));
