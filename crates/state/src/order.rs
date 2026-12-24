@@ -88,6 +88,10 @@ fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> {
     look.board.towns_alive().filter(|(o, _)| stands(*o)).map(|(o, l)| (l.middle.far(at), o)).filter(|o| o.0 <= far).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|o| o.1)
 }
 
+/// A market that begins on the way: whoever comes to it has counted on the constables of the town that he came to until now, and
+/// where none was near there never were any.
+pub(crate) fn begins(s: &State, look: &Look, t: TownId) -> Order { nearest(s, look, t).map_or_else(|| Order::none(look.facts), |n| s.councils[n].order.clone()) }
+
 /// The markets of an old country that have no council: those within two days of a town that has one have counted on its
 /// constables for as long as anybody remembers, and the others never had any.
 pub(crate) fn as_ever(s: &mut State, look: &Look, opening: &board::Opening) {

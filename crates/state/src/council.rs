@@ -156,7 +156,10 @@ fn cars(look: &Look, t: TownId) -> f64 {
 
 /// Every town on the board has a council in the books, standing or not.
 pub(crate) fn keep_up(s: &mut State, look: &Look) {
-    for t in (s.councils.len()..look.board.towns.len()).map(TownId::new) { s.councils.add(Council::new(look, t)); }
+    for t in (s.councils.len()..look.board.towns.len()).map(TownId::new) {
+        let order = crate::order::begins(s, look, t);
+        s.councils.add(Council { order, ..Council::new(look, t) });
+    }
 }
 
 /// The councils whose days it is.
