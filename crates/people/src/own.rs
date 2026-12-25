@@ -17,6 +17,7 @@
 
 use crate::given::*;
 use crate::group::{Group, SALES, Worked};
+use crate::lying::Lying;
 use crate::town::{Ctx, Town};
 use crate::working::{common_hour, rest};
 use crate::{TAG_USE, enjoy};
@@ -164,13 +165,14 @@ pub(crate) fn fill(ctx: &Ctx, g: &Group) -> f64 {
 }
 
 /// Milk is drunk on the day it comes from the cow.
-pub(crate) fn fresh(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
+pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mut Tray) {
     let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return };
+    if ctx.kit.milk.iter().all(|h| lying.has(n, ctx.kit.goods[*h].good) <= 0.0) || ctx.look.board.holds(g.id).is_none() { return; }
     let who = g.party();
     for &h in &ctx.kit.milk {
         let k = &ctx.kit.goods[h];
         let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
-        let there = ctx.look.books.has(store, k.good).to_f64();
+        let there = lying.has(n, k.good);
         if there <= 0.0 { continue; }
         // As much of a day's food as people like to have of one thing.
         let takes = (there * 0.98).min(g.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
@@ -191,14 +193,14 @@ pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
 }
 
 /// On the market day of each good: what the ground has borne beyond their own needs.
-pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[std::cell::OnceCell<Worked>], tray: &mut Tray) {
+pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray: &mut Tray) {
     let food = ctx.kit.food;
     // What is grown, or made of that so that it keeps, and meets today: three or four things, where sixty lie in a house. In the order in which they lie there.
     let today: Vec<GoodId> = ctx.look.facts.goods.ids().filter(|g| [&ctx.kit.grown, &ctx.kit.put_up].iter().any(|is| is.get(g.index()).copied().unwrap_or(false)) && town.shelf.meets_today(ctx, ctx.look.facts.ware(facts::Ware::Good(*g)))).collect();
     if today.is_empty() { return; }
-    for (g, worked) in groups.iter().zip(worked) {
+    for (n, g) in groups.iter().enumerate() {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
-        if ctx.look.board.holds(g.id).is_none() && g.own.over <= 0.0 { continue; }
+        if today.iter().all(|good| lying.has(n, *good) <= 0.0) || g.own.over <= 0.0 && ctx.look.board.holds(g.id).is_none() { continue; }
         // Whoever has less in his purse than a quarter's rent has to sell for that.
         let lacks = (g.rent as f64 / 4.0 - g.last_coin.to_f64()).max(0.0);
         let over = food.map_or(0.0, |f| g.own.over as f64 * town.shelf.aisles[f].least);
@@ -207,16 +209,15 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[std::cell
         let mut part = None;
         for &good in &today {
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
-            let there = ctx.look.books.has(store, good).to_f64();
+            let there = lying.has(n, good);
             if there <= 0.0 { continue; }
-            let worked = worked.get_or_init(|| g.worked());
-            let there = there - g.benched_of(worked, good, there);
+            let there = lying.at_home(n, g, good, there);
             let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
                 there
             } else if of_food > 0.0 {
-                there * *part.get_or_insert_with(|| if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, worked, store).max(1e-9)).min(1.0) } else { 0.0 })
+                there * *part.get_or_insert_with(|| if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, lying.worked(n), store).max(1e-9)).min(1.0) } else { 0.0 })
             } else {
                 // Hay for a horse stays; wool and hides are for sale.
                 let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
