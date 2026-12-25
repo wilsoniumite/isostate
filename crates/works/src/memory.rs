@@ -108,6 +108,9 @@ pub struct Workplace {
     pub gift: Option<Gift>,
     /// The sum its founder made, for the card.
     pub told: Option<Box<Told>>,
+    /// None for what stood on the first day or was put there by the player, for a pit dug along with somebody's furnace, and for
+    /// whoever joins a row of small works that is there already.
+    pub origin: Option<Origin>,
     /// The last thing that kept it from making more.
     pub lacks: Option<GoodId>,
     /// Tools and machines worn out in its service, until they are sold for what is in them.
@@ -404,6 +407,40 @@ pub struct Told {
     pub beside: Option<(TownId, GoodId, Vec<f64>)>,
 }
 
+/// How a works came about: who had the thought, a family or a firm, and how far it went beyond the prices of the day. What
+/// was built there later changes nothing in it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Origin {
+    pub on: Day,
+    pub by: Party,
+    pub outlay: f64,
+    /// What a measure was to cost with everything in it, the plant and the waiting too.
+    pub costs: f64,
+    pub daring: Daring,
+    /// The day on which whoever built it lost it: he could not pay, or let it go cold and sold it.
+    pub ruined: Option<Day>,
+    /// It has been told how it made others rich ([`crate::folly`]).
+    pub thanked: bool,
+}
+
+/// How far a plan went beyond the prices of its day.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Daring {
+    /// What its founder hoped that it would fetch, beside what the sums said: 1.1 is a tenth more.
+    pub hopes: f64,
+    /// Pounds that it was worth to him beyond its outlay by the sums alone. Below nothing: founded against them.
+    pub plain: f64,
+    /// He reckoned with what this would cost, or with who would buy it, if somebody made it in earnest.
+    pub counts_on: Option<GoodId>,
+    /// Things that he makes for himself because it comes cheaper than buying them.
+    pub makes_itself: u8,
+}
+
+impl Daring {
+    /// Would nobody have built it who believed the prices of that day?
+    pub fn against_the_sums(&self) -> bool { self.plain < 0.0 }
+}
+
 /// A part of a firm that is for sale: whose, how many parts there were in all before, until when it is offered.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sells { pub deal: DealId, pub to: PurseId, pub whole: u32, pub until: Day }
@@ -530,6 +567,7 @@ impl Workplace {
     /// But a row of small pits lies where the ore is, however few dig there.
     pub fn has_ground(&self) -> bool { !self.small || self.lode.is_some() }
 
+    pub fn stands_or_rises(&self) -> bool { self.state != WorksState::Gone && !self.is_cold() || self.state == WorksState::Rising }
     pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
     /// No fire is lit anywhere in it.
     pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
