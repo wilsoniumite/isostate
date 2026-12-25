@@ -85,9 +85,20 @@ impl Table {
     }
 }
 
-/// So much of what met one want has to have gone with a good, and it has to have grown so many times as dear.
+impl Table {
+    /// Pounds a head for everything that it had in the year before the last, and what the same would have cost in the last.
+    fn all(&self) -> [f32; 2] {
+        let both = self.had.iter().filter(|h| h.price(2) > 0.0 && h.price(1) > 0.0);
+        both.fold([0.0; 2], |s, h| [s[0] + h.much[2] * h.price(2), s[1] + h.much[2] * h.price(1)])
+    }
+}
+
+/// So much of what met one want has to have gone with a good, and it has to have grown so many times as dear, also beside all that
+/// they have. When every price rises by a quarter nobody goes from one good to another for it.
 const LOST: f32 = 0.05;
 const DEARER: f32 = 1.15;
+/// And of all that they spend at least so much has to be in it: a letter in ten years is nobody's sacrifice.
+const PART: f32 = 0.002;
 
 /// What this group had less of in its last year because it had grown dear, beside the year before, and what it had more of
 /// for the same want: for the card.
@@ -96,6 +107,8 @@ pub(crate) fn turned(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
     // Two whole years, or nobody can say that anything has changed.
     if t.over < 2 { return Vec::new(); }
     struct Turn { less: usize, more: Option<usize>, coin: f32 }
+    let [then, now] = t.all();
+    let all = if then > 0.0 { (now / then).max(1.0) } else { 1.0 };
     let mut turns: Vec<Turn> = Vec::new();
     for (w, want) in ctx.kit.wants.iter().enumerate() {
         let met: Vec<(usize, [f32; 2], [f32; 2], f32)> = want
@@ -112,9 +125,10 @@ pub(crate) fn turned(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
         let whole: f32 = met.iter().map(|m| m.1[0] * m.3).sum();
         if whole <= 0.0 { continue; }
         let lost = |m: &(usize, [f32; 2], [f32; 2], f32)| (m.1[0] - m.1[1]) * m.3;
-        let Some(less) = met.iter().filter(|m| lost(m) / whole >= LOST && m.2[0] > 0.0 && m.2[1] / m.2[0] >= DEARER).max_by(|a, b| lost(a).total_cmp(&lost(b))) else { continue };
+        let Some(less) = met.iter().filter(|m| lost(m) / whole >= LOST && m.2[0] > 0.0 && m.2[1] / m.2[0] >= DEARER * all).max_by(|a, b| lost(a).total_cmp(&lost(b))) else { continue };
         let more = met.iter().filter(|m| m.0 != less.0 && -lost(m) >= 0.2 * lost(less)).max_by(|a, b| lost(b).total_cmp(&lost(a)));
-        turns.push(Turn { less: less.0, more: more.map(|m| m.0), coin: (less.1[0] - less.1[1]) * less.2[0] });
+        let coin = (less.1[0] - less.1[1]) * less.2[0];
+        if coin >= PART * then { turns.push(Turn { less: less.0, more: more.map(|m| m.0), coin }); }
     }
     // What took most out of the purse first.
     turns.sort_by(|a, b| b.coin.total_cmp(&a.coin));
