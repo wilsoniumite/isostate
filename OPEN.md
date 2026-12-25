@@ -14,6 +14,11 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **people** (own_measure, 25 December 2026): (a) A house still takes 7.5 to 8.3 hours a day for a hearth after seven years where 5 were read, for many hands find no work at home or for hire and an hour of theirs is worth little; where there is work it is 4.6. (b) A country that opens later has far more people than before
+  (1900 on planet 7: 670,000 where it was 474,000; 1990: 1.11 million for 0.85), since people married in the years between as they do in a game and the land was full by then. (c) The ordinary home is that of the first year for good. If it followed what couples have over a generation, a country that grew poor would go back to its old
+  readiness to marry, and there would be nothing left but death to hold its numbers. (d) An hour's pay is worth 1.2 to 1.4 times as much on the first evening as in the plan, for people of one age want more care or put by for later, and the plan knows only a crowd of all ages. (e) What a clean house and a hot dinner are worth is still told only by fewer
+  sicknesses and a little for the table, so hours that leave the kitchen look like pure gain in every sheet. `iso-run worth` prints both kinds of hours beside each other for that reason. (f) Prices remembered for years are still held against today's wages (`judging/ahead.rs`, `fields/choose.rs`), and who clears land is still held back by the town's old list of work.
+
 * **At the bench** (25 December, `at_the_bench`; why nobody made what was wanted is in `.claude/reports/why_nobody_makes_it.md`, its parts 1 to 4 are built, 5 was tried and left out). Hours in which a bench stands still
   are lent to other work of the same family, a thing is judged by one price, and where most go home without it whoever makes it works till dark. Counted again by the second reader with his mends in, lucks 1, 2, 5 and 6 on the main of six o'clock, with and without:
   made without silver in 1751 and 1752 667 and 606 thousand pounds for 451 and 442 on planet 5, 392 and 373 for 293 and 286 on planet 7; homes used 1,203 and 1,185 for 1,027 and 1,060, 704 and 731 for 641 and 683;
