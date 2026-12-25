@@ -654,16 +654,18 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// do, the best paid first. The loom is still theirs, and next week they may sit at it again.
 fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: StoreId) {
     let spare = spare_hours(g);
-    let mut does: Vec<f64> = benches.iter().map(|b| b.plan(ctx, town, g, store, b.seats).hours).collect();
+    // What an hour at each of them pays, and the part of the evenings that is worth it.
+    let worth: Vec<(f64, f64)> = benches.iter().map(|b| b.pays(ctx, town)).map(|pays| (pays, evenings(ctx, town, g, pays))).collect();
+    let mut does: Vec<f64> = benches.iter().zip(&worth).map(|(b, w)| b.plan(ctx, town, store, b.seats, w.1).hours).collect();
     let all: f64 = does.iter().sum();
     let part = if all > spare { spare / all } else { 1.0 };
     for (b, does) in benches.iter_mut().zip(&mut does) { (*does, b.meant) = (*does * part, b.seats * part); }
     let mut left = spare - does.iter().sum::<f64>();
     if left > 1.0 {
-        let mut order: Vec<(usize, f64)> = benches.iter().enumerate().filter(|(_, b)| !b.steps.is_empty()).map(|(n, b)| (n, b.pays(ctx, town))).collect();
-        order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        for (n, _) in order {
-            let more = (benches[n].plan(ctx, town, g, store, benches[n].seats + left).hours - does[n]).clamp(0.0, left);
+        let mut order: Vec<usize> = (0..benches.len()).filter(|n| !benches[*n].steps.is_empty()).collect();
+        order.sort_by(|a, b| worth[*b].0.total_cmp(&worth[*a].0).then(a.cmp(b)));
+        for n in order {
+            let more = (benches[n].plan(ctx, town, store, benches[n].seats + left, worth[n].1).hours - does[n]).clamp(0.0, left);
             does[n] += more;
             left -= more;
         }
@@ -754,20 +756,21 @@ pub(crate) fn evenings(ctx: &Ctx, town: &Town, g: &Group, pays: f64) -> f64 {
 struct Plan { runs: [f64; STEPS_OF_ONE as usize], hours: f64, held_up: f32, lacks: Option<GoodId> }
 
 impl Bench {
-    /// Of so many `hours` in a week those that would go into a first lot. Nobody borrows hours for what may not sell.
-    fn first_lot(&self, ctx: &Ctx, town: &Town, g: &Group, hours: f64) -> f64 {
+    /// Of so many `hours` in a week, of whose `evenings` ([`evenings`]) so large a part is worth working, those that would go into a first
+    /// lot. Nobody borrows hours for what may not sell.
+    fn first_lot(&self, ctx: &Ctx, town: &Town, hours: f64, evenings: f64) -> f64 {
         let Some(first) = self.steps.first() else { return 0.0 };
         let sure = first_lot(ctx, town, first.gives[0].0);
         let hours = if sure > ctx.given(&FIRST_LOT) { hours } else { hours.min(self.seats) };
-        hours * sure * evenings(ctx, town, g, self.pays(ctx, town))
+        hours * sure * evenings
     }
     /// What those who sit there would do in a week in which they had so many `hours`, with the stuff that lies there.
-    fn plan(&self, ctx: &Ctx, town: &Town, g: &Group, store: StoreId, hours: f64) -> Plan {
+    fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, evenings: f64) -> Plan {
         let books = ctx.look.books;
         let mut plan = Plan { runs: [0.0; STEPS_OF_ONE as usize], hours: 0.0, held_up: 0.0, lacks: None };
         let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
-        let lot = self.first_lot(ctx, town, g, hours);
-        let hours = hours * evenings(ctx, town, g, self.pays(ctx, town));
+        let lot = self.first_lot(ctx, town, hours, evenings);
+        let hours = hours * evenings;
         let main = first.gives[0];
         let out = self.outs.iter().find(|o| o.good == main.0);
         let (pace, stock) = out.map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
@@ -807,10 +810,11 @@ impl Bench {
 /// A week's work at one bench, in the hours that it has.
 fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u32, tray: &mut Tray) {
     let books = ctx.look.books;
-    let plan = b.plan(ctx, town, g, store, b.week);
+    let evenings = evenings(ctx, town, g, b.pays(ctx, town));
+    let plan = b.plan(ctx, town, store, b.week, evenings);
     // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
     // weave again.
-    b.lot = b.first_lot(ctx, town, g, b.week.max(b.meant));
+    b.lot = b.first_lot(ctx, town, b.week.max(b.meant), evenings);
     if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) { return; }
     // But what lies there finished is a first lot already.
     let main = b.steps[0].gives[0];
