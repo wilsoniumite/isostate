@@ -315,12 +315,7 @@ impl World {
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
             let (mut lacks, mut worth) = (0.0, 0.0);
-            // Whatever burns and only falls off beside something else is as dear as it is scarce as well. The gas that comes up with a little
-            // oil cost next to nothing in the plan of 1950: half of the country's fires, engines and refineries were laid out for 62,000 tonnes a
-            // year of it, of which there was not one, and from the first week on nobody had diesel.
-            let mut scarce = country.by_the_ground();
-            scarce.extend(self.facts.goods.iter().filter(|(_, g)| g.burns.is_some() && !g.is_current()).map(|(id, _)| id).filter(|g| !scarce.contains(g)).collect::<Vec<_>>());
-            for (g, over) in year.wanted_over(&asks.with(), &scarce, &caught) {
+            for (g, over) in year.wanted_over(&asks.with(), &country.by_the_ground(), &caught) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }

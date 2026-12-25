@@ -107,6 +107,9 @@ pub struct OldYear {
     fed: Vec<f64>,
     /// By good: of what there is of it, the part that somebody takes. 1 where nobody has reckoned yet.
     taken: Vec<f64>,
+    /// By good: does it burn, and is there no way here of making or digging any? Then there is what falls off beside other things, and
+    /// it is as dear as that is scarce ([`OldYear::wanted_over`]).
+    left_to_burn: Vec<bool>,
     pub harvests: Harvests,
 }
 
@@ -217,6 +220,7 @@ impl OldYear {
             pays_rent: 1.0,
             fed: vec![1.0; facts.recipes.len()],
             taken: vec![1.0; facts.goods.len()],
+            left_to_burn: vec![false; facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
     }
@@ -225,6 +229,10 @@ impl OldYear {
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
+        // Who makes a thing of what falls off can turn to another way ([`Plan::ration`]). Whoever only wants a fire goes by its price.
+        let burns = |g: usize| look.facts.goods[GoodId::new(g)].burns.is_some();
+        let left_to_burn = plan.falls_off.iter().enumerate().map(|(g, falls)| *falls && burns(g)).collect();
+        self.left_to_burn = left_to_burn;
         let there = self.there(asks);
         for (g, taken) in self.taken.iter_mut().enumerate() {
             let now = if there[g] > 0.0 { (self.need.iter().map(|t| t[g]).sum::<f64>() / there[g]).min(1.0) } else { 1.0 };
@@ -241,7 +249,8 @@ impl OldYear {
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
-    /// is of it is wanted in the whole country. `ground` are the goods of the land of which there is what the
+    /// is of it is wanted in the whole country. The gas that comes up with a little oil had cost next to nothing in the plan of 1950: half of the
+    /// country's fires, engines and refineries were laid out for 62,000 tonnes a year of it, and there was not one. `ground` are the goods of the land of which there is what the
     /// ground bears for them, and `caught` those of which the water has only so many.
     pub fn wanted_over(&self, asks: &YearAsks, ground: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
         let mut there = self.there(asks);
@@ -255,7 +264,7 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.

@@ -195,7 +195,9 @@ fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     let Some(k) = w.shelf(was) else { return };
     let vain = w.shelves[k].vain;
     let there = look.books.has(store, was).to_f64() + w.shelves[k].drawn;
-    if (vain as f64) < look.given(&GRATE_WEEKS) || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
+    // None of it for some weeks, or so little that the works has done half of its work or less.
+    let starved = vain as f64 >= look.given(&GRATE_WEEKS) || line.fed < 0.5;
+    if !starved || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
     let mut other = line.clone();
     other.fuel = None;
     let Some((sum, Some(fuel))) = reckon(&other, w, look) else { return };
