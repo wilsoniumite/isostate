@@ -715,19 +715,23 @@ What each mender said of their own work, before anything had been run. Check in 
   since its works had come to rest before it opened, another 126. With all that came in on 24 December two were laid in eleven years: to Oakridge (1.5 km,
   with a rope; 162, 12 and 61 tonnes a day) and to Ludley (4 km; 117, 222, 145 and 116).
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
-* **Great works, on 25 December 2026** (whoever built them; `iso-run ways` tells all of it). (a) What had stopped every railway of the trial was the
-  ground: since the night before farmers had taken for sold what was asked for in vain, and a field was let for a thousand times what it bears
-  (`fields/week.rs`, `crowds`). Rails open again, two years after the first day at the soonest: some eight months of that are the court's
-  (`COURT_DAYS`, a guess). (b) **The best canal of 1790.** On planet 7 it is Swallowcote to Greyclearing, 67 km: 355,000 pounds for 9,900 a year, so nobody
-  builds it, and rightly. On planet 5 it is Broadholt to Camaneholt, 41 km: in one opening 8,200 a year for 41,000, which would pay, with nobody who had the
-  coin; five years on 5,700 for 103,000, which would not. (c) **A country of 1790 has next to nothing to put into a line.** Of the 50,000 pounds in the
-  purses of Greyclearing people would put 1,100 into one thing that earned without end. A share is paid at once and never by calls over the
-  years of the work, the state stands behind no interest and gives no land. Calls alone would help little here: what homes put by in two years is small beside what
-  they have. (d) **Quays**: old harbours open with one. On planet 7 Dunerwood's carries all that lands there, on planet 5 the dock of Eelbridge 39 to 49 tonnes a
-  day. A quay costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high; a boat of 1750 wants two metres of
-  water. Later the railway takes the trade and nobody loads there. (e) **Trams** pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie
-  within 1.4 km of the market, and there a bicycle or a bus is as quick. (f) A council saves for a quay, for rails or a road round the town beside what the
-  law orders; no live year has been watched in which one of these came of it.
+* **Great works, on 25 December 2026** (whoever built them; `iso-run ways` tells all of it, `--trial` in a country that is given what it lacks).
+  (a) *Why no railway opened.* Since the night before farmers had taken for sold what was asked for in vain, a field was let for a thousand times what
+  it bears, and the ground of a line went from 559 pounds to 317,000 in a quarter of a year. Then the promoter counted on coin that no bank may lend, on people by a
+  guess of his own, and on bankers who would not ride there; its ground was built over while it waited for a court; and its owners were asked for more
+  once in twelve months. In five years three to six lines open now on each of the grounds that were tried, where it was none, and carry 180 to 740 tonnes a day.
+  A branch of 800 metres into the yard of a works carried 395 tonnes a day two years after it opened, a pipeline 88, a power line 911 megawatt hours.
+  (b) *The best canal of 1790.* On planet 7 it is Swallowcote to Greyclearing, 67 km: 355,000 pounds for 9,900 a year, so nobody builds it, and rightly. On
+  planet 5 it is Broadholt to Camaneholt, 41 km: in the opening 8,200 a year for 41,000, which would pay, and nobody had the coin; five years on 5,700 for
+  103,000, which would not.
+  (c) *What a country of 1790 has to put into a line* is next to nothing: of 50,000 pounds in the purses of Greyclearing people would put 1,100 into one
+  thing that earned without end. Shares are sold in every town that has heard of it, and more is called for as the work goes on. Nobody signs today for coin that he will only have next year,
+  the state stands behind no interest and gives no land.
+  (d) *Quays.* Old harbours open with one, at the beach before the town. On planet 7 Dunerwood's carries all that lands there, on planet 5 the dock of
+  Eelbridge 39 to 49 tonnes a day. One costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high, and a boat of 1750 wants two metres of water. By 1900 the
+  railways have the trade, and hardly anything is landed on either ground.
+  (e) *Trams* pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie within 1.4 km of the market, and there a bicycle or a bus is as quick.
+  (f) A council saves for a quay, for rails or for a road round the town beside what the law orders (`Board::town_works`).
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
   400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
