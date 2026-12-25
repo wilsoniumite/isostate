@@ -683,9 +683,14 @@ What each mender said of their own work, before anything had been run. Check in 
   of the year, and the line over the panel says so. `NOT_PUT_BACK` in `record/src/then.rs` lists the figures.
 * A month looked at in a year long gone (more than ten years back) is held only while somebody looks back. The map of
   another year beside the one on show is always told from the record alone.
-* What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each
-  good, and not who bought it. So the card tells what its town gave up (`record/src/turned.rs`). For the group itself
-  `people` would have to keep the goods of each want for a year or two.
+* What a group gave up when it grew dear stands on its card (`people/table.rs`), a head, by whole years: not before two are over, and nothing of
+  the year that goes on. Whoever comes to a group eats at its table, and what he had before is not mixed in; a group of a kind that a town did not have begins an empty one.
+* **What a town is known for** (`record/known.rs`) is what it sends to other towns of the region, by worth at prices of three years. Nothing here goes overseas, and
+  a town that lives by its court, its garrison or its scholars is known for some good all the same. In a country with a horse at a mad price for years three towns of six
+  are known for horses. On the first evening it is what the plan lets go to and fro, on planet 5 clothes, groundnuts and sugar beet.
+* **How large a run of a price is** (`marks::price_matters`) hangs on one guess: that it is as hard as hunger where half of a living is gone, and less by the root of it. Nothing was fitted.
+* Fevers are told together, with the names of those that went about, since nobody counts which of them killed whom (`board::DIES_OF`).
+* **A flood below some 45 years of pay is no headline.** Of five in the first year of planet 7 none cost more than 170 pounds, and they stand on the card of their town.
 * What became of the children of a group is counted by the trade they left home with (`Group::sent`). Where they are now, and
   whether they still have that trade, is written down nowhere.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
@@ -700,7 +705,7 @@ What each mender said of their own work, before anything had been run. Check in 
   less than that.
 * A film takes about a second for each year at 1280 by 720, so one of three hundred years takes some minutes, in which the
   window answers slowly.
-* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
+* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. The two stand apart on the page.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
 **pipes, water and floods** (23 and 24 December 2026)
