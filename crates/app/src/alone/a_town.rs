@@ -187,7 +187,7 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
     if let Some(r) = &rail { let (x, y) = r.gate.km(); eprintln!("    its station stands at {x:.2},{y:.2}"); }
     if rail.is_some() { sidings(all, &land, &mut ways, &board, id, day); }
     keep_shop(all, &mut board, id, shops);
-    drive(all, &mut board, id, a);
+    drive(&mut board, id, a);
     travel(all, &mut ways, &board, id, a, day);
     plough_on(&mut board, a.year);
     town_ground(&mut land, id, at, reach, day);
@@ -502,15 +502,10 @@ fn lamp(all: &Catalogue, year: i32) -> Option<GoodId> {
     all.goods.iter().filter(|(_, g)| g.serves.iter().any(|s| s.0 == light)).find(|(_, g)| match by { Some(t) => g.travels == t || g.uses.iter().any(|u| all.goods[u.0].travels == t), None => g.uses.is_empty() && !matches!(g.travels, Travels::Pipe | Travels::Wire) }).map(|g| g.0)
 }
 
-/// As many cars as people had: they are counted by how many were sold.
-fn drive(all: &Catalogue, board: &mut Board, id: TownId, a: &Asked) {
+/// As many cars as people had.
+fn drive(board: &mut Board, id: TownId, a: &Asked) {
     let a_head = match a.year { ..1920 => 0.0, 1920..1950 => 0.04, 1950..1965 => 0.08, 1965..1990 => 0.27, _ => 0.45 };
-    if a_head <= 0.0 { return; }
-    let cars: Vec<WareId> = all.goods.iter().filter(|(_, g)| g.family == "vehicle" && !g.serves.is_empty() && !g.uses.is_empty() && g.lasts_years > 0.0).filter_map(|(g, _)| all.find.good_ware.get(g).copied()).collect();
-    let Some(ware) = cars.last().copied() else { return };
-    let Ware::Good(g) = all.wares[ware] else { return };
-    let people = a.people + board.towns[id].country as f64;
-    board.wares[(id, ware)].sold = Amount::from_f64(a_head * people / 12.0 / all.goods[g].lasts_years);
+    if let Some(l) = board.living.get_mut(id) { l.about.owns[0] = a_head; }
 }
 
 /// Traffic as such a town would draw it.

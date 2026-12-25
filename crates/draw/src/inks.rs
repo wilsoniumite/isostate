@@ -104,6 +104,8 @@ fn ground(ink: GroundInk) -> Shades {
         TownGreen => alive(0xADB48C, 0xA8BE84, 0xA4BB80, 0xAFB688, 0xC1B98E),
         Woods => alive(0x5C6B4C, 0x5F7C4E, 0x5C774B, 0x77754C, 0x75754F),
         Marsh => alive(0x9AA473, 0x93B26F, 0x8DAE6A, 0xA3A56A, 0xB1A871),
+        // Old ice, pressed until it is blue. The snow of the year lies on it as on any other ground.
+        Glacier => bare(0xC3DCE6, 1.0),
     }
 }
 
@@ -162,26 +164,27 @@ fn piece(ink: Ink) -> Shades {
         Panel => gleams(0x34466B, 0.6),
         Russet => plain(0xB9683F),
         Amber => plain(0xD59A4C),
+        Dust => bare(0xEBDDBE, 0.0),
     }
 }
 
-const GROUND: [GroundInk; 63] = {
+const GROUND: [GroundInk; 64] = {
     use GroundInk::*;
     [
         Grass, DryGrass, Heath, ForestFloor, Tundra, Sand, RedEarth, Mud, Scree, Salt, Ploughed, Sown, Green, Ripe, Stubble, Meadow, Garden,
         Yard, Paving, Dirt, Gravel, Tar, Ballast, Rock1, Rock2, Rock3, Rock4, Rock5, Rock6, Rock7, Beach, SeaBed, Shallow, Deep, River, Lake,
         Ice, HedgeFoot, Masonry, Concrete, Spoil, Coal, OreRust, OreGold, OreGreen, OreGrey, Marsh, Roofs,
         Town, Woods, TownGreen,
-        Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
+        Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown, Glacier,
     ]
 };
-const PIECES: [Ink; 52] = {
+const PIECES: [Ink; 53] = {
     use Ink::*;
     [
         Plaster, Limewash, RedBrick, YellowBrick, DarkBrick, GreyStone, PaleStone, Timber, DarkTimber, Thatch, RedTile, Slate, Tin, Rust, Iron,
         Steel, Glass, LitGlass, Concrete, Tar, Paint1, Paint2, Paint3, Leaf, DarkLeaf, PaleLeaf, Needle, Blossom, Bark, Straw, Grain, Grass,
         DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel, Russet,
-        Amber,
+        Amber, Dust,
     ]
 };
 
@@ -212,7 +215,7 @@ impl Palette {
 /// Behind the inks of the pieces: toward which green a leaf leans that has a colour of its own, now
 /// and in a drought, and how far. It goes with the leaves of the small set, but by its hue only. A
 /// pale leaf that was made as many times redder as a dark one would be pink.
-const TURN_OF_LEAVES: usize = 52;
+const TURN_OF_LEAVES: usize = 53;
 fn turn_of_leaves(season: f32, strong: f32) -> InkRow {
     let leaf = piece(Ink::Leaf);
     let (now, summer) = (row(&leaf, season, strong), linear(leaf.year[2]));

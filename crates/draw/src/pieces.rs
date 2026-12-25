@@ -21,6 +21,8 @@ pub(crate) struct Thing {
     pub size: [f32; 3],
     pub top: f32,
     pub slot: u32,
+    /// Of what moves, the angle by which it leans up its way as it is drawn; of what stands, how many metres its
+    /// ground climbs in one, as tall as life (`pieces.wgsl` makes an angle of it).
     pub tip: f32,
     pub more: u32,
     pub spare: u32,
@@ -35,6 +37,8 @@ pub(crate) const LIT_BY: u32 = 26;
 pub(crate) const OF_A_WOOD: u32 = 1 << 28;
 /// A works whose fires may not go out: its windows are lit all night.
 pub(crate) const AT_WORK_ALL_NIGHT: u32 = 1 << 29;
+/// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle.
+pub(crate) const CLIMBS: u32 = 1 << 30;
 /// Higher than anything is built.
 pub(crate) const NO_TOP: f32 = 1e6;
 
@@ -357,6 +361,10 @@ pub(crate) fn grows_with_hills(piece: &Piece) -> bool {
         )
     )
 }
+
+/// A piece is drawn by how large it looks. What is long and all of thin wires counts as less than it is,
+/// or one would see them where each is a tenth of a dot, coming and going.
+pub(crate) fn how_fine(piece: &Piece) -> f32 { if matches!(&piece.what, PieceWhat::Way(WayPart::Overhead { .. })) { 0.22 } else { 1.0 } }
 
 /// Is somebody living or working in it, so that a window may be lit at night?
 pub(crate) fn is_lived_in(piece: &Piece) -> bool {

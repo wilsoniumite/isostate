@@ -67,7 +67,7 @@ pub(crate) fn fences(scope: &Scope, kit: &dyn Kit, runs: &[Run], out: &mut Laid)
                 size: [size, LARGER * (0.85 + 0.3 * unit(key, 90 + i as u64) as f32), LARGER],
                 of: Thing::Tract(r.tract),
                 risen: 1.0,
-                lit: Lit::default(),
+                lit: Lit::default(), climbs: 0.0,
             });
         }
     }

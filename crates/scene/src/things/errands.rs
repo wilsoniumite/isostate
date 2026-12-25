@@ -83,7 +83,7 @@ impl Comes {
         let wide = |l: LinkId| here.sight.facts.way_kinds.get(ways.links[l].kind).filter(|k| k.medium == Medium::Road && k.wide_m <= 20.0).map(|k| k.wide_m);
         let road = ways.links_in(&around, day).into_iter().filter_map(|l| Some((ways.links[l].line.nearest_within(gate, NEAR_M)?, l, wide(l)?))).min_by(|a, b| a.0.2.total_cmp(&b.0.2));
         let ((at, along, far), l, wide) = road?;
-        let course = Course::of(here.sight, l)?;
+        let course = Course::of(here, l)?;
         Some(Comes { far, at, along, long: course.long, side: (wide * 0.22).clamp(1.2, 3.3), by: By::Road(course) })
     }
     /// So many metres along it, at the side on which they walk.
@@ -125,7 +125,7 @@ fn file(b: &mut Bench, here: &Here, gate: Spot, many: usize, state: PersonState,
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress, state }, turn: turn_of(own) });
         // They go there and back, so a place on the way is half a place on the round.
         let begins = begins - (i as f64 * apart + own.why("a little behind").between(-1.0, 1.0)) / whole;
-        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(1.0) as f32, back: true, larger: 1.0, home: Vec::new(), of });
+        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(1.0) as f32, back: true, larger: 1.0, home: Vec::new(), dust: 0.0, of });
     }
 }
 
@@ -154,7 +154,7 @@ fn porters(b: &mut Bench, here: &Here) {
             let (full, empty) = (b.pieces.row(full), b.pieces.row(empty));
             let line = Arc::new(line.into_iter().map(|p| b.place(p, 0.1)).collect());
             let home = if state == PersonState::Barrow { Vec::new() } else { vec![empty] };
-            b.movers.push(Mover { pieces: vec![full], line, metres_a_second: WALKS as f32 * 0.8, begins: own.why("when").unit() as f32, back: true, larger: 1.0, home, of: Thing::Street(id) });
+            b.movers.push(Mover { pieces: vec![full], line, metres_a_second: WALKS as f32 * 0.8, begins: own.why("when").unit() as f32, back: true, larger: 1.0, home, dust: 0.0, of: Thing::Street(id) });
         }
     }
 }

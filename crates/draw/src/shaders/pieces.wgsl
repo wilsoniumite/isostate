@@ -8,11 +8,11 @@ struct Thing {
     // Nothing of it is higher than this: a house that is still rising, or falling in.
     top: f32,
     slot: u32,
-    // How far it leans up a slope, for whatever drives along a road.
+    // How far it leans up a slope, for whatever drives along a road. Of what stands, how steep its ground is.
     tip: f32,
     // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
     // them what the rooms are lit with: candles, oil, gas, electric light. And whether they are at
-    // work all night (32).
+    // work all night (32), and whether its tip is a slope (64).
     more: u32,
     spare: u32,
 }
@@ -70,7 +70,7 @@ fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
     out.how = vec2<f32>(1.0, 0.0);
     if (ink == LEAF) {
         // As light as it is of its own, and nearer to the green of the month.
-        let turn = palette.pieces[52];
+        let turn = palette.pieces[53];
         let weigh = vec3<f32>(0.2126, 0.7152, 0.0722);
         let light = dot(out.colour, weigh);
         out.colour = mix(out.colour, turn.now.rgb * (light / dot(turn.now.rgb, weigh)), turn.now.w);
@@ -117,11 +117,12 @@ fn stand_piece(in: PieceIn) -> Stood {
     if ((t.more & 0x10000000u) != 0u) { size = size * woods_left(); }
     var own = in.at * size;
     own.y = min(own.y, t.top);
+    let tip = select(t.tip, atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
     let up = unpack4x8snorm(in.face).xyz;
     var out: Stood;
     out.own = own;
-    out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, t.tip);
-    out.rel = turned(own, t.turn, t.tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
+    out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, tip);
+    out.rel = turned(own, t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
     return out;
 }
 

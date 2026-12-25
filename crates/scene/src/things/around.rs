@@ -57,6 +57,14 @@ pub(super) fn half_of(k: &WayKind, lanes: u8) -> f64 {
 
 impl Around {
     pub fn of(here: &Here, box_: &Bounds) -> Around {
+        let mut a = Around::bare(here, box_);
+        // Slip roads and roundabouts are no lines of the ways, and take ground all the same.
+        for (line, half_m, of) in here.ix.junctions(here).strips(box_) { a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, of: Runs::Link(of) }); }
+        a
+    }
+
+    /// The same without them, for whoever looks for their place.
+    pub fn bare(here: &Here, box_: &Bounds) -> Around {
         let sight = here.sight;
         let (land, day) = (&sight.land, sight.day);
         let mut a = Around { yards: Vec::new(), strips: Vec::new(), ponds: Vec::new(), shore: false };

@@ -136,6 +136,12 @@ pub struct Terrain {
     pub finder: Finder,
 }
 
+impl Terrain {
+    /// Does ice lie on this point all year? The planet leaves nothing under a glacier, neither loose ground nor
+    /// soil nor water in it (`planet`, `soil`), and nowhere else is dry land without all three.
+    pub fn under_ice(&self, v: usize) -> bool { self.water[v] == Wet::Dry && self.cover_m[v] <= 0.0 && self.soil[v] == 0 && self.damp[v] == 0 }
+}
+
 /// Whatever the terrain needs to find a triangle under a spot. Its insides are nobody
 /// else's business.
 ///

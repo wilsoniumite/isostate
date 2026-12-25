@@ -324,7 +324,17 @@ impl Lines {
             let low = |p: [f64; 2], up: f64| { let s = scope.sheet(p); up < scope.height(s) - 0.15 };
             let ups: Vec<f64> = t.iter().filter_map(|i| mesh.points.get(*i as usize)).map(|p| p[1] as f64).collect();
             let middle = [(c[0][0] + c[1][0] + c[2][0]) / 3.0, (c[0][1] + c[1][1] + c[2][1]) / 3.0];
-            if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) { continue; }
+            // A wide road is laid in large faces, and between their corners the land may look out through the tar.
+            let looks_out = || {
+                const TAR: GroundInk = GroundInk::Tar;
+                let long = (0..3).map(|i| { let (p, q) = (c[i], c[(i + 1) % 3]); (p[0] - q[0]).abs().max((p[1] - q[1]).abs()) }).fold(0.0, f64::max);
+                long > 18.0 && t.iter().all(|i| mesh.inks.get(*i as usize) == Some(&TAR)) && (0..=5).any(|i| (0..=5 - i).any(|j| {
+                    let w = [i as f64 / 5.0, j as f64 / 5.0, (5 - i - j) as f64 / 5.0];
+                    let at = [0, 1].map(|k| c[0][k] * w[0] + c[1][k] * w[1] + c[2][k] * w[2]);
+                    ups[0] * w[0] + ups[1] * w[1] + ups[2] * w[2] < scope.height(scope.sheet(at)) + 0.04
+                }))
+            };
+            if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) && !looks_out() { continue; }
             if twice < 0.0 { c.swap(1, 2); }
             works.push(TakenRing { around: super::around(&c), corners: c, ink: GroundInk::Dirt });
         }
@@ -645,6 +655,7 @@ impl Cutting<'_, '_> {
         self.spread.open(piece, woods, &mut |p, ink| {
             // From so high no ground shows between the trees of a wood.
             let ink = if from_afar && ink == GroundInk::ForestFloor { GroundInk::Woods } else { ink };
+            if ink == GroundInk::Glacier && self.scope.size <= 2 { return self.torn(p, tract, out); }
             // Open country is not of one shade from hill to hill. Somebody's pasture is.
             let varies = own == [0; 2] && matches!(ink, GroundInk::Grass | GroundInk::DryGrass | GroundInk::Heath | GroundInk::Tundra | GroundInk::Sand | GroundInk::RedEarth);
             if !varies { return self.put(&p, Cloth::Plain(ink), tract, out); }
@@ -664,6 +675,32 @@ impl Cutting<'_, '_> {
     /// From high up one field cannot be told from the next, but farmed country from wild
     /// can, and where most of the corn is ripe. So a square of the net is one field, as large
     /// as one can still see, with a crop of the farms round it.
+    /// Ice that flows over a step in its bed tears open across the way it goes: crevasses, along lines of one
+    /// height, for the ice goes straight down. On level ice there are none.
+    fn torn(&self, piece: Poly, tract: TractId, out: &mut Laid) {
+        /// Metres of height from one to the next, and how much of that is open.
+        const EACH_M: f64 = 9.0;
+        const OPEN_M: f64 = 1.9;
+        let steep = self.up.steep();
+        let (torn, whole) = if steep > 0.07 && self.spread.touches(TORN) { piece.cut(&self.spread.lean(TORN), Side::Zone) } else { (None, Some(piece)) };
+        let ice = Cloth::Plain(GroundInk::Glacier);
+        if let Some(p) = whole { self.put(&p, ice, tract, out); }
+        let Some(mut rest) = torn else { return };
+        let [low, high] = rest.corners().iter().map(|c| self.up.at(*c)).fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], z| [lo.min(z), hi.max(z)]);
+        // From the lowest up, one step of height after the other: a crack, and the ice as far as the next.
+        let mut base = (low / EACH_M).floor() * EACH_M;
+        loop {
+            for (edge, ink) in [(base + OPEN_M, Cloth::Plain(GroundInk::River)), (base + EACH_M, ice)] {
+                if high <= edge { return self.put(&rest, ink, tract, out); }
+                let (above, below) = rest.cut(&self.up.plus(-edge), Side::Zone);
+                if let Some(b) = below { self.put(&b, ink, tract, out); }
+                let Some(a) = above else { return };
+                rest = a;
+            }
+            base += EACH_M;
+        }
+    }
+
     fn from_afar(&self, piece: Poly, out: &mut Laid) {
         let mut rest = Some(piece);
         if self.spread.touches(COUNTRY) {
