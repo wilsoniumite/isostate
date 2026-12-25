@@ -90,6 +90,7 @@ impl Works {
     /// so at the notary's, and goes home.
     pub(crate) fn begin(&mut self, found: Found, look: &Look, tray: &mut Tray) {
         let Found { founder, temper, mut best, next } = found;
+        best.by = match founder.whose { Whose::Group(id) => Party::Group(id), Whose::Firm(id) => Party::Firm(id) };
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
@@ -130,10 +131,12 @@ impl Works {
     /// Puts a plan on its way: for a works that is new, or for one that stands.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(&mut self, works: WorksId, firm: FirmId, mut p: Prospect, next: Option<Prospect>, means: Means, new_works: bool, change: bool, look: &Look, tray: &mut Tray) {
+        if p.by == Party::Nobody { p.by = Party::Firm(firm); }
         let w = &mut self.works[works];
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
+            w.origin = Some(p.origin(look.day));
             if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of
@@ -403,6 +406,7 @@ impl Works {
         for n in 0..w.lines.len() {
             if w.lines[n].recipe == b.prospect.recipe { crate::year::warm(w, n, look); }
         }
+        if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
         w.change(WorksState::Running, look.day);
         crate::year::mend_what_is_due(w, look);
         crate::week::set_out(w, look);
@@ -418,7 +422,7 @@ impl Works {
             of: vec![Thing::Works(b.works), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(self.works[b.works].town)],
             at: Some(self.works[b.works].at),
             said: Said::new("works.sold").with(Arg::Works(b.works)).with(Arg::Firm(b.firm)).with(Arg::Coin(asked)),
-            because: Some(Said::new("works.why.founded").with(Arg::Good(b.prospect.good)).with(Arg::Town(b.prospect.town)).with(Arg::Price(Price::from_f64(b.prospect.price_left))).with(Arg::Price(Price::from_f64(b.prospect.each)))),
+            because: Some(b.prospect.why("works.why.founded")),
             weight: weight(hands),
         });
     }
@@ -566,6 +570,7 @@ impl Works {
             held_to: None,
             gift: None,
             told: None,
+            origin: None,
             lacks: None,
             old: Vec::new(),
             short: 0,

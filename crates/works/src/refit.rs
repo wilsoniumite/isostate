@@ -73,15 +73,16 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
         for part in [1.0, 0.5, 0.25] {
             let size = most * part;
             if size < lo { break; }
-            let Some(mut p) = at_size(eye, place, buyers, recipe, build, size, 0.0) else { continue };
+            let Some(mut p) = at_size(eye, place, buyers, recipe, build, size, 0.0, &[]) else { continue };
             // The walls are paid for with what is asked for them, ground and all, and with the days
             // it takes to carry out what stands in them.
             let clearing = m2 * look.given(&CLEARS_OUT) * cost::wage(look, place.town, look.facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Hauling))?.0);
             p.bill = (p.bill - shell_costs(look, place.town, build, size, eye.mind.patience)).max(0.0) + clearing;
             p.ground = w.for_sale?.to_f64();
             p.months *= 0.5;
-            (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best());
+            (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best_today());
             p.weigh_again();
+            p.sees_its_hopes(buyers);
             let pays = p.worth > 0.0 && p.own(look) + p.ground * look.given(&LENT) <= eye.could_pay(p.back);
             if pays && best.as_ref().is_none_or(|b| p.worth > b.worth) { best = Some(p); }
         }
@@ -130,6 +131,8 @@ impl Works {
         let walls = walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         w.good = b.prospect.good;
+        // Of the old works only the walls are left, and what was hoped of it is no concern of the new one.
+        w.origin = Some(b.prospect.origin(look.day));
         w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;

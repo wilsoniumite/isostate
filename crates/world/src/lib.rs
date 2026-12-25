@@ -111,6 +111,7 @@ pub use kept::{FORM, Ground};
 pub use towns::{Laidout, Premises, RoomsPay, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use trade::{Between, Houses, Kind as PriceKind, Says, Shop, Yard};
 pub use works::unmade;
+pub use works;
 pub use works::{Usual, of_an_age};
 /// The rule by which a new way is taken up, for whoever tries it alone (`iso-run taking`).
 pub mod taking {
@@ -259,6 +260,10 @@ impl World {
     pub fn open_benches(&self) -> Vec<people::OpenBench> { self.parts.people.open_benches(&look!(self)) }
     /// How works stand and what they ended of, for `iso-run run --works`.
     pub fn how_works_stand(&self) -> Vec<String> { self.parts.works.how_they_stand(&look!(self)) }
+    /// What would pay in a town if it were made in earnest, for `iso-run ventures --gaps`.
+    pub fn gaps_in_earnest(&self, town: TownId) -> Vec<String> { self.parts.works.gaps(&look!(self), town) }
+    /// Every works that ever was, beside the sum of whoever founded it, for `iso-run ventures`.
+    pub fn ventures(&self) -> Vec<works::Venture> { self.parts.works.ventures(&look!(self)) }
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Every way by which a good could be made for sale in a town and what stops it, and how it stands with the benches there.
     pub fn ways_to(&self, town: TownId, good: GoodId) -> Vec<works::unmade::Way> { self.parts.works.ways_to(&look!(self), town, good) }
