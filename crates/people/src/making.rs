@@ -141,7 +141,7 @@ pub(crate) struct Bench {
     /// that he thought they would bring. Week by week what comes of it takes their place ([`Bench::weigh`]).
     pub means: f64,
     hopes: f64,
-    /// Hours a week that a first lot would take of them now.
+    /// Hours a week that a first lot would take of them now: by this the week was shared out, and then so much stuff is bought.
     lot: f64,
     /// Hours for one run of the first step, with everything that has to be made for it.
     pub run_hours: f64,
@@ -671,7 +671,17 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
     let spare = spare_hours(g);
     // What an hour at each of them pays, and the part of the evenings that is worth it.
     let worth: Vec<(f64, f64)> = benches.iter().map(|b| b.pays(ctx, town)).map(|pays| (pays, evenings(ctx, town, g, pays))).collect();
-    let mut does: Vec<f64> = benches.iter().zip(&worth).map(|(b, w)| b.plan(ctx, town, store, b.seats, w.1).hours).collect();
+    // Hours that a bench would work of so many, and those that a first lot would take of them.
+    let would = |b: &Bench, hours: f64, evenings: f64| {
+        let lot = b.first_lot(ctx, town, hours, evenings);
+        (b.plan(ctx, town, store, hours * evenings, lot).hours, lot)
+    };
+    let mut does = Vec::with_capacity(benches.len());
+    for (b, w) in benches.iter_mut().zip(&worth) {
+        let (hours, lot) = would(b, b.seats, w.1);
+        b.lot = lot;
+        does.push(hours);
+    }
     let all: f64 = does.iter().sum();
     let part = if all > spare { spare / all } else { 1.0 };
     for (b, does) in benches.iter_mut().zip(&mut does) { (b.full, *does, b.meant) = (*does, *does * part, b.seats * part); }
@@ -680,9 +690,11 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
         let mut order: Vec<usize> = (0..benches.len()).filter(|n| !benches[*n].steps.is_empty()).collect();
         order.sort_by(|a, b| worth[*b].0.total_cmp(&worth[*a].0).then(a.cmp(b)));
         for n in order {
-            let more = (benches[n].plan(ctx, town, store, benches[n].seats + left, worth[n].1).hours - does[n]).clamp(0.0, left);
+            let (hours, lot) = would(&benches[n], benches[n].seats + left, worth[n].1);
+            let more = (hours - does[n]).clamp(0.0, left);
             does[n] += more;
             benches[n].full += more;
+            benches[n].lot = lot;
             left -= more;
         }
     }
@@ -780,13 +792,12 @@ impl Bench {
         let hours = if sure > ctx.given(&FIRST_LOT) { hours } else { hours.min(self.seats) };
         hours * sure * evenings
     }
-    /// What those who sit there would do in a week in which they had so many `hours`, with the stuff that lies there.
-    fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, evenings: f64) -> Plan {
+    /// What those who sit there would do in a week in which they had so many `hours`, of which a first lot would take `lot`
+    /// ([`Bench::first_lot`]), with the stuff that lies there.
+    fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, lot: f64) -> Plan {
         let books = ctx.look.books;
         let mut plan = Plan { runs: [0.0; STEPS_OF_ONE as usize], hours: 0.0, held_up: 0.0, lacks: None };
         let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
-        let lot = self.first_lot(ctx, town, hours, evenings);
-        let hours = hours * evenings;
         let main = first.gives[0];
         let out = self.outs.iter().find(|o| o.good == main.0);
         let (pace, stock) = out.map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
@@ -826,8 +837,9 @@ impl Bench {
 /// A week's work at one bench, in the hours that it has.
 fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u32, tray: &mut Tray) {
     let books = ctx.look.books;
-    // The evenings that are not worth it are left out of its hours already.
-    let plan = b.plan(ctx, town, store, b.week, 1.0);
+    // For the same first lot by which it was given its hours: counted anew from those hours, it would be a quarter of a quarter,
+    // and what lies there finished would come off it twice.
+    let plan = b.plan(ctx, town, store, b.week, b.lot);
     // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
     // weave again.
     b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, evenings(ctx, town, g, b.pays(ctx, town))));
