@@ -88,12 +88,16 @@ pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<Rec
 fn way_without(look: &Look, town: TownId, build: BuildId, without: &[GoodId]) -> Option<RecipeId> {
     // Can everything be had without which a run stands still? The pumps of 1900 stood for a year for a powder that nobody within
     // reach made, with a bed of sand beside them that needs none.
-    let there = |id: RecipeId, run: &cost::RunCost| run.takes.iter().filter(|(g, _)| cost::needed(look.facts, id, *g)).all(|(g, _)| !without.contains(g) && cost::is_to_be_had(look, town, *g));
+    // And what it has asked for in vain itself weighs more than what somebody else could not find.
+    let lacks = |id: RecipeId, run: &cost::RunCost| {
+        let needs = || run.takes.iter().map(|t| t.0).filter(|g| cost::needed(look.facts, id, *g));
+        if needs().any(|g| without.contains(&g)) { 2 } else { i32::from(!needs().all(|g| cost::is_to_be_had(look, town, g))) }
+    };
     look.facts
         .recipes
         .iter()
         .filter(|(_, r)| r.plant == Some(build) && !r.forbidden && r.knows.iter().all(|i| look.board.knows(town, *i)))
-        .filter_map(|(id, _)| { let run = run_without(look, town, id, without)?; Some((!there(id, &run), run.each, id)) })
+        .filter_map(|(id, _)| { let run = run_without(look, town, id, without)?; Some((lacks(id, &run), run.each, id)) })
         .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)))
         .map(|r| r.2)
 }
