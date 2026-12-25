@@ -119,9 +119,17 @@ pub(crate) fn weigh(me: &Towns, look: &Look, today: &Today, id: VillageId) -> Op
 /// live in its lanes, how many on the farms round it and how many out there have no roof.
 pub(crate) struct Housed { pub out: [f32; board::LIVINGS.len()], pub villages: Vec<(VillageId, [u32; 3])> }
 
+/// Where the people of one group sleep who have rooms of their own: the part of them out on the land, the part of
+/// them in houses on the farms, and the part in the lanes of each village.
+#[derive(Default)]
+struct Sleeps { out: f64, farm: f64, lanes: Vec<(VillageId, f64)> }
+
 /// By where their rooms are: on a farm of their own, in a house of their own in a street or a lane, or let to
 /// them there. Never more in a room than can lie in one: `people` say who of each group has no roof
-/// (`GroupLine::roofless`), and those are out where the ground is that they mean to live from. Whoever has
+/// (`GroupLine::roofless`), and those are out where the ground is that they mean to live from. Servants who live in
+/// (`GroupLine::serves`) are where the houses are in which they serve, and the rooms of their group are those of the
+/// others among them: counted by these, eight in ten servants of a country were townspeople on its first morning
+/// and villagers a week later, and no one of them had moved. Whoever has
 /// come under another town since and still has rooms here is counted in the lane where he lives, and among the
 /// country people of his own town.
 pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &[Let]) -> Housed {
@@ -129,7 +137,9 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let ours = |g: GroupId| look.board.groups.get(g).is_some_and(|l| l.town == id && l.gone.is_none());
     let lane = |s: StreetId| me.streets.get(s).and_then(|a| a.as_ref()).and_then(|a| a.village);
     let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
-    let a_room = |l: &board::GroupLine, least: f64| (l.women + l.men + l.children).saturating_sub(l.roofless) as f64 / (l.rooms as f64).max(least).max(1e-9);
+    let heads = |l: &board::GroupLine| (l.women + l.men + l.children) as f64;
+    let at_home = |l: &board::GroupLine| heads(l) * (1.0 - l.serves.clamp(0.0, 1.0) as f64);
+    let a_room = |l: &board::GroupLine, least: f64| (at_home(l) - l.roofless as f64).max(0.0) / (l.rooms as f64).max(least).max(1e-9);
     // Rooms in the streets by whoever lives in them: let to them, and their own.
     let mut rooms: BTreeMap<GroupId, Vec<(Option<VillageId>, f64)>> = BTreeMap::new();
     for l in lets.iter().filter(|l| !l.shop) {
@@ -150,10 +160,12 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let (mut all, mut outside) = ([0.0f64; board::LIVINGS.len()], [0.0f64; board::LIVINGS.len()]);
     let (mut on_farms, mut roofless) = (0.0, 0.0);
     let before = today.out.get(id.index()).copied().unwrap_or(t.out);
+    let mut sleeps: BTreeMap<GroupId, Sleeps> = BTreeMap::new();
     for g in today.groups_of(id) {
         let l = &look.board.groups[g];
-        let (n, k) = ((l.women + l.men + l.children) as f64, l.lives_on as usize);
-        all[k] += n;
+        let k = l.lives_on as usize;
+        all[k] += heads(l);
+        let n = at_home(l);
         let none = (l.roofless as f64).min(n);
         // Farm people camp by their fields, and the others wherever they were.
         let out = if k == LivesOn::Land as usize { 1.0 } else { before[k] as f64 };
@@ -169,18 +181,35 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
         }).sum();
         let sum = in_streets + farm + elsewhere;
         // Whoever has a roof and no rooms of his own lodges with others who live as he does.
-        if sum <= 0.0 {
-            outside[k] += (n - none) * out;
-            on_farms += (n - none) * out * (k == LivesOn::Land as usize) as u8 as f64;
-            continue;
-        }
-        let a_room = (n - none) / sum;
-        on_farms += farm * a_room;
-        outside[k] += (farm + elsewhere) * a_room;
-        for (v, r) in there {
-            let Some(v) = v else { continue };
-            *lanes.entry(*v).or_default() += r * a_room;
-            outside[k] += r * a_room;
+        let they = if sum <= 0.0 {
+            Sleeps { out, farm: out * (k == LivesOn::Land as usize) as u8 as f64, lanes: Vec::new() }
+        } else {
+            let mut by: BTreeMap<VillageId, f64> = BTreeMap::new();
+            for (v, r) in there { if let Some(v) = v { *by.entry(*v).or_default() += r / sum; } }
+            Sleeps { out: (farm + elsewhere) / sum + by.values().sum::<f64>(), farm: farm / sum, lanes: by.into_iter().collect() }
+        };
+        on_farms += (n - none) * they.farm;
+        outside[k] += (n - none) * they.out;
+        for (v, part) in &they.lanes { *lanes.entry(*v).or_default() += (n - none) * part; }
+        sleeps.insert(g, they);
+    }
+    // Servants, by the hours for which each house keeps them.
+    for g in today.groups_of(id) {
+        let l = &look.board.groups[g];
+        let n = heads(l) - at_home(l);
+        if n <= 0.0 { continue; }
+        let houses: Vec<(GroupId, f64)> = look.books.is_owed(Party::Group(g)).into_iter().filter_map(|d| match (look.books.deal(d).from, &look.books.deal(d).terms) {
+            (Party::Group(of), Terms::Job { hours_a_day, .. }) => Some((of, hours_a_day.to_f64())),
+            _ => None,
+        }).collect();
+        let hours: f64 = houses.iter().map(|h| h.1).sum();
+        for (of, h) in houses {
+            let n = n * h / hours.max(1e-9);
+            // Whoever serves in a house in another town for some weeks is of the land there and not of ours.
+            let Some(they) = sleeps.get(&of) else { outside[l.lives_on as usize] += n; continue };
+            outside[l.lives_on as usize] += n * they.out;
+            on_farms += n * they.farm;
+            for (v, part) in &they.lanes { *lanes.entry(*v).or_default() += n * part; }
         }
     }
     let here: Vec<VillageId> = me.villages_of(id).collect();

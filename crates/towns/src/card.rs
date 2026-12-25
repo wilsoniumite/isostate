@@ -67,7 +67,7 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
         }));
         if l.roofless > 0 { out.push(number("towns.card.roofless", l.roofless as f64, Unit::Count)); }
     }
-    if t.most.0 > t.people {
+    if t.most.0 > t.own() {
         out.push(fact("towns.card.most", Value::Said(Said::new("towns.card.most.when").with(Arg::Number(t.most.0 as f64, Unit::Count)).with(Arg::Year(t.most.1.year())))));
     }
     if !t.stands() {
