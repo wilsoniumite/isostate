@@ -86,6 +86,10 @@ pub(crate) struct Common {
     pub inns: Table<TownId, Vec<Inn>>,
     pub homeward: Table<TownId, Vec<Homeward>>,
     pub haulers: Table<TownId, Option<Hauler>>,
+    /// What all of that comes to today for a tonne between each two towns ([`crate::legs::Asked`]), by the first and then the second. Made
+    /// anew every morning; where there is none yet it is reckoned when somebody asks.
+    #[serde(skip)]
+    pub asked: Vec<Vec<Option<Box<crate::legs::Asked>>>>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,
     /// Goods that were for sale or asked for anywhere last month.
@@ -188,6 +192,7 @@ impl Common {
 
     /// Every morning.
     pub fn wake(&mut self, look: &Look) {
+        self.asked.clear();
         if !self.manger.is_ready() { self.manger = crate::manger::Manger::new(look); }
         let towns = look.board.towns.len();
         self.crowd.grow_to(towns);
