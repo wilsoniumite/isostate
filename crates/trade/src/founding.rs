@@ -317,6 +317,8 @@ impl Trade {
             let over = clear(look, me, purse, &others, tray);
             pay_owners(look, me, purse, over, Why::WoundUp, tray);
         }
+        // Goods of which the heir has the custom from now on: how much a week, and pounds for a measure.
+        let mut custom: Vec<(GoodId, f64, f64)> = Vec::new();
         for (n, d) in desks.iter().enumerate() {
             let (Some((_, store)), Some(heir)) = (d.open(), heir) else { continue };
             let there = if d.town == home { town } else { d.town };
@@ -337,11 +339,39 @@ impl Trade {
             goods.dedup();
             for good in goods {
                 let paid = self.houses[at].shelves.iter().find(|s| s.good == good).map_or(0.0, |s| s.paid);
+                let old = self.houses[at].find(good, n as u8).ok().map(|i| self.houses[at].shelves[i]);
                 let h = &mut self.houses[heir];
                 let s = h.shelf_for(look, good, into_desk as u8, &mut events);
                 if h.shelves[s].paid <= 0.0 {
                     h.shelves[s].paid = paid;
                 }
+                // Whoever has always bought it over this counter comes on Monday as ever, and finds another face behind it. But of a shelf that has
+                // stood half empty only half of what it meant to sell was ever sold.
+                let Some(old) = old.filter(|s| into.is_none() && into_desk == desk && s.sells > 0.0 && s.want > 0.0) else { continue };
+                let part = (lies.iter().find(|l| l.0 == good).map_or(0.0, |l| l.1.to_f64()) / old.want as f64).min(1.0);
+                if part <= 0.0 { continue; }
+                let s = &mut h.shelves[s];
+                let new = s.sells <= 0.0;
+                s.sells += (old.sells as f64 * part) as f32;
+                s.want += (old.want as f64 * part) as f32;
+                s.asked += old.want as f64 * part;
+                if s.worth <= 0.0 { s.worth = old.worth; }
+                if new { (s.lead, s.short) = (old.lead, old.short); }
+                s.stirred = look.day;
+                s.is_meant(look.day);
+                custom.push((good, old.sells as f64 * part, paid as f64));
+            }
+        }
+        // And he fetches it from where it was always fetched.
+        if let Some(heir) = heir {
+            for old in self.houses[at].shelves.iter().filter(|s| s.buys).copied().collect::<Vec<_>>() {
+                let a_week: f64 = custom.iter().filter(|c| c.0 == old.good).map(|c| c.1 * c.2).sum();
+                if a_week <= 0.0 { continue; }
+                let h = &mut self.houses[heir];
+                let desk = h.desk_for(look, &self.common, desks[old.desk as usize].town, tray);
+                let s = h.shelf_for(look, old.good, desk as u8, &mut events);
+                h.shelves[s].buys = true;
+                h.desks[desk].outlay += a_week as f32;
             }
         }
         if let Some(heir) = heir {
