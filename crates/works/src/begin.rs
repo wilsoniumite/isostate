@@ -302,6 +302,7 @@ impl Works {
 
     /// There is enough. What is still missing is borrowed.
     fn go_ahead(&mut self, b: Founding, had: Coin, look: &Look, tray: &mut Tray) {
+        crate::unmade::note(look, b.prospect.town, b.prospect.good, Some(b.prospect.recipe), "coin came in", [(b.means.own + b.means.others()).to_f64(), (had + b.means.own).to_f64()]);
         let gone = b.prospect.buys.is_some() && self.works[b.works].for_sale.is_none();
         let Some(from) = self.firms[b.firm].purse.filter(|_| !gone) else {
             // Somebody else was quicker.
@@ -431,6 +432,7 @@ impl Works {
     pub(crate) fn abandon(&mut self, b: Founding, look: &Look, tray: &mut Tray) {
         let of = Party::Firm(b.firm);
         let had: Coin = b.backers.iter().map(|x| x.paid).sum();
+        crate::unmade::note(look, b.prospect.town, b.prospect.good, Some(b.prospect.recipe), "given up for want of coin", [(b.means.own + b.means.others()).to_f64(), (had + b.means.own).to_f64()]);
         let f = &mut self.firms[b.firm];
         f.pledged = (f.pledged - had - b.means.own).at_least_none();
         if let Some(from) = f.purse {

@@ -22,6 +22,11 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         fact("state.law.in_force", Value::Said(Said::new("state.law.is").with(phrase(line.answer as usize)))),
         fact("state.law.since", Value::Said(Said::new(if line.by_hand { "state.law.by_hand" } else { "state.law.in_its_year" }).with(Arg::Year(line.since.year())))),
     ];
+    blocks.push(fact("state.law.upheld", Value::Said(Said::new(match law.upheld_by { Some(facts::Upholds::Clerks) => "state.law.by.clerks", Some(facts::Upholds::Watch) => "state.law.by.watch", Some(facts::Upholds::Court) => "state.law.by.court", None => "state.law.by.state" }))));
+    if let Some(told) = look.board.laws.get(id) {
+        blocks.push(number("state.law.kept", told.kept as f64, Unit::Share));
+        for t in &told.loose { blocks.push(fact("state.law.loose", Value::Thing(Thing::Town(*t)))); }
+    }
     if crate::laws::waits_for_politics(law) { blocks.push(fact("state.law.does", Value::Said(Said::new("state.law.nothing_yet")))); }
     if law.answers.iter().any(|a| a.effects.iter().any(|e| e.what == "law.relief.to")) {
         let lines = || s.poor.rows().iter().map(|p| p.line);
@@ -45,6 +50,7 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         // What each head would have got, or paid: the parts of a sum that is nought.
         let parts: Vec<(Word, f64)> = OF_KIND.iter().zip(would).map(|(k, w)| (Word::new(*k), *w as f64)).collect();
         blocks.push(Block::Sum { term: Word::new("state.law.a_head"), lines: parts, beside: None, unit: Unit::PoundsAYear });
+        if let Some(m) = line.moves.get(a) { blocks.push(number("state.law.moves", *m as f64, Unit::PoundsAYear)); }
         if let Some(y) = law.answers[a].year { blocks.push(number("state.law.year", y as f64, Unit::Year)); }
     }
     blocks.push(Block::Story);
@@ -94,7 +100,7 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
             let p = s.poor.get(t).map(|p| p.line).unwrap_or_default();
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
         }
         _ => return Vec::new(),
     };
@@ -106,6 +112,10 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
     put("of_law", hall.of_law);
     put("mending", hall.mending(look));
     put("cut", hall.cut as f64);
+    put("asks", hall.asks);
+    put("comes_in", hall.comes_in());
+    for (why, much) in hall.took.0.iter().filter(|x| x.1 > 1.0) { put(&format!("took.{why:?}").to_lowercase(), *much); }
+    for (why, much) in hall.spent.0.iter().filter(|x| x.1 > 1.0) { put(&format!("spent.{why:?}").to_lowercase(), *much); }
     if let Some(w) = &hall.wish { put("wish.costs", w.cost); put("wish.days", (look.day - w.since) as f64); }
     if let Some((w, since)) = &hall.rising { put("rising.costs", w.cost); put("rising.days", (look.day - *since) as f64); }
     for p in &hall.places {

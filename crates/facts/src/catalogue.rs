@@ -5,7 +5,7 @@
 pub use crate::load::Lies;
 pub use crate::raw::{
     BuildKind, Does, Draught, Effect, FarmWork, FieldWork, Fodder, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Tells, Travels,
-    TurnsBy, Worked,
+    TurnsBy, Upholds, Worked,
 };
 use base::*;
 use serde::{Deserialize, Serialize};
@@ -130,6 +130,8 @@ pub struct Good {
     pub at_most: f64,
     /// The want it is bought for, if that does not hang on what things cost.
     pub bought_for: Option<WantId>,
+    /// The good that whoever has this one has had as well.
+    pub counts_as: Option<GoodId>,
     /// Of what carries people, from door to door.
     pub km_an_hour: f64,
     pub lasts_years: f64,
@@ -439,6 +441,9 @@ pub struct Law {
     pub key: Key,
     pub name: String,
     pub answers: Vec<LawAnswer>,
+    /// Who upholds it, and how things are where nobody does.
+    pub upheld_by: Option<Upholds>,
+    pub without: Vec<Effect>,
     pub wikipedia: Option<String>,
 }
 

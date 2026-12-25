@@ -44,6 +44,10 @@ pub struct Board {
     /// What the homes of each town would give for things that they cannot have yet, or that
     /// would be of no use to them: a lamp where there is no current. In the order of the goods.
     pub wishes: Table<TownId, Vec<WishLine>>,
+    /// How much dearer a living has become in a year, on the mean of a good many years: 0.01 is one in a hundred, and
+    /// below nought it has become cheaper. The one figure for how coin loses or gains, by which everybody reckons who
+    /// lends or borrows (`cost::in_coin`).
+    pub dearer: f32,
     /// By `works`.
     pub works: Table<WorksId, WorksLine>,
     pub firms: Table<FirmId, FirmLine>,
@@ -139,6 +143,9 @@ pub struct Board {
     pub laws: Table<LawId, LawLine>,
     pub treasury: TreasuryLine,
     pub councils: Table<TownId, CouncilLine>,
+    /// Coin that no other line tells of, counted once a week by `state`: with the farms of the towns, with merchants, and in the
+    /// purses of whatever is being built.
+    pub lies: CoinLies,
     /// By `knowing` and `state`: what ideas and laws change that is no way of making.
     pub effects: Effects,
     /// Sums of coin by who paid whom and why, by the world, from the books.
@@ -187,6 +194,10 @@ impl Board {
     /// What will be dear to bring to a town by water soon.
     pub fn dear_ahead(&self, town: TownId, good: GoodId) -> Option<&AheadLine> { self.ahead.binary_search_by_key(&(town, good), |l| (l.town, l.good)).ok().map(|i| &self.ahead[i]) }
 
+    /// What somebody gives for all of a good that is brought to him in this town, today and always: the mint for silver.
+    pub fn mints(&self, town: TownId, good: GoodId) -> Option<Price> {
+        self.treasury.mint.filter(|m| m.0 == good && self.treasury.seat == Some(town)).map(|m| m.1)
+    }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
@@ -700,6 +711,10 @@ pub struct GroupLine {
     pub rest: f32,
     /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
     pub temper: judging::Temper,
+    /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
+    /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
+    /// means to begin something can go by it.
+    pub stakes: f32,
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through: lent safely,
     /// lent on a venture, and put into shares ([`judging::On`]).
     pub loses: [f32; 3],
@@ -885,6 +900,10 @@ pub struct LivingLine {
     /// What a labourer's day buys, in the basket of its own year, linked year to year, beside what it bought in the
     /// whole country in the first year of the game.
     pub real_wage: f32,
+    /// The part of all wages of the town that women earn, and what a grown woman is paid beside a man for the
+    /// same work.
+    pub hers: f32,
+    pub her_pay: f32,
     /// How well a living here compares with elsewhere, everything counted. People move by it.
     pub good_life: f32,
     /// Those who for some weeks have eaten clearly less than a body needs.
@@ -1377,11 +1396,21 @@ pub struct LawLine {
     /// For every answer, what each kind of living would have paid (below nought) or got
     /// last year, a head. The order is that of [`LivesOn`].
     pub would: Vec<[f32; LIVINGS.len()]>,
+    /// For every answer, the pounds that would have changed hands by it last year, also between two who
+    /// live in one way.
+    pub moves: Vec<f32>,
+    /// The part of the people among whom it is kept: a law goes as far as somebody is paid to uphold it. And
+    /// the towns in which nobody does.
+    pub kept: f32,
+    pub loose: Vec<TownId>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct TreasuryLine {
     pub coin: Coin,
+    /// What of that is not spoken for: not the pay of its own clerks and judges for the next weeks, and nothing that it
+    /// lays by or has borrowed for the towns. Whoever builds in its name spends out of this.
+    pub free: Coin,
     pub owes: Coin,
     pub took: Vec<(Why, Coin)>,
     pub spent: Vec<(Why, Coin)>,
@@ -1390,6 +1419,11 @@ pub struct TreasuryLine {
     /// How far people can count on a court to make somebody pay or hand over: 1 where there are
     /// judges enough, 0 where there have been none for years.
     pub court: f32,
+    /// The part of all taxes and payments that its own clerks see to: 1 where it has as many as it needs.
+    pub clerks: f32,
+    /// What its mint gives for a measure of silver, at the seat: a pound is so many grams of it, so that never
+    /// changes, and whoever has silver there asks no less ([`Board::mints`]).
+    pub mint: Option<(GoodId, Price)>,
 }
 
 /// `water`, `drains`, `schools` and `beds` are shares of what the town needs: 0 is none and
@@ -1417,6 +1451,9 @@ pub struct CouncilLine {
     pub library: f32,
     /// What all that it keeps is worth to those who live there, as a share of a living.
     pub worth: f32,
+    /// How far people here count on a constable to see that a law is kept, 0 to 1. `watch` is how many
+    /// of them are on their round today.
+    pub order: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
 }
 
@@ -1436,6 +1473,13 @@ pub struct PoorLine {
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
+
+/// Which ware was paid for, where coin went for one.
+pub fn bought(why: &Why) -> Option<WareId> { if let Why::Bought(ware) = why { Some(*ware) } else { None } }
+
+/// Where coin lies that is neither a family's, a firm's, a bank's nor everybody's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CoinLies { pub farms: Coin, pub merchants: Coin, pub building: Coin }
 
 /// Kinds of payer, for the flows of coin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

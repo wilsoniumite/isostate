@@ -208,15 +208,26 @@ impl Bank {
     fn judge(&mut self, look: &Look, me: BankId, id: DealId, who: Party, hurt: &[Hurt], tray: &mut Tray) {
         let family = worth::family(look, who);
         let mut has = worth::Has::default();
-        let (mut loans, mut first) = (Vec::new(), 0.0);
+        let (mut loans, mut first, mut lets) = (Vec::new(), 0.0, worth::Lets::new());
         for p in &family {
-            has.join(worth::has(look, *p, self.patience));
+            has.join(worth::has(look, *p, self.patience, &mut lets));
             let (l, f) = worth::owes(look, *p);
             loans.extend(l);
             first += f;
         }
         let owed: f64 = loans.iter().map(|l| l.1.to_f64()).sum();
         let me_party = Party::Bank(me);
+        // A family that borrowed on its field has not paid when its corn was sold, was given half as long again, and has not paid then either.
+        // He lent on the field and on nothing else: he has as much of it as the debt comes to, however much else is theirs.
+        if let (Party::Group(g), Terms::Loan { against: Pledge::Ground(_), owed, .. }) = (who, &look.books.deal(id).terms)
+            && self.loans.get(&id).is_some_and(|n| n.waits)
+            && let Some(town) = look.board.groups.get(g).map(|g| g.town)
+        {
+            let deal = look.books.deal(id);
+            tray.book(me_party, LETS_GO + id.0, BookAct::WriteOff { deal: id, coin: *owed });
+            tray.call(Call::GroundTaken { by: deal.to, purse: deal.to_purse, from: who, town, coin: *owed });
+            return;
+        }
         // Whoever has been given time for his goods already, and has let it go by, is worth what a hurried sale brings.
         let again = matches!(look.books.deal(id).terms, Terms::Trust { .. }) && look.books.deal(id).missed > on_trust::IN_VAIN;
         if (if again { has.hurried } else { has.kept }) >= first + owed {
@@ -270,7 +281,7 @@ impl Bank {
             }
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
             // A lender on farmland has the land for what it does not get back, and sells it.
-            let has_the_land = matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { against: Pledge::Ground(_), .. }));
+            let has_the_land = matches!((who, &deal.terms), (Party::Farms(_) | Party::Group(_), Terms::Loan { against: Pledge::Ground(_), .. }));
             // A neighbour who lent has to be told. A bank reads it in its own ledger (`let_go`). Of what was lent on land
             // `fields` tells him, who knows how much of it the land covers.
             if let Terms::Loan { kind, .. } = deal.terms && !matches!(deal.to, Party::Bank(_)) && lost.is_some() && !has_the_land {
@@ -300,7 +311,8 @@ impl Bank {
         }
 
         self.call_on_owners(look, who, lost_by);
-        if let Party::Farms(town) = who {
+        let where_it_lies = match who { Party::Farms(town) => Some(town), Party::Group(g) => look.board.groups.get(g).map(|g| g.town), _ => None };
+        if let Some(town) = where_it_lies {
             for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 

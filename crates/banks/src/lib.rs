@@ -43,6 +43,7 @@ mod on_trust;
 mod papers;
 mod say;
 mod till;
+mod together;
 mod worth;
 
 pub use given::GIVENS;
@@ -115,13 +116,18 @@ impl Banks {
 }
 
 impl Bank {
+    /// Its first coin is put into the till on the evening of the first day. A bank that counted that morning found nothing,
+    /// owed everybody everything, and shut its doors before it had opened them: one in seven did.
+    fn counts_today(&self, look: &Look) -> bool { look.day - self.since > 1 && look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32 }
+
     /// One day of one bank. It touches nothing but itself and its tray, so all of them can
     /// work at once.
-    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, late: &[(TownId, DealId)], hurt: &[Hurt], buyer: Option<(BankId, PurseId)>, tray: &mut Tray) {
+    #[allow(clippy::too_many_arguments)]
+    fn day(&mut self, look: &Look, me: BankId, waiting: &Waiting, late: &[(TownId, DealId)], hurt: &[Hurt], buyer: Option<(BankId, PurseId)>, large: &[together::Large], tray: &mut Tray) {
         if self.gone.is_some() || self.purse.is_none() || look.board.towns.get(self.town).is_none() {
             return;
         }
-        let counts = look.day.of_week() == look.chance.who(self.key).why("counting day").below(7) as i32;
+        let counts = self.counts_today(look);
         let month = look.turn(self.key, 30, "closes the month");
         if counts {
             self.count(look, me);
@@ -137,12 +143,14 @@ impl Bank {
                     self.write_notes(look, me, tray);
                     self.keep_promises(look, me, waiting, tray);
                     self.call_home(look, me, tray);
+                    self.send_agents(look, me, large, tray);
                 }
                 if month {
                     self.call_in(look, me, tray);
                     self.close_month(look, me, tray);
                 }
                 self.offer(look, me, tray);
+                self.offer_away(look, me, tray);
                 self.hire(look, me, tray);
                 self.buy_work(look, me, tray);
             }
@@ -181,6 +189,8 @@ impl Part for Banks {
         // Whoever would take over the debtors of a house that is wound up.
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
+        // Each bank counts on a weekday of its own, and on that day it asks what is too large for others.
+        let large = if self.banks.rows().iter().any(|b| b.gone.is_none() && b.door == Door::Open && b.counts_today(look)) { together::large(look) } else { Vec::new() };
         let (waiting, hurt) = (&self.waiting, self.hurt.as_slice());
         let late = on_trust::late(look);
         let trays: Vec<Tray> = self
@@ -190,7 +200,7 @@ impl Part for Banks {
             .enumerate()
             .map(|(i, bank)| {
                 let mut tray = Tray::new();
-                bank.day(look, BankId::new(i), waiting, &late, hurt, buyers[i], &mut tray);
+                bank.day(look, BankId::new(i), waiting, &late, hurt, buyers[i], &large, &mut tray);
                 tray
             })
             .collect();

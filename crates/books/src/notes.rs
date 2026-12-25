@@ -139,6 +139,11 @@ pub(crate) fn bank_of(b: &Books, purse: PurseId) -> Option<BankId> {
     b.paper.get(bank).filter(|p| p.till == Some(purse)).map(|_| bank)
 }
 
+/// Do both purses belong to one bank?
+pub(crate) fn within(b: &Books, from: PurseId, to: PurseId) -> bool {
+    matches!((b.purses.get(from).map(|p| p.owner), b.purses.get(to).map(|p| p.owner)), (Some(Party::Bank(a)), Some(Party::Bank(b))) if a == b)
+}
+
 /// What a purse can pay without drawing on anything: what lies in it, and what its bank may still write.
 pub(crate) fn means(b: &Books, purse: PurseId) -> i64 {
     b.purses.get(purse).map_or(0, |p| p.coin.0) + bank_of(b, purse).map_or(0, |bank| b.paper[bank].room())
@@ -147,7 +152,7 @@ pub(crate) fn means(b: &Books, purse: PurseId) -> i64 {
 /// Coin and notes from one purse to another, already known to be there ([`means`]).
 pub(crate) fn hand(b: &mut Books, from: PurseId, to: PurseId, coin: i64) {
     if coin <= 0 || from == to { return; }
-    let own = bank_of(b, from).map(|bank| (bank, b.paper[bank].room()));
+    let own = bank_of(b, from).filter(|_| !within(b, from, to)).map(|bank| (bank, b.paper[bank].room()));
     if !b.purses[from].paper.is_empty() {
         // Silver is wanted there. What is lacking of it is fetched from the bank first.
         let home = b.purses[to].home;

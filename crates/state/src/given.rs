@@ -28,6 +28,12 @@ base::givens! { pub GIVENS:
     /// Whoever makes more than this share of all there is of a good has no rival.
     ALONE = 0.6, "share", Chosen, "a guess, somewhat above half";
 
+    /// What whoever buys land pays to have it written in his name, of the price.
+    DEED_COSTS = 0.015, "share", Unchecked, "from memory of conveyances of the 18th and 19th century: one to two in the hundred of a small estate, more of a smaller one";
+    /// Hours of advocates and attorneys for each hour of a judge, where the court itself has to find them: for the crown, and
+    /// for whoever has nobody.
+    COUNSEL = 1.0, "ratio", Chosen, "a guess. What others spend on their suits is theirs";
+
     // Work and pay
     /// How long a public post lasts before it is agreed anew.
     POST_DAYS = 365.0, "days", Chosen, "a hiring by the year; each a little longer or shorter";
@@ -35,6 +41,9 @@ base::givens! { pub GIVENS:
     KEENER = 0.04, "a week", Chosen, "a guess";
     /// What a child who works brings home beside a labourer.
     CHILD_EARNS = 0.3, "share", Unchecked, "from memory: a third or less";
+
+    /// How much more the members of a union have than others who do the same.
+    UNION_ADDS = 0.10, "share", Unchecked, "from memory: H. G. Lewis 1963 has ten to fifteen in a hundred for the United States, less in good years than in bad";
 
     // What people get
     /// Of those who could work and have no bread, the share that goes into a workhouse to be fed at once, and of the others in each
@@ -65,8 +74,15 @@ base::givens! { pub GIVENS:
     /// How many more hours a clerk needs who has no desk in a hall, and carries his books from
     /// house to house.
     NO_DESK = 0.25, "share", Chosen, "a guess";
-    /// Years over which people learn to count on a court, and forget it.
+    /// Years over which people learn to count on a court or a constable, and forget it.
     COURT_YEARS = 3.0, "years", Chosen, "a guess: the length of a few suits";
+    /// Of the constables, clerks or judges that there should be, the part that upholds half of the laws that hang on
+    /// them, and how far below and above that part the first and the last of these laws go.
+    HEEDED_FROM = 0.4, "share", Chosen, "a guess: one constable in two is still seen";
+    HEEDED_SPREAD = 0.3, "share", Chosen, "a guess: some laws people keep by themselves for long, others not for a week";
+
+    /// What a child learns in a church on weekdays beside one who has a desk.
+    TAUGHT_IN_CHURCH = 0.7, "share", Chosen, "a guess. Parish schools were held in the porch, the nave or the vestry for centuries";
 
     // How much of it a thousand people use
     BEDS = 3.0, "a thousand", Unchecked, "from memory: Britain had five in 1900 and three in 2000";

@@ -169,12 +169,6 @@ base::givens! { pub GIVENS:
     ORDER_SEEN = 3.0, "months", Chosen, "a guess: a founder looks about, finds coin and calls the builders";
     /// A founder thinks about what is lacking for the plant when it is this much of the bill.
     WORTH_ASKING = 0.01, "share", Chosen, "a guess: builders find a few nails somewhere";
-    /// Of what a group has saved, a founder supposes that it would put so much into one plan
-    /// that earned without end, and the less the nearer the plan comes to what waiting costs
-    /// ([`WAITING`]). Each decides for itself when it is asked.
-    VENTURE = 0.3, "share", Chosen, "the same guess as INTO_ONE in people, which says what they do; the two belong together";
-    /// Months of what a group lives on that it keeps whatever is planned.
-    KEEPS_MONTHS = 6.0, "months", Chosen, "a guess";
     /// How often somebody looks about for something to found, for each thousand people.
     LOOKS = 2.0, "a year for a thousand people", Unchecked, "one new firm a year for some two hundred to a thousand people, and not every look ends in one; from memory";
     /// How many goods, ways of making and other places one founder looks at.

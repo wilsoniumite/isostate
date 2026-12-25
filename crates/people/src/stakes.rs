@@ -67,6 +67,14 @@ impl Town {
     }
 }
 
+/// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
+/// (`least` for each home), and whoever has less keeps out.
+pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {
+    if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return 0.0; }
+    let gives = (g.last_coin.to_f64() - g.drawer as f64).max(0.0) * (givens.get(&INTO_ONE) * g.temper.bold).min(1.0);
+    if gives < least * g.homes() { 0.0 } else { gives }
+}
+
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     if town.askers.is_empty() || g.kind.lives == board::LivesOn::Study {
@@ -86,8 +94,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         }
         // Heard on one evening, thought about on one of the seven days after it.
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
-        // Ground is as safe as anything there is.
-        let asks = if a.m2 > 0 { waits * ctx.given(&GROUND_ASKS) } else { judging::asks(waits, fears) };
+        // Ground is as safe as anything there is, where a court says whose it is.
+        let asks = if a.m2 > 0 { waits * ctx.given(&GROUND_ASKS) / cost::by_court(&ctx.look).max(0.1) } else { judging::asks(waits, fears) };
         // What a field brings anybody can see.
         let earns = if a.m2 > 0 { a.earns } else { a.earns * hopes };
         if !theirs || a.parts == 0 || a.by == g.party() || (earns <= asks && ground * a.along <= 0.0) {
@@ -96,6 +104,10 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
         let for_its_shares = if earns > asks { spare * into_one * (1.0 - asks / earns) * likes } else { 0.0 };
+        // A partner comes with some pounds, and not with what is left on a Saturday, until firms are cut into shares. A family
+        // that has less keeps out; land it may buy by the acre.
+        let least = ctx.look.board.effects.to(Some(town.id), "share.least", None).unwrap_or(ctx.given(&SHARE_LEAST));
+        let for_its_shares = if a.m2 <= 0 && for_its_shares < least * g.homes() { 0.0 } else { for_its_shares };
         let for_its_road = if ground * a.along > 0.0 {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();

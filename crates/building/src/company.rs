@@ -238,9 +238,9 @@ pub fn saved_in(savings: &BTreeMap<TownId, f64>, towns: &[TownId]) -> f64 {
 }
 
 /// What lenders ask for a pound a year in a town, of somebody who begins something: by the last
-/// loan that was agreed, else by what they offer.
+/// loan that was agreed, else by what they offer. In what coin buys, as everything it is held against.
 fn lenders_ask(look: &Look, town: TownId) -> Option<f64> {
-    prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.next).or(w.slow)).map(|p| p.to_f64())
+    prices::line(look, town, look.facts.ware(Ware::Loan(LoanKind::Venture))).and_then(|w| w.price.or(w.next).or(w.slow)).map(|p| p.to_f64() - cost::dearer(look))
 }
 
 /// What a pound put in by an owner earns, if the whole earns so much and the rest of it is

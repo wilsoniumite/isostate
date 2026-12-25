@@ -35,6 +35,8 @@ const RUN: [f64; 2] = [0.3, 0.5];
 const IRON_USED: f64 = 60.0;
 /// The part of a plant that is borrowed, at what, and over how many years it is paid back.
 const LOAN: (f64, f64, f64) = (0.5, 0.06, 10.0);
+/// The part of its coin that a family puts into one thing (`INTO_ONE` in people).
+const INTO_ONE: f64 = 0.3;
 /// Years until a plant stands.
 const BUILT_IN: usize = 1;
 /// A family lives for so many years before its children take over.
@@ -273,7 +275,7 @@ impl Country<'_> {
         let hopes = f.temper.hopes_of(self.givens, key_of(["fuel", "ore", "metal"][g])) * maths::exp(self.mood);
         let patience = self.patience(f);
         // What the town would put into one thing, and what it asks for that (`found::town_puts_in`).
-        let all: f64 = self.families.iter().map(|f| f.coin * f.temper.bold).sum::<f64>() * self.givens.get(&crate::given::VENTURE);
+        let all: f64 = self.families.iter().map(|f| f.coin * f.temper.bold).sum::<f64>() * INTO_ONE;
         let asks = self.families.iter().map(|f| f.coin * self.patience(f)).sum::<f64>() / self.families.iter().map(|f| f.coin).sum::<f64>().max(1e-9);
         let raise = |back: f64| all * joins(asks, back);
         let far = luck.why("sees far").happens(self.trial.far);
@@ -303,7 +305,7 @@ impl Country<'_> {
         let asked = plan.bill * (1.0 - LOAN.0) + plan.stock;
         let gives: Vec<f64> = self.families.iter().enumerate().map(|(n, f)| {
             let earns = plan.back * f.temper.hopes * maths::exp(self.mood);
-            f.coin * (self.givens.get(&crate::given::VENTURE) * f.temper.bold).min(1.0) * (1.0 - self.patience(f) / earns.max(1e-9)).max(0.0) * luck.why("likes it").nth(n as i64).between(0.0, 2.0)
+            f.coin * (INTO_ONE * f.temper.bold).min(1.0) * (1.0 - self.patience(f) / earns.max(1e-9)).max(0.0) * luck.why("likes it").nth(n as i64).between(0.0, 2.0)
         }).collect();
         let all: f64 = gives.iter().sum();
         if all < asked * self.givens.get(&crate::given::PROMISED) { return; }

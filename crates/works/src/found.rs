@@ -20,7 +20,7 @@ use crate::Works;
 use crate::demand::*;
 use crate::given::*;
 use crate::memory::of;
-use crate::{mine, taking};
+use crate::{mine, taking, unmade};
 use crate::prospect::*;
 use crate::sums::*;
 use base::*;
@@ -88,7 +88,7 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
             // Only on days on which somebody needs it: who has what, town by town.
             living.resize(look.board.towns.len(), Vec::new());
             for (id, g) in look.board.groups_alive() {
-                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, saved(look, id))); }
+                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, g.stakes as f64)); }
             }
         }
         let here = &living[town.index()];
@@ -127,14 +127,6 @@ fn eager(look: &Look, g: &board::GroupLine) -> f64 {
     }
 }
 
-/// Pounds that a group has beyond some months of what it lives on.
-pub fn saved(look: &Look, group: GroupId) -> f64 {
-    let g = &look.board.groups[group];
-    let heads = (g.women + g.men + g.children) as f64;
-    let month = g.income.iter().map(|x| x.max(0.0) as f64).sum::<f64>() * heads / 12.0;
-    (g.coin.to_f64() - month * look.given(&KEEPS_MONTHS)).max(0.0)
-}
-
 /// What a founder supposes could be put up at the very most: a firm its own coin, and anybody
 /// else what the town would put in; and what those who are asked for it want for a year. Whether they
 /// join is for the town to say when it is asked.
@@ -149,11 +141,11 @@ pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> (f64, Option<
 }
 
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
-/// the call, so everybody counts who has something saved, the bold for more than the others. And what they ask for a year of a
-/// pound in it.
+/// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
+/// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
     let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
-    (here.map(|(id, g)| saved(look, id) * g.temper.bold).sum::<f64>() * look.given(&VENTURE), cost::partners_ask(look, town))
+    (here.map(|(_, g)| g.stakes as f64).sum::<f64>(), cost::partners_ask(look, town))
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing
@@ -192,7 +184,10 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let at_one = |good: GoodId, place: Place| -> (Vec<Prospect>, Vec<Rough>) {
         let (mut sums, mut rough) = (Vec::new(), Vec::new());
         let buyers = buyers(all, look, &mind, &place.towns, good, None).hoped(eye.hopes(good));
-        if buyers.best() <= 0.0 { return (sums, rough); }
+        if buyers.best() <= 0.0 {
+            unmade::note(look, place.town, good, None, "nobody seems to want it", [0.0; 2]);
+            return (sums, rough);
+        }
         // An old works that somebody wants to be rid of may be the cheapest way in.
         for id in all.works_in(place.town) {
             let w = &all.works[*id];
@@ -224,7 +219,16 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
     rough.truncate(look.given(&WAYS_SEEN) as usize);
     // Walls that stand empty may do as well as new ones.
-    let whole = |(_, place, buyers, recipe, build): &Rough| rayon::join(|| weigh(&eye, place, buyers, *recipe, *build), || crate::refit::weigh(&eye, place, buyers, *recipe, *build));
+    let sum = |place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
+        let said = weighed(&eye, place, buyers, recipe, build);
+        let good = look.facts.recipes[recipe].main();
+        match &said {
+            Ok(p) => unmade::note(look, place.town, good, Some(recipe), "pays", [p.each, p.price_left]),
+            Err(n) => unmade::note(look, place.town, good, Some(recipe), n.word(), if let Not::Coin(needs, has) = n { [*needs, *has] } else { [0.0; 2] }),
+        }
+        said.ok()
+    };
+    let whole = |(_, place, buyers, recipe, build): &Rough| rayon::join(|| sum(place, buyers, *recipe, *build), || crate::refit::weigh(&eye, place, buyers, *recipe, *build));
     let whole: Vec<_> = rough.par_iter().with_max_len(1).map(whole).collect();
     for (new, old) in whole {
         sums.extend(new);
@@ -240,7 +244,11 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
             let near = best.at;
             stake(&eye, &mut best, near, None)
         };
-        if !seen { continue; }
+        if !seen {
+            unmade::note(look, best.town, best.good, Some(best.recipe), "no ground for it", [0.0; 2]);
+            continue;
+        }
+        unmade::note(look, best.town, best.good, Some(best.recipe), "decided", [best.own(look), eye.could_pay(best.back)]);
         // Beside it on the card: the same good in another place, or whatever came next.
         let rest: Vec<Prospect> = sums.collect();
         let next = rest.iter().find(|p| p.good == best.good && p.town != best.town).or(rest.first()).cloned();
@@ -364,10 +372,13 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
         let b = &look.facts.builds[build];
         let room = buyers.room(best * 0.9).max(0.0) * 12.0;
         let size = (room / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-        let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else { continue };
+        let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else {
+            unmade::note(look, place.town, good, Some(recipe), "stuff or plant not to be had", [0.0; 2]);
+            continue;
+        };
         let each = run.each + place.cart * load_each(look, place.town, place.at, recipe) - saves(eye, place.town, recipe, &run);
         let gain = (best - each) * room.min(r.runs_a_year * r.makes[0].1 * size);
-        if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); }
+        if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); } else { unmade::note(look, place.town, good, Some(recipe), if best <= each { "costs more than it fetches" } else { "others make enough" }, [each, best]); }
     }
 }
 

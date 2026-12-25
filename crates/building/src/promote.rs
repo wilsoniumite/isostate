@@ -423,7 +423,7 @@ impl Building {
         let luck = look.luck(key, "what founders think");
         let own = luck.around(look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD));
         let asks: Vec<f64> = look.board.banks.iter().filter(|(_, b)| b.town == town && b.gone.is_none() && !b.stopped && b.door != board::Door::Shut).map(|(_, b)| b.asks[1] as f64).filter(|a| *a > 0.0).collect();
-        let lent = if asks.is_empty() { own } else { asks.iter().sum::<f64>() / asks.len() as f64 };
+        let lent = if asks.is_empty() { own } else { asks.iter().sum::<f64>() / asks.len() as f64 - cost::dearer(look) };
         let part = look.given(&given::OWNERS_PUT);
         cost::Hope {
             a_year,
@@ -442,7 +442,7 @@ impl Building {
     fn bears(&self, look: &Look, town: TownId, medium: Medium, payer: &Payer, savings: &BTreeMap<TownId, f64>, stops: &[TownId]) -> f64 {
         match payer {
             Payer::State => {
-                let coin = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| look.books.coin(p).to_f64());
+                let coin = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| prices::may_spend(look, Party::State, p).to_f64());
                 coin * look.given(&given::COUNTY_ROAD) / look.given(&given::COUNTY_LEAST).max(0.01)
             }
             Payer::Company => {

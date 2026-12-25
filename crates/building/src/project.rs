@@ -370,13 +370,14 @@ impl Project {
     /// the house will be worth. For the lender adds his interest to the debt, month by month and
     /// interest on interest, until the house stands, and since nobody knows how long that will
     /// be, a year of it is reckoned at least. And never more than `gives`, which is what he would
-    /// give for coin if he could bear anything.
+    /// give for coin if he could bear anything. What the house earns is in what coin buys, and the loan is in coin.
     fn bears_a_year(&self, look: &Look, gives: f64) -> f64 {
         let all = (self.debts(look) + self.still_to_pay(look)).max(1.0);
         let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
         let grows_to_worth = 12.0 * (maths::pow((self.worth(look) / all).max(1.0), 1.0 / months) - 1.0);
         let most = grows_to_worth.min(gives);
-        if self.plan.a_year.is_some() { self.hope().earns_or(all, most) } else { (look.given(&cost::WAITING) * (self.bill / all).max(1.0)).min(most) }
+        let bears = if self.plan.a_year.is_some() { self.hope().earns_or(all, most - cost::dearer(look)) } else { look.given(&cost::WAITING) * (self.bill / all).max(1.0) };
+        cost::in_coin(look, bears).min(most)
     }
 
     fn hope(&self) -> cost::Hope {
@@ -550,7 +551,7 @@ impl Project {
         let others = cost::lends_at(look, self.town, kind);
         let seen = self.habit.expects(&look.board.seen(self.town, ware), others.map(Price::from_f64)).map(Price::to_f64);
         // Where nobody lends and nobody ever did, what people ask for waiting.
-        let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| self.patience());
+        let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| cost::in_coin(look, self.patience()));
         let years = (days as f64 / 365.0).max(1.0);
         usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost(look) / (coin.max(1.0) * years)
     }
