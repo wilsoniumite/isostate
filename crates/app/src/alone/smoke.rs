@@ -73,12 +73,33 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
     Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
+    Smoke { name: "a menders' yard with coin in it goes on mending", run: a_yard },
     Smoke { name: "who has work in the town lives in its streets, and all are counted once", run: by_their_work },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// A yard that has far more coin than its orders cost takes new orders all the same, and works them off with what lies there. Such
+/// orders were once dropped, since nobody had to pay anything for them: then the yard is paid less and less in a year and its coin lies still.
+fn a_yard() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 14, &setup)?;
+    let yard = |world: &World, town: TownId| world.yards_wait().into_iter().find(|y| y.0 == town).map_or((0.0, 0.0), |y| (y.1.map_or(0.0, |p| world.books().coin(p).to_f64()), y.3));
+    let (town, purse) = world.yards_wait().into_iter().filter_map(|y| Some((y.0, y.1?, y.3))).max_by(|a, b| a.2.total_cmp(&b.2)).map(|y| (y.0, y.1)).ok_or("there is no menders' yard on the first day")?;
+    let usual = yard(&world, town).1;
+    let given = Edit { day: world.today() + 1, what: EditWhat::GiveCoin { to: world.books().purse(purse).owner, coin: Coin::from_f64(3.0 * usual) }, off: false };
+    world.day(&[given]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let (lay, _) = yard(&world, town);
+    const SEASON: i32 = 90;
+    live(&mut world, SEASON, &setup)?;
+    let (lies, orders) = yard(&world, town);
+    if orders < 0.8 * usual { return Err(format!("the yard of {} has {lies:.0} pounds, and takes orders for {orders:.0} a year where it took {usual:.0}", world.board().towns[town].name)); }
+    if lies > lay - 0.3 * usual * SEASON as f64 / 365.0 { return Err(format!("of {lay:.0} pounds in the yard of {} there are {lies:.0} after {SEASON} days, though it takes orders for {orders:.0} a year", world.board().towns[town].name)); }
+    Ok(format!("{lay:.0} pounds in the yard of {}, and {lies:.0} after {SEASON} days; orders for {usual:.0} a year before and {orders:.0} then", world.board().towns[town].name))
+}
 
 /// What corn is worth to whoever has a barn, in cheap years and dear ones, and what he asks for each part of it. No world.
 fn a_barn() -> Result<String, String> {
