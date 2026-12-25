@@ -111,7 +111,8 @@
 "tip.towns.card.people" = "Everybody who buys at this market: those who rent rooms in the town, and those in the villages on its land, whatever they live from."
 "towns.card.people.town" = "in the town"
 "towns.card.people.land" = "in its villages"
-"towns.card.most" = "The most there were"
+"towns.card.most" = "The most who lived in the town"
+"tip.towns.card.most" = "In its own streets, on any day of this game, and in which year that was. Those in its villages are not counted."
 "towns.card.most.when" = "{0}, in {1}"
 
 "towns.card.market" = "The market"

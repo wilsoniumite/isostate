@@ -81,8 +81,12 @@ pub(crate) fn as_ever(ctx: &Ctx, town: TownId, g: &Group, hours: f64, tray: &mut
 
 /// The part of those who work for hire in this group who sleep in the house of whom they serve.
 pub(crate) fn live_in(ctx: &Ctx, g: &Group) -> f64 {
-    if g.kind.trade.is_none() || g.kind.trade != ctx.kit.serves { return 0.0; }
-    let serves = |deal: DealId| ctx.look.books.get_deal(deal).is_some_and(|d| matches!(d.from, Party::Group(_)) && matches!(d.terms, Terms::Job { .. }));
+    sleeps_there(ctx.look.books, ctx.kit.serves, g)
+}
+
+pub(crate) fn sleeps_there(books: &books::Books, trade: Option<TradeId>, g: &Group) -> f64 {
+    if g.kind.trade.is_none() || g.kind.trade != trade { return 0.0; }
+    let serves = |deal: DealId| books.get_deal(deal).is_some_and(|d| matches!(d.from, Party::Group(_)) && matches!(d.terms, Terms::Job { .. }));
     let hours: f64 = g.jobs.iter().filter(|j| serves(j.deal)).map(|j| j.hours as f64).sum();
     (hours / (g.able.own as f64).max(1e-6)).min(1.0)
 }
