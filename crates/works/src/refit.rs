@@ -80,7 +80,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
             p.bill = (p.bill - shell_costs(look, place.town, build, size, eye.mind.patience)).max(0.0) + clearing;
             p.ground = w.for_sale?.to_f64();
             p.months *= 0.5;
-            (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best());
+            (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best_today());
             p.weigh_again();
             p.sees_its_hopes(buyers);
             let pays = p.worth > 0.0 && p.own(look) + p.ground * look.given(&LENT) <= eye.could_pay(p.back);

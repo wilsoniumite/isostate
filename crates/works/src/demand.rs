@@ -172,6 +172,11 @@ impl Buyers {
         self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price - o.way).fold(0.0, f64::max)
     }
 
+    /// The same as it really is, whatever the one who looks hopes.
+    pub fn best_today(&self) -> f64 {
+        self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price / self.hopes() - o.way).fold(0.0, f64::max)
+    }
+
     /// Measures a month that nobody would bring to market if a measure cost so much here.
     pub fn room(&self, at: f64) -> f64 {
         let mut room = 0.0;

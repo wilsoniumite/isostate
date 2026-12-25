@@ -457,13 +457,18 @@ fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
     let could = cost::to_have(look, home.town, gap.wants).unwrap_or(0.0).min(look.board.costs[(home.town, gap.wants)].earnest.map_or(0.0, Price::to_f64) + (gap.price - gap.earnest) / gap.each);
     let counted = Eye { far: false, ..eye };
     for place in places(&counted, home, gap.wants) {
-        let mut there = buyers(counted.all, look, &counted.mind, &place.towns, gap.wants, None);
+        let today = buyers(counted.all, look, &counted.mind, &place.towns, gap.wants, None);
+        let mut there = today.clone();
         let way = if place.town == home.town { 0.0 } else { cost::carriage(look, place.town, home.town, gap.wants).unwrap_or(f64::INFINITY) };
         if could <= way { continue; }
         there.waits_for(home.town, could, way, gap.month * gap.each, look.givens);
         let from = out.len();
         one(&counted, &place, &there.hoped(counted.hopes(gap.wants)), gap.wants, &mut out);
-        for p in &mut out[from..] { p.counts_on = Some(gap.makes); }
+        // Nobody has built that furnace yet, so what it would buy is as much against the sums as his hopes are.
+        for p in &mut out[from..] {
+            (p.counts_on, p.price_now) = (Some(gap.makes), today.best_today());
+            p.beside_the_sums(&today);
+        }
     }
     // Whoever would have thought of it anyway needs no far sight for it.
     out.retain(|p| p.counts_on.is_some());

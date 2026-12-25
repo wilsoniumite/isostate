@@ -216,11 +216,16 @@ impl Prospect {
     /// hand as well, since no lender gives it.
     pub fn own(&self, look: &Look) -> f64 { (self.bill + self.ground) * (1.0 - look.given(&LENT)) + self.bill * (self.wary - 1.0) + self.stock }
 
-    /// What of its worth is nothing but hope, for a plan whose plant stands already in part: what the same measures would fetch
-    /// by the prices of today, for as long as anybody reckons.
+    /// What of its worth is nothing but hope, for a plan whose plant stands already in part.
     pub(crate) fn sees_its_hopes(&mut self, buyers: &Buyers) {
         self.hopes = buyers.hopes();
-        let sober = buyers.clone().hoped(1.0 / self.hopes).left(self.makes / 12.0);
+        self.beside_the_sums(&buyers.clone().hoped(1.0 / self.hopes));
+    }
+
+    /// The same for any plan that is through, beside those who really buy such a thing today: what the same measures would fetch from
+    /// them, for as long as anybody reckons. For less than a run costs nobody would make it.
+    pub(crate) fn beside_the_sums(&mut self, today: &Buyers) {
+        let sober = today.left(self.makes / 12.0).max(self.each.min(self.price_left));
         self.only_hope = (self.price_left - sober) * self.makes * maths::annuity(self.patience.max(0.01), self.years) * maths::discount(self.patience.max(0.0), self.months / 12.0);
     }
 
@@ -372,7 +377,7 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     let look = eye.look;
     let (recipe, build) = (p.recipe, p.build);
     let r = &look.facts.recipes[recipe];
-    let (now, out) = (buyers.best(), r.makes[0].1);
+    let out = r.makes[0].1;
     p.hopes = buyers.hopes();
     if p.hopes != 1.0 || eye.far {
         // The same plant to somebody who believes the prices of today.
@@ -389,12 +394,19 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     p.weigh_again();
     if p.worth <= 0.0 { return Err(Not::Few); }
     if p.own(look) * eye.begins_with() > eye.could_pay(p.back) { return Err(Not::Coin(p.own(look), eye.could_pay(p.back))); }
-    p.price_now = now;
+    p.price_now = buyers.best_today();
     // For the card, the whole cost taken apart, the plant and the waiting in it.
     let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, None, None, eye.mind.patience, place.river_kw, false).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
     for m in made {
-        let part = if r.takes.iter().any(|t| t.0 == m.good) { &mut p.parts.goods } else { &mut p.parts.fuel };
+        // Soap for the felts of a paper mill is wear, as it was when it was bought.
+        let part = if r.takes.iter().any(|t| t.0 == m.good) {
+            &mut p.parts.goods
+        } else if whole.fuel == Some(m.good) || look.facts.goods[m.good].burns.is_some() || look.facts.goods[m.good].is_current() {
+            &mut p.parts.fuel
+        } else {
+            &mut p.parts.wear
+        };
         *part -= ((m.had - m.full) * m.each) as f32;
     }
     Ok(p)
@@ -765,7 +777,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         power: sum.power,
         makes,
         hands: sum.hands.iter().map(|h| h.1).sum::<f64>() * makes / out / year,
-        price_now: buyers.best(),
+        price_now: buyers.best_today(),
         price_left: left,
         each: sum.each,
         parts: sum.parts,
