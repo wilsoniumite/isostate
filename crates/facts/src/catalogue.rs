@@ -239,6 +239,8 @@ pub struct Recipe {
     pub electric_kwh: f64,
     pub plant: Option<BuildId>,
     pub runs_a_year: f64,
+    /// For how many months of the year whoever works up what is reaped once a year is at it. Nought: all the year.
+    pub campaign_months: f64,
     pub wears: Vec<(GoodId, f64)>,
     pub water_m3: f64,
     pub days: f64,

@@ -327,6 +327,7 @@ fn recipe(
         electric_kwh: d.electric_kwh,
         plant,
         runs_a_year: d.runs_a_year,
+        campaign_months: d.campaign_months,
         wears: keys.goods(&d.wears),
         water_m3: d.water_m3,
         days: d.days,

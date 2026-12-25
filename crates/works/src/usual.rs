@@ -107,6 +107,54 @@ pub struct OldYear {
     fed: Vec<f64>,
     /// By good: of what there is of it, the part that somebody takes. 1 where nobody has reckoned yet.
     taken: Vec<f64>,
+    pub harvests: Harvests,
+}
+
+/// What is reaped once a year and goes bad, and what of it is lost by whoever works it up in a campaign of some months
+/// (`campaign_months` of a recipe).
+///
+/// A sugar house has beets from October on, and by January half of them are rotten. The plan had them as fresh in the last week as
+/// in the first. How large the plant is does not hang on this: what it does in a year stands in the facts, campaign and all.
+#[derive(Clone, Debug)]
+pub struct Harvests {
+    /// By good: how much is left of what was reaped, month by month, the best month first. None for what comes off no field.
+    left: Vec<Option<[f64; 12]>>,
+}
+
+impl Harvests {
+    fn of(look: &Look, opening: &Opening) -> Harvests {
+        let facts = look.facts;
+        let warmth = opening.towns.first().and_then(|t| look.land.tract_at(t.at)).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
+        let (cold, warm) = (warmth.iter().copied().fold(f32::MAX, f32::min) as f64, warmth.iter().copied().fold(f32::MIN, f32::max) as f64);
+        let grows = |c: &facts::Crop| {
+            let ([a, b], [x, y]) = (c.limits.coldest_month_c, c.limits.warmest_month_c);
+            (a..=b).contains(&cold) && (x..=y).contains(&warm)
+        };
+        let left = |g: GoodId| {
+            let of_it: Vec<&facts::Crop> = facts.crops.rows().iter().filter(|c| c.gives.first().is_some_and(|x| x.0 == g) && known(look, TownId(0), &c.knows)).collect();
+            // By what grows round the first town, or where nothing of it does there, elsewhere in the country.
+            let near = of_it.iter().any(|c| grows(c));
+            let reaped: Vec<i32> = of_it.iter().filter(|c| !near || grows(c)).map(|c| c.reaped.0 as i32).collect();
+            if reaped.is_empty() { return None; }
+            let stays = (1.0 - facts.goods[g].spoils_a_day).max(1e-3);
+            let mut left: [f64; 12] = std::array::from_fn(|m| maths::pow(stays, reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0) as f64 * 30.4));
+            left.sort_by(|a, b| b.total_cmp(a));
+            Some(left)
+        };
+        Harvests { left: facts.goods.ids().map(left).collect() }
+    }
+
+    /// How many measures of a good are laid in for each that is worked up in a campaign of so many months. One for whoever has none.
+    fn laid_in(&self, good: GoodId, months: f64) -> f64 {
+        let n = months.round().clamp(0.0, 12.0) as usize;
+        if n == 0 { return 1.0; }
+        self.left[good.index()].map_or(1.0, |left| n as f64 / left[..n].iter().sum::<f64>().max(1e-9))
+    }
+
+    /// Writes it into the facts by which the first prices are found.
+    pub fn write_into(&self, facts: &mut facts::Catalogue) {
+        for r in facts.recipes.rows_mut() { for t in &mut r.takes { t.1 *= self.laid_in(t.0, r.campaign_months); } }
+    }
 }
 
 struct Plan<'a> {
@@ -169,6 +217,7 @@ impl OldYear {
             pays_rent: 1.0,
             fed: vec![1.0; facts.recipes.len()],
             taken: vec![1.0; facts.goods.len()],
+            harvests: Harvests::of(look, opening),
         }
     }
 
@@ -232,7 +281,7 @@ impl OldYear {
         let lies = self.ores(look);
         let usual = |r: &facts::Recipe| !r.forbidden && known(look, TownId(0), &r.knows) && r.digs.is_none_or(|ore| lies[ore.index()]);
         let left = |g: GoodId| facts.recipes.rows().iter().any(|r| usual(r) && r.makes.iter().skip(1).any(|m| m.0 == g) && r.takes.iter().all(|t| priced(look, t.0)));
-        facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g, &[]).is_empty())).collect()
+        facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g, &[], &self.harvests).is_empty())).collect()
     }
 
     /// For every way of making something at a bench at home: the hours of a run as one pair of hands does it,
@@ -285,7 +334,7 @@ impl<'a> Plan<'a> {
     fn draw(look: &'a Look<'a>, opening: &Opening, asks: &'a YearAsks<'a>, y: &'a mut OldYear) -> Plan<'a> {
         let facts = look.facts;
         let towns = opening.towns.len();
-        let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g, &y.taken)).collect()).collect();
+        let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g, &y.taken, &y.harvests)).collect()).collect();
         let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| pits_of(look, g, &y.shows)).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
@@ -908,7 +957,7 @@ fn tonne_km(look: &Look, asks: &YearAsks) -> f64 {
 ///
 /// What falls off beside it brings something in as far as somebody takes it (`taken`, by good). In the country of 1900 oil out of cotton
 /// seed cost nothing once, since the cake that is left was sold, eleven times as much of it as the beasts could eat.
-fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f64]) -> Vec<Way> {
+fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f64], harvests: &Harvests) -> Vec<Way> {
     let facts = look.facts;
     let common = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map_or(look.given(&FIRST_WAGE), |(id, _)| cost::wage(look, town, id));
     let mut out: Vec<Way> = Vec::new();
@@ -934,7 +983,13 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
         let size = match place { Place::Home => 1.0, Place::Plant(b) | Place::Yard(b) => 1.0f64.clamp(facts.builds[b].sizes[0], facts.builds[b].sizes[1].max(facts.builds[b].sizes[0])) };
         let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
         let Some(mut run) = cost::run(look, &ask) else { continue };
-        let in_vain: f64 = r.makes[1..].iter().map(|(g, n)| n * cost::fetches(look, town, *g) * (1.0 - taken.get(g.index()).copied().unwrap_or(1.0))).sum::<f64>();
+        // What is laid in at the harvest, and goes bad before it is worked up.
+        let mut rots = 0.0;
+        for (g, n) in &mut run.takes {
+            let more = *n * (harvests.laid_in(*g, r.campaign_months) - 1.0);
+            if more > 0.0 { (*n, rots) = (*n + more, rots + more * cost::to_have(look, town, *g).unwrap_or(0.0)); }
+        }
+        let in_vain: f64 = rots + r.makes[1..].iter().map(|(g, n)| n * cost::fetches(look, town, *g) * (1.0 - taken.get(g.index()).copied().unwrap_or(1.0))).sum::<f64>();
         let mut each = if in_vain > 0.0 { ((run.whole + in_vain) / r.makes[0].1).max(run.each) } else { run.each };
         if place == Place::Home {
             // Whoever makes it does all of it himself, in hours between meals that cost little, or in those of

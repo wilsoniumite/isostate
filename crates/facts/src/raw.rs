@@ -587,6 +587,9 @@ pub struct Recipe {
     pub plant: Option<String>,
     /// Runs in a year that a plant of size 1 can do.
     pub runs_a_year: f64,
+    /// Of whoever works up what is reaped once a year and goes bad: for how many months he is at it. All of `runs_a_year` falls into them.
+    /// Nought: he works all the year, and takes what comes.
+    pub campaign_months: f64,
     /// Tools and linings a run uses up beside the plant, in measures of each good.
     pub wears: Bill,
     pub water_m3: f64,

@@ -1416,11 +1416,12 @@ heat_mj = 9000
 heat_c = 115
 plant = "cannery"
 runs_a_year = 250
+campaign_months = 3
 water_m3 = 1.5
 days = 1
 knows = ["canning"]
 mark = "unchecked"
-source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight"
+source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight. Campaign: six weeks to three months at best in most works that put up fruit and greens, most of it from July to September (Children in Fruit and Vegetable Canneries, a survey in seven states, U.S. Children's Bureau Publication 198, p. 4 and 5)"
 
 [[recipe]]
 key = "canned_food.glass"
@@ -1432,12 +1433,13 @@ heat_mj = 8000
 heat_c = 100
 plant = "cannery"
 runs_a_year = 400
+campaign_months = 3
 wears = { natural_rubber = 0.001 }
 water_m3 = 1
 knows = ["canning"]
 instead = { natural_rubber = { takes = { beeswax = 0.0015 } } }
 mark = "unchecked"
-source = "Appert's way, in jars; for a region without tin"
+source = "Appert's way, in jars; for a region without tin. Campaign: as canned_food.hand"
 
 [[recipe]]
 key = "canned_food.line"
@@ -1451,11 +1453,12 @@ heat_c = 121
 power_kwh = 45
 plant = "cannery"
 runs_a_year = 2000
+campaign_months = 3
 wears = { cardboard = 0.02 }
 water_m3 = 6
 knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
 mark = "unchecked"
-source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting"
+source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting. Campaign: as canned_food.hand"
 
 [[recipe]]
 key = "canned_food.fish"
@@ -1487,11 +1490,12 @@ heat_c = 125
 power_kwh = 110
 plant = "cannery"
 runs_a_year = 8000
+campaign_months = 3
 wears = { cardboard = 0.015 }
 water_m3 = 5
 knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_pallet"]
 mark = "unchecked"
-source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight"
+source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight. Campaign: as canned_food.hand"
 
 [[good]]
 key = "frozen_food"
@@ -1520,11 +1524,12 @@ heat_c = 95
 power_kwh = 320
 plant = "freezing_works"
 runs_a_year = 4000
+campaign_months = 3
 wears = { ammonia = 0.0003 }
 water_m3 = 8
 knows = ["mechanical_cooling", "refrigerator"]
 mark = "unchecked"
-source = "packets pressed between cold plates, Birdseye's way"
+source = "packets pressed between cold plates, Birdseye's way. Campaign: a guess, as in a cannery"
 
 [[recipe]]
 key = "frozen_food.tunnel"
@@ -1538,11 +1543,12 @@ heat_c = 180
 power_kwh = 420
 plant = "freezing_works"
 runs_a_year = 9000
+campaign_months = 3
 wears = { ammonia = 0.0002 }
 water_m3 = 6
 knows = ["mechanical_cooling", "refrigerator", "plastics", "moving_line"]
 mark = "unchecked"
-source = "peas and chips tumbled in cold wind, and whole meals; from memory of about 1985"
+source = "peas and chips tumbled in cold wind, and whole meals; from memory of about 1985. Campaign: a guess, as in a cannery"
 
 # ================================================================ sugar and oil
 
@@ -1659,6 +1665,7 @@ heat_c = 130
 power_kwh = 180
 plant = "sugar_house"
 runs_a_year = 1500
+campaign_months = 4
 wears = { charcoal = 0.05, copper = 0.0005, linen = 0.0005 }
 water_m3 = 25
 days = 2
@@ -1678,12 +1685,13 @@ heat_c = 135
 power_kwh = 220
 plant = "sugar_house"
 runs_a_year = 25000
+campaign_months = 4
 wears = { steel = 0.0005 }
 water_m3 = 5
 days = 1
 knows = ["high_pressure_engine", "induction_motor", "computer_works"]
 mark = "unchecked"
-source = "from memory of about 2000: a works of 100,000 t and a hundred hands"
+source = "from memory of about 2000: a works of 100,000 t and a hundred hands. Campaign: a hundred days and more, from memory"
 
 [[good]]
 key = "oilseed"
