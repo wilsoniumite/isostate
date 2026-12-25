@@ -181,7 +181,9 @@ fn prices(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     for (w, ware) in s.facts.wares.iter() {
         let Ware::Good(good) = *ware else { continue };
         let (p, u) = (price[w.index()], usual[w.index()]);
-        if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 || (p / u < FAR && u / p < FAR) { continue; }
+        if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 { continue; }
+        // Each of the last months, and not the middle of them alone: two dear ones after a usual one are no run yet.
+        if !late.iter().all(|m| if p > u { m[w.index()] / u >= FAR } else { u / m[w.index()] >= FAR }) { continue; }
         let weight = price_matters(p / u, share[w.index()], people);
         if weight < 0.5 { continue; }
         let word = if p > u { "record.price_up" } else { "record.price_down" };
