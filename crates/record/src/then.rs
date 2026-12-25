@@ -87,6 +87,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     living("real_wage", &|l, v| l.real_wage = v as f32);
     living("good_life", &|l, v| l.good_life = v as f32);
     living("hungry", &|l, v| l.hungry = v.round() as u32);
+    living("larder", &|l, v| l.larder.has = v as f32);
+    living("fears_hunger", &|l, v| l.larder.fears = v as f32);
+    living("told_of_hunger", &|l, v| l.larder.heard = v as f32);
     living("students", &|l, v| l.students = v.round() as u32);
     living("away", &|l, v| l.away = v.round() as u32);
     living("schooled", &|l, v| l.schooled = v as f32);
