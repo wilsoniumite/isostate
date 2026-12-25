@@ -101,6 +101,11 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
     let rents = near::rents(&ctx.look, kit, town.id).unwrap_or_else(|| [first(); 2]);
     let want = &kit.wants[room];
     let choice = near::Choice::of(&ctx.look, town.id);
+    // What the carrier takes for bringing out what they buy and work up, by the room in which somebody lives out there: some have a heavy trade, and
+    // whoever has nobody out there goes by all the others.
+    let outside = |g: &Group| g.rooms as f64 * (1.0 - g.inside as f64);
+    let (paid, rooms_out) = groups.iter().filter(|g| g.kind.lives != board::LivesOn::Land).fold((0.0, 0.0), |s, g| (s.0 + g.freight as f64, s.1 + outside(g)));
+    let usual = if rooms_out >= 1.0 { paid / rooms_out } else { 0.0 };
     for g in groups.iter() {
         let Some(purse) = g.purse.filter(|_| g.ln_worth != 0.0) else { continue };
         let now = &g.wants[room];
@@ -122,6 +127,8 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
             continue;
         }
         let here = g.leased[place] as f64;
+        let brings = if outside(g) >= 0.1 * g.rooms as f64 && outside(g) >= 1.0 { g.freight as f64 / outside(g) } else { usual };
+        let choice = near::Choice { walk: choice.walk + brings, ..choice };
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {

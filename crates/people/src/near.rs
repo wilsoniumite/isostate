@@ -120,7 +120,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
 }
 
 /// What somebody who looks for a room can choose between: rooms in the streets and in the lanes; pounds a year that one in the lanes costs him
-/// in ways to market; and the part of the lanes from which one gets to work in the town and home again in a day.
+/// in ways to market, and for the carrier who comes out from there; and the part of the lanes from which one gets to work in the town and home again in a day.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Choice { pub rooms: [f64; 2], pub walk: f64, pub near: f64 }
 

@@ -659,6 +659,7 @@ impl People {
         g.week.add(&old.week);
         g.last_coin += old.last_coin;
         g.carried_t += old.carried_t;
+        g.freight += old.freight;
         g.places += old.places;
         g.owns |= old.owns;
         g.lived.joins(look.givens, &old.lived);

@@ -104,12 +104,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     }
     // The carrier comes round once a week, and is paid for what he brought and took.
     let carried = std::mem::take(&mut g.carried_t) as f64;
-    if let Some(c) = ctx.look.board.carters.get(g.kind.town)
-        && let (Some(to), freight) = (c.purse, Coin::from_f64(carried * c.tonne as f64))
-        && freight.is_some()
-    {
-        tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
-    }
+    let round = ctx.look.board.carters.get(g.kind.town).and_then(|c| Some((c.purse?, Coin::from_f64(carried * c.tonne as f64))));
+    Group::glide(&mut g.freight, round.map_or(0.0, |r| r.1.to_f64()) * WEEKS, ctx.given(&INCOME_WEEKS));
+    if let Some((to, freight)) = round.filter(|r| r.1.is_some()) { tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight }); }
     // Not theirs is what they owe for stuff that is worked up and sold, nor what new stuff costs for it.
     g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound.max(g.turns) as f64)).at_least_none();
     // Rents from houses in other towns come into purses there. They are sent home.
