@@ -15,7 +15,7 @@ use crate::patches::{OnCard, SLOTS};
 use crate::pipes::{Finals, PUFFS};
 use crate::ready::Region;
 use crate::sun::{self, SHADES};
-use crate::{Frame, Shown};
+use crate::{Frame, OfAFilm, Shown};
 use std::time::{Duration, Instant};
 
 /// The camera, the shadows, then the maps from above.
@@ -136,6 +136,34 @@ impl Inside {
         let drawn = lap();
         self.targets = Some(targets);
         [brought, told, drawn]
+    }
+
+    /// The next picture of a film: what a window would show just now, with whatever is still on its way
+    /// missing.
+    pub fn film(&mut self, frame: &Frame, wide: u32, high: u32) -> OfAFilm {
+        let size = [wide.max(1), high.max(1)];
+        let dots = size.map(|v| v as f32);
+        let onto = self.card.texture("film", size, 1, 1, PICTURE, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+        let targets = match self.targets.take() {
+            Some(t) if t.size == size => t,
+            _ => self.make_targets(size),
+        };
+        self.take_letters(frame);
+        self.letters.begin();
+        self.pictures.begin();
+        let (view, digest) = self.bring(frame, dots, false);
+        let (marks, coming) = self.lay_sheet(frame, view.as_ref(), dots, false);
+        let (moves, calm) = self.compose(frame, view, &marks, &targets, &onto.create_view(&Default::default()), PICTURE, false);
+        self.targets = Some(targets);
+        self.last = Some(Last { digest, marks, at: Instant::now(), seconds: frame.seconds, moves: moves || coming, calm });
+        self.count += 1;
+        OfAFilm {
+            dots: crate::shot::read(&self.card, &onto, size),
+            stands: view.map_or([0.0; 3], |v| v.stands.to_array()),
+            level: view.map_or(0.0, |v| self.ground * v.hills),
+            to_window: view.map_or([0.0; 16], |v| v.to_window.to_cols_array()),
+            patches: self.patches.told(),
+        }
     }
 
     pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) {

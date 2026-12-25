@@ -254,6 +254,13 @@ impl Inside {
         painter.picture(&self.st.drawn(&sheet), wide, high)
     }
 
+    /// The next picture as the window would show it, for a film; or the land alone.
+    pub fn film(&mut self, painter: &mut Painter, seconds: f32, bare: bool, wide: u32, high: u32) -> draw::OfAFilm {
+        let (mut sheet, _) = self.go_on(1.0, seconds);
+        if bare { sheet.shapes.clear(); }
+        painter.film(&self.st.drawn(&sheet), wide, high)
+    }
+
     /// All of a picture but the painting. Gives what lies over the land, and whether anything
     /// has changed.
     fn go_on(&mut self, dots: f32, seconds: f32) -> (draw::Sheet, bool) {

@@ -18,7 +18,10 @@ use scene::Eye;
 use screens::{Act, Page, Screens, Settings, Side};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::fmt::Write;
+use std::sync::mpsc::Sender;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 use ui::{Button, Doing, KeyName};
 use views::Chosen;
 
@@ -50,6 +53,11 @@ macro_rules! steps_help {
     text TIMES          size of all text, 1 to 2
     shot NAME           a picture, once everything on the page is there; `snap NAME` at once
     film                takes a film of the town that is chosen, and waits until it is done
+    roll NAME [bare]    from here on every picture is kept just as the window would show it, thirty
+                        a second, whatever is still on its way: NAME-0001.png and on. NAME.txt says from
+                        where each was seen and which patches of land were in it. With `bare` only the
+                        land, without pages and names. `roll off` ends it
+    glide PLACE METRES SECONDS   moves the eye there as a hand would that never stops: evenly
     words [NAME]        prints all that is written on the screen, under this name
     check               prints what is plainly wrong with it: texts cut or on one another,
                         keys in place of words, whatever is wider than its panel
@@ -89,14 +97,22 @@ pub(crate) struct Walk<'a> {
     out: &'a dyn Fn(&str) -> PathBuf,
     /// Something of the last check was wrong. It is told and is no reason to stop.
     pub faults: usize,
+    roll: Option<Roll>,
 }
+
+/// A film that is being taken. The pictures are written on a thread of their own.
+struct Roll { bare: bool, taken: usize, out: Sender<(usize, Vec<u8>)>, writer: JoinHandle<Result<usize, String>>, told: String, beside: PathBuf, next: Instant, late: usize, took: Duration }
+
+/// Pictures a second while a film is taken. With sixty the card would hand them over too late, and
+/// what other threads make would get more time than it has behind a window.
+const A_SECOND: f32 = 30.0;
 
 impl<'a> Walk<'a> {
     pub fn begin(painter: &'a mut Painter, shelf: Shelf, settings: Settings, size: [u32; 2], out: &'a dyn Fn(&str) -> PathBuf) -> Result<Walk<'a>, String> {
         let mut screens = Screens::new(shelf, settings, carried::words("en")?, carried::TONGUES);
         screens.ui().note(true);
         screens.hear(Doing::Resized(size.map(|s| s as f32)));
-        Ok(Walk { painter, screens, size, out, faults: 0 })
+        Ok(Walk { painter, screens, size, out, faults: 0, roll: None })
     }
 
     pub fn play(&mut self, player: Player) { self.screens.open(player); }
@@ -106,10 +122,57 @@ impl<'a> Walk<'a> {
     /// Lets the screens draw for so long. Whatever is worked out on other threads gets the
     /// same time by the clock on the wall.
     pub fn pass(&mut self, seconds: f32) {
+        if self.roll.is_some() {
+            for _ in 0..(seconds * A_SECOND).round().max(1.0) as usize { self.one_more(); }
+            return;
+        }
         for _ in 0..(seconds / 0.05).ceil().max(1.0) as u32 {
             self.screens.picture(self.painter, 0.05);
             std::thread::sleep(Duration::from_millis(8));
         }
+    }
+
+    /// The next picture of the film, at its time by the clock on the wall: what other threads make gets no
+    /// more time than it would have behind a window.
+    fn one_more(&mut self) {
+        let [wide, high] = self.size;
+        let Some(roll) = &mut self.roll else { return };
+        match roll.next.checked_duration_since(now()) { Some(rest) => std::thread::sleep(rest), None => { roll.late += 1; roll.next = now(); } }
+        roll.next += Duration::from_secs_f32(1.0 / A_SECOND);
+        let begun = now();
+        let one = self.screens.film(self.painter, 1.0 / A_SECOND, roll.bare, wide, high);
+        roll.took += begun.elapsed();
+        roll.taken += 1;
+        let n = roll.taken;
+        let row = |list: &[f64]| list.iter().map(|v| format!("{v}")).collect::<Vec<_>>().join(" ");
+        let _ = writeln!(roll.told, "{n}|{}|{}|{}|{}", row(&one.stands), one.level, row(&one.to_window.map(f64::from)), one.patches.iter().map(|p| row(p)).collect::<Vec<_>>().join(","));
+        let _ = roll.out.send((n, one.dots));
+    }
+
+    fn roll(&mut self, name: &str, bare: bool) -> Result<(), String> {
+        if let Some(roll) = self.roll.take() {
+            let Roll { out, writer, told, beside, late, taken, took, .. } = roll;
+            drop(out);
+            let kept = writer.join().map_err(|_| "the film could not be written")??;
+            std::fs::write(&beside, told).map_err(|e| format!("{}: {e}", beside.display()))?;
+            eprintln!("{kept} pictures of a film beside {}; {late} of the {taken} that were painted came late, {:.1} ms each", beside.display(), took.as_secs_f64() * 1000.0 / taken.max(1) as f64);
+        }
+        if name == "off" { return Ok(()); }
+        let (out, come) = std::sync::mpsc::channel::<(usize, Vec<u8>)>();
+        let (first, size) = ((self.out)(name), self.size);
+        let beside = first.with_extension("txt");
+        if let Some(folder) = beside.parent() { std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?; }
+        let writer = std::thread::spawn(move || {
+            let mut many = 0;
+            for (n, dots) in come {
+                let file = first.with_file_name(format!("{}-{n:04}.png", first.file_stem().and_then(|s| s.to_str()).unwrap_or("film")));
+                std::fs::write(&file, draw::written(&dots, size)).map_err(|e| format!("{}: {e}", file.display()))?;
+                many = n;
+            }
+            Ok(many)
+        });
+        self.roll = Some(Roll { bare, taken: 0, out, writer, told: String::new(), beside, next: now(), late: 0, took: Duration::ZERO });
+        Ok(())
     }
 
     /// Until everything is there. The parts work out cards and lists in their own time, so a
@@ -163,6 +226,23 @@ impl<'a> Walk<'a> {
                 let turn = word(3).map_or(Ok(0.0), |f| f.parse::<f32>().map_err(|e| e.to_string()))?;
                 let tip = word(4).map_or(Ok(42.0), |f| f.parse::<f32>().map_err(|e| e.to_string()))?;
                 self.screens.look(eye_at(&sight, Some(&place), far, turn, tip, self.size)?);
+            }
+            "roll" => self.roll(want(1, "a name, or off,")?, word(2) == Some("bare"))?,
+            "glide" => {
+                let sight = self.sight()?;
+                let from = self.screens.eye().ok_or("there is no eye yet")?;
+                let (far, seconds) = (number(2, "METRES")?, number(3, "SECONDS")?.max(0.1));
+                let to = eye_at(&sight, Some(want(1, "a place")?), Some(f64::from(far)), from.turn.to_degrees(), from.tip.to_degrees(), self.size)?;
+                let many = (seconds * A_SECOND).round().max(1.0) as usize;
+                for n in 1..=many {
+                    let t = n as f64 / many as f64;
+                    // Distances by equal shares, and the place in step with them, so that the way ends where it points.
+                    let far = from.far * (to.far / from.far).powf(t);
+                    let along = if (to.far / from.far).ln().abs() > 0.05 { (from.far - far) / (from.far - to.far) } else { t };
+                    let at = [0, 1].map(|i| from.at[i] + (to.at[i] - from.at[i]) * along);
+                    self.screens.look(Eye { at, far, ..from });
+                    self.pass(1.0 / A_SECOND);
+                }
             }
             "hover" => {
                 let at = self.place(step.get(1).ok_or("wants a place after it")?)?;

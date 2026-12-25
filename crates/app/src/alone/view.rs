@@ -556,7 +556,7 @@ pub(crate) fn with_pages(painter: &mut Painter, player: Option<(Player, Arc<Sigh
         // A walk takes its own pictures, unless there is none in it.
         if let Some(script) = &camera.script {
             walk.go(script)?;
-            if ["shot", "snap", "check", "words"].iter().any(|s| script.split([';', '\n']).any(|l| l.trim().starts_with(s))) { continue; }
+            if ["shot", "snap", "roll", "check", "words"].iter().any(|s| script.split([';', '\n']).any(|l| l.trim().starts_with(s))) { continue; }
         }
         walk.settle()?;
         walk.shot(&camera.name)?;

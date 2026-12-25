@@ -207,6 +207,12 @@ impl Patches {
 
     pub fn shown(&self) -> impl Iterator<Item = &OnCard> + '_ { self.on_card.iter().filter(|o| o.shown) }
 
+    /// Which patches are drawn: metres east and south of their corner and along a side, and a number that
+    /// is another when one was made anew. For whoever looks at a film for what jumps.
+    pub fn told(&self) -> Vec<[f64; 4]> {
+        self.shown().map(|o| [o.patch.from[0], -o.patch.from[1], o.patch.wide_m as f64, (name_of(&o.patch) >> 4 & 0xFFFF_FFFF) as f64]).collect()
+    }
+
     /// Is anything still on its way?
     pub fn is_waiting(&self) -> bool { !self.asked.is_empty() || !self.ready.is_empty() }
 

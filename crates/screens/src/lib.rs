@@ -166,6 +166,9 @@ impl Screens {
     /// pictures by command: call [`Screens::picture`] until [`Screens::ready`], and for a
     /// moment longer if a card is open, because a part may still be working it out.
     pub fn photograph(&mut self, painter: &mut Painter, wide: u32, high: u32) -> Vec<u8> { self.inside.photograph(painter, wide, high) }
+    /// Moves everything on like [`Screens::picture`] and hands over what the window would show; when
+    /// `bare`, without the pages and the names.
+    pub fn film(&mut self, painter: &mut Painter, seconds: f32, bare: bool, wide: u32, high: u32) -> draw::OfAFilm { self.inside.film(painter, seconds, bare, wide, high) }
     /// Everything that can be made, as the game at hand has it, or as it is on Earth. None
     /// until it has been worked out.
     pub fn facts(&self) -> Option<Arc<Catalogue>> {
@@ -194,6 +197,8 @@ impl Screens {
     pub fn standing(&self) -> Option<game::Standing> { self.inside.st.run.as_ref().map(|r| r.player.standing()) }
     /// The place that is chosen.
     pub fn chosen(&self) -> Option<Thing> { self.inside.st.run.as_ref()?.choice.place }
+    /// From where the land is seen just now.
+    pub fn eye(&self) -> Option<scene::Eye> { self.inside.st.run.as_ref().map(|r| r.camera.now) }
     /// Puts the eye somewhere, at once.
     pub fn look(&mut self, eye: scene::Eye) { if let Some(run) = &mut self.inside.st.run { run.camera.set(eye); } }
     /// Lays these views over the land in place of all others.
