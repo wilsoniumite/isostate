@@ -14,7 +14,8 @@ pub(crate) struct Lying {
     wide: usize,
     /// Group by group.
     much: Vec<f64>,
-    /// And with which goods the benches of each have to do.
+    /// All goods that meet today, and with which goods the benches of each group have to do.
+    today: Worked,
     worked: Vec<Worked>,
 }
 
@@ -23,10 +24,12 @@ const NONE: u16 = u16::MAX;
 impl Lying {
     pub fn of(ctx: &Ctx, town: &Town, groups: &[Group]) -> Lying {
         let all = ctx.look.facts;
-        let (mut column, mut wide) = (vec![NONE; all.goods.len()], 0);
+        let (mut column, mut wide, mut today) = (vec![NONE; all.goods.len()], 0, Worked::NONE);
         for good in all.goods.ids() {
             let milk = ctx.kit.milk.iter().any(|h| ctx.kit.goods[*h].good == good);
-            if !milk && !town.shelf.meets_today(ctx, all.ware(facts::Ware::Good(good))) { continue; }
+            let meets = town.shelf.meets_today(ctx, all.ware(facts::Ware::Good(good)));
+            if meets { today.puts(good); }
+            if !milk && !meets { continue; }
             column[good.index()] = wide as u16;
             wide += 1;
         }
@@ -40,7 +43,7 @@ impl Lying {
                 }
             }
         }
-        Lying { column, wide, much, worked: Vec::new() }
+        Lying { column, wide, much, today, worked: Vec::new() }
     }
     /// When all who had their week today have sat down to what they make from now on.
     pub fn looks_at_benches(&mut self, groups: &[Group]) { self.worked = groups.iter().map(|g| g.worked()).collect(); }
@@ -50,4 +53,5 @@ impl Lying {
     /// Of so much that is `there`, what does not belong to the benches.
     pub fn at_home(&self, group: usize, g: &Group, good: GoodId, there: f64) -> f64 { there - g.benched_of(&self.worked[group], good, there) }
     pub fn worked(&self, group: usize) -> &Worked { &self.worked[group] }
+    pub fn today(&self) -> &Worked { &self.today }
 }

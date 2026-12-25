@@ -37,7 +37,7 @@
 //!   ([`Shelf::bears`]): a home gives up its telephone when the line costs more than the news.
 
 use crate::given::*;
-use crate::group::{Group, WantNow, Worked};
+use crate::group::{Group, WantNow};
 use crate::kit::{Gate, HomeGood, Kit};
 use crate::purse::units;
 use crate::town::Ctx;
@@ -395,13 +395,6 @@ impl Shelf {
 
     pub fn meets_today(&self, ctx: &Ctx, ware: WareId) -> bool {
         self.weekday.get(ware.index()).is_some_and(|d| *d as i32 == ctx.day.of_week())
-    }
-
-    /// All goods that meet their buyers here today, for whoever goes through his benches.
-    pub fn today(&self, ctx: &Ctx) -> Worked {
-        let mut today = Worked::NONE;
-        for good in ctx.look.facts.goods.ids().filter(|g| self.meets_today(ctx, ctx.look.facts.ware(Ware::Good(*g)))) { today.puts(good); }
-        today
     }
 
     /// So much was bought by villagers, and so much of that has to be brought from town.
@@ -816,11 +809,10 @@ impl Shelf {
 
     /// Measures a year of one good that a group takes for its want where the good stands so among
     /// the others, and which share of the want that is. `open`: in how many of its homes there is
-    /// the stove or the wire for it.
-    pub fn a_year(&self, kit: &Kit, g: &Group, main: (usize, f64), among: &Among, open: f64) -> (f64, f64) {
+    /// the stove or the wire for it. `ln_dear` is what [`WantNow::ln_dear`] says of its want: whoever asks at four prices asks that once.
+    pub fn a_year(&self, kit: &Kit, g: &Group, main: (usize, f64), among: &Among, open: f64, ln_dear: f64) -> (f64, f64) {
         let (w, gives) = main;
         let now: &WantNow = &g.wants[w];
-        let ln_dear = if now.miss > 0.0 { maths::ln((now.dear as f64).max(1e-6)) } else { 0.0 };
         let needed = self.needs(kit, w, among.least);
         let (least, more) = units(&kit.wants[w], now, g.ln_worth, g.poor, needed, among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
         let of_it = least * among.share_least(open, now.miss_least as f64) + more * among.share(open, now.miss as f64);
@@ -857,7 +849,7 @@ impl Shelf {
             let among = self.among(ctx, main.0, pounds * own / main.1, (liking, k.at_most), &others);
             let (mut many, mut homes) = (0.0, 0.0);
             for g in groups.iter().filter(|g| g.ln_worth != 0.0) {
-                let (measures, share) = self.a_year(kit, g, main, &among, would_open(kit, g, k));
+                let (measures, share) = self.a_year(kit, g, main, &among, would_open(kit, g, k), g.wants[main.0].ln_dear());
                 many += measures;
                 homes += g.homes() * share;
             }

@@ -116,6 +116,8 @@ impl WantNow {
     /// Of what comes for nothing, as much as takes the place of something bought. People want a
     /// change: whoever goes to church still goes to the fair, and buys half of what he would have.
     pub fn instead(&self, kit: &Kit, plan: f64) -> f64 { (self.free as f64).min(plan * kit.most_free) }
+    /// The logarithm of how many times dearer a unit is to them than to a home that has everything. Nought where nothing is closed to them.
+    pub fn ln_dear(&self) -> f64 { if self.miss > 0.0 { maths::ln((self.dear as f64).max(1e-6)) } else { 0.0 } }
     /// The share of the plan that has to be bought for the want itself. Whoever cannot pay for the least
     /// plans for less than he needs, and what comes along goes to the rest of that first: a sip of
     /// milk is no reason to leave the bread.
@@ -537,7 +539,7 @@ impl Group {
     /// Hours a week that went into its benches lately.
     pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
     /// How much of a good in the store belongs to the benches and not to the kitchen.
-    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().map(|b| b.holds(good, there)).sum::<f64>().min(there) }
+    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.worked.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
     /// The same for whoever goes through a whole larder, and has asked once which goods any bench has to do with ([`Group::worked`]).
     pub fn benched_of(&self, worked: &Worked, good: GoodId, there: f64) -> f64 { if worked.has(good) { self.benched(good, there) } else { 0.0 } }
     /// Which goods its benches make or work up.

@@ -453,6 +453,9 @@ pub(crate) struct Town {
     pub wishes: Vec<WishLine>,
     /// The town to which people here go for what is bought once a year or once in a life.
     pub fair: Option<crate::journeys::Fair>,
+    /// How that looks today to all who go, thing by thing.
+    #[serde(skip)]
+    pub stalls: Vec<crate::journeys::Stall>,
     /// Who has what is new, once a month, and the day of that.
     pub uses: (Day, Vec<board::UseLine>),
     pub face: Face,
@@ -539,6 +542,7 @@ impl Town {
             line: LivingLine::default(),
             wishes: Vec::new(),
             fair: None,
+            stalls: Vec::new(),
             uses: (Day::default(), Vec::new()),
             face: Face::default(),
             touched: ctx.day,
@@ -586,6 +590,7 @@ impl Town {
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);
         }
+        self.stalls = crate::journeys::stalls(ctx, self);
         drop(step);
         let step = watch!("act/people/what lies in the houses");
         let mut lying = Lying::of(ctx, self, &groups);
@@ -613,7 +618,7 @@ impl Town {
         season::offer(ctx, &groups, &mut out.tray);
         drop(step);
         let step = watch!("act/people/what they sell");
-        making::sell(ctx, self, &mut groups, &mut out.tray);
+        making::sell(ctx, self, &mut groups, &lying, &mut out.tray);
         own::sell(ctx, self, &groups, &lying, &mut out.tray);
         drop(step);
         let step = watch!("act/people/coin they lend");
