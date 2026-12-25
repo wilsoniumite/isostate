@@ -286,7 +286,7 @@ impl Common {
     /// that price already. Of the days for which no letter can have told him yet what comes from a town he takes it that as much comes as usual:
     /// that he has heard of no cart is no sign that none is on the way.
     pub fn coming(&self, look: &Look, home: TownId, me: MerchantId, to: TownId, good: GoodId, weeks: f64) -> Coming {
-        let knows = |t: TownId| if t == home { look.day } else { letters_until(look, t, home) };
+        let knows = |t: TownId| hears_until(look, home, t);
         let written = knows(to);
         let month = (written - self.begun).clamp(0, MONTH);
         let there = look.day + (weeks * 7.0).ceil() as i32;
@@ -317,7 +317,7 @@ impl Common {
     }
     /// Of all that is on its way to a town today, how much somebody has heard of who is at home in another; and all of it.
     pub fn heard_of(&self, look: &Look, home: TownId, to: TownId, good: GoodId) -> [f64; 2] {
-        let knows = |t: TownId| if t == home { look.day } else { letters_until(look, t, home) };
+        let knows = |t: TownId| hears_until(look, home, t);
         self.loads.iter().filter(|l| l.to == to && l.good == good && l.comes > look.day).fold([0.0; 2], |s, l| [s[0] + if l.sent <= knows(l.from) { l.much as f64 } else { 0.0 }, s[1] + l.much as f64])
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
@@ -419,6 +419,9 @@ pub(crate) fn heard(look: &Look, home: TownId, there: TownId, ware: WareId) -> W
 pub(crate) fn letter_weeks(look: &Look, from: TownId, to: TownId) -> f64 {
     look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.hearing.oldest()) / 7.0
 }
+
+/// The last day of which a merchant who is at home in one town knows what left another: of his own he has seen it today.
+fn hears_until(look: &Look, home: TownId, town: TownId) -> Day { if town == home { look.day } else { letters_until(look, town, home) } }
 
 /// The last day of which letters from one town have come to the other. What was read once stays known when the way is cut.
 pub(crate) fn letters_until(look: &Look, from: TownId, to: TownId) -> Day {
