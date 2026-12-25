@@ -36,7 +36,7 @@ pub(crate) struct Large {
 pub(crate) fn large(look: &Look) -> Vec<Large> {
     let mut one_name = vec![0.0f64; look.board.towns.len()];
     for (_, b) in look.board.banks.iter().filter(|(_, b)| b.serves()) {
-        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(b.own.to_f64().max(0.0) * look.given(&given::ONE_NAME)); }
+        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(cost::to_one_name(look, b.own)); }
     }
     let mut out: Vec<Large> = Vec::new();
     for (id, p) in look.board.projects_alive().filter(|(_, p)| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
@@ -92,7 +92,7 @@ impl Bank {
         let mut idle = (look.books.metal(till) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
         let mut plans: Vec<&Large> = large.iter().filter(|l| goes(l)).collect();
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
-        let one_name = self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME);
+        let one_name = cost::to_one_name(look, self.counted.own());
         for l in plans {
             if idle < look.given(&cost::LEAST_LOAN) * 10.0 { break; }
             let Some((purse, _)) = away.iter().find(|a| a.1 == l.town) else {
@@ -126,7 +126,7 @@ impl Bank {
                 let has = look.books.coin(purse);
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
-                let one = Amount(Coin::from_f64(self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME)).0);
+                let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);
                 // He has not come for the loans of shopkeepers, which the bank of the place writes.
                 let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * 10.0));
                 tray.ask(town, ware, Ask { who: Party::Bank(me), purse, store: None, amount: Amount(has.0), least: Price::from_f64(least), each: Some([from, one]), what: None });

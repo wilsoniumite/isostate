@@ -559,6 +559,22 @@ pub fn lends_at(look: &Look, town: TownId, kind: facts::LoanKind) -> Option<f64>
     let banks = look.board.banks.iter().filter(|(_, b)| b.serves() && b.own.is_some() && b.till.is_some() && near(b.town));
     banks.map(|(_, b)| b.asks[kind] as f64).filter(|a| *a > 0.0).min_by(f64::total_cmp)
 }
+/// The most that a house which owns so much has out with one and the same borrower, whatever he brings.
+pub fn to_one_name(look: &Look, owns: Coin) -> f64 { owns.to_f64().max(0.0) * look.given(&given::ONE_NAME) }
+
+/// What banks would put into one thing that is built in a town, however large it is and however good: the ones there and those of the other
+/// towns from which a road leads there, each no more than it lends to one name. Those elsewhere send at once no more than half of what lies
+/// in their till (`banks::together`). Whoever draws up a plan goes by this, and the banker who reads it by the same, or
+/// companies are founded that no lender may give what they were founded on.
+pub fn lent_to_one(look: &Look, town: TownId) -> f64 {
+    let routes = look.board.routes.get(town);
+    let near = |there: TownId| routes.and_then(|r| r.loads.get(there)).is_some_and(|r| r.is_some());
+    look.board.banks.iter().filter(|(_, b)| b.serves()).map(|(_, b)| {
+        let has = if b.town == town { b.till.to_f64() } else if near(b.town) { b.till.to_f64() / 2.0 } else { 0.0 };
+        has.min(to_one_name(look, b.own))
+    }).sum()
+}
+
 /// The most that the law lets a lender take for a year. None where it is left to the two of them.
 pub fn interest_most(look: &Look) -> Option<f64> { look.board.effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }
 

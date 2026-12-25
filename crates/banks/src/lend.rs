@@ -158,7 +158,7 @@ fn rooms(look: &Look, who: Party) -> Vec<(Party, f64)> {
         let (Terms::Loan { owed, .. }, Party::Bank(b)) = (&d.terms, d.to) else { continue };
         let Some(bank) = look.board.banks.get(b) else { continue };
         let at = out.iter().position(|x| x.0 == d.to).unwrap_or_else(|| {
-            out.push((d.to, bank.own.to_f64().max(0.0) * look.given(&given::ONE_NAME)));
+            out.push((d.to, cost::to_one_name(look, bank.own)));
             out.len() - 1
         });
         out[at].1 -= owed.to_f64();
@@ -312,7 +312,7 @@ impl Bank {
                     amount: Amount(part),
                     least: Price::from_f64(rate.whole()),
                     // One name is good for so much and no more, over all four parts.
-                    each: Some([Amount::from_f64(least), Amount(Coin::from_f64(self.counted.own().to_f64() * look.given(&given::ONE_NAME)).0 / PARTS)]),
+                    each: Some([Amount::from_f64(least), Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0 / PARTS)]),
                     what: None,
                 });
             }

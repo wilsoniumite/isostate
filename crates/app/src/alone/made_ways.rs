@@ -142,6 +142,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
+    quays(&world, &setup);
     loads(&world, &setup);
     about(&world, &setup);
     stopped.map_or(Ok(()), Err)
@@ -183,11 +184,35 @@ fn about(world: &World, setup: &Setup) {
         let seat = board.carters.get(id).map_or(0.0, |c| c.seat_kmh);
         println!("{:<16}{:>8}{:>8.2}{:>10.4}{:>9.0}{:>11.6}{:>8.2}{:>8.2}{:>8.2}{:>9.2}{:>10.1}", t.name, t.everybody(), a.kmh, a.rides, a.km, a.pays, a.goes[0], a.goes[1], a.goes[2], a.goes[3], seat);
     }
+    println!("\nWho could pay for something large: coin of the people, what of it they would put into one thing that earned without end, and what the banks have, own and have lent");
+    println!("{:<16}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "people have", "would put in", "in tills", "own", "lent");
+    for (id, t) in board.towns_alive() {
+        let (mut has, mut puts) = (0.0, 0.0);
+        for (_, g) in board.groups_alive().filter(|(_, g)| g.town == id && g.gone.is_none()) { (has, puts) = (has + g.coin.to_f64(), puts + g.stakes as f64); }
+        let banks = |of: &dyn Fn(&board::BankLine) -> Coin| board.banks.iter().filter(|(_, b)| b.town == id && b.serves()).map(|(_, b)| of(b).to_f64()).sum::<f64>();
+        println!("{:<16}{has:>12.0}{puts:>12.0}{:>12.0}{:>12.0}{:>12.0}", t.name, banks(&|b| b.till), banks(&|b| b.own), banks(&|b| b.lent));
+    }
     if board.came_to.is_empty() { return; }
     println!("\nWhat people say that a bill comes to, and how many were ever finished");
     for c in &board.came_to {
         let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
         println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
+}
+
+/// Every waterside, what lies there, and what its council makes of a quay.
+fn quays(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nQuays: what comes to each town by water in a year, what a quay, a dock or a port would save it, what one costs, what the council could pay, and what speaks against it; and what stands there");
+    for (town, line) in board.towns_alive() {
+        let q = world.quay_thought(town);
+        let stands: Vec<String> = world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && s.what == land::SiteUse::Harbour && s.town == Some(town)).map(|(id, s)| {
+            let what = world.built_there(id).map_or("a quay of old".to_string(), |(b, size)| format!("{} of {size:.0}", setup.facts.builds[b].name));
+            let node = world.ways().nodes.iter().find(|(_, n)| n.what == ways::NodeWhat::Quay(id)).map(|n| &n.1.links);
+            let lands: f64 = node.map_or(0.0, |links| links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| l.closed.is_none() && matches!(world.facts().way_kinds[l.kind].medium, Medium::Sea | Medium::River)).map(|l| l.a_day()[0]).sum());
+            format!("{what} since {} ({lands:.1} t a day over it)", s.since.year())
+        }).collect();
+        println!("  {:<16} {:>9.0} t {:>9.0} a year for {:>9.0}, could pay {:>9.0}  {:?}  {}", line.name, q.tonnes, q.gains, q.cost, q.bears, q.end, stands.join(", "));
     }
 }
 

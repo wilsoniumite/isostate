@@ -37,9 +37,13 @@ impl World {
         }
     }
 
-    pub(crate) fn lay_ways_since(&mut self, opening: &Opening) {
+    pub(crate) fn lay_ways_since(&mut self, opening: &Opening) { self.lay_since(opening, self.years_of_traffic(opening)); }
+
+    /// The quays that the harbours of an old country have on its first day.
+    pub(crate) fn lay_quays_of_old(&mut self, opening: &Opening) { self.lay_since(opening, self.years_of_traffic(opening).quays_alone()); }
+
+    fn lay_since(&mut self, opening: &Opening, mut since: Since) {
         let _all = watch!("ways laid since");
-        let mut since = self.years_of_traffic(opening);
         let mut news = std::mem::take(&mut self.before);
         // What was looked at last: the year, and what lay there.
         let mut seen = None;

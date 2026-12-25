@@ -83,6 +83,9 @@ pub struct Reckons {
     pub patience: f64,
     /// Pounds a year that those who own it gain by it beside what it takes in: cheaper carting.
     pub beside: f64,
+    /// What a kilometre more and a metre of climb more would cost all who go there, over all the years that are reckoned with, as whoever
+    /// looked for the line put it to the surveyor. If it has to be looked for again it is the same line that is wanted.
+    pub uses: [f64; 2],
 }
 
 /// How it ended, for the part to act on.
@@ -135,6 +138,8 @@ pub struct Project {
     pub habit: Habit,
     /// By how much a year its owner expects what it brings to grow.
     pub grows: f64,
+    /// Of a line that somebody looked for: [`Reckons::uses`]. Nought for any other.
+    pub uses: [f64; 2],
     /// What it brings its owners a year beside what it takes in. No lender gets anything of that.
     pub beside: f64,
 

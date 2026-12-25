@@ -92,6 +92,7 @@ pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
 pub use old::{OldWays, Tie, Worn};
 pub use round::among_houses;
+pub use parish::{NoQuay, QuayThought};
 pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
@@ -242,6 +243,12 @@ impl Building {
         let p = self.project(id)?;
         Some((p.bill_in_parts(look), p.purse.map_or(0.0, |x| look.books.can_pay(x).to_f64()), p.to_begin(look)))
     }
+    /// What was built on a site, and how much of it.
+    pub fn built_there(&self, look: &Look, site: SiteId) -> Option<(BuildId, f64)> {
+        self.also_built.get(&site).copied().or_else(|| begin::main_part(look, &self.past.get(self.of_site.get(&site)?)?.what))
+    }
+    /// What somebody makes of the waterside of a town ([`QuayThought`]).
+    pub fn quay_thought(&self, look: &Look, town: TownId) -> QuayThought { self.thinks_of_a_quay(look, town) }
     /// Why a way was laid, as whoever laid it said.
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
 

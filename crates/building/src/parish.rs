@@ -75,12 +75,35 @@ impl Building {
     /// Loads that come over an open beach cost many hands. What a quay, a dock or a port
     /// would save of them, against its bill.
     fn build_a_quay(&mut self, look: &Look, tray: &mut Tray, town: TownId) -> bool {
-        let Some(here) = look.board.towns.get(town) else { return false };
-        if self.live.iter().any(|p| p.town == town && p.stakes.iter().any(|s| s.what == SiteUse::Harbour)) { return false; }
+        let Ok(q) = self.quay_for(look, town) else { return false };
+        let Some((who, purse)) = parish(look, town) else { return false };
+        let own = Coin::from_f64(q.cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
+        if own.to_f64() < q.cost * look.given(&given::QUAY_LEAST) { return false; }
+        let plan = Plan { for_whom: who, purse, cost: Coin::from_f64(q.cost), own, ..q.plan };
+        self.begin(look, plan, begin::Extra { also: q.also, ..begin::Extra::default() }, tray).is_some()
+    }
+
+    /// What somebody makes of the waterside of a town, for whoever asks why there is no quay: what it would save in a year, what it
+    /// would cost, what the council could put into it, and what speaks against it.
+    pub(crate) fn thinks_of_a_quay(&self, look: &Look, town: TownId) -> QuayThought {
+        let bears = parish(look, town).map_or(0.0, |(_, p)| look.books.coin(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
+        let thought = |tonnes, gains, cost, end| QuayThought { town, tonnes, gains, cost, bears, end };
+        match self.quay_for(look, town) {
+            Ok(q) => thought(q.tonnes, q.plan.a_year.to_f64(), q.cost, if bears < q.cost { NoQuay::NoPurse } else { NoQuay::Wanted }),
+            Err((end, [tonnes, gains, cost])) => thought(tonnes, gains, cost, end),
+        }
+    }
+
+    /// The quay, the dock or the port that would leave a town most, drawn up as it would be built, with its bill. Else what speaks
+    /// against it, with the tonnes that come by water, what the best would save in a year and its bill as far as it was reckoned.
+    pub(crate) fn quay_for(&self, look: &Look, town: TownId) -> Result<Quay, (NoQuay, [f64; 3])> {
+        let Some(here) = look.board.towns.get(town) else { return Err((NoQuay::NoWater, [0.0; 3])) };
+        if self.live.iter().any(|p| p.town == town && p.stakes.iter().any(|s| s.what == SiteUse::Harbour)) { return Err((NoQuay::UnderWay, [0.0; 3])); }
         // Where the player has closed a quay the boats land on the bank.
-        if self.shut_quays.contains(&town) { return false; }
+        if self.shut_quays.contains(&town) { return Err((NoQuay::Closed, [0.0; 3])); }
         // Everything that passes on the water within reach of the town.
-        let around = Bounds::of(&[here.middle]).grown(begin::radius_m(look, town) + 2500.0);
+        let within = begin::radius_m(look, town) + 2500.0;
+        let around = Bounds::of(&[here.middle]).grown(within);
         let mut water: Option<(f64, LinkId, WayKindId)> = None;
         for id in look.ways.links_in(&around, look.day) {
             let l = &look.ways.links[id];
@@ -89,11 +112,12 @@ impl Building {
             let tonnes = l.a_day()[0] * 365.0;
             if water.is_none_or(|w| tonnes > w.0) { water = Some((tonnes, id, l.kind)); }
         }
-        let Some((tonnes, link, kind)) = water.filter(|w| w.0 > 0.0) else { return false };
+        let Some((tonnes, link, kind)) = water else { return Err((NoQuay::NoWater, [0.0; 3])) };
         // Loads on and off here, not what sails past: no more than what the town sends and gets.
         let own: f64 = self.traffic.pairs.iter().filter(|p| p.a == town || p.b == town).map(|p| p.tonnes as f64).sum();
         let tonnes = tonnes.min(own);
-        let Some(rate) = roads::rate(look, town, kind) else { return false };
+        if tonnes <= 0.0 { return Err((NoQuay::NoLoads, [0.0; 3])); }
+        let Some(rate) = roads::rate(look, town, kind) else { return Err((NoQuay::NoLoads, [tonnes, 0.0, 0.0])) };
 
         let named = Named::of(look.facts);
         let choices = [
@@ -110,9 +134,11 @@ impl Building {
                 if let Some((b, size)) = of { if Some(b) == *build { there += (takes * size / tonnes.max(1.0)).min(1.0) * saves; } }
             }
         }
-        let Some((who, purse)) = parish(look, town) else { return false };
+        let who = parish(look, town).map_or(Party::Council(town), |p| p.0);
         let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
         let mut best: Option<(f64, BuildId, f64, f64)> = None;
+        // The nearest to being worth it, for whoever asks.
+        let mut nearly = (f64::NEG_INFINITY, [tonnes, 0.0, 0.0]);
         for (build, takes, saves) in choices {
             let Some(id) = build else { continue };
             let Some(b) = look.facts.builds.get(id).filter(|b| prices::knows(look, town, &b.knows)) else { continue };
@@ -124,14 +150,15 @@ impl Building {
             if gains <= 0.0 { continue; }
             let Some(bill) = cost::build(look, town, id, size) else { continue };
             let net = (gains - bill.upkeep) * years - bill.coin;
+            if net > nearly.0 { nearly = (net, [tonnes, gains - bill.upkeep, bill.coin]); }
             if net > 0.0 && best.is_none_or(|x| net > x.0) { best = Some((net, id, size, gains)); }
         }
-        let Some((_, build, size, gains)) = best else { return false };
-        let Some(b) = look.facts.builds.get(build) else { return false };
-        let within = begin::radius_m(look, town) + 2500.0;
+        let nearly = nearly.1;
+        let Some((_, build, size, gains)) = best else { return Err((if there > 0.0 { NoQuay::ThereAlready } else { NoQuay::NotWorthIt }, nearly)) };
+        let b = &look.facts.builds[build];
         let near = look.ways.links[link].line.nearest(here.middle).map_or(here.middle, |n| n.0);
         let found = begin::plots(look, town, b, size, near, within, true, None, Party::Council(town), look.luck(here.key, "where the quay goes"));
-        let Some(plot) = found.into_iter().min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.gate.cmp(&y.1.gate))).map(|p| p.1) else { return false };
+        let Some(plot) = found.into_iter().min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.gate.cmp(&y.1.gate))).map(|p| p.1) else { return Err((NoQuay::NoGround, nearly)) };
 
         // A port under a cliff: every load goes up the wall, by a crane if one is known.
         let mut also = Vec::new();
@@ -145,15 +172,11 @@ impl Building {
             }
         }
         let why = Said::new("building.quay.saves").with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(gains)));
-        let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
-        let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &also) else { return false };
-        if (gains - upkeep) * years < cost { return false; }
-        let own = Coin::from_f64(cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
-        if own.to_f64() < cost * look.given(&given::QUAY_LEAST) { return false; }
-        plan.cost = Coin::from_f64(cost);
+        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
+        let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &also) else { return Err((NoQuay::NotToBeHad, nearly)) };
+        if (gains - upkeep) * years < cost { return Err((NoQuay::NotWorthIt, [tonnes, gains - upkeep, cost])); }
         plan.a_year = Coin::from_f64(gains - upkeep);
-        plan.own = own;
-        self.begin(look, plan, begin::Extra { also, ..begin::Extra::default() }, tray).is_some()
+        Ok(Quay { plan, also, cost, tonnes })
     }
 
     // ------------------------------------------------------------ halls and pipes
@@ -203,6 +226,35 @@ impl Building {
             if let Some(b) = self.behind.get_mut(&what) { *b = (*b - years).max(0.0); }
         }
     }
+}
+
+/// A quay as it was drawn up: whoever begins it puts his purse to the plan.
+pub(crate) struct Quay { pub plan: Plan, pub also: Vec<Also>, pub cost: f64, pub tonnes: f64 }
+
+/// What came of thinking about a quay. Tonnes a year that come by water, and pounds.
+#[derive(Clone, Copy, Debug)]
+pub struct QuayThought { pub town: TownId, pub tonnes: f64, pub gains: f64, pub cost: f64, pub bears: f64, pub end: NoQuay }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoQuay {
+    /// No boat comes near.
+    NoWater,
+    /// Nothing is landed there.
+    NoLoads,
+    UnderWay,
+    /// The player has closed it.
+    Closed,
+    /// One is there, and a larger one would save less than it costs.
+    ThereAlready,
+    NotWorthIt,
+    /// There is no place at the water for it.
+    NoGround,
+    /// Something it is made of is not to be had, or somebody will not sell.
+    NotToBeHad,
+    /// It would pay, and the council has too little coin.
+    NoPurse,
+    /// It would pay, and nothing speaks against it: the council comes to it on its day of the year.
+    Wanted,
 }
 
 /// What stands on a site that nobody here built: the halls of the old country.

@@ -239,7 +239,7 @@ impl Building {
             lanes: 1,
             also: s.also,
             instead_of: None,
-            reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0 },
+            reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0, uses: [0.0; 2] },
             gains,
             line: *s.line,
         };
