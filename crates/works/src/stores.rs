@@ -100,7 +100,7 @@ pub fn lived(w: &mut Workplace, s: usize, look: &Look) {
     let shelf = &w.shelves[s];
     if shelf.need <= 0.0 { return; }
     let line = ware_line(look.board, w.town, shelf.ware);
-    let usual = line.slow.map_or(shelf.usual, Price::to_f64);
+    let usual = line.long.or(line.slow).map_or(shelf.usual, Price::to_f64);
     let (had, dear) = cost::runs_short(&line, usual);
     let years = look.given(&REMEMBERS);
     w.shelves[s].short.week(look.givens, look.day, years, had, dear);

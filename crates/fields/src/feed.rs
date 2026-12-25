@@ -22,7 +22,7 @@ pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     let years = look.given(&REMEMBERS);
     for good in goods {
         let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { continue };
-        let Some(usual) = line.slow.map(Price::to_f64) else { continue };
+        let Some(usual) = line.long.or(line.slow).map(Price::to_f64) else { continue };
         let (had, dear) = cost::runs_short(line, usual);
         tf.lived.lives(look.givens, look.day, years, Of::Good(good), had, dear);
     }
@@ -33,15 +33,41 @@ pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
 pub(crate) fn weeks(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, hurt: f64) -> f64 {
     let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { return 1.0 };
     let Some(now) = line.price.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { return 1.0 };
-    let usual = line.slow.map_or(now, Price::to_f64).max(1e-12);
+    let usual = line.long.or(line.slow).map_or(now, Price::to_f64).max(1e-12);
     let lacks = look.board.reckons_in_trade(look.givens, town, Of::Good(good), &tf.lived.short_of(Of::Good(good)).copied().unwrap_or_default());
     let costs = Costs { waits: prices::patience(look, tf.key), wastes: cost::wastes(look, town, good, usual) };
     1.0 + keeps_at(&lacks, hurt * now / usual, costs, now / usual)
 }
 
+/// Dry tonnes of each kind of corn for beasts that there are for the month that comes: in the barn, in the ricks, and on offer in the town.
+pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> Vec<f32> {
+    let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
+    lay.corn.iter().map(|(k, dry)| {
+        let good = lay.goods[*k as usize];
+        let offered = prices::line(look, town, look.facts.ware(Ware::Good(good))).map_or(0.0, |l| l.offered.to_f64());
+        ((has(good) + tf.to_come(lay, *k)[0]).max(offered) * *dry as f64) as f32
+    }).collect()
+}
+
+/// Pounds that a dry tonne of corn costs whoever has beasts to feed: the last tonne of what they eat in a month, when the cheapest
+/// is fed first and each kind only as far as there is any. The cheapest kind of all stood for all of it once. So with a few sacks of bran in the town
+/// at two pounds a tonne seventy thousand pigs were worth their feed, and ate wheat at thirty while people starved beside them.
+pub(crate) fn last_of_it(lay: &Lay, tf: &TownFarm, price: impl Fn(u16) -> f64) -> f64 {
+    let mut order: Vec<(f64, f64)> = lay.corn.iter().enumerate().map(|(n, (k, dry))| (price(*k) / *dry as f64, tf.fodder.get(n).copied().unwrap_or(0.0) as f64)).filter(|x| x.0 > 0.0).collect();
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let Some(first) = order.first().map(|x| x.0) else { return f64::INFINITY };
+    let (mut lacks, mut last) = (tf.corn_a_day as f64 * 30.4, first);
+    for (costs, there) in order.into_iter().filter(|x| x.1 > 0.0) {
+        last = costs;
+        lacks -= there;
+        if lacks <= 0.0 { break; }
+    }
+    last
+}
+
 /// The same for the corn of the beasts, of which the cheapest is fed first; `bears` is what a dry tonne is worth in them.
 pub(crate) fn for_beasts(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, bears: f64) -> f64 {
-    let each = |k: u16, dry: f32| tf.prices[k as usize] as f64 / dry as f64;
-    let Some(&(k, dry)) = lay.corn.iter().filter(|(k, _)| tf.prices[*k as usize] > 0.0).min_by(|a, b| each(a.0, a.1).total_cmp(&each(b.0, b.1)).then(a.0.cmp(&b.0))) else { return 1.0 };
+    let each = |k: u16, dry: f32| tf.worth(k) / dry as f64;
+    let Some(&(k, dry)) = lay.corn.iter().filter(|(k, _)| tf.worth(*k) > 0.0).min_by(|a, b| each(a.0, a.1).total_cmp(&each(b.0, b.1)).then(a.0.cmp(&b.0))) else { return 1.0 };
     weeks(look, town, tf, lay.goods[k as usize], bears / each(k, dry))
 }

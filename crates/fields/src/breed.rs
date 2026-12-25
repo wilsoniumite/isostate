@@ -46,7 +46,7 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
     // Hay at no more than the herds would give for it, and grass at what it leaves on the ground.
     let hay_t = lay.ids.hay.map_or(0.0, |k| tf.price(k)).min(hay.max(0.0));
     let grass_t = winter * hay_t + (1.0 - winter) * look.given(&GRASS_IS_HAY) * hay_t;
-    let corn_t = lay.corn.iter().map(|(k, dry)| tf.price(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    let corn_t = crate::feed::last_of_it(lay, tf, |k| tf.worth(k));
     let corn_t = if corn_t.is_finite() { corn_t } else { 0.0 };
     for (h, herd) in lay.herds.iter().enumerate() {
         let sum = |list: &[(u16, f32)]| list.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>();

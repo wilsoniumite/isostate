@@ -84,7 +84,7 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `ways` | every path, canal and railway; how to find a line | who wants to travel |
 | `books` | every coin, load and promise | whether a payment is wise |
 | `market` | who asks and who bids today | what is being sold |
-| `judging` | what a person carries, a temper and what he has lost and run short of, and one sum for each question that many ask alike: how likely a loss is, how much to keep, what those would give who go without | who is asking, places, prices; it holds nothing and looks nothing up, and is handed the temper, the memories and all he knows |
+| `judging` | what a person carries, a temper and what he has lost and run short of, and one sum for each question that many ask alike: how likely a loss is, how much to keep, what a thing will fetch later and what a kept sack is worth, what those would give who go without | who is asking, places, prices; it holds nothing and looks nothing up, and is handed the temper, the memories and all he knows |
 | `cost` | how to add up a cost, a bill, a worth | anything of its own; it has no memory |
 | `board` | what all can see | how it came about |
 | the nine | their own people, works, tracts, shelves, projects, streets, loans, laws, ideas | each other |
