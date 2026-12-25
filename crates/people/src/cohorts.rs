@@ -23,6 +23,8 @@ pub const USUAL: [f64; 3] = [1.35, 1.2, 1.3];
 pub struct Times {
     /// What ideas take off the dangers of the young, the grown, the old and of crowding.
     pub deaths: [f64; 4],
+    /// How much likelier than in the best conditions the small, the grown and the old die by the way in which people live that year.
+    pub hard: [f64; 3],
     /// What ideas leave of all births, and what a medicine leaves of those that nobody planned.
     pub births: [f64; 2],
     /// Has anybody here heard by now that a family can be planned?
@@ -41,8 +43,7 @@ pub struct Cohorts {
     /// The part of the children that parents expect to live, and of the couples those who plan.
     expect: f64,
     plans: f64,
-    /// How dangerous life is as the calendar begins, and of the newborn, those who do not outlive their first week.
-    danger: [f64; 3],
+    /// Of the newborn, those who do not outlive their first week.
     newborn: f64,
     /// What people wish for, and how things bear on it: by the givens that `couples` goes by.
     wished: f64,
@@ -76,7 +77,6 @@ impl Cohorts {
             by_age: left.clone(),
             expect: 0.0,
             plans: 0.0,
-            danger,
             newborn: givens.get(&NEWBORN_DIE),
             wished: givens.get(&CHILDREN_WISHED),
             weighs: givens.get(&CHILD_WEIGHS),
@@ -127,7 +127,7 @@ impl Cohorts {
 
     /// One year later.
     pub fn year(&mut self, t: &Times) {
-        let danger = [0, 1, 2].map(|k| (1.0 + (self.danger[k] - 1.0) * t.deaths[3]) * t.deaths[k]);
+        let danger = [0, 1, 2].map(|k| t.hard[k] * t.deaths[k]);
         self.expect += (self.grow_up(danger) - self.expect) * self.slow;
         let land = self.land(t.full);
         let mut part = 0.0;

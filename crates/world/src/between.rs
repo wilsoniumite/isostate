@@ -35,15 +35,15 @@ pub(crate) struct Peopled { full: f64, years: Vec<people::Times> }
 
 impl Peopled {
     /// `danger` is how much likelier than in the best conditions of 1750 the small, the grown and the old die on the first
-    /// day, medicine and all. What is hard about life there has been as hard in all the years, and what was known took its part of that.
+    /// day, medicine and all. Where that lies years after the calendar began, life has come little by little from what was usual then to what
+    /// it is now.
     pub fn with(&self, givens: &Givens, danger: [f64; 3]) -> people::Cohorts {
-        let last = self.years.last().map_or([1.0; 4], |t| t.deaths);
-        let hard = std::array::from_fn(|k| 1.0 + (danger[k] / last[k].max(1e-6) - 1.0) / last[3].max(1e-6));
-        self.lived(givens, hard)
-    }
-    fn lived(&self, givens: &Givens, hard: [f64; 3]) -> people::Cohorts {
-        let mut all = people::Cohorts::begin(givens, hard, self.full);
-        for t in &self.years { all.year(t); }
+        let Some(last) = self.years.last() else { return people::Cohorts::begin(givens, danger, self.full) };
+        let mut all = people::Cohorts::begin(givens, people::USUAL, self.full);
+        for (n, t) in self.years.iter().enumerate() {
+            let by_now = (n + 1) as f64 / self.years.len() as f64;
+            all.year(&people::Times { hard: std::array::from_fn(|k| maths::lerp(t.hard[k], danger[k] / last.deaths[k].max(1e-6), by_now)), ..*t });
+        }
         all
     }
 }
@@ -91,8 +91,10 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
             last = next;
         }
         let law = |what: &str| state::set_by(facts, givens, what, year).unwrap_or(0.0);
+        let deaths = ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what));
         let times = people::Times {
-            deaths: ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what)),
+            deaths,
+            hard: people::USUAL.map(|usual| 1.0 + (usual - 1.0) * deaths[3]),
             births: [years.times(year, "births", None), years.healed(year, "births")],
             planned: years.set(year, cost::PLANNED).is_some(),
             work_from: law("law.work_from_age"),
