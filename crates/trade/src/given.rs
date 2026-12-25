@@ -15,7 +15,8 @@ base::givens! { pub GIVENS:
     FOLLOWS = 0.2, "a week", Chosen, "a guess: about five weeks' memory, so one good market does not double an order";
     /// How much more buyers take when a price falls, as a merchant reckons it: 1 keeps their
     /// spending even. Below the truth for most goods, on purpose of the merchant and not of
-    /// the game: a cart on the road cannot be called back, and the rest can go next week.
+    /// the game: a cart on the road cannot be called back, and the rest can go next week. It is said of all together that serves
+    /// a want. How many come over from the other kinds when one of them alone grows cheaper stands with each want in the facts (`crate::beside`).
     BEND = 0.5, "ratio", Chosen, "a guess between bread (Davenant 1699: a tenth less grain, three tenths dearer) and cloth";
     /// Hours of writing, weighing and waiting that each consignment takes, however small.
     LOT_HOURS = 3.0, "hours", Chosen, "a guess: a waybill, a letter, an entry at both ends, an hour at the gate";

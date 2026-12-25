@@ -301,7 +301,8 @@ impl Common {
             a_week(comes, there - written) - a_week(usual, month)
         };
         let mut more = of(good, true);
-        if crate::looking::var("BM_SWAPS", 1.0) > 0.0 { for (other, as_good) in self.beside.others(good) { more += of(other, false) * as_good; } }
+        // Whatever else is to stand beside it fills the same want.
+        for (other, as_good) in self.beside.others(good) { more += of(other, false) * as_good; }
         Coming { more: more.max(0.0), part: 1.0 / (others.len() + 1) as f64 }
     }
     /// Of all that is on its way to a town today, how much somebody has heard of who is at home in another; and all of it.

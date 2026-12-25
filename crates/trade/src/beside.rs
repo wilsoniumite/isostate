@@ -58,7 +58,6 @@ impl Common {
     /// people leave the others for it, of whom there are the more the less of the want it serves by now. `uses` is what goes of it in a month.
     pub fn bends(&self, look: &Look, town: TownId, good: GoodId, uses: f64) -> f64 {
         let bend = look.given(&BEND);
-        if crate::looking::var("BM_SWAPS", 1.0) <= 0.0 { return bend; }
         let Some((want, much, swaps)) = self.beside.of.get(good).copied().flatten() else { return bend };
         let all = if town.index() < self.used.rows() { self.used[(town, want)] as f64 } else { 0.0 };
         if all <= 0.0 { return bend; }
