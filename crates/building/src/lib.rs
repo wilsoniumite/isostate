@@ -77,6 +77,7 @@ mod roads;
 mod round;
 mod ruins;
 mod since;
+mod stages;
 mod stretch;
 mod traffic;
 mod unforeseen;
@@ -334,6 +335,7 @@ impl Part for Building {
             || {
                 live.par_chunks_mut(32)
                     .map(|some| {
+                        let _step = watch!("act/building/every plan by itself");
                         let mut t = Tray::new();
                         some.iter_mut().for_each(|p| p.act(look, &today, &mut t));
                         t

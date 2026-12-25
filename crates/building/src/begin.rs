@@ -336,7 +336,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         bill: drawn.coin + pays,
         upkeep: drawn.upkeep,
         years,
-        stages: drawn.stages,
+        stages: drawn.stages.into(),
         made_of: drawn.made_of,
         rather: drawn.rather,
         spent: Coin::NONE,
@@ -360,8 +360,6 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         cut: Vec::new(),
         over: None,
         fresh: true,
-        hire_days: 0,
-        sold: Vec::new(),
         also: extra.also,
         plan,
     }

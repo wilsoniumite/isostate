@@ -108,7 +108,7 @@ pub use given::GIVENS;
 pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
-pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
+pub use towns::{Laidout, Premises, RoomsPay, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use trade::{Between, Houses, Kind as PriceKind, Says, Shop, Yard};
 pub use works::unmade;
 pub use works::{Usual, of_an_age};
@@ -267,6 +267,8 @@ impl World {
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }
     pub fn yards_wait(&self) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> { self.parts.building.yards_wait(&look!(self)) }
     pub fn sites_wait(&self) -> Vec<(ProjectId, TownId, Option<GoodId>, f64, bool, bool)> { self.parts.building.waiting(&look!(self)) }
+    /// What a room lets for beside what one costs to build, town by town ([`towns::RoomsPay`]).
+    pub fn rooms_pay(&self) -> Vec<(TownId, towns::RoomsPay)> { self.parts.towns.rooms_pay(&look!(self)) }
     pub fn on_the_way(&self, town: TownId, good: GoodId) -> Vec<(Day, Option<ProjectId>)> { self.parts.works.on_the_way(&look!(self), town, good) }
     pub fn at_home(&self, town: TownId, good: GoodId) -> Option<(String, String)> { self.parts.people.at_home(&look!(self), town, good) }
     /// How people who live from a trade in a town would lay out purses of so many pounds a head and year
