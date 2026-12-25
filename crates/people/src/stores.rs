@@ -314,7 +314,8 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
         let Some((h, own)) = mostly(ctx, town, g, w) else { continue };
         let good = ctx.kit.goods[h].good;
         let Some(usual) = usual(ctx, town.id, g, good) else { continue };
-        tell(if own { f64::INFINITY } else { bills[w] }, good, in_the_house(ctx, town, g, w, h, usual).weeks(1.0), Of::Want(WantId::new(w)), Some(w) == ctx.kit.food);
+        // Of bread everybody speaks first.
+        tell(if own || Some(w) == ctx.kit.food { f64::INFINITY } else { bills[w] }, good, in_the_house(ctx, town, g, w, h, usual).weeks(1.0), Of::Want(WantId::new(w)), Some(w) == ctx.kit.food);
     }
     for b in g.benches.iter().filter(|b| !b.steps.is_empty()) {
         // The one thing for each bench without which it loses most.
