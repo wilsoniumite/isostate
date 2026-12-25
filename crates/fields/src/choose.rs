@@ -457,7 +457,7 @@ impl Eye<'_> {
         let costs = |k: u16| sells[k as usize].max(tf.price(k).min(lay.hours_in[k as usize] as f64 * wage));
         let least = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| costs(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
         let or = |p: f64, hours: f64| if p.is_finite() { p } else { hours * wage };
-        let (hay_t, corn_t) = (or(least(&lay.rough), 40.0), or(least(&lay.corn), 200.0));
+        let (hay_t, corn_t) = (or(least(&lay.rough), 40.0), or(crate::feed::last_of_it(lay, tf, costs), 200.0));
         Gate { tf, town: id, road, sells, way, hour, hay_t, corn_t }
     }
 

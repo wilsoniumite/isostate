@@ -397,7 +397,8 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
         *w = maths::lerp(*w, tf.made_worth[n] as f64, tf.churned[n] as f64);
     }
     let each = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| worth[*k as usize] / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
-    let costs = [each(&lay.rough), each(&lay.corn)].map(|p| if p.is_finite() { p } else { 0.0 });
+    tf.fodder = crate::feed::to_be_had(look, lay, town, tf);
+    let costs = [each(&lay.rough), crate::feed::last_of_it(lay, tf, |k| worth[k as usize])].map(|p| if p.is_finite() { p } else { 0.0 });
     let (mut bears, mut eaten) = ([0.0f64; 2], [0.0f64; 2]);
     for (h, herd) in lay.herds.iter().enumerate() {
         let of = |list: &[(u16, f32)]| list.iter().map(|(k, n)| worth[*k as usize] * *n as f64).sum::<f64>();

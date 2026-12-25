@@ -182,6 +182,8 @@ pub struct TownFarm {
     /// corn that they want in a day.
     pub fed: [f32; 2],
     pub corn_a_day: f32,
+    /// Dry tonnes of each kind of it that are to be had, in the order of [`Lay::corn`] ([`crate::feed::to_be_had`]).
+    pub fodder: Vec<f32>,
     /// Cubic metres felled, tonnes of firewood cut in the woods and of game shot in a day.
     pub felling: f32,
     /// Pounds that an hour of this week's felling brings, the way to town paid.
