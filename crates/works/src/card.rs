@@ -180,6 +180,11 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.outlay", t.outlay, Unit::Pounds));
         out.push(number("works.back", t.back, Unit::ShareAYear));
         out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
+        // What is told of it: what it has kept since the day on which it was to stand, beside what was promised.
+        if let Some(p) = w.promised.as_ref().filter(|p| p.in_all.1 > 0.25 && p.takes > 0.0) {
+            out.push(number("works.was_to_keep", p.earns, Unit::PoundsAYear));
+            out.push(number("works.has_kept", p.in_all.0 / p.in_all.1, Unit::PoundsAYear));
+        }
     }
     if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);

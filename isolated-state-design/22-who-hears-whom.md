@@ -48,11 +48,12 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 **How it goes** (built on 25 December 2026):
 
 - **People tell what they have been through.** Once a week each town says, for each way of living, how often its people ran short of something, for how long and at what price, and what they had out with others and lost. Those who live on business say it for banks, firms and shops as well, and what the market lacked is told by all who trade.
+- **Savers tell what a bank has cost them.** When the doors shut nobody can fetch anything, so on that day all of it is lost to them, savings and notes, and what is shared out later has come back after all. It is the loudest part of such a day. Whoever has coin with a bank, or would bring some, sets that fear against what the bank pays and against the walk ([11](11-money-and-banks.md)).
+- **And what came of works is told, beside what their founders had promised themselves.** See *Hope*, below.
 - **What one hears is no memory.** It takes the place of what one believed at first. That used to be the same for everybody: a hunger every six years, eight shillings lost on a hundred pounds. Now those who are heard weigh beside that, as far as they are heard and as it stood when the news left, and one's own life weighs beside both ([23](23-how-people-judge.md)). So the young, a newcomer, and whoever opens a mill go by what is said around them, and whoever has seen much goes by that.
 - **Nobody is told what he was there for himself.** The neighbours stood at the same empty stall. Only that it went otherwise for them is news. Whoever has a full larder among the hungry absorbs a bit of their fear, half of it after ten years of his own and less each year. This is Stella's sentence, and it needs no number.
 - **What was lived through fades,** in a firm over about ten years. Whoever went hungry as a child remembers it for life and hands a part of it on.†
 - **Fear makes people keep more:** more corn, more coin, more of whatever ran short.
-- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs. It is to go the same way as fear, and is not built.
 
 **Why people do not tell what they fear.** That was the other way, and it sounds nearer to life. In towns in a row (`comparison/toys/fear-told.py`) it fails. Every word comes back after some weeks and is counted again, so what was believed at first is talked away. A valley that nobody ever told of a hunger fears next to nothing after one good year, and after one bad week in a new town people reckon with seven times as many hungers as the old people do. It takes one more guess to stop that. A fright cannot ring or grow in either way, since everybody has a mean of what he hears, and a mean is never more than the largest thing in it.
 
@@ -65,6 +66,18 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 - **A bank that shuts frightens nobody in the next town.** Ten shut in six years of a region that opens in 1850. In the three months after, what is said of loans did not go up, there or elsewhere, and neither did what other banks asked. What a bank loses it loses before it shuts, month by month, and everybody who trades has told of losses of his own by then. And what the savers lose with it is told by nobody yet, which is the loudest part of such a day. What does grow is the fear for shares. On the first day everybody believes what is promised, and after six years people say that a half to a whole pound in a hundred is lost in a year.
 - **It is felt where somebody begins.** A new mill, a new banker, a couple from elsewhere begin with what the place has been through, and not with a figure that is the same everywhere.
 - **Nobody fills his larder in a panic.** Of a hundred weeks in a town there is less than one in which the houses take in much corn while it is dear, and in thirty years half of the towns did it at once in a single week. Where nobody hears anybody it is as rare. Fear says how much and the price says when ([23](23-how-people-judge.md)): at twice the usual price nobody lays in, and two months later corn stood a fifth to three tenths lower.
+
+## Is a hunger told more than calm years?
+
+A week without bread is talked about, and ten calm years are not. If it were so by enough, the next valley would be afraid after all. Nobody was found who has measured how much (looked for on 25 December 2026), so it is not in the game, and a word counts for as long as what it tells of. What has been measured points several ways:
+
+- **Newspapers do not tell more of bad news than there is.** Three large American papers wrote more when unemployment rose than when it fell, and all of that was because it rises faster than it falls. But whoever read it acted on bad news and hardly on good (Gambetti, Maffei-Faccioli and Zoi 2022, *Bad News, Good News*; the first pages were read).
+- **Of what people buy they praise more than they blame,** three times as often on the mean of fifteen studies (East, Hammond and Wright 2007; only the abstract was seen). Of people who are not there they speak without judging in three cases of four, ill in fifteen of a hundred and well in nine (Robbins and Karan 2019; only reports of it were seen).
+- **An earthquake is talked of for two weeks.** Then people go on thinking of it, and stop speaking (Pennebaker and Harber 1993, San Francisco 1989; only the abstract was seen). What is told here is told for ten years and more.
+
+**It would take a great deal.** In the toy (`comparison/toys/fear-told.py`) a week of hunger is told ten times as often as a calm one. Then a farmer's family of 1750 that has long kept house still keeps no more corn for a hunger in the next town, and one that has done so for three years keeps two weeks more.
+
+What the first of these found is another matter than talk: people weigh bad news more than good when they decide. The game has a piece of that. A week without bread hurts much more than a week with twice as much helps, and what is kept for it goes by that ([23](23-how-people-judge.md)).
 
 ## What one sees
 
