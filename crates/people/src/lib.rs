@@ -309,18 +309,17 @@ fn smoke_of(look: &Look, t: &board::TradeDone) -> f64 {
     t.amount.to_f64() * burns.mj / COAL_MJ * burns.smoke * (1.0 - look.board.out_there(t.buyer, look.land))
 }
 
-fn place_of(groups: &[Group], id: GroupId) -> Option<usize> {
-    groups.binary_search_by_key(&id, |g| g.id).ok()
-}
-
 /// What one town hears of today's trades. `trades` are places in `done.trades`, `ran` the
 /// answers to runs at the bench, `found` the tonnes that came out of the ground.
 #[allow(clippy::too_many_arguments)]
 fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
     let Town { id, groups, trades: work, shelf, told, .. } = town;
+    // Their numbers side by side: whoever is looked for among the groups themselves is looked for in a kilobyte and more of each.
+    let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
+    let place = |id: GroupId| ids.binary_search(&id).ok();
     for (who, flow) in flows {
-        let Some(n) = place_of(groups, *who) else { continue };
+        let Some(n) = place(*who) else { continue };
         let g = &mut groups[n];
         match flow {
             Flow::Came(kind, coin) => g.week.came[*kind] += *coin,
@@ -332,7 +331,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         }
     }
     for (who, tag, share) in ran {
-        let Some(n) = place_of(groups, *who) else { continue };
+        let Some(n) = place(*who) else { continue };
         let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
         let Some(step) = bench.steps.get_mut(at) else { continue };
         if step.digs.is_none() { stands::ran(step.gives[0].0, step.pending * step.hours, *share); }
@@ -347,7 +346,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         }
     }
     for (who, tag, tonnes) in found {
-        let Some(n) = place_of(groups, *who) else { continue };
+        let Some(n) = place(*who) else { continue };
         let Some(store) = groups[n].store else { continue };
         let Some(step) = making::step_of(&mut groups[n].benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
@@ -362,18 +361,18 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     // much coin, one line for each seller.
     let mut baskets: Vec<(usize, GoodId, Amount, Coin)> = Vec::new();
     // They come in the order of the buyers, so whoever bought ten things is looked for once.
-    let mut last: (Party, Option<usize>) = (Party::Nobody, None);
+    let mut last: (Party, Option<usize>, f64) = (Party::Nobody, None, 0.0);
     for t in trades {
         let t = &done.trades[*t as usize];
-        let at = |groups: &[Group], who: Party| if let Party::Group(g) = who { place_of(groups, g) } else { None };
-        if last.0 != t.buyer { last = (t.buyer, at(groups, t.buyer)); }
-        let (buyer, seller) = (last.1, at(groups, t.seller));
+        let at = |who: Party| if let Party::Group(g) = who { place(g) } else { None };
+        if last.0 != t.buyer { last = (t.buyer, at(t.buyer), look.board.out_there(t.buyer, look.land)); }
+        let (buyer, seller) = (last.1, at(t.seller));
         let ware = look.facts.wares[t.ware];
         // Between somebody in the town and somebody in a village lies the carrier's round. It is
         // the villager who pays for it, whether he buys or sells. Of a group with people in
         // both it is as large a part as lives out there.
         if let Ware::Good(good) = ware {
-            let [buys, sells] = [t.buyer, t.seller].map(|who| look.board.out_there(who, look.land));
+            let (buys, sells) = (last.2, look.board.out_there(t.seller, look.land));
             let (n, each) = (t.amount.to_f64(), kit::on_a_cart(&look.facts.goods[good]));
             for (who, at, tonnes) in [(t.buyer, buyer, n * each * buys * (1.0 - sells)), (t.seller, seller, n * each * sells * (1.0 - buys))] {
                 let Some(at) = at else { continue };
@@ -426,7 +425,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 Ware::Good(good) => {
                     // Two benches may have some of it. Whichever has most has sold it.
                     let has = |b: &making::Bench| b.outs.iter().find(|o| o.good == good).map_or(Amount(-1), |o| o.stock);
-                    let Some(bench) = g.benches.iter_mut().max_by_key(|b| has(b)) else { continue };
+                    let Some(bench) = g.benches.iter_mut().filter(|b| b.worked.has(good)).max_by_key(|b| has(b)) else { continue };
                     if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
                         o.stock = (o.stock - t.amount).at_least_none();
                         o.sold += t.amount;

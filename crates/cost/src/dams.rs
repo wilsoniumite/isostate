@@ -259,12 +259,15 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
                 DamFor::Power { a_kw, most_kw } => { let worth = kw.min(most_kw) * a_kw / look.given(&WAITING).max(0.01); (worth > earth + drowned).then(|| worth - earth - drowned) }
             };
             let Some(before) = gives(0.0) else { continue };
-            if best.as_ref().is_some_and(|b| before <= b.0) { continue; }
+            // Whoever wants so much water has it behind this wall. A higher one here takes more earth and drowns all of this and more, so it is dearer
+            // for the same water; and to let it rise over a whole valley is what takes long. For a fall every metre more is worth something.
+            let enough = matches!(wants, DamFor::Water { .. });
+            if best.as_ref().is_some_and(|b| before <= b.0) { if enough { break } else { continue } }
             let clears = GroundWork { clears: land.clears(&l.edge).into_iter().chain(land.clears(&l.dam)).collect(), ..GroundWork::default() };
             let Some(drowned) = crate::clearing_for(look, town, &clears, who, false) else { continue };
             let Some(after) = gives(drowned) else { continue };
-            if best.as_ref().is_some_and(|b| after <= b.0) { continue; }
-            best = Some((after, DamSite { reach, along_m, high_m, lake: l, kw, drowned }));
+            if best.as_ref().is_none_or(|b| after > b.0) { best = Some((after, DamSite { reach, along_m, high_m, lake: l, kw, drowned })); }
+            if enough { break; }
         }
     }
     best.map(|b| b.1)

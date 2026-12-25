@@ -29,8 +29,9 @@ pub struct Stages {
 /// When its goods are sold and its hands hired, in the town where it is built.
 #[derive(Clone, Debug)]
 struct Days {
-    /// The weekdays on which hands of its trades are hired, a bit for each.
+    /// The weekdays on which hands of its trades are hired, and on which any of its goods is sold, a bit for each.
     hired: u8,
+    sells: u8,
     sold: Vec<Sold>,
 }
 
@@ -42,11 +43,14 @@ struct Sold { day: u8, stage: u16, wears: bool, at: u16 }
 #[derive(Clone, Debug, Default)]
 struct Ahead {
     weeks_left: OnceLock<f64>,
-    /// What it needs of everything, by the weekday on which that is sold.
-    needs: OnceLock<Vec<(u8, Need)>>,
+    needs: OnceLock<Needs>,
     /// Goods and hours of the next so many weeks. Six different whiles are asked for, from a fortnight to the end.
     takes: [OnceLock<Box<Takes>>; 6],
 }
+
+/// What it needs of everything, one weekday after another, and where each of them begins.
+#[derive(Clone, Debug)]
+struct Needs { from: [u16; 8], all: Vec<Need> }
 
 /// Goods to be laid and worn, and hours to be paid, in the next so many weeks.
 #[derive(Clone, Debug)]
@@ -142,52 +146,60 @@ impl Stages {
                 }
             }
             sold.sort_unstable();
-            Days { hired, sold }
+            Days { hired, sells: sold.iter().fold(0, |days, s: &Sold| days | 1 << s.day), sold }
         })
     }
 
     /// Does anybody come to be hired today whom the work could use?
     pub fn hires_today(&self, look: &Look, town: TownId) -> bool { self.days(look, town).hired & (1 << look.day.of_week()) != 0 }
 
-    /// Everything the work asks for in the next weeks, what is laid and what the machines use up, by the weekday on which it is sold in its
-    /// town.
-    pub fn needs(&self, look: &Look, town: TownId) -> &[(u8, Need)] {
+    /// The weekdays on which it could buy or hire anything, a bit for each, and perhaps some more.
+    pub fn market_days(&self, look: &Look, town: TownId) -> u8 {
+        let days = self.days(look, town);
+        days.hired | self.ahead.needs.get().map_or(days.sells, |n| (0..7).filter(|d| n.from[*d] < n.from[d + 1]).fold(0, |days, d| days | 1 << d))
+    }
+
+    /// Everything the work asks for in the next weeks, what is laid and what the machines use up.
+    pub fn needs(&self, look: &Look, town: TownId) -> &[Need] { &self.by_day(look, town).all }
+    /// The same of what is sold today, which is about a seventh of it.
+    pub fn needs_today(&self, look: &Look, town: TownId) -> &[Need] {
+        let (needs, today) = (self.by_day(look, town), look.day.of_week() as usize);
+        &needs.all[needs.from[today] as usize..needs.from[today + 1] as usize]
+    }
+    fn by_day(&self, look: &Look, town: TownId) -> &Needs {
         self.ahead.needs.get_or_init(|| {
             let sold = &self.days(look, town).sold;
             let mut shares = vec![[0.0; 4]; self.len()];
             for (soon, weeks) in WEEKS_AHEAD.into_iter().enumerate() {
                 for (stage, share) in shares.iter_mut().zip(self.shares(vec![weeks; self.places()])) { stage[soon] = share; }
             }
-            let mut out = Vec::new();
-            for day in sold.chunk_by(|a, b| a.day == b.day) { self.needs_of(day, &shares, &mut out); }
-            out
+            let (mut all, mut from) = (Vec::new(), [0; 8]);
+            for day in 0..7 {
+                let at = |day: u8| sold.partition_point(|s| s.day < day);
+                self.needs_of(&sold[at(day)..at(day + 1)], &shares, &mut all);
+                from[day as usize + 1] = all.len() as u16;
+            }
+            Needs { from, all }
         })
-    }
-    /// The same of what is sold today, which is about a seventh of it.
-    pub fn needs_today(&self, look: &Look, town: TownId) -> &[(u8, Need)] {
-        let (needs, today) = (self.needs(look, town), look.day.of_week() as u8);
-        let from = needs.iter().position(|n| n.0 >= today).unwrap_or(needs.len());
-        let long = needs[from..].iter().take_while(|n| n.0 == today).count();
-        &needs[from..from + long]
     }
 
     /// Of the goods of one day, in the order of the stages. `shares` says which part of each stage is done within two
     /// weeks, four, eight and sixteen.
-    fn needs_of(&self, goods: &[Sold], shares: &[[f64; 4]], out: &mut Vec<(u8, Need)>) {
+    fn needs_of(&self, goods: &[Sold], shares: &[[f64; 4]], out: &mut Vec<Need>) {
         let from = out.len();
         let of = |s: &Sold| { let stage = &self.all[s.stage as usize]; if s.wears { stage.wear[s.at as usize] } else { stage.goods[s.at as usize] } };
         // Whichever stage asks for a good soonest says how much of the work hangs on it.
         for soon in 0..WEEKS_AHEAD.len() {
             for s in goods.iter().filter(|s| shares[s.stage as usize].iter().position(|x| *x > 0.0) == Some(soon)) {
                 let (g, n) = of(s);
-                if out[from..].iter().any(|o| o.1.good == g) { continue; }
-                out.push((s.day, Need { good: g, soon: [0.0; 4], whole: n, weeks_each: self.all[s.stage as usize].weeks / n.max(UNIT), holds_up: !s.wears }));
+                if out[from..].iter().any(|o| o.good == g) { continue; }
+                out.push(Need { good: g, soon: [0.0; 4], whole: n, weeks_each: self.all[s.stage as usize].weeks / n.max(UNIT), holds_up: !s.wears });
             }
         }
         for s in goods {
             let (shares, (g, n)) = (&shares[s.stage as usize], of(s));
             if !shares.iter().any(|x| *x > 0.0) { continue; }
-            let Some((_, need)) = out[from..].iter_mut().find(|o| o.1.good == g) else { continue };
+            let Some(need) = out[from..].iter_mut().find(|o| o.good == g) else { continue };
             for (soon, share) in need.soon.iter_mut().zip(shares) { if *share > 0.0 { *soon += n * share; } }
             need.whole = need.whole.min(n);
             need.holds_up |= !s.wears;
