@@ -401,8 +401,9 @@ heat_mj = 120
 heat_c = 60
 plant = "school"
 runs_a_year = 1600
+instead = { books_newspapers = { hours = { being_there = 1 } }, paper = { hours = { being_there = 0.2 } } }
 mark = "unchecked"
-source = "from memory: a teacher to forty, with what is read and marked at home"
+source = "from memory: a teacher to forty, with what is read and marked at home. Without a book for each child they say by heart what the teacher reads out and write on slates; how much longer that takes is a guess"
 
 [[recipe]]
 key = "schooling.with_a_model"
@@ -530,18 +531,31 @@ serves = { care = 1 }
 common = 1700
 wikipedia = "Health care"
 mark = "unchecked"
-source = "an hour of a doctor, or of a nurse at a sick bed"
+source = "an hour of a nurse at a sick bed, or of a midwife"
+
+[[good]]
+key = "doctors_visit"
+family = "service"
+measure = "hour"
+half_spoiled_days = 0.05
+travels = "never"
+serves = { care = 1.7 }
+counts_as = "treatment"
+common = 1700
+wikipedia = "House call"
+mark = "chosen"
+source = "an hour of a doctor who comes to the sick at home. It is a thing of its own, because nobody who sends for the doctor takes a neighbour for one: as one good with an hour of a nurse it had her price, and nobody went to school for eleven years to earn it. How much more it is worth than hers, less than two before there was much he could do, is a guess"
 
 [[recipe]]
-key = "treatment.visit"
-makes = { treatment = 1.7 }
+key = "doctors_visit.round"
+makes = { doctors_visit = 1 }
 takes = { medicines = 0.00001 }
 hours = { being_there = 0.8, judging = 0.2 }
 craft = "doctor"
 at_home = true
 instead = { medicines = { hours = { being_there = 0.3 } } }
 mark = "chosen"
-source = "from memory: he rides out to the sick. An hour of a doctor counts for more than a nurse's; how much more, less than two before there was much he could do, is a guess. Where nobody sells physic he binds, bleeds and orders a diet; that he is worth less without it is a guess too"
+source = "from memory: he rides out to the sick. Where nobody sells physic he binds, bleeds and orders a diet; that he is worth less without it is a guess"
 
 [[recipe]]
 key = "treatment.midwife"

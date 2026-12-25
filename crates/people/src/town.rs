@@ -436,6 +436,9 @@ pub(crate) struct Town {
     pub smoke: f64,
     /// By trade: how likely somebody is killed at it here, beside the time from which the figures are.
     pub safe: Vec<f64>,
+    /// Hours a day that each home gives to somebody old who cannot do without it: his children, as a rule. Less where
+    /// others are paid for that, at his bed or in a care home.
+    pub tends: f64,
     /// How many children of a hundred live to grow up, as parents here have come to expect.
     pub expected_to_live: f64,
     /// The usual dangers here, for the length of a life: young, grown, old, and any age.
@@ -526,6 +529,7 @@ impl Town {
             burnt: 0.0,
             smoke: 0.0,
             safe: vec![1.0; ctx.kit.trades.len()],
+            tends: 0.0,
             expected_to_live: ctx.given(&LIVED_BEFORE),
             risk: [1.0, 1.0, 1.0, 0.0],
             living: Living::default(),
@@ -566,37 +570,54 @@ impl Town {
         if self.gone || self.id.index() >= board.towns.len() || self.id.index() >= board.wares.rows() {
             return out;
         }
+        // Each step has its name on the stopwatch (`iso-run run --stopwatch`): nearly a quarter of a year goes by in here.
+        let step = watch!("act/people/the shelf");
         self.shelf.refresh(ctx, self.id, &self.warmth);
+        drop(step);
         self.fade(ctx);
         self.askers_leave(ctx.day);
         // The groups are taken out for the day, so that each can be changed while the rest
         // of the town is looked at.
         let mut groups = std::mem::take(&mut self.groups);
+        let step = watch!("act/people/roofs and ground");
         crate::roofs::day(ctx, self, &mut groups, &mut out);
         if !board.floods.is_empty() { using::wet_larders(ctx, self.id, &groups, &mut out.tray); }
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);
         }
+        drop(step);
         for g in &mut groups {
             if ctx.look.board.holds(g.id).is_some() {
                 own::fresh(ctx, g, &mut out.tray);
             }
             if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.unpacks.is_none_or(|d| ctx.day > d) {
+                let _step = watch!("act/people/a week of a household");
                 self.week_of(ctx, g, &mut out);
             }
         }
+        let step = watch!("act/people/what they buy");
         buying::goods(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/journeys and rooms");
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         crate::roofs::buys_for_it(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/work they offer");
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         crate::patrons::hire(ctx, self, &mut groups, &mut out.tray);
         season::offer(ctx, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/what they sell");
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/coin they lend");
         lends::offer(ctx, self, &groups, &mut out.tray);
         crate::roofs::borrow_on_them(ctx, self, &groups, &mut out.tray);
+        crate::mortgages::on_a_field(ctx, self, &groups, &mut out.tray);
+        drop(step);
         self.groups = groups;
         out
     }
@@ -620,26 +641,42 @@ impl Town {
             working::hands(ctx, self, g);
         }
         // How much they want hangs on what is to be had here too, and that changes by the week.
+        let step = watch!("act/people/a week of a household/heads, promises and accounts");
         purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
         crate::placed::week(ctx, g);
         crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
+        drop(step);
         // Whose roof is over whom comes before everything that is done in a week: who has none builds.
+        let step = watch!("act/people/a week of a household/the roof");
         rooms::week(ctx, g, &mut out.tray);
         crate::roofs::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/what they use up");
         using::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/what they ran short of");
         crate::stores::lived(ctx, self, g);
+        drop(step);
+        let step = watch!("act/people/a week of a household/their own ground");
         own::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/work and journeys");
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/the bench");
         making::week(ctx, self, g, &mut out.tray);
+        drop(step);
         // Not before its first coin is there: it would take itself for poor.
         let there = g.coin_comes.is_none_or(|day| ctx.day > day);
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {
+            let _step = watch!("act/people/a week of a household/the purse laid out anew");
             purse::reckon(ctx, self, g, &mut out.tray);
         }
+        let step = watch!("act/people/a week of a household/shares, births and what is ahead");
         crate::learning::called(ctx, self, g, out);
         stakes::week(ctx, self, g, &mut out.tray);
         if ctx.due(g.key, g.counted, ctx.given(&COUNTS_DAYS), "count") {
@@ -654,6 +691,7 @@ impl Town {
         if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS) * soon, "think ahead") {
             crate::learning::think_ahead(ctx, self, g, out);
         }
+        drop(step);
         g.touched = ctx.day;
     }
 
@@ -686,6 +724,7 @@ impl Town {
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
+        self.tends = crate::hours::tends(ctx, self.id, groups);
         self.heard = crate::moving::hears_of(ctx, self.id);
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
@@ -769,6 +808,7 @@ impl Town {
         let mut ages = [[0u32; 2]; 20];
         let mut lives = [0.0f32; board::LIVINGS.len()];
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
+        let (mut wages, mut hers) = (0.0, 0.0);
         let (mut coin, mut asks) = (0.0, 0.0);
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
@@ -783,6 +823,9 @@ impl Town {
             lives[g.kind.lives as usize] += n as f32;
             life += g.life as f64 * n as f64;
             grown += ups;
+            let (paid, a) = (g.income[0].max(0.0) as f64, &g.able);
+            wages += paid;
+            if a.own + a.other > 0.0 { hers += paid * ((a.own * a.her_part_own + a.other * a.her_part) / (a.own + a.other)) as f64; }
             // Four years at school make somebody who reads; most of it is learnt in two.
             schooled += maths::ease(0.0, 4.0, g.school as f64) * ups;
             if g.hungry_months > 0.0 {
@@ -827,6 +870,8 @@ impl Town {
             ages,
             lives_to: dying::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
+            hers: if wages > 0.0 { (hers / wages) as f32 } else { 0.0 },
+            her_pay: crate::hours::let_do(ctx, self, 30.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
             roofless: groups.iter().map(|g| g.roofs.out).sum::<f32>().round() as u32,

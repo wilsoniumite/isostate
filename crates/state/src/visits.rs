@@ -21,6 +21,8 @@ pub(crate) struct Counting {
     pub earned: f64,
     pub works_ground: Table<TownId, f64>,
     pub farms: Table<TownId, f64>,
+    pub hectares: Table<TownId, f64>,
+    pub commons: f64,
     /// Begun on the first day of a round. A count begun later has not seen everybody and is
     /// thrown away.
     pub whole: bool,
@@ -41,18 +43,21 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
     let towns = look.board.towns.len();
     s.bare.grow_to(towns, 0.0);
     for (t, _) in look.board.towns_alive() { if let Some(b) = sums::bare_living(look, t) { s.bare[t] = b; } }
-    let mut farms = Table::filled(towns, 0.0);
+    let (mut farms, mut hectares) = (Table::filled(towns, 0.0), Table::filled(towns, 0.0));
     for (id, t) in look.board.tracts.iter() {
-        if let Some(sum) = t.market.and_then(|m| farms.get_mut(m)) { *sum += worth(look, id, t); }
+        let Some(m) = t.market.filter(|m| m.index() < towns) else { continue };
+        farms[m] += worth(look, id, t);
+        hectares[m] += farmed(look, id, t);
     }
-    let mut all = Sums { farms, ..Sums::default() };
+    let commons = look.board.tracts.iter().map(|(id, _)| common(look, id)).sum();
+    let mut all = Sums { farms, hectares, commons, ..Sums::default() };
     let mut rooms = vec![0.0; towns];
     for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none()) {
         let folk = opening.year.get(g.town.index()).and_then(|y| y.folk.iter().find(|f| f.lives == g.lives_on && f.trade == g.trade));
         let price = |good: GoodId| crate::hall::price(look, g.town, good).unwrap_or(0.0);
         let bought = folk.map_or(0.0, |f| f.uses.iter().map(|(good, n)| n * price(*good)).sum::<f64>()) * sums::heads(g);
         let there = council::there(s, look, g.town);
-        let due = sums::due(look, g, &InForce::default(), 0.0, &s.wide, &there, [0.0; 2]);
+        let due = sums::due(look, g, 0.0, &InForce::default(), 0.0, &s.wide, &there, [0.0; 2]);
         all.count(look, g, &due, [bought, 0.0]);
         rooms[g.town.index()] += folk.map_or(0.0, |f| f.rooms) * sums::heads(g);
     }
@@ -67,12 +72,17 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
     s.students = students(s, look);
 }
 
-/// Pounds a year that the farmland of a tract is worth in rent.
-fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
+/// Hectares of a tract that somebody farms: what bears a crop, and the pasture that is his in the book of the land.
+fn farmed(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
     let tilled: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
-    let grazed = look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Pasture)) as f64 / HECTARE_M2;
-    t.rent.max(0.0) as f64 * (tilled + grazed)
+    tilled + look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Pasture)) as f64 / HECTARE_M2
 }
+
+/// Pounds a year that they are worth in rent.
+fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 { t.rent.max(0.0) as f64 * farmed(look, id, t) }
+
+/// Hectares of a tract that are everybody's grass.
+fn common(look: &Look, id: TractId) -> f64 { look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Common)) as f64 / HECTARE_M2 }
 
 fn new_rounds(s: &mut State, look: &Look) {
     let towns = look.board.towns.len();
@@ -82,18 +92,21 @@ fn new_rounds(s: &mut State, look: &Look) {
         if c.whole {
             s.sums.earned = c.earned;
             s.sums.farms = c.farms;
+            s.sums.hectares = c.hectares;
+            s.sums.commons = c.commons;
             s.works_ground = c.works_ground;
         }
     }
     s.quarter.works_ground.grow_to(towns, 0.0);
     s.quarter.farms.grow_to(towns, 0.0);
+    s.quarter.hectares.grow_to(towns, 0.0);
     if look.day.0.rem_euclid(MONTH) == 0 {
         let new = std::mem::take(&mut s.counting);
         s.counting.whole = true;
         if new.whole && new.heads() > 0.0 {
             // What is counted by the quarter stays until the quarter is over.
-            let (earned, farms) = (s.sums.earned, std::mem::take(&mut s.sums.farms));
-            s.sums = Sums { earned, farms, ..new };
+            let (earned, farms, hectares, commons) = (s.sums.earned, std::mem::take(&mut s.sums.farms), std::mem::take(&mut s.sums.hectares), s.sums.commons);
+            s.sums = Sums { earned, farms, hectares, commons, ..new };
         }
         s.wide = sums::wide(look, &s.bare, &s.sums, &s.wide);
         s.students = students(s, look);
@@ -144,6 +157,8 @@ fn farms(s: &mut State, look: &Look) {
     for (id, t) in look.board.tracts.iter().skip(at).step_by(QUARTER as usize) {
         let Some(sum) = t.market.and_then(|m| s.quarter.farms.get_mut(m)) else { continue };
         *sum += worth(look, id, t);
+        if let Some(ha) = t.market.and_then(|m| s.quarter.hectares.get_mut(m)) { *ha += farmed(look, id, t); }
+        s.quarter.commons += common(look, id);
     }
 }
 
@@ -158,6 +173,9 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let all_heads = s.sums.heads();
     // Where no government stands nothing is taken or paid by it, but people are counted.
     let level = if s.stands { s.level } else { 0.0 };
+    // Its clerks knock at as many doors as they can: what nobody comes for is not paid, and what nobody writes
+    // down is not paid out either.
+    let seen = s.seen_to();
     let mut pot = s.pot.to_f64();
     let months = calendar::DAYS_IN_YEAR as f64 / MONTH as f64;
     for id in today {
@@ -165,13 +183,15 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         let Some(slot) = towns.get_mut(g.town.index()) else { continue };
         let there = *slot.get_or_insert_with(|| council::there(s, look, g.town));
         let bought = s.bought.get_mut(id).map(std::mem::take).unwrap_or_default().map(Coin::to_f64);
-        let due = sums::due(look, g, force, level, &s.wide, &there, bought);
+        let holds = look.board.holds(id).map_or(0.0, |h| h.ha.max(0.0) as f64);
+        let due = sums::due(look, g, holds, force, level, &s.wide, &there, bought);
         s.counting.count(look, g, &due, bought.map(|b| b * months));
         let Some(purse) = look.books.purses_of(Party::Group(id)).first().copied() else { continue };
         let me = Party::State;
         if let (true, Some(chest)) = (s.stands, s.hall.purse) {
             let of_all = if due.to_state > 0.0 { due.for_all / due.to_state } else { 0.0 };
-            s.slips.pay(tray, look.day, me, [purse, chest], due.to_state, Why::Tax, of_all);
+            s.slips.pay(tray, look.day, me, [purse, chest], due.to_state * seen, Why::Tax, of_all);
+            s.hall.asks += due.to_state * seen;
             // The rent of the land that is everybody's, by head: each gets his part of what
             // lies there on his day. It fills again before he comes round.
             if force.rent_to_all > 0.0 && all_heads > 0.0 {
@@ -180,11 +200,14 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
                 s.pot = Coin::from_f64(pot);
                 s.slips.pay(tray, look.day, me, [chest, purse], part, Why::Relief, 0.0);
             }
-            s.slips.pay(tray, look.day, me, [chest, purse], due.pension * s.able, Why::Pension, 0.0);
-            s.slips.pay(tray, look.day, me, [chest, purse], due.from_state * s.able, Why::Relief, 0.0);
+            for (much, why) in [(due.pension, Why::Pension), (due.from_state, Why::Relief)] {
+                let pays = s.can_pay(much * s.able * seen);
+                s.slips.pay(tray, look.day, me, [chest, purse], pays, why, 0.0);
+            }
         }
-        if let Some(c) = s.councils.get(g.town).filter(|c| c.stands) {
+        if let Some(c) = s.councils.get_mut(g.town).filter(|c| c.stands) {
             let (hers, council) = (c.hall.purse, Party::Council(g.town));
+            c.hall.asks += due.to_town;
             if let Some(chest) = hers {
                 s.slips.pay(tray, look.day, council, [purse, chest], due.to_town, Why::Tax, 0.0);
             }
@@ -203,17 +226,19 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         s.quarter.earned += earned;
         let purse = look.books.purses_of(Party::Firm(id)).into_iter().max_by(|a, b| look.books.coin(*a).cmp(&look.books.coin(*b)).then(b.cmp(a)));
         if let (Some(purse), Some(chest), true) = (purse, s.hall.purse, s.stands) {
-            let tax = sums::brings(look, force.tax_works * s.level) * earned * quarter;
+            let tax = sums::brings(look, force.tax_works * s.level) * earned * quarter * s.seen_to();
             s.slips.pay(tray, look.day, Party::State, [purse, chest], tax, Why::Tax, 0.0);
+            s.hall.asks += tax;
         }
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
             let Some(town) = look.board.towns.get(w.town) else { continue };
             let worth = site.edge.area_m2() * town.ground[1].to_f64();
             if let Some(sum) = s.quarter.works_ground.get_mut(w.town) { *sum += worth; }
-            let Some(c) = s.councils.get(w.town).filter(|c| c.stands) else { continue };
+            let Some(c) = s.councils.get_mut(w.town).filter(|c| c.stands) else { continue };
             if let (Some(purse), Some(chest)) = (purse, c.hall.purse) {
                 let (due, council) = (worth * sums::brings(look, c.rate) * quarter, Party::Council(w.town));
+                c.hall.asks += due;
                 s.slips.pay(tray, look.day, council, [purse, chest], due, Why::Tax, 0.0);
             }
         }

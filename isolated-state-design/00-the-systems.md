@@ -41,7 +41,7 @@ Of these the last is worked out by the rules of the others, and more faults have
 | **Ownership** | every coin, load and piece of ground, and every promise: debt, share, job, lease, pension. And whose it is | what is due falls due, and goods are made into others, eaten and worn out | [11](11-money-and-banks.md) |
 | **The market** | where a market is held, which land and people belong to it, who offers and who asks there today, and what was paid before | they meet, and a price comes about | [10](10-work-and-prices.md), [14](14-towns-and-land.md) |
 | **Knowledge** | what is known where, how old it is there, and who hears whom | news travels and is forgotten | [13](13-ideas.md), [22](22-who-hears-whom.md) |
-| **Law** | which answer is in force to each question of law: what is allowed, owed and taxed | nothing: it binds the others | [12](12-government.md) |
+| **Law** | which answer is in force to each question of law: what is allowed, owed and taxed, and in which towns somebody upholds it | nothing: it binds the others | [12](12-government.md) |
 
 **What is meant, what is promised and what is had are three things.** Only what is had can be eaten, spent or lent.
 

@@ -236,6 +236,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         at_most: g.at_most.unwrap_or(1.0).clamp(0.0, 1.0),
         stirred_in: g.stirred_in.as_ref().and_then(|kind| keys.stirs_in.iter().position(|s| s.0 == *kind).map(|n| (n as u8, keys.stirs_in[n].1))),
         bought_for: g.bought_for.as_ref().and_then(|w| keys.wants.get(w).copied()),
+        counts_as: g.counts_as.as_ref().and_then(|k| keys.good_list(std::slice::from_ref(k)).first().copied()),
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
@@ -569,7 +570,7 @@ fn law(l: &raw::Law) -> Law {
         .iter()
         .map(|a| LawAnswer { key: key.and(key_of(&a.key).0), name: a.key.clone(), year: a.year, effects: a.effects.clone() })
         .collect();
-    Law { key, name: l.key.clone(), answers, wikipedia: l.wikipedia.clone() }
+    Law { key, name: l.key.clone(), answers, upheld_by: l.upheld_by, without: l.without.clone(), wikipedia: l.wikipedia.clone() }
 }
 
 // ---------------------------------------------------------------- ways and land

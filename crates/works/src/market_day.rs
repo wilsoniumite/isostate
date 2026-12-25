@@ -52,7 +52,8 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
     let all = Amount::from_f64(spare);
     if !all.is_some() { return; }
     let good = w.shelves[s].good;
-    let floor = floor(w, good, look);
+    // For less than the mint gives nobody sells silver beside it.
+    let floor = floor(w, good, look).max(look.board.mints(w.town, good).unwrap_or(Price(0)));
     if w.shelves[s].ask.0 <= 0 {
         // The first time: a little under what others get here, or cost and a margin.
         let cost = w.lines.iter().find(|l| l.main(look.facts) == good).map(|l| l.sum.full);

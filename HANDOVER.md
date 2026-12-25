@@ -55,13 +55,15 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 
 | Piece | Copy | Branch | State on 25 December, one in the night |
 |---|---|---|---|
-| laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | second reader. It merges in `state/{lib,council,cards}.rs`: `feeds_itself` says how in its notes for the manager |
 | why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators, then a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
 | founders who are wrong now and then | `.../copies/bold-founders` | `piece/bold-founders` | builder, to 03:30; the plain sense and the made-up country first |
 | who keeps corn over, and what a farmer expects | `.../copies/corn-over` | `piece/corn-over` | begun |
 | a later first morning that asks for bread | `.../copies/first-bread` | `piece/first-bread` | begun |
 | what others fear and hope for | `.../copies/fear-and-hope` | `piece/fear-and-hope` | begun |
 | two hundred merchants at the cost of thirty | `.../copies/quick-shops` | `piece/quick-shops` | begun; its commits may come in one by one (tags `ready/quick-shops-N`) |
+| people and standing plans in less time | `.../copies/quick-year` | `piece/quick-year` | begun |
+| coin that lies still, half built houses first | `.../copies/coin-at-work` | `piece/coin-at-work` | begun |
+| popping in | `.../copies/pop-in` | `piece/pop-in` | begun |
 
 In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
 (`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
@@ -73,8 +75,9 @@ that is on GitHub is rewritten, and nothing there is deleted. It is packed in
 `D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
 its notes are `packing/notes-0.12.1.md`, and the page What's new has its lines.
 GitHub builds all three packs since 24 December (`gh workflow run pack.yml`, about twenty minutes; the archives hang on the run for two
-weeks). Nobody has started the Mac or the Linux one: try Linux in the Ubuntu of this computer (WSL) before the next release, and offer the Mac one
-only when somebody has opened it on a real Mac. The Linux archive is four times the size of the Windows one; look why.
+weeks). Since 25 December each of the three also runs all smoke tests there and lives one year. That night the Mac one was found to have fallen
+over at its first breath, always (`app/memory.rs`), and lives now; the Linux one passes all but the two tests that take pictures, for want of a graphics card, and has one of software since. No person
+has played either: say so where they are offered. The Linux archive is four times the size of the Windows one; look why.
 Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four to eight minutes), and do the same before a merge
 that touches the first day or a purse: 0.12.0 passed every smoke test and starved a country of 1900, and `own_roof` passed them and emptied the countries of 1990.
 
@@ -84,7 +87,7 @@ and in"; what is under way may go on, so long as the systems she talked about ar
    What later briefs rest on is measured again now, `own_masters` above all: works no longer die out. When this wave is in, a new version.
 2. The wave in the table above, each merged as it comes; then the whole `zoom-out`, which has not gone round since 24 December, four in the morning.
 3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
-4. `coin_at_work` (banks learn what is lost of a loan that fails), `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
+4. `quick_year` (people and builders' plans in less time) and `coin_at_work` (coin in half built houses first) began when the laws were in; then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
    and cleared; `pop_in` last of all.
 As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.

@@ -30,7 +30,7 @@ pub(crate) fn today(s: &State, look: &Look, tray: &mut Tray, force: &InForce) {
 /// Does it make most of something, of all that anybody makes within reach of the same
 /// buyers? What goes by pipe or wire, or is used where it is made, has its town for a market.
 /// Everything else can be fetched from a rival somewhere in the region.
-fn alone(look: &Look, f: &FirmLine) -> bool {
+pub(crate) fn alone(look: &Look, f: &FirmLine) -> bool {
     let at_work = |w: &&WorksId| look.board.works.get(**w).is_some_and(|w| w.site.is_some() && matches!(w.state, WorksState::Running | WorksState::Slack));
     let mut ours: Vec<(GoodId, Option<TownId>, f64)> = Vec::new();
     for w in f.works.iter().filter(at_work).map(|w| &look.board.works[*w]) {

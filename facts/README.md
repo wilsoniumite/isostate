@@ -65,6 +65,7 @@ a key that stands twice.
 | a good or a recipe | `tells` | that it brings word of others: a letter, a paper, a set. How many hours of it is what it `serves` the want for news with; this says what share of them tells of other towns (`afar`), whether it speaks `to_all` at once or goes between two who know each other, how many days until the next one goes (`waits_days`), whether it goes `by_wire` or somebody has to carry it, and whether the other end needs one too (`both`). One more way of hearing is one more good with this line. A recipe has it where what is made this way goes otherwise: a letter by telegraph |
 | a good | `smoked` | it goes up in smoke and into somebody's lungs; its dead come a generation later |
 | a trade | `killed` | killed at it in a year, of a thousand. Left out: as many as in most work |
+| a law | `upheld_by`, `without` | who has to be paid for it to be heeded (`clerks` or `watch` of a town, the `court`), and how things are where nobody is. Left out where it orders only what the government itself pays or takes |
 | a sickness | `by_water`, `by_hunger` | how far it goes by the pump, and how far it is a sickness of those who starve, 0 to 1 |
 | a trade | `study_years` | how many of its years at school are at a university |
 | a good | `fodder` | that it is nothing but feed, and how much of its weight counts as dry hay (`rough`) or as dry corn (`corn`). Crops that people eat need no line: beasts eat whatever of them keeps |
@@ -97,7 +98,8 @@ head of `people/wants.toml`. A good that can give only a part of a want, however
 so with `at_most`: shoes are a quarter of what somebody wears, and no coat. Food that is only spread, fried or
 stirred in says as what (`stirred_in = "fat"`), and the want for food how much of all that is eaten can come of that kind. One that serves several is
 bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
-and is bought because it is liked.
+and is bought because it is liked. `counts_as` names a good that whoever has this one has had as well:
+an hour of a doctor is also one of somebody at a sick bed, for whatever an idea says of such hours.
 
 ## Where things stand
 
@@ -170,18 +172,21 @@ this list does nothing: add it here together with the rule that reads it.
 | `plan.error` (how wrong whoever plans is about its bill) | `ways`, `mines`, `works` | building |
 | `idea.pace`; `idea.spread` (how readily people take in what they hear: schools. That news goes quicker by a letter, a paper or a wire is no effect of an idea but `tells` of the thing) | branch | knowing |
 | `office.hours` (clerking) | | cost |
+| `wire.over_sea` (1: a message goes by wire or through the air to a town that no way over land leads to, if both know how) | | knowing |
+| `road.trusts` (1: somebody here knows how a road is kept by a toll) | | building |
+| `save.least`, `share.least` (pounds a home that a bank takes in, and that somebody has to put into a firm at the least) | | people |
 | `stores.weeks` (ways of keeping stock. That a wire makes stores smaller comes of itself) | | trade, works |
 | `carry.load_hours` | medium | trade |
 | `law.rent_to_all` (share), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
-| `law.common` (1 open), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
+| `law.common` (1 open), `law.common_to_lords` (share of a fenced common that goes to landlords), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |
 | `law.day_hours` (the longest day), `law.free_days` (days a year that everybody has free), `law.wife_purse` (1 her own), `law.women_pay` (1 a man's pay for a man's work) | | `cost::year` asks the first two for all, people |
 | `law.pension_age`, `law.pension` (share of a labourer's pay), `law.care_paid` | | state |
 | `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
 | `law.interest_most` (the most a year that a lender may take; 0 no limit), `law.owners_owe` (0 all they have, 1 as much again as they put in, 2 no more than their part) | | banks, cost |
+| `law.old_buildings` (protected from so many years on; 0 none is), `law.force_sale` (1 a court may) | | towns, building |
 | `home.down` (the part of a house's price that is paid on the day), `home.years` (over which the rest is paid off); `law.home_down`, `law.home_years` the same by law | | people |
-| `law.old_buildings` (1 protected), `law.force_sale` (1 a court may) | | towns, building |
 | `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |
 | `law.voice` (0 landowners, 1 ratepayers, 2 householders, 3 every adult) | | state |

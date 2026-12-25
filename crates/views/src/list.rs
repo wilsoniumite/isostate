@@ -191,7 +191,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("known", &["skill", "towns_that_know"]),
     ("used", &["idea_could", "idea_does"]),
     ("taught", &["taught_by"]),
-    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "public_worth"]),
+    ("public", &["parks", "school_places", "hospital_beds", "piped_water", "drains", "watch", "order", "public_worth"]),
 ];
 
 pub(crate) fn view_of(measure: MeasureId) -> Option<ViewId> {

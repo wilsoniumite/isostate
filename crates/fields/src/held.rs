@@ -358,7 +358,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     // And what the farms have marked in the woods and have no hands to fell ([`crate::gather::felled`]).
     if s.shared && tf.felling + tf.cords > 0.0 {
         let left = (1.0 - tf.got[FELLING]).max(0.0);
-        let hours = left * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32);
+        let hours = left * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cord_hours);
         if hours > 0.0 {
             work(&mut s, FELLING, hours, 0.8);
             let done = left * s.got[FELLING];
@@ -484,7 +484,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     // A day in the woods brings what the hired hands would have for it and a part of what is left over.
     if tf.fell_pays > 0.0 && s.shared {
         let over = (tf.fell_pays - tf.wage).max(0.0);
-        let hours = (1.0 - tf.got[FELLING]).max(0.0) * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32);
+        let hours = (1.0 - tf.got[FELLING]).max(0.0) * (tf.felling * look.given(&FELL_HOURS) as f32 + tf.cord_hours);
         coming.push((tf.fell_pays - over * look.given(&STUMPAGE) as f32, hours));
     }
     // Clearing is worth what somebody hired for it would ask.
