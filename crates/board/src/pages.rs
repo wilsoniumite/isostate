@@ -805,6 +805,8 @@ pub struct HoldLine {
     /// million kilocalories that lie in its ricks and are not threshed yet.
     pub reaps: u16,
     pub due: f32,
+    /// Of that, as many as come out of the ricks in a week as the flails go now. Nobody can eat the rest this week.
+    pub threshed: f32,
 }
 
 /// What everybody in a town knows of a thing that comes off the land: what it takes to bring it, how full the barns are, and when

@@ -177,10 +177,11 @@ fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
     }
 }
 
-/// Million kilocalories in the larder of a group and in its ricks.
+/// Million kilocalories in the larder of a group, and what comes into it this week out of its ricks. A sheaf is no bread before it is threshed, and the
+/// flails go all winter: whoever had a week's bread in his rick and nothing in the house was once passed by week after week, and starved.
 fn larder(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     let there: f64 = look.books.stores_of(Party::Group(id)).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(g, a)| a.to_f64() * on_table[g.index()]).sum();
-    there + look.board.holds(id).map_or(0.0, |h| h.due.max(0.0) as f64)
+    there + look.board.holds(id).map_or(0.0, |h| h.threshed.max(0.0) as f64)
 }
 
 /// What there was to eat at the last markets of a town that somebody can live on who has nothing but a fire: pounds for a million
