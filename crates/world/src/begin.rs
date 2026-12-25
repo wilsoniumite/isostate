@@ -151,6 +151,8 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         let half = maths::lerp(PRICES as f64, OPENING as f64, 0.4) as f32;
         let found = world.think_out(&mut opening, &peopled, None, [PRICES, half], &told)?;
         told.laying(Said::new("world.begin.moving"), half)?;
+        // How dangerous life is there is known only now, and with it how many people the years between have left.
+        opening.past.people = peopled.with(&world.givens, found.danger).1;
         let (in_towns, pits) = world.who_goes_to_town(&opening);
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
@@ -200,8 +202,9 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 
 /// How far the plan has got: for how much a hectare is let in each town, by the steps of the stair; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
-/// which there is only so much, but as many as anybody asked for; and what is wanted of the land.
-struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64> }
+/// which there is only so much, but as many as anybody asked for; what is wanted of the land; and how much likelier than in the best conditions
+/// the small, the grown and the old die.
+struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
 fn differ(a: &[f64], b: &[f64]) -> f64 {
@@ -263,17 +266,18 @@ impl World {
         let usual = matter::Terms::default().hectare_hours;
         let found = from.filter(|f| f.lets.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut lets, mut fetch, mut alone, mut wanted } = found.unwrap_or_else(|| Found {
+        let Found { mut lets, mut fetch, mut alone, mut wanted, .. } = found.unwrap_or_else(|| Found {
             lets: vec![maths::ln(usual / LET_FOR) / maths::ln(A_STEP); opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
+            danger: people::USUAL,
         });
         let mut never = vec![false; goods];
         // The facts as they hold on this ground.
         let mut here = (*self.facts).clone();
         self.put_worth(&here, &lets, &never, &fetch);
-        if opening.past.ages.is_empty() { opening.past.ages = peopled.with(&self.givens, people::USUAL).ages(); }
+        if opening.past.ages.is_empty() { opening.past.ages = peopled.with(&self.givens, people::USUAL).0.ages(); }
         let (mut country, mut year) = {
             let look = look!(self);
             (fields::Country::draw(&look, opening), works::OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
@@ -329,7 +333,7 @@ impl World {
             self.board.measure.hour *= maths::exp(off * LAST);
             // And the people are the children of the marriages and dangers that they have. Whoever lands where nobody has lived was born
             // elsewhere, and of the dangers there nobody here knows more than what is usual.
-            let now = peopled.with(&self.givens, if opening.beginning.start == board::Start::NewLand { people::USUAL } else { year.dangers(opening) });
+            let (now, _) = peopled.with(&self.givens, if opening.beginning.start == board::Start::NewLand { people::USUAL } else { year.dangers(opening) });
             let older = differ(&opening.past.ages, &now.ages());
             (opening.past.ages, opening.past.lives, opening.past.plans) = (now.ages(), now.expect(), now.plans());
             let last = if tried == 0 && !known { 1.0 } else { LAST };
@@ -392,7 +396,7 @@ impl World {
         year.go_on(&look, opening, &asks.with(), CLOSES);
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
-        Ok(Found { lets, fetch, alone, wanted })
+        Ok(Found { lets, fetch, alone, wanted, danger: year.dangers(opening) })
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The
