@@ -379,6 +379,9 @@ impl Inside {
             self.put_pieces(&mut run, &r.orders.passing);
         }
         self.put_ground(&mut run, &r.orders.ground, true, [&p.water, &p.water_passing]);
+        // Last of the land, for nearly all of it is hidden.
+        self.put_ground(&mut run, &r.orders.under, false, [&p.ground_under; 2]);
+        self.put_ground(&mut run, &r.orders.under, true, [&p.water_under; 2]);
         run.set_pipeline(&p.beyond);
         run.draw(0..3, 0..1);
         // One sees through it, so it comes after all that may lie behind it.

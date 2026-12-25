@@ -201,6 +201,9 @@ pub(crate) struct Pipes {
     pub ground_passing: wgpu::RenderPipeline,
     pub water_passing: wgpu::RenderPipeline,
     pub pieces_passing: wgpu::RenderPipeline,
+    /// Of what is seen where nothing else lies yet.
+    pub ground_under: wgpu::RenderPipeline,
+    pub water_under: wgpu::RenderPipeline,
     pub smoke: wgpu::RenderPipeline,
     pub beyond: wgpu::RenderPipeline,
     pub falling: wgpu::RenderPipeline,
@@ -278,6 +281,8 @@ impl Pipes {
             ground_passing: build(d, "ground, passing", &ground, "stand_passing", Some("paint_passing"), &main, &ground_in, &light, in_front(true), many),
             water_passing: build(d, "water, passing", &ground, "stand_passing", Some("paint_water_passing"), &main, &ground_in, &light, in_front(true), many),
             pieces_passing: build(d, "pieces, passing", &pieces, "stand_passing", Some("paint_passing"), &main, &piece_in, &light, in_front(true), many),
+            ground_under: build(d, "ground, under", &ground, "stand_under", Some("paint"), &main, &ground_in, &light, in_front(true), many),
+            water_under: build(d, "water, under", &ground, "stand_under", Some("paint_water"), &main, &ground_in, &light, in_front(true), many),
             smoke: build(d, "smoke", &smoke, "stand", Some("paint"), &main, &lump_in, &glass, in_front(false), many),
             beyond: build(d, "beyond", &beyond, "whole", Some("paint"), &main, &[], &light, in_front(true), many),
             falling: build(d, "falling", &falling, "drop_down", Some("paint"), &raining, &[], &glass, in_front(false), many),

@@ -291,12 +291,13 @@ pub struct Stage {
     pub(crate) pieces: Vec<Piece>,
     pub(crate) patches: Vec<Arc<Patch>>,
     pub(crate) parts: Vec<Part>,
+    pub(crate) under: Vec<Arc<Patch>>,
     pub(crate) inside: stage::Inside,
 }
 
 impl Stage {
     pub fn new(kit: Arc<dyn Kit>) -> Stage {
-        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), inside: stage::Inside::new() }
+        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), under: Vec::new(), inside: stage::Inside::new() }
     }
     /// A stage with the kit the game comes with, for whoever knows nothing of kits. All of
     /// them share one, so that a shape that lies on the card for one serves the next.
@@ -331,6 +332,10 @@ impl Stage {
     pub fn patches(&self) -> &[Arc<Patch>] { &self.patches }
     /// Which of them is seen where. No two of these squares lie over one another.
     pub fn parts(&self) -> &[Part] { &self.parts }
+    /// The largest patches of all, of wherever something finer is still being made. [`Stage::parts`] says nothing
+    /// of a spot for which there is nothing yet, or only what is too coarse to be told by an eighth, as long as it is
+    /// out of view. An eye that turns there sees these until something better lies ready, and never a hole.
+    pub fn under(&self) -> &[Arc<Patch>] { &self.under }
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }
     pub fn kit(&self) -> &Arc<dyn Kit> { &self.kit }

@@ -50,6 +50,17 @@ fn stood(in: GroundIn) -> GroundOut {
 @vertex
 fn stand(in: GroundIn) -> GroundOut { return stood(in); }
 
+// The coarsest ground of all, for wherever nothing else lies yet. It is seen at the same spots of the window and lies
+// further off, by more metres than it can stand higher than the finer ground round a hole.
+const FURTHER_M: f32 = 300.0;
+
+@vertex
+fn stand_under(in: GroundIn) -> GroundOut {
+    var out = stood(in);
+    out.spot = look.to_window * vec4<f32>(out.rel * (1.0 + FURTHER_M / max(length(out.rel), 1.0)), 1.0);
+    return out;
+}
+
 // The same of a patch that comes or goes or is seen in part, with where in it that is.
 struct PassingOut {
     @builtin(position) spot: vec4<f32>,

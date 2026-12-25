@@ -39,6 +39,8 @@ pub(crate) struct Lists {
 pub(crate) struct Orders {
     /// Patches whose ground is in view.
     pub ground: Vec<usize>,
+    /// Patches whose ground is seen wherever none of those lies.
+    pub under: Vec<usize>,
     /// What stands and what moves; and the same of patches that come or go just now, or of which only a part
     /// is seen: for each thing the card asks where it stands. That costs more, and nearly always there are none.
     pub pieces: Vec<Order>,
@@ -107,6 +109,7 @@ impl Lists {
             self.go(o, view, seconds, chosen, in_view);
         }
         out.water &= view.far < 9000.0;
+        out.under = patches.under(view);
         out.moves = !self.movers.is_empty() || !self.plumes.is_empty();
         patches.things.write(card, patches.moving_at, bytemuck::cast_slice(&self.moving));
         for (k, m) in self.movers.iter().enumerate() {

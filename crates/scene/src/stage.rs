@@ -21,7 +21,7 @@ pub(crate) mod tree;
 
 use crate::ground::lay::{Laid, lay};
 use crate::ground::relief::Relief;
-use crate::ground::{Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
+use crate::ground::{LARGEST, Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
 use crate::{Eye, GroundInk, GroundMesh, Part, Patch, PatchKey, Stage, When, fields, things, wild, woods};
@@ -310,7 +310,10 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     let bare = |k: &&PatchKey| k.size < FAR && !inside.ready.contains_key(*k) && (k.size + 1..=FAR).all(|s| !inside.ready.contains_key(&tree::holder(**k, s)));
     let coarse: Vec<PatchKey> = if at_once { Vec::new() } else { inside.ahead.iter().chain(inside.wanted.iter().filter(|k| last.watch.sees(**k))).filter(bare).map(|k| tree::holder(*k, FAR)).collect() };
     let (ahead, later): (&[PatchKey], &[PatchKey]) = if at_once { (&[], &[]) } else { (&inside.ahead, &inside.behind) };
-    for k in first.chain(&coarse).chain(ahead).chain(&inside.wanted).chain(later) {
+    // What is in view stands first among those wanted. Then all that is coarsest, also out of view: it is seen
+    // wherever the eye turns to before anything finer is there.
+    let in_view = inside.wanted.iter().filter(|k| last.watch.sees(**k));
+    for k in first.chain(&coarse).chain(ahead).chain(in_view).chain(&inside.roots).chain(&inside.wanted).chain(later) {
         if free == 0 { break; }
         if inside.ready.contains_key(k) || !idle(k) || start.contains(k) { continue; }
         // Whoever waits for a picture waits for what is on it.
@@ -378,6 +381,8 @@ fn show(stage: &mut Stage, whole: bool) -> bool {
             parts.push(Part { patch: r.patch.clone(), from: [lo.0, lo.1 + side], wide_m: side });
         }
     }
+    let missing: BTreeSet<PatchKey> = if whole { BTreeSet::new() } else { inside.wanted.iter().filter(|k| !inside.ready.contains_key(*k)).map(|k| tree::holder(*k, LARGEST)).collect() };
+    let under: Vec<Arc<Patch>> = missing.iter().filter_map(|k| inside.ready.get(k)).map(|r| r.patch.clone()).collect();
     inside.showing = keys.iter().map(|k| k.0).collect();
     let keys = &inside.showing;
     if inside.ready.len() > keys.len() + SPARE {
@@ -390,8 +395,12 @@ fn show(stage: &mut Stage, whole: bool) -> bool {
         let over = spare.len().saturating_sub(SPARE);
         for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }
     }
-    let same = parts.len() == stage.parts.len() && parts.iter().zip(&stage.parts).all(|(a, b)| Arc::ptr_eq(&a.patch, &b.patch) && a.from == b.from && a.wide_m == b.wide_m);
-    if !same {
+    let alike = |a: &[Arc<Patch>], b: &[Arc<Patch>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b));
+    let mut same = alike(&under, &stage.under);
+    if !same { stage.under = under; }
+    let there = parts.len() == stage.parts.len() && parts.iter().zip(&stage.parts).all(|(a, b)| Arc::ptr_eq(&a.patch, &b.patch) && a.from == b.from && a.wide_m == b.wide_m);
+    if !there {
+        same = false;
         // A patch that is seen in several places is one patch.
         let mut met: BTreeSet<PatchKey> = BTreeSet::new();
         stage.patches = parts.iter().filter(|p| met.insert(p.patch.key)).map(|p| p.patch.clone()).collect();

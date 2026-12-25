@@ -12,6 +12,10 @@
 //! second those above, the first the rest. So every place always sees one of them whole, ground, trees and
 //! houses together, and nothing lies in something else.
 //!
+//! Where the eye turns to before anything lies there, the largest patches of all are seen, if there are any
+//! ([`scene::Stage::under`]): their ground alone, drawn some way behind everything else, so that they fill holes and
+//! stand in nothing.
+//!
 //! A patch of which all is there is drawn as it is, and that is nearly every one. Of the others the card
 //! is told for each eighth of their side, across and down, which numbers they have there.
 
@@ -87,6 +91,8 @@ pub(crate) struct Patches {
     asked: BTreeSet<usize>,
     ready: Vec<Ready>,
     wanted: BTreeSet<usize>,
+    /// Those that are seen wherever nothing else lies.
+    under: BTreeSet<usize>,
     /// Which patch is to be seen where.
     next: Vec<(usize, Square)>,
     /// The stage's pieces as they were when they were last looked at.
@@ -117,6 +123,7 @@ impl Patches {
             asked: BTreeSet::new(),
             ready: Vec::new(),
             wanted: BTreeSet::new(),
+            under: BTreeSet::new(),
             next: Vec::new(),
             rows: Arc::new(Vec::new()),
             out,
@@ -135,9 +142,14 @@ impl Patches {
         self.clock += since.min(A_STEP_S);
         self.last = Instant::now();
         pieces.with_kit(stage.kit());
-        let wanted: BTreeSet<usize> = stage.patches().iter().map(name_of).collect();
+        let mut under: BTreeSet<usize> = stage.under().iter().map(name_of).collect();
+        // One of the largest stays until what came over it is there, all of it: under what is half there one sees it still.
+        if !wait { under.extend(self.on_card.iter().filter(|o| self.under.contains(&name_of(&o.patch)) && is_bare(Square::of(&o.patch), &self.all_there(), &|_| true)).map(|o| name_of(&o.patch))); }
+        let wanted: BTreeSet<usize> = stage.patches().iter().map(name_of).chain(under.iter().copied()).collect();
         let next: Vec<(usize, Square)> = stage.parts().iter().map(|p| (name_of(&p.patch), Square::part(p))).collect();
-        if next == self.next && self.asked.is_empty() && self.ready.is_empty() && !self.is_passing() { return; }
+        if next == self.next && under == self.under && self.asked.is_empty() && self.ready.is_empty() && !self.is_passing() { return; }
+        if under != self.under { self.version += 1; }
+        self.under = under;
         self.next = next;
         self.wanted = wanted;
 
@@ -169,7 +181,10 @@ impl Patches {
 
     fn ask(&mut self, pieces: &Pieces, stage: &Stage, view: &View) {
         let have: BTreeSet<usize> = self.on_card.iter().map(|o| name_of(&o.patch)).chain(self.ready.iter().map(|r| name_of(&r.patch))).collect();
-        let mut fresh: Vec<&Arc<Patch>> = stage.patches().iter().filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p))).collect();
+        let mut fresh: Vec<&Arc<Patch>> = {
+            let mut met = BTreeSet::new();
+            stage.under().iter().chain(stage.patches()).filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p)) && met.insert(name_of(p))).collect()
+        };
         if fresh.is_empty() { return; }
         fresh.sort_by_cached_key(|p| soon(p, view));
         if self.rows.as_slice() != stage.pieces() { self.rows = Arc::new(stage.pieces().to_vec()); }
@@ -302,6 +317,22 @@ impl Patches {
 
     pub fn shown(&self) -> impl Iterator<Item = &OnCard> + '_ { self.on_card.iter().filter(|o| o.is_shown()) }
 
+    /// Those of the largest that are to be seen in this picture because something in view has nothing else yet.
+    pub fn under(&self, view: &View) -> Vec<usize> {
+        if self.under.is_empty() { return Vec::new(); }
+        let there = self.all_there();
+        let in_view = |o: &OnCard, at: Square| { let (middle, round) = ball_round(at, o.patch.tall_m, view); view.sees(middle, round) };
+        self.on_card
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| self.under.contains(&name_of(&o.patch)) && is_bare(Square::of(&o.patch), &there, &|at| in_view(o, at)))
+            .map(|(n, _)| n)
+            .collect()
+    }
+
+    /// Where something lies that has come all the way: also under what is just taking its place no hole is seen.
+    fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
+
     /// Are any patches just changing places?
     pub fn is_passing(&self) -> bool { self.on_card.iter().any(|o| o.passing) }
 
@@ -371,17 +402,24 @@ impl Patches {
 
 /// How soon a patch is to lie on the card: those in view before the rest, and first what fills the most of it.
 fn soon(p: &Patch, view: &View) -> (bool, i64) {
-    let (middle, round) = ball_round(p, view);
+    let (middle, round) = ball_round(Square::of(p), p.tall_m, view);
     (!view.sees(middle, round), (middle.length() / p.wide_m.max(1.0) * 1000.0) as i64)
 }
 
-/// The ball round all of a patch, measured from the eye.
-fn ball_round(p: &Patch, view: &View) -> (Vec3, f32) {
-    let [low, high] = p.tall_m;
-    let half = p.wide_m * 0.5;
+/// Is there a spot in a square on which none of these lies, and which is in view?
+fn is_bare(at: Square, there: &[Square], in_view: &dyn Fn(Square) -> bool) -> bool {
+    if !in_view(at) { return false; }
+    let here: Vec<Square> = there.iter().filter(|q| q.meets(&at)).copied().collect();
+    if here.iter().any(|q| q.holds(&at)) { return false; }
+    here.is_empty() || at.quarters().into_iter().any(|q| is_bare(q, &here, in_view))
+}
+
+/// The ball round what stands on a square, measured from the eye.
+fn ball_round(at: Square, [low, high]: [f32; 2], view: &View) -> (Vec3, f32) {
+    let half = at.side() as f32 * 0.5;
     // Towers and trees stand higher than the ground.
     let (low, high) = (low * view.hills, high * view.hills + 90.0 * LARGER);
-    let middle = view.from_eye(p.from[0], 0.0, p.from[1]) + Vec3::new(half, (low + high) * 0.5, half);
+    let middle = view.from_eye(at.lo[0], 0.0, -at.lo[1]) + Vec3::new(half, (low + high) * 0.5, half);
     (middle, (2.0 * half * half + ((high - low) * 0.5).powi(2)).sqrt())
 }
 
@@ -435,7 +473,7 @@ impl OnCard {
     /// Its corner, measured from the eye, with nought metres above the sea.
     pub fn corner(&self, view: &View) -> Vec3 { view.from_eye(self.patch.from[0], 0.0, self.patch.from[1]) }
     /// The ball round all of it, measured from the eye.
-    pub fn round(&self, view: &View) -> (Vec3, f32) { ball_round(&self.patch, view) }
+    pub fn round(&self, view: &View) -> (Vec3, f32) { ball_round(Square::of(&self.patch), self.patch.tall_m, view) }
 }
 
 /// The ground a patch covers, metres east and south.
