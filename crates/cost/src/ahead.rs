@@ -11,7 +11,7 @@
 use crate::given::*;
 use base::*;
 use board::{Look, WareLine};
-use facts::{RoomKind, Travels, Ware};
+use facts::{RoomKind, Ware};
 
 const MONTHS: usize = 12;
 /// Weeks in a month.
@@ -81,14 +81,10 @@ pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
 /// for himself, and the thieves of a shop.)
 pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
     let g = &look.facts.goods[good];
-    let room = match g.travels {
-        // Gas keeps in a holder and cattle on a common.
-        Travels::Pipe | Travels::OnFoot => 0.0,
-        _ if town.index() >= look.board.wares.rows() => 0.0,
-        _ => {
-            let line = &look.board.wares[(town, look.facts.ware(Ware::Room(RoomKind::Shop)))];
-            line.price.map_or(0.0, Price::to_f64) * 12.0 * g.bulk_m3 / look.given(&ROOM_M3)
-        }
+    let m3 = g.under_a_roof_m3();
+    let room = if m3 <= 0.0 || town.index() >= look.board.wares.rows() { 0.0 } else {
+        let line = &look.board.wares[(town, look.facts.ware(Ware::Room(RoomKind::Shop)))];
+        line.price.map_or(0.0, Price::to_f64) * 12.0 * m3 / look.given(&ROOM_M3)
     };
     calendar::DAYS_IN_YEAR as f64 * g.spoils_a_day + room / worth.max(1e-9)
 }

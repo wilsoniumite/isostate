@@ -186,6 +186,9 @@ pub struct Sickness {
 impl Good {
     /// Is it electricity? Warmth is sold by the megawatt hour too, but nothing turns by it.
     pub fn is_current(&self) -> bool { self.measure == Measure::Mwh && self.travels == Travels::Wire }
+    /// Cubic metres of a room that a measure of it takes up. What goes in sacks, boxes and barrels lies under a roof; coal, timber, stone and hay are thrown on a
+    /// heap in the yard, gas keeps in a holder and cattle on a common.
+    pub fn under_a_roof_m3(&self) -> f64 { if matches!(self.travels, Travels::Sacks | Travels::Boxed | Travels::Tank) { self.bulk_m3 } else { 0.0 } }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]

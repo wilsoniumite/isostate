@@ -253,7 +253,7 @@ impl House {
         }
     }
 
-    /// Goods want a roof. Rents what is missing for what ought to lie here.
+    /// What goes in sacks, boxes and barrels wants a roof. Rents what is missing for what ought to lie here.
     fn rent_rooms(&mut self, d: usize, look: &Look, common: &Common, out: &mut Out) {
         let Some(ware) = common.shop_room else { return };
         let desk = &self.desks[d];
@@ -262,8 +262,8 @@ impl House {
         let m3: f64 = self
             .shelves
             .iter()
-            .filter(|s| s.desk as usize == d && !matches!(look.facts.goods[s.good].travels, facts::Travels::Pipe | facts::Travels::OnFoot))
-            .map(|s| s.want as f64 * look.facts.goods[s.good].bulk_m3)
+            .filter(|s| s.desk as usize == d)
+            .map(|s| s.want as f64 * look.facts.goods[s.good].under_a_roof_m3())
             .sum();
         let has: f64 = desk
             .rooms
