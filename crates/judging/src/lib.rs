@@ -31,6 +31,9 @@
 //!
 //! # What is to come
 //!
+//! * **Hope** (page 22): what a venture has brought beyond what its founder promised, for each pound in it and year. It would be
+//!   one more figure of [`Risked`], beside what was lost, told and heard by [`Tells`] and [`Heard`] as they are, and it would move what a
+//!   founder hopes of such a thing in the one place where that is asked, and nowhere else.
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
 mod keeps;
