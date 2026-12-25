@@ -34,7 +34,7 @@ base::givens! { pub GIVENS:
     SOME_HANDS = 4.0, "hands", Chosen, "a guess: one household or two";
 
     /// As long as bed and board come to so much of his wage a journeyman without a family lives with his master; and in the measure in which it is less, fewer of them do.
-    BOARDS_FROM = 0.33, "share", Read, "K. van der Beek and M. Justman, Market forces shaping human capital in eighteenth century London, 2013, pp. 9 to 12: 5 shillings a week for bed and board, where journeymen were paid 15 on the mean of 178 trades (R. Campbell, The London Tradesman, 1747). That fewer live in as wages rise is a guess";
+    BOARDS_FROM = 0.33, "share", Read, "K. van der Beek and M. Justman, Market forces shaping human capital in eighteenth century London, 2013, table 1 and pages 12 and 13 of the file: 5 shillings a week for bed and board, where journeymen were paid 15 on the mean of 178 trades (R. Campbell, The London Tradesman, 1747). That fewer live in as wages rise is a guess";
     /// Years for which a shop hires its rooms.
     ROOMS_FOR_YEARS = 3.0, "years", Chosen, "a guess: longer than a family, whose bed is moved in a day and not its oven";
     /// Boys who are bound to one master at a time.

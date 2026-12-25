@@ -35,9 +35,12 @@ pub fn rooms_for(look: &Look, build: BuildId, size: f64) -> Option<f64> {
 pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(f64, f64)> {
     let rooms = rooms_for(look, build, size)?;
     let line = ware_line(look.board, town, look.facts.ware(Ware::Room(RoomKind::Shop)));
-    let rent = line.price.or(line.slow).map(Price::to_f64)?;
+    let rent = rent(&line)?;
     (line.offered.to_f64() >= rooms).then_some((rooms, rooms * rent * 12.0))
 }
+
+/// Pounds a month for a room as whoever looks for one sees it: what the last one was let for, or, where nobody has let any yet, what is asked for the next.
+fn rent(line: &board::WareLine) -> Option<f64> { line.price.or(line.next).or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) }
 
 /// Rooms under an agreement. Of those that run out within a month new ones are looked for.
 fn has(id: WorksId, w: &mut Workplace, look: &Look) -> (f64, f64) {
@@ -79,7 +82,7 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         return;
     }
     let lacks = (w.rents - lasting).round();
-    let Some(rent) = ware_line(look.board, w.town, ware).price.map(Price::to_f64).filter(|_| lacks >= 1.0) else { return };
+    let Some(rent) = rent(&ware_line(look.board, w.town, ware)).filter(|_| lacks >= 1.0) else { return };
     // Without a room the whole outfit stands in the street, so he goes up to what a run bears; and that is far more than a rent.
     let steps = list(look, rent * 2.0, rent, lacks);
     let spend = Coin::from_f64(rent * 2.0 * lacks).min(look.books.coin(purse));

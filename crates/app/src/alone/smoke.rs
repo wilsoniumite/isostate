@@ -49,6 +49,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "small shops have masters who sit in them, take home what is over and hand them on", run: masters },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
     Smoke { name: "whoever has corn keeps it in a cheap year and lets it go in a dear one", run: a_barn },
@@ -582,6 +583,25 @@ fn on_trust() -> Result<String, String> {
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+}
+
+/// On the first morning nearly every small shop is some family's, who give it their hours; within some weeks they have taken coin home from it. A shop whose
+/// masters live by its trade is in a firm of theirs, and the board says how many shops, hours and heads at the table there are.
+fn masters() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let small = |w: &World| -> [f64; 5] {
+        w.board().works.rows().iter().map(|l| &l.own).filter(|o| o.shops > 0.0).fold([0.0; 5], |s, o| [s[0] + o.shops as f64, s[1] + if o.sits > 0.0 { o.shops as f64 } else { 0.0 }, s[2] + o.sits as f64, s[3] + o.hired as f64, s[4] + (o.boards + o.boys) as f64])
+    };
+    let first = small(&world);
+    if first[0] < 10.0 { return Err(format!("there are {} small shops", first[0])); }
+    if first[1] < 0.8 * first[0] { return Err(format!("in {:.0} of {:.0} small shops somebody sits whose own they are", first[1], first[0])); }
+    live(&mut world, DAYS, &setup)?;
+    let last = small(&world);
+    let home = world.board().paid.iter().filter(|p| p.why == world::books::Why::OwnShop).map(|p| p.coin.to_f64()).sum::<f64>();
+    if home <= 0.0 { return Err("no master took anything home".to_string()); }
+    if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
+    Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
 }
 
 /// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other

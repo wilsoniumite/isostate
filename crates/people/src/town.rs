@@ -878,7 +878,7 @@ impl Town {
         };
         self.line = LivingLine {
             bound: crate::shop::who_is_bound(ctx, self, groups),
-            keep: self.bare_goods(ctx) as f32,
+            keep: crate::shop::keep(ctx, self, groups) as f32,
             year: self.custom,
             works: cost::year(&ctx.look, self.id),
             born,

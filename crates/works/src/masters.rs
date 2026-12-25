@@ -362,6 +362,7 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     ));
     let year = |f: &dyn Fn(&OwnShop) -> f32| sum(&|w| f(&w.told_own) as f64);
     out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
+    out.push(format!("   one more at the table costs {:.2} pounds a year, a journeyman's hours of a year {:.2}", sum(&|w| w.keep) / with.len().max(1) as f64, paid / own.max(1e-9) * 2800.0));
     out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.keep).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
     // Of the shops, those whose masters live by the trade, and what the owners live on.
     let mut lives: Vec<(String, f64)> = Vec::new();

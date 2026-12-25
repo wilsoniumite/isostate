@@ -157,6 +157,17 @@ pub(crate) fn who_is_bound(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<(Tra
     all.sort_by_key(|a| a.0);
     all.into_iter().filter(|a| a.1 > 0.0).map(|(t, n, does)| (t, n as f32, (does / n) as f32)).collect()
 }
+/// Pounds a year that one more at the table costs a master: bread, what goes with it, and a warm room, as those have them who live by a trade here.
+pub(crate) fn keep(ctx: &Ctx, town: &Town, groups: &[Group]) -> f64 {
+    let (mut coin, mut heads) = (0.0, 0.0);
+    for g in groups.iter().filter(|g| g.kind.lives == LivesOn::Shopwork && g.ln_worth != 0.0) {
+        let bill = crate::purse::bill(ctx, town, g);
+        coin += [ctx.kit.food, ctx.kit.table, ctx.kit.warmth].into_iter().flatten().map(|w| bill[w]).sum::<f64>();
+        heads += crate::purse::mouths(g);
+    }
+    if heads > 0.0 { coin / heads } else { 0.0 }
+}
+
 /// Which part of the children who learn each trade and might be bound to a master really is, by what the shops of the town said last night.
 pub(crate) fn bound(ctx: &Ctx, town: TownId) -> Vec<f32> {
     let mut all = vec![0.0f32; ctx.kit.trades.len()];
