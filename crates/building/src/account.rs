@@ -128,7 +128,7 @@ fn small(what: &ProjectWhat) -> ProjectWhat {
             l.work = land::GroundWork::default();
             ProjectWhat::Way { line: Box::new(l), lanes: *lanes, ends: *ends }
         }
-        ProjectWhat::Plant { build, size, lode, deep_m, onto, .. } => ProjectWhat::Plant { build: *build, size: *size, recipes: Vec::new(), lode: *lode, deep_m: *deep_m, onto: *onto },
+        ProjectWhat::Plant { build, size, lode, deep_m, onto, rooms, .. } => ProjectWhat::Plant { build: *build, size: *size, recipes: Vec::new(), lode: *lode, deep_m: *deep_m, onto: *onto, rooms: *rooms },
         other => other.clone(),
     }
 }

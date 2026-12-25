@@ -79,7 +79,9 @@ pub(crate) struct Kit {
     pub serves: Option<TradeId>,
     pub service: Option<u16>,
     pub service_an_hour: f64,
+    /// Rooms in the streets of a town, and those in the lanes of its villages.
     pub rooms: WareId,
+    pub lanes: WareId,
 }
 
 /// The want for news and company, and how many hours of it are one unit (`facts/people/wants.toml`).
@@ -497,6 +499,7 @@ impl Kit {
             service: service.map(|s| s.0),
             service_an_hour: service.map_or(0.0, |s| s.1),
             rooms: all.ware(Ware::Room(RoomKind::Home)),
+            lanes: all.ware(Ware::Room(RoomKind::Lane)),
         }
     }
 

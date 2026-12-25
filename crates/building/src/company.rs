@@ -322,7 +322,7 @@ impl Company {
         let parts = share_out(left, &weights);
         for ((town, coin), parts) in towns.iter().zip(coins).zip(parts) {
             if coin <= 0 || parts <= 0 { continue; }
-            tray.call(Call::Stake { by: me, purse, town: *town, coin: Coin(coin), earns: r.earns, parts: parts as u32, until, why: why.clone(), gains });
+            tray.call(Call::Stake { by: me, purse, town: *town, coin: Coin(coin), earns: r.earns, parts: parts as u32, until, why: why.clone(), gains, whose: None });
         }
     }
 

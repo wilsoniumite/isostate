@@ -16,7 +16,7 @@ use crate::{begin, given, prices, roads};
 use base::*;
 use board::{Look, ProjectWhat, Tray};
 use books::{BookAct, Why};
-use facts::{RoomKind, Ware};
+use facts::Ware;
 use land::{Clears, GroundAct, GroundDone, GroundWork, Refused, SiteUse, Use};
 use serde::{Deserialize, Serialize};
 
@@ -406,7 +406,7 @@ impl Project {
                     }
                     Clears::Houses { street, count } => {
                         for (owner, build, built, n) in worst_houses(look, *street, *count) {
-                            dues.push((owner, n as f64 * house_worth(look, self.town, build)));
+                            dues.push((owner, n as f64 * house_worth(look, self.town, *street, build)));
                             tray.ground(me, tag::OTHER, GroundAct::Unhouse { street: *street, build, built, count: n });
                         }
                     }
@@ -464,10 +464,10 @@ fn site_worth(look: &Look, town: TownId, site: SiteId, forced: bool) -> f64 {
     })
 }
 
-/// What a house is worth: what its rooms would let for.
-pub fn house_worth(look: &Look, town: TownId, build: BuildId) -> f64 {
+/// What a house in a street is worth: what its rooms would let for there.
+pub fn house_worth(look: &Look, town: TownId, street: StreetId, build: BuildId) -> f64 {
     let rooms = look.facts.builds.get(build).map_or(1.0, |b| b.rooms.max(1.0));
-    let ware = look.facts.ware(Ware::Room(RoomKind::Home));
+    let ware = look.facts.ware(Ware::Room(look.board.rooms_of(street)));
     match prices::line(look, town, ware).and_then(|w| w.price.or(w.slow)) {
         Some(p) => p.to_f64() * rooms * 12.0 / look.given(&cost::WAITING),
         None => cost::build(look, town, build, 1.0).map_or(1.0, |b| b.coin * 0.5),

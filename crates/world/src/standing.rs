@@ -91,11 +91,30 @@ impl World {
             cost::make_ready(&look);
             self.parts.engage(&look, opening, &mut trays);
         }
-        let stalls = self.stalls(&trays);
         self.old_debts(&trays);
-        let luck = Chance::new(self.seed).on(self.day).why("who works for whom");
         let mut trades = Vec::new();
-        for s in stalls {
+        self.settle_stalls(&trays, &mut trades);
+        // Everybody lives where his work is, so the rooms come when it stands in the books who works for whom.
+        let mut homes: Vec<board::Tray> = (0..MANY).map(|_| board::Tray::new()).collect();
+        self.parts.house(&look!(self), opening, &mut homes);
+        self.settle_stalls(&homes, &mut trades);
+        trays.append(&mut homes);
+        let mut done = Done::default();
+        done.calls.append(&mut self.calls);
+        in_order(&trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
+        // What else they put there is carried out with the rest of the evening.
+        trays.append(&mut self.carried);
+        let mut tomorrow = Vec::new();
+        take_calls(&mut trays, &mut tomorrow);
+        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
+        self.carry_out(&mut trays, &mut done);
+        self.evening(done, tomorrow, news, true);
+    }
+
+    /// Brings those together who have put something about hours or rooms on these trays, and writes down what they have agreed on.
+    fn settle_stalls(&mut self, trays: &[board::Tray], trades: &mut Vec<TradeDone>) {
+        let luck = Chance::new(self.seed).on(self.day).why("who works for whom");
+        for s in self.stalls(trays) {
             let here = luck.who(self.board.towns[s.town].key).who(self.facts.ware_key(s.ware));
             let (struck, met) = if let Ware::Hours(trade) = self.facts.wares[s.ware] {
                 let look = look!(self);
@@ -109,16 +128,6 @@ impl World {
             let line = &mut self.board.wares[(s.town, s.ware)];
             self.figures.stands(line, s.town, s.ware, &met, self.day, self.givens.get(&judging::REMEMBERS));
         }
-        let mut done = Done::default();
-        done.calls.append(&mut self.calls);
-        in_order(&trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
-        // What else they put there is carried out with the rest of the evening.
-        trays.append(&mut self.carried);
-        let mut tomorrow = Vec::new();
-        take_calls(&mut trays, &mut tomorrow);
-        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
-        self.carry_out(&mut trays, &mut done);
-        self.evening(done, tomorrow, news, true);
     }
 
     /// All that was put on the trays about hours and rooms, by town and trade.

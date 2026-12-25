@@ -385,6 +385,9 @@ pub struct Counted {
     /// Kilometres of river with such ground at least 200 metres above it on a fifth of all
     /// that lies within three kilometres.
     pub canyon_km: f64,
+    /// The longest of them: where its middle lies, how many kilometres of it lie within ten of that, and how far the
+    /// rims stand above the river.
+    pub canyons: Vec<(LatLon, f64, f64)>,
     /// Lakes beside the land without them, and the largest river, m³ a second.
     pub lakes: f64,
     pub largest_river: f64,

@@ -31,11 +31,13 @@ pub(crate) struct Today {
     groups: Vec<(TownId, GroupId)>,
     starts: Vec<usize>,
     /// Rooms in all houses that somebody has begun or ordered, by town; ground taken by them, by street.
-    pub rising: Vec<f64>,
+    /// In the streets of the town and in the lanes on its land.
+    pub rising: Vec<[f64; 2]>,
     pub on_street: BTreeMap<StreetId, f64>,
     /// Those houses one row after the other, by town, and what they will still take, for whoever asks.
     pub begun: Vec<Vec<Begun>>,
-    still_take: Vec<OnceLock<Vec<(GoodId, f64)>>>,
+    /// Of the houses in the streets, and of those in the lanes.
+    still_take: Vec<[OnceLock<Vec<(GoodId, f64)>>; 2]>,
     /// By town and kind of house: how many were finished in the last years, and by how many months all of that kind
     /// have been late, one house added to the other, with those that were given up and those that stand open.
     late: BTreeMap<(TownId, BuildId), [f64; 2]>,
@@ -53,7 +55,7 @@ pub(crate) struct Today {
 /// Some houses that somebody has begun or ordered: the part of the work that is still to do, whose they are to be, and
 /// pounds that they will still cost.
 #[derive(Clone, Copy)]
-pub(crate) struct Begun { pub project: ProjectId, pub build: BuildId, pub storeys: u8, pub count: u32, pub left: f64, pub who: Party, pub costs: f64 }
+pub(crate) struct Begun { pub project: ProjectId, pub build: BuildId, pub storeys: u8, pub count: u32, pub left: f64, pub who: Party, pub costs: f64, pub lane: bool }
 
 pub(crate) fn months(days: i32) -> f64 { days as f64 * 12.0 / 365.0 }
 
@@ -61,7 +63,12 @@ pub(crate) fn months(days: i32) -> f64 { days as f64 * 12.0 / 365.0 }
 pub(crate) struct Sited { pub town: TownId, pub works: WorksId, pub tract: TractId, pub gate: Spot, pub hands: f32 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Wares { pub home: WareId, pub shop: WareId, pub town_ground: WareId, pub works_ground: WareId, pub safe: WareId }
+pub(crate) struct Wares { pub home: WareId, pub shop: WareId, pub lane: WareId, pub town_ground: WareId, pub works_ground: WareId, pub safe: WareId }
+
+impl Wares {
+    /// Rooms to live in, in the streets of a town or in the lanes on its land.
+    pub fn rooms(&self, lane: bool) -> WareId { if lane { self.lane } else { self.home } }
+}
 
 /// Is a town on the board yet? One founded today is not, and has no market before tomorrow.
 pub(crate) fn posted(look: &Look, town: TownId) -> bool { town.index() < look.board.towns.len() && town.index() < look.board.wares.rows() }
@@ -89,6 +96,7 @@ impl Today {
         let wares = Wares {
             home: ware(Ware::Room(RoomKind::Home)),
             shop: ware(Ware::Room(RoomKind::Shop)),
+            lane: ware(Ware::Room(RoomKind::Lane)),
             town_ground: ware(Ware::Ground(GroundKind::Town)),
             works_ground: ware(Ware::Ground(GroundKind::Works)),
             safe: ware(Ware::Loan(LoanKind::Safe)),
@@ -114,12 +122,13 @@ impl Today {
         };
 
         let plans = || {
-            let mut rising = vec![0.0f64; n];
+            let mut rising = vec![[0.0f64; 2]; n];
+            let lane = |s: Option<StreetId>| s.and_then(|s| me.streets.get(s)).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_some());
             let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
             let mut begun: Vec<Vec<Begun>> = vec![Vec::new(); n];
             let mut late: BTreeMap<(TownId, BuildId), [f64; 2]> = BTreeMap::new();
             let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
-                if let Some(r) = rising.get_mut(town.index()) { *r += rooms; }
+                if let Some(r) = rising.get_mut(town.index()) { r[lane(street) as usize] += rooms; }
                 if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
             };
             let mut took = |town: TownId, build: BuildId, count: u32, months: f64, done: bool| {
@@ -136,7 +145,7 @@ impl Today {
                 add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64, (b.floor_m2 + b.yard_m2) * *count as f64);
                 if p.state != ProjectState::Waiting { took(p.town, *build, *count, months(look.day - p.since), false); }
                 let (left, costs) = (1.0 - (p.share_done as f64).clamp(0.0, 1.0), (p.bill.to_f64() - p.spent.to_f64()).max(0.0));
-                if let Some(b) = begun.get_mut(p.town.index()) { b.push(Begun { project: id, build: *build, storeys: *storeys, count: *count, left, who: p.for_whom, costs }); }
+                if let Some(b) = begun.get_mut(p.town.index()) { b.push(Begun { project: id, build: *build, storeys: *storeys, count: *count, left, who: p.for_whom, costs, lane: lane(*street) }); }
             }
             // Told to the builders and not on their page yet.
             for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.m2 as f64); }
@@ -160,7 +169,7 @@ impl Today {
         let of_trade = |o: &[f32; board::LIVINGS.len()], k: &[f64; board::LIVINGS.len()]| crate::founders::KEEPERS.iter().map(|l| o[*l as usize] as f64 * k[*l as usize]).sum::<f64>();
         let crafts: Vec<f64> = out.iter().zip(&kinds).zip(&country).map(|((o, k), all)| of_trade(o, k) / all.max(1.0)).collect();
         let live = who_lives_where(me, look, &sited, &country, hands);
-        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| OnceLock::new()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
+        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| Default::default()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
@@ -190,18 +199,31 @@ impl Today {
         home.months as f64 + late / (done + 1.0)
     }
 
-    /// What all houses that were begun or ordered in a town will still take. Not all of it has been asked for at the
-    /// market yet, but whoever walks past them sees how many have no doors.
-    pub fn still_take(&self, look: &Look, town: TownId, good: GoodId) -> f64 {
+    /// What those houses that were begun or ordered in a town will still take whom somebody counts before him who begins one today in its streets, or
+    /// in a lane on its land. Not all of it has been asked for at the market yet, but whoever walks past them sees how many have none.
+    ///
+    /// Whoever builds where rents are higher counts those who build there too, and the others count everybody. That is a rule of thumb: of two who have
+    /// waited alike the one whose rooms let for more gives more for a door. But who builds gives what he has lost for all the weeks that he has
+    /// waited (`building`, `go_on`), so a sod house that has stood open for a year comes before a town house of this month, and houses in the streets are
+    /// finished no sooner than those in the lanes: half of them within 19 months where it was 16 (planet 7), and 18 and 18 (planet 5, both to the end of
+    /// 1754, `iso-run housing`). He is as wrong about the time as everybody else who builds. When all counted all, hardly anybody began in the streets
+    /// of a town, where a room lets for a third to a half more: 320 rooms were built there in five years, and 1,300 to 2,000 are now. (Tried, 25
+    /// December 2026: he counts whoever will still give more than he when he has waited as long as he would. 320 to 530 rooms in four runs, given up more
+    /// often and finished no sooner.)
+    pub fn still_take(&self, look: &Look, town: TownId, good: GoodId, lane: bool) -> f64 {
         let Some(of) = self.still_take.get(town.index()) else { return 0.0 };
-        let all = of.get_or_init(|| {
-            let mut kinds: BTreeMap<(BuildId, u8), f64> = BTreeMap::new();
-            for b in &self.begun[town.index()] { *kinds.entry((b.build, b.storeys)).or_default() += b.count as f64 * b.left; }
-            let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
-            for ((build, storeys), houses) in kinds { for (g, each) in homes::takes(look, town, build, storeys) { *goods.entry(g).or_default() += each * houses; } }
-            goods.into_iter().collect()
-        });
-        all.binary_search_by_key(&good, |x| x.0).map_or(0.0, |i| all[i].1)
+        let rent = |lane: bool| self.room_year(look, town, self.wares.rooms(lane)).unwrap_or(0.0);
+        let first = rent(!lane) > rent(lane);
+        [false, true].into_iter().filter(|l| *l == lane || first).map(|l| {
+            let all = of[l as usize].get_or_init(|| {
+                let mut kinds: BTreeMap<(BuildId, u8), f64> = BTreeMap::new();
+                for b in self.begun[town.index()].iter().filter(|b| b.lane == l) { *kinds.entry((b.build, b.storeys)).or_default() += b.count as f64 * b.left; }
+                let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
+                for ((build, storeys), houses) in kinds { for (g, each) in homes::takes(look, town, build, storeys) { *goods.entry(g).or_default() += each * houses; } }
+                goods.into_iter().collect()
+            });
+            all.binary_search_by_key(&good, |x| x.0).map_or(0.0, |i| all[i].1)
+        }).sum()
     }
 
     /// Pounds that somebody has still to find for houses that are being built for him in a town, beyond what lies

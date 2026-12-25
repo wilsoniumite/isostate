@@ -27,7 +27,9 @@ pub enum Call {
     ///
     /// Of a line `gains` says what it would save. Whoever holds ground along it or trades there may join
     /// for that, though it earns too little for anybody else: each by his own sum (`cost::along`).
-    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said, gains: Option<Gains> },
+    ///
+    /// `whose` names the group of whoever means to have a small shop and to sit in it himself. Nobody else is asked.
+    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said, gains: Option<Gains>, whose: Option<GroupId> },
 
     /// Farmland is for sale: so much of what is worked round a town, for so much coin, and whoever
     /// has it is paid so much rent a year by the farms there. Each group of the town decides for
@@ -115,6 +117,13 @@ pub enum Call {
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },
 
+    /// Those of a group who have a small shop of their own will be in it for so many hours of each working day until they say something
+    /// else, hours of somebody who knows the trade; and for less than so many pounds they would sooner do something else in an hour.
+    Sits { by: GroupId, works: WorksId, hours: f32, worth: f32 },
+    /// So many of the shops in a row that belonged to families of a group are theirs no more: others of the town have them now, who
+    /// are named, or nobody wanted them and they are shut.
+    ShopsPass { from: GroupId, to: Option<GroupId>, works: WorksId, shops: u32, why: Word },
+
     // From `state`
     LawChanged { law: LawId, answer: u8 },
     /// A court lets somebody buy ground against its owner's will.
@@ -175,8 +184,8 @@ pub struct Plan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ProjectWhat {
     /// A plant with its walls and machines. Of a mine `deep_m` says how far down the first ore lies
-    /// that it is after: its shaft has to get there before it brings up a tonne.
-    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId> },
+    /// that it is after: its shaft has to get there before it brings up a tonne. With `rooms` it is put into rooms that are hired, and needs no walls of its own.
+    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId>, rooms: bool },
     Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
     /// Houses among the fields of a tract, for those who farm there ([`land::Tract::homes`]). They stand on
     /// ground that is theirs already.

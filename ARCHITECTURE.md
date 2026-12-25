@@ -113,6 +113,32 @@ law and speaks for councils and the government. What is built is held by five pa
 lines, `works` the plants, `building` what is half risen and who mends, `state` its halls), each with a measure of
 wear of its own. No fault is known that came of it, so it stays so.
 
+## A bench, a shop and a works
+
+The same pair of shoes can be made at a kitchen table, in a shop with a journeyman, or in a mill, and all three stand in one
+market. Two parts of the program hold them, so this says where the line runs.
+
+| | A bench at home | A shop of one's own | A works with ground of its own |
+|---|---|---|---|
+| Held by | `people` (`making.rs`) | `works` holds the shop (`masters.rs`), `people` the family in it (`shop.rs`) | `works` |
+| Whose hours | the family's, in weeks in which nobody hires them | the family's first, then hired hands and a boy | hired hands |
+| What an hour costs it | what it is worth to them for anything else | the same for their own, a wage for the others | a wage |
+| Coin | the family's purse | the shop has a purse of its own, but what is over goes home every week and what is lacking comes from there | its own and its firm's |
+| Stuff that was paid for | none but what stands in every house | benches, an oven, hired rooms: of no use for anything else | a plant |
+| A week without yarn | they do something else | the same, and the hands are sent home | hands and overseers are paid all the same, for some weeks |
+| Ends | when it has brought nothing for some months; next month it is another bench | when the same hours and the coin in its benches would have brought more elsewhere for a year, or when nobody comes after the master | when runs have not paid for a long time |
+
+**The rule is one**: a family gives its hours to whatever brings most for them, and reckons them at what they would bring elsewhere.
+A shop has beside a bench an outfit with which an hour does more, a trade that was learnt, hands who can be hired, a name on
+which hides are had on trust, and a door behind which something lies on every market day. What a bench has beside a shop is that nothing was paid for it.
+A works begins where so many are at work that whoever owns it cannot sit among them (`works::SEEN_FROM`, twenty hands). Between the two there is no
+step: the better a master lives, the more an hour of rest is worth to him beside a journeyman's wage, so he hires one more and
+is at the bench an hour less.
+
+No good and no trade is named for any of it. The facts say what can be made at home and what asks for a plant, and `matter` adds one rule: whatever hands
+make at home a master can have made by hired hands, with the same stuff and in the same hours (`spine/number.rs`, `with_hired_hands`). So a joiner's
+bench stands in a kitchen or in a shop, and who has the work is decided by what an hour costs in each.
+
 ## A day
 
 1. **Morning.** Wages, rents and interest that fall due are paid, in a known order when a

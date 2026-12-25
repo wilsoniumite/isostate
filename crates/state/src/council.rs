@@ -115,6 +115,7 @@ pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
     There {
         bare: s.bare.get(t).copied().filter(|b| *b > 0.0).unwrap_or(s.wide.bare),
         room: sums::room(look, t).unwrap_or(0.0),
+        rents: sums::rents(look, t),
         hectare: s.sums.farms.get(t).copied().unwrap_or(0.0) / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9),
         rate: c.map_or(0.0, |c| c.rate),
     }
@@ -122,7 +123,7 @@ pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
 
 /// What the rate is laid on in a town: its rooms, its farmland and the ground of its works.
 fn base_of(s: &State, look: &Look, t: TownId) -> f64 {
-    let rooms = s.sums.town(t).rooms * sums::room(look, t).unwrap_or(0.0);
+    let rooms = sums::worth_of(s.sums.town(t).rooms, sums::rents(look, t));
     rooms + s.sums.farms.get(t).copied().unwrap_or(0.0) + s.works_ground.get(t).copied().unwrap_or(0.0)
 }
 

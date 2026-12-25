@@ -70,7 +70,7 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
         if let ProjectWhat::Plant { deep_m, .. } = &plan.what { all.add(bill::shaft(look, town, build, size, *deep_m as f64)?); }
         let mut built = bill::built(look, town, build, size, patience)?;
         if let ProjectWhat::Dam { main_m, .. } = &plan.what && let Some(pipe) = main_pipe(look).filter(|_| *main_m > 0.0) { all.add(bill::built(look, town, pipe, *main_m as f64, patience)?); }
-        if let ProjectWhat::Plant { onto: Some(works), .. } = &plan.what { spare_walls(look, town, *works, build, size, &mut built); }
+        if let ProjectWhat::Plant { onto: Some(works), rooms, .. } = &plan.what { spare_walls(look, town, *works, build, size, *rooms, &mut built); }
         all.add(built);
     }
     for (n, a) in also.iter().enumerate() {
@@ -93,12 +93,12 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
 fn main_pipe(look: &Look) -> Option<BuildId> { look.facts.build("water_main_metre") }
 
 /// What goes into walls that stand empty needs none of its own: their part comes off the bill, as
-/// far as there is floor for it.
-fn spare_walls(look: &Look, town: TownId, works: WorksId, build: BuildId, size: f64, drawn: &mut Drawn) {
+/// far as there is floor for it. So it is with what is put into hired `rooms`.
+fn spare_walls(look: &Look, town: TownId, works: WorksId, build: BuildId, size: f64, rooms: bool, drawn: &mut Drawn) {
     let (Some(w), b) = (look.board.works.get(works), &look.facts.builds[build]) else { return };
     let needs = board::indoors_m2(b, size);
-    if w.walls.is_empty() || needs <= 0.0 { return; }
-    let stays = 1.0 - (w.free_m2(look.facts) / needs).min(1.0);
+    if w.walls.is_empty() && !rooms || needs <= 0.0 { return; }
+    let stays = if rooms { 0.0 } else { 1.0 - (w.free_m2(look.facts) / needs).min(1.0) };
     for s in drawn.stages.iter_mut().filter(|s| b.parts.iter().any(|p| p.shell && p.name == s.name)) {
         drawn.coin -= crate::links::price_of(look, town, s) * (1.0 - stays);
         for x in s.goods.iter_mut().chain(&mut s.wear) { x.1 *= stays; }

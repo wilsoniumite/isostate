@@ -4,6 +4,8 @@
 //! The books of the ground hold an outline and a year, and no more. What stands inside
 //! follows from what comes there: rails or water, people or tonnes, and how much of each.
 
+use super::around::{Around, Runs, all_of};
+use super::course::Course;
 use super::given::DROPS_T;
 use super::index::Here;
 use super::put::*;
@@ -17,6 +19,10 @@ use board::Thing;
 use facts::Medium;
 use kit::{Detail, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
+use ways::NodeWhat;
+
+/// A station with less ground than this has no yard for goods beside it.
+const GOODS_M2: f64 = 6_500.0;
 
 /// What comes to a place in a day by one medium.
 struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load, coal: f64 }
@@ -66,7 +72,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let size = if travellers > 40_000.0 { 4 } else if travellers > 9000.0 { 3 } else if travellers > 1500.0 { 2 } else if travellers > 200.0 { 1 } else { 0 };
     // The outline decides in the end: a yard has no station house, and a small one no hall.
     let passengers = travellers >= 1.0 || tonnes <= 0.0;
-    let goods = tonnes > 0.0 && (site.edge.area_m2() > 6_500.0 || !passengers);
+    let goods = tonnes > 0.0 && (site.edge.area_m2() > GOODS_M2 || !passengers);
 
     if passengers {
         let mut size: u8 = size;
@@ -188,6 +194,61 @@ fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f6
         bays -= 1;
     }
     false
+}
+
+/// The same where the station of a town has no yard: beside the line, on the nearest free ground before it.
+pub(super) fn drops_by_the_line(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half: f64, of: Thing) {
+    let sight = here.sight;
+    if b.detail == Detail::Far || !(1826..1968).contains(&here.year) { return; }
+    let link = &sight.ways.links[id];
+    let coal = |id: LinkId| here.ix.carried(sight, id).map_or(0.0, |c| (0..2).map(|way| seen::steps(sight.ways.links[id].tonnes[way] as f64) * c[way][Load::Coal as usize] as f64).sum::<f64>());
+    let own_coal = coal(id);
+    if own_coal < DROPS_T.value * 0.5 { return; }
+    for end in [0usize, 1] {
+        let node = &sight.ways.nodes[link.ends[end]];
+        let NodeWhat::Station(station) = node.what else { continue };
+        let Some(site) = sight.land.sites.get(station) else { continue };
+        let Some(town) = site.town.filter(|_| site.edge.area_m2() <= GOODS_M2) else { continue };
+        // Of several railways that meet there the one that brings the most.
+        let more = |o: &LinkId| *o != id && sight.facts.way_kinds.get(sight.ways.links[*o].kind).is_some_and(|k| k.medium == Medium::Rail) && sight.ways.links[*o].closed.is_none_or(|c| c > sight.day) && (coal(*o), std::cmp::Reverse(*o)).partial_cmp(&(own_coal, std::cmp::Reverse(id))) == Some(std::cmp::Ordering::Greater);
+        if node.links.iter().any(more) { continue; }
+        let ink = match here.face(town).map_or(Ink::RedBrick, |f| f.wall) { stone @ (Ink::GreyStone | Ink::PaleStone) => stone, brick => brick };
+        let bays = (own_coal / DROPS_T.value).ceil().clamp(2.0, 8.0) as u8;
+        let what = PieceWhat::Way(WayPart::CoalDrops { bays, ink });
+        let [long, deep] = takes(b, &what);
+        let (wide, across) = (long + 14.0, deep + 20.0);
+        let own = luck(link.key, "coal drops").nth(end as i64);
+        let first = if own.happens(0.5) { 1.0 } else { -1.0 };
+        let found = (0..30).map(|k| 70.0 + long / 2.0 + 25.0 * k as f64).take_while(|m| *m < course.long * 0.45).find_map(|out| {
+            let m = if end == 0 { out } else { course.long - out };
+            if course.span(m).is_some() { return None; }
+            let (at, angle) = course.at(m);
+            // On a bank or in a cutting nobody could get to it with a cart.
+            if (course.level(m) - sight.land.height(at)).abs() > 1.5 { return None; }
+            [first, -first].into_iter().find_map(|side| {
+                let f = Frame::new(at.step(angle + side * QUARTER, half + 3.0 + across / 2.0), angle);
+                let ring = f.ring(Oblong::about(0.0, 0.0, wide, across));
+                let around = Around::of(here, &ring.bounds().grown(40.0));
+                let level = ring.0.iter().map(|s| sight.land.height(*s)).fold([f32::MAX, f32::MIN], |[lo, hi], h| [lo.min(h), hi.max(h)]);
+                (level[1] - level[0] < 3.0 && around.is_free_ring(sight, &ring, &|s| if s.of == Runs::Link(id) { 0.0 } else { all_of(s) })).then_some((f, side, ring, m))
+            })
+        });
+        let Some((f, side, ring, m)) = found else { continue };
+        let level = founded(b, &ring);
+        b.taken.push((ring, GroundInk::Gravel));
+        // The bays look away from the line, and the wagons are pushed up from it.
+        let back = f.spot(0.0, -side * (across / 2.0 - deep / 2.0 - 2.0));
+        let faces = f.angle + side * QUARTER;
+        Item::new(what, back, faces, of).turn(turn_of(own)).level(level).put(b);
+        let foot = back.step(f.angle, side * long / 2.0);
+        let (joins, _) = course.at((m + side * (long / 2.0 + 55.0)).clamp(0.0, course.long));
+        b.taken.push((Line(vec![joins, joins.toward(foot, 0.55).step(f.angle, -side * 6.0), foot]).strip(6.0), GroundInk::Ballast));
+        let cart = PieceWhat::Vehicle(Vehicle { what: if here.year < 1925 { VehicleWhat::Cart } else { VehicleWhat::Lorry }, decade: decade(here.year - 6), load: Load::Coal });
+        for i in 0..(bays as i64 + 2) / 3 {
+            let u = -side * own.why("which bay a cart stands at").nth(i).between(-0.05, 0.42) * long;
+            Item::new(cart.clone(), back.step(f.angle, u).step(faces, deep / 2.0 + 6.0), faces, of).turn(turn_of(own.nth(i))).level(level).put(b);
+        }
+    }
 }
 
 /// Carriages, then motor cars, that wait in a row before a station.

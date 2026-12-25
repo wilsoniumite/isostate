@@ -903,7 +903,7 @@ pub(crate) fn wears(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mu
 /// Hours a week that nobody pays for and the house does not take.
 pub(crate) fn spare_hours(g: &Group) -> f64 {
     let free = g.free();
-    ((g.able.kitchen + free[0] + free[1]) as f64 - g.on_ground().iter().sum::<f64>()).max(0.0) * DAYS_AT_WORK
+    ((g.between_meals() + free[0] + free[1]) as f64 - g.on_ground().iter().sum::<f64>()).max(0.0) * DAYS_AT_WORK
 }
 
 /// A service is made while the buyer waits, so it is made on its market day.
@@ -1160,7 +1160,7 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         if r.digs.is_some() && digs.is_none() { return None; }
         let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
         // What a villager digs for his own bench never leaves the village.
-        let at_home = ctx.look.board.towns.get(town.id).map_or(0.0, |t| 1.0 - t.out[g.kind.lives as usize] as f64);
+        let at_home = g.inside as f64;
         let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, if id == recipe { d.sent } else { at_home }, an_hour));
         stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
         steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, wears, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });

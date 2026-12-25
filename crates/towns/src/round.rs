@@ -28,6 +28,7 @@ pub(crate) struct Round {
     curve: Curve,
     usual_warm: f32,
     usual_saves: f32,
+    lane_warm: f32,
     saves: Vec<(StreetId, f32)>,
     offers: Vec<(TractId, f32)>,
     built_m2: i64,
@@ -158,25 +159,22 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     }
 
     // What the usual room is like
-    let (mut warm, mut saved, mut counted) = (0.0, 0.0, 0.0);
+    let (mut warm, mut saved, mut counted) = ([0.0; 2], 0.0, [0.0; 2]);
     for s in &streets {
         let Some(street) = land.streets.get(s.id) else { continue };
         let v = if s.country { 0.0 } else { saves(s.middle) };
         for h in &street.houses {
             let n = homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
             let w = homes.iter().find(|x| x.build == h.build).map_or(0.0, |x| x.warm as f64);
-            warm += w * n;
+            warm[s.country as usize] += w * n;
             saved += v * n;
-            counted += n;
+            counted[s.country as usize] += n;
         }
     }
-    let (usual_warm, usual_saves) = if counted > 0.0 {
-        (warm / counted, saved / counted)
-    } else {
-        // Nobody lives here yet: like whatever costs least.
-        let cheapest = homes.iter().min_by(|a, b| a.a_year(0.1).total_cmp(&b.a_year(0.1)));
-        (cheapest.map_or(0.0, |h| h.warm as f64), 0.0)
-    };
+    // Where nobody lives yet it is like whatever costs least.
+    let cheapest = || homes.iter().min_by(|a, b| a.a_year(0.1).total_cmp(&b.a_year(0.1))).map_or(0.0, |h| h.warm as f64);
+    let [usual_warm, lane_warm] = [0, 1].map(|n| if counted[n] > 0.0 { warm[n] / counted[n] } else { cheapest() });
+    let usual_saves = if counted[0] > 0.0 { saved / counted[0] } else { 0.0 };
 
     // Ground near by that somebody could ask for
     const OFFERS: usize = 24;
@@ -204,6 +202,7 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         curve,
         usual_warm: usual_warm as f32,
         usual_saves: usual_saves as f32,
+        lane_warm: lane_warm as f32,
         offers,
         built_m2: streets.iter().filter(|s| !s.country).map(|s| s.plots).sum::<f64>() as i64,
         streets_m: streets.iter().filter(|s| !s.country).map(|s| s.long_m).sum::<f64>() as f32,
@@ -268,6 +267,7 @@ impl Towns {
         t.curve = r.curve;
         t.usual_warm = r.usual_warm;
         t.usual_saves = r.usual_saves;
+        t.lane_warm = r.lane_warm;
         t.offers = r.offers;
         t.built_m2 = r.built_m2;
         t.streets_m = r.streets_m;

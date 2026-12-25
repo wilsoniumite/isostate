@@ -48,7 +48,14 @@ pub(crate) struct Kind {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct TownSum { pub heads: f64, pub income: f64, pub rooms: f64, pub hungry: f64, pub learned: f64 }
+pub(crate) struct TownSum {
+    pub heads: f64,
+    pub income: f64,
+    /// In its streets, and in its villages and on its farms.
+    pub rooms: [f64; 2],
+    pub hungry: f64,
+    pub learned: f64,
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Sums {
@@ -135,7 +142,7 @@ impl Sums {
         let Some(t) = self.towns.get_mut(g.town) else { return };
         t.heads += heads;
         t.income += g.income.iter().map(|i| i.max(0.0) as f64).sum::<f64>() * heads;
-        t.rooms += g.rooms as f64;
+        for (sum, n) in t.rooms.iter_mut().zip(rooms_at(g)) { *sum += n; }
         if g.hungry_months > 0.0 { t.hungry += heads; }
         if g.trade.and_then(|x| look.facts.trades.get(x)).is_some_and(|x| x.school_years >= look.given(&LEARNED_YEARS)) {
             t.learned += (g.at_work + g.looking) as f64;
@@ -144,6 +151,15 @@ impl Sums {
 }
 
 pub(crate) fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
+
+/// The rooms of a group in the streets of its town, and those in the villages and on the farms.
+pub(crate) fn rooms_at(g: &GroupLine) -> [f64; 2] {
+    let (rooms, inside) = (g.rooms.max(0.0) as f64, (g.inside as f64).clamp(0.0, 1.0));
+    [rooms * inside, rooms * (1.0 - inside)]
+}
+
+/// Pounds a year for which rooms in the one and in the other are let.
+pub(crate) fn worth_of(rooms: [f64; 2], rents: [f64; 2]) -> f64 { rooms[0] * rents[0] + rooms[1] * rents[1] }
 
 /// What a rate really brings in, for a pound it is laid on. At twice the rate a little less
 /// than twice as much, and from some height on less with every step.
@@ -189,6 +205,8 @@ pub(crate) struct There {
     /// What a grown person needs to live here for a year, and a room costs.
     pub bare: f64,
     pub room: f64,
+    /// One in the streets, and one in a village.
+    pub rents: [f64; 2],
     /// Rent of a hectare of the farmland here for a year.
     pub hectare: f64,
     pub rate: f64,
@@ -214,7 +232,7 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
         out.for_all = by_all * month;
         out.to_state = (taxes + by_all) * month + brings(look, force.tax_sales * level) * bought[0];
         // Whoever lives in a room and works a field pays the rate on both.
-        out.to_town = brings(look, there.rate) * (g.rooms.max(0.0) as f64 * there.room + holds * there.hectare) * month;
+        out.to_town = brings(look, there.rate) * (worth_of(rooms_at(g), there.rents) + holds * there.hectare) * month;
     }
     if force.pension > 0.0 && force.pension_age > 0.0 {
         out.pension = share_older(g.born, look.day.year(), force.pension_age) * grown * force.pension * wide.labourer * month;
@@ -254,11 +272,11 @@ pub(crate) fn bare_living(look: &Look, t: TownId) -> Option<f64> {
     (sum > 0.0).then_some(sum)
 }
 
-/// What a room costs in a town for a year.
-pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> {
-    let w = crate::ware(look, t, look.facts.ware(facts::Ware::Room(facts::RoomKind::Home)))?;
-    w.price.or(w.slow).map(|p| p.to_f64() * 12.0)
-}
+/// What the usual room of a town and its villages costs for a year.
+pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> { look.board.rent(look.facts, t, |w| w.price.or(w.slow)).map(|p| p * 12.0) }
+
+/// The same in its streets and in its villages. Nobody pays a rate on more than his own rooms are let for.
+pub(crate) fn rents(look: &Look, t: TownId) -> [f64; 2] { look.board.rents(look.facts, t, |w| w.price.or(w.slow)).map_or([0.0; 2], |r| r.map(|p| p * 12.0)) }
 
 pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wide) -> Wide {
     let (mut people, mut wages, mut living) = (0.0, 0.0, 0.0);

@@ -27,6 +27,22 @@ The smallest are not works at all: "when the works are small, they shouldn't be 
 - **Running.** A works makes as much as its scarcest input allows. When only the current fails, its machines stop and its hands go on with what hands can do. The plant is already paid for, so it runs while the price covers the run: materials, heat, hours and carriage.
 - **Closing.** It closes when runs have not paid for a long time, or when a machine has worn out and is not worth replacing. Its people look for other works, go to the land, make things at home, or leave. A town with one employer suffers when that employer goes ([14](14-towns-and-land.md)). The building stands cold until somebody buys it cheaply.
 
+## A shop and its master
+
+A shop of 1750 was a master with his family, a journeyman and a boy, and he lived on what it sold. So a small works belongs to a household that works in it. No trade is named for that: it is so wherever fewer than about twenty hands are at work.
+
+- **His hours are not paid.** The shop reckons them at what they would bring him elsewhere, as at a bench at home. When hides are dear he works for less and lives thinly. In a week without thread he does something else, and the shop stands still and costs nothing.
+- **House and shop have one purse.** What the shop does not need goes home every week. What it lacks for stuff comes from there, after the bread.
+- **Journeymen live in,** and what bed and board are worth comes off their wage. In London in 1747 that was 5 shillings of 15 a week. There is a boy, who is fed and learns. As people live better they take a room of their own.†
+- **He does well, and works less.** An hour of rest is worth more to him the better he lives, and a journeyman's wage is what an hour of his saves. So he hires one more, and in the end he looks in now and then. Nothing marks the day.
+- **It is handed on** to a child who has learnt the trade, for nothing, or to a journeyman, who pays for the benches. Either takes it only if he would live better by it. Otherwise the shutters stay closed.
+- **He gives up** when the same hours, and the coin in his benches, would have brought more elsewhere for a year.
+- **Opening one** takes one family's savings and a loan. He hires front rooms and buys what stands in them. Where the law leaves a trade to its members he has to have learnt it, and they let nobody in while they have too little to do.
+
+- **What is made at home can be made in a shop.** The same thread and the same hours, but the hands are hired and the master sells. Where hands sit idle at home that hardly pays. Where they are busy it does.
+
+A clothier who brought yarn to spinners and fetched the cloth is not in this yet. He would hire hours in other people's kitchens, by the piece, and those are cheaper than hours in his rooms.†
+
 ## Few and large
 
 Late in a game "all the steel for a town could be provided by a couple big steel mills and those are a couple big buildings on the map" (Stella, 6 Dec). For each tonne, a large furnace or machine costs less to build and to mind than a small one ([6](06-matter.md)). Against that stand carriage, the ground a large plant needs, the clerks and overseers, and the money tied up.
