@@ -204,12 +204,18 @@ impl Bench {
         let between = if self.steps.iter().skip(1).any(|s| s.gives.iter().any(|g| g.0 == good)) { there } else { 0.0 };
         (out + stuff + between).min(there)
     }
+    /// Tells of every good of which it could hold anything ([`Bench::holds`]).
+    pub fn touches(&self, mut tell: impl FnMut(GoodId)) {
+        self.outs.iter().for_each(|o| tell(o.good));
+        self.needs.iter().for_each(|n| tell(n.0));
+        self.steps.iter().skip(1).flat_map(|s| &s.gives).for_each(|g| tell(g.0));
+    }
     /// Does it take this for what it makes?
     pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
     /// Stuff of a kind that it means to have beside it: until the next market day, and what it keeps beyond that.
     pub fn keeps_of(&self, good: GoodId) -> f64 {
-        let runs = self.runs_a_week();
-        self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * runs * (1.0 + l.weeks as f64))
+        // Asked of every bench for every good, and nearly always of one that it has no use for.
+        self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * self.runs_a_week() * (1.0 + l.weeks as f64))
     }
     /// Pounds that a run brings over all the stuff in it. He reckons with what he asks for it himself, if that is more than it
     /// fetched last: whoever strains oil for lamps adds an hour to twenty pounds of it, and by last week's price of lamp
@@ -1093,11 +1099,14 @@ fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (Purs
 pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], purses: &mut [Option<f64>], tray: &mut Tray) {
     for (g, left) in groups.iter().zip(purses) {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
-        for b in g.benches.iter().filter(|b| !b.steps.is_empty()) { stuff_for(ctx, town, g, b, (purse, store), left, tray); }
+        // Stuff that two of them work up is parted between them. Few are, and each bench would be asked for all that the others need.
+        let shared = g.shared_stuff();
+        for b in g.benches.iter().filter(|b| !b.steps.is_empty()) { stuff_for(ctx, town, g, &shared, b, (purse, store), left, tray); }
     }
 }
 
-fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (PurseId, StoreId), left: &mut Option<f64>, tray: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b: &Bench, (purse, store): (PurseId, StoreId), left: &mut Option<f64>, tray: &mut Tray) {
     let meets = |good: GoodId| town.shelf.meets_today(ctx, ctx.look.facts.ware(facts::Ware::Good(good)));
     if !b.needs.iter().any(|n| meets(n.0)) { return; }
     let runs = b.runs_a_week();
@@ -1112,7 +1121,7 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, b: &Bench, (purse, store): (Purs
         let Some(price) = costs_here(ctx, town.id, good) else { continue };
         let fresh = ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh);
         // What the other benches have for themselves is not there for this one.
-        let others: f64 = g.benches.iter().filter(|o| !std::ptr::eq(*o, b)).map(|o| o.keeps_of(good)).sum();
+        let others: f64 = if shared.has(good) { g.benches.iter().filter(|o| !std::ptr::eq(*o, b)).map(|o| o.keeps_of(good)).sum() } else { 0.0 };
         let has = (ctx.look.books.has(store, good).to_f64() - others).max(0.0);
         let usual = crate::stores::usual(ctx, town.id, g, good).unwrap_or(price);
         let how = keeps_beside(ctx, town, g, (good, per), loses, usual);

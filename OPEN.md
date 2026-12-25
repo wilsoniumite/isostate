@@ -16,6 +16,10 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **The same history on every system, but for its mark** (25 December). `pack.yml` has each system live 1750 on the small region of planet 7. Windows and Linux give the same mark; a Mac gives every
+  printed figure the same (people, births, deaths, output, coin, to seven places) and another mark, in the smoke tests as well. Probably its processor writes nought with another sign: the larger of nought and
+  minus nought is nought there and either of them here. Not proven. Whoever needs one mark for all writes floats down without the sign of a nought (`base::keep`).
+
 * **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
   on now on sensible ground (planet 5: 294,600 at first, 305,500 after five years), on hard ground (planet 7: 187,700 and 195,900), on planet 3 (365,000 and 360,600) and for two years in a cool country where
   hardly any groundnuts grow (planet 5, `--region 48,-20,120,160`: 385,100 and 384,100, where 335,300 were left before; 369,300 after the third). What is open:

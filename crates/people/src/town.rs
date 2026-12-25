@@ -596,7 +596,9 @@ impl Town {
             }
         }
         let step = watch!("act/people/what they buy");
-        buying::goods(ctx, self, &groups, &mut out.tray);
+        // Which goods the benches of each have to do with, for the rest of the day: looked up when it is first asked.
+        let worked: Vec<std::cell::OnceCell<crate::group::Worked>> = vec![Default::default(); groups.len()];
+        buying::goods(ctx, self, &groups, &worked, &mut out.tray);
         drop(step);
         let step = watch!("act/people/journeys and rooms");
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
@@ -611,7 +613,7 @@ impl Town {
         drop(step);
         let step = watch!("act/people/what they sell");
         making::sell(ctx, self, &mut groups, &mut out.tray);
-        own::sell(ctx, self, &groups, &mut out.tray);
+        own::sell(ctx, self, &groups, &worked, &mut out.tray);
         drop(step);
         let step = watch!("act/people/coin they lend");
         lends::offer(ctx, self, &groups, &mut out.tray);

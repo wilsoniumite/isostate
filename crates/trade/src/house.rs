@@ -37,7 +37,7 @@ pub(crate) struct House {
     /// The first is home.
     pub desks: Vec<Desk>,
     /// In the order of the goods, then of the desks.
-    pub shelves: Vec<Shelf>,
+    pub shelves: Shelves,
     pub trips: Vec<Trip>,
     /// What was given to a daughter house this evening. The books move it tomorrow morning, and
     /// until then it seems to lie on the shelf still: whoever sent or sold it once more would
@@ -158,6 +158,52 @@ pub(crate) struct Shelf {
 /// what lies there or is on its way, and how much had been sent when he wrote. It is read when it has come.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Letter { pub day: Option<Day>, pub worth: f32, pub want: f32, pub laid: f32, pub sells: f32, pub lot: f32, pub has: f32, pub sent: f64, pub asked: f64 }
+
+/// The shelves of a house, in the order of the goods, then of the desks. Beside them lie the good, the desk and the weekday of each by
+/// themselves, close together: a house with a hundred shelves asks twice a day whose market day it is, and some thousand times where one of
+/// them stands. None of the three ever changes while the shelf is there.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Shelves { all: Vec<Shelf>, keys: Vec<(GoodId, u8, u8)> }
+
+impl Shelves {
+    pub fn insert(&mut self, at: usize, s: Shelf) {
+        self.keys.insert(at, (s.good, s.desk, s.weekday));
+        self.all.insert(at, s);
+    }
+    pub fn remove(&mut self, at: usize) {
+        self.keys.remove(at);
+        self.all.remove(at);
+    }
+    pub fn clear(&mut self) { *self = Shelves::default(); }
+    pub fn weekday(&self, at: usize) -> u8 { self.keys[at].2 }
+    fn find(&self, good: GoodId, desk: u8) -> Result<usize, usize> { self.keys.binary_search_by_key(&(good, desk), |k| (k.0, k.1)) }
+    /// Those with one good: a handful at the most, one at each desk.
+    fn of(&self, good: GoodId) -> std::ops::Range<usize> {
+        let from = self.keys.partition_point(|k| k.0 < good);
+        from..from + self.keys[from..].iter().take_while(|k| k.0 == good).count()
+    }
+}
+impl From<Vec<Shelf>> for Shelves {
+    fn from(all: Vec<Shelf>) -> Shelves { Shelves { keys: all.iter().map(|s| (s.good, s.desk, s.weekday)).collect(), all } }
+}
+impl std::ops::Deref for Shelves {
+    type Target = [Shelf];
+    fn deref(&self) -> &[Shelf] { &self.all }
+}
+impl std::ops::DerefMut for Shelves {
+    fn deref_mut(&mut self) -> &mut [Shelf] { &mut self.all }
+}
+impl<'a> IntoIterator for &'a Shelves {
+    type Item = &'a Shelf;
+    type IntoIter = std::slice::Iter<'a, Shelf>;
+    fn into_iter(self) -> Self::IntoIter { self.all.iter() }
+}
+impl Serialize for Shelves {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> { self.all.serialize(to) }
+}
+impl<'de> Deserialize<'de> for Shelves {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> { Vec::<Shelf>::deserialize(from).map(Shelves::from) }
+}
 
 /// So many weeks of letters. No news takes longer that anybody would send a cart by.
 pub(crate) const LETTERS_KEPT: usize = 6;
@@ -280,7 +326,7 @@ impl House {
             since: look.day,
             gone: None,
             desks: vec![Desk::new(look, common, home)],
-            shelves: Vec::new(),
+            shelves: Shelves::default(),
             trips: Vec::new(),
             handed: Vec::new(),
             next_trip: 1,
@@ -340,12 +386,9 @@ impl House {
     }
 
     /// Where a shelf stands in the list, or where it would.
-    pub fn find(&self, good: GoodId, desk: u8) -> Result<usize, usize> { self.shelves.binary_search_by_key(&(good, desk), |s| (s.good, s.desk)) }
+    pub fn find(&self, good: GoodId, desk: u8) -> Result<usize, usize> { self.shelves.find(good, desk) }
     /// All shelves with one good.
-    pub fn of(&self, good: GoodId) -> std::ops::Range<usize> {
-        let from = self.shelves.partition_point(|s| s.good < good);
-        from..from + self.shelves[from..].partition_point(|s| s.good == good)
-    }
+    pub fn of(&self, good: GoodId) -> std::ops::Range<usize> { self.shelves.of(good) }
 
     /// A shelf for a good at a desk, put up if there is none.
     pub fn shelf_for(&mut self, look: &Look, good: GoodId, desk: u8, out: &mut Vec<Event>) -> usize {

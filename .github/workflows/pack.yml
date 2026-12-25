@@ -27,10 +27,11 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File packing\windows.ps1 -Planets
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
-      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
+      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md).
       - run: target/shipped/iso-run.exe check --all
       - run: target/shipped/iso-run.exe run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
-      - run: cut -d, -f1,3-6 target/year.csv
+      - run: cut -d, -f1,3-14 target/year.csv
         shell: bash
 
   macos:
@@ -42,10 +43,11 @@ jobs:
       - run: sh packing/macos.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
-      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
+      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md).
       - run: target/packed/iso-run check --all
       - run: target/packed/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
-      - run: cut -d, -f1,3-6 target/year.csv
+      - run: cut -d, -f1,3-14 target/year.csv
         shell: bash
 
   linux:
@@ -60,8 +62,9 @@ jobs:
       - run: sh packing/linux.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: target/packed/*.tar.gz, if-no-files-found: error, retention-days: 14 }
-      # Does it live there at all, and is a planet the same planet on every system? The three marks have to be alike.
+      # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
+      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md).
       - run: target/shipped/iso-run check --all
       - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
-      - run: cut -d, -f1,3-6 target/year.csv
+      - run: cut -d, -f1,3-14 target/year.csv
         shell: bash
