@@ -28,7 +28,7 @@ So a store of corn is a thing in the world, and how large it ought to be is a ju
 
 - **What they want.** This is never shared. In the earlier version one set of wants was given to everybody for a trial, and in all twelve cases more people went hungry after a bad harvest.
 - **What they can do.** A bank can lend, and a farmer can sow.
-- **A temper,** drawn once for life: how patient, how bold, and what they go by when they reckon with a price.† There is one temper for one person, whether they are saving, letting a house or founding a mill.
+- **A temper,** drawn once for life: how patient, how bold, what they hope for beside what their sums say ([below](#hopes)), and what they go by when they reckon with a price.† There is one temper for one person, whether they are saving, letting a house or founding a mill.
 - **What they have been through:** what they ran short of and what they lost, how often, for how long, and what it cost.† A few figures that fade, and no diary. Everybody keeps them in the same form, so that a new judgement finds them there.
 
 A bank is described by these four, by the tools it uses, and by the places where it goes its own way and why.
@@ -55,6 +55,18 @@ A bank is described by these four, by the tools it uses, and by the places where
 **How likely a loss is.** Whoever has lost coin asks more the next time, or keeps it. After calm years people ask little, and coin goes to whoever has an idea, even a foolish one. Patience is the part that never changes ([11](11-money-and-banks.md)). One sum serves all who ask: what somebody believed at first, times what that weighs, with what he lost, over that weight and what he risked. The first belief weighs as much as all he owned before he lost any of it, out for as long as he remembers.
 
 These two fears are learnt apart.† Who has gone hungry saves more, and who has lost a loan lends less.
+
+## Hopes
+
+Nobody knows what a thing will fetch that is not there yet. Whoever founds something does a sum, and then thinks a little better of it than the sum does, or a little worse. That is part of the temper: one hopes too much of everything, another too little, and beside that one swears by coal and another by cloth.† A firm keeps what its founder hoped.
+
+Most of the time this is only a mistake. It is there because of what it can do now and then. Iron in one town and coal in another pay nobody alone, since each step looks at the prices of today. Somebody opens a pit that ought not to pay. It ruins him, coal gets cheap, and now the furnace pays that somebody else builds. (The thought is Stella's, 24 Dec.)
+
+- **How much people hope on the whole is written nowhere.** On the first day it lies round the plain sum. After that failure sorts them: who hopes too much loses his coin, who hopes too little founds nothing, and the young take after somebody who did well before their eyes, though not quite.†
+- **Nobody learns it away.** What somebody has lost he remembers for ten years, and asks more for it. His hopes stay. So it is in life: owners of small firms in Utah expected five in a hundred more of the next month than came, and those whose firm was older than seven years still four (Yang, Gaulin and Seegert 2022, a preliminary paper).
+- **Whoever is asked for coin hopes as well.** A plan that promises eight in a hundred finds its owners first among those who think well of everything.†
+- **Each is wrong by himself.** In a made-up country in which coal, ore and a furnace pay only together (`iso-run together`) all three stood after 35 years, in the middle one of a hundred lives, where each was wrong by fifteen in a hundred in his own way. Where all were wrong together it took 82 years, and four in ten never saw it. Where nobody was wrong it never came about, and with plain sense alone only where the three pay very well. A mood that all share has everybody hoping at the same time and nobody in between.
+- **Plain sense comes first.** Before anybody has to be wrong, a founder asks of the one or two things that cost him most what they would cost from a pit of his own ([10](10-work-and-prices.md)).
 
 ## When something belongs here
 

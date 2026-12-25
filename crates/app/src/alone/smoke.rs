@@ -54,6 +54,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "whoever has corn keeps it in a cheap year and lets it go in a dear one", run: a_barn },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
+    Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
@@ -1381,4 +1382,22 @@ impl Folder {
 }
 impl Drop for Folder {
     fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
+}
+
+/// In the made-up country of `iso-run together`: where everybody believes the prices of today nothing is ever begun, and where
+/// each is wrong in a way of his own all three stand in most of the lives it could have.
+fn wrong_founders() -> Result<String, String> {
+    use world::works::together::{Trial, live};
+    let lives = |spread: f64| {
+        let mut givens = Givens::default();
+        givens.set(judging::HOPES_DIFFER.key, spread);
+        (1..=24).map(|n| live(&givens, &Trial::default(), Chance::new(n))).collect::<Vec<_>>()
+    };
+    let (sober, wrong) = (lives(0.0), lives(0.2));
+    if let Some(came) = sober.iter().find(|c| c.founded > 0) { return Err(format!("{} were founded where nobody is ever wrong", came.founded)); }
+    let stand = wrong.iter().filter(|c| c.all.is_some()).count();
+    if stand * 2 < wrong.len() { return Err(format!("all three stood in only {stand} of {} lives", wrong.len())); }
+    let mut years: Vec<usize> = wrong.iter().filter_map(|c| c.all).collect();
+    years.sort_unstable();
+    Ok(format!("in {stand} of {} lives all three stand, after {} years in the middle one; never without errors", wrong.len(), years[years.len() / 2]))
 }
