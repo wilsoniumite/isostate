@@ -58,6 +58,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
+    Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
@@ -190,6 +191,38 @@ fn a_success_is_told() -> Result<String, String> {
     let later = { let told = of_town(&rich); let mut h = Heard::default(); h.hears(&givens, day(35), &told, 0.95, true); h.hopes(&givens, day(35), metal, &none, 0.0) };
     if later >= iron / 3.0 { return Err(format!("thirty years on they still hope for {later:.3} more")); }
     Ok(format!("an ironworks that brings three tenths more than its sums makes others there hope for {:.1} in 100 more of iron, {:.1} of cloth, {:.1} of iron in the next town; one that brings less, for {:.1} less", iron * 100.0, other * 100.0, far * 100.0, -less * 100.0))
+}
+
+/// Somebody takes the coin out of the till of the largest bank every week until it shuts its doors.
+fn a_bank_shuts() -> Result<String, String> {
+    use board::{Door, Edit, EditWhat, LivesOn, On};
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 14, &setup)?;
+    let (id, home) = world.board().banks.iter().filter(|b| b.1.serves()).max_by_key(|b| b.1.owes_savers + b.1.notes).map(|b| (b.0, b.1.town)).ok_or("there is no bank on the first day")?;
+    let fears = |world: &World, here: bool| {
+        let groups = world.board().groups_alive().filter(|(_, g)| g.gone.is_none() && (g.town == home) == here);
+        groups.map(|(_, g)| g.loses[On::Bank as usize] as f64).fold(0.0, f64::max)
+    };
+    if fears(&world, true) > 0.0 { return Err("somebody fears for his savings before any bank has shut".to_string()); }
+    let mut days = 0;
+    while world.board().banks[id].door == Door::Open {
+        if days > 400 { return Err(format!("a bank without a pound in its till is open after {days} days")); }
+        let robbed = Edit { day: world.today() + 1, what: EditWhat::GiveCoin { to: Party::Bank(id), coin: Coin(-1_000_000 * ONE) }, off: false };
+        world.day(&[robbed]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 6, &setup)?;
+        days += 7;
+    }
+    let owed = world.board().banks[id].owes_savers;
+    // They look into their books once a week, and the week after it is told.
+    live(&mut world, 16, &setup)?;
+    let (here, said) = (fears(&world, true), world.board().first_lost(world.givens(), home, LivesOn::Business, On::Bank, 0.0, Default::default()));
+    if !(here > 0.0) { return Err(format!("the bank of {} has shut with {:.0} pounds of its savers, and none of them fears for his coin", world.board().towns[home].name, owed.to_f64())); }
+    if !(said > 0.0) { return Err("nobody tells what was lost there".to_string()); }
+    live(&mut world, 60, &setup)?;
+    let told = world.board().towns_alive().filter(|t| t.0 != home).filter(|t| world.board().first_lost(world.givens(), t.0, LivesOn::Business, On::Bank, 0.0, Default::default()) > 0.0).count();
+    if told == 0 { return Err("no other town has heard of it after two months".to_string()); }
+    Ok(format!("it shut after {days} days; of a hundred pounds in a year its savers reckon to lose up to {:.1}, and in {told} other towns it is heard of", here * 100.0))
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
