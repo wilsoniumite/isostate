@@ -27,7 +27,9 @@ pub enum Call {
     ///
     /// Of a line `gains` says what it would save. Whoever holds ground along it or trades there may join
     /// for that, though it earns too little for anybody else: each by his own sum (`cost::along`).
-    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said, gains: Option<Gains> },
+    ///
+    /// `whose` names the group of whoever means to have a small shop and to sit in it himself. Nobody else is asked.
+    Stake { by: Party, purse: PurseId, town: TownId, coin: Coin, earns: f64, parts: u32, until: Day, why: Said, gains: Option<Gains>, whose: Option<GroupId> },
 
     /// Farmland is for sale: so much of what is worked round a town, for so much coin, and whoever
     /// has it is paid so much rent a year by the farms there. Each group of the town decides for

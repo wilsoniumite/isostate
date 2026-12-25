@@ -168,7 +168,9 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
             let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 });
             learning += full(own_asks) * grade(ctx, done);
         } else {
-            child += full(other);
+            // Whoever is bound to a master works there.
+            let gone = k.trade.filter(|t| crate::shop::is_bound(ctx, g, *t)).and_then(|t| town.bound.get(t.index())).map_or(0.0, |b| *b as f64);
+            child += full(other) * (1.0 - gone);
         }
     }
 

@@ -51,6 +51,7 @@ impl Not {
             Not::Coin(..) => "no coin",
             Not::Step => "a step before it cannot be made",
             Not::Makers => "nobody makes the machines",
+            Not::Closed => "the trade lets nobody in",
         }
     }
 }

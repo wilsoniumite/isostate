@@ -380,6 +380,8 @@ pub(crate) struct Town {
     /// that over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
+    /// By trade: which part of the children who learn it away from home lives with a master ([`crate::shop::bound`]).
+    pub bound: Vec<f32>,
     /// The learned trade in which a rich house here would keep somebody ([`crate::patrons`]).
     pub scholar: Option<TradeId>,
     /// Who is asked this week to grow into a trade that nobody left here has learnt.
@@ -503,6 +505,7 @@ impl Town {
             settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
+            bound: Vec::new(),
             called: Vec::new(),
             scholar: None,
             hand: Vec::new(),
@@ -740,6 +743,7 @@ impl Town {
         let of = |x: f32| (x as f64).clamp(0.0, 1.0);
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
+        self.bound = crate::shop::bound(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
         self.tends = crate::hours::tends(ctx, self.id, groups);
         self.heard = crate::moving::hears_of(ctx, self.id);
@@ -873,6 +877,8 @@ impl Town {
             groups.iter().filter(|g| g.rooms > 0.0).map(|g| (g.heads() as f32 - g.roofs.out) * (of(g) / g.rooms).min(1.0)).sum::<f32>() / all.max(1.0)
         };
         self.line = LivingLine {
+            bound: crate::shop::who_is_bound(ctx, self, groups),
+            keep: self.bare_goods(ctx) as f32,
             year: self.custom,
             works: cost::year(&ctx.look, self.id),
             born,

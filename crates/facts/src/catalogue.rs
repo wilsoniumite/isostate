@@ -405,6 +405,12 @@ pub struct Trade {
     pub killed: Option<f64>,
 }
 
+impl Trade {
+    /// Is it a trade for which one is bound to a master for years, and which therefore has members who can let others in or keep them out? Nobody ever kept
+    /// anybody from what is learnt at home or in a season.
+    pub fn asks_a_master(&self) -> bool { !self.at_home && self.work_years >= 2.0 }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Want {
     pub key: Key,

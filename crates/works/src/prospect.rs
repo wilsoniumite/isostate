@@ -200,6 +200,8 @@ impl Prospect {
         Origin { on, by: self.by, outlay: self.outlay(), costs: self.price_left - left, daring: self.daring(), ruined: None, thanked: false }
     }
     pub fn outlay(&self) -> f64 { self.bill + self.ground + self.stock }
+    /// Is it a shop that somebody has for himself, and sits in?
+    pub fn is_small(&self, look: &Look) -> bool { self.buys.is_none() && self.hands < look.given(&SEEN_FROM) }
     /// Why it is thought of, for whoever is asked to join and for the news. For something that is
     /// already sold there, the words given: what it would fetch and what it would cost.
     pub fn why(&self, plain: &'static str) -> Said {
@@ -269,6 +271,8 @@ pub enum Not {
     Step,
     /// Nobody makes the machines for such a plant, or knows how.
     Makers,
+    /// Those of the trade let nobody else in.
+    Closed,
 }
 
 impl Not {
@@ -276,6 +280,7 @@ impl Not {
     pub fn falls_short(&self) -> u8 {
         match self {
             Not::Coin(..) => 1,
+            Not::Closed => 1,
             Not::Few => 2,
             Not::Makers => 3,
             Not::Step => 4,

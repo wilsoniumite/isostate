@@ -225,7 +225,7 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
             let times = if ours {
                 // They grew up beside it: half learnt, and known to whoever hires.
                 1.0 + ctx.given(&FOLLOWS)
-            } else if (!town.times.trade_open || town.times.union >= 2.0) && kit.work >= 2.0 && !kit.at_home {
+            } else if (!town.times.trade_open || town.times.union >= 2.0) && ctx.look.facts.trades[TradeId::new(t)].asks_a_master() {
                 ctx.given(&KEPT_OUT)
             } else {
                 1.0

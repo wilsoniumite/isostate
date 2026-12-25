@@ -390,6 +390,7 @@ pub(crate) fn seek_owners(look: &Look, common: &Common, it: &Partners, asked: &m
         until,
         why: Said::new(if look.day - it.since < 2 * look.given(&STAKE_DAYS) as i32 { "merchant.why.second" } else { "merchant.why.partners" }).with(Arg::Town(it.town)),
         gains: None,
+        whose: None,
     });
 }
 

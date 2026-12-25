@@ -275,11 +275,16 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     if w.has_masters() {
         let worth = w.own_worth();
         let mut less = 0.0;
+        let (kind, all) = w.jobs.iter().fold((0.0, 0.0), |s, j| (s.0 + j.hours * j.keep, s.1 + j.hours * j.wage));
+        let in_kind = if all > 0.0 { kind / all } else { 0.0 };
         for (t, h) in &hands {
             let (wage, part) = (cost::wage(look, w.town, *t), w.own_part(*t));
             let his = worth.min(wage);
-            own += h * part * his;
-            less += h * part * (wage - his);
+            // A boy costs what he eats, and so does a part of what a journeyman earns.
+            let boys = w.post(*t).map(|p| &w.posts[p]).map_or(0.0, |p| if p.want > 1e-9 { (p.boys / p.want).min(1.0 - part) } else { 0.0 });
+            let theirs = (w.keep / (w.boy_does * cost::WORK_DAYS).max(1e-9)).min(wage);
+            own += h * (part * his + boys * theirs + (1.0 - part - boys) * wage * in_kind);
+            less += h * (part * (wage - his) + boys * (wage - theirs));
         }
         (gross, wages, each) = (gross - less, wages - less, each - less / out);
         parts.wages -= (less / out) as f32;

@@ -641,7 +641,7 @@ impl Part for People {
                     let id = self.now(*id);
                     if let Some(g) = self.group_mut(id) { g.loses(look, placed::sort_of(*kind), *lost); }
                 }
-                Call::Stake { by, purse, town, coin, earns, parts, until, gains, .. } => {
+                Call::Stake { by, purse, town, coin, earns, parts, until, gains, whose, .. } => {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                         && *parts > 0
@@ -649,7 +649,7 @@ impl Part for People {
                         let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
                         // Whose the ground is goes through all the land, so it is asked once for all of them.
                         if along > 0.0 { t.ground = cost::Ground::of(look, *town); }
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, whose: whose.map(|g| self.places.get(g).and_then(|p| p.into).unwrap_or(g)), heard: look.day, until: *until });
                     }
                 }
                 Call::GroundForSale { by, purse, town, m2, coin, a_year, until, .. } => {
@@ -658,7 +658,7 @@ impl Part for People {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, whose: None, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {

@@ -52,6 +52,11 @@ impl Workplace {
         let hours = self.own_hours();
         if hours > 1e-9 { self.sits.iter().map(|s| s.hours * s.worth).sum::<f64>() / hours } else { self.sits.iter().map(|s| s.worth).fold(f64::INFINITY, f64::min) }
     }
+    /// Which of its masters has most put by, and how much that is.
+    pub fn richest(&self, look: &Look) -> Option<(GroupId, f64)> {
+        if !self.has_masters() { return None; }
+        self.sits.iter().filter_map(|s| Some((s.by, look.board.groups.get(s.by)?.one_home as f64))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+    }
     /// The part of the work of a trade that its masters do. One that stands still would begin with their own hours.
     pub fn own_part(&self, trade: TradeId) -> f64 {
         if !self.has_masters() { return 0.0; }
@@ -61,16 +66,17 @@ impl Workplace {
 
 /// Puts the hours of the masters where they save most, when it is known how many hours each trade has work for.
 pub fn spread(w: &mut Workplace) {
-    let mut left = if w.small { w.own_hours() } else { 0.0 };
-    for p in &mut w.posts { p.own = 0.0; }
-    if left <= 0.0 { return; }
+    let (mut left, mut boys) = if w.has_masters() { (w.own_hours(), w.boys * w.boy_does) } else { (0.0, 0.0) };
+    for p in &mut w.posts { (p.own, p.boys) = (0.0, 0.0); }
+    if left + boys <= 0.0 { return; }
     let mut order: Vec<usize> = (0..w.posts.len()).collect();
     order.sort_by(|a, b| w.posts[*b].usual.total_cmp(&w.posts[*a].usual).then(a.cmp(b)));
     for n in order {
         let p = &mut w.posts[n];
         p.own = left.min(p.want);
-        p.have += p.own;
-        left -= p.own;
+        p.boys = boys.min(p.want - p.own);
+        p.have += p.own + p.boys;
+        (left, boys) = (left - p.own, boys - p.boys);
     }
 }
 
@@ -91,6 +97,56 @@ pub fn sits(w: &mut Workplace, by: GroupId, hours: f64, worth: f64, look: &Look)
         if let Some((sum, fuel)) = crate::sums::reckon(&w.lines[n], w, look) { (w.lines[n].sum, w.lines[n].fuel) = (sum, fuel); }
     }
 }
+
+/// Once a month: who lives with the masters and eats at their table.
+///
+/// A journeyman without a family of his own sleeps under the roof of the shop, and what that is worth comes off his wage; and there is a boy, who is paid nothing and
+/// learns the trade. Both cost the house what one more at the table costs, and the shop reckons them at that. Whoever earns so much that bed and board are the smaller
+/// part of it would sooner have a room of his own ([`BOARDS_FROM`]), so the custom goes as people live better.
+pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+    let who = Party::Works(id);
+    let town = look.board.living.get(w.town);
+    let day = crate::sums::day_hours(look, w.town).max(1.0);
+    w.keep = town.map_or(0.0, |t| t.keep as f64);
+    let at_home = w.has_masters() && !w.is_cold() && w.keep > 0.0;
+    let an_hour = w.keep / (day * cost::WORK_DAYS);
+    for job in &mut w.jobs {
+        let single = if let Party::Group(g) = look.books.deal(job.deal).to { look.board.groups.get(g).map_or(0.0, |g| g.single as f64) } else { 0.0 };
+        let lives_in = if at_home && job.wage > an_hour { single * (an_hour / job.wage / look.given(&BOARDS_FROM)).min(1.0) } else { 0.0 };
+        let keep = lives_in * an_hour;
+        if (keep - job.keep).abs() <= look.given(&WAGE_TALKED_OF) * job.wage { continue; }
+        (job.keep, job.lives_in) = (keep, lives_in);
+        let deal = look.books.deal(job.deal);
+        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(job.wage - keep) };
+        tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: deal.until });
+    }
+
+    // A boy is taken where there is more to do than the master does himself, and where what he does is worth his keep over the year.
+    let craft = craft_of(w, look).filter(|t| at_home && look.facts.trades[*t].asks_a_master());
+    let shops: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum();
+    let there = craft.and_then(|t| town?.bound.iter().find(|b| b.0 == t).map(|b| (b.1 as f64, b.2 as f64)));
+    let target = match (craft, there) {
+        (Some(t), Some((boys, does))) if does > 0.0 && does * cost::WORK_DAYS * cost::wage(look, w.town, t) > w.keep => {
+            w.boy_does = does;
+            let same = |l: &board::WorksLine| l.town == w.town && l.own.shops > 0.0 && l.makes.first().and_then(|m| craft_in(look, m.recipe)) == Some(t);
+            let all: f64 = look.board.works.rows().iter().filter(|l| same(l)).map(|l| l.own.shops as f64).sum();
+            let wants = w.posts.iter().map(|p| p.want).sum::<f64>() - w.own_hours();
+            (boys * shops / all.max(shops).max(1e-9)).min(shops * look.given(&BOYS_A_SHOP)).min((wants / does).max(0.0))
+        }
+        _ => 0.0,
+    };
+    // He is bound for years, and leaves when he has learnt it.
+    let first = w.boys == 0.0 && look.day - w.founded < 60;
+    let years = craft.map_or(1.0, |t| look.facts.trades[t].work_years.max(1.0));
+    w.boys = if !at_home { 0.0 } else if first { target } else if target > w.boys { w.boys + (target - w.boys) / 4.0 } else { (w.boys * (1.0 - 1.0 / (12.0 * years))).max(target) };
+    week::count(w, look);
+}
+
+/// The trade that has most of the hours in a way of making something.
+pub fn craft_in(look: &Look, recipe: RecipeId) -> Option<TradeId> { look.facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade) }
+
+/// Heads at the table of the masters who are none of theirs: hired hands, and boys.
+fn at_table(w: &Workplace, look: &Look) -> (f64, f64) { (w.jobs.iter().map(|j| j.hours * j.lives_in).sum::<f64>() / crate::sums::day_hours(look, w.town).max(1.0), w.boys) }
 
 /// Pounds in the purse beyond what the weeks that come take, wages and debts that wait, mending and machines.
 pub fn over(id: WorksId, w: &Workplace, look: &Look) -> f64 {
@@ -125,10 +181,14 @@ impl Works {
         let w = &mut self.works[id];
         w.sits.retain(|s| look.day - s.on <= SILENT);
         let Some(purse) = w.purse.filter(|_| w.has_masters() && w.stands()) else { return };
+        // What the journeyman and the boy have eaten this week their house has paid.
+        let (hands, boys) = at_table(w, look);
+        let table = (hands + boys) * w.keep / WEEKS_IN_YEAR / w.sits.len().max(1) as f64;
         for s in &mut w.sits {
             let week = s.hours * DAYS * s.worth;
-            s.due += week;
+            s.due += week + table;
             w.accounts.month.own += week;
+            w.accounts.month.table += table;
         }
         let over = over(id, w, look);
         if over <= w.keeps(look) * look.given(&OVER_FROM) { return; }
@@ -238,14 +298,51 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
     let months = ((look.day - w.founded.max(Day::FIRST)) as f64 / 365.0 * 12.0).max(1.0);
     let of_a_year = 1.0 - maths::pow(11.0 / 12.0, months);
     let lacks = if w.outlay() > 0.0 { (w.keeps(look) - w.spare(look)).max(0.0) + unpaid(look, Party::Works(id)) } else { 0.0 };
+    let (hands, boys) = at_table(w, look);
     OwnShop {
         shops: shops as f32,
+        boards: hands as f32,
+        boys: boys as f32,
+        table: ((hands + boys) * w.keep) as f32,
         wants: wants as f32,
         saves: usual as f32,
         sits: w.posts.iter().map(|p| p.own).sum::<f64>() as f32,
         hired: w.hours() as f32,
         lacks: lacks as f32,
         fetches: (w.standing() * look.given(&PLANT_SEEN)) as f32,
-        leaves: ((w.accounts.year.home + w.accounts.month.home) / of_a_year) as f32,
+        leaves: ((w.accounts.year.home + w.accounts.month.home - w.accounts.year.table - w.accounts.month.table) / of_a_year) as f32,
     }
+}
+
+/// How the masters of small shops do beside those they hire, in plain lines: for `iso-run run --works`.
+pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
+    let mut out = Vec::new();
+    let with: Vec<&&Workplace> = there.iter().filter(|w| w.has_masters()).collect();
+    let shops = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>();
+    let sum = |f: &dyn Fn(&Workplace) -> f64| with.iter().map(|w| f(w)).sum::<f64>();
+    let all = sum(&|w| shops(w) as f64).max(1.0);
+    let own = sum(&|w| w.posts.iter().map(|p| p.own).sum());
+    let paid = sum(&|w| w.posts.iter().map(|p| p.own * p.usual).sum());
+    let worth = sum(&|w| w.posts.iter().map(|p| p.own).sum::<f64>() * if w.own_hours() > 0.0 { w.own_worth() } else { 0.0 });
+    out.push(format!(
+        "   {} of them, with {all:.0} shops, have masters: a day {own:.0} hours of theirs ({:.1} a shop) and {:.0} of hands who are paid; an hour is worth {:.5} to them, where a hired one costs {:.5}",
+        with.len(), own / all, sum(&|w| w.hours()), worth / own.max(1e-9), paid / own.max(1e-9)
+    ));
+    let year = |f: &dyn Fn(&OwnShop) -> f32| sum(&|w| f(&w.told_own) as f64);
+    out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
+    // Of the shops, those whose masters live by the trade, and what the owners live on.
+    let mut lives: Vec<(String, f64)> = Vec::new();
+    for w in &with {
+        let craft = craft_of(w, look);
+        let owners = look.books.owners(Party::Firm(w.firm));
+        let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
+        for (_, who, _, parts) in owners {
+            let name = match who { Party::Group(g) => { let g = &look.board.groups[g]; if g.trade.is_some() && g.trade == craft { "the trade itself".to_string() } else { format!("{:?}", g.lives_on) } } _ => "others".to_string() };
+            let n = shops(w) as f64 * parts as f64 / whole;
+            match lives.iter_mut().find(|l| l.0 == name) { Some(l) => l.1 += n, None => lives.push((name, n)) }
+        }
+    }
+    lives.sort_by(|a, b| b.1.total_cmp(&a.1));
+    out.push(format!("   their masters live by: {}", lives.iter().map(|(n, x)| format!("{n} {x:.0}")).collect::<Vec<_>>().join(", ")));
+    out
 }

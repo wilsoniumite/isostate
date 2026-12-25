@@ -259,11 +259,13 @@ fn ground_too_dear(w: &Workplace, look: &Look, id: WorksId) -> Option<Said> {
 fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let w = &all.works[id];
     let facts = look.facts;
-    let own = all.firms[w.firm].free(look) + (w.free(look) - w.keeps(look)).max(0.0);
+    // What a small shop leaves over lies at home with its masters, and whichever of them has most by him thinks of another bench.
+    let home = w.richest(look).map_or(0.0, |r| r.1);
+    let own = all.firms[w.firm].free(look) + (w.free(look) - w.keeps(look)).max(0.0) + home;
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: if home > 0.0 { own } else { own * 2.0 }, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -655,7 +657,16 @@ impl Works {
         let asks = needs - own;
         if asks > 0.0 {
             // Nobody lays out a list where he sees nobody who could sign it. It is laid out
-            // where the firm is at home.
+            // where the firm is at home. A master asks nobody but himself.
+            let whose = w.richest(look).filter(|r| r.1 >= asks * look.given(&PROMISED));
+            if w.has_masters() && !apart {
+                let Some((by, _)) = whose else {
+                    self.firms[firm].saving = self.firms[firm].saving.max(needs);
+                    return;
+                };
+                let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks), whose: Some(by) };
+                return self.start(id, firm, p, None, means, false, change, look, tray);
+            }
             let (theirs, want) = town_puts_in(look, self.firms[firm].home);
             if theirs * joins(want, p.back) < asks {
                 self.firms[firm].saving = self.firms[firm].saving.max(needs);
@@ -663,7 +674,7 @@ impl Works {
             }
         }
         self.firms[firm].saving = 0.0;
-        let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks) };
+        let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks), whose: None };
         if apart {
             let (key, mind) = (self.works[id].key.and(look.day.0 as i64 as u64), self.works[id].mind);
             let small = p.lode.is_some() && p.hands < look.given(&SEEN_FROM);

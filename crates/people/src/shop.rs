@@ -142,6 +142,44 @@ pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) ->
     !g.shops.is_empty()
 }
 
+/// Children of a town who learn a trade that is not their parents', for which one is bound to a master: by trade, how many, and what each does in a day.
+pub(crate) fn who_is_bound(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<(TradeId, f32, f32)> {
+    let mut all: Vec<(TradeId, f64, f64)> = Vec::new();
+    for g in groups {
+        for k in &g.kids {
+            let Some(t) = k.trade.filter(|t| is_bound(ctx, g, *t)) else { continue };
+            let kit = ctx.kit.trade(t);
+            let n = (k.n[0] + k.n[1]) as f64;
+            let does = ctx.ages.does(ctx.age(k.born), kit.strength) * grade(ctx, (k.learnt as f64 / kit.work.max(0.1)).clamp(0.0, 1.0)) * town.times.day_hours;
+            match all.iter_mut().find(|a| a.0 == t) { Some(a) => (a.1, a.2) = (a.1 + n, a.2 + n * does), None => all.push((t, n, n * does)) }
+        }
+    }
+    all.sort_by_key(|a| a.0);
+    all.into_iter().filter(|a| a.1 > 0.0).map(|(t, n, does)| (t, n as f32, (does / n) as f32)).collect()
+}
+/// Which part of the children who learn each trade and might be bound to a master really is, by what the shops of the town said last night.
+pub(crate) fn bound(ctx: &Ctx, town: TownId) -> Vec<f32> {
+    let mut all = vec![0.0f32; ctx.kit.trades.len()];
+    let Some(line) = ctx.look.board.living.get(town).filter(|l| !l.bound.is_empty()) else { return all };
+    for w in ctx.look.board.works.rows().iter().filter(|w| w.town == town && w.own.boys > 0.0) {
+        if let Some(t) = w.makes.first().and_then(|m| whose(&ctx.look.facts.recipes[m.recipe])) { all[t.index()] += w.own.boys; }
+    }
+    for (t, n, _) in &line.bound { all[t.index()] = (all[t.index()] / n.max(1e-6)).min(1.0); }
+    all
+}
+
+/// Heads who eat and sleep in its shops and are none of its own, less those of its own who do so with a master of theirs.
+pub(crate) fn at_table(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let day = town.times.day_hours.max(1.0);
+    let hands: f64 = g.jobs.iter().map(|j| j.hours as f64 * ctx.look.board.at_table(j.deal).1).sum::<f64>() / day;
+    let boys: f64 = g.kids.iter().filter_map(|k| Some((k, k.trade.filter(|t| is_bound(ctx, g, *t))?))).map(|(k, t)| (k.n[0] + k.n[1]) as f64 * town.bound.get(t.index()).map_or(0.0, |b| *b as f64)).sum();
+    let theirs: f64 = g.shops.iter().filter_map(|s| Some((ctx.look.board.works.get(s.works)?.own.boards + ctx.look.board.works.get(s.works)?.own.boys) as f64 * s.part as f64)).sum();
+    theirs - hands - boys
+}
+
+/// Does somebody of this house who learns such a trade go to a master for it? A shoemaker's son learns from his father.
+pub(crate) fn is_bound(ctx: &Ctx, g: &Group, trade: TradeId) -> bool { g.kind.trade != Some(trade) && ctx.look.facts.trades[trade].asks_a_master() }
+
 /// Two groups are one from now on, and so are those of them who have shops of a kind.
 pub(crate) fn joins(mine: &mut Vec<Shop>, others: &[Shop]) {
     for o in others {
@@ -208,7 +246,8 @@ fn weigh(ctx: &Ctx, g: &Group, s: &mut Shop, line: &OwnShop) {
     let hours = (s.own + s.other + s.kitchen) as f64 * DAYS;
     let instead = hours * g.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
     let weeks = ctx.given(&BENCH_WEEKS);
-    Group::glide(&mut s.brings, came.to_f64() - put.to_f64(), weeks);
+    // Bread for the journeyman and the boy is none for the family.
+    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table as f64 * s.part as f64 / WEEKS, weeks);
     Group::glide(&mut s.instead, instead, weeks);
 }
 

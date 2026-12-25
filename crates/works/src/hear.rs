@@ -205,7 +205,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 if hours <= 0.0 { continue; }
                 let seen = cost::wage(look, w.town, trade);
                 let wage = if t.coin.is_some() { t.coin.to_f64() / hours } else { seen };
-                w.jobs.push(Job { deal, trade, hours, wage });
+                w.jobs.push(Job { deal, trade, hours, wage, keep: 0.0, lives_in: 0.0 });
                 if let Some(p) = w.post(trade) {
                     w.posts[p].have += hours;
                     w.posts[p].bidding = false;

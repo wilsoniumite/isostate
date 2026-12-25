@@ -41,6 +41,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         w.change(WorksState::Cold, look.day);
     }
     talk_over_wages(id, w, look, tray);
+    masters::who_lives_in(id, w, look, tray);
     crate::rooms::asks(id, w, look, tray);
     w.loans = look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. })).collect();
 
@@ -134,7 +135,7 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
         let wage = if (price - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (price - job.wage) * follows } else { job.wage };
         if !ends_soon && wage == job.wage { continue; }
         job.wage = wage;
-        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(wage) };
+        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(wage - job.keep) };
         tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: Some(look.day + year) });
     }
 }
@@ -152,7 +153,7 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
             Terms::Job { trade, hours_a_day, wage } => {
                 j.trade = trade;
                 j.hours = hours_a_day.to_f64();
-                j.wage = wage.to_f64();
+                j.wage = wage.to_f64() + j.keep;
                 true
             }
             _ => false,

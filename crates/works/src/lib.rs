@@ -247,6 +247,7 @@ impl Works {
                 "   they have {:.0} in coin and {:.0} in stock, owe {:.0} for goods and are owed {:.0}, borrowed {:.0}; sold for {:.0} in the last year",
                 sum(&|w| w.free(look)), sum(&|w| w.tab.stock), sum(&|w| w.tab.owes), sum(&|w| w.tab.owed), sum(&|w| w.loans.iter().map(|d| market_day::owed(look, *d)).sum()), sum(&|w| w.accounts.year.sales)
             ));
+            if small { out.extend(masters::how_they_live(&there, look)); }
             let mut lack: Vec<(usize, &str)> = Vec::new();
             for g in idle.iter().filter_map(|w| w.lacks) {
                 let name = look.facts.goods[g].name.as_str();

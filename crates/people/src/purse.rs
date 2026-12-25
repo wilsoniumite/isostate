@@ -51,8 +51,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Job { trade, hours_a_day, wage } => {
                 // A part of it may be paid in corn, and lies in the larder already.
                 let corn = ctx.look.board.in_corn(id);
+                // And one who lives with his master has bed and board, which is no coin but worth as much.
+                let table = ctx.look.board.at_table(id).0;
                 g.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
-                g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn) as f32 });
+                g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn + table) as f32 });
             }
             // Behind doors that are shut lies nothing that anybody could spend. What comes of it comes as coin.
             Terms::Savings { .. } if matches!(deal.from, Party::Bank(bank) if books.is_shut(bank)) => {}
@@ -174,8 +176,13 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
-        now.least = (want.least * now.heads as f64) as f32;
     }
+    // Journeymen and boys sleep and eat with their masters: what they want of bread, of a warm room and of the bed in it is wanted there and not here.
+    let more = crate::shop::at_table(ctx, town, g);
+    for w in [ctx.kit.food, ctx.kit.table, ctx.kit.warmth, ctx.kit.room].into_iter().flatten() {
+        g.wants[w].heads = (g.wants[w].heads as f64 + more * town.shelf.aisles.get(w).map_or(1.0, |a| a.cold)).max(0.0) as f32;
+    }
+    for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.least = (want.least * now.heads as f64) as f32; }
     // Whoever works with his back eats more before he has enough.
     let strength = ctx.kit.strength_of(g.kind.lives, g.kind.trade);
     for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.hard = (1.0 + want.by_work * strength) as f32; }
@@ -186,7 +193,7 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     // Servants sleep where they serve.
     if let Some(w) = ctx.kit.room { g.wants[w].heads *= (1.0 - crate::servants::live_in(ctx, g)) as f32; }
     let (child, aged) = ctx.kit.food.map_or((1.0, 1.0), |w| (ctx.kit.wants[w].young, ctx.kit.wants[w].old));
-    g.mouths = (young * child + grown + old * aged) as f32;
+    g.mouths = (young * child + grown + old * aged + more).max(0.0) as f32;
 }
 
 /// Units a year of one want at a price: the least, bought in its cheapest form, and what is

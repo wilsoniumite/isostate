@@ -252,6 +252,7 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
                     Not::Coin(needs, has) => Said::new("works.first.coin").with(Arg::Town(town)).with(Arg::Number(*needs, Unit::Pounds)).with(Arg::Number(*has, Unit::Pounds)),
                     Not::Step => Said::new("works.first.step").with(Arg::Town(town)),
                     Not::Makers => Said::new("works.first.makers").with(Arg::Town(town)),
+                    Not::Closed => Said::new("works.first.closed").with(Arg::Town(town)),
                 }
             }
         };

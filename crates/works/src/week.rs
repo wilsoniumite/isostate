@@ -87,7 +87,7 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
             Some(n) => before.swap_remove(n),
             None => {
                 let ware = facts.find.trade_ware[trade];
-                Post { trade, ware, weekday: weekday(look, w.town, ware), want: 0.0, have: 0.0, own: 0.0, usual: 0.0, over: 0, bidding: false, vain: 0 }
+                Post { trade, ware, weekday: weekday(look, w.town, ware), want: 0.0, have: 0.0, own: 0.0, boys: 0.0, usual: 0.0, over: 0, bidding: false, vain: 0 }
             }
         })
         .collect();

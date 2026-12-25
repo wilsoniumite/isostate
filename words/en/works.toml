@@ -159,6 +159,7 @@
 "works.first.river" = "The river at {0} is too weak"
 "works.first.coin" = "It would pay, and takes {1} of its founders' own; {0} would put in {2}"
 "works.first.step" = "Something that has to be made for it, or along with it, cannot be made in {0}"
+"works.first.closed" = "The masters of {0} let nobody else into the trade"
 "works.first.makers" = "Nobody near {0} knows how to make the machines for it"
 "works.first.along" = "To be made along with it"
 "tip.works.first.along" = "Nobody would buy the one without the other, and nobody sells the other either. So whoever begins makes both."

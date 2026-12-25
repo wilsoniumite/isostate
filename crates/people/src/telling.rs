@@ -49,6 +49,8 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             rest: 0.0,
             temper: Default::default(),
             stakes: 0.0,
+            one_home: 0.0,
+            single: 0.0,
             loses: [0.0; judging::ON.len()],
         };
         board.groups.grow_to(me.places.len(), blank);
@@ -71,7 +73,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     for &(id, day) in &me.gone {
         let l = &mut board.groups[id];
         (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.one_home) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     // The dead have their heirs, and those have theirs. Told once a month, on the last day.
@@ -128,6 +130,8 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64) -> Grou
         rest: crate::working::rest(rest, g) as f32,
         temper: g.temper,
         stakes: crate::stakes::at_most(night.givens, g, least) as f32,
+        one_home: crate::stakes::one_home(night.givens, g) as f32,
+        single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
         loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
     }
 }

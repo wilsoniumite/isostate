@@ -119,6 +119,10 @@ pub struct Workplace {
     pub short: u16,
     /// Of a small shop: those whose own it is, and how many hours they give to it ([`crate::masters`]).
     pub sits: Vec<crate::masters::Sits>,
+    /// Boys who are bound to them, hours of a working day that each does of somebody who knows the trade, and pounds a year that one more at the table costs.
+    pub boys: f64,
+    pub boy_does: f64,
+    pub keep: f64,
     /// And what the board tells them of it tonight.
     pub told_own: board::OwnShop,
     /// The last day on which anything here changed that the board shows.
@@ -245,7 +249,7 @@ pub struct RunSum {
     pub hands: Vec<(TradeId, f64)>,
     /// Pounds for all of it, before anything is sold.
     pub gross: f64,
-    /// Of that, what the hours of masters who do it themselves are worth to them. Nobody is paid for these.
+    /// Of that, what is not paid out of the purse of the shop: what the hours of its masters are worth to them, and what boys and journeymen eat at their table.
     pub own: f64,
     /// Pounds for one measure of the main product, by-products and carting counted.
     pub each: f64,
@@ -307,8 +311,9 @@ pub struct Post {
     /// Hours a day it has work for, and has hired.
     pub want: f64,
     pub have: f64,
-    /// Of those it has, the hours that its masters do themselves.
+    /// Of those it has, the hours that its masters do themselves, and those of their boys.
     pub own: f64,
+    pub boys: f64,
     pub usual: f64,
     /// Weeks in a row with too many hands, and markets at which nobody came.
     pub over: u16,
@@ -321,7 +326,10 @@ pub struct Job {
     pub deal: DealId,
     pub trade: TradeId,
     pub hours: f64,
+    /// Pounds for one, with what he has in bed and board at his master's; that alone; and which part of those who hold it live there.
     pub wage: f64,
+    pub keep: f64,
+    pub lives_in: f64,
 }
 
 /// A plant that is being built for it.
@@ -394,6 +402,8 @@ pub struct Flows {
     /// What the hours of masters were worth to them, which nobody has paid; and what they have taken home. That is their living.
     pub own: f64,
     pub home: f64,
+    /// And what hands and boys who live with them cost them there.
+    pub table: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -583,8 +593,8 @@ impl Workplace {
     /// No fire is lit anywhere in it.
     pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
     pub fn hours(&self) -> f64 { self.jobs.iter().map(|j| j.hours).sum() }
-    /// Pounds of wages in a week.
-    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * j.wage).sum::<f64>() * DAYS }
+    /// Pounds of wages in a week, in coin.
+    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * (j.wage - j.keep)).sum::<f64>() * DAYS }
 
     /// How much of what it could make it makes, each plant weighed by the work in it.
     pub fn busy(&self, facts: &Catalogue) -> f64 {
@@ -685,9 +695,10 @@ impl Accounts {
         glide(&mut self.year.lenders, &mut self.month.lenders);
         glide(&mut self.year.own, &mut self.month.own);
         glide(&mut self.year.home, &mut self.month.home);
+        glide(&mut self.year.table, &mut self.month.table);
     }
     /// Pounds a year left over, for lenders and owners together, when the hours of those owners are paid who work there themselves.
-    pub fn earns(&self) -> f64 { self.year.sales - self.year.goods - self.year.wages - self.year.own - self.year.dues - self.year.mending }
+    pub fn earns(&self) -> f64 { self.year.sales - self.year.goods - self.year.wages - self.year.own - self.year.table - self.year.dues - self.year.mending }
 }
 
 // ---------------------------------------------------------------- short lists

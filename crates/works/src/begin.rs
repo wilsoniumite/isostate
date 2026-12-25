@@ -46,6 +46,8 @@ pub struct Means {
     pub partner: Option<(FirmId, Coin)>,
     /// What the people of the place are asked for.
     pub asks: Coin,
+    /// It is to be somebody's own small shop, and only he is asked.
+    pub whose: Option<GroupId>,
 }
 
 impl Means {
@@ -122,8 +124,9 @@ impl Works {
         let means = match founder.whose {
             Whose::Firm(id) if id == firm => Means { own: needs, ..Means::default() },
             Whose::Firm(id) => Means { partner: Some((id, needs)), ..Means::default() },
-            // Whoever had the thought is asked like everybody else, and is likely to say yes.
-            Whose::Group(_) => Means { asks: needs, ..Means::default() },
+            // Whoever had the thought is asked like everybody else, and is likely to say yes. For a small shop it is his thought and his coin, and what
+            // he lacks he borrows; so are the hands at the bench.
+            Whose::Group(by) => Means { asks: needs, whose: best.is_small(look).then_some(by), ..Means::default() },
         };
         self.start(works, firm, best, next, means, there.is_none(), false, look, tray);
     }
@@ -208,7 +211,7 @@ impl Works {
         if self.works[b.works].purse.is_none() || b.mines.iter().any(|m| self.works[m.0].purse.is_none()) { return; }
         if self.begun.iter().any(|o| o.firm == firm && matches!(o.stage, Stage::Gathering(_))) { return; }
         let others = b.means.others();
-        let parts = self.parts_for(firm, others.to_f64(), look);
+        let parts = self.parts_for(firm, others.to_f64(), b.means.whose.map(|_| b.prospect.size), look);
         let until = look.day + look.given(&LIST_OPEN) as i32;
         let b = &mut self.begun[at];
         b.parts = parts;
@@ -231,15 +234,22 @@ impl Works {
                 until,
                 why: p.why(if b.new_works { "works.why.founded" } else { "works.why.grows" }),
                 gains: None,
+                whose: b.means.whose,
             });
         }
     }
 
     /// How many parts of a firm are to be had for so much coin. What the older owners have is
     /// worth what the firm was worth before, so they lose nothing by it.
-    fn parts_for(&self, firm: FirmId, coin: f64, look: &Look) -> u32 {
+    fn parts_for(&self, firm: FirmId, coin: f64, joins: Option<f64>, look: &Look) -> u32 {
         let f = &self.firms[firm];
         let has: u32 = look.books.owners(Party::Firm(firm)).iter().map(|o| o.3).sum();
+        // Whoever joins a row of small shops with one of his own has as large a part in the row as any other there.
+        if let Some(size) = joins && has > 0 {
+            let small = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.small).flat_map(|w| &w.lines).filter(|l| l.cold.is_none());
+            let (shops, all) = small().fold((0u32, 0.0), |s, l| (s.0 + l.count, s.1 + l.size));
+            if shops > 0 { return (has as f64 * (size * shops as f64 / all.max(1e-9)).round().max(1.0) / shops as f64).clamp(1.0, 1.0e6) as u32; }
+        }
         let stands = f.works.iter().map(|w| self.works[*w].standing()).sum::<f64>().max(f.worth);
         if has == 0 || stands <= 0.0 { 1000 } else { (has as f64 * coin / stands).clamp(1.0, 1.0e6) as u32 }
     }
@@ -575,6 +585,9 @@ impl Works {
             old: Vec::new(),
             short: 0,
             sits: Vec::new(),
+            boys: 0.0,
+            boy_does: 0.0,
+            keep: 0.0,
             told_own: Default::default(),
             touched: look.day,
         };
