@@ -7,6 +7,14 @@
 //!
 //! Of other towns they know what is told at home, some days or weeks after it was so. Whoever thinks of a
 //! place elsewhere goes there before he lays out his coin, and reckons with what he finds and what is told there.
+//!
+//! And everybody is wrong in a way of his own (`judging::Temper::hopes_of`): what he looks at he sees as somebody who hopes much of such
+//! things, or little. So a thing that does not pay at the prices of today still catches the eye of a few, and once in a while one of
+//! them builds it.
+//!
+//! **Few see further** ([`SEES_FAR`]). Iron wants coal, and coal is dear because nobody makes iron. What each would cost if it were
+//! made in earnest anybody can work out who takes the trouble (`CostLine::earnest`), and whoever does founds the one because he
+//! expects the other ([`gaps`]).
 
 use crate::Works;
 use crate::demand::*;
@@ -80,7 +88,7 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
             // Only on days on which somebody needs it: who has what, town by town.
             living.resize(look.board.towns.len(), Vec::new());
             for (id, g) in look.board.groups_alive() {
-                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, saved(look, id))); }
+                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, g.stakes as f64)); }
             }
         }
         let here = &living[town.index()];
@@ -119,14 +127,6 @@ fn eager(look: &Look, g: &board::GroupLine) -> f64 {
     }
 }
 
-/// Pounds that a group has beyond some months of what it lives on.
-pub fn saved(look: &Look, group: GroupId) -> f64 {
-    let g = &look.board.groups[group];
-    let heads = (g.women + g.men + g.children) as f64;
-    let month = g.income.iter().map(|x| x.max(0.0) as f64).sum::<f64>() * heads / 12.0;
-    (g.coin.to_f64() - month * look.given(&KEEPS_MONTHS)).max(0.0)
-}
-
 /// What a founder supposes could be put up at the very most: a firm its own coin, and anybody
 /// else what the town would put in; and what those who are asked for it want for a year. Whether they
 /// join is for the town to say when it is asked.
@@ -141,11 +141,11 @@ pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> (f64, Option<
 }
 
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
-/// the call, so everybody counts who has something saved, the bold for more than the others. And what they ask for a year of a
-/// pound in it.
+/// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
+/// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
     let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
-    (here.map(|(id, g)| saved(look, id) * g.temper.bold).sum::<f64>() * look.given(&VENTURE), cost::partners_ask(look, town))
+    (here.map(|(_, g)| g.stakes as f64).sum::<f64>(), cost::partners_ask(look, town))
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing
@@ -168,7 +168,8 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     // somebody else comes each time.
     let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
     let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
-    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard };
+    let far = luck.why("sees far").happens(look.given(&SEES_FAR));
+    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
@@ -182,7 +183,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     type Rough = (f64, Place, Buyers, RecipeId, BuildId);
     let at_one = |good: GoodId, place: Place| -> (Vec<Prospect>, Vec<Rough>) {
         let (mut sums, mut rough) = (Vec::new(), Vec::new());
-        let buyers = buyers(all, look, &mind, &place.towns, good, None);
+        let buyers = buyers(all, look, &mind, &place.towns, good, None).hoped(eye.hopes(good));
         if buyers.best() <= 0.0 {
             unmade::note(look, place.town, good, None, "nobody seems to want it", [0.0; 2]);
             return (sums, rough);
@@ -199,7 +200,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         let mut rough: Vec<Rough> = Vec::new();
         if luck.why("curious").happens(look.given(&CURIOUS)) {
             for good in something_new(&eye, &home) {
-                for buyers in who_would(all, look, &mind, &home.towns, good) { first_look(&eye, home.clone(), buyers, good, &mut rough); }
+                for buyers in who_would(all, look, &mind, &home.towns, good) { first_look(&eye, home.clone(), buyers.hoped(eye.hopes(good)), good, &mut rough); }
             }
         }
         rough
@@ -233,6 +234,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         sums.extend(new);
         sums.extend(old);
     }
+    if far { sums.extend(in_earnest(Eye { far: true, ..eye.clone() }, &home)); }
     sums.sort_by(|a, b| b.worth.total_cmp(&a.worth).then(a.recipe.cmp(&b.recipe)).then(a.town.cmp(&b.town)));
 
     let mut sums = sums.into_iter();
@@ -261,6 +263,8 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
     let look = eye.look;
     let few = look.given(&GOODS_SEEN) as usize;
     let costs = (home.town.index() < look.board.costs.rows()).then(|| look.board.costs.row(home.town));
+    // Whoever thinks of making for himself what goes into a thing does not mind that a little of it is sold dear.
+    let costs_him = |c: &board::CostLine| if eye.itself > 0 { c.earnest.into_iter().chain(c.cost).min() } else { c.cost };
     // One of the towns they have been to, picked for the day.
     let other = (home.towns.len() > 1).then(|| home.towns[1 + eye.luck.why("has been to").below(home.towns.len() as u64 - 1) as usize]);
     let mut weights: Vec<f64> = look
@@ -270,14 +274,15 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
         .map(|(good, g)| {
             let ways = &look.facts.find.made_by[good];
             if ways.is_empty() { return 0.0; }
-            let own_cost = costs.and_then(|c| c[good.index()].cost).map(Price::to_f64);
+            let own_cost = costs.and_then(|c| costs_him(&c[good.index()])).map(Price::to_f64);
+            let hopes = eye.hopes(good);
             let gain = |town: TownId, way: f64| {
                 let w = heard_line(look, home.town, town, good);
                 let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
                 // What was lacking at a penny is not lacking at a pound: that part of it which would still be bought (treaty 142).
                 let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(cost))));
                 let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(cost))))) else { return 0.0 };
-                (price - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
+                (price * hopes - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
             };
             let mut coin = gain(home.town, 0.0);
             if let Some(other) = other
@@ -371,10 +376,103 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
             unmade::note(look, place.town, good, Some(recipe), "stuff or plant not to be had", [0.0; 2]);
             continue;
         };
-        let each = run.each + place.cart * load_each(look, place.town, place.at, recipe);
+        let each = run.each + place.cart * load_each(look, place.town, place.at, recipe) - saves(eye, place.town, recipe, &run);
         let gain = (best - each) * room.min(r.runs_a_year * r.makes[0].1 * size);
         if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); } else { unmade::note(look, place.town, good, Some(recipe), if best <= each { "costs more than it fetches" } else { "others make enough" }, [each, best]); }
     }
+}
+
+/// What a measure would cost less by what everybody says, to whoever makes for himself the one or two things that cost him most. The
+/// whole sum asks what they would cost him in truth (`prospect::otherwise`).
+fn saves(eye: &Eye, town: TownId, recipe: RecipeId, run: &cost::RunCost) -> f64 {
+    let look = eye.look;
+    if eye.itself == 0 || town.index() >= look.board.costs.rows() { return 0.0; }
+    let costs = look.board.costs.row(town);
+    let mut dear: Vec<(f64, f64)> = run.takes.iter().filter_map(|(g, much)| { let had = cost::to_have(look, town, *g)?; Some((much * had, much * (had - costs[g.index()].earnest.map_or(had, Price::to_f64)).max(0.0))) }).collect();
+    dear.sort_by(|a, b| b.0.total_cmp(&a.0));
+    dear.iter().take(eye.itself).map(|d| d.1).sum::<f64>() / look.facts.recipes[recipe].makes[0].1
+}
+
+/// Something that would pay if what goes into it were made in earnest, and that does not at the prices of today, in one town.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gap {
+    pub makes: GoodId,
+    pub recipe: RecipeId,
+    /// What is dear only because so little of it is made, and how much of it goes into a measure.
+    pub wants: GoodId,
+    pub each: f64,
+    /// What it fetches, what it costs to make at the prices of today, and what it would cost.
+    pub price: f64,
+    pub today: f64,
+    pub earnest: f64,
+    /// Measures of it that are bought in a month.
+    pub month: f64,
+}
+
+/// Every such gap that somebody in a town could see, by the page of costs. It costs nothing to look.
+pub fn gaps(look: &Look, town: TownId) -> Vec<Gap> { look.facts.goods.ids().filter_map(|good| gap_of(look, town, good)).collect() }
+
+/// Is there such a gap in a town for one good?
+pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
+    if town.index() >= look.board.costs.rows() { return None; }
+    let (facts, costs) = (look.facts, look.board.costs.row(town));
+    let c = &costs[good.index()];
+    let (earnest, recipe) = (c.earnest?.to_f64(), c.earnest_by?);
+    let w = good_line(look, town, good);
+    let today = c.cost?.to_f64();
+    // Where nobody sells it, what those would give who asked for it in vain.
+    let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(today))));
+    let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
+    if today <= price || earnest >= price { return None; }
+    plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
+    let r = &facts.recipes[recipe];
+    let out = r.makes[0].1;
+    let heat = r.fuels.iter().filter_map(|f| Some((*f, r.heat_mj / facts.goods[*f].burns?.mj))).filter(|f| f.1 > 0.0);
+    let cheaper = |(g, much): (GoodId, f64)| Some((g, much / out, much / out * (cost::to_have(look, town, g)? - costs[g.index()].earnest?.to_f64())));
+    let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
+    let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
+    let month = w.sold.to_f64() + lacking(look, &w, good) * part;
+    (month > 0.0).then_some(Gap { makes: good, recipe, wants, each, price, today, earnest, month })
+}
+
+/// What somebody comes to who does not take the prices of today as given: he picks one of the gaps of his town and thinks of both ends of it.
+/// The furnace, for which he counts on somebody who will dig when it stands; or the pit, for which he counts on whoever will
+/// build a furnace when coal is cheap. These come round to it one after another, as to anything new.
+fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
+    let look = eye.look;
+    let gaps = gaps(look, home.town);
+    let weights: Vec<f64> = gaps.iter().map(|g| maths::sqrt((g.price - g.earnest) * g.month)).collect();
+    let Some(gap) = eye.luck.why("which gap").pick(&weights).map(|n| gaps[n]) else { return Vec::new() };
+    let mut out = Vec::new();
+    let one = |eye: &Eye, place: &Place, buyers: &Buyers, good: GoodId, out: &mut Vec<Prospect>| {
+        let ways: Vec<(RecipeId, BuildId)> = match &place.lode {
+            Some(lode) => mine::ways_to_dig(look, place.town, lode),
+            None if good == gap.makes => plant_for(look, place.town, gap.recipe).map(|b| (gap.recipe, b)).into_iter().collect(),
+            None => look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b))).collect(),
+        };
+        out.extend(ways.into_iter().take(look.given(&WAYS_SEEN) as usize).filter_map(|(recipe, build)| weigh(eye, place, buyers, recipe, build)));
+    };
+    one(&eye, home, &buyers(eye.all, look, &eye.mind, &home.towns, gap.makes, None).hoped(eye.hopes(gap.makes)), gap.makes, &mut out);
+    // For so much a furnace could buy its coal and still pay.
+    let could = cost::to_have(look, home.town, gap.wants).unwrap_or(0.0).min(look.board.costs[(home.town, gap.wants)].earnest.map_or(0.0, Price::to_f64) + (gap.price - gap.earnest) / gap.each);
+    let counted = Eye { far: false, ..eye };
+    for place in places(&counted, home, gap.wants) {
+        let today = buyers(counted.all, look, &counted.mind, &place.towns, gap.wants, None);
+        let mut there = today.clone();
+        let way = if place.town == home.town { 0.0 } else { cost::carriage(look, place.town, home.town, gap.wants).unwrap_or(f64::INFINITY) };
+        if could <= way { continue; }
+        there.waits_for(home.town, could, way, gap.month * gap.each, look.givens);
+        let from = out.len();
+        one(&counted, &place, &there.hoped(counted.hopes(gap.wants)), gap.wants, &mut out);
+        // Nobody has built that furnace yet, so what it would buy is as much against the sums as his hopes are.
+        for p in &mut out[from..] {
+            (p.counts_on, p.price_now) = (Some(gap.makes), today.best_today());
+            p.beside_the_sums(&today);
+        }
+    }
+    // Whoever would have thought of it anyway needs no far sight for it.
+    out.retain(|p| p.counts_on.is_some());
+    out
 }
 
 /// Two things that could be made here and that nobody within reach sells: one that comes into the
@@ -420,6 +518,16 @@ pub fn lacks(look: &Look, town: TownId, recipe: RecipeId, build: BuildId) -> Str
     format!("Lacks{}{}", list("for a run", &run), list("for the plant", &plant)).trim_end_matches(';').to_string()
 }
 
+/// What goes into a run and costs most there, with what each of it comes to for a measure of the product and what it would come to in earnest:
+/// for whoever asks why something is so dear.
+pub fn dearest(look: &Look, town: TownId, recipe: RecipeId) -> String {
+    let r = &look.facts.recipes[recipe];
+    let Some(run) = run_of(look, town, recipe, 1.0, r.runs_a_year, None, None, look.given(&WAITING), 0.0, false) else { return String::new() };
+    let mut all: Vec<(f64, f64, GoodId)> = run.takes.iter().filter_map(|(g, much)| { let each = much / r.makes[0].1; Some((each * cost::to_have(look, town, *g)?, each * look.board.costs[(town, *g)].earnest?.to_f64(), *g)) }).collect();
+    all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    all.iter().take(4).map(|(had, earnest, g)| format!("{} {had:.2} ({earnest:.2})", look.facts.goods[*g].name)).collect::<Vec<_>>().join(", ")
+}
+
 /// One way of being the first in a town to make something: with what along with it, by which way
 /// of making, what a measure would cost in a plant of the smallest and of an ordinary size, and the
 /// whole sum where it pays.
@@ -436,9 +544,11 @@ pub struct First {
 pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First> {
     let Some(home) = Place::town(look, town) else { return Vec::new() };
     let key = look.board.towns[town].key;
-    let mind = temper(look, key).habit;
+    // Somebody who hopes neither more nor less than his sums say.
+    let temper = Temper { hopes: 0.0, ..temper(look, key) };
+    let mind = temper.habit;
     let (coin, asks) = town_puts_in(look, town);
-    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new() };
+    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

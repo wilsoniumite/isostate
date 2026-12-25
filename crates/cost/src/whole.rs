@@ -76,6 +76,9 @@ pub(crate) struct Closing<'c> {
     seen: Vec<bool>,
     queued: Vec<bool>,
     later: Vec<RecipeId>,
+    /// The same as `made` for what a run is done for, if what falls off beside it brought no more than its part ([`Closing::in_earnest`]).
+    fair: Vec<Option<Made>>,
+    earnest: bool,
 }
 
 /// A plant of size 1 for a year: its wear, its ground and whoever minds it.
@@ -121,18 +124,29 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
             closing.go_through(*id);
         }
     }
-    let mut at = 0;
-    while at < closing.later.len() {
-        let id = closing.later[at];
-        at += 1;
-        closing.queued[id.index()] = false;
-        closing.go_through(id);
-        if at > ROUNDS * packed.recipes.len().max(1) {
-            limit::hold("cost.whole.rounds", at as f64, 0.0, 0.0);
-            break;
-        }
+    closing.settle();
+    let mut lines = closing.lines();
+    // What a thing would cost in earnest hangs on the ground and on what people can do, and not on this week's market. So it is
+    // reckoned once in four weeks, and stands as it was meanwhile, but for what has no cost any more.
+    let was = town.last_week();
+    let this_week = look_up_week(town);
+    if !this_week && was.iter().any(|c| c.earnest.is_some()) {
+        for (line, was) in lines.iter_mut().zip(was).filter(|(line, _)| line.cost.is_some()) { (line.earnest, line.earnest_by) = (was.earnest, was.earnest_by); }
+        return lines;
     }
-    closing.lines()
+    closing.in_earnest();
+    for (line, made) in lines.iter_mut().zip(&closing.made) {
+        let Some(made) = made else { continue };
+        (line.earnest, line.earnest_by) = (Some(Price::from_f64(made.cost)), made.recipe);
+    }
+    lines
+}
+
+/// Is it the week in which this town reckons what things would cost in earnest?
+fn look_up_week(town: &Town) -> bool {
+    const WEEKS: u64 = 4;
+    let own = town.look.board.towns.get(town.id).map_or(0, |t| t.key.0 % WEEKS);
+    town.look.day.0.div_euclid(7) as i64 as u64 % WEEKS == own
 }
 
 impl<'c> Closing<'c> {
@@ -167,7 +181,52 @@ impl<'c> Closing<'c> {
             seen: vec![false; facts.recipes.len()],
             queued: vec![false; facts.recipes.len()],
             later: Vec::new(),
+            fair: vec![None; facts.goods.len()],
+            earnest: false,
         }
+    }
+
+    /// Goes through all recipes again of which something has got cheaper, until nothing does.
+    fn settle(&mut self) {
+        let mut at = 0;
+        while at < self.later.len() {
+            let id = self.later[at];
+            at += 1;
+            self.queued[id.index()] = false;
+            self.go_through(id);
+            if at > ROUNDS * self.town.packed.recipes.len().max(1) {
+                limit::hold("cost.whole.rounds", at as f64, 0.0, 0.0);
+                break;
+            }
+        }
+        self.later.clear();
+    }
+
+    /// The same once more for whoever does not take the prices of today as given: what is sold here for more than
+    /// a proper plant would ask goes in at what that would ask, and so does an ore that a little is sold of near by.
+    /// What only falls off beside something else is left at its price: nobody can make more of it
+    /// without the rest. But the price of a few hides is not that of a thousand, so where all that comes of a run would fetch more
+    /// than the run costs everything gets cheaper alike, and the meat is not had for nothing.
+    fn in_earnest(&mut self) {
+        self.earnest = true;
+        for (made, fair) in self.made.iter_mut().zip(&self.fair) { if fair.is_some() { *made = *fair; } }
+        let facts = self.town.facts();
+        for good in facts.goods.ids() {
+            let at = good.index();
+            let own = match &self.made[at] {
+                Some(m) if m.recipe.is_some_and(|r| facts.recipes[r].main() == good) => Had::here(m.cost),
+                _ => Had::NEVER,
+            };
+            let dug = self.town.dug_in_earnest(good);
+            let least = if dug.each < own.each { dug } else { own };
+            let before = self.had[at].each;
+            if !least.can() || least.each >= before * (1.0 - STILL) { continue; }
+            self.had[at] = least;
+            self.sold[at] = false;
+            self.lately[at] = NEVER;
+            if self.read[at].get() { self.tell(good); }
+        }
+        self.settle();
     }
 
     /// An hour of a kind of work where there is so much of it in a year.
@@ -304,6 +363,9 @@ impl<'c> Closing<'c> {
         let from = if named { 1 } else { 0 };
         let beside: f64 = gives[from..].iter().map(brings).sum();
         let left = (all - beside).max(0.0);
+        let fetches = if named { brings(&gives[0]) } else { 0.0 };
+        let fair = if fetches > 0.0 && fetches + beside > all { all * fetches / (fetches + beside) } else { left };
+        let left = if self.earnest { fair } else { left };
         // What the main product is worth in this sum: its price, or else what is left for it
         // to bear.
         let main = if named { Some(brings(&gives[0])).filter(|b| *b > 0.0).unwrap_or(left) } else { 0.0 };
@@ -319,6 +381,11 @@ impl<'c> Closing<'c> {
                 continue;
             };
             let cost = (bears / one.1).max(town.least(one.0));
+            if n < from && !self.earnest {
+                let cost = (fair / one.1).max(town.least(one.0));
+                let known = &mut self.fair[one.0.index()];
+                if known.is_none_or(|m| cost < m.cost) { *known = Some(Made { cost, recipe, sum: sum.times(cost / all), share: cost / all }); }
+            }
             self.sinks(one.0, Made { cost, recipe, sum: sum.times(cost / all), share: cost / all });
         }
     }
@@ -378,14 +445,20 @@ impl<'c> Closing<'c> {
         // Hours of common work in a pound's worth of things here, by last week's page. At
         // the very beginning everything is taken to be work, and each week the ground and
         // the waiting in it drop out a step further down the chain.
+        //
+        // A thing brings along as many hours as there are in what was paid for it, and not all that it would take to make
+        // it here: gravel that is had for a tenth of that holds a tenth of the hours. So there are never more hours in a pound's worth of
+        // anything than a pound pays for. Counted by the measure the hours of what is sold far under its cost went into whatever is made
+        // of it, from there into the mean, and from the mean into everything, more each week and without end.
         let (hours, pounds) = facts.goods.ids().fold((0.0, 0.0), |(h, p), g| {
             let (hours, own) = (town.hours_in(g), town.own(g));
             if hours > 0.0 && own.is_finite() && own > 0.0 { (h + hours / own, p + 1.0) } else { (h, p) }
         });
         let a_pound = if pounds > 0.0 { hours / pounds } else { 1.0 / town.sheet.common };
         let hours_in = |good: GoodId| {
-            let known = town.hours_in(good);
-            if known > 0.0 { known } else { self.had[good.index()].each * a_pound }
+            let (known, own, had) = (town.hours_in(good), town.own(good), self.had[good.index()]);
+            let paid = had.each - had.way;
+            if known > 0.0 && own.is_finite() && own > 0.0 { known / own * paid } else { paid * a_pound }
         };
         let soon = town.within_a_season(&|g| self.made[g.index()].is_some());
         let line = |(made, soon): (&Option<Made>, bool)| {
@@ -401,6 +474,7 @@ impl<'c> Closing<'c> {
                 parts: m.sum.parts(),
                 hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
                 soon,
+                ..CostLine::default()
             }
         };
         self.made.iter().zip(soon).map(line).collect()

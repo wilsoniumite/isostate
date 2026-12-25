@@ -60,8 +60,8 @@ impl Named for Names<'_> {
             Arg::Link(l) => self.link(*l)?,
             Arg::Group(g) => self.group(*g)?,
             Arg::Works(w) => {
-                let w = self.sight?.board.works.get(*w)?;
-                if w.name.is_empty() { self.works_like(w)? } else { w.name.clone() }
+                let (id, w) = (*w, self.sight?.board.works.get(*w)?);
+                if w.name.is_empty() { self.works_like(id, w)? } else { w.name.clone() }
             }
             Arg::Firm(x) => {
                 let firm = self.sight?.board.firms.get(*x)?;
@@ -142,12 +142,12 @@ impl<'a> Names<'a> {
     }
 
     /// Small shops and yards are counted together and have no name of their own.
-    fn works_like(&self, w: &board::WorksLine) -> Option<String> {
+    fn works_like(&self, id: WorksId, w: &board::WorksLine) -> Option<String> {
         let f = self.facts?;
-        let what = match w.plant {
-            Some(b) => Arg::Build(b),
-            None => Arg::Good(f.recipes.get(w.makes.first()?.recipe)?.main()),
-        };
+        // One that is still being built is called by what the builders have in hand, and before that it is a plan.
+        let rises = || self.sight.and_then(|s| s.board.projects.iter().rev().filter(|p| p.1.for_whom == Party::Works(id)).find_map(|(_, p)| if let board::ProjectWhat::Plant { build, .. } = p.what { Some(Arg::Build(build)) } else { None }));
+        let makes = || Some(Arg::Good(f.recipes.get(w.makes.first()?.recipe)?.main()));
+        let Some(what) = w.plant.map(Arg::Build).or_else(makes).or_else(rises) else { return Some(self.say(Said::new("name.works.planned").with(Arg::Town(w.town)))) };
         Some(self.say(Said::new("name.works").with(what).with(Arg::Town(w.town))))
     }
 

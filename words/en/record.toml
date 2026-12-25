@@ -516,6 +516,8 @@
 "news.head.works_closed.1" = "{1}: last day at {0}"
 "news.head.works_closed.2" = "{0} is no more"
 "news.head.works_sold.0" = "{0} changes hands"
+"news.head.folly_fed.0" = "What others make of the folly at {1}"
+"news.head.folly_fed.1" = "{0} ruined one and feeds many"
 "news.head.works_reopened.0" = "{0} opens again"
 "news.head.works_reopened.1" = "{1}: back to work at {0}"
 "news.head.mine_sunk.0" = "New pit near {1}: {0}"
