@@ -62,7 +62,7 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
             out.town += much * share(tract, &[Use::Town, Use::Site]);
             if let Some((_, off)) = land.river_from(at) { out.river += much * (1.0 - off as f32 / 250.0).clamp(0.0, 1.0); }
             let month = season * 12.0;
-            out.rain += much * ((by_month(&tract.rain_mm, month) - 25.0) / 150.0).clamp(0.0, 1.0) * if by_month(&tract.warmth_c, month) > 1.0 { 1.0 } else { 0.0 };
+            out.rain += much * crate::falls(by_month(&tract.rain_mm, month)) * if by_month(&tract.warmth_c, month) > 1.0 { 1.0 } else { 0.0 };
             // Warm is where even the coldest month is mild: from ten degrees on a little, from
             // eighteen altogether.
             let coldest = tract.warmth_c.iter().copied().fold(f32::INFINITY, f32::min);

@@ -1185,7 +1185,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
   9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
   ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
   1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
-  with some 2,400 orders. Tried and left out: threads of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
+  with some 2,400 orders. A second reader's five flights by turns say less: 14.6 for 15.7 in 2015 and 14.3 for 14.2 in 1955. Tried and left out: threads
+  of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
 * Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
   (`Stage::under`, `looks/just_opened.txt`).
 
@@ -1193,10 +1194,12 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 * Nobody drives on a slip road. Cars go along the links of the ways, and those meet in the node: they go round the island of a
   roundabout, and over the bridge at a crossing.
-* A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
-  the level, and so does a road of which only one side reaches the node.
-* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, near
-  46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
+* **Most roads still cross a motorway on the level.** Of 78 nodes where a road meets a motorway that goes on, 17 have a bridge and slip roads in planet 5
+  begun in 2015 (`--quick --cut 120,160`), and 9 of 64 begun in 1955. At nearly all the others the two meet at less than 45 degrees, where a bridge would have to be
+  longer than 180 metres; at some the bank would stand where houses are, or the road ends before it is down again. In life the road is bent so that it crosses
+  square. That would have to be done in `ways`, when a motorway is laid over a road, or its line drawn otherwise near the crossing by `scene`.
+* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, as 0.13.0
+  made it, near 46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
   the line, and both were there before junctions were drawn.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
@@ -1206,11 +1209,13 @@ the best patch there is shows in each square, and what the eye goes to is made f
   hectare has no room beside its bandstand.
 * The crevasses of a glacier are blue strokes along its heights, in groups, and from 6 km they look a little like contour lines.
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
-* Dust goes by the usual weather of the month and not by whether it rained today.
+* Dust goes by the usual weather of the month, as the rain in the picture does, and not by whether it rained today: there is none in a month of 40 mm or more.
 
 * Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
   piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
-  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them.
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them. On planet 7 the 9 km lie in
+  pieces of one or two, so the only canyon that one would call so was seen on planet 5 (19.15,59.63). Dry blocks that keep their flat top while one river saws
+  down are still not a thing that the ages make on purpose.
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
