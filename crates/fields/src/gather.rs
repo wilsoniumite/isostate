@@ -20,6 +20,7 @@ use board::{Look, Tray};
 use books::{BookAct, Why};
 
 /// Something to be had on a tract: pounds to fetch a measure, and how many there are.
+#[derive(Clone, Copy)]
 pub struct Source {
     pub cost: f64,
     pub tract: u32,
@@ -63,7 +64,7 @@ pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, pric
 
 pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], changes: &mut Vec<Change>) {
     let lay = rows.lay;
-    (tf.felling, tf.cords) = (0.0, 0.0);
+    (tf.felling, tf.cords, tf.cord_hours) = (0.0, 0.0, 0.0);
     // Pounds that what is felled brings when the way to town is paid, and hours that it takes.
     let mut pays = [0.0f64; 2];
     let Some(timber) = lay.ids.timber else { return };
@@ -113,7 +114,10 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     tf.felling = (got / 7.0) as f32;
 
     // Firewood that coppices and branches do not give is cut in the woods, from trees of
-    // any size but the smallest. A hearth does not mind.
+    // any size but the smallest. A hearth does not mind. A grown tree is as good for it, if nobody wants it for timber this week, but it has to be
+    // felled and then cut up and split, so the small ones go first. Nobody burned them once: round a town of planet 3 the last of
+    // 160,000 tonnes of small trees was gone after fifteen months, a tonne of firewood then cost as much as one of wheat, farmers planted
+    // coppices on their cornland, and 600,000 tonnes of grown trees stood there at two pence the cubic metre.
     tf.stumpage = stumpage as f32;
     // An hour in the woods brings its wage and what is left over. Whoever hires for it goes by the same sum by which the trees were chosen.
     let an_hour = |pays: [f64; 2]| if pays[1] > 0.0 { (hour + pays[0] / pays[1]) as f32 } else { 0.0 };
@@ -123,12 +127,13 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize], price) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
     if want <= 0.0 { return; }
     let goes = 1.0 - tf.stays(fire as usize);
-    let mut cords: Vec<Source> = Vec::new();
+    // Hours to a tonne, of small trees and of grown ones.
+    let hours = [look.given(&CORD_HOURS), look.given(&CORD_HOURS) + look.given(&FELL_HOURS) / weight];
+    let costs = |i: usize, hours: f64| hours * (1.0 + 2.0 * rows.lay.place[i].slope as f64) * hour + rows.farms[i].road.tonne as f64 * goes;
+    let mut cords: Vec<Source> = stems.iter().filter(|s| s.there > 0.5).map(|s| Source { cost: costs(s.tract as usize, hours[1]), there: s.there * weight, ..*s }).collect();
     for i in list {
         let w = &rows.woods[*i as usize];
-        let road = rows.farms[*i as usize].road.tonne as f64;
-        let steep = 1.0 + 2.0 * rows.lay.place[*i as usize].slope as f64;
-        let cost = look.given(&CORD_HOURS) * steep * hour + road * goes;
+        let cost = costs(*i as usize, hours[0]);
         for (planted, kind, ages) in [(false, w.kind, &w.ages), (true, w.plant, &w.rows)] {
             let Some(Some((_, years))) = lay.kinds.get(kind as usize) else { continue };
             for a in 1..RIPE {
@@ -142,18 +147,19 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
             }
         }
     }
-    let mut got = 0.0;
+    let (mut got, mut works) = (0.0, 0.0);
     for (n, takes) in nearest_first(&mut cords, price, want) {
         let s = &cords[n];
-        got += takes;
-        pays = [pays[0] + takes * (price - s.cost), pays[1] + takes * look.given(&CORD_HOURS)];
         let (planted, age) = (s.part & 16 > 0, (s.part & 15) as usize);
+        let takes_h = takes * hours[(age >= RIPE) as usize];
+        (got, works) = (got + takes, works + takes_h);
+        pays = [pays[0] + takes * (price - s.cost), pays[1] + takes_h];
         if of_state(rows, s.tract, planted) { stumpage += takes * paid * (price - s.cost).max(0.0); }
         if s.part >= THINS { continue; }
         let t_ha = per_ha(rows, s.tract, planted, age) * weight;
         changes.push(Change::Fell { tract: s.tract, rows: planted, age, ha: (takes * done / t_ha.max(1e-6)) as f32 });
     }
-    tf.cords = (got / 7.0) as f32;
+    (tf.cords, tf.cord_hours) = ((got / 7.0) as f32, (works / 7.0) as f32);
     tf.fell_pays = an_hour(pays);
     tf.stumpage = stumpage as f32;
 }

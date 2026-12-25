@@ -683,13 +683,27 @@ pub fn taken_apart(parts: &CostParts) -> Vec<(Word, f64)> {
 
 // ---------------------------------------------------------------- worth
 
+/// How much dearer everything becomes in a year, as people have come to know it.
+///
+/// Ten in a hundred is meant in what coin buys and not in coin. What a mill or a house brings in rises and falls with all prices,
+/// and so does everything else that its owner could have had for his coin. So whoever founds or builds reckons at the prices of
+/// today, and has no need of this figure: a [`Hope`] is in what coin buys, its patience and what it earns alike. (To let its income grow by
+/// this and hold it against the same ten would be ten in coin: with prices that fall by two in a hundred a canal would be worth a sixth
+/// less than it is.) Only a loan is written in coin, and is paid back in as many pounds, whatever they buy by then. That is where
+/// this belongs: [`in_coin`].
+pub fn dearer(look: &Look) -> f64 { look.board.dearer as f64 }
+
+/// The rate of a loan that comes to `asks` a year in what coin buys: whoever lends asks so much, and whoever borrows can bear so
+/// much. What a loan at some rate really costs is that rate less [`dearer`].
+pub fn in_coin(look: &Look, asks: f64) -> f64 { asks + dearer(look) }
+
 /// What somebody thinks something will bring in. The sum is one; what goes in is their
 /// own.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hope {
-    /// Pounds a year once it runs, after everything it takes but before waiting.
+    /// Pounds a year once it runs, after everything it takes but before waiting, at the prices of today.
     pub a_year: f64,
-    /// How that changes from year to year, as a share.
+    /// How that changes from year to year beside all other prices, as a share: more traffic, or less ore.
     pub grows: f64,
     pub years: f64,
     /// Years until it runs.

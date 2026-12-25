@@ -321,6 +321,9 @@ pub struct Good {
     /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
     /// another way.
     pub bought_for: Option<String>,
+    /// Another good that serves the same want, and that whoever has this one has had as well: an hour of a doctor
+    /// at home is also an hour of somebody who comes to the sick. For what ideas say of that other one.
+    pub counts_as: Option<String>,
     /// Of what carries people: kilometres in an hour, from door to door. What serves the want for
     /// getting about says by this how many hours its kilometres take. Nought for a seat that is
     /// bought: how fast it goes, whoever sells it says.
@@ -1025,7 +1028,25 @@ pub struct Law {
     pub key: String,
     /// In the order of history, the first being in force on the first day.
     pub answers: Vec<Answer>,
+    /// Who has to be there for it to be heeded. Left out where it orders only what the government pays or
+    /// takes itself.
+    pub upheld_by: Option<Upholds>,
+    /// How things are where nobody upholds any answer: what people do when nobody minds them. It stands
+    /// beside `upheld_by`.
+    pub without: Vec<Effect>,
     pub wikipedia: Option<String>,
+}
+
+/// Those by whom a law is upheld, each of them paid by somebody.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Upholds {
+    /// The clerks of a town, who give leave and keep the lists.
+    Clerks,
+    /// Its constables.
+    Watch,
+    /// The judges at the seat of the government.
+    Court,
 }
 
 /// One answer to a question of law. Laws are dated for now (Stella, 22 Dec 2026).

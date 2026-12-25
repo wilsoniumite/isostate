@@ -788,7 +788,7 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     // By what the trees bring that were chosen for this week (`gather::woods`). It went by the mean way to town and by the price of three years
     // once: a town cried out for timber at thirty times its old price, six thousand trees a day were marked, and nobody was hired to fell one.
     if tf.fell_pays > 0.0 {
-        let hours = tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32;
+        let hours = tf.felling * look.given(&FELL_HOURS) as f32 + tf.cord_hours;
         w.coming.push((tf.fell_pays, hours * by_hand(lay, tf, FELLING, 0.8)));
     }
     if let Some(k) = lay.ids.meat.filter(|_| !tf.small.shared) { w.coming.push((net(look, lay, tf, k, tf.road) as f32 / look.given(&GAME_HOURS) as f32, tf.game * look.given(&GAME_HOURS) as f32)); }

@@ -7,12 +7,16 @@
 
 use crate::given::*;
 use base::*;
-use board::{Call, Change, Happening, LawLine, Look, Thing, Tray, What};
+use board::{Call, Change, Happening, LawLine, Look, Start, Thing, Tray, What};
 use facts::{Catalogue, Effect};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Book { pub lines: Table<LawId, Standing> }
+pub(crate) struct Book {
+    pub lines: Table<LawId, Standing>,
+    /// No government stands. Then whatever orders it to pay or to take says nothing.
+    pub nobody: bool,
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Standing {
@@ -20,6 +24,16 @@ pub(crate) struct Standing {
     pub since: Day,
     pub by_hand: bool,
     pub would: Vec<[f32; crate::services::KINDS]>,
+    /// For each answer the pounds a year that would have changed hands by it.
+    pub moves: Vec<f32>,
+    /// The judges who would uphold it are not there: things are as they are without it ([`crate::order`]).
+    pub loose: bool,
+}
+
+/// What an effect of a law sets or multiplies, as the board has it.
+pub(crate) fn change(e: &Effect) -> Option<(String, Option<String>, Change)> {
+    let change = e.to.map(Change::To).or(e.times.map(Change::Times))?;
+    Some((e.what.clone(), e.of.clone(), change))
 }
 
 /// What the laws together say about coin, as numbers. A law that is not in the facts says
@@ -62,7 +76,7 @@ pub(crate) fn waits_for_politics(law: &facts::Law) -> bool {
 }
 
 impl InForce {
-    fn take(&mut self, e: &Effect) {
+    pub fn take(&mut self, e: &Effect) {
         let Some(to) = e.to else { return };
         match e.what.as_str() {
             "law.tax.pay" => self.tax_pay = to,
@@ -99,8 +113,13 @@ pub(crate) fn set_since(all: &Catalogue, what: &str) -> i32 {
     all.laws.rows().iter().flat_map(|l| &l.answers).filter(|a| a.effects.iter().any(|e| e.what == what && e.to.is_some_and(|to| to > 0.0))).filter_map(|a| a.year).min().unwrap_or(calendar::FIRST_YEAR)
 }
 
-/// What the laws of the day change, for whoever makes plans before this part has opened.
-pub fn laws_of(look: &Look) -> Vec<(String, Option<String>, Change)> { Book::open(look).posted(look.facts) }
+/// What the laws of the day change, for whoever makes plans before this part has opened. On new land there is
+/// nobody yet to uphold any.
+pub fn laws_of(look: &Look, start: Start) -> Vec<(String, Option<String>, Change)> {
+    let mut book = Book::open(look);
+    if start == Start::NewLand { book.loosen_all(look.facts); }
+    book.posted(look.facts)
+}
 
 /// The last answer that has come into force, or the first of all.
 fn answer_in<'a>(law: &'a facts::Law, givens: &Givens, came: impl Fn(&facts::LawAnswer) -> bool) -> Option<&'a facts::LawAnswer> {
@@ -172,19 +191,21 @@ impl Book {
 
     fn effects<'a>(&'a self, all: &'a Catalogue, instead: Option<(LawId, usize)>) -> impl Iterator<Item = &'a Effect> + 'a {
         all.laws.iter().flat_map(move |(id, law)| {
-            let answer = match instead {
-                Some((l, a)) if l == id => a,
-                _ => self.lines.get(id).map_or(0, |l| l.answer as usize),
-            };
-            let effects: &'a [Effect] = match law.answers.get(answer) {
-                Some(a) => &a.effects,
-                None => &[],
+            let line = self.lines.get(id);
+            let effects: &'a [Effect] = match (instead, law.upheld_by) {
+                (Some((l, a)), _) if l == id => law.answers.get(a).map_or(&[], |a| &a.effects),
+                // Paid for by nobody. Whoever asks what another answer would come to means one that is paid for.
+                (None, None) if self.nobody => &[],
+                (_, Some(_)) if line.is_some_and(|l| l.loose) => &law.without,
+                _ => law.answers.get(line.map_or(0, |l| l.answer as usize)).map_or(&[], |a| &a.effects),
             };
             effects.iter()
         })
     }
 
     pub fn in_force(&self, all: &Catalogue) -> InForce { self.if_were(all, None) }
+    /// What the laws would have a government take and pay, whether or not there is one: for whoever thinks of founding it.
+    pub fn if_somebody_governed(&self, all: &Catalogue) -> InForce { Book { nobody: false, lines: self.lines.clone() }.in_force(all) }
     /// The laws of today, but for one of them.
     pub fn if_were(&self, all: &Catalogue, instead: Option<(LawId, usize)>) -> InForce {
         let mut out = InForce::default();
@@ -194,16 +215,30 @@ impl Book {
 
     /// For the board: what laws change, under names that begin with `law.`.
     pub fn posted(&self, all: &Catalogue) -> Vec<(String, Option<String>, Change)> {
-        self.effects(all, None)
-            .filter_map(|e| {
-                let change = e.to.map(Change::To).or(e.times.map(Change::Times))?;
-                Some((e.what.clone(), e.of.clone(), change))
-            })
-            .collect()
+        self.effects(all, None).filter_map(change).collect()
     }
 
-    pub fn lines(&self) -> Table<LawId, LawLine> {
-        let line = |s: &Standing| LawLine { answer: s.answer, since: s.since, by_hand: s.by_hand, would: s.would.clone() };
-        Table::from_vec(self.lines.rows().iter().map(line).collect())
+    pub fn is_loose(&self, law: LawId) -> bool { self.lines.get(law).is_some_and(|l| l.loose) }
+    pub fn loosen(&mut self, law: LawId, loose: bool) { if let Some(l) = self.lines.get_mut(law) { l.loose = loose; } }
+    /// Nobody governs and nobody judges.
+    pub fn loosen_all(&mut self, all: &Catalogue) {
+        self.nobody = true;
+        for (id, l) in all.laws.iter() { self.loosen(id, l.upheld_by.is_some()); }
+    }
+    /// Is anything otherwise under the answer in force than it is where nobody upholds the law?
+    pub fn differs(&self, all: &Catalogue, law: LawId) -> bool {
+        let (Some(l), Some(line)) = (all.laws.get(law), self.lines.get(law)) else { return false };
+        // What sets nothing and what sets it to nought are the same to whoever asks.
+        let sets = |list: &[Effect], what: &str| list.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back().unwrap_or(0.0);
+        l.answers.get(line.answer as usize).is_some_and(|a| l.without.iter().chain(&a.effects).any(|e| sets(&a.effects, &e.what) != sets(&l.without, &e.what)))
+    }
+
+    /// `kept` says of each law among which part of the people it is kept, and in which towns it is not.
+    pub fn lines(&self, kept: impl Fn(LawId) -> (f32, Vec<TownId>)) -> Table<LawId, LawLine> {
+        let line = |(id, s): (LawId, &Standing)| {
+            let (kept, loose) = kept(id);
+            LawLine { answer: s.answer, since: s.since, by_hand: s.by_hand, would: s.would.clone(), moves: s.moves.clone(), kept, loose }
+        };
+        Table::from_vec(self.lines.iter().map(line).collect())
     }
 }

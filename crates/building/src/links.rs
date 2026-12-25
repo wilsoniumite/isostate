@@ -68,7 +68,7 @@ fn puts(look: &Look, who: Party) -> (f64, f64) {
 /// The dearest common road that anybody here could pay for. Looked up before a line is
 /// walked, because walking costs a summer and a look into the purse nothing.
 pub fn dearest_road(look: &Look, town: TownId) -> f64 {
-    payers(look, town).into_iter().map(|(who, purse)| { let (part, least) = puts(look, who); look.books.coin(purse).to_f64() * part / least }).fold(0.0, f64::max)
+    payers(look, town).into_iter().map(|(who, purse)| { let (part, least) = puts(look, who); prices::may_spend(look, who, purse).to_f64() * part / least }).fold(0.0, f64::max)
 }
 
 /// The outlines that a way holds its ground with. A road that has been cut in two where a
@@ -253,7 +253,7 @@ impl Building {
             }
             _ => 0.0,
         };
-        let state = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| look.books.coin(p).to_f64());
+        let state = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| prices::may_spend(look, Party::State, p).to_f64());
         if saves > costs && state > costs * look.given(&given::COUNTY_SURE) && roads::law(look, town) == 2 {
             for x in line {
                 self.forget_link(x);
@@ -576,7 +576,7 @@ impl Building {
             // Whose fields it takes is found by walking all of it. What the work alone comes to is known
             // at once, and mostly that is more than there is.
             let (part, least) = puts(look, who);
-            let has = look.books.coin(purse).share(part);
+            let has = prices::may_spend(look, who, purse).share(part);
             let Some(bare) = begin::draw(look, town, &plan, &[]) else { return false };
             if has.to_f64() < bare.coin * least { continue; }
             let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };

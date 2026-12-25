@@ -101,8 +101,9 @@ impl Buyer {
         let has = self.owes.iter().find(|o| o.0 == seller.who).map_or(0.0, |o| o.1);
         let talk = seller.talk;
         let others = talk * (self.all - has);
-        // What he owes is off his worth already, and what he bought with it is on it.
-        let by_worth = self.line.worth.to_f64() - has - others;
+        // What he owes is off his worth already, and what he bought with it is on it. All of it stands behind his word where a
+        // judge makes him hand it over, and less where none sits. Then people sell on trust to those whom they know.
+        let by_worth = self.line.worth.to_f64() * seller.court - has - others;
         if by_worth <= 0.0 { return None; }
         let whole = self.line.a_month.to_f64() * days as f64 / 30.0;
         if whole * seller.first.max(1.0) * (1.0 + 1e-9) - has - others <= 0.0 { return None; }
@@ -128,13 +129,15 @@ pub struct Seller<'a> {
     talk: f64,
     new_face: f64,
     first: f64,
+    /// How much of a debt a judge gets back for him ([`crate::by_court`]).
+    court: f64,
 }
 
 /// None of somebody who lets nobody wait. `buyers` has one of each kind that comes today.
 pub fn seller<'a>(look: &Look<'a>, who: Party, buyers: &[Party]) -> Option<Seller<'a>> {
     let gives = in_trade(look, who).filter(|l| l.lets.is_some())?;
     let risks = buyers.iter().map(|b| (std::mem::discriminant(b), risk(look, who, *b, gives))).collect();
-    Some(Seller { who, gives, knows: look.books.knows(who), risks, talk: look.given(&TALKED_OF), new_face: look.given(&NEW_FACE), first: look.given(&FIRST_TRUST) })
+    Some(Seller { who, gives, knows: look.books.knows(who), risks, talk: look.given(&TALKED_OF), new_face: look.given(&NEW_FACE), first: look.given(&FIRST_TRUST), court: crate::by_court(look) })
 }
 
 impl Seller<'_> {
@@ -164,7 +167,11 @@ pub fn waits_at_most(look: &Look, good: GoodId) -> i32 {
 fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
     let [gave, lost] = look.books.with_such(seller, buyer);
     let told = line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN);
-    judging::expects_to_lose(look.given(&BAD_DEBTS), told, gave.to_f64(), lost.to_f64()).min(1.0)
+    let lost = judging::expects_to_lose(look.given(&BAD_DEBTS), told, gave.to_f64(), lost.to_f64());
+    // Most debts are paid, court or none. Of the few that are not a judge gets back the greater part, and without him more
+    // of each is gone. So he reckons with as many bad debts as before, and with so much more lost by each.
+    let back = look.given(&GOT_BACK);
+    (lost * (1.0 - back * crate::by_court(look)) / (1.0 - back).max(1e-6)).min(1.0)
 }
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he
