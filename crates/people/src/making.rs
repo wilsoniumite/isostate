@@ -204,6 +204,12 @@ impl Bench {
         let between = if self.steps.iter().skip(1).any(|s| s.gives.iter().any(|g| g.0 == good)) { there } else { 0.0 };
         (out + stuff + between).min(there)
     }
+    /// Tells of every good of which it could hold anything ([`Bench::holds`]).
+    pub fn touches(&self, mut tell: impl FnMut(GoodId)) {
+        self.outs.iter().for_each(|o| tell(o.good));
+        self.needs.iter().for_each(|n| tell(n.0));
+        self.steps.iter().skip(1).flat_map(|s| &s.gives).for_each(|g| tell(g.0));
+    }
     /// Does it take this for what it makes?
     pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
     /// Stuff of a kind that it means to have beside it: until the next market day, and what it keeps beyond that.
