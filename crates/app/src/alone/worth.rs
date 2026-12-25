@@ -470,6 +470,38 @@ fn hours_now(world: &World) {
     }
 }
 
+/// How the farms of all towns get their work done on an evening, and what stands in whose yards for it.
+fn farms_now(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let people: f64 = board.towns_alive().map(|t| f64::from(t.1.everybody())).sum();
+    // By job: hours asked of the great farm and of families, done of them, and as parts: done by teams of what is meant for
+    // them, the part that is meant for them.
+    let mut jobs: BTreeMap<&str, [f64; 6]> = BTreeMap::new();
+    let mut rest: BTreeMap<String, f64> = BTreeMap::new();
+    let mut tools: BTreeMap<String, f64> = BTreeMap::new();
+    for (t, _) in board.towns_alive() {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
+        let of = |name: String| has.get(&name).copied().unwrap_or(0.0);
+        for job in board::LAND_JOBS {
+            let (a, b) = (of(format!("need.{job}")), of(format!("small.need.{job}")));
+            let row = jobs.entry(job).or_default();
+            for (x, y) in row.iter_mut().zip([a, b, a * of(format!("got.{job}")), b * of(format!("small.got.{job}")), of(format!("drawn.{job}")) * (a + b), of(format!("meant.{job}")) * (a + b)]) { *x += y; }
+            for (k, x) in has.iter().filter(|k| k.0.starts_with(&format!("tool.{job}."))) { *tools.entry(k[5..].to_string()).or_default() += x * (a + b); }
+        }
+        for (k, x) in has.iter().filter(|k| k.0.starts_with("fields.") && k.0.matches('.').count() == 1 || k.0.starts_with("ground.ploughed") || k.0.starts_with("grass.") || k.0.starts_with("heads.") && k.0.matches('.').count() == 1 || ["small.ha", "small.common", "small.hands"].contains(&k.0.as_str())) { *rest.entry(k.clone()).or_default() += x; }
+    }
+    println!("  on the land, hours a head and year at the pace of today: asked by the great farms and by families, and got; of all that is asked: meant for teams, and done by teams of what is meant");
+    for (job, r) in jobs { let all = (r[0] + r[1]).max(1e-9); println!("    {job:<10}{:>9.1}{:>9.1} |{:>9.1}{:>9.1} |{:>7.2}{:>7.2}   {}", r[0] * YEAR / people, r[1] * YEAR / people, r[2] * YEAR / people, r[3] * YEAR / people, r[5] / all, r[4] / all,
+        tools.iter().filter(|t| t.0.starts_with(&format!("{job}."))).map(|(k, x)| format!("{} {:.2}", k.split('.').nth(1).unwrap_or(""), x / all)).collect::<Vec<_>>().join(", ")); }
+    println!("    {}", rest.iter().map(|(k, x)| format!("{k} {x:.0}")).collect::<Vec<_>>().join(", "));
+    for name in ["horses", "oxen", "plough", "cart", "seed_drill", "tools"] {
+        let Some(g) = facts.good(name) else { continue };
+        let mut whose: BTreeMap<String, f64> = BTreeMap::new();
+        for (_, s) in world.books().stores() { for (_, n) in s.goods.iter().filter(|x| x.0 == g) { *whose.entry(format!("{:?}", s.owner).split('(').next().unwrap_or("").to_lowercase()).or_default() += n.to_f64(); } }
+        println!("    {name}: {}", whose.iter().map(|(k, n)| format!("{k} {n:.1}")).collect::<Vec<_>>().join(", "));
+    }
+}
+
 /// How it stands with some goods in every town that has a market for them.
 fn stalls(world: &World, goods: &[GoodId]) {
     let (board, facts) = (world.board(), world.facts());
@@ -521,7 +553,11 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let now = args.flag("now");
     args.done()?;
     let mut world = begin(&setup)?;
-    if now { return Ok(hours_now(&world)); }
+    if now {
+        hours_now(&world);
+        farms_now(&world);
+        return Ok(());
+    }
     let first = prices_of(&world, &setup)?;
     super::streams::begin(&mut world);
     let mut table = Columns::default();

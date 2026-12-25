@@ -625,6 +625,8 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
     // The village may have begun a new pit since last week, or have none any more.
     for s in b.steps.iter_mut().filter(|s| s.digs.is_some()) { s.digs = town.digs.iter().find(|d| d.recipe == s.recipe).copied(); }
     if b.steps.iter().any(|s| s.digs.is_none() && ctx.look.facts.recipes[s.recipe].digs.is_some()) { b.steps.clear(); }
+    // What has been forbidden since nobody goes on with.
+    if b.steps.iter().any(|s| ctx.look.facts.recipes[s.recipe].forbidden) { b.steps.clear(); }
     // What the stuff for one run costs this week.
     let stuff = b.stuff(ctx, town);
     let mut least = 0.0;
