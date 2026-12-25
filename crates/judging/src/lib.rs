@@ -23,6 +23,7 @@
 //! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
 //! | What will it fetch next year, and in ten? [`Ahead`] | farmers who choose a crop, plant a wood or rear a colt (`fields::choose`), and all of the next line |
 //! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), families with corn of their own (`people::own`), merchants (`trade::sack`) |
+//! | What do I believe of a thing that I have not lived through? [`Heard`] | all of these, by way of the board (`Board::first_short`, `Board::first_lost`) |
 //!
 //! # When something belongs here
 //!
@@ -32,19 +33,23 @@
 //!
 //! # What is to come
 //!
-//! * What others have lost ([`Risked::and`]) and what others have run short of ([`Short::hears`]): it is mixed in
-//!   before anybody asks, by whoever knows who hears whom (page 22). The sums stay as they are.
+//! * **Hope** (page 22): what a venture has brought beyond what its founder reckoned with, for each pound in it and year. It would be
+//!   one more figure of [`Risked`], beside what was lost, told and heard by [`Tells`] and [`Heard`] as they are, and it would move what a
+//!   founder hopes of such a thing in the one place where that is asked ([`Temper::hopes_of`]), and nowhere else. A first bit of it is there: who
+//!   begins a life of his own takes after somebody of his town who has done well ([`Temper::takes_after`]). Then that one goes.
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
 mod ahead;
 mod keeps;
 mod lost;
 mod temper;
+mod told;
 
 pub use ahead::{Ahead, Lies, Store};
 pub use keeps::{Costs, Kept, Lacks, Need, Of, Short, divides, keeps, keeps_at};
 pub use lost::{Lived, ON, On, Risked, asks, expects_to_lose};
 pub use temper::Temper;
+pub use told::{Heard, Tells, Told};
 
 use base::*;
 

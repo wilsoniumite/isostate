@@ -95,6 +95,10 @@ pub(crate) struct Cut {
     pub unknown_too: bool,
 }
 
+/// A name on the land is there by degrees, and goes by degrees: 0 to 1.
+#[derive(Default)]
+pub(crate) struct Names { pub here: Vec<(scene::Label, f32)>, pub at: f64 }
+
 pub(crate) struct Running {
     pub player: Player,
     pub game: Arc<Game>,
@@ -108,6 +112,8 @@ pub(crate) struct Running {
     pub pictured: Option<f64>,
 
     pub stage: Stage,
+    /// The names on the land in the last picture, and how far each had come or gone.
+    pub names: RefCell<Names>,
     pub camera: Camera,
     pub choice: Choice,
     pub side: Option<Side>,
@@ -191,6 +197,7 @@ impl Running {
             lines: Lines::default(),
             worked: Worked::default(),
             stage,
+            names: RefCell::default(),
             camera: Camera::over([half[0].max(1000.0), half[1].max(1000.0)], shape),
             choice: Choice::default(),
             side: None,

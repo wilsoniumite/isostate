@@ -184,7 +184,8 @@ pub struct Ui { pub(crate) inside: Box<inside::Inside> }
 /// high as it needs to be and at most as high as the place. It takes the whole height as soon
 /// as anything in it does: a [`El::Fill`] in a column. A place without a height reaches down
 /// to the foot of the window.
-pub struct Place<Act> { pub at: draw::Rect, pub el: El<Act> }
+/// `shown` is 1 for whatever is there, and less for what comes or goes by degrees.
+pub struct Place<Act> { pub at: draw::Rect, pub el: El<Act>, pub shown: f32 }
 
 pub struct Outcome<Act> {
     pub acts: Vec<Act>,

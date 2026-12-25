@@ -66,6 +66,21 @@ pub(super) const LIST: &[Measure] = &[
     // How well a living here compares with elsewhere: what people move by.
     Measure::new("good_life", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.good_life))),
     Measure::new("hungry", Unit::Count, Towns, Scale::Ratio, Mean, Add, |s, put| living(s, put, |_, l| (l.hungry > 0).then_some(l.hungry as f64))).nought(),
+    // Weeks of bread in the larder at the least there is to live on; for how many weeks of a year people reckon to go short of it; and
+    // what of that comes of hearing how others went short.
+    Measure::new("larder", Unit::Weeks, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.larder.has as f64))),
+    Measure::new("fears_hunger", Unit::Weeks, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.larder.said.times > 0.0).then_some(l.larder.fears as f64))),
+    Measure::new("told_of_hunger", Unit::Weeks, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.larder.said.times > 0.0).then_some(l.larder.heard as f64))),
+    // Of a pound lent on something new, or put into it, what those reckon to lose in a year who have coin.
+    Measure::new("fears_loss", Unit::ShareAYear, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| {
+        let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
+        for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.coin.is_some()) {
+            let Some(sum) = sums.get_mut(g.town.index()) else { continue };
+            sum.0 += g.coin.to_f64() * g.loses[board::On::Venture as usize] as f64;
+            sum.1 += g.coin.to_f64();
+        }
+        mean_by_town(s, put, &sums);
+    }),
     // Whose roof is over them: a house of their own, on a farm or in a street; one on a farm; none.
     Measure::new("own_roof", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.own_roof as f64))),
     Measure::new("on_farms", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.on_farms as f64))),

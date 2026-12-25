@@ -112,6 +112,9 @@ pub(crate) static VIEWS: &[View] = &[
     view("people", F::People, D::Ground).of("people_km2").ink(1).by_ratio().whole(drawn!(folk::people)),
     view("growth", F::People, D::Ground).of("growth").sides(),
     view("moving", F::People, D::Arcs).of("arrivals").may(TOWN).whole(drawn!(folk::moving)).empty("view.empty.nobody_moves"),
+    view("larder", F::People, D::Ground).of("larder").ink(4).by_ratio(),
+    view("fears_hunger", F::People, D::Ground).of("fears_hunger").ink(2).even(),
+    view("fright", F::People, D::Arcs).of("told_of_hunger").ink(2).whole(drawn!(folk::fright)).says(folk::says_fright).empty("view.empty.no_fright"),
     view("group", F::People, D::Ground).needs(Needs::GroupOfPeople).of("group_share").ink(3).even(),
     // Work and money.
     view("wage", F::Work, D::Ground).of("wage").ink(0).even(),
@@ -124,6 +127,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("looking", F::Work, D::Ground).of("idle").ink(2).even().whole(drawn!(folk::looking)),
     view("power", F::Work, D::Ground).of("power").ink(5).by_ratio().empty("view.empty.no_power"),
     view("lending", F::Work, D::Discs).of("deposits_loans").ink(3).whole(drawn!(folk::lending)).says(folk::says_lending).empty("view.empty.no_banks"),
+    view("fears_loss", F::Work, D::Ground).of("fears_loss").ink(2).even(),
     view("on_trust", F::Work, D::Discs).of("on_trust").ink(2).empty("view.empty.nobody_owes"),
     // Ways.
     view("traffic", F::Ways, D::Flows).of("traffic").may(GOOD_OR_WAY).whole(drawn!(roads::traffic)).says(roads::says_way).empty("view.empty.no_traffic"),

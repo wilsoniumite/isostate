@@ -2,13 +2,14 @@
 //!
 //! | | |
 //! |---|---|
-//! | `tree` | which patches are wanted round an eye, and which of those ready are shown |
+//! | `tree` | which patches are wanted round an eye, and which of those ready is seen where |
 //! | `marks` | what a patch depends on, boiled down to one number |
 //! | `dress` | a patch laid once, dressed for a month |
 //!
 //! [`look`] is called for every picture and must never wait. It only hands out work and
 //! takes in what is finished. A patch stays as it is until the one that takes its place
-//! lies ready, so nothing vanishes for a moment.
+//! lies ready, so nothing vanishes for a moment. While the eye moves, work goes first to where it is
+//! going ([`Stage::heads_for`]), for by the time that is done it is there.
 //!
 //! What a patch looks like depends on the sight, the season and its place, and on nothing
 //! that was drawn before. So it does not matter in which order patches are made, or by how
@@ -20,10 +21,10 @@ pub(crate) mod tree;
 
 use crate::ground::lay::{Laid, lay};
 use crate::ground::relief::Relief;
-use crate::ground::{Scope, Taken, TakenRing, detail_of, side_m};
+use crate::ground::{LARGEST, Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
-use crate::{Eye, GroundInk, GroundMesh, Patch, PatchKey, Stage, When, fields, things, wild, woods};
+use crate::{Eye, GroundInk, GroundMesh, Part, Patch, PatchKey, Stage, When, fields, things, wild, woods};
 use kit::{Kit, Piece};
 use land::Terrain;
 use record::Sight;
@@ -40,6 +41,8 @@ const CHECK_EVERY: u64 = 24;
 const A_PICTURE: usize = 8;
 /// Steps of a year in which seasons are drawn.
 const SEASONS: f32 = 48.0;
+/// The smallest patch in which no fields are told apart. It is made in a fifth of the time of the next finer one.
+const FAR: u8 = crate::ground::net::LAST_FINE + 1;
 
 /// What is worked out once for a region, by whichever thread needs it first.
 type Lasting = Arc<OnceLock<Relief>>;
@@ -67,6 +70,12 @@ pub(crate) struct Inside {
     calls: u64,
     roots: Vec<PatchKey>,
     wanted: Vec<PatchKey>,
+    /// Where the eye is going, and what will be in view there, the most urgent first. Nothing while it rests.
+    pub goal: Option<Eye>,
+    ahead: Vec<PatchKey>,
+    pub stands: Stands,
+    /// All of these together, for whoever begins on one after a while and asks if it is still wanted.
+    still: Arc<Mutex<Vec<PatchKey>>>,
     /// Larger ones that hold them, to fall back on.
     behind: Vec<PatchKey>,
     showing: BTreeSet<PatchKey>,
@@ -74,6 +83,43 @@ pub(crate) struct Inside {
 
 /// What the last call was about.
 struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 }
+
+/// The height of the ground on which the eye stands: it comes after the ground it looks at as if by a spring,
+/// and never swings beyond it.
+#[derive(Default)]
+pub(crate) struct Stands { is: Option<Standing> }
+struct Standing { eye: Eye, at: f64, there: f64, speed: f64, when: std::time::Instant }
+
+impl Stands {
+    /// How stiff the spring is, for each second: half a second and it is there.
+    const PULLS: f64 = 10.0;
+
+    pub fn lag(&self) -> f32 { self.is.as_ref().map_or(0.0, |s| (s.at - s.there) as f32) }
+
+    /// True while it is on its way.
+    // A picture is made for somebody who looks at it, and goes by his clock.
+    #[allow(clippy::disallowed_methods)]
+    fn follow(&mut self, eye: &Eye, there: f64) -> bool {
+        let now = std::time::Instant::now();
+        let same = |s: &Standing| {
+            let step = (eye.at[0] - s.eye.at[0]).hypot(eye.at[1] - s.eye.at[1]);
+            // Whoever goes elsewhere at once is there at once.
+            step < 0.5 * s.eye.far && (eye.far / s.eye.far.max(1.0)).ln().abs() < 0.7
+        };
+        let Some(s) = self.is.take().filter(same) else {
+            self.is = Some(Standing { eye: *eye, at: there, there, speed: 0.0, when: now });
+            return false;
+        };
+        let dt = now.duration_since(s.when).as_secs_f64().min(0.1);
+        let (off, fades) = (s.at - there, (-Self::PULLS * dt).exp());
+        let pull = s.speed + Self::PULLS * off;
+        let (off, speed) = ((off + pull * dt) * fades, (s.speed - Self::PULLS * pull * dt) * fades);
+        let rests = off.abs() < 2.0e-5 * eye.far && speed.abs() < 2.0e-4 * eye.far;
+        self.is = Some(if rests { Standing { eye: *eye, at: there, there, speed: 0.0, when: now } } else { Standing { eye: *eye, at: there + off, there, speed, when: now } });
+        !rests
+    }
+    fn settle(&mut self) { if let Some(s) = &mut self.is { (s.at, s.speed) = (s.there, 0.0); } }
+}
 
 struct Ready {
     patch: Arc<Patch>,
@@ -94,6 +140,8 @@ struct Finished { key: PatchKey, region: u64, news: u64, what: Outcome }
 enum Outcome {
     /// It is right as it is.
     Same,
+    /// The eye had moved on before anybody began.
+    Dropped,
     Made { made: Made, laid: Arc<Laid>, marks: Marks },
     Failed,
 }
@@ -120,6 +168,10 @@ impl Inside {
             calls: 0,
             roots: Vec::new(),
             wanted: Vec::new(),
+            goal: None,
+            ahead: Vec::new(),
+            stands: Stands::default(),
+            still: Arc::default(),
             behind: Vec::new(),
             showing: BTreeSet::new(),
         }
@@ -135,6 +187,8 @@ impl Inside {
         self.in_work.clear();
         self.failed.clear();
         self.wanted.clear();
+        self.ahead.clear();
+        self.stands = Stands::default();
         self.showing.clear();
     }
 }
@@ -151,6 +205,8 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
     let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
     if fresh { inside.news += 1; }
+    let leans = inside.stands.follow(eye, crate::pick::ground_m(&sight.land, eye.at));
+    let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
     let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
     if moved {
         let watch = Watch::of(eye, &sight.land, inside.hills);
@@ -159,12 +215,34 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
         // something behind what is still missing.
         inside.wanted.sort_by_cached_key(|k| (watch.urgent(*k), *k));
         inside.behind = tree::behind(&inside.wanted);
+        inside.ahead = goal.map_or(Vec::new(), |goal| {
+            let watch = Watch::of(&goal, &sight.land, inside.hills);
+            let mut all = tree::wanted(&inside.roots, &watch);
+            all.retain(|k| watch.sees(*k));
+            all.sort_by_cached_key(|k| (watch.urgent(*k), *k));
+            all
+        });
+        if let Ok(mut still) = inside.still.lock() {
+            still.clear();
+            for list in [&inside.roots, &inside.wanted, &inside.ahead, &inside.behind] { still.extend(list); }
+            still.extend(inside.ahead.iter().filter(|k| k.size <= FAR).map(|k| tree::holder(*k, FAR)));
+            still.sort_unstable();
+        }
         inside.last = Some(Last { sight: sight.clone(), eye: *eye, when, watch, hills: inside.hills });
     }
     let came = take_in(stage, A_PICTURE);
     let most = stage.inside.threads * 2;
     hand_out(stage, most, false);
-    if came || moved { show(stage) } else { false }
+    (came || moved) && show(stage, false) || leans
+}
+
+/// The eye it will be in a moment. Coming nearer it comes to rest where it is going. While it is pushed along
+/// over the land the point it goes to runs on before it, and what lies further that way is wanted next.
+fn further_on(now: &Eye, goal: &Eye) -> Eye {
+    const FURTHER: f64 = 3.0;
+    if (goal.far / now.far.max(1.0)).ln().abs() > 0.05 { return *goal; }
+    let on = |i: usize| goal.at[i] + ((goal.at[i] - now.at[i]) * FURTHER).clamp(-now.far, now.far);
+    Eye { at: [on(0), on(1)], ..*goal }
 }
 
 /// Puts what has become ready among the rest. True if anything new came.
@@ -179,6 +257,7 @@ fn take_in(stage: &mut Stage, most: usize) -> bool {
         stage.inside.in_work.remove(&f.key);
         let calls = stage.inside.calls;
         match f.what {
+            Outcome::Dropped => {}
             Outcome::Same => if let Some(r) = stage.inside.ready.get_mut(&f.key) { (r.news, r.checked) = (f.news, calls); },
             Outcome::Failed => {
                 stage.inside.failed.insert(f.key, f.news);
@@ -226,8 +305,15 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     let idle = |k: &PatchKey| !inside.in_work.contains(k) && inside.failed.get(k).is_none_or(|n| *n < inside.news);
     let mut start: Vec<PatchKey> = Vec::new();
     let first = inside.roots.iter().filter(|r| last.watch.sees(**r));
-    let later: &[PatchKey] = if at_once { &[] } else { &inside.behind };
-    for k in first.chain(&inside.wanted).chain(later) {
+    // Where nothing but the coarsest is there, a patch of the size from which on one sees no fields is made
+    // before the finer ones on it: it takes a fifth of the time of one of them and stands for four and more.
+    let bare = |k: &&PatchKey| k.size < FAR && !inside.ready.contains_key(*k) && (k.size + 1..=FAR).all(|s| !inside.ready.contains_key(&tree::holder(**k, s)));
+    let coarse: Vec<PatchKey> = if at_once { Vec::new() } else { inside.ahead.iter().chain(inside.wanted.iter().filter(|k| last.watch.sees(**k))).filter(bare).map(|k| tree::holder(*k, FAR)).collect() };
+    let (ahead, later): (&[PatchKey], &[PatchKey]) = if at_once { (&[], &[]) } else { (&inside.ahead, &inside.behind) };
+    // What is in view stands first among those wanted. Then all that is coarsest, also out of view: it is seen
+    // wherever the eye turns to before anything finer is there.
+    let in_view = inside.wanted.iter().filter(|k| last.watch.sees(**k));
+    for k in first.chain(&coarse).chain(ahead).chain(in_view).chain(&inside.roots).chain(&inside.wanted).chain(later) {
         if free == 0 { break; }
         if inside.ready.contains_key(k) || !idle(k) || start.contains(k) { continue; }
         // Whoever waits for a picture waits for what is on it.
@@ -257,6 +343,7 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
             relief: relief.clone(),
             kit: stage.kit.clone(),
             old: inside.ready.get(k).map(|r| (r.laid.clone(), r.marks)),
+            still: (!at_once).then(|| inside.still.clone()),
         })
         .collect();
     for job in jobs {
@@ -265,7 +352,8 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
         let task = move || {
             let (key, region, news) = (job.key, job.region, job.news);
             // One patch that cannot be made must not take the picture down with it.
-            let what = catch_unwind(AssertUnwindSafe(|| make(&job))).unwrap_or(Outcome::Failed);
+            let dropped = job.old.is_none() && job.still.as_ref().is_some_and(|s| s.lock().is_ok_and(|s| s.binary_search(&key).is_err()));
+            let what = if dropped { Outcome::Dropped } else { catch_unwind(AssertUnwindSafe(|| make(&job))).unwrap_or(Outcome::Failed) };
             if let Ok(mut box_) = inbox.lock() { box_.push(Finished { key, region, news, what }); }
         };
         match &stage.inside.pool {
@@ -275,41 +363,57 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     }
 }
 
-/// Chooses what is shown. True if that is another set than before.
-fn show(stage: &mut Stage) -> bool {
+/// Chooses what is seen where. True if that is anything else than before. For a picture by command, in which
+/// everything in view is there, nothing coarse stands in for what lies beyond its edge.
+fn show(stage: &mut Stage, whole: bool) -> bool {
     let inside = &mut stage.inside;
     let Some(last) = &inside.last else { return false };
-    let keys = {
+    let mut keys = {
         let ready = &inside.ready;
-        tree::shown(&inside.roots, &last.watch, &|k| ready.contains_key(&k))
+        tree::seen(&inside.roots, &last.watch, &|k| ready.contains_key(&k))
     };
-    let mut patches = Vec::with_capacity(keys.len());
-    for k in &keys {
-        if let Some(r) = inside.ready.get_mut(k) {
+    if whole { keys.retain(|(of, at)| of == at || last.watch.sees(*at)); }
+    let mut parts = Vec::with_capacity(keys.len());
+    for (of, at) in &keys {
+        if let Some(r) = inside.ready.get_mut(of) {
             r.shown = inside.calls;
-            patches.push(r.patch.clone());
+            let (lo, side) = (bounds_of(*at).lo.m(), side_m(at.size));
+            parts.push(Part { patch: r.patch.clone(), from: [lo.0, lo.1 + side], wide_m: side });
         }
     }
-    inside.showing = keys.iter().copied().collect();
+    let missing: BTreeSet<PatchKey> = if whole { BTreeSet::new() } else { inside.wanted.iter().filter(|k| !inside.ready.contains_key(*k)).map(|k| tree::holder(*k, LARGEST)).collect() };
+    let under: Vec<Arc<Patch>> = missing.iter().filter_map(|k| inside.ready.get(k)).map(|r| r.patch.clone()).collect();
+    inside.showing = keys.iter().map(|k| k.0).collect();
+    let keys = &inside.showing;
     if inside.ready.len() > keys.len() + SPARE {
         // One that lies ready and waits for its brothers is not spare. If it went, it would be made
         // again and go again for ever, and the fine picture would never come.
-        let wanted: BTreeSet<PatchKey> = inside.wanted.iter().chain(&inside.behind).copied().collect();
+        let wanted: BTreeSet<PatchKey> = inside.wanted.iter().chain(&inside.ahead).chain(&inside.behind).copied().collect();
         let mut spare: Vec<(u64, PatchKey)> =
             inside.ready.iter().filter(|(k, _)| !inside.showing.contains(*k) && !wanted.contains(*k) && !inside.roots.contains(*k)).map(|(k, r)| (r.shown, *k)).collect();
         spare.sort_unstable();
         let over = spare.len().saturating_sub(SPARE);
         for (_, k) in spare.into_iter().take(over) { inside.ready.remove(&k); }
     }
-    let same = patches.len() == stage.patches.len() && patches.iter().zip(&stage.patches).all(|(a, b)| Arc::ptr_eq(a, b));
-    if !same { stage.patches = patches; }
+    let alike = |a: &[Arc<Patch>], b: &[Arc<Patch>]| a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Arc::ptr_eq(a, b));
+    let mut same = alike(&under, &stage.under);
+    if !same { stage.under = under; }
+    let there = parts.len() == stage.parts.len() && parts.iter().zip(&stage.parts).all(|(a, b)| Arc::ptr_eq(&a.patch, &b.patch) && a.from == b.from && a.wide_m == b.wide_m);
+    if !there {
+        same = false;
+        // A patch that is seen in several places is one patch.
+        let mut met: BTreeSet<PatchKey> = BTreeSet::new();
+        stage.patches = parts.iter().filter(|p| met.insert(p.patch.key)).map(|p| p.patch.clone()).collect();
+        stage.parts = parts;
+    }
     !same
 }
 
 pub(crate) fn finish(stage: &mut Stage) {
+    stage.inside.stands.settle();
     loop {
         take_in(stage, usize::MAX);
-        show(stage);
+        show(stage, true);
         let most = stage.inside.threads * 4;
         hand_out(stage, most, true);
         if stage.inside.in_work.is_empty() { break; }
@@ -337,6 +441,8 @@ struct Job {
     relief: Lasting,
     kit: Arc<dyn Kit>,
     old: Option<(Arc<Laid>, Marks)>,
+    /// What is wanted by the time somebody begins on it.
+    still: Option<Arc<Mutex<Vec<PatchKey>>>>,
 }
 
 fn make(job: &Job) -> Outcome {

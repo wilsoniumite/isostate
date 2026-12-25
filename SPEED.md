@@ -2,6 +2,110 @@
 
 Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
+## The night of 25 December 2026: second shops, and why each year took longer than the last
+
+Small regions (`--quick --cut 120,160 --before 0`), luck 1, seconds of work on one thread (`--stopwatch --work`), main of that night before (558d1209) and after, side by side on a computer that others kept full: on a quiet one
+all of them would be some third less, and a single run lies up to a tenth beside its mean. About half of it comes of the cuts and half of there being fewer shops. The steps of 1753:
+
+| | Planet 7 | Planet 5 |
+|---|---|---|
+| The whole year | 73 → **61** | 103 → **93** |
+| · people | 18.0 → 14.9 | 22.5 → 19.1 |
+| · trade | 5.0 → 3.3 | 8.6 → 5.8 |
+| · water for the fields | 1.9 → 1.1 | 0.2 |
+| Markets | 8.4 → 6.2 | 12.4 → 9.5 |
+| · who trusts whom | 2.7 → 1.4 | 4.2 → 2.3 |
+| What people hear | 5.3 → 3.6 | 6.5 → 5.1 |
+
+Year by year on planet 7, 1750 to 1754: 39, 54, 68, 73, 76 before, and 38, 51, 60, 61, 62 after. From the third year to the fifth that is 4 in 100 more, for 3 in 100 more people. The aim, a fourth year that is a third quicker, is not reached.
+
+**Eleven years, held against each other by a second pair of eyes** the same morning, with what a thing cost a house put right and builders' plans that sleep (`quick_year`) in as well; the computer as full as before:
+
+| | 1750 | 1752 | 1754 | 1756 | 1758 | 1760 |
+|---|---|---|---|---|---|---|
+| Planet 7, the whole year | 36 | 55 | 54 | 51 | 48 | 57 |
+| · trade | 1.2 | 2.8 | 2.9 | 3.0 | 3.2 | 4.5 |
+| · who trusts whom | 0.6 | 1.4 | 1.4 | 1.5 | 1.6 | 2.3 |
+| Planet 5, the whole year | 52 | 78 | 83 | 98 | 114 | 103 |
+| · trade | 2.0 | 4.6 | 6.8 | 9.7 | 11.9 | 11.5 |
+| · who trusts whom | 0.7 | 2.0 | 3.0 | 4.7 | 7.1 | 8.2 |
+
+On planet 7 the growth has stopped. **On planet 5 it has not:** from 1752 to 1760 people grow by an eighth, the houses from 259 to some 400, and trade and who trusts whom to two and a half and four times what they were. That is the square of the sellers,
+and a cheaper pair does not take it away. What would is that a buyer asks only the few who sell cheapest, or those from whom he has always bought; it changes histories.
+
+**Why it grew.** Three in five of the merchants' houses did not earn half a living and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
+empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
+their number settles.
+
+**What was cut,** each a commit that changes no history. The largest first.
+
+| What was done in vain | |
+|---|---|
+| Of every good, every family asked each of its eight benches what of it is theirs, also where none lay in the house, and where no bench has a use for it | `Group::worked`, `Group::benched_of` |
+| Whenever a field changed its market every group of the town was copied whole, before it was known whether anybody goes along | `people/along.rs`, `cut` |
+| At every stall for every buyer all his promises were gone through, and for each two a tree of all pairs of the country was searched. Now each seller and each buyer is looked up once for the day, and what a seller knows of his buyers lies side by side | `world/market_day.rs`, `who_trusts_whom`; `cost::seller` |
+| Every house asked some thousand times a day what the carriers of two towns want for a tonne, by place on the cart, and got the same few numbers | `trade/legs.rs`, `ask_at_inns` |
+| Each day the whole larder was gone through to see whether something of it was grown and met that day | `people/own.rs`, `sell` |
+| A purse was found at the desk of its town by halving a list of ten thousand | `books/desk.rs`, `places` |
+| The three tanners whom a mill owes for hides were looked for among the wages of its hundred hands | `Books::on_trust` |
+| Farmers who wanted a lake for their fields had it reckoned behind walls of up to sixty metres when one of twelve held water enough. In dry country more of them ask every year, and by 1754 it was 4 in 100 of all work | `cost/dams.rs`, `best_dam` |
+
+**Who trusts whom** still goes by pair, but a pair is a few sums now and one look into a short list, and whoever owes more than he has is told no before that. It still grows with sellers times buyers.
+
+**What is left is flat.** After these cuts no single function takes much more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, before `quick_year` has kept with each what follows from its stages) and what families buy (8). `ask.py` and `prof.py` in
+`D:/WS/isostate-work/scratch/quick-shops` say of any function who calls it and where its time goes.
+
+## The small hours of 25 December 2026: people, and the plans of builders
+
+Seconds of work on one thread in 1751 (`--stopwatch --work`): main of half past two that night (558d1209), the same with the first cuts of `quick_shops` (books, trade, markets, benches), and with
+those of `quick_year` on top. All programs of a row ran side by side while others were at work, so go by the shares and not by the seconds. The marks are the same: six small countries
+(planets 7 and 5 with two kinds of luck, 1900 and 1990), and the whole region of planet 7 for two years. The second pair of eyes held them on planet 3, and on planet 12 with sixteen edits on the way, for two years each, and lived six countries (planets 7 and 5, new land, edits, 1900, 1990) with a program that
+takes no short cut and says so where one would have been wrong (every sleeping plan lived on a copy, every kept list made again, every bench asked for everything): the same marks, and not one word.
+
+| 1751 | Planet 7, small region | Planet 5, small region | Planet 7, whole region |
+|---|---|---|---|
+| All of the year | 55.0 → 50.2 → **44.1** | 72.3 → 68.6 → **61.6** | 293 → **246** |
+| · people | 13.5 → 11.6 → **9.2** | 15.4 → 13.8 → **11.2** | 63.9 → **47.5** |
+| · building | 8.3 → 8.2 → **5.7** | 10.9 → 11.2 → **8.0** | 39.4 → **29.0** |
+| · what everybody hears | 4.5 → 4.0 → **3.4** | 5.3 → 4.9 → **4.3** | 23.1 → **18.2** |
+| How often building asks for memory, millions | 29.7 → **7.2** | 41.3 → **10.5** | 134 → **32** |
+
+The first year of a beginning in 1900 (planet 7, small region) comes down from 98 to **82**, and of one in 1990 from 115 to **106**; there `works` weighs more, and so does whatever looks for places to found something.
+
+**Plans.** They were an eighth of the year by then, and no longer three tenths, since `quick`.
+
+| What was done in vain | |
+|---|---|
+| Lists of goods and hours for a fortnight, half a year and the end, made anew at each look, though the stages had not moved for weeks | `building/src/stages.rs`: kept beside the stages, which can be changed only through two doors that forget them |
+| Six thousand plans opened every day, four times over, though more than a quarter of them could do nothing: they wait for a lender, have no coin, or nothing of theirs is sold today | `project::Nap`: what has to be known for that lies side by side for all plans, and `Building::wake` is the door for whoever changes one from outside |
+| Whether a good can be had, asked for all 330 goods in each town | asked for those that somebody builds of |
+
+**People.** "What they buy" was the largest step. In a small region families stand before a stall 2.8 million times a year; 2.2 million times it is their week for it, and 1.25 million times they bid. Of these
+bids 98 in 100 are for something that is on sale. That does not fill them: with those for the bench there were 1.51 million in 1751, and 1.07 million of them got anything (counted by the second pair of eyes, with bold founders in). But
+who will go home with nothing cannot be known beforehand, for sellers name their prices on the same day, and what buyers did not get stands on the board that evening as `unmet` and `short`, by which others act. So there is nothing to be left
+out there without another history. What could be left out:
+
+| What was done in vain | |
+|---|---|
+| Each larder of sixty things searched for every good of the day, by the kitchen, the bench and the field in turn | `people/src/lying.rs`: gone through once in the morning |
+| All benches asked for every good, also when somebody hears what was bought | `Bench::goods`: a bit for each good that a bench has to do with |
+| One in five worked out four prices with nothing in the purse that was free for it | `buying::goods` looks into the purse first |
+| The prices of the far market added up by each family for each day of the week to come | `journeys::stalls`, once a day for the town |
+| Two hundred goods gone through seven times to see what a home has used up of forty | `using::week` |
+| A town asked for all the houses of each family, three times over, whenever a village changed its market. In 1990 that is every day | `along::cut` |
+| Coin and goods rounded by `libm`: one in a hundred of a year for the whole game | `base::maths::nearest`, held against `libm` on 1,800 million numbers |
+
+**Tried and left out.** *Sharing out a town's households* among threads, which this page asked for since 24 December: the towns of a region are nearly alike in size, and the largest keeps one thread for
+1.8 seconds of the 22 that acting takes in a small region. On eight threads the least that acting can take is 2.8, so nobody waits for it. In 1990 there are large towns, but there all people together are only a quarter of what acts. *Putting the fields of a plan side by side that are looked at every day*: no difference.
+
+**What would change a history,** and is not done. What each would give is reckoned from the profile and not tried.
+
+* **Homes settle their week in one run.** A run in the books does as much as its scarcest thing allows, so whatever a home uses up is a run of its own, some forty a week for each family. A run that takes of each thing as much as is
+  there would be one. About 1 in 100 in `people`, and a good part of the 3 in 100 that the books need for all runs. What is eaten would be the same, but not the order in which the day's runs are drawn.
+* **Plans that stand still go to market once a week.** Half of the plans that do anything on a day stand still. Most of them have a little coin, so they bid for their goods on every market day, and have done so in vain for weeks.
+  Some 2 in 100, and what their bids cost the markets. (Counted before builders took their coin home while nothing goes forward: since then fewer of them have any.)
+* **Whoever has less than a penny for a thing does not go for it.** One bid of families in seven is for less than a penny. Less than 1 in 100, and what those bids cost the markets.
+
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds
 
 Small regions (`--quick --cut 120,160 --before 0`), seconds of work on one thread (`--stopwatch --work`), main of 22:46 that evening
@@ -75,7 +179,7 @@ The mark of the first year is the same under all four, and under `shipped`, whic
 - **Later years no longer get slower and slower.** The tenth year of a whole region took half as long again as the second. Half of that was one thing: whenever a household died out, every street of the region was asked whose houses stood in it.
 - **The wait before a game** is some 18 seconds for a whole region, and was 31. (The making of the planet comes before it, the first time.)
 - **More than sixteen threads help nobody.** The game now takes no more than that for the world. With 47 a year took a quarter longer whenever something else ran on the computer.
-- **What is left** is builders with their tens of thousands of plans, then households, then towns.
+- **What is left** is spread thin. No single line of the program takes two in a hundred of a year any more. The largest parts are people (a fifth), then building, fields and towns (a tenth each).
 
 ## Before and after
 
@@ -124,7 +228,26 @@ It prints what the beginning took, and for each year every step of a day: second
 
 ## Where a year goes now
 
-Whole region, 1751, undisturbed. About 4,000 groups, 900 works, 29,000 tracts, 190,000 promises, and tens of thousands of plans that are not over.
+Whole region of planet 7, 1751, one thread, on 25 December 2026 while others were at work (every step took up to twice as long as by itself, so go by the shares): 3,100 groups, 1,200 works, 25,400 plans that are not over.
+
+| Step | Main of that night | Now | In 100 |
+|---|---|---|---|
+| The parts act | 191 | 157 | 64 |
+| · people | 63.9 | 47.5 | 19 |
+| · building | 39.4 | 29.0 | 12 |
+| · fields | 24.7 | 24.3 | 10 |
+| · towns | 23.6 | 23.4 | 10 |
+| · trade | 25.8 | 19.8 | 8 |
+| · works | 7.4 | 7.2 | 3 |
+| · banks, state, knowing | 5.7 | 5.6 | 2 |
+| Markets | 37.9 | 30.7 | 13 |
+| Everybody hears | 23.1 | 18.2 | 7 |
+| Night | 16.3 | 16.0 | 7 |
+| Acts carried out | 13.6 | 13.4 | 5 |
+| Morning | 5.3 | 5.2 | 2 |
+| **All** | **293** | **246** | |
+
+The same a day earlier, undisturbed, with eight threads beside one, before law, coin and trade had grown. About 4,000 groups, 900 works, 29,000 tracts, 190,000 promises, and tens of thousands of plans that are not over.
 
 | Step | One thread | before | Eight | before |
 |---|---|---|---|---|
@@ -167,9 +290,7 @@ One commit for each, with its figures. The largest first.
 
 ## What to change, in this order
 
-**1. Builders: tens of thousands of plans.** Three tenths of all the work. At the end of 1751 there are 35,500 in a whole region: 5,300 wait to begin, 7,700 rise, and 22,400 stand still. Whether it rises or stands still, each looks every day what is sold today, and adds up its bill once or twice a week, again for the loan it asks for. What a plan takes in the next weeks changes only when its stages do: kept with it as two short lists (goods, hours), the bill is one look at the prices for each. *Gives:* by my guess a third of building. Half a day. No history moves. Why two plans in three stand still is another question, and a larger one than speed.
-
-**2. Share out a town's households.** `people` gives each town to one thread, and towns are of very different size. The groups of a town look at one shelf and change what stands beside it (`Town::week_of`), so what they share has to be read once and written after them, in batches as `works` does it. *Gives:* a second or two on eight threads and more on sixteen. A day or two, when nobody else is in `people`.
+**1. Builders' plans** and **2. a town's households:** done or not worth it, see the head of this page (25 December 2026). Why two plans in three stand still is another question, and a larger one than speed.
 
 **3. Let the land grow a seventh each day,** with a week's weather at once. Growing is more than a quarter of `fields`. *Gives:* 2 to 3 seconds of work. Some hours, after `harvests`. Histories move a little, so do it before tuning.
 

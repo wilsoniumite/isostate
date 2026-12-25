@@ -61,7 +61,7 @@ impl LookRow {
 fn four(v: Vec3, w: f32) -> [f32; 4] { [v.x, v.y, v.z, w] }
 
 /// Everything but what a map view adds.
-pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades: Option<&[Shade; SHADES]>, narrow: bool) -> SceneRow {
+pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades: Option<&[Shade; SHADES]>, narrow: bool, many: u32) -> SceneRow {
     let s = view.stands;
     let fine = |v: f64| v.rem_euclid(FINE_M) as f32;
     let cloud = |v: f64, pace: f64| (v / CLOUD_M + seconds * pace).rem_euclid(CLOUD_CELLS) as f32;
@@ -89,7 +89,7 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades:
         ],
         drift: [fine(seconds * -0.6), fine(seconds * 0.8), view.dots_a_metre(view.near) * view.near, sun.up.clamp(0.0, 1.0)],
         cut: [0.0; 4],
-        focus: [view.far, if narrow { 1.6 } else { 0.0 }, f32::MAX, 0.0],
+        focus: [view.far, if narrow { 1.6 } else { 0.0 }, f32::MAX, many as f32],
         overlay: [0.0, 0.0, 1.0, 1.2],
         shade_dot: [1.0; 4],
         shade_slack: [0.0; 4],

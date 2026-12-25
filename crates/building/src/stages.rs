@@ -54,7 +54,7 @@ struct Needs { from: [u16; 8], all: Vec<Need> }
 
 /// Goods to be laid and worn, and hours to be paid, in the next so many weeks.
 #[derive(Clone, Debug)]
-pub struct Takes { weeks: f64, pub goods: Vec<(GoodId, f64)>, pub hours: Vec<(TradeId, f64)> }
+pub struct Takes { pub weeks: f64, pub goods: Vec<(GoodId, f64)>, pub hours: Vec<(TradeId, f64)> }
 
 impl std::ops::Deref for Stages {
     type Target = [Stage];
@@ -116,7 +116,7 @@ impl Stages {
         out
     }
 
-    /// What the work of the next so many weeks will take.
+    /// What the work of the next so many weeks will take, kept for whoever asks for the same while again.
     pub fn takes<R>(&self, weeks: f64, look_at: impl FnOnce(&Takes) -> R) -> R {
         for kept in &self.ahead.takes {
             let kept = kept.get_or_init(|| Box::new(self.takes_in(weeks)));
@@ -124,7 +124,8 @@ impl Stages {
         }
         look_at(&self.takes_in(weeks))
     }
-    fn takes_in(&self, weeks: f64) -> Takes {
+    /// The same, worked out for this once.
+    pub fn takes_in(&self, weeks: f64) -> Takes {
         let mut goods: Vec<(GoodId, f64)> = Vec::new();
         for (stage, share) in self.iter().zip(self.shares(vec![weeks; self.places()])) {
             if share <= 0.0 { continue; }

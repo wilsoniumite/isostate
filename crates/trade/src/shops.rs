@@ -16,14 +16,18 @@ pub struct Shop {
     /// Who opened it on his own: `clerk`, `carrier` or `drover`. None for those of the first day and what came out of them.
     pub set_up: Option<&'static str>,
     pub since: Day,
-    /// It has not found its partners yet.
-    pub waits: bool,
-    /// What it sells, and what it adds to the price of that, which is what it goes by when it takes stock; what it really gained by its last
-    /// reckonings; and what feeds one family there.
+    /// It has stood long enough to be given up if it earns too little.
+    pub tried: bool,
+    /// While it has not found its partners yet: pounds that it asks for, and what whoever set it up thinks that it will earn in a year.
+    pub asks: Option<[f64; 2]>,
+    /// What it means to sell, and to add to the price of that; what it really gained by its last reckonings, which is what it goes by when
+    /// it takes stock; and what feeds one family there.
     pub sells: f64,
     pub adds: f64,
     pub gains: f64,
     pub living: f64,
+    /// What it has to gain in a year, or it is given up where others deal in the same (`House::has_to_gain`).
+    pub least: f64,
     /// Pounds that lie in its purses and on its shelves, and all it has less what it owes.
     pub coin: f64,
     pub stock: f64,
@@ -45,11 +49,13 @@ impl Trade {
                 families: h.families.iter().filter_map(|f| self.common.families.get(*f as usize)).map(|f| f.name.clone()).collect(),
                 set_up: h.set_up.map(|f| match f { Founder::Clerk => "clerk", Founder::Carrier => "carrier", Founder::Drover => "drover" }),
                 since: h.since,
-                waits: h.venture.is_some(),
+                tried: h.is_tried(look),
+                asks: h.venture.map(|v| [v.coin as f64, (v.coin * v.earns) as f64]),
                 sells,
                 adds: sells * h.habit.margin.max(0.0),
                 gains: h.gains as f64,
                 living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()),
+                least: h.has_to_gain(look, &self.common),
                 coin: h.coin(look).to_f64(),
                 stock: h.stock(look),
                 worth: h.worth as f64,

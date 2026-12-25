@@ -12,7 +12,7 @@ use crate::town::TownFarm;
 use base::*;
 use board::Look;
 use facts::Ware;
-use judging::{Costs, Lacks, Of, REMEMBERS, keeps_at};
+use judging::{Costs, Of, REMEMBERS, keeps_at};
 
 /// Once a week: how the market of the town stood in what beasts eat and engines burn.
 pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
@@ -34,7 +34,7 @@ pub(crate) fn weeks(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, hurt
     let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { return 1.0 };
     let Some(now) = line.price.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { return 1.0 };
     let usual = line.long.or(line.slow).map_or(now, Price::to_f64).max(1e-12);
-    let lacks = tf.lived.reckons(look.givens, Of::Good(good), &Lacks::of_anything(look.givens));
+    let lacks = look.board.reckons_in_trade(look.givens, town, Of::Good(good), &tf.lived.short_of(Of::Good(good)).copied().unwrap_or_default());
     let costs = Costs { waits: prices::patience(look, tf.key), wastes: cost::wastes(look, town, good, usual) };
     1.0 + keeps_at(&lacks, hurt * now / usual, costs, now / usual)
 }

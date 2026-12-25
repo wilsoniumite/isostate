@@ -41,8 +41,8 @@ A bank is described by these four, by the tools it uses, and by the places where
 | What price do I reckon with? | whoever buys or sells | there, and shared |
 | What will it fetch next year, or in twenty, and is a sack worth keeping until then? | farmers who choose a crop or plant a wood, whoever has corn, coin and a dry roof | there, and shared since 25 December 2026 by farms, families with corn of their own, merchants, mills and homes; below |
 | When do I take up something new? | works, farms, homes | there, and mostly shared |
-| How much do I keep? | whoever has a store or a purse | there, and shared since 24 December 2026 by homes, benches, works, merchants and farms; what others fear is still to come ([22](22-who-hears-whom.md)); below |
-| How likely am I to lose this? | whoever lends, lets others wait, puts coin into a venture or believes a bill | there, and shared since 24 December 2026; what others have lost is still to come ([22](22-who-hears-whom.md)) |
+| How much do I keep? | whoever has a store or a purse | there, and shared since 24 December 2026 by homes, benches, works, merchants and farms; since the 25th what others have run short of counts too ([22](22-who-hears-whom.md)); below |
+| How likely am I to lose this? | whoever lends, lets others wait, puts coin into a venture or believes a bill | there, and shared since 24 December 2026; since the 25th what others have lost counts too ([22](22-who-hears-whom.md)) |
 | What is a thing worth that nobody sells? | founders, homes, builders, merchants | in many forms. Most go by what the few keenest would pay, as if all would |
 | What do I do with my price while I cannot sell, or cannot buy? | makers, landlords, councils, builders | for selling mostly shared, for buying not at all |
 | How much of what I have do I risk on something new?† | founders, councils, landlords | in many forms |
@@ -52,7 +52,7 @@ A bank is described by these four, by the tools it uses, and by the places where
 
 **What it will fetch later.** A dear summer passes, and so does a cheap one. The further off the day, the less somebody goes by today and the more by what the thing has cost in all the years he has seen; ten years on, a third of what he has seen still counts. So a farmer sows what was dear last year, a little too much of it, and nobody plants an orchard on two dear summers. He also sees what stands in his neighbours' fields. A sack that is kept is worth what it will fetch on the day it is sold, less the wait, the rot and the room.†
 
-**How likely a loss is.** Whoever has lost coin asks more the next time, or keeps it. After calm years people ask little, and coin goes to whoever has an idea, even a foolish one. Patience is the part that never changes ([11](11-money-and-banks.md)). One sum serves all who ask: what somebody believed at first, times what that weighs, with what he lost, over that weight and what he risked. The first belief weighs as much as all he owned before he lost any of it, out for as long as he remembers.
+**How likely a loss is.** Whoever has lost coin asks more the next time, or keeps it. After calm years people ask little, and coin goes to whoever has an idea, even a foolish one. Patience is the part that never changes ([11](11-money-and-banks.md)). One sum serves all who ask: what somebody believed at first, times what that weighs, with what he lost, over that weight and what he risked. The first belief weighs as much as all he owned before he lost any of it, out for as long as he remembers. Since 25 December it is no longer the same for everybody: what those have been through whom he hears is weighed beside what the old people say, by the same sum. So the young, and whoever begins something, go by what is said around them, and whoever has seen much goes by that.†
 
 These two fears are learnt apart.† Who has gone hungry saves more, and who has lost a loan lends less.
 

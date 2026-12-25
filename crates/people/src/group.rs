@@ -110,6 +110,8 @@ pub(crate) struct WantNow {
     pub free: f32,
     /// What a week's use of it is worth in the middle of a shortage, beside what it usually costs ([`crate::stores`]).
     pub hurt: f32,
+    /// How often it reckons to run short of it, for how long and at what price, as of its last week: asked at every stall.
+    pub lacks: Option<[f32; 3]>,
 }
 
 impl WantNow {
@@ -129,7 +131,7 @@ impl WantNow {
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0, lacks: None }
     }
 }
 
@@ -223,6 +225,9 @@ pub(crate) struct Group {
     pub temper: Temper,
     /// What they have lost of coin that was out with others, and what is out now ([`crate::placed`]).
     pub lived: Lived,
+    /// Of a pound that is out for a year, what it believes to be lost before it has lost any itself, by [`judging::On`]; None until it
+    /// first asks ([`crate::placed`]).
+    pub believes: Option<[f32; judging::ON.len()]>,
     pub placed: Vec<Placed>,
     pub put_in: Vec<PutIn>,
     /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
@@ -393,6 +398,7 @@ impl Group {
             phase: who.why("days of its own").draw() as u32,
             temper: Temper::draw(givens, who, givens.get(&cost::WAITING)),
             lived: Lived::default(),
+            believes: None,
             placed: Vec::new(),
             put_in: Vec::new(),
             tight: 0.0,
@@ -539,15 +545,15 @@ impl Group {
     /// Hours a week that went into its benches lately.
     pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
     /// How much of a good in the store belongs to the benches and not to the kitchen.
-    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.worked.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
+    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.goods.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
     /// The same for whoever goes through a whole larder, and has asked once which goods any bench has to do with ([`Group::worked`]).
     pub fn benched_of(&self, worked: &Worked, good: GoodId, there: f64) -> f64 { if worked.has(good) { self.benched(good, there) } else { 0.0 } }
     /// Which goods its benches make or work up.
-    pub fn worked(&self) -> Worked { self.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.worked)) }
+    pub fn worked(&self) -> Worked { self.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.goods)) }
     /// Those with which more than one of its benches has to do: all stuff that two of them take is among them.
     pub fn shared(&self) -> Worked {
         let (mut once, mut twice) = (Worked::NONE, Worked::NONE);
-        for b in &self.benches { (once, twice) = (once.or(&b.worked), twice.or(&once.and(&b.worked))); }
+        for b in &self.benches { (once, twice) = (once.or(&b.goods), twice.or(&once.and(&b.goods))); }
         twice
     }
     /// Hours a day under promises, in its own trade and in others.

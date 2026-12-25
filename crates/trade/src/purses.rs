@@ -25,7 +25,7 @@ impl House {
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
         // What a pound laid out in a week brings him: what he adds to the price.
-        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, self.habit.margin) as f32;
+        self.purse_weeks = crate::stores::coin(look, self.home(), &self.broke, self.habit.patience, self.habit.margin) as f32;
         let weeks = self.purse_weeks as f64;
         let party = self.party();
         let [mut owes_for_goods, mut owed, mut bound] = [0.0; 3];
@@ -398,7 +398,7 @@ pub(crate) struct List { pub by: Party, pub purse: PurseId, pub town: TownId, pu
 
 /// Merchants put coin into a road or a canal for the freight it saves them, each for his part of the
 /// trade of his town, though its tolls may never pay him anything.
-pub(crate) fn for_a_road(houses: &[House], look: &Look, list: &List, gains: &board::Gains, tray: &mut Tray) {
+pub(crate) fn for_a_road(houses: &mut [House], look: &Look, list: &List, gains: &board::Gains, tray: &mut Tray) {
     let along = cost::along(look, gains, list.town);
     if along.trade <= 0.0 { return; }
     let at_home = |h: &&House| h.gone.is_none() && h.desks.first().is_some_and(|d| d.town == list.town && d.purse.is_some());
@@ -406,7 +406,7 @@ pub(crate) fn for_a_road(houses: &[House], look: &Look, list: &List, gains: &boa
     if all <= 0.0 { return; }
     let owners = look.books.owners(list.by);
     let a_part = list.coin / list.parts as f64;
-    for h in houses.iter().filter(at_home) {
+    for h in houses.iter_mut().filter(|h| at_home(&&**h)) {
         let Some(purse) = h.desks[0].purse else { continue };
         let me = Party::Merchant(h.id);
         let part = h.worth.max(0.0) as f64 / all;
@@ -422,6 +422,8 @@ pub(crate) fn for_a_road(houses: &[House], look: &Look, list: &List, gains: &boa
         let parts = shares as u32 + odd;
         if parts == 0 || parts as f64 * a_part > has { continue; }
         tray.book(me, 0, BookAct::Pay { from: purse, to: list.purse, most: Coin::from_f64(parts as f64 * a_part), why: Why::Founded });
+        // A share in a road is his, and pays him or not. Trade has not lost it.
+        h.paid_out += (parts as f64 * a_part) as f32;
         tray.book(me, 0, BookAct::Agree(own_deal(h.key.and(books::key_of_party(list.by).0).and(look.day.0 as i64 as u64), list.by, list.purse, me, purse, parts, look.day)));
     }
 }

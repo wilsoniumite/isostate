@@ -1,0 +1,11 @@
+# What does somebody see who opens a game near the ground and turns the wheel out before the land round him is made? All of
+# the land, coarse as it may be, and never a square of sea in it:
+#   iso-run view --game GAME --size 1280,720 --script crates/app/looks/just_opened.txt --out FOLDER/
+at largest 2500
+hover 640,420
+roll opened bare
+wait 2
+roll out_at_once bare
+wheel -20
+wait 1.5
+roll off

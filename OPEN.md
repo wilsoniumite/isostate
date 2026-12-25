@@ -91,13 +91,32 @@ each in the code first: some were done by their owner in the same hour.
   to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
   Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
-  middle one, but each town's own frights still weigh most. Whoever builds fear says whether that is enough. (j) A harvest that failed in the largest town of a region of 1850
+  middle one, but each town's own frights still weigh most. (It is enough for the fear of losing coin, which goes together in 2000: *What others have been through*, c.) (j) A harvest that failed in the largest town of a region of 1850
   moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
   A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town and what is on the road to it (`Common::crowd`), what each market
   in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
   spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
+* **What others have been through** (25 December; `iso-run fears`, treaties **What one believes before one has lived through it** and **What is bought to lie somewhere**, design
+  page 22; planet 5 is `--quick --number 5 --cut 120,160 --before 0`, six towns, ten in 1950 and 2000). (a) **From town to town it changes next to nothing,** and the page says so. The harvest of the
+  largest town spoiled in 1750 and 1751, three years, four kinds of luck with hearing and four without, by the second reader on the last form: at the worst its people reckon with 4.2 to 6.3 weeks of hunger a year where it was 4.2,
+  and in 21 other towns the part that is only heard rises by 0.0 to 3.8 days (16 of them under one), for which they would have up to 6 days of corn more. 300,400 people live at the end, and 300,500 where nobody hears anybody. In the last year 18.9 weeks of corn lay in the larders of the other towns, and 17.3 with nobody
+  hearing anybody: more in three kinds of luck, less in the fourth, so nothing to go by. Page 22 wanted the next valley's larders fuller. To get that the share of talk would have to go up threefold or more, or a hunger would have to be told more than calm years are, and neither was done.
+  (b) **Works do go by it:** after three years they reckon that what they lack is lacking for 10.1 weeks where it is 8.2 with nobody telling them (four kinds of luck), since a new shelf begins with what the market has lacked and not with three weeks. That is nearer to the truth, and what
+  they keep hardly changes (3.1 and 2.4 weeks). (c) **Moods of towns** go together in 2000 where it is about coin, and that comes of hearing. What people reckon to lose of a pound
+  lent on something new, without the straight line on which it climbs everywhere from the first day on (`--moods loses_venture`), goes together by 0.11 in 1750 (six histories), 0.16 in 1850 (four), 0.28 in 1950 (two) and 0.55 in 2000 (four, 0.47 to 0.63). With nobody hearing anybody it is 0.20, 0.16, 0.22 and 0.19 (0.05 to 0.33). It sways by a hundredth or two of
+  a point in a hundred, which no rate of interest shows. The fear of hunger does not: beyond what calm years would leave it goes together by 0.12 to 0.45 in 1750, 0.06 to 0.08 in
+  1950 and 0.14 to 0.15 in 2000 (0.21 to 0.47, 0.10 to 0.16 and 0.10 to 0.17 with nobody hearing anybody), since there is next to no hunger in those years to be told of. The 0.00 of `iso-run hears --moods` was for the most part the made-up fright, a hunger for each town by itself: then a mean of eight towns is nearly calm however far one hears
+  (`comparison/toys/fear-told.py`, six draws: 0.10 in 2000 for families and 0.16 for firms, 0.03 in 1750). With half of the hungers in common it is 0.59 and 0.66, and 0.51 in 1750. (d) **Stores that took themselves for a shortage:** about half of all that was wanted in vain in the first two years was only to lie somewhere (0.46 to 0.56 of its worth in eight histories). It no longer counts
+  as run short. Four years on two planets under four kinds of luck came out alike with it and without on planet 7 (14,800 and 15,300 deaths of hunger) and with more deaths on planet 5 (23,400 and 19,800, more in three of four). So the whole piece was held against main there under eight kinds of luck, three years: 3,640 and 3,500 deaths of hunger in the mean, more in five and fewer in three, and 305,400 and 305,700 alive. That is nothing, so this was a loop, and a weak one. Banks: planet 5 from 1850, six years, four kinds of luck, ten banks shut in two of them. From four weeks before to thirteen after, what is said of safe loans went down
+  by 0.03 points of 100 there and by 0.01 elsewhere, and other banks asked 0.16 less. In the seventeen weeks before it had gone up by 0.04. Under a law on interest it could not have shown in the rate anyhow. What is said of shares goes from nothing to 0.4 to 0.7 in the mean town (1.5 at the most), of safe loans
+  from 0.40 to 0.44 to 0.56, of ventures from 1.00 to 1.02 to 1.10, of goods on trust from 2.00 to 1.95. With nobody telling anybody (three kinds
+  of luck) families reckon to lose 0.20 on shares where it is 0.28, banks ask 10.7 for ventures where it is 10.3, and as many people live. (e) Nobody is told, and nobody remembers: what
+  savers lost with a bank, what merchants lost on the road, and what bills came to beyond the plan (`Board::came_to` is known everywhere at once). (f) How far somebody goes by others falls with the years he has seen, by `HEARD_FOR`, a guess of ten years. `OWN_KIND` and the shares of
+  `knowing::hearing` weigh in it as well. Whoever hears less of a hungry town is calmer: with the second kind of luck Crosshaven heard most of hungry Cuthfork
+  (25 words in 100 for its masters) and took 3.8 days a year of fear from it, Halstaithe (21) 1.9, Eadforce (24) and Blackford (11) 1.1, and Stillhaven (8) 0.7. No town was cut off altogether by ice or a range in these histories. **What savers lost with a bank** is the first thing to add: when a bank breaks theirs is the loss of which a whole town speaks, and as it is nobody hears a word of it, so page 22's sign (loans dearer in the next town) cannot come. It wants a row of its own in `judging::On`, since years of coin that lay safely in a bank would else make people think that no loan on a farm is ever lost. (g) A year of 1900 and one of 1990 on both planets came out as in main (469,600 and 469,800 people on planet 7 in 1900, 636,400 and 635,100 on planet 5; in 1990 837,300 and 839,300, and 1.20 and 1.19 million). With a second kind of luck, and once more with the bold founders on both sides, it was the same: never more than 2,000 people apart. But what an hour buys at the end of 1990 was a quarter to a third less than in main in three of those six pairs (1.25 to 1.61 where main had 1.91 to 2.26) and alike in the other three. Nobody has looked why. It costs 3 in 100 of a year,
+  nearly all of it the second slips for what is to lie somewhere; telling and hearing take under a thousandth of a second a day with 24 towns. (h) **Hope is not built.** The bold founders came into main as this was handed in. What a works brought beside what its founder reckoned with (`works::Origin` keeps his sum) would be a figure of `judging::Risked`, told and heard by what is there, and would move `Temper::hopes_of` in the one place where it is asked. Until then only the young hope as somebody of their own town did who has done well (treaty 216), and nobody hears of a success in the next town.
 * **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Thirteen guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each, `ON_STOCK`, `LEND_ON`) gave way to one sum and twelve of
   its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, `IN_A_HURRY`, `ENOUGH`, and `STEPS_AHEAD` in `people/making.rs`. So there is one rule now, and hardly fewer guesses.
@@ -458,8 +477,17 @@ What each mender said of their own work, before anything had been run. Check in 
   carriers get few. (b) **Places on the cart** are bought, and a cart that goes
   home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
   (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
-  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open, 240 to 520 in five years in a country of five or six towns, two in three of them by carriers on planet 7 and half by clerks on planet 5, and 70 to 230
-  houses have ended by then. That seems many. `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
+  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open and end. Since 25 December a house is judged by what
+  it earned and not by what its shelves mean to sell (`House::stock_taking`; `iso-run shops` counts them and says what each lives on and what came of those who set up). On planet 7 their number goes up and down between 135 and 205 from the third year to the sixteenth (down by 36 in 1764 alone, a bad year) and
+  on planet 5 it stands at 390 to 430 from the sixth on; before, there were 377 and 917 after fifteen, more every year, and three in five of them had gained less than half a common living. Of those who set up half still stand after three years, four in ten after four and one in three (planet 5) to ten (planet 7)
+  after ten. In life (`comparison/reading/markets.md`, owners who still have the firm) it is a third after four years and a fifth after ten as well, but there a third are gone after the first, and here nobody gives up before he has stood for two. One house stands for many alike: there are 780 to 1,700 people to each, where England had 43 to a shop and 220 to a merchant's family in 1759.
+  Prices lie no further apart with fewer houses (`iso-run gaps`, planet 7 under two lucks to 1756 and planet 5 under one). Weak still:
+  whoever sets up hopes for one to four livings a year beside his own keep, and the middle one has gained nothing when a year is over (`trade/rivals.rs`, `thinks_of`): every gap that he sees he counts as open for a year, whatever others see in it.
+  After ten years the oldest house of a town deals in nearly everything. That is no slip of whoever takes over a house: of 172 that ended in six years 27 left him a kind of goods that was new to him, and in all 27 nobody else in the town dealt in
+  it any more. Ore, chemicals, machines, fuel and metal do not feed a house of their own in a town of 1750, and end up with a general merchant; but it is always the richest who gets them.
+  How many new things a house begins in a month still goes by what its shelves mean to sell (`House::starts`), and not by what it earned: in the first year there is nothing earned to go by.
+  A house is judged by a year's gain that glides, stock at today's price included, so 15 of those 172 gave up though their last 52 weeks had brought half a living.
+  `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
   (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
   (h) Potatoes were seen at 30 to 40 pounds a tonne beside maize at one to three: whoever wants them in the ground wants them at any price
@@ -967,6 +995,26 @@ well:
   with nobody in them: the board of that day is not kept, only that of the year's end (`game/past.rs`).
 * `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
   later than horses has been seen in a game that came there by itself.
+
+**What jumps while the eye moves** (`scene/stage/tree.rs`, `draw/patches.rs`), 25 December. Patches change places by degrees,
+the best patch there is shows in each square, and what the eye goes to is made first. `iso-run view --script` takes films of it
+(`roll NAME`). What is left:
+
+* **A wood is somewhere else** when one comes from 20 km nearer than 15: the first size of patch without fields (8 km to 16 km a side) lays woods by
+  a slow chance of 1,700 metres (`zones::from_afar`), and the finer ones where the land really has them, by one of 650. The two fade into one
+  another now, but it is not the same wood. With the finer chance from afar as well the outlines would agree; then every picture from
+  above 15 km looks another way, more finely speckled, and that is Stella's to say.
+* After a great turn of the wheel in 1950 one still looks at large houses for a third of a second to a second before the fine ones are
+  laid on the card. A patch is some 4 MB of ground, since each triangle where two inks meet has corners of its own.
+* A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
+  the most when one goes out.
+* A long pull along the land by a key runs before the fine patches at the edge one goes to.
+* A picture costs more while the eye moves: 12 to 16 thousandths of a second in the middle of `--flight` in 1750, and 17 to 30 in 1950 (small region of
+  planet 5, three flights each, on a busy computer); standing pictures cost what they did. In 1950 the old picture was cheap because
+  it was coarse: 32 patches where there are 153 now. In 1750 a sixth of all patches are just changing places, and there both the old and the new one are sorted and drawn, for
+  the eye and for four sheets of shadow (`lists.rs`: 1.6 thousandths then, 3.2 now).
+* Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
+  (`Stage::under`, `looks/just_opened.txt`).
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now

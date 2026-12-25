@@ -15,7 +15,7 @@ use crate::patches::{OnCard, SLOTS};
 use crate::pipes::{Finals, PUFFS};
 use crate::ready::Region;
 use crate::sun::{self, SHADES};
-use crate::{Frame, Shown};
+use crate::{Frame, OfAFilm, Shown};
 use std::time::{Duration, Instant};
 
 /// The camera, the shadows, then the maps from above.
@@ -138,6 +138,34 @@ impl Inside {
         [brought, told, drawn]
     }
 
+    /// The next picture of a film: what a window would show just now, with whatever is still on its way
+    /// missing.
+    pub fn film(&mut self, frame: &Frame, wide: u32, high: u32) -> OfAFilm {
+        let size = [wide.max(1), high.max(1)];
+        let dots = size.map(|v| v as f32);
+        let onto = self.card.texture("film", size, 1, 1, PICTURE, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC);
+        let targets = match self.targets.take() {
+            Some(t) if t.size == size => t,
+            _ => self.make_targets(size),
+        };
+        self.take_letters(frame);
+        self.letters.begin();
+        self.pictures.begin();
+        let (view, digest) = self.bring(frame, dots, false);
+        let (marks, coming) = self.lay_sheet(frame, view.as_ref(), dots, false);
+        let (moves, calm) = self.compose(frame, view, &marks, &targets, &onto.create_view(&Default::default()), PICTURE, false);
+        self.targets = Some(targets);
+        self.last = Some(Last { digest, marks, at: Instant::now(), seconds: frame.seconds, moves: moves || coming, calm });
+        self.count += 1;
+        OfAFilm {
+            dots: crate::shot::read(&self.card, &onto, size),
+            stands: view.map_or([0.0; 3], |v| v.stands.to_array()),
+            level: view.map_or(0.0, |v| self.ground * v.hills),
+            to_window: view.map_or([0.0; 16], |v| v.to_window.to_cols_array()),
+            patches: self.patches.told(),
+        }
+    }
+
     pub fn pace(&mut self, frame: &Frame, wide: u32, high: u32) -> (f32, [u64; 2]) {
         const TIMES: u32 = 20;
         let size = [wide.max(1), high.max(1)];
@@ -254,7 +282,11 @@ impl Inside {
             d.add(self.patches.version);
             d.add(self.pieces.version);
             d.numbers(&r.sun.to_array());
-            for o in &r.orders.shade_pieces[i] { d.add((o.from as u64) << 32 | o.to as u64); }
+            for o in r.orders.shade_pieces[i].iter().chain(&r.orders.shade_passing[i]) { d.add((o.from as u64) << 32 | o.to as u64); }
+            for n in &r.orders.shade_ground[i] {
+                let o = &self.patches.on_card[*n];
+                if o.is_in_part() { for c in o.cells() { d.add(c as u64); } }
+            }
             let done = d.done();
             if i >= 2 && !whole && self.shades_done[i] == done && self.last.is_some() { continue; }
             self.shades_done[i] = done;
@@ -272,10 +304,13 @@ impl Inside {
             run.set_bind_group(0, &self.told, &[]);
             run.set_bind_group(2, &self.things.0, &[]);
             self.look(&mut run, 1 + i as u32);
-            run.set_pipeline(&self.pipes.shade_ground);
-            for n in &r.orders.shade_ground[i] { self.patch(&mut run, &self.patches.on_card[*n], false); }
+            self.put_ground(&mut run, &r.orders.shade_ground[i], false, [&self.pipes.shade_ground, &self.pipes.shade_ground_passing]);
             run.set_pipeline(&self.pipes.shade_pieces);
             self.put_pieces(&mut run, &r.orders.shade_pieces[i]);
+            if !r.orders.shade_passing[i].is_empty() {
+                run.set_pipeline(&self.pipes.shade_pieces_passing);
+                self.put_pieces(&mut run, &r.orders.shade_passing[i]);
+            }
         }
     }
 
@@ -325,8 +360,7 @@ impl Inside {
         run.set_bind_group(2, &self.things.0, &[]);
         self.look(&mut run, 0);
 
-        run.set_pipeline(&p.ground);
-        for n in &r.orders.ground { self.patch(&mut run, &self.patches.on_card[*n], false); }
+        self.put_ground(&mut run, &r.orders.ground, false, [&p.ground, &p.ground_passing]);
         if let Some(f) = &self.face {
             run.set_vertex_buffer(0, f.points.slice(..));
             run.set_vertex_buffer(1, self.patches.slot_numbers.slice(..));
@@ -340,8 +374,14 @@ impl Inside {
         }
         run.set_pipeline(&p.pieces);
         self.put_pieces(&mut run, &r.orders.pieces);
-        run.set_pipeline(&p.water);
-        for n in &r.orders.ground { self.patch(&mut run, &self.patches.on_card[*n], true); }
+        if !r.orders.passing.is_empty() {
+            run.set_pipeline(&p.pieces_passing);
+            self.put_pieces(&mut run, &r.orders.passing);
+        }
+        self.put_ground(&mut run, &r.orders.ground, true, [&p.water, &p.water_passing]);
+        // Last of the land, for nearly all of it is hidden.
+        self.put_ground(&mut run, &r.orders.under, false, [&p.ground_under; 2]);
+        self.put_ground(&mut run, &r.orders.under, true, [&p.water_under; 2]);
         run.set_pipeline(&p.beyond);
         run.draw(0..3, 0..1);
         // One sees through it, so it comes after all that may lie behind it.
@@ -379,6 +419,16 @@ impl Inside {
             run.set_pipeline(&p.falling);
             run.set_bind_group(2, &self.falling, &[]);
             run.draw(0..6, 0..r.falls);
+        }
+    }
+
+    /// The ground of patches, or their water: first of those that are there, and then of those in part.
+    fn put_ground(&self, run: &mut wgpu::RenderPass, which: &[usize], water: bool, pipes: [&wgpu::RenderPipeline; 2]) {
+        for (passing, pipe) in [false, true].into_iter().zip(pipes) {
+            let mut all = which.iter().map(|n| &self.patches.on_card[*n]).filter(|o| o.is_in_part() == passing).peekable();
+            if all.peek().is_none() { continue; }
+            run.set_pipeline(pipe);
+            for o in all { self.patch(run, o, water); }
         }
     }
 

@@ -409,7 +409,7 @@ impl House {
                     let much = if trusted { would } else { would.min(most.to_f64() / at.to_f64().max(1e-9)) };
                     out.events.push(crate::house::Event::Bids { town, good, much });
                 }
-                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how, pledge: None });
+                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how | market::TO_KEEP, pledge: None });
             }
         }
     }
