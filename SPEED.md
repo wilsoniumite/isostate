@@ -6,7 +6,8 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 Seconds of work on one thread in 1751 (`--stopwatch --work`): main of half past two that night (558d1209), the same with the first cuts of `quick_shops` (books, trade, markets, benches), and with
 those of `quick_year` on top. All programs of a row ran side by side while others were at work, so go by the shares and not by the seconds. The marks are the same: six small countries
-(planets 7 and 5 with two kinds of luck, 1900 and 1990), and the whole region of planet 7 for two years.
+(planets 7 and 5 with two kinds of luck, 1900 and 1990), and the whole region of planet 7 for two years. The second pair of eyes held them on planet 3, and on planet 12 with sixteen edits on the way, for two years each, and lived six countries (planets 7 and 5, new land, edits, 1900, 1990) with a program that
+takes no short cut and says so where one would have been wrong (every sleeping plan lived on a copy, every kept list made again, every bench asked for everything): the same marks, and not one word.
 
 | 1751 | Planet 7, small region | Planet 5, small region | Planet 7, whole region |
 |---|---|---|---|
@@ -16,7 +17,7 @@ those of `quick_year` on top. All programs of a row ran side by side while other
 | · what everybody hears | 4.5 → 4.0 → **3.4** | 5.3 → 4.9 → **4.3** | 23.1 → **18.2** |
 | How often building asks for memory, millions | 29.7 → **7.2** | 41.3 → **10.5** | 134 → **32** |
 
-A year from 1900 on takes a sixth less than on that main, and one from 1990 on a tenth less.
+The first year of a beginning in 1900 (planet 7, small region) comes down from 98 to **82**, and of one in 1990 from 115 to **106**; there `works` weighs more, and so does whatever looks for places to found something.
 
 **Plans.** They were an eighth of the year by then, and no longer three tenths, since `quick`.
 
@@ -27,7 +28,9 @@ A year from 1900 on takes a sixth less than on that main, and one from 1990 on a
 | Whether a good can be had, asked for all 330 goods in each town | asked for those that somebody builds of |
 
 **People.** "What they buy" was the largest step. In a small region families stand before a stall 2.8 million times a year; 2.2 million times it is their week for it, and 1.25 million times they bid. Of these
-bids 98 in 100 are for something that is on sale, so nearly all of them can be filled, and there is nothing to be left out there without another history. What could be left out:
+bids 98 in 100 are for something that is on sale. That does not fill them: with those for the bench there were 1.51 million in 1751, and 1.07 million of them got anything (counted by the second pair of eyes, with bold founders in). But
+who will go home with nothing cannot be known beforehand, for sellers name their prices on the same day, and what buyers did not get stands on the board that evening as `unmet` and `short`, by which others act. So there is nothing to be left
+out there without another history. What could be left out:
 
 | What was done in vain | |
 |---|---|
@@ -47,7 +50,7 @@ bids 98 in 100 are for something that is on sale, so nearly all of them can be f
 * **Homes settle their week in one run.** A run in the books does as much as its scarcest thing allows, so whatever a home uses up is a run of its own, some forty a week for each family. A run that takes of each thing as much as is
   there would be one. About 1 in 100 in `people`, and a good part of the 3 in 100 that the books need for all runs. What is eaten would be the same, but not the order in which the day's runs are drawn.
 * **Plans that stand still go to market once a week.** Half of the plans that do anything on a day stand still. Most of them have a little coin, so they bid for their goods on every market day, and have done so in vain for weeks.
-  Some 2 in 100, and what their bids cost the markets. First it has to be known why so many stand still.
+  Some 2 in 100, and what their bids cost the markets. (Counted before builders took their coin home while nothing goes forward: since then fewer of them have any.)
 * **Whoever has less than a penny for a thing does not go for it.** One bid of families in seven is for less than a penny. Less than 1 in 100, and what those bids cost the markets.
 
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds

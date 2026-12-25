@@ -20,7 +20,7 @@
 use crate::bill::{self, CRUMB, Stage, UNIT, put};
 use crate::buying::{self, Buyer};
 use crate::ground::{Ground, Stake};
-use crate::stages::Stages;
+use crate::stages::{Stages, Takes};
 use crate::unforeseen::Unforeseen;
 use crate::{given, prices};
 use base::*;
@@ -252,20 +252,19 @@ impl Project {
 
     /// Pounds that the work of the next so many weeks will take, beyond what lies in the
     /// yard. A good that nobody can price is left out: it cannot be paid for either.
-    pub fn takes(&self, look: &Look, weeks: f64) -> f64 {
-        self.stages.takes(weeks, |takes| {
-            let bought: f64 = takes
-                .goods
-                .iter()
-                .map(|(g, n)| {
-                    let has = self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64());
-                    let short = (n - has).max(0.0);
-                    if short > 0.0 { prices::good(look, self.town, *g).unwrap_or(0.0) * short } else { 0.0 }
-                })
-                .sum();
-            let paid: f64 = cost::wages(look, self.town, |of| takes.hours.iter().map(|(t, h)| of(*t) * h).sum());
-            bought + paid + self.debts * weeks.min(self.weeks_left())
-        })
+    pub fn takes(&self, look: &Look, weeks: f64) -> f64 { self.stages.takes(weeks, |takes| self.costs(look, takes)) }
+    fn costs(&self, look: &Look, takes: &Takes) -> f64 {
+        let bought: f64 = takes
+            .goods
+            .iter()
+            .map(|(g, n)| {
+                let has = self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64());
+                let short = (n - has).max(0.0);
+                if short > 0.0 { prices::good(look, self.town, *g).unwrap_or(0.0) * short } else { 0.0 }
+            })
+            .sum();
+        let paid: f64 = cost::wages(look, self.town, |of| takes.hours.iter().map(|(t, h)| of(*t) * h).sum());
+        bought + paid + self.debts * takes.weeks.min(self.weeks_left())
     }
 
     /// What has to be in the purse before anybody begins: the ground, and the first half year
@@ -392,7 +391,8 @@ impl Project {
     pub fn nap(&self, look: &Look) -> Nap {
         let purse = match self.phase {
             Phase::Gathering if self.ground.elsewhere.is_none() => None,
-            Phase::Rising | Phase::Stopped => self.purse.filter(|_| !self.halted),
+            // On its first day it writes down that it has begun.
+            Phase::Rising | Phase::Stopped if self.halted || self.risen.is_some() => self.purse.filter(|_| !self.halted),
             _ => return Nap::default(),
         };
         if self.over.is_some() || self.fresh { return Nap::default(); }
@@ -701,7 +701,8 @@ impl Project {
         let gone = self.risen.map_or(0.0, |d| (look.day - d) as f64 / 7.0);
         let all: f64 = self.stages.iter().map(|s| s.weeks).sum();
         let pace = ((all * self.share_done() + ahead) / (gone + ahead)).min(1.0);
-        self.takes(look, 2.0 + (ahead - 2.0).max(0.0) * pace) + self.arrears(look)
+        // It is another while each week, so nobody will ask for the same again.
+        self.costs(look, &self.stages.takes_in(2.0 + (ahead - 2.0).max(0.0) * pace)) + self.arrears(look)
     }
 
     /// Whoever builds pays as the work goes forward. What waits on the site for boards that nobody has is of no use there, and he has
