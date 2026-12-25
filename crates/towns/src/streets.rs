@@ -337,7 +337,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         while n >= 1.0 {
             let hope = hope(after(n * h.rooms as f64));
             let worth = hope.worth();
-            if worth > outlay && would_come(look, today, town, h, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
+            if worth > outlay && would_come(look, today, town, h, ground.lane, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
                 let gains = worth / outlay.max(1e-9);
                 if found.as_ref().is_none_or(|f| gains > f.0) {
                     found = Some((gains, Pick { home: *h, count: n as u32, outlay: outlay * n, a_year: hope.a_year * n, worth: worth * n }));
@@ -358,9 +358,9 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
 /// market for more than he makes. (Tried, 25 December 2026: he orders all the same, as long as a joiner who only
 /// replaces what falls could serve the line in a season. A tenth to seven tenths as many houses were finished, for
 /// with so many orders at the market no line was ever short enough for anybody to begin.)
-pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
+pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, lane: bool, houses: f64) -> bool {
     let content = content_to_wait(look, h.months as f64);
-    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= content;
+    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g, lane)) <= content;
     homes::takes(look, town, h.build, h.storeys).into_iter().all(comes)
 }
 
@@ -369,8 +369,8 @@ pub(crate) fn content_to_wait(look: &Look, months: f64) -> f64 { look.given(&cos
 
 /// The good for which whoever would build one such house today would wait longest, and for how many months, if that
 /// is longer than he would: the reason why nobody begins one here though it seems to pay.
-pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home) -> Option<(GoodId, f64)> {
-    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g))));
+pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home, lane: bool) -> Option<(GoodId, f64)> {
+    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g, lane))));
     waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > content_to_wait(look, h.months as f64))
 }
 

@@ -134,7 +134,7 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
         const LONG: f64 = 120.0;
         let takes = today.takes_months(id, h);
         out.push(if takes < LONG { number("towns.card.takes", takes / 12.0, Unit::Years) } else { fact("towns.card.takes", Value::Said(Said::new("towns.card.takes.long"))) });
-        if let Some((good, months)) = crate::streets::waits_for(look, &today, id, h) {
+        if let Some((good, months)) = crate::streets::waits_for(look, &today, id, h, false) {
             let said = if months < LONG { Said::new("towns.card.waits.years").with(Arg::Good(good)).with(Arg::Number(months / 12.0, Unit::Years)) } else { Said::new("towns.card.waits.long").with(Arg::Good(good)) };
             out.push(fact("towns.card.waits", Value::Said(said)));
         }

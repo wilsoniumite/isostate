@@ -70,7 +70,7 @@ impl Towns {
                 let hope = streets::hope(look.givens, h, months, room + better, 0.0, 0.0, rate);
                 (x.best, x.each, x.costs, x.keep) = (Some(h.build), h.rooms as f64, h.cost as f64 / h.rooms as f64, h.keep as f64 / h.rooms as f64);
                 (x.better, x.months, x.worth) = (better, months, hope.worth() / h.rooms as f64);
-                x.waits = streets::waits_for(look, &today, id, h);
+                x.waits = streets::waits_for(look, &today, id, h, false);
             }
             all.push((id, x));
         }
