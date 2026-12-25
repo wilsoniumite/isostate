@@ -44,11 +44,12 @@ pub(crate) struct Gap {
 /// here. So much makes a sack worth the same in both.
 ///
 /// `there` and `here` are what is used and what is lacking in a month ([`Common::wanted`]), `offered` what is for sale here.
-pub(crate) fn closes(look: &Look, gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount) -> f64 {
+///
+/// `bends` says for both towns how much more is bought there when it grows cheaper ([`Common::bends`]).
+pub(crate) fn closes(gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount, bends: [f64; 2]) -> f64 {
     let use_of = |l: [f64; 2]| (l[0] + l[1]) / WEEKS_IN_MONTH;
-    let bend = look.given(&BEND);
-    let slope = |price: f64, uses: f64| price / (bend * uses.max(1e-9));
-    let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH)));
+    let slope = |price: f64, uses: f64, bend: f64| price / (bend * uses.max(1e-9));
+    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH), bends[1]));
     // And what was lacking there before the price climbed is missing beside that.
     closes + there[1] / WEEKS_IN_MONTH
 }
@@ -145,7 +146,8 @@ impl House {
             return Err(Says::WontLast);
         }
         // Those who go without over there would buy at what he will ask.
-        let closes = closes(look, gap, fetches, common.wanted(there, asks), costs, common.wanted(here, costs), here.offered);
+        let (wants, uses) = (common.wanted(there, asks), common.wanted(here, costs));
+        let closes = closes(gap, fetches, wants, costs, uses, here.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])]);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
         let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
@@ -159,7 +161,7 @@ impl House {
         } else {
             let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
             let shelves = common.crowd(to, good).shelves as f64 + if own { 0.0 } else { 1.0 };
-            let part = if var("BM_SHELVES", 0.0) > 0.0 { 1.0 / shelves.max(1.0) } else if var("BM_EQUAL", 1.0) > 0.0 { coming.equal } else { coming.part };
+            let part = if var("BM_SHELVES", 0.0) > 0.0 { 1.0 / shelves.max(1.0) } else { coming.part };
             look.given(&ENTRY) * (closes - coming.more) * part
         };
         if a_week <= 0.0 { return Err(Says::OthersAtIt); }

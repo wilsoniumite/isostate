@@ -598,10 +598,21 @@ fn a_heap() -> Result<String, String> {
     let edit = Edit { day: world.today() + 1, what: EditWhat::GiveGoods { town, good, amount: Amount::from_f64(5000.0) }, off: false };
     world.day(&[edit]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let mut most: f64 = 0.0;
-    for _ in 0..6 {
-        live(&mut world, 15, &setup)?;
-        most = most.max(sent(&world));
+    // Who has heard of the carts: everybody at once where they left, and elsewhere those to whom the news has come.
+    let (mut known, mut behind) = (0, 0);
+    let towns: Vec<TownId> = world.board().towns_alive().map(|t| t.0).collect();
+    for n in 0..90 {
+        live(&mut world, 1, &setup)?;
+        if n % 15 == 14 { most = most.max(sent(&world)); }
+        for &to in towns.iter().filter(|t| **t != town) {
+            for &home in &towns {
+                let [heard, all] = world.heard_of_loads(home, to, good);
+                if heard > all + 1e-6 { return Err(format!("in town {} they have heard of {heard:.1} t on the way to town {} and there are {all:.1}", home.0, to.0)); }
+                if all > 0.0 { if heard < all - 1e-6 { behind += 1 } else { known += 1 } }
+            }
+        }
     }
+    if known == 0 || behind == 0 { return Err(format!("of the carts with rye everybody had heard {known} times and somebody had not {behind} times")); }
     if most <= 0.0 { return Err(format!("5000 t of rye lay in {name} for a quarter of a year, and nobody sent any of it anywhere")); }
     let gaps = world.gaps(0.05);
     for b in &gaps {
@@ -621,7 +632,7 @@ fn a_heap() -> Result<String, String> {
     if teams.len() < 2 || !slower { return Err("the facts name no two beasts that draw, the better first".to_string()); }
     let feed = cost::feed(&facts, world.givens());
     if feed.rough.is_empty() || feed.corn.is_empty() { return Err("the facts name nothing that a beast could eat".to_string()); }
-    Ok(format!("{most:.0} t of rye went from {name} to other towns in a month; {} gaps, each with its answers", gaps.len()))
+    Ok(format!("{most:.0} t of rye went from {name} to other towns in a month; of what was on its way they had heard elsewhere in {:.0} of 100 cases; {} gaps, each with its answers", 100.0 * known as f64 / (known + behind) as f64, gaps.len()))
 }
 
 /// Where a market takes far fewer hands than it does, one pays in many a village. Then somebody of the town

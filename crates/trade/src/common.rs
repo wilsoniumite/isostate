@@ -52,10 +52,8 @@ pub(crate) struct Coming {
     /// Measures a week that are to come in until his own could be there, beyond what came in a week in the month before the last price that he
     /// has heard from there: that price has the usual loads in it, and not these.
     pub more: f64,
-    /// Of all that was sent there in that month or since, the part that somebody has who sends more: as large as what he sent himself, and for
-    /// one who has sent little or none yet as large as if all who send there had one alike.
+    /// The part of a gap for which he goes: he shares it with all who have sent any of it there in that month or since, as far as he has heard.
     pub part: f64,
-    pub equal: f64,
 }
 
 /// Whoever carries for a town.
@@ -109,6 +107,11 @@ pub(crate) struct Common {
     /// anew every morning; where there is none yet it is reckoned when somebody asks.
     #[serde(skip)]
     pub asked: Vec<Vec<Option<Box<crate::legs::Asked>>>>,
+    /// What stands beside what on the stalls, and what each town used of all of it in the last month. Made anew every morning.
+    #[serde(skip)]
+    pub beside: crate::beside::Beside,
+    #[serde(skip)]
+    pub used: Cross<TownId, WantId, f32>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,
     /// Goods that were for sale or asked for anywhere last month.
@@ -212,6 +215,8 @@ impl Common {
     /// Every morning.
     pub fn wake(&mut self, look: &Look) {
         self.asked.clear();
+        if !self.beside.is_ready() { self.beside = crate::beside::Beside::new(look); }
+        self.used = self.beside.used(look, look.board.towns.len());
         if !self.manger.is_ready() { self.manger = crate::manger::Manger::new(look); }
         let towns = look.board.towns.len();
         self.crowd.grow_to(towns);
@@ -278,23 +283,31 @@ impl Common {
         let written = knows(to);
         // Before there has been a week of trade nobody can say what usually comes.
         let month = (written - self.begun).clamp(0, MONTH);
+        if month < 7 { return Coming { more: 0.0, part: 1.0 } }
         let there = look.day + (weeks * 7.0).ceil() as i32;
-        let (mut usual, mut comes) = (0.0, 0.0);
-        let (mut mine, mut theirs) = (0.0, 0.0);
         let mut others: Vec<MerchantId> = Vec::new();
-        let at = self.loads.partition_point(|l| (l.to, l.good) < (to, good));
-        let mut last = None;
-        for l in self.loads[at..].iter().take_while(|l| l.to == to && l.good == good) {
-            let known = match last { Some((from, day)) if from == l.from => day, _ => knows(l.from) };
-            last = Some((l.from, known));
-            if l.sent > known || written - l.comes >= month.max(1) { continue; }
-            if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
-            if l.by == me { mine += l.much as f64; continue; }
-            theirs += l.much as f64;
-            if !others.contains(&l.by) { others.push(l.by); }
-        }
-        let a_week = |much: f64, days: i32| much * 7.0 / days.max(7) as f64;
-        Coming { more: if month < 7 { 0.0 } else { (a_week(comes, there - written) - a_week(usual, month)).max(0.0) }, equal: 1.0 / (others.len() + 1) as f64, part: (mine / f64::max(mine + theirs, 1e-12)).max(1.0 / (others.len() + 1) as f64) }
+        let mut of = |good: GoodId, count: bool| {
+            let (mut usual, mut comes) = (0.0, 0.0);
+            let at = self.loads.partition_point(|l| (l.to, l.good) < (to, good));
+            let mut last = None;
+            for l in self.loads[at..].iter().take_while(|l| l.to == to && l.good == good) {
+                let known = match last { Some((from, day)) if from == l.from => day, _ => knows(l.from) };
+                last = Some((l.from, known));
+                if l.sent > known || written - l.comes >= month { continue; }
+                if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
+                if count && l.by != me && !others.contains(&l.by) { others.push(l.by); }
+            }
+            let a_week = |much: f64, days: i32| much * 7.0 / days.max(7) as f64;
+            a_week(comes, there - written) - a_week(usual, month)
+        };
+        let mut more = of(good, true);
+        if crate::looking::var("BM_SWAPS", 1.0) > 0.0 { for (other, as_good) in self.beside.others(good) { more += of(other, false) * as_good; } }
+        Coming { more: more.max(0.0), part: 1.0 / (others.len() + 1) as f64 }
+    }
+    /// Of all that is on its way to a town today, how much somebody has heard of who is at home in another; and all of it.
+    pub fn heard_of(&self, look: &Look, home: TownId, to: TownId, good: GoodId) -> [f64; 2] {
+        let knows = |t: TownId| if t == home { look.day } else { letters_until(look, t, home) };
+        self.loads.iter().filter(|l| l.to == to && l.good == good && l.comes > look.day).fold([0.0; 2], |s, l| [s[0] + if l.sent <= knows(l.from) { l.much as f64 } else { 0.0 }, s[1] + l.much as f64])
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
     /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go

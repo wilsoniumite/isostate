@@ -31,6 +31,7 @@
 //! What goes by wire or pipe is no matter of merchants. Joined towns are one market for it, and
 //! `world` holds that.
 
+mod beside;
 mod card;
 mod carrier;
 mod check;
