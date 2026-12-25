@@ -30,7 +30,7 @@ struct Scene {
     wind: vec4<f32>,         // where the clouds are; where the light on the water is
     drift: vec4<f32>,        // the other light on the water; dots a metre takes at a distance of one
     cut: vec4<f32>,          // toward what stays, how far the eye is from the cut, 1 if there is one
-    focus: vec4<f32>,        // metres to what is sharp, how narrow; where the window is parted, in dots
+    focus: vec4<f32>,        // metres to what is sharp, how narrow; where the window is parted, in dots; places looked at in a dot
     overlay: vec4<f32>,      // what is laid over the land is measured from here; dots to a point
     shade_dot: vec4<f32>,
     shade_slack: vec4<f32>,
@@ -87,6 +87,32 @@ fn swell(p: vec2<f32>, round: f32) -> f32 {
         mix(hash(a), hash(vec2<f32>(b.x, a.y)), k.x),
         mix(hash(vec2<f32>(a.x, b.y)), hash(b), k.x),
         k.y);
+}
+
+// ---------------------------------------------------------------- patches that come and go
+
+// Which numbers from 0 to 1 a patch has while it changes places with another (`patches.rs`).
+fn between(slot: vec4<f32>) -> vec2<f32> {
+    let low = floor(slot.w / 256.0);
+    return vec2<f32>(low, slot.w - low * 256.0) / 255.0;
+}
+
+// A number for each dot, strewn so evenly that neighbours are never alike.
+fn strewn(spot: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(floor(spot), vec2<f32>(0.06711056, 0.00583715))));
+}
+
+// In which of the places of a dot such a patch is seen. The numbers of the four are a quarter apart, so
+// halfway through each dot is half of the old patch and half of the new one.
+fn passing(spot: vec2<f32>, own: vec2<f32>) -> u32 {
+    let many = max(u32(scene.focus.w), 1u);
+    let first = strewn(spot);
+    var out = 0u;
+    for (var i: u32 = 0u; i < many; i = i + 1u) {
+        let n = (f32(i) + first) / f32(many);
+        if (n >= own.x && n < own.y) { out = out | (1u << i); }
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------- light

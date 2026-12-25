@@ -126,7 +126,29 @@ fn stand_piece(in: PieceIn) -> Stood {
 }
 
 @vertex
-fn stand(in: PieceIn) -> PieceOut {
+fn stand(in: PieceIn) -> PieceOut { return stood(in); }
+
+// The same of a patch that comes or goes, with the numbers it has.
+struct PassingOut {
+    @builtin(position) spot: vec4<f32>,
+    @location(0) rel: vec3<f32>,
+    @location(1) up: vec3<f32>,
+    @location(2) own: vec3<f32>,
+    @location(3) weather: vec3<f32>,
+    @location(4) @interpolate(flat) ink: u32,
+    @location(5) @interpolate(flat) more: u32,
+    @location(6) dye: vec3<f32>,
+    @location(7) @interpolate(flat) how: vec2<f32>,
+    @location(8) @interpolate(flat) between: vec2<f32>,
+}
+
+@vertex
+fn stand_passing(in: PieceIn) -> PassingOut {
+    let p = stood(in);
+    return PassingOut(p.spot, p.rel, p.up, p.own, p.weather, p.ink, p.more, p.dye, p.how, between(slots[things[in.which].slot]));
+}
+
+fn stood(in: PieceIn) -> PieceOut {
     let t = things[in.which];
     let p = stand_piece(in);
     var out: PieceOut;
@@ -151,15 +173,39 @@ fn s_of(t: Thing) -> vec2<f32> {
     return vec2<f32>(s.x + t.at.x, s.z + t.at.z);
 }
 
-@vertex
-fn stand_in_sun(in: PieceIn) -> @builtin(position) vec4<f32> {
+fn in_the_sun(in: PieceIn) -> vec4<f32> {
     let t = things[in.which];
     if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { return vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return look.to_window * vec4<f32>(stand_piece(in).rel, 1.0);
 }
 
+@vertex
+fn stand_in_sun(in: PieceIn) -> @builtin(position) vec4<f32> { return in_the_sun(in); }
+
+struct ShadePassingOut { @builtin(position) spot: vec4<f32>, @location(0) @interpolate(flat) own: vec2<f32> }
+
+@vertex
+fn stand_in_sun_passing(in: PieceIn) -> ShadePassingOut {
+    return ShadePassingOut(in_the_sun(in), between(slots[things[in.which].slot]));
+}
+
 @fragment
-fn paint(in: PieceOut) -> @location(0) vec4<f32> {
+fn shade_passing(in: ShadePassingOut) {
+    let n = strewn(in.spot.xy);
+    if (n < in.own.x || n >= in.own.y) { discard; }
+}
+
+@fragment
+fn paint(in: PieceOut) -> @location(0) vec4<f32> { return painted(in); }
+
+struct InPart { @location(0) colour: vec4<f32>, @builtin(sample_mask) places: u32 }
+
+@fragment
+fn paint_passing(in: PieceOut, @location(8) @interpolate(flat) own: vec2<f32>) -> InPart {
+    return InPart(painted(in), passing(in.spot.xy, own));
+}
+
+fn painted(in: PieceOut) -> vec4<f32> {
     let n = normalize(in.up);
     let night = scene.sunlight.w;
     // Which way the wall looks in the piece's own measure.

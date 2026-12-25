@@ -140,7 +140,7 @@ impl Inside {
         let mut last = 0;
         for o in &self.patches.on_card {
             let at = o.corner(&view);
-            slots[o.slot as usize] = [at.x, at.y, at.z, 0.0];
+            slots[o.slot as usize] = [at.x, at.y, at.z, o.between_in_one()];
             last = last.max(o.slot as usize + 1);
         }
         if last > 0 { self.card.queue.write_buffer(&self.slots, 0, bytemuck::cast_slice(&slots[..last])); }
@@ -150,7 +150,7 @@ impl Inside {
         }
 
         let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
-        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus);
+        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus, self.pipes.many);
         if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
         row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
         if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
@@ -217,13 +217,13 @@ impl Inside {
         let mut rows: Vec<PoolRow> = Vec::new();
         for n in &orders.ground {
             let o = &self.patches.on_card[*n];
-            let corner = o.corner(view);
+            let (corner, much) = (o.corner(view), o.much());
             for p in &o.pools {
                 let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
                 // The glow of a house takes the place of its windows once they are too small to see.
                 let bright = if p.from_afar { bright * ((view.far - 3000.0) / 9000.0).clamp(0.0, 1.0) } else { bright };
                 if bright <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
-                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright), spare: 0.0 });
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright * much), spare: 0.0 });
             }
         }
         self.pools.write(&self.card, bytemuck::cast_slice(&rows));

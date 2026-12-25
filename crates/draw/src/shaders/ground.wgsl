@@ -34,8 +34,7 @@ fn corner_share(k: u32) -> vec3<f32> {
     return vec3<f32>(f32(k == 0u), f32(k == 1u), f32(k == 2u));
 }
 
-@vertex
-fn stand(in: GroundIn) -> GroundOut {
+fn stood(in: GroundIn) -> GroundOut {
     var out: GroundOut;
     let rel = place_of(in.at, in.slot);
     out.spot = look.to_window * vec4<f32>(rel, 1.0);
@@ -46,6 +45,26 @@ fn stand(in: GroundIn) -> GroundOut {
     out.weather = in.weather;
     out.inks = in.inks.xyz;
     return out;
+}
+
+@vertex
+fn stand(in: GroundIn) -> GroundOut { return stood(in); }
+
+// The same of a patch that comes or goes, with the numbers it has.
+struct PassingOut {
+    @builtin(position) spot: vec4<f32>,
+    @location(0) rel: vec3<f32>,
+    @location(1) up: vec3<f32>,
+    @location(2) share: vec3<f32>,
+    @location(3) weather: vec4<f32>,
+    @location(4) @interpolate(flat) inks: vec3<u32>,
+    @location(5) @interpolate(flat) own: vec2<f32>,
+}
+
+@vertex
+fn stand_passing(in: GroundIn) -> PassingOut {
+    let g = stood(in);
+    return PassingOut(g.spot, g.rel, g.up, g.share, g.weather, g.inks, between(slots[in.slot]));
 }
 
 // ---------------------------------------------------------------- shadows
@@ -64,6 +83,25 @@ fn stand_in_sun(in: GroundIn) -> ShadeOut {
 @fragment
 fn shade(in: ShadeOut) {
     if (in.behind < 0.0) { discard; }
+}
+
+struct ShadePassingOut { @builtin(position) spot: vec4<f32>, @location(0) behind: f32, @location(1) @interpolate(flat) own: vec2<f32> }
+
+@vertex
+fn stand_in_sun_passing(in: GroundIn) -> ShadePassingOut {
+    var out: ShadePassingOut;
+    let rel = place_of(in.at, in.slot);
+    out.spot = look.to_window * vec4<f32>(rel, 1.0);
+    out.behind = behind_cut(rel);
+    out.own = between(slots[in.slot]);
+    return out;
+}
+
+// A shadow is looked up in many dots of its map at once, so there each dot sees one patch or the other.
+@fragment
+fn shade_passing(in: ShadePassingOut) {
+    let n = strewn(in.spot.xy);
+    if (in.behind < 0.0 || n < in.own.x || n >= in.own.y) { discard; }
 }
 
 // ---------------------------------------------------------------- the ground itself
@@ -111,9 +149,17 @@ fn read_spread(map: texture_2d_array<f32>, s: Spread, half: i32) -> vec4<f32> {
 const ROW_M: f32 = 9.0;
 
 struct Painted { @location(0) colour: vec4<f32> }
+struct InPart { @location(0) colour: vec4<f32>, @builtin(sample_mask) places: u32 }
 
 @fragment
-fn paint(in: GroundOut) -> Painted {
+fn paint(in: GroundOut) -> Painted { return painted(in); }
+
+@fragment
+fn paint_passing(in: GroundOut, @location(5) @interpolate(flat) own: vec2<f32>) -> InPart {
+    return InPart(painted(in).colour, passing(in.spot.xy, own));
+}
+
+fn painted(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
     // A map view is worked out for every dot, whether or not it is on, because the card can
@@ -232,7 +278,14 @@ fn paint_hollow(in: GroundOut) -> Painted {
 
 // Pale over the shallows, deep blue beyond, a rim of foam, and light that wanders over it.
 @fragment
-fn paint_water(in: GroundOut) -> Painted {
+fn paint_water(in: GroundOut) -> Painted { return watered(in); }
+
+@fragment
+fn paint_water_passing(in: GroundOut, @location(5) @interpolate(flat) own: vec2<f32>) -> InPart {
+    return InPart(watered(in).colour, passing(in.spot.xy, own));
+}
+
+fn watered(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
     let deep = in.weather.z * in.weather.z * 40.0;
     if (behind_cut(in.rel) < 0.0) { discard; }
