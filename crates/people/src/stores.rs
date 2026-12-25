@@ -62,6 +62,11 @@ pub(crate) fn lacks(ctx: &Ctx, g: &Group, of: Of) -> Lacks {
     own.map_or(first, |s| s.expects(givens, &first))
 }
 
+/// The same of what serves a want, as it stood on the family's own day of the week.
+fn lacks_for(ctx: &Ctx, g: &Group, w: usize) -> Lacks {
+    g.wants[w].lacks.map_or_else(|| lacks(ctx, g, Of::Want(WantId::new(w))), |l| { let [times, weeks, dear] = l.map(f64::from); Lacks { times, weeks, dear } })
+}
+
 /// What the homes of a town have been through, by way of living, a mean for one of them: what ran short, and what they had out and
 /// lost. Once a week, for whoever hears them. What stuff the market lacked for the benches it says itself (`knowing`).
 pub(crate) fn tell(ctx: &Ctx, groups: &[Group]) -> [Told; LIVINGS.len()] {
@@ -122,6 +127,8 @@ pub(crate) fn lived(ctx: &Ctx, town: &Town, g: &mut Group) {
         // His own corn costs him today what it did in the autumn.
         let own = if Some(w) == ctx.kit.food { (g.own.food as f64).clamp(0.0, 1.0) } else { 0.0 };
         g.lived.lives(givens, day, years, Of::Want(WantId::new(w)), own + (1.0 - own) * market, dear);
+        let now = lacks(ctx, g, Of::Want(WantId::new(w)));
+        g.wants[w].lacks = Some([now.times, now.weeks, now.dear].map(|x| x as f32));
     }
     let mut stuff: Vec<GoodId> = g.benches.iter().flat_map(|b| b.needs.iter().map(|n| n.0)).collect();
     stuff.sort_unstable();
@@ -158,7 +165,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
     needs.push(Need { hurt: ctx.kit.food.map_or(coin.dear, |f| hurts(f, coin.dear)), lacks: Lacks { dear: 1.0, ..coin }, wastes: 0.0, a_week: all / WEEKS });
     for w in 0..ctx.kit.wants.len() {
         if !is_kept(ctx, w) { continue; }
-        let lacks = lacks(ctx, g, Of::Want(WantId::new(w)));
+        let lacks = lacks_for(ctx, g, w);
         let hurt = hurts(w, lacks.dear);
         g.wants[w].hurt = hurt as f32;
         if bills[w] <= 0.0 { continue; }
@@ -193,7 +200,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
 /// How it thinks of something for the house, by the want for which it is bought here.
 pub(crate) fn in_the_house(ctx: &Ctx, town: &Town, g: &Group, w: usize, h: usize, usual: f64) -> Stands {
     Stands {
-        lacks: lacks(ctx, g, Of::Want(WantId::new(w))),
+        lacks: lacks_for(ctx, g, w),
         hurt: g.wants[w].hurt as f64,
         costs: Costs { waits: g.temper.patience().max(0.0) + g.tight as f64, wastes: cost::wastes(&ctx.look, town.id, ctx.kit.goods[h].good, usual) },
     }

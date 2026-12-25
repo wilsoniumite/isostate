@@ -110,6 +110,8 @@ pub(crate) struct WantNow {
     pub free: f32,
     /// What a week's use of it is worth in the middle of a shortage, beside what it usually costs ([`crate::stores`]).
     pub hurt: f32,
+    /// How often it reckons to run short of it, for how long and at what price, as of its last week: asked at every stall.
+    pub lacks: Option<[f32; 3]>,
 }
 
 impl WantNow {
@@ -127,7 +129,7 @@ impl WantNow {
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0, lacks: None }
     }
 }
 
