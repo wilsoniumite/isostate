@@ -1101,7 +1101,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
   the level, and so does a road of which only one side reaches the node.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
-* Coal drops need a goods yard, and few of the stations that are laid are large enough for one (6,500 m2): one town of twelve in the small region of planet 5 in 1900.
+* Coal drops stand in the goods yard of a station, or beside the line before one that has none (under 6,500 m2, as most have). The ground there is nobody's in the books,
+  as under a petrol station.
 * A pitch takes a part of a park or of the ground of a school. No council lays out a field to play on for itself, and a park of one
   hectare has no room beside its bandstand.
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.

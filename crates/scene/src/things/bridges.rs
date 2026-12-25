@@ -45,7 +45,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
     for (n, l) in course.locks.iter().enumerate() { lock(b, here, link, course, l, n, half, of); }
     match course.medium {
         Medium::Rail => {
-            if half > 4.0 { signals(b, here, link, course, half, of); }
+            if half > 4.0 { signals(b, here, link, course, half, of); super::stations::drops_by_the_line(b, here, id, course, half, of); }
             super::overhead::put(b, here, link, course, half, of);
         }
         Medium::Road => beside_a_road(b, here, link, course, half, of),
