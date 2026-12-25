@@ -934,6 +934,9 @@ pub struct LivingLine {
     pub in_a_year: [f32; TURNS],
     /// Of those who died in that year, how many of what, in the order of [`DIES_OF`].
     pub dead_of: [f32; DIES_OF.len()],
+    /// Of those born and of those who died in that year, how many were in the streets of the town itself. An old town buried more than it
+    /// bore, and lived by those who came.
+    pub in_streets: [f32; 2],
     pub homes: HomesLine,
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],

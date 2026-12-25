@@ -556,6 +556,8 @@ fn deaths(town: &Town) -> Vec<Block> {
         Block::Fact(Fact { term: Word::new("people.card.died"), value: Value::Number(all / people, Unit::ShareAYear), parts: Vec::new(), measure: Some(Word::new("deaths")) }),
         Block::Shares { term: Word::new("people.card.dies_of"), parts: of },
     ];
+    let [born, died] = l.in_streets.map(|n| n as f64);
+    if born + died >= 1.0 { blocks.push(Block::Fact(Fact { term: Word::new("people.card.streets"), value: Value::Said(Said::new("people.card.streets.of").with(Arg::Number(born.round(), Unit::Count)).with(Arg::Number(died.round(), Unit::Count))), parts: Vec::new(), measure: None })); }
     if town.smoke > 50.0 { blocks.push(number("people.card.smoke", town.smoke, Unit::Tonnes)); }
     blocks
 }

@@ -79,7 +79,7 @@ impl People {
             self.towns[to.index()].counted.take_from(&mut year, part);
             let old = &mut self.towns[from.index()];
             old.counted = year;
-            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of) { *n *= 1.0 - part as f32; }
+            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of).chain(&mut old.line.in_streets) { *n *= 1.0 - part as f32; }
             for (born, n) in parts.iter().flat_map(|p| p.pass.grown.iter().map(|c| (c.born, c.n)).chain(p.pass.kids.iter().map(|k| (k.born, k.n)))) {
                 let step = crate::town::step_of(look.day, born);
                 for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }

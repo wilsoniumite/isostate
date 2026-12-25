@@ -222,6 +222,12 @@ impl Count {
         if towns { for (id, t) in board.towns_alive() { line(&t.name, Some(id)); } }
         let rent = |n: usize| self.rents[n][0] / self.rents[n][1].max(1.0);
         println!("  rent of a room for a month {:.3} in the streets, {:.3} in the lanes", rent(0), rent(1));
+        let year = |t: Option<TownId>| board.towns_alive().filter(|x| t.is_none_or(|t| t == x.0)).filter_map(|x| Some((board.living.get(x.0)?.in_streets, x.1.people as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let say = |[born, died, people]: [f64; 3]| format!("{:.0} born and {:.0} dead", 1000.0 * born / people.max(1.0), 1000.0 * died / people.max(1.0));
+        let whole = board.towns_alive().filter_map(|x| Some((board.living.get(x.0)?.in_a_year, x.1.everybody() as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let mine = year(None);
+        println!("  of a thousand in the streets in a year {}; out on the land {}", say(mine), say([whole[0] - mine[0], whole[1] - mine[1], whole[2] - mine[2]]));
+        if towns { println!("    {}", board.towns_alive().map(|(id, t)| format!("{}: {}", t.name, say(year(Some(id))))).collect::<Vec<_>>().join("; ")); }
         println!("  {:<9} {:>8} {:>8} {:>6} {:>7} {:>7} {:>8} {:>8} {:>8}", "lives by", "people", "inside", "in100", "rooms", "street", "lane", "farm", "idle h");
         for k in LIVINGS {
             let is = |l: &Lives| l.lives == k;

@@ -366,7 +366,7 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
         // Nearly always somebody's wife: as many of them are, as of the women of her age.
         c.less_women(1, luck.why("which mother").nth(1000 + n));
         if c.n[WOMEN] == 0 { due[i] = 0.0; }
-        town.dies(Cause::Childbed, 1.0);
+        town.dies(Cause::Childbed, 1.0, g.inside as f64, 1.0);
     }
     // And some do not outlive their first week.
     let frail = ctx.given(&NEWBORN_DIE) * danger.times()[0];
@@ -374,6 +374,6 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let boys = luck.nth(2).how_many(live as u64, ctx.given(&BOYS)) as u32;
     let year = ctx.now.floor() as i16;
     g.kids.push(Kid { born: year, n: [live - boys, boys], ..Kid::default() });
-    town.counted.add(Turn::Born, born as f64);
-    town.dies(Cause::Small, (born - live) as f64);
+    town.bears(born as f64, g.inside as f64);
+    town.dies(Cause::Small, (born - live) as f64, g.inside as f64, 1.0);
 }

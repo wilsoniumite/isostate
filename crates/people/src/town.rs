@@ -307,8 +307,9 @@ impl Cause {
     ];
 }
 
-/// Turns, and behind them causes of death.
-const COUNTS: usize = TURNS + Cause::ALL;
+/// Turns, behind them causes of death, and at the end those who were born and who died in the streets of the town itself.
+const STREETS: usize = TURNS + Cause::ALL;
+const COUNTS: usize = STREETS + 2;
 
 /// People who came and went, in the order of [`Turn`], and what they died of.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -557,9 +558,18 @@ impl Town {
         (self.expected_to_live, self.risk, self.wed_at) = (old.expected_to_live, old.risk, old.wed_at);
     }
 
-    /// So many have died of something.
-    pub fn dies(&mut self, of: Cause, n: f64) {
+    /// So many were born to a group of which that part lives in the streets.
+    pub fn bears(&mut self, n: f64, inside: f64) {
+        self.counted.add(Turn::Born, n);
+        self.counted.put(STREETS, n * inside);
+    }
+
+    /// So many have died of something, of a group of which that part lives in the streets. `country` is how much those outside meet of what
+    /// the streets do to people.
+    pub fn dies(&mut self, of: Cause, n: f64, inside: f64, country: f64) {
         if n > 0.0 {
+            let there = if matches!(of, Cause::Crowd | Cause::Water | Cause::Smoke) { inside / (inside + (1.0 - inside) * country).max(1e-9) } else { inside };
+            self.counted.put(STREETS + 1, n * there);
             self.counted.put(TURNS + of as usize, n);
             self.counted.put(Turn::Died as usize, n);
         }
@@ -876,6 +886,7 @@ impl Town {
             from_sea,
             in_a_year: std::array::from_fn(|n| year[n]),
             dead_of: std::array::from_fn(|n| year[TURNS + n]),
+            in_streets: [year[STREETS], year[STREETS + 1]],
             homes,
             to_sea,
             ages,
