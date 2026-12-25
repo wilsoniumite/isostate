@@ -2,7 +2,7 @@
 
 This is the first version whose people live on their own bread. In 0.12.1 only four tenths of what they ate was ever taken from a shelf. When that was put right the country starved, and the reasons, one after another, are most of what is new here.
 
-A game that was saved by an earlier version does not open in this one.
+A game that was saved by an earlier version does not open in this one, and a planet that was kept has to be made anew, which takes a minute or two.
 
 ## What is new
 
