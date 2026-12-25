@@ -274,11 +274,11 @@ pub fn plain_name(name: &str) -> &str {
 }
 
 /// The same but for what a way can do without: `pvc.ethylene+without_stainless_steel` and `pvc.ethylene`
-/// are one way of making, by somebody who has the thing to buy and by somebody who has not; and so are what a family makes at home and what a master has made by hired hands.
+/// are one way of making, by somebody who has the thing to buy and by somebody who has not. What a family makes at home and what a master has made so by hired hands are two.
 pub fn kind_name(name: &str) -> String {
     let mut parts = name.split('+');
     let mut out = parts.next().unwrap_or(name).to_string();
-    for p in parts.filter(|p| !p.starts_with("without_") && *p != "hired_hands") {
+    for p in parts.filter(|p| !p.starts_with("without_")) {
         out.push('+');
         out.push_str(p);
     }

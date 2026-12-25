@@ -39,7 +39,9 @@ A shop of 1750 was a master with his family, a journeyman and a boy, and he live
 - **He gives up** when the same hours, and the coin in his benches, would have brought more elsewhere for a year.
 - **Opening one** takes one family's savings and a loan. He hires front rooms and buys what stands in them. Where the law leaves a trade to its members he has to have learnt it, and they let nobody in while they have too little to do.
 
-A clothier who brought yarn to spinners and fetched the cloth is not in this yet.†
+- **What is made at home can be made in a shop.** The same thread and the same hours, but the hands are hired and the master sells. Where hands sit idle at home that hardly pays. Where they are busy it does.
+
+A clothier who brought yarn to spinners and fetched the cloth is not in this yet. He would hire hours in other people's kitchens, by the piece, and those are cheaper than hours in his rooms.†
 
 ## Few and large
 

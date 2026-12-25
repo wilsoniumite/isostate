@@ -678,7 +678,7 @@
 "name.works" = "{0}, {1}"
 "name.recipe" = "A way of making {0:low}"
 "name.recipe.of" = "{0} ({1:low})"
-"name.recipe.hired_hands" = "in a shop, by a master and hired hands"
+"name.recipe.hired_hands" = "the same in a shop, with hired hands"
 "name.recipe.without" = "without {0:low}"
 "name.public" = "{0} of {1}"
 "name.project" = "{0} in {1}"

@@ -135,7 +135,9 @@ A works begins where so many are at work that whoever owns it cannot sit among t
 step: the better a master lives, the more an hour of rest is worth to him beside a journeyman's wage, so he hires one more and
 is at the bench an hour less.
 
-No good and no trade is named for any of it. Whether a thing can be made at home, in rooms or only in a plant of its own stands in the facts.
+No good and no trade is named for any of it. The facts say what can be made at home and what asks for a plant, and `matter` adds one rule: whatever hands
+make at home a master can have made by hired hands, with the same stuff and in the same hours (`spine/number.rs`, `with_hired_hands`). So a joiner's
+bench stands in a kitchen or in a shop, and who has the work is decided by what an hour costs in each.
 
 ## A day
 
