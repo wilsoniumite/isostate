@@ -532,7 +532,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         out.push((format!("hold.{name}"), tf.hold[k] as f64));
         // What it is worth to keep it, and out of what that came: weeks' use that lie in the town, weeks until there is more, and what the fields
         // are to bear beside what goes in a year.
-        if tf.lies[k].every > 0.0 { out.extend([("worth", tf.keeps[k] as f64), ("weeks", tf.lies[k].weeks), ("until", tf.lies[k].until), ("grows", tf.lies[k].grows), ("goes", tf.goes[k] as f64)].map(|(n, x)| (format!("barn.{n}.{name}"), x))); }
+        if tf.lies[k].every > 0.0 { out.extend([("worth", tf.keeps[k] as f64), ("weeks", tf.lies[k].weeks), ("until", tf.lies[k].until), ("grows", tf.lies[k].grows), ("goes", tf.goes[k] as f64), ("carts", tf.carts[k] as f64)].map(|(n, x)| (format!("barn.{n}.{name}"), x))); }
         let [ricks, ripe] = tf.to_come(lay, k as u16);
         if ricks > 0.0 { out.push((format!("ricks.{name}"), ricks)); }
         if ripe > 0.0 { out.push((format!("ripe.{name}"), ripe)); }

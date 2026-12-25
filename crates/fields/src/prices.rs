@@ -164,6 +164,7 @@ pub fn learn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         tf.crops[c] = knows(look, town, &facts.knows) && crate::seed::to_be_had(look, lay, town, tf, c);
         tf.yields[c] = effects.times(here, "crop.yield", Some(&facts.name)) as f32;
     }
+    for (k, ways) in lay.made_by.iter().enumerate() { tf.made_too[k] = ways.iter().any(|r| knows(look, town, &all.recipes[*r].knows)); }
     for (h, herd) in lay.herds.iter().enumerate() {
         let facts = &all.herds[herd.id];
         tf.herds[h] = knows(look, town, &facts.knows);
@@ -193,9 +194,10 @@ fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&Wa
     let theirs: f64 = lay.crops.iter().enumerate().filter_map(|(c, crop)| crop.gives.iter().find(|g| g.0 as usize == k).map(|g| ((tf.small.ricks[c] + tf.small.ripe[c]) * g.1) as f64)).sum();
     let seed = crate::seed::wanted(lay, tf, k as u16) as f64;
     let lies = (line.stored.to_f64() + ricks + ripe + theirs - seed).max(0.0);
-    // What is used here and what is carried away in a week.
-    let goes = tf.goes.get(k).map_or(0.0, |x| *x as f64) * 7.0 / calendar::DAYS_IN_YEAR as f64;
-    Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else { f64::INFINITY }, until, every, grows }
+    // What is used here and what is carried away in a week. In the first week of a town's farms nobody has counted that yet, and they take it that there is
+    // just enough: that is not the same as corn that nobody eats.
+    let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * 7.0 / calendar::DAYS_IN_YEAR as f64;
+    Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else if goes < 0.0 { until } else { f64::INFINITY }, until, every, grows }
 }
 
 /// All there is of a good, and for how many days it should last.

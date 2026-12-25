@@ -62,6 +62,8 @@ pub struct TownFarm {
     pub crowd: Vec<f32>,
     /// How much of each goes in a year, used here or carried away beyond what is brought, as a mean of the last year or so.
     pub goes: Vec<f32>,
+    /// And how much more of it the carts bring in a year than they take away; below nought where they take more.
+    pub carts: Vec<f32>,
     /// The day of the week on which each good meets here, and the day of the year on which
     /// the next lot of it comes in, if it comes once a year.
     pub meets: Vec<u8>,
@@ -132,6 +134,8 @@ pub struct TownFarm {
 
     // Learnt once a month: what is known here and what ideas and laws have changed.
     pub crops: Vec<bool>,
+    /// By good: does anybody here know how to make it out of something else ([`Lay::made_by`])?
+    pub made_too: Vec<bool>,
     pub herds: Vec<bool>,
     pub yields: Vec<f32>,
     pub gives: Vec<f32>,
@@ -285,6 +289,7 @@ impl TownFarm {
             lies: vec![judging::Lies::default(); lay.goods.len()],
             crowd: vec![1.0; lay.goods.len()],
             goes: vec![-1.0; lay.goods.len()],
+            carts: vec![0.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
             told_seed: Day(i32::MIN / 2),
@@ -305,6 +310,7 @@ impl TownFarm {
             fleet: vec![0.0; lay.tool_goods.len()],
             needs: vec![0.0; lay.tool_goods.len()],
             crops: vec![false; lay.crops.len()],
+            made_too: vec![false; lay.goods.len()],
             herds: vec![false; lay.herds.len()],
             yields: vec![1.0; lay.crops.len()],
             gives: vec![1.0; lay.herds.len()],
