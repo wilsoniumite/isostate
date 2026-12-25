@@ -8,6 +8,9 @@ use crate::{Ink, WayPart};
 use glam::{Vec3, vec3};
 use std::f32::consts::PI;
 
+/// Coal drops: how wide a bay is, how high its rails lie, how deep it is, and how long the slope up to them.
+const DROPS: [f32; 4] = [4.4, 4.2, 5.2, 16.0];
+
 /// Two carts can pass on a bridge.
 const DECK: f32 = 6.0;
 
@@ -41,6 +44,12 @@ pub(crate) fn size(p: &WayPart) -> [f32; 3] {
         WayPart::TollHouse => [5.5, 5.5, 2.8],
         WayPart::PetrolStation { .. } => [18.0, 14.0, 5.0],
         WayPart::MarketStall => [2.6, 2.0, 2.4],
+        WayPart::CoalDrops { bays, .. } => [f32::from((*bays).max(1)) * DROPS[0] + DROPS[3], DROPS[2], DROPS[1]],
+        WayPart::Overhead { reach, .. } => [2.0 * dm(*reach, 3.0), crate::OVERHEAD_M, 8.0],
+        WayPart::RoadSign { wide } => [dm(*wide, 3.0), 0.4, 3.6],
+        WayPart::SignGantry { wide } => [dm(*wide, 14.0), 0.8, 7.5],
+        // As long as nothing, so that it stays at the stern of the ship it comes after.
+        WayPart::Wake { .. } => [1.0, 0.1, 0.1],
     }
 }
 
@@ -303,6 +312,44 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
             for (i, ink) in [Ink::Leaf, Ink::Straw, Ink::Paint2].into_iter().enumerate() {
                 b.stand(vec3(w * (-0.28 + 0.28 * i as f32), 0.9, -d * 0.1), w * 0.24, d * 0.35, 0.25, ink);
             }
+        }
+        WayPart::CoalDrops { bays, ink } => {
+            let [bay, high, deep, slope] = DROPS;
+            let from = -w / 2.0 + slope;
+            for i in 0..=usize::from((*bays).max(1)) {
+                b.stand(vec3((from + bay * i as f32).min(w / 2.0 - 0.3), 0.0, 0.0), 0.6, deep, high - 0.4, *ink);
+            }
+            b.cube(vec3(from, 0.0, deep * 0.4), vec3(w / 2.0, high - 0.4, deep * 0.5), *ink);
+            b.cube(vec3(from, high - 0.4, -deep * 0.5), vec3(w / 2.0, high - 0.1, deep * 0.5), Ink::Timber);
+            let below = [vec3(-w / 2.0, 0.0, deep * 0.4), vec3(from, 0.0, deep * 0.4), vec3(from, 0.0, -deep * 0.4), vec3(-w / 2.0, 0.0, -deep * 0.4)];
+            b.block(below, [vec3(-w / 2.0, 0.1, deep * 0.4), vec3(from, high - 0.1, deep * 0.4), vec3(from, high - 0.1, -deep * 0.4), vec3(-w / 2.0, 0.1, -deep * 0.4)], *ink, false);
+            for i in 0..usize::from((*bays).max(1)) { b.dome(vec3(from + bay * (i as f32 + 0.5), 0.0, -0.4), bay * 0.8, 1.3 + 0.3 * ((i + turn as usize) % 3) as f32, 6, Ink::Coal); }
+        }
+        WayPart::Overhead { half, reach, tracks, .. } => {
+            let (half, reach, n) = (dm(*half, 2.5), dm(*reach, 3.0), usize::from((*tracks).max(1)));
+            let end = crate::OVERHEAD_M / 2.0;
+            for i in 0..n {
+                let x = if n < 2 { 0.0 } else { half * ((i as f32 + 0.5) / n as f32 * 2.0 - 1.0) * 0.82 };
+                let side = if n < 2 { if turn % 2 == 0 { 1.0 } else { -1.0 } } else if x < 0.0 { -1.0 } else { 1.0 };
+                b.bar(vec3(side * reach, 0.0, end), vec3(side * reach, t, end), 0.25, Ink::Steel);
+                b.bar(vec3(side * reach, t * 0.85, end), vec3(x, t * 0.85, end), 0.12, Ink::Steel);
+                if !b.far() { b.bar(vec3(x, 5.5, end), vec3(x, 5.5, -end), 0.06, Ink::Iron); }
+            }
+        }
+        WayPart::RoadSign { .. } | WayPart::SignGantry { .. } => {
+            let over = matches!(p, WayPart::SignGantry { .. });
+            let board = if over { 2.4 } else { t * 0.55 };
+            for x in [-0.5, 0.5] { b.stand(vec3(x * w * if over { 1.0 } else { 0.7 }, 0.0, 0.0), 0.2, 0.2, t, Ink::Steel); }
+            b.cube(vec3(-w * 0.5, t - board, -0.12), vec3(w * 0.5, t, 0.0), Ink::Paint1);
+        }
+        WayPart::Wake { long, wide, out } => {
+            let (l, w, out) = (dm(*long, 20.0), dm(*wide, 5.0), dm(*out, 16.0));
+            for s in [-1.0f32, 1.0] {
+                let mut arm = [vec3(s * w * 0.45, 0.12, -l * 0.8), vec3(s * out, 0.12, l * 2.0), vec3(s * (out + w * 0.2), 0.12, l * 2.0)];
+                if s > 0.0 { arm.swap(1, 2); }
+                b.face(&arm, Ink::Snow);
+            }
+            b.face(&[vec3(-w * 0.4, 0.12, 0.0), vec3(0.0, 0.12, l * 1.4), vec3(w * 0.4, 0.12, 0.0)], Ink::Snow);
         }
     }
 }

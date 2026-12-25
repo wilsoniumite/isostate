@@ -267,8 +267,9 @@ pub(crate) struct Shelf {
     pub weekday: Vec<u8>,
     /// The goods of a home that meet on each day, the most needed first.
     pub meets: [Vec<u16>; 7],
-    /// Pounds for a room for a month.
+    /// Pounds for a room for a month, over all in which somebody lives; and in the streets of the town and in the lanes of its villages.
     pub rent: f64,
+    pub rents: [f64; 2],
     /// What an hour at home is reckoned at, for corn that has to be ground there.
     pub hour: f64,
     /// Pounds a year for the least a grown person can live on here, room and all.
@@ -364,7 +365,7 @@ impl Shelf {
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
         self.fetched = vec![[0.0; 2]; kit.goods.len()];
         self.aisles = vec![Aisle { cold: 1.0, season: 1.0, ..Aisle::default() }; kit.wants.len()];
-        self.rent = rent;
+        (self.rent, self.rents) = (rent, [rent; 2]);
         // What runs on something is judged when it is known what that costs, and what serves two
         // wants when it is known what each is worth.
         let read = |me: &mut Shelf| {
@@ -576,10 +577,8 @@ impl Shelf {
 
     fn add_up(&mut self, ctx: &Ctx, town: TownId) {
         let kit = ctx.kit;
-        let line = &ctx.look.board.wares[(town, kit.rooms)];
-        if let Some(p) = line.price.or(line.next).or(line.slow).filter(|p| p.0 > 0) {
-            self.rent = p.to_f64();
-        }
+        let (board, facts, asked) = (ctx.look.board, ctx.look.facts, crate::near::asked);
+        if let Some((rent, rents)) = board.rent(facts, town, asked).zip(board.rents(facts, town, asked)) { (self.rent, self.rents) = (rent, rents); }
         self.along.clear();
         for (w, want) in kit.wants.iter().enumerate() {
             let mut sum = Aisle::default();

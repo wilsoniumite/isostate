@@ -18,11 +18,13 @@
 //! | `shelf` | the town's prices, as a household compares them |
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
+//! | `near` | whether their work is in the town or out on its land, and where they would live by that |
 //! | `roofs` | a house of one's own, put up or bought, and those who have no roof |
 //! | `using` | eating, burning, wearing out |
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `shop` | a small shop of one's own: whose hours go there, what it lives from and leaves, who comes after |
 //! | `putting_by` | what is dried, pressed and salted at home before it spoils |
 //! | `season` | hours for hire in another town, for some weeks |
 //! | `stakes` | coin for somebody who means to begin something |
@@ -65,6 +67,7 @@ mod lying;
 mod making;
 mod mortgages;
 mod moving;
+mod near;
 mod news;
 mod opening;
 mod own;
@@ -81,6 +84,7 @@ mod stakes;
 mod stands;
 mod stores;
 mod studies;
+mod table;
 mod taking;
 mod telling;
 mod town;
@@ -89,6 +93,7 @@ mod usual;
 mod using;
 mod patrons;
 mod servants;
+mod shop;
 mod working;
 
 use base::keep::Unreadable;
@@ -174,6 +179,8 @@ pub struct People {
     studies: studies::Studies,
     first: living::First,
     dearer: living::Dearer,
+    /// A country has just been laid out, and the masters of its small shops have not said yet that they are there.
+    laid_out: bool,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -181,6 +188,8 @@ pub struct People {
 /// Something that happened to the purse of one group, as far as it is income or a loss of it.
 enum Flow {
     Came(usize, Coin),
+    /// Out of a shop of its own.
+    Shop(WorksId, Coin),
     Rent(Coin),
     /// Taxes, and what is given to kin.
     Gave(Coin),
@@ -204,7 +213,7 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
             Ware::Room(_) => Some(RENTS),
             Ware::Ground(_) | Ware::Loan(_) => None,
         },
-        Why::Sold | Why::Freight | Why::Toll => Some(SALES),
+        Why::Sold | Why::Freight | Why::Toll | Why::OwnShop => Some(SALES),
         Why::Rent => Some(RENTS),
         Why::Share | Why::Interest => Some(SHARES),
         Why::Relief | Why::Pension | Why::PublicPay => Some(RELIEF),
@@ -274,7 +283,10 @@ impl People {
             .flat_map_iter(move |some| {
                 some.iter().filter(|r| r.from != r.to).flat_map(move |r| {
                     let came = match r.to {
-                        Party::Group(g) => income_of(look, r.why).map(|kind| (g, Flow::Came(kind, r.coin))),
+                        Party::Group(g) => match (r.from, r.why) {
+                            (Party::Works(w), Why::OwnShop) => Some((g, Flow::Shop(w, r.coin))),
+                            _ => income_of(look, r.why).map(|kind| (g, Flow::Came(kind, r.coin))),
+                        },
                         _ => None,
                     };
                     let went = match (r.from, r.why) {
@@ -322,6 +334,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let g = &mut groups[n];
         match flow {
             Flow::Came(kind, coin) => g.week.came[*kind] += *coin,
+            Flow::Shop(works, coin) => {
+                g.week.came[SALES] += *coin;
+                if let Some(s) = g.shops.iter_mut().find(|s| s.works == *works) { s.came += *coin; }
+            }
             Flow::Rent(coin) => g.week.rent += *coin,
             Flow::Gave(coin) => g.week.gave += *coin,
             Flow::Back(from, coin) => g.has_back(*from, *coin),
@@ -384,8 +400,11 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
                     let rooms = t.amount.to_f64() as f32;
+                    let streets = g.inside * g.rooms + if t.ware == kit.lanes { 0.0 } else { rooms };
+                    g.inside = streets / (g.rooms + rooms).max(1e-6);
                     g.rooms += rooms;
                     g.lasting += rooms;
+                    g.leased[(t.ware == kit.lanes) as usize] += rooms;
                 }
                 Ware::Hours(trade) => {
                     let hours = t.amount.to_f64();
@@ -459,6 +478,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
 /// little more than a walk.
 fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
     let k = &kit.goods[h];
+    let heads = g.heads().max(1) as f64;
+    g.table.takes(k.good, much / heads);
     let used = k.slot.map_or(0.0, |s| {
         // What runs a lamp or a set serves through it. Only the rest serves by itself.
         let slot = &mut g.slots[s as usize];
@@ -490,6 +511,7 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
         self.gone.clear();
+        self.laid_out = false;
         self.meet_new_towns(look, &kit, &ages);
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
@@ -529,7 +551,6 @@ impl Part for People {
         for ((town, year), first) in self.towns.iter_mut().zip(&opening.year).zip(&opening.towns) {
             town.as_ever(&ctx);
             roofs::as_ever(&ctx, first, town);
-            opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
             let mut groups = std::mem::take(&mut town.groups);
             for g in &mut groups {
@@ -539,6 +560,13 @@ impl Part for People {
             }
             town.groups = groups;
         }
+    }
+
+    fn house(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        let kit = self.kit(look);
+        let ages = Ages::new(look.givens);
+        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+        for (town, year) in self.towns.iter_mut().zip(&opening.year) { opening::roofs(&ctx, town, year, tray); }
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -596,6 +624,14 @@ impl Part for People {
         }
 
         self.meet_new_towns(look, &kit, &ages);
+        if self.laid_out {
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+            for town in &mut self.towns {
+                let mut groups = std::mem::take(&mut town.groups);
+                for g in &mut groups { if shop::as_ever(&ctx, town, g, tray) { self.laid_out = false; } }
+                town.groups = groups;
+            }
+        }
         let mut moved: Vec<passing::Moved> = std::mem::take(&mut self.later);
         let mut ended: Vec<(TownId, Option<TownId>)> = Vec::new();
         for call in &done.calls {
@@ -619,7 +655,8 @@ impl Part for People {
                     let id = self.now(*id);
                     if let Some(g) = self.group_mut(id) { g.loses(look, placed::sort_of(*kind), *lost); }
                 }
-                Call::Stake { by, purse, town, coin, earns, parts, until, gains, .. } => {
+                Call::Stake { by, purse, town, coin, earns, parts, until, gains, whose, .. } => {
+                    let whose = whose.map(|g| self.now(g));
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                         && *parts > 0
@@ -627,7 +664,7 @@ impl Part for People {
                         let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
                         // Whose the ground is goes through all the land, so it is asked once for all of them.
                         if along > 0.0 { t.ground = cost::Ground::of(look, *town); }
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, whose, heard: look.day, until: *until });
                     }
                 }
                 Call::GroundForSale { by, purse, town, m2, coin, a_year, until, .. } => {
@@ -636,7 +673,7 @@ impl Part for People {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, whose: None, heard: look.day, until: *until });
                     }
                 }
                 Call::TownFounded { town } => {

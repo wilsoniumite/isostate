@@ -147,7 +147,9 @@ impl Towns {
         a.town = to;
         tray.ground(Party::Council(to), NO_ANSWER, GroundAct::StreetTo { street, town: to });
         let (rooms, empty) = (a.rooms, (a.rooms - a.let_out).max(0.0));
+        let lane = a.village.is_some() as u8 as f32;
         let f = &mut self.towns[from];
+        f.lanes = [(f.lanes[0] - rooms * lane).max(0.0), (f.lanes[1] - empty * lane).max(0.0)];
         take_out(&mut f.streets, &street);
         f.rooms = (f.rooms - rooms).max(0.0);
         f.empty = (f.empty - empty).max(0.0);
@@ -157,6 +159,7 @@ impl Towns {
         put_in(&mut t.streets, street);
         t.rooms += rooms;
         t.empty += empty;
+        t.lanes = [t.lanes[0] + rooms * lane, t.lanes[1] + empty * lane];
         t.lets.extend(go);
     }
 

@@ -25,7 +25,7 @@ use base::*;
 use board::{Look, ProjectLine, ProjectState, ProjectWhat, WareLine, WorksState};
 use books::{Pledge, Terms, Why};
 use cost::Hope;
-use facts::{BuildPart, RoomKind, Ware};
+use facts::{BuildPart, RoomKind};
 use land::Use;
 use std::collections::BTreeMap;
 
@@ -154,13 +154,20 @@ pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
     }
 }
 
-/// Pounds a year that the usual room of a town brings its landlord: what rooms are let for, and as
+/// Pounds a month for which a room in a street is let, in the town or in a village on its land.
+fn lets_for(look: &Look, town: TownId, street: Option<StreetId>) -> Option<f64> {
+    let [streets, lanes] = look.board.rents(look.facts, town, |l| l.slow.or(l.price))?;
+    Some(if street.is_some_and(|s| look.board.rooms_of(s) == RoomKind::Lane) { lanes } else { streets })
+}
+
+/// Pounds a year that the usual room in such a street brings its landlord: what rooms are let for there, and as
 /// many of them as are let. Where every second one stands empty, half.
-fn rent_of_a_room(look: &Look, town: TownId) -> Option<f64> {
-    let rent = line(look, town, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.slow.or(l.price))?.to_f64() * 12.0;
+fn rent_of_a_room(look: &Look, town: TownId, street: Option<StreetId>) -> Option<f64> {
+    let rent = lets_for(look, town, street)? * 12.0;
     let t = look.board.towns.get(town)?;
-    let let_out = if t.rooms > 0 { 1.0 - (t.rooms_empty as f64 / t.rooms as f64).min(1.0) } else { 1.0 };
-    Some(rent * let_out)
+    let lane = street.is_some_and(|s| look.board.rooms_of(s) == RoomKind::Lane);
+    let [all, lived_in] = if lane { [t.lane_rooms as f64, t.lived_in()[1]] } else { [t.rooms.saturating_sub(t.lane_rooms) as f64, t.lived_in()[0]] };
+    Some(rent * if all > 0.0 { (lived_in / all).min(1.0) } else { 1.0 })
 }
 
 /// How good custom is for what a plan would build: of a mill how much is sold in a month, in all
@@ -187,9 +194,9 @@ pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
 /// which custom has fallen off since the papers were read.
 pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 {
     let said = line.a_year.to_f64();
-    if let ProjectWhat::Homes { build, count, storeys, .. } = &line.what {
+    if let ProjectWhat::Homes { build, count, storeys, street, .. } = &line.what {
         let rooms = cost::rooms_in(look.facts, *build, *storeys) * *count as f64;
-        return rent_of_a_room(look, line.town).map_or(said, |rent| said.min(rent * rooms * (1.0 - look.given(&given::KEEP_UP))));
+        return rent_of_a_room(look, line.town, *street).map_or(said, |rent| said.min(rent * rooms * (1.0 - look.given(&given::KEEP_UP))));
     }
     match then {
         Some(then) if then > 0.0 => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
@@ -363,7 +370,7 @@ fn houses(look: &Look, street: StreetId, who: Party) -> f64 { houses_like(look, 
 /// The same for several streets of one town, which are built of the same: `kinds` is empty at first.
 fn houses_like(look: &Look, street: StreetId, who: Party, kinds: &mut BTreeMap<BuildId, MadeOf>) -> f64 {
     let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { return 0.0 };
-    let rent = line(look, s.town, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.slow.or(l.price)).map_or(0.0, Price::to_f64);
+    let rent = lets_for(look, s.town, Some(street)).unwrap_or(0.0);
     // Every row says of what its walls are. The rest of a house is taken to be of what it would be
     // built of today, which is one answer for all rows of a kind.
     s.houses

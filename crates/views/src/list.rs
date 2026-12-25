@@ -174,7 +174,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("want", &["short", "sold", "sold_value"]),
     ("stores", &["stored"]),
     ("land_use", &["land_use", "fields", "grass", "woods", "built", "wild_land", "field_land"]),
-    ("rent", &["town_rent", "town_rent_edge", "room_rent"]),
+    ("rent", &["town_rent", "town_rent_edge", "room_rent", "lane_rent"]),
     ("markets", &["market", "market_area"]),
     ("reach", &["market_km", "carriage"]),
     ("owners", &["owner"]),

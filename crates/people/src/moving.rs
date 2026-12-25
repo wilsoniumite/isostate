@@ -76,8 +76,12 @@ fn earns(ctx: &Ctx, face: &Face, trade: Option<TradeId>) -> f64 {
 }
 
 /// Pounds a year for a bare living of a home in a town: two grown people and a child or two, in a
-/// room and a half.
-fn bare_home(ctx: &Ctx, face: &Face) -> f64 { (face.bare * ctx.given(&HOME_EATS) + face.room * ctx.given(&HOME_ROOMS)).max(1e-9) }
+/// room and a half where they would have their work.
+fn bare_home(ctx: &Ctx, face: &Face, at: [f64; 2]) -> f64 { (face.bare * ctx.given(&HOME_EATS) + where_they_work(face.rooms, at, f64::min) * ctx.given(&HOME_ROOMS)).max(1e-9) }
+
+/// What holds of the streets and what holds of the lanes, for people of whom such a part has its work in each ([`crate::near`]). The others can
+/// live in whichever is better for them.
+fn where_they_work(of: [f64; 2], at: [f64; 2], better: fn(f64, f64) -> f64) -> f64 { of[0] * at[0] + of[1] * at[1] + better(of[0], of[1]) * (1.0 - at[0] - at[1]).max(0.0) }
 
 /// What a group's own basket costs there beside here. What cannot be had in one of the two
 /// towns is left out: nobody knows what it would cost.
@@ -106,7 +110,9 @@ fn well(ctx: &Ctx, face: &Face) -> f64 { 1.0 / (1.0 + ctx.given(&SHUNS_FEVER) * 
 /// him: the gain, as a share of what a home has here (`now`), less all that holds him back.
 fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, now: f64, luck: Chance) -> Option<(TownId, f64)> {
     let here = ctx.faces.get(town.id.index()).filter(|f| f.bare > 0.0)?;
-    let now = now.max(0.05 * bare_home(ctx, here));
+    // Somebody who does there what he does here has his work in the same place, a farmhand out on the land and a clerk in the town.
+    let at = if trade == g.kind.trade { g.near.map(|n| n as f64) } else if ctx.kit.lives(trade) == LivesOn::Land { [0.0, 1.0] } else { [0.0; 2] };
+    let now = now.max(0.05 * bare_home(ctx, here, at));
     let routes = ctx.look.board.routes.get(town.id)?;
     // Whom they know, and whom they have heard of.
     let mut look_at: Vec<TownId> = Vec::with_capacity(6);
@@ -144,7 +150,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         let there = there * (1.0 + face.kept) / (1.0 + here.kept);
         // The journey of two, and some weeks of living before the first wage, spread over the
         // years that people think ahead when they pack.
-        let packing = 2.0 * route.tonne + bare_home(ctx, face) * ctx.given(&SETTLING_WEEKS) / 52.0;
+        let packing = 2.0 * route.tonne + bare_home(ctx, face, at) * ctx.given(&SETTLING_WEEKS) / 52.0;
         let journey = packing / maths::annuity(g.temper.patience().max(0.01), ctx.given(&PACKS_YEARS));
         let gain = (there - journey) / now - 1.0;
         // Kin make a strange town less strange: by the root of how many they are among those at home.
@@ -153,7 +159,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         let lodged = ctx.given(&NO_ROOMS);
         // Whoever goes for ground of his own can put a house on it, if there is time before the frost.
         let builds = (g.kind.lives == LivesOn::Land && face.builds) as u8 as f64;
-        let empty = maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), face.empty);
+        let empty = maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), where_they_work(face.empties, at, f64::max));
         let rooms = lodged + (1.0 - lodged) * empty.max(builds);
         // Whoever has no roof here thinks of a place where rooms are to be had, and most of all when it freezes.
         let gain = gain + g.roofs.out as f64 / g.heads().max(1) as f64 * empty * ctx.given(&A_ROOF_DRAWS);

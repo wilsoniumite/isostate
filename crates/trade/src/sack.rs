@@ -26,7 +26,7 @@ use crate::house::{House, Out};
 use crate::seasons::lasting;
 use base::*;
 use board::Look;
-use facts::{Travels, Ware};
+use facts::Ware;
 use judging::{Ahead, Costs, Lies};
 use market::{Ask, Bid, Habit};
 
@@ -64,11 +64,7 @@ pub(crate) struct Wish {
 /// to whoever lets the room, and to thieves.
 pub(crate) fn keeping(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
     let g = &look.facts.goods[good];
-    let room = match (g.travels, common.shop_room) {
-        // Gas keeps in a holder and cattle on a common.
-        (Travels::Pipe | Travels::OnFoot, _) | (_, None) => 0.0,
-        (_, Some(w)) => line(look, town, w).price.map_or(0.0, Price::to_f64) / WEEKS_IN_MONTH * g.bulk_m3 / look.given(&ROOM_M3),
-    };
+    let room = common.shop_room.map_or(0.0, |w| line(look, town, w).price.map_or(0.0, Price::to_f64) / WEEKS_IN_MONTH * g.under_a_roof_m3() / look.given(&ROOM_M3));
     habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day + room / worth.max(1e-9) + crate::thieves::take(look, town) / WEEKS_IN_YEAR
 }
 

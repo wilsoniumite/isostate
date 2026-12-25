@@ -171,7 +171,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // A walk in the park, a Sunday in church and a borrowed book cost those nothing who live in the
     // town itself, and some of what they would have bought they do without.
     if let Some(p) = kit.pleasure {
-        let in_town = 1.0 - ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+        let in_town = g.inside as f64;
         g.wants[p].free = (town.treats * in_town * g.wants[p].heads as f64) as f32;
     }
     for (had, now) in had.iter_mut().zip(&g.wants) { *had += now.free as f64 * WEEK; }
@@ -183,7 +183,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // takes some.
     let grinds: f64 = there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
     // Where the village has no well, somebody goes to the brook.
-    let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+    let out = 1.0 - g.inside as f64;
     let fetches = town.no_well * out * g.homes() * ctx.given(&cost::FETCHES_HOURS);
     Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0 - fetches, 6.0);
     // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
@@ -207,9 +207,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // Each by itself. A run does as much as its scarcest thing allows, and when the milk was gone the whole
     // table was cleared with the bread still on it: families were full from what nobody had taken out of the
     // larder, two thirds of all their food, and so nobody bought it again.
+    let heads = g.heads().max(1) as f64;
+    g.table.week(ctx.day, |good| kit.place(good).and_then(|h| town.shelf.price(h)));
     for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         let much = Amount::from_f64(taken[h]);
         if much.is_none() { continue; }
+        if k.lasts <= 0.0 { g.table.takes(k.good, much.to_f64() / heads); }
         let why = if k.lasts <= 0.0 && k.serves.iter().any(|(w, _)| Some(*w) == kit.food) {
             Why::Eaten
         } else if k.burns {
@@ -265,7 +268,7 @@ pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut 
 fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)> {
     let build = ctx.look.facts.goods[good].laid_as?;
     let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
-    let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
+    let out = 1.0 - g.inside as f64;
     let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
     Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.homes().max(1e-6), led.charge as f64)))
 }

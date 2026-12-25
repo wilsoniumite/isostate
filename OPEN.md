@@ -131,10 +131,39 @@ each in the code first: some were done by their owner in the same hour.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
-* **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
-  Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
-  evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
-  the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Towns lost people to the land: most of it was the count, and in the largest region they still shrink a little** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
+  rooms elsewhere made the difference, who came and went, who was born and died there, what each town makes; treaty **Where somebody has his room**). In Averil Taronmeet went from 26,645 people in its first week to 16,081 in June 1750, and its streets
+  had been laid for some 15,700: nobody had gone. (1) Servants were counted by the rooms of the few of their trade who rent, and on the first evening nearly all of them were taken to live in, so three stood in a room. (2) Every room of a
+  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now (Taronmeet 14,064, 16,313 in June and 17,674 in December):
+
+  | in the streets, of 100 people | 1 January 1750 | end of June | end of December | end of 1751 |
+  |---|---|---|---|---|
+  | Averil, before | 21.6 | 12.4 | 12.8 | |
+  | Averil | 11.9 | 12.2 | 12.6 | 11.8 (second pair of eyes) |
+  | planet 5, before | 14.1 | 11.4 | 11.0 | |
+  | planet 5 | 10.5 | 11.4 | 11.2 | 11.0 |
+  | planet 7, before | 13.6 | 10.9 | 11.5 | |
+  | planet 7 | 11.0 | 11.4 | 11.4 | 11.8 |
+
+  (The rows "before" are the board's count, which put servants where few of them were; by the tool's count planet 5 had 13.1 and planet 7 13.6 on the first day.)
+
+  (4) Nobody built in the streets of a town, where a room lets for a third to a half more than in a village: whoever thought of it saw all the houses of the villages waiting before him for the same doors (`would_come`). Now he counts those who build where rents are as high (`Today::still_take`). To the end of 1754, planets 5 and 7: rooms built in the
+  streets 1,300 and 1,700 where it was 330 and 320, in the lanes 7,900 and 7,600 where it was 12,700 and 13,000; of a hundred people 11.2 and 11.8 live in towns, and it would be 9.9 and 10.3. Those are one luck each. After the
+  second pair of eyes, with two lucks each: 1,250 to 2,000 rooms in the streets, 5,800 to 13,200 in the lanes, 10.6 to 11.0 of a hundred people in towns. So the towns about hold their part and do not gain.
+  **In Averil (4) does nothing for two years:** of all rooms begun in its streets 21 were finished by the end of 1751, 5,100 waited, and 2,200 of 114,100 were gone. Its towns went from 128,700 people at the end of 1750 to 121,900 a year later, and
+  Taronmeet from 16,647 to 15,569.
+
+  Left open: (0) **Clerks and masters are no more in town than before.** Of those who live by an office 35 in 100 were in the streets of planet 5 at the end of 1750 before the piece, 37 after it and 27 at the end of 1754; on the first day it is 42 now
+  and was 86. Of those with a business 27, 36 and 15, and on the first day 4, for the owners of the merchants' houses are only found when these first pay out (`trade`, `find_owner`), so nobody knows yet that their work is in the town. Only farm people left
+  the streets for good (4.0 in 100 of them before, 1.8 now). Half of those bound to the town live in lanes from which one can walk to work (`TownLine::near`), and offices are founded in the villages; which of the two it is was not followed. What a master owns is weighed by parts, and
+  these are a thousand of a merchant's house and some hundreds of a farm (`near.rs`, `works_at`). (a) **Whoever builds in a town is served no sooner.** He counts only those who build in the streets, but at the joiner's whoever has waited longest gives most (`building`, `go_on`): half of the houses finished in the streets took 19 months and in
+  the lanes 16 (planet 7; planet 5 18 and 18; `iso-run housing`), and all of them had meant to wait for a season. Tried: he counts whoever will still give more than he by then. In four runs 320 to 530 rooms were built in the streets, and they were
+  finished no sooner. (a2) **What is finished in the streets are sod houses and log cabins**: on planet 5 at least 1,750 of 1,905 to the end of 1754, and of 634 plain town houses that were begun one, while 579 were given up. Why fewer rooms were built in all in the two runs above is
+  not known; with two lucks each it is no rule. (a3) **In the first two years old houses in the streets are pulled down for better ones that then wait**: 1 to 2 in 100 rooms of a town are gone for so long (`streets.rs`, `replace`, believes the mason's four months until enough houses have been late). Tried and left out: of a kind that nobody has built yet he thinks as of all others here; on planet 5 more rooms were built by it and on planet 7 fewer, one luck each. (b) What the plan of the first day gives a head in rooms is less than what
+  stands there (see *A roof of one's own*, a), so in Averil three rooms in ten are empty in the first week, in streets and lanes alike, and let by June. (c) `STREETS_OR_LANES` (how unlike families are in what the one or the other is worth to them) and `MOVES_FOR_WORK_WEEKS` are guesses that carry weight. What a room in the streets has beside its rent and the way to market is not in the choice: the parks and churches there (`treats`), a well at the door, and more fever and smoke. (d) Merchants let two in three of their carters go
+  between January and April 1750 (59,900 hours a day in the streets of planet 5, 22,600 in April): that is most of the work that is only in a town, and the first day may give them too many (`trade`). (e) A family is one lot: a carter's wife who spins goes where he goes, and a farmer's daughter in service in the town
+  is of the town only while she lives in. (f) A town of 1750 bears 45 and buries 35 to 46 of a thousand in a year, the land 43 and 24 to 27, so it takes in a few and hardly lives by them yet. In Averil its towns buried 50 and bore 46 in 1751, most of it one town with a fever.
+  England about 1750 had 15 to 21 in 100 in towns of over 5,000, a tenth of all in London; no region has such a town, so 12 in 100 is no fault by itself (`IN_TOWNS`).
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
   asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) Founders elsewhere do not know of a mill that was begun since
@@ -190,6 +219,9 @@ each in the code first: some were done by their owner in the same hour.
   one of 1990 on planet 7, beside main: 473,800 and 472,900 people, 676,200 and 674,600, 850,000 and 850,700; as fast as before. (m) Read again by a second reader the same day: whoever is asked for coin for a works multiplies what is promised by his own temper alone and not by what he has heard of works
   (`people::stakes`), so only founders have learnt anything; a bank that has lost what it kept with another goes on keeping its balance with the largest it trusts, whatever it has learnt to fear (`Bank::keeps_with`); and over thirty years the
   map 'Works beside their promise' lags so far behind that in June 1753 all towns lay beyond its red end. What `cost::part_had` does by itself cannot be told from luck (planet 7, two kinds of luck, five years: 203,000 and 203,300 people, 202,700 and 203,200).
+- **What heard hope costs the cool country** (planet 5, 48,-20; six kinds of luck, 1750 to the end of 1754; 25 December). With it 74 fewer works stand of 1,126 (fewer in all six), and on the mean of the year ends 6,100 are hungry where it was
+  4,400 (more in five of six); those alive do not differ from luck (1,100 fewer, spread 2,800). That is what it is meant to do: they hear that works disappoint, and found less. The cure is `true_sums` and not deafness. On planets 3, 5 and 7
+  nothing of it is to be seen. `cost::part_had` as it is since that piece may add to the hunger (1,100 more, spread 1,400: not decided). What halls reckon with (`WareLine::going`) was suspected of it and is not told from luck.
 * **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Thirteen guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each, `ON_STOCK`, `LEND_ON`) gave way to one sum and twelve of
   its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, `IN_A_HURRY`, `ENOUGH`, and `STEPS_AHEAD` in `people/making.rs`. So there is one rule now, and hardly fewer guesses.
@@ -281,14 +313,33 @@ each in the code first: some were done by their owner in the same hour.
   540 to 750 in the purse, so none of them ever has any to lend. What neighbours lend one another (17,000 pounds in the region) they lend in the two towns with a bank.
   Who saves, and how much, is for `households`. (k) Where no other bank has the coin for its ledger a dead bank is wound up for as long as its borrowers pay:
   one that shut in May 1755 was still not done at the end of 1763.
+* **Masters in their own shops** (25 December, `own_masters`; `iso-run run --works` says how they live, what small shops end of, how many are handed on and how many are opened beside others). What is weak:
+  Ten years on planet 7 (`--cut 120,160 --before 0`, lucks 1 and 2), counted by the second reader after the mends below, beside main of the same morning: 220,400 and 219,600 people for 218,700 and 218,000. A country of 188,000 opens with 1,050 small shops
+  for 300, since things that are also made at home are made in shops as well, and has 900 and 900 at the end for 920 and 870. 694 and 651 of them shut in the ten years, for 1,278 and 1,089, and of other things: 514 and 460 because the family gave them up for something better, 82 and 59 because they could not pay
+  and nobody brought coin, 51 and 62 because nobody came after the master, 10 and 7 for want of stuff; on main 475 for want of stuff, 289 and 211 without an heir, 247 and 143 without coin. That is 7 in 100 a year, and 5 change hands, nearly all of them after a master who has died or rests; Preston had 2 to 4 and 12 to 14 (`comparison/reading/markets.md`). On planet 5 1,029 and 1,063 shut for 1,387 and 1,725, and 1,430 stand at the end in both for 1,120 and 1,460 (339,300 and 340,200 people for 336,900 and 336,100).
+  **What the second reader found**: a shop was judged by its last thirteen weeks, so whoever pays for flax or pigs in one season and sells in another gave it up in the wrong one. Of 716 given up in four years 551 had left more in the year than anything else would have, and the next family of the trade
+  took on 514 of them the same day; so 22 to 24 in 100 changed hands. It is judged by a year now (still a sixth of those given up on planet 5 were good ones by the books of the works, dried fruit above all). What came from home was not taken off what a shop leaves, and whoever thought of taking one on held the year's coin against the hours of that one day.
+  On the first day a master gives his shop 11 hours a day and has 1.4 hired hands; ten years later 3 hours and half a hand, since stuff is not to be had and shops stand still. In June 1753 benches at home still make 70 in 100 of all shoes and 95 of all tools (the page of a good says it). Before the mends 18 and 17 of 227 and 246 works that could not pay at least once in ten years failed more than three times, for 99 of 231 and 67 of 176. A day takes 4 in 100 longer to reckon.
+  (a) A row of small shops is one purse, one store and one price, so a master who is good at it or a drunkard is not to be told from his neighbour, and in a bad week all of a row
+  stand still a little and not one of them wholly. (b) There is no clothier who brings yarn and fetches cloth. The rule by which hours go where they bring most is there (`people/making.rs`, `people/shop.rs`),
+  goods on trust let a spinner have wool before she has paid for it, and a works can be founded for anything that is made at home. What is lacking is a ware: hours between two meals, in one's own kitchen, by trade. Only hours that somebody could leave the house for stand on the
+  market for hands (`working::offer`), so a master has to pay for those, and rent for the room. With such a ware a works for yarn or linen would need neither rooms nor wheels of its own, and it would be the clothier. (c) What hands make at home a master can have made by hired hands in rooms (`with_hired_hands`), and after ten years two in three of all small shops do
+  that: clothes, shoes, linen, sugar, tools, woollen cloth. In four pairs of four years homes used 1, 3 and 1 in 100 more in 1751 to 1753, and 0.1 to 0.5 in 100 more people were alive at the end; that is not above the noise. A charcoal clamp and a field kiln get rooms by the same rule, for the facts do not
+  say what is done under the sky. (d) **Merchants pay rent now, and some cannot.** They never had rented a room, because one had to have been let once before anybody knew what it costs (`trade/purses.rs`, `rent_rooms`). Since shops rent some there
+  is a price, about 0.18 pounds a month, and merchants rent some 2,000 rooms in a year. Of their houses 193 and 304 could not pay in 1751 to 1754 (planet 7, lucks 1 and 2) for 70 and 162 on main; without any need of rooms it was 112 and 174, and it is 165 and 175 since only what goes in sacks, boxes and barrels wants a roof
+  (`Good::under_a_roof_m3`; coal, timber and stone lie in the yard). So rent is a part of it. The rest nobody has looked for: 90 and 77 houses stand after five years where it was 108 and 88. (e) A journeyman's bed and board is only a tenth of his wage in the
+  country of 1750, where Campbell has a third (`comparison/reading/spending.md`), because a trade is paid some three times what common work is. So few live in. (f) What the masters of a trade have against somebody new is one figure, how much there is to do in their shops. They have no hall, no
+  fee and no quarrel with the next town. (g) A shop of one's own is bequeathed whole to one heir. Nothing goes to his brothers. (h) Dealers are not asked for coin for a works. They hold 56,000 to 109,000 of some 500,000 pounds (planet 7, 1750 to 1753, `iso-run coin`), and by their own sum all of that is for stock and for the weeks to come; of what
+  is beyond they pay a quarter to their owners every month (`trade/purses.rs`), and these are asked like anybody. Whether a house should keep as much is another question. (i) Nobody knows whose son somebody is: whoever lives by the trade in the town and was born twenty years or more after a master who has died counts as his child and has the shop for nothing (`people/shop.rs`, `hands_on`), and only somebody nearer in age pays for the
+  benches. So a journeyman hardly ever pays: of 135 shops whose masters had died or rested in four years on planet 5, 120 went for nothing. (j) What wants a roof goes by how a carrier charges for it, so nails, looms, hides, lathes and cardboard lie in the yard beside the coal (`Good::under_a_roof_m3`). (k) Four numbers stand in rules without a name: half of
+  what was asked is enough for whoever takes over what has failed (`works/ending.rs`), a bill without walls is a twentieth of the whole at least (`works/prospect.rs`), a boy more comes in four months (`works/masters.rs`), and a hired roof is never worn by more than half (`works/year.rs`).
 * **Small works: what they end of** (24 December, `on_credit`; looked at in the middle of planet 7, `--cut 80,100 --before 0 --luck 1` to `4`, with
   `iso-run run --works`, which says how works stand and counts what every one of them ended of). Goods on trust did not keep more of them: 107 stand after five years with it, 111 without it
   (`--given cost::given::STANDS_OUT=0`) and 100 by the program before it, the mean of four runs each (from run to run it is 75 to 145). In the larger region (`--cut 120,160`) they go from 337 at the end of 1750 to 201, 189 and 257 at the end of 1752, 1755 and 1759. Fewer shops close (484 against 585 in all), above all fewer for want of something to work up (119 against 207), and fewer are opened. What had emptied their purses was something else. Shoemakers had paid
   1.4 times what they sold for to hands who sat there, while thread, tools or leather were not to be had. Small shops pay by the piece now. Of the shops that ended 40 in 100 had ended for want of coin; it was 18 with that alone changed, and 5 when only those are
   counted so who still meant to make something. Of the rest 35 in 100 find nobody to buy what they make, 25 look for something for months in vain, and 25 have an owner
   who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench made it, though thousands of hours were idle (mended for the most part on 25 December, `at_the_bench` below). (b) What nobody buys is mostly made at home for less:
-  shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop has no master who works in it himself: all its hands are hired and paid every Saturday. In 1750 he and his sons sat
-  at the bench and ate from what was sold.
+  shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop had no master who worked in it himself, and all its hands were paid every Saturday (mended on 25 December, above).
   **Counted again by the second reader** on the same region, with later beginnings and the mends below merged in, four runs each: 154, 118, 100, 94, 116 works at the end of 1750 to 1754
   with trust and 153, 124, 107, 94, 98 without; 524 shops closed with it and 474 without, 138 and 103 of them for want of something to work up. That is the other way round than above, so neither the number of works nor of
   what they end can be laid to trust by four runs. Nor to pay by the piece: with small shops keeping their hands as mills do (one trial, four runs) 93 works stood in place of 92, and 28 shops closed for want of coin in place of 11, of some 500.
@@ -448,7 +499,6 @@ What each mender said of their own work, before anything had been run. Check in 
 * Nobody writes down what a share promised, so a share that pays four where twelve were promised teaches nobody anything. Only coin that never came back counts.
 * `iso-run loans` counts a debt as lost on the day on which it is let go, also where the lender has the ground or the house for it. People and banks do not (`fields::estates::taken`, `banks::paid_in`).
 * **More firms do not fail because of the memory of losses** (looked into on 24 December 2026 with `iso-run ventures`, planet 5 from 1850, ten years, four kinds of luck). What was counted before were happenings, and one works that nobody can keep alive fails again and again: 64 times in ten years for one gasworks. Counted by works 438 failed at least once with the memory and 459 without it. In each of the eight runs a handful make most of the noise, so a mean of four says nothing. They fail of the same things either way: no orders, a price that does not pay a run, a plant that never got finished.
-* **Whoever takes over a works that failed brings no coin along** (`works::ending::failed`, `banks::fail::new_owner`). The debt is written down to what the thing can bear, the till is empty, nobody lets it have coal on trust, and next month it fails again.
 * Merchants and landlords remember no loss. Promoters of lines (`building/company.rs`) reckon with the usual patience and not with what the town asks (`cost::partners_ask`).
 * Four crates still draw a patience of their own for people who are not families: trade, building, fields and banks. The spread is given once now (`judging::UNLIKE`), but trade (0.25), building (0.2) and fields (0.25) keep theirs. `said_once`.
 * Floods are remembered by a sum of their own (`building/walls.rs`).
@@ -457,7 +507,7 @@ What each mender said of their own work, before anything had been run. Check in 
 * **What the three do in the region** (ten years from 1750, two planets, four kinds of luck, with all three and with none, on main of the night of 25 December 2026). With them 4,463 works were founded (3,647 without) and 1,725 stand after ten years (1,690). So they change which works there are, and not how many. 196 were founded against the sums, and 65 of them stand. 56 by somebody who saw far, and 24 stand. 978 with a step of their own, and 102 stand. The first earn 2,649 pounds a year together, the second 3,971, and the third lose 699, where all others earn some 520,000. More coin was laid out for it: 5.2 million pounds (3.6). Shops that join a row of small ones are not in these figures: of 504 plans begun in three years on planet 7, 318 did that.
 * **Most of those third ones were silver works,** 460 in one country, each with a lead furnace, founded at a price for galena at which a few tonnes were sold. That is mended (`demand::is_enough`: whoever wants more than is sold round about has to make it too), and founders go by what families say that they can spare (`GroupLine::stakes`). Four pairs of countries were lived after that, one on planet 5 and three on planet 7: 2,373 founded and 702 standing with all three, 2,332 and 790 without. 47 of 169 against the sums stand, 13 of 40 that counted on others, 28 of 214 with a step of their own, and four silver works among them on planet 5 where there had been 460. 4.2 million pounds were laid out for it, and 2.6 without. In one pair of the four more works stand with it, in three fewer. So in ten years errors cost coin and works, and whether they bring something that nobody would have begun shows only later, if at all: nobody has lived it for fifty.
 * **The News has not yet told of a true folly.** It told of eight in those runs. A second reader followed five (planet 5, lucks 2 and 4: two that were told, three that would have been), and none was one: iron and cloth works that stood idle, in years in which iron and cloth cost two to four times what their founders had reckoned, and a theatre said to live on a candle works that made next to nothing. Now it is told only of a works that makes as much as the other uses, while people pay less for it than it was to cost (`works::folly`). With that nothing is told in ten years of either country. Page 23 has the story, and the region has yet to show it.
-* **Founders ask families what they would give, and 1990 is another country for it.** With `GroupLine::stakes` in place of what lies beyond half a year's income 14,800 children are born in that year on planet 7 and not 12,100, and an hour buys 1.49 in place of 1.67 (one luck; against main 14,800 to 12,000 and 15,300 to 12,600 on two). People have more in that year than they are used to, and births follow that. Nobody has looked further on than one year.
+* **Founders ask families what they would give, and 1990 is another country for it.** With `GroupLine::stakes` in place of what lies beyond half a year's income 14,800 children are born in that year on planet 7 and not 12,100, and an hour buys 1.49 in place of 1.67 (one luck; against main 14,800 to 12,000 and 15,300 to 12,600 on two). People have more in that year than they are used to, and births follow that. Nobody has looked further on than one year. Looked at for five years on 25 December (planet 7, luck 1, before the first plan had shops for bench trades): it is the first two years only. Births go 14,500, 17,600, 13,800, 10,900, 9,400 with masters and 13,700, 16,900, 13,500, 10,500, 9,200 without, since people reckon with what they had in the last three years (`USUAL_YEARS`) and the first months bring more than the plan had said. What is wrong is the rest: in both countries people live to 62 in 1990 and to 49 in 1994, more than half of the works are gone and 40,000 to 50,000 of 850,000 people with them (**G3** in ROADMAP.md).
 * **What stands before boldness.** On main of the evening before, when half of all food cost nothing, one plan in ten stood after ten years, and hopes decided nothing: prices lay so far from costs that whoever looked about found something that seemed to pay ten times over. On main of the night half of what goes to the builders is finished. Of what stopped the rest two in five are a bank that had waited too long, more than a quarter prices that had fallen since, a sixth stuff that was not to be had (cast iron, lime, glass), and one in eight coin.
 * **Two plants are harder to finish than one.** While founders took the plan that was worth most, a tailor began with a weaving shed, and of 198 such pairs 6 stood whole after ten years. Now they begin simply where that pays and think of the shed when the shop stands. Nobody learns how many plans are never finished (`building::unforeseen` learns only what bills come to).
 * **A crumb of everything for every household** (Stella, 19 December 2026: "every single good has a tiny, tiny amount of demand from every household"). There is a liking for 37 new things now, and none for coal, ore or iron. After ten years on planet 5 177 of 406 goods are sold somewhere, 3 are asked for in vain, 187 cannot be made with what is known or to be had, and 39 have no price though everybody can work out what they would cost. For those 39 crumbs would give a price. It would be the price that whoever buys crumbs makes up, and what it cost to make them is on the page of costs already, where founders look now (`CostLine::earnest`). As custom a crumb feeds nobody: a pit is not dug for a shovel of coal a house. In time a bid takes 0.6 to 1 millionth of a second at the market alone (`iso-run market`, 10,000 buyers). Every group bidding for every good once a month is 6 million bids a year in the small region, a fifth of its year, and 145 million in a grown one, some 90 seconds of work where the whole year is to take 24. One buyer a town for all its people would cost nothing. My advice is to leave it at the 37.
@@ -698,9 +748,18 @@ What each mender said of their own work, before anything had been run. Check in 
   of the year, and the line over the panel says so. `NOT_PUT_BACK` in `record/src/then.rs` lists the figures.
 * A month looked at in a year long gone (more than ten years back) is held only while somebody looks back. The map of
   another year beside the one on show is always told from the record alone.
-* What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each
-  good, and not who bought it. So the card tells what its town gave up (`record/src/turned.rs`). For the group itself
-  `people` would have to keep the goods of each want for a year or two.
+* What a group gave up when it grew dear stands on its card (`people/table.rs`), a head, by whole years: not before two are over, and nothing of
+  the year that goes on. Whoever comes to a group eats at its table, and what he had before is not mixed in; a group of a kind that a town did not have begins an empty one.
+* **What a town is known for** (`record/known.rs`) is what it sends to other towns of the region, by worth at prices of three years. Nothing here goes overseas, and
+  a town that lives by its court, its garrison or its scholars is known for some good all the same. In a country with a horse at a mad price for years three towns of six
+  are known for horses. On the first evening it is what the plan lets go to and fro, on planet 5 clothes, groundnuts and sugar beet.
+  (Since the afternoon of 25 December it goes by five years and not by one: 11 changes of name in place of 17, five towns looked at five times from 1750 to 1754.) Before, it did not stay: looked at five times in three years (planet 7, 1750 to 1753) each of five towns had been known for three or four goods, Torhaven for sugar beet, horses,
+  books and water buffaloes. Twelve months are a short memory for a name, and what goes to and fro really does change that fast.
+* **How large a run of a price is** (`marks::price_matters`) hangs on one guess: that it is as hard as hunger where half of a living is gone, and less by the root of it. Nothing was fitted.
+* Fevers are told together, with the names of those that went about, since nobody counts which of them killed whom (`board::DIES_OF`).
+* The reason of a hunger is looked for in an order (`people/sickness.rs`, `why_hungry`): stores that would last less than six weeks, then dear food, then no work, then no
+  coin. The six weeks are a guess, and what lies in the stores is counted with the seed corn.
+* **A flood below some 45 years of pay is no headline.** Of five in the first year of planet 7 none cost more than 170 pounds, and they stand on the card of their town.
 * What became of the children of a group is counted by the trade they left home with (`Group::sent`). Where they are now, and
   whether they still have that trade, is written down nowhere.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
@@ -715,7 +774,7 @@ What each mender said of their own work, before anything had been run. Check in 
   less than that.
 * A film takes about a second for each year at 1280 by 720, so one of three hundred years takes some minutes, in which the
   window answers slowly.
-* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
+* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. The two stand apart on the page.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
 **pipes, water and floods** (23 and 24 December 2026)
@@ -781,6 +840,8 @@ What each mender said of their own work, before anything had been run. Check in 
   the one from the line and the modern one have none, though both are known. So councils, who lay a car park by the cars that their
   people own, lay none. In a trial where one in eight had a car, four of eight councils
   wished for one before anything else, found the ground, and had no coin for it.
+  (The picture counts what people own since 25 December, `About::owns`, and no longer last month's sales. `state/council.rs` still counts in the stores
+  itself, when it thinks of building.)
 * A town's bus lines come and go with the month in which they are counted, and nobody mourns them.
 * Boats that do not go out keep their hands for as long as they are hired, and pay them for nothing.
 
@@ -1093,21 +1154,43 @@ well:
 the best patch there is shows in each square, and what the eye goes to is made first. `iso-run view --script` takes films of it
 (`roll NAME`). What is left:
 
-* **A wood is somewhere else** when one comes from 20 km nearer than 15: the first size of patch without fields (8 km to 16 km a side) lays woods by
-  a slow chance of 1,700 metres (`zones::from_afar`), and the finer ones where the land really has them, by one of 650. The two fade into one
-  another now, but it is not the same wood. With the finer chance from afar as well the outlines would agree; then every picture from
-  above 15 km looks another way, more finely speckled, and that is Stella's to say.
 * After a great turn of the wheel in 1950 one still looks at large houses for a third of a second to a second before the fine ones are
   laid on the card. A patch is some 4 MB of ground, since each triangle where two inks meet has corners of its own.
 * A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
   the most when one goes out.
 * A long pull along the land by a key runs before the fine patches at the edge one goes to.
-* A picture costs more while the eye moves: 12 to 16 thousandths of a second in the middle of `--flight` in 1750, and 17 to 30 in 1950 (small region of
-  planet 5, three flights each, on a busy computer); standing pictures cost what they did. In 1950 the old picture was cheap because
-  it was coarse: 32 patches where there are 153 now. In 1750 a sixth of all patches are just changing places, and there both the old and the new one are sorted and drawn, for
-  the eye and for four sheets of shadow (`lists.rs`: 1.6 thousandths then, 3.2 now).
+* **A picture still costs more while the eye moves**, since fine patches are seen where coarse ones stood and patches change places by degrees. The two
+  wide sheets of shadow take turns since 25 December and only one of two changing patches throws into them. That helps less than was hoped.
+  `--flight`, the same program with and without it by turns, ten runs each on a busy computer, middle one of the ten, thousandths of a second: the whole middle picture
+  9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
+  ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
+  1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
+  with some 2,400 orders. Tried and left out: threads of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
 * Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
   (`Stage::under`, `looks/just_opened.txt`).
+
+**Junctions, wires, wakes and what else was drawn last** (`scene/things/junctions.rs`, `overhead.rs`, `play.rs`, `drawn/wayside.rs`), 25 December:
+
+* Nobody drives on a slip road. Cars go along the links of the ways, and those meet in the node: they go round the island of a
+  roundabout, and over the bridge at a crossing.
+* A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
+  the level, and so does a road of which only one side reaches the node.
+* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, near
+  46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
+  the line, and both were there before junctions were drawn.
+* A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
+* The board over a motorway shows lines and arrows and no names.
+* Coal drops stand in the goods yard of a station, or beside the line before one that has none (under 6,500 m2, as most have). The ground there is nobody's in the books,
+  as under a petrol station.
+* A pitch takes a part of a park or of the ground of a school. No council lays out a field to play on for itself, and a park of one
+  hectare has no room beside its bandstand.
+* The crevasses of a glacier are blue strokes along its heights, in groups, and from 6 km they look a little like contour lines.
+* A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
+* Dust goes by the usual weather of the month and not by whether it rained today.
+
+* Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
+  piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them.
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
@@ -1185,6 +1268,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
+* The page of beginnings says since 25 December that a country from 1890 on and new land do not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`, `begin.new_land.yet`).
+  **Whoever mends one of them takes its line away.**
 * **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
   were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
   field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is

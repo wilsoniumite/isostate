@@ -124,7 +124,9 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
         out.push(term(c.say(&Said::new("group.trade").with(Arg::Trade(t)).with(Arg::Town(g.town))), TextLook::Heading, tip("trade.workers")));
         out.extend(of_the_trade(c, t, Some(g.town)));
     }
-    out.extend(gave_up(c, g.town, None));
+    // What these people turned to stands in what `people` says of them; here what their whole town did.
+    let town = gave_up(c, g.town, None);
+    if !town.is_empty() { out.push(fold(&format!("gave_up {}", g.town.0), faint(c.say(&Said::new("gave_up.town").with(Arg::Town(g.town)))), false, column(3.0, town))); }
     // How well each want is met, enough being a full bar.
     out.push(term(c.w("group.wants"), TextLook::Heading, tip("group.wants")));
     out.extend(c.facts().wants.iter().filter_map(|(w, want)| {

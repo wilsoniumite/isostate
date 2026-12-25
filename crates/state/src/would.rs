@@ -71,7 +71,7 @@ impl Seen {
         let least = look.facts.trades.rows().iter().map(|t| t.school_years + t.work_years).fold(f64::INFINITY, f64::min);
         for (_, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) {
             let k = g.lives_on as usize;
-            out.rents[k] += g.rooms.max(0.0) as f64 * sums::room(look, g.town).unwrap_or(0.0);
+            out.rents[k] += sums::worth_of(sums::rooms_at(g), sums::rents(look, g.town));
             let wages = g.income[0].max(0.0) as f64 * sums::heads(g);
             if let Some(l) = look.board.living.get(g.town) {
                 let hers = wages * l.hers.clamp(0.0, 1.0) as f64;

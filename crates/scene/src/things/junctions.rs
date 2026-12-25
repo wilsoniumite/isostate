@@ -1,0 +1,488 @@
+//! Where one gets on to a motorway and off it again (design page 17, "motorway with junctions").
+//!
+//! The ways know that lines meet at a node, and that one can go on there from any to any other. How that is
+//! built is worked out here, once for a whole sight, from the lines alone:
+//!
+//! | What meets | What is drawn |
+//! |---|---|
+//! | A motorway ends, and a road goes on into the town | a roundabout, outside the last houses |
+//! | Three motorways | one great roundabout |
+//! | A road and a motorway that goes on | the road goes over it on a bridge. On either side is a small roundabout on the road, and from there slip roads go down to the motorway |
+//! | A road or a railway that only crosses it, and nobody can turn | one of them goes over the other on a bridge |
+//!
+//! Whatever finds no room between houses, yards and water is left out, and a crossing among houses stays level.
+//! No road is moved for any of it: its line stays where the ways have it, and only its height changes
+//! ([`Over`], which `course` asks for).
+
+use super::around::{Around, Runs, all_of, half_way};
+use super::course::Course;
+use super::index::Here;
+use super::put::*;
+use super::ways::in_a_street;
+use crate::GroundInk;
+use crate::inner::{Bench, Tree};
+use base::geo::Bounds;
+use base::*;
+use board::Thing;
+use facts::Medium;
+use glam::Vec3;
+use kit::{Detail, PieceWhat, WayPart};
+use std::collections::BTreeMap;
+
+/// Metres as tall as life from one road up to the one that goes over it: a lorry has to pass under it as large as
+/// it is drawn. Over a railway there are wires as well.
+const OVER_M: f32 = 8.0;
+const OVER_RAILS_M: f32 = 9.5;
+/// The ring where a motorway ends, where several meet, and on a road beside a motorway: to its outer edge, and
+/// how wide its paving is.
+const ENDS: [f64; 2] = [46.0, 16.0];
+const MEET: [f64; 2] = [82.0, 22.0];
+const BESIDE: [f64; 2] = [21.0, 10.5];
+/// Half the width of a slip road as drawn.
+pub(super) const SLIP_M: f64 = 5.5;
+/// Half the width of what goes on from a motorway's roundabout into the town.
+pub(super) const GOES_ON_M: f64 = 9.0;
+
+/// A road goes over something at so many metres along: held by a bridge so far to either side, as high as that
+/// for a while longer, and then down again.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Over { pub at: f64, pub half: f64, pub flat: f64, pub level: f32 }
+
+/// `leaves` says in which directions roads leave it, and half of how wide each is.
+/// `lies`: it lies on the ground as that is, and is not cut into it or banked up.
+struct Round { middle: Spot, radius: f64, wide: f64, level: f32, lies: bool, key: Key, of: LinkId, leaves: Vec<(f64, f64)> }
+
+struct Slip { line: Vec<(Spot, f32)>, of: LinkId }
+struct Board { at: Spot, faces: f64, level: f32, wide: f64, of: LinkId }
+
+#[derive(Default)]
+pub(super) struct Junctions {
+    over: BTreeMap<LinkId, Vec<Over>>,
+    rounds: Vec<Round>,
+    /// Which of the rounds lie on a link, and how far along.
+    on: BTreeMap<LinkId, Vec<(usize, f64)>>,
+    /// Metres from either end of a motorway in which it is an ordinary road.
+    ends: BTreeMap<LinkId, [f64; 2]>,
+    slips: Vec<Slip>,
+    boards: Vec<Board>,
+}
+
+/// A line as one leaves a node along it.
+struct Arm { id: LinkId, course: Course, from_end: bool }
+impl Arm {
+    fn m(&self, out: f64) -> f64 { if self.from_end { self.course.long - out } else { out } }
+    fn at(&self, out: f64) -> (Spot, f64) { let (at, a) = self.course.at(self.m(out).clamp(0.0, self.course.long)); (at, if self.from_end { a + maths::PI } else { a }) }
+    fn level(&self, out: f64) -> f32 { self.course.level(self.m(out).clamp(0.0, self.course.long)) }
+    fn held(&self, out: f64) -> bool { self.course.span(self.m(out)).is_some() }
+}
+
+impl Junctions {
+    pub fn find(here: &Here) -> Junctions {
+        let sight = here.sight;
+        let ways = &sight.ways;
+        let mut j = Junctions::default();
+        let kind = |id: LinkId| sight.facts.way_kinds.get(ways.links[id].kind);
+        let alive = |id: LinkId| { let l = &ways.links[id]; l.opened <= sight.day && l.closed.is_none_or(|c| c > sight.day) };
+        let is_great = |id: LinkId| kind(id).is_some_and(|k| k.medium == Medium::Road && k.wide_m > 20.0);
+        let mut great: Vec<LinkId> = ways.links.iter().map(|l| l.0).filter(|id| alive(*id) && is_great(*id)).collect();
+        // The last stump of one, from the last crossing into the town, is a road like any other.
+        const STUMP_M: f64 = 420.0;
+        loop {
+            let stands_alone = |n: NodeId, id: LinkId| !great.iter().any(|g| *g != id && ways.links[*g].ends.contains(&n));
+            let Some(stump) = great.iter().position(|id| { let l = &ways.links[*id]; l.length_m < STUMP_M && l.ends.iter().any(|n| stands_alone(*n, *id)) }) else { break };
+            let id = great.remove(stump);
+            j.ends.insert(id, [f64::INFINITY, 0.0]);
+        }
+        let is_great = |id: LinkId| great.contains(&id);
+        let mut nodes: Vec<NodeId> = great.iter().flat_map(|id| ways.links[*id].ends).collect();
+        nodes.sort_unstable();
+        nodes.dedup();
+        for n in nodes {
+            let at = ways.nodes[n].at;
+            let arms: Vec<Arm> = ways.nodes[n].links.iter().copied().filter(|id| alive(*id) && kind(*id).is_some_and(|k| k.medium == Medium::Road)).filter_map(|id| {
+                let l = &ways.links[id];
+                Some(Arm { id, course: Course::plain(sight, id)?, from_end: l.line.0.first()?.far(at) > l.line.0.last()?.far(at) })
+            }).collect();
+            let (wide, roads): (Vec<Arm>, Vec<Arm>) = arms.into_iter().partition(|a| is_great(a.id));
+            let goes_on = wide.len() == 2 && off(wide[0].at(60.0).1, wide[1].at(60.0).1).abs() > 1.7;
+            match wide.len() {
+                1 => j.where_it_ends(here, &wide[0], &roads),
+                _ if goes_on => j.beside(here, &wide, &roads),
+                _ => j.where_they_meet(here, at, &wide, &roads),
+            }
+        }
+        for id in &great { j.only_crosses(here, *id); }
+        j
+    }
+
+    fn put_round(&mut self, r: Round, on: &[(LinkId, f64)]) {
+        for (id, m) in on { self.on.entry(*id).or_default().push((self.rounds.len(), *m)); }
+        self.rounds.push(r);
+    }
+    /// Is there one so near already?
+    fn is_round_near(&self, at: Spot, radius: f64) -> bool { self.rounds.iter().any(|r| r.middle.far(at) < r.radius + radius) }
+
+    /// A motorway ends. Its roundabout lies where the first is room for one as one comes from the town, and
+    /// from there on it is an ordinary road.
+    fn where_it_ends(&mut self, here: &Here, a: &Arm, roads: &[Arm]) {
+        let [radius, wide] = ENDS;
+        let mine: Vec<LinkId> = roads.iter().map(|r| r.id).chain([a.id]).collect();
+        let most = (a.course.long * 0.4).min(420.0);
+        let mut out = 0.0;
+        while out <= most && a.course.long > radius {
+            let at = a.at(out).0;
+            // No bridge ends in it.
+            let bridged = (0..=12).any(|k| { let m = out + (k as f64 / 6.0 - 1.0) * (radius + 6.0); m >= 0.0 && a.held(m) });
+            if !bridged && has_room(here, at, radius + 5.0, &mine) && !self.is_round_near(at, radius) {
+                let mut leaves = vec![(a.at(out + radius).1, HALF_M)];
+                if out > radius { leaves.push((a.at((out - radius).max(0.0)).1 + maths::PI, GOES_ON_M)); } else { leaves.extend(roads.iter().map(|r| (toward(at, r.at(radius * 1.2).0), GOES_ON_M))); }
+                let mut on = vec![(a.id, a.m(out))];
+                if out < radius { on.extend(roads.iter().map(|r| (r.id, r.m(0.0)))); }
+                self.put_round(Round { middle: at, radius, wide, level: a.level(out), lies: lies(here, at, radius, wide, a.level(out)), key: here.sight.ways.links[a.id].key.and(a.from_end as u64), of: a.id, leaves }, &on);
+                if out > 0.0 { self.ends.entry(a.id).or_default()[a.from_end as usize] = out; }
+                self.board(a, out + radius + 120.0);
+                return;
+            }
+            out += 20.0;
+        }
+    }
+
+    fn where_they_meet(&mut self, here: &Here, at: Spot, wide: &[Arm], roads: &[Arm]) {
+        let [radius, paved] = MEET;
+        let mine: Vec<LinkId> = roads.iter().chain(wide).map(|r| r.id).collect();
+        if wide.iter().filter(|a| a.course.long > radius * 2.0).count() < 2 || wide.iter().any(|a| (0..=8).any(|k| a.held(k as f64 / 8.0 * (radius + 6.0)))) || !has_room(here, at, radius + 4.0, &mine) || self.is_round_near(at, radius) { return; }
+        let leaves = wide.iter().map(|a| (a, HALF_M)).chain(roads.iter().map(|a| (a, GOES_ON_M))).filter(|a| a.0.course.long > radius).map(|(a, half)| (toward(at, a.at(radius).0), half)).collect();
+        let on: Vec<(LinkId, f64)> = wide.iter().chain(roads).map(|a| (a.id, a.m(0.0))).collect();
+        self.put_round(Round { middle: at, radius, wide: paved, level: wide[0].level(0.0), lies: lies(here, at, radius, paved, wide[0].level(0.0)), key: here.sight.ways.links[wide[0].id].key.and(7), of: wide[0].id, leaves }, &on);
+        for a in wide { self.board(a, radius + 130.0); }
+    }
+
+    /// A board over the motorway for whoever comes toward the node, if there is a stretch for it.
+    fn board(&mut self, a: &Arm, out: f64) {
+        if out > a.course.long * 0.6 || a.held(out) { return; }
+        let (at, faces) = a.at(out);
+        self.boards.push(Board { at, faces, level: a.level(out), wide: HALF_M * 2.0 + 5.0, of: a.id });
+    }
+
+    /// Roads that meet a motorway which goes on. They go over it from both sides or not at all, or a bridge would
+    /// end in the middle of it.
+    fn beside(&mut self, here: &Here, wide: &[Arm], roads: &[Arm]) {
+        let before = (self.rounds.len(), self.slips.len(), self.boards.len());
+        if roads.len() > 1 && roads.iter().all(|r| self.goes_over(here, wide, roads, r)) { return; }
+        for r in roads {
+            // Of an earlier crossing of the same road nothing is lost: a node lies at one of its ends.
+            let end = r.m(0.0);
+            if let Some(list) = self.over.get_mut(&r.id) { list.retain(|o| (o.at - end).abs() > 1.0); }
+            if let Some(list) = self.on.get_mut(&r.id) { list.retain(|o| o.0 < before.0); }
+        }
+        self.rounds.truncate(before.0);
+        self.slips.truncate(before.1);
+        self.boards.truncate(before.2);
+    }
+
+    /// One of them: over the motorway, and slip roads down to it on this road's own side.
+    fn goes_over(&mut self, here: &Here, wide: &[Arm], roads: &[Arm], r: &Arm) -> bool {
+        let sight = here.sight;
+        // How far off the middle of the motorway a spot of this road lies.
+        let lines: Vec<&Line> = wide.iter().map(|a| &sight.ways.links[a.id].line).collect();
+        let away = |out: f64| { let at = r.at(out).0; lines.iter().filter_map(|l| l.nearest(at)).map(|n| n.2).fold(f64::INFINITY, f64::min) };
+        let reaches = |off_m: f64| (1..=90).map(|k| k as f64 * 4.0).take_while(|m| *m < r.course.long).find(|m| away(*m) >= off_m);
+        // One that runs along beside it for a while would need a bridge without end.
+        // The bank on which it comes up may not stand on the motorway either: the flatter the angle, the longer the bridge.
+        let slant = maths::cos(off(r.at(40.0).1, wide[0].at(40.0).1)).abs();
+        let Some(half) = reaches(HALF_M + 5.0 + BANK_M * slant).filter(|m| *m <= LONGEST_M) else { return false };
+        let level = wide[0].level(0.0) + OVER_M;
+        let mine: Vec<LinkId> = roads.iter().chain(wide).map(|r| r.id).collect();
+
+        // The small roundabout, and the slip roads that go down from it.
+        let [radius, paved] = BESIDE;
+        let place = reaches(HALF_M + 9.0 + radius).filter(|m| m + radius + 75.0 < r.course.long && !r.held(*m)).filter(|m| { let at = r.at(*m).0; has_room(here, at, radius + 10.0, &mine) && !self.is_round_near(at, radius) });
+        let flat = place.map_or(half + 6.0, |m| m + radius + 3.0);
+        if !self.lift(here, r, 0.0, half, flat, level) { return false; }
+        let Some(out) = place else { return true };
+        let middle = r.at(out).0;
+        let mut slips = Vec::new();
+        for a in wide {
+            let long = (a.course.long * 0.42).min(250.0);
+            if long < 105.0 || a.held(long) { continue; }
+            let (on, runs) = a.at(long);
+            // On which side of the motorway the roundabout lies, as one goes out along it.
+            let side = if off(toward(on, middle), runs + maths::PI) < 0.0 { 1.0 } else { -1.0 };
+            let foot = on.step(runs + side * QUARTER, HALF_M - SLIP_M - 1.0);
+            // It leaves the roundabout the way the motorway runs.
+            let from = middle.step(runs + side * 0.35, radius - 3.0);
+            let far = from.far(foot);
+            let (p1, p2) = (from.step(runs + side * 0.35, far * 0.3), foot.step(runs + maths::PI, far * 0.4));
+            let n = (far / 13.0).ceil().max(4.0) as usize;
+            let line: Vec<(Spot, f32)> = (0..=n).map(|k| {
+                let t = k as f64 / n as f64;
+                let (x, y, z) = (from.toward(p1, t), p1.toward(p2, t), p2.toward(foot, t));
+                let (x, y) = (x.toward(y, t), y.toward(z, t));
+                let down = maths::ease(0.05, 0.95, t) as f32;
+                (x.toward(y, t), level + (a.level(long) - level) * down)
+            }).collect();
+            let around = Around::bare(here, &Bounds::of(&line.iter().map(|s| s.0).collect::<Vec<_>>()).grown(30.0));
+            let keeps = |s: &super::around::Strip| match s.of { Runs::Link(l) if mine.contains(&l) || is_buried(here, l) => 0.0, _ => all_of(s) + SLIP_M + 3.0 };
+            if !line.windows(2).all(|w| around.is_free(sight, w[0].0, w[1].0, &keeps)) { continue; }
+            slips.push(Slip { line, of: a.id });
+            self.board(a, long + 110.0);
+        }
+        if slips.is_empty() { return true; }
+        let leaves = vec![(r.at(out + radius).1, GOES_ON_M), (r.at(out - radius).1 + maths::PI, GOES_ON_M)];
+        self.put_round(Round { middle, radius, wide: paved, level, lies: false, key: sight.ways.links[r.id].key.and(r.from_end as u64), of: r.id, leaves }, &[(r.id, r.m(out))]);
+        self.slips.extend(slips);
+        true
+    }
+
+    /// Lets a road go over something, if it can come down again before its other end and no house stands
+    /// beside the bank it would need.
+    fn lift(&mut self, here: &Here, a: &Arm, at_out: f64, half: f64, flat: f64, level: f32) -> bool {
+        let long = a.course.long;
+        for side in [-1.0, 1.0] {
+            let end = at_out + side * flat;
+            // At a node the road of the other side goes on with it.
+            if side < 0.0 && at_out < 1.0 { continue; }
+            if end < 45.0 && side < 0.0 || end > long - 45.0 { return false; }
+        }
+        let (from, to) = (if at_out < 1.0 { 0.0 } else { at_out - flat - 30.0 }, (at_out + flat + 60.0).min(long));
+        let mut m = from.max(0.0);
+        while m <= to {
+            let (at, _) = a.at(m);
+            if in_a_street(here, at).is_some() { return false; }
+            // The bank is as wide as it is high and half as much again.
+            let around = Around::bare(here, &Bounds::of(&[at]).grown(40.0));
+            if !around.is_free(here.sight, at, at, &|s| if matches!(s.of, Runs::Street(_)) { all_of(s) + 10.0 } else { 0.0 }) { return false; }
+            m += 22.0;
+        }
+        self.over.entry(a.id).or_default().push(Over { at: a.m(at_out), half, flat, level });
+        true
+    }
+
+    /// Whatever crosses a motorway away from its nodes: a road goes over it, and it goes over a railway.
+    fn only_crosses(&mut self, here: &Here, great: LinkId) {
+        let sight = here.sight;
+        let ways = &sight.ways;
+        let line = &ways.links[great].line;
+        let Some(own) = Course::plain(sight, great) else { return };
+        for other in ways.links_in(&line.bounds(), sight.day) {
+            if other == great { continue; }
+            let Some(k) = sight.facts.way_kinds.get(ways.links[other].kind) else { continue };
+            let rails = k.medium == Medium::Rail && k.wide_m > 5.0;
+            if !(rails || k.medium == Medium::Road && k.wide_m <= 20.0) { continue; }
+            let its = &ways.links[other].line;
+            if !its.bounds().meets(&line.bounds()) { continue; }
+            for w in its.0.windows(2) {
+                let near = Bounds::of(w);
+                for v in line.0.windows(2) {
+                    if !near.meets(&Bounds::of(v)) || !geo::cross(w[0], w[1], v[0], v[1]) { continue; }
+                    let (d0, d1) = (w[0].side(v[0], v[1]) as f64, w[1].side(v[0], v[1]) as f64);
+                    let at = w[0].toward(w[1], if (d0 - d1).abs() > 1.0 { (d0 / (d0 - d1)).clamp(0.0, 1.0) } else { 0.5 });
+                    let (on, along) = (line.nearest(at).map_or(0.0, |n| n.1), its.nearest(at).map_or(0.0, |n| n.1));
+                    let Some(course) = Course::plain(sight, other) else { continue };
+                    // At a node they meet, and that is seen to already.
+                    if along < 15.0 || along > course.long - 15.0 || on < 15.0 || on > own.long - 15.0 { continue; }
+                    if own.span(on).is_some() || course.span(along).is_some() || (own.level(on) - course.level(along)).abs() > 3.0 { continue; }
+                    let angle = off(toward(v[0], v[1]), toward(w[0], w[1]));
+                    let bridge = |half: f64| (half + 5.0 + BANK_M * maths::cos(angle).abs()) / maths::sin(angle).abs().max(0.01);
+                    let half = bridge(if rails { half_way(sight, other) } else { HALF_M });
+                    // Nor beside a roundabout, where everything has to be level.
+                    if half > LONGEST_M || self.on.get(&great).is_some_and(|l| l.iter().any(|(n, m)| (m - on).abs() < self.rounds[*n].radius + 90.0 + half)) { continue; }
+                    if rails {
+                        let a = Arm { id: great, course: Course::plain(sight, great).unwrap_or(course), from_end: false };
+                        self.lift(here, &a, on, half, half + 6.0, own.level(on) + OVER_RAILS_M);
+                    } else {
+                        let level = own.level(on) + OVER_M;
+                        self.lift(here, &Arm { id: other, course, from_end: false }, along, half, half + 6.0, level);
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ what others ask
+
+    pub fn over(&self, id: LinkId) -> &[Over] { self.over.get(&id).map_or(&[], |v| v) }
+
+    /// The rings that lie on a link: how far along the middle of each is, how far its paving reaches and how high it lies.
+    /// The last: does it lie on the ground as that is?
+    pub fn rings(&self, id: LinkId) -> impl Iterator<Item = (f64, f64, f32, bool)> + '_ {
+        self.on.get(&id).into_iter().flatten().map(|(n, m)| { let r = &self.rounds[*n]; (*m, r.radius, r.level, r.lies) })
+    }
+
+    /// The stretches in which a link is drawn as what it is, and those in which a motorway is an ordinary road: from
+    /// there, to there. It ends within the paving of a ring and does not go on over the island.
+    pub fn parts(&self, id: LinkId, long: f64) -> [Vec<[f64; 2]>; 2] {
+        let [a, z] = self.ends.get(&id).copied().unwrap_or_default().map(|m| m.min(long));
+        let mut shut: Vec<[f64; 2]> = self.on.get(&id).into_iter().flatten().map(|(n, m)| { let r = &self.rounds[*n]; let inner = r.radius - r.wide * 0.7; [m - inner, m + inner] }).collect();
+        shut.sort_by(|x, y| x[0].total_cmp(&y[0]));
+        let open = |from: f64, to: f64| {
+            let mut out = Vec::new();
+            let mut at = from;
+            for s in &shut {
+                if s[0] > at { out.push([at, s[0].min(to)]); }
+                at = at.max(s[1]);
+            }
+            out.push([at, to]);
+            out.retain(|p| p[1] - p[0] > 1.0);
+            out
+        };
+        let mut rest = open(0.0, a);
+        rest.extend(open(long - z, long));
+        [open(a, long - z), rest]
+    }
+
+    /// Where whoever goes along a line is, so many metres along and so far to the left of its middle: round the
+    /// island of a roundabout and not over it, by the left, and nearer to the middle where a motorway has become a road.
+    pub fn goes(&self, id: LinkId, course: &Course, m: f64, off_m: f64, forth: bool) -> Spot {
+        let near = |off_m: f64| {
+            let [a, z] = self.ends.get(&id).copied().unwrap_or_default();
+            if m < a || m > course.long - z { off_m.signum() * off_m.abs().min(GOES_ON_M * 0.45) } else { off_m }
+        };
+        let (at, angle) = course.at(m);
+        let own = at.step(angle + QUARTER, near(off_m));
+        for (n, centre) in self.on.get(&id).into_iter().flatten() {
+            let r = &self.rounds[*n];
+            let ring = r.radius - r.wide / 2.0;
+            let far = (m - centre).abs();
+            if far >= ring * 1.05 { continue; }
+            // Before the middle of the island it is on its way in, behind it on its way out.
+            let out = if m < *centre { angle + maths::PI } else { angle };
+            let comes_in = (m < *centre) == forth;
+            let gap = r.gap(out, comes_in);
+            let round = maths::ease(0.0, 1.0, 1.0 - far / (ring * 1.05)) * gap / 2.0;
+            // On the left one goes round with the clock.
+            let to = if comes_in { out - round } else { out + round };
+            let ringed = r.middle.step(to, ring);
+            let weigh = maths::ease(ring * 1.05, ring * 0.8, far);
+            return own.toward(ringed, weigh);
+        }
+        own
+    }
+
+    /// Ground that these take, for whoever looks for a place near by: a line, half its width, and whose it is.
+    pub fn strips(&self, box_: &Bounds) -> Vec<(Vec<Spot>, f64, LinkId)> {
+        let mut out = Vec::new();
+        for s in &self.slips {
+            let line: Vec<Spot> = s.line.iter().map(|x| x.0).collect();
+            if Bounds::of(&line).grown(20.0).meets(box_) { out.push((line, SLIP_M + 6.0, s.of)); }
+        }
+        for r in &self.rounds {
+            if Bounds::of(&[r.middle]).grown(r.radius + 14.0).meets(box_) { out.push((vec![r.middle, r.middle.step(0.0, 0.5)], r.radius + 5.0, r.of)); }
+        }
+        out
+    }
+
+    // ------------------------------------------------------------ what is drawn
+
+    /// Slip roads, rings and boards. `lay` puts down a stretch of road.
+    pub fn put(&self, b: &mut Bench, here: &Here, lay: &mut dyn FnMut(&mut Bench, &Course)) {
+        let near = b.bounds.grown(300.0);
+        if b.size > 5 { return; }
+        for s in self.slips.iter().filter(|s| s.line.iter().any(|x| near.holds(x.0))) {
+            if b.size > 3 { continue; }
+            if let Some(course) = Course::drawn(&s.line) { lay(b, &course); }
+        }
+        for r in self.rounds.iter().filter(|r| near.holds(r.middle)) { r.put(b, here); }
+        if b.detail == Detail::Far { return; }
+        for g in &self.boards {
+            let what = PieceWhat::Way(WayPart::SignGantry { wide: dm(g.wide / LARGE, 0.5) });
+            let item = Item::new(what, g.at, g.faces, Thing::Link(g.of)).turn(turn_of(luck(here.sight.ways.links[g.of].key, "what a board says")));
+            if (g.level - here.sight.land.height(g.at)).abs() > 0.8 { item.level(g.level).put(b); } else { item.put(b); }
+        }
+    }
+}
+
+/// Half the width of a motorway as drawn, and how far the foot of a bank as high as a bridge lies from its top.
+const HALF_M: f64 = 32.0;
+const BANK_M: f64 = 13.0;
+/// Half of the longest bridge over one.
+const LONGEST_M: f64 = 90.0;
+
+/// Is the ground under a ring as good as level, and as high as the ring?
+fn lies(here: &Here, middle: Spot, radius: f64, wide: f64, level: f32) -> bool {
+    [radius, radius - wide].iter().all(|r| (0..16).all(|k| (here.sight.land.height(middle.step(maths::TAU * k as f64 / 16.0, *r)) - level).abs() < super::given::LIES_M.value as f32))
+}
+
+/// A pipe lies in the ground, often beside a road for all its length, and a road may be laid over it.
+fn is_buried(here: &Here, id: LinkId) -> bool { here.sight.facts.way_kinds.get(here.sight.ways.links[id].kind).is_some_and(|k| k.medium == Medium::Pipe) }
+
+/// Is there room for a ring, but for the roads that end there? Fields give way to it, and other roads as well.
+fn has_room(here: &Here, at: Spot, radius: f64, mine: &[LinkId]) -> bool {
+    let around = Around::bare(here, &Bounds::of(&[at]).grown(radius + 60.0));
+    let ring = Ring((0..12).map(|k| at.step(maths::TAU * k as f64 / 12.0, radius)).collect());
+    let own = |s: &super::around::Strip| match s.of {
+        Runs::Link(l) if mine.contains(&l) || is_buried(here, l) => 0.0,
+        // The banks of a river, and all else as it stands.
+        _ => all_of(s),
+    };
+    // No street may run through it either.
+    around.is_free_ring(here.sight, &ring, &own) && (0..12).all(|k| around.is_free(here.sight, at, ring.0[k], &own))
+}
+
+impl Round {
+    /// From one road to the next, with the clock for whoever comes in and against it for whoever goes out.
+    fn gap(&self, from: f64, with_the_clock: bool) -> f64 {
+        self.leaves.iter().map(|(a, _)| if with_the_clock { (from - a).rem_euclid(maths::TAU) } else { (a - from).rem_euclid(maths::TAU) }).filter(|g| *g > 0.25).fold(maths::TAU, f64::min)
+    }
+
+    fn put(&self, b: &mut Bench, here: &Here) {
+        let land = &here.sight.land;
+        const CORNERS: usize = 32;
+        let of = Thing::Link(self.of);
+        let ring = |r: f64| -> Vec<Spot> { (0..CORNERS).map(|k| self.middle.step(maths::TAU * k as f64 / CORNERS as f64, r)).collect() };
+        let (outer, inner) = (ring(self.radius), ring(self.radius - self.wide));
+        let far = b.detail == Detail::Far;
+        let lies = far || self.lies;
+        let island = if lies { 0.0 } else { self.level };
+        if lies {
+            b.taken.push((Ring(outer.clone()), GroundInk::Tar));
+            b.taken.push((Ring(inner.clone()), GroundInk::Grass));
+        } else {
+            // Where a road goes on there is no bank, or it would stand across the road.
+            let goes_on = |k: usize| { let a = maths::TAU * k as f64 / CORNERS as f64; self.leaves.iter().any(|(l, half)| off(*l, a).abs() * self.radius < half + 1.0) };
+            let feet: Vec<(Spot, f32)> = (0..CORNERS).map(|k| {
+                let a = maths::TAU * k as f64 / CORNERS as f64;
+                let mut out = self.radius + 0.5;
+                for _ in 0..if goes_on(k) { 0 } else { 3 } { out = self.radius + 0.5 + ((self.level - land.height(self.middle.step(a, out))).abs() as f64 * super::given::LEANS.value).min(60.0); }
+                let s = self.middle.step(a, out);
+                (s, land.height(s))
+            }).collect();
+            let foot: Vec<Spot> = feet.iter().map(|f| f.0).collect();
+            b.taken.push((Ring(foot.clone()), GroundInk::Grass));
+            if touches(b, &foot) {
+                let tract = tract_of(b, self.middle);
+                let up = self.level + 0.08;
+                for k in 0..CORNERS {
+                    let n = (k + 1) % CORNERS;
+                    if goes_on(k) && goes_on(n) { continue; }
+                    let bank = [at_level(b, outer[k], up), at_level(b, outer[n], up), at_level(b, feet[n].0, feet[n].1), at_level(b, feet[k].0, feet[k].1)];
+                    face(&mut b.shaped, &[bank[0], bank[1], bank[2]], GroundInk::Grass, tract, Vec3::Y);
+                    face(&mut b.shaped, &[bank[0], bank[2], bank[3]], GroundInk::Grass, tract, Vec3::Y);
+                }
+                between(b, &outer, up, &inner, up, GroundInk::Tar, tract);
+                between(b, &inner, up, &ring(self.radius - self.wide - 0.6), up + 0.35, GroundInk::Masonry, tract);
+                floor(b, &Ring(ring(self.radius - self.wide - 0.6)), up + 0.35, GroundInk::Grass, tract);
+            }
+        }
+        if far { return; }
+        let own = luck(self.key, "what stands on the island");
+        let room = self.radius - self.wide - 3.0;
+        // Its middle is planted, and lamps stand round it.
+        if lies && room > 12.0 {
+            for k in 0..(room * room / 60.0) as i64 {
+                let own = own.why("a tree").nth(k);
+                let at = self.middle.step(own.why("which way").between(0.0, maths::TAU), room * 0.72 * own.why("how far out").unit().sqrt());
+                b.trees.push(Tree { at, key: self.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(3.5, 8.0), larger: 1.0 });
+            }
+        }
+        let lamps = if self.radius > 30.0 { 8 } else { 3 };
+        for k in 0..lamps {
+            let a = maths::TAU * (k as f64 + 0.5) / lamps as f64;
+            let at = self.middle.step(a, if self.radius > 30.0 { self.radius + 1.5 } else { room - 2.0 });
+            // On the outer side none stands before a road.
+            if self.radius > 30.0 && self.leaves.iter().any(|(l, half)| off(*l, a).abs() * self.radius < half + 3.0) { continue; }
+            let item = Item::new(PieceWhat::Way(WayPart::Lamp { kind: 2 }), at, if self.radius > 30.0 { a + maths::PI } else { a }, of);
+            if lies { item.put(b); } else { item.level(if self.radius > 30.0 { island } else { island + 0.4 }).put(b); }
+        }
+    }
+}

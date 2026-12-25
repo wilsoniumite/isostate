@@ -88,6 +88,8 @@ pub enum Ink {
     Straw, Grain, Grass, DryGrass, Mud, Sand, Gravel, Coal, Ore, Snow, Water, Smoke, Steam, Hide, WhiteHide, DarkHide, Cloth1, Cloth2, Cloth3, Glow, Panel,
     /// Leaves in autumn. New inks go at the end.
     Russet, Amber,
+    /// What wheels and spades raise from dry ground. As smoke it stays low and trails behind.
+    Dust,
 }
 
 /// How close one is looking.
@@ -191,16 +193,23 @@ pub enum Public {
     /// `size` is 0 for one of a village or a quarter, 1 for the usual one, 2 for the largest of a city.
     School { size: u8, decade: u8 }, University { decade: u8 }, TownHall { size: u8, decade: u8 }, Court { decade: u8 }, Library { decade: u8 }, Hospital { size: u8, decade: u8 },
     CareHome { decade: u8 }, Workhouse, Bank, DepartmentStore { decade: u8 }, ShoppingCentre, CarPark, Bandstand, Grave, Fountain,
+    /// What stands on a playing field: two posts and a bar, in later years with a net behind them, and
+    /// the house in which one changes and looks on.
+    Goal { net: bool }, Pavilion,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum FarmPart { Barn { decade: u8, wide: u16 }, Rick, DutchBarn, Silo { decade: u8 }, SteelShed { wide: u16 }, Parlour, Corral, GrainStore, Woodpile, Privy,
     /// A low range for cattle or carts, a store of corn on stones that rats cannot climb, a wide open
     /// tank, and the mast that steers a tractor with nobody on it.
-    Byre { decade: u8 }, Granary, SlurryStore, Mast }
+    Byre { decade: u8 }, Granary, SlurryStore, Mast,
+    /// Round a house as well: a room for its motor car, and the shed on a bed that somebody rents.
+    Garage { decade: u8 }, PlotShed }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 } }
+pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, Row { ink: Ink, tall: u8 },
+    /// Beans up their poles, on a bed.
+    Beans }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack, InFlower }
@@ -253,7 +262,22 @@ pub enum WayPart {
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon { decade: u8 }, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation { decade: u8 }, MarketStall,
     /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
     WindingHouse, EngineShed,
+    /// Rails on piers, so many bays of them, from which wagons let their coal fall into the bays below; one
+    /// comes up by a slope at the end of -x. The bays are open to the front.
+    CoalDrops { bays: u8, ink: Ink },
+    /// The wires over an electric line from one mast to the next, [`OVERHEAD_M`] of them, and the masts at the
+    /// end one comes from. It runs toward -z, since it leans up a slope as a train does. `half` is half of
+    /// the bed as the tracks are laid on it, and `reach` how far from the middle a mast stands.
+    Overhead { half: u16, reach: u16, tracks: u8, decade: u8 },
+    /// A board that says where the roads go, so wide, and one on a beam over a road so wide.
+    RoadSign { wide: u16 }, SignGantry { wide: u16 },
+    /// White water behind a ship so long and so wide, out to so far on either side of her, from her stern
+    /// as the middle; she goes toward -z.
+    Wake { long: u16, wide: u16, out: u16 },
 }
+
+/// Metres of line that one piece of [`WayPart::Overhead`] hangs over.
+pub const OVERHEAD_M: f32 = 50.0;
 
 pub trait Kit: Send + Sync {
     fn make(&self, piece: &Piece, detail: Detail) -> Mesh;

@@ -227,6 +227,8 @@ pub enum GroundInk {
     /// clover; rice under water; cotton when it is ripe. Hay before it is mown, in rows, and the
     /// meadow after it.
     Furrow, Fallow, Blades, Turning, Roots, Bloom, Clover, Paddy, Cotton, HayGrass, Swath, Mown,
+    /// Ice that has lain for ages and flows down its valley.
+    Glacier,
 }
 
 /// One piece standing somewhere.
@@ -242,6 +244,9 @@ pub struct Placed {
     pub risen: f32,
     /// What its rooms are lit with after dark, if it has any.
     pub lit: Lit,
+    /// How many metres it goes up in one toward its front, as tall as life: wires that follow a line up a
+    /// valley. Nought for nearly everything, which stands upright on any slope.
+    pub climbs: f32,
 }
 
 /// What people have to see by where a thing stands. A town that has only candles is dark at
@@ -265,11 +270,14 @@ pub struct Mover {
     /// What it is on its way back, where that is something else: a wagon that went out loaded comes
     /// home empty. As many as `pieces`, or none.
     pub home: Vec<u32>,
+    /// How much dust it raises, 0 to 1: a cart on a dirt road in a dry month.
+    pub dust: f32,
     pub of: Thing,
 }
 
 #[derive(Clone, Copy, Debug)]
 /// `larger` is how many times as large as from near by: seen from afar one chimney stands for several.
+/// Of [`Ink::Dust`] it is no smoke but what is raised at a dig: it stays low, and there is none in the wet.
 pub struct Smoke { pub at: [f32; 3], pub ink: Ink, pub much: f32, pub larger: f32 }
 
 /// A name on the map. `at` is metres east and north on the region's sheet, and up, as tall

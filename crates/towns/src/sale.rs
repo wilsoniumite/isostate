@@ -68,24 +68,27 @@ pub(crate) fn changes_hands(look: &Look, by: GroupId, street: StreetId, row: Row
 
 /// Rooms and houses in the streets of its town in which each group lives as its own landlord.
 pub(crate) fn at_home(night: &Night, board: &mut Board) {
-    let mut out: Table<GroupId, [f32; 2]> = std::mem::take(&mut board.at_home);
-    out.rows_mut().fill([0.0; 2]);
-    out.grow_to(board.groups.len(), [0.0; 2]);
+    let mut out: Table<GroupId, [f32; 3]> = std::mem::take(&mut board.at_home);
+    out.rows_mut().fill([0.0; 3]);
+    out.grow_to(board.groups.len(), [0.0; 3]);
     // Most streets have such a house or two, and there are thousands of them.
-    let town_of = |g: GroupId| board.groups.get(g).map(|l| l.town);
-    let found: Vec<(GroupId, f32, f32)> = night
+    let seen: &Board = board;
+    let town_of = |g: GroupId| seen.groups.get(g).map(|l| l.town);
+    let town_of = &town_of;
+    let found: Vec<(GroupId, f32, f32, bool)> = night
         .land
         .streets
         .rows()
         .par_iter()
+        .enumerate()
         .with_min_len(256)
-        .filter(|s| s.gone.is_none())
-        .flat_map_iter(|s| s.houses.iter().filter(|h| h.own > 0).filter_map(|h| {
+        .filter(|(_, s)| s.gone.is_none())
+        .flat_map_iter(|(id, s)| s.houses.iter().filter(|h| h.own > 0).filter_map(move |h| {
             let Party::Group(g) = h.owner else { return None };
-            (town_of(g) == Some(s.town)).then(|| (g, homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32, h.own as f32))
+            (town_of(g) == Some(s.town)).then(|| (g, homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32, h.own as f32, seen.lane_of.get(StreetId::new(id)).copied().flatten().is_none()))
         }))
         .collect();
-    for (g, rooms, houses) in found { out[g] = [out[g][0] + rooms, out[g][1] + houses]; }
+    for (g, rooms, houses, street) in found { out[g] = [out[g][0] + rooms, out[g][1] + houses, out[g][2] + rooms * street as u8 as f32]; }
     board.at_home = out;
 }
 
@@ -95,15 +98,20 @@ const TOLD: usize = 60;
 /// What the landlords of a town would sell to somebody who means to live there.
 fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine> {
     let t = &me.towns[id];
-    let Some(rent) = today.room_year(look, id, today.wares.home) else { return Vec::new() };
+    // Of the streets and of the lanes.
+    let rents = [false, true].map(|lane| today.room_year(look, id, today.wares.rooms(lane)));
     let quarter = look.day.0.div_euclid(91) as i64;
     // How likely an empty house here is let within the year.
-    let sold = look.board.wares[(id, today.wares.home)].sold.to_f64() * 365.0 / 30.0;
-    let chance = if t.empty > 1.0 { (sold / t.empty as f64).min(1.0) } else { 1.0 };
+    let chances = [false, true].map(|lane| {
+        let (sold, empty) = (look.board.wares[(id, today.wares.rooms(lane))].sold.to_f64() * 365.0 / 30.0, t.stock(lane)[1]);
+        if empty > 1.0 { (sold / empty as f64).min(1.0) } else { 1.0 }
+    });
     let mut out: Vec<(f64, HouseLine)> = Vec::new();
     for sid in &t.streets {
         let (Some(a), Some(s)) = (me.streets.get(*sid).and_then(|a| a.as_ref()), look.land.streets.get(*sid)) else { continue };
         if s.gone.is_some() || a.clearing.is_some() { continue; }
+        let lane = a.village.is_some();
+        let (Some(rent), chance) = (rents[lane as usize], chances[lane as usize]) else { continue };
         for (i, h) in s.houses.iter().enumerate() {
             let empty = (h.empty as f64 * wear::fit(h)).floor() as u32;
             let count = h.let_out() + empty;
@@ -114,7 +122,7 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
             let Some(purse) = today::purse_in(look, h.owner, id) else { continue };
             let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
             let keep = home.keep as f64 * rooms / (home.rooms as f64).max(0.1);
-            let better = (t.usual_warm - home.warm) as f64 + (a.saves - t.usual_saves) as f64;
+            let better = t.better(lane, home.warm as f64, a.saves as f64);
             let let_now = if empty > 0 { chance } else { 1.0 };
             let brings = (rent + better) * rooms * let_now - keep;
             // As long as it stands, or as long as anybody reckons, at what he asks for waiting; and never for

@@ -20,6 +20,7 @@
 //!   `water`: mills that share a river.
 //!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
+//!   `masters`: small shops, and those whose own they are. `premises`: the rooms that these hire.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
@@ -69,6 +70,7 @@ mod given;
 mod hear;
 mod machine;
 mod market_day;
+mod masters;
 mod memory;
 mod mend;
 mod mine;
@@ -76,6 +78,7 @@ mod month;
 mod names;
 mod open;
 mod page;
+mod premises;
 mod prospect;
 mod refit;
 mod road;
@@ -141,12 +144,16 @@ pub struct Works {
     pub(crate) firms: Table<FirmId, Firm>,
     /// Plans between the sum and the builders.
     pub(crate) begun: Vec<Founding>,
+    /// A country has just been laid out, and nobody is named yet whose the small shops are ([`masters`]).
+    pub(crate) laid_out: bool,
     /// Goods that some works has made before.
     pub(crate) made: Table<GoodId, bool>,
     /// Works that are no more, and the day their last things are passed on.
     pub(crate) leaving: Vec<(Day, WorksId)>,
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
+    /// Firms that failed and look for whoever would go on with them.
+    pub(crate) adrift: Vec<ending::Adrift>,
     /// How far the list of projects has been read, plants on it that are not ours and still
     /// rising, and the same by town and recipe.
     pub(crate) read_to: u32,
@@ -245,6 +252,7 @@ impl Works {
                 "   they have {:.0} in coin and {:.0} in stock, owe {:.0} for goods and are owed {:.0}, borrowed {:.0}; sold for {:.0} in the last year",
                 sum(&|w| w.free(look)), sum(&|w| w.tab.stock), sum(&|w| w.tab.owes), sum(&|w| w.tab.owed), sum(&|w| w.loans.iter().map(|d| market_day::owed(look, *d)).sum()), sum(&|w| w.accounts.year.sales)
             ));
+            if small { out.extend(masters::how_they_live(&there, look)); }
             let mut lack: Vec<(usize, &str)> = Vec::new();
             for g in idle.iter().filter_map(|w| w.lacks) {
                 let name = look.facts.goods[g].name.as_str();
@@ -413,6 +421,7 @@ impl Works {
             for p in 0..w.posts.len() {
                 if w.posts[p].weekday == today { market_day::hands(id, w, p, look, tray); }
             }
+            if w.small { premises::rents(id, w, look, tray); }
             // Loans are asked for on the day they are lent, mending is looked at once a week.
             market_day::coin(id, w, look, tray);
             if (w.key.0 % 7) as u8 == today {
@@ -442,6 +451,8 @@ impl Part for Works {
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
+        // From the first morning on nobody is given a shop for nothing.
+        self.laid_out = false;
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
         {
@@ -476,6 +487,9 @@ impl Part for Works {
         }
         self.dug = dug;
         for id in months { self.hand_up(id, look, tray); }
+        let today = look.day.of_week() as u64;
+        let shops: Vec<WorksId> = self.works.iter().filter(|(_, w)| w.has_masters() && w.key.0 % 7 == today).map(|(id, _)| id).collect();
+        for id in shops { self.takes_home(id, look, tray); }
 
         // The few whose day it is look at everybody else, and only then does any of them do
         // anything.
@@ -498,6 +512,7 @@ impl Part for Works {
         }
 
         self.go_on(look, tray);
+        self.settle_adrift(look, tray);
         self.settle_owners(look, tray);
         self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
