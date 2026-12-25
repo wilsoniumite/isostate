@@ -422,7 +422,7 @@ impl Works {
             of: vec![Thing::Works(b.works), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(self.works[b.works].town)],
             at: Some(self.works[b.works].at),
             said: Said::new("works.sold").with(Arg::Works(b.works)).with(Arg::Firm(b.firm)).with(Arg::Coin(asked)),
-            because: Some(Said::new("works.why.founded").with(Arg::Good(b.prospect.good)).with(Arg::Town(b.prospect.town)).with(Arg::Price(Price::from_f64(b.prospect.price_left))).with(Arg::Price(Price::from_f64(b.prospect.each)))),
+            because: Some(b.prospect.why("works.why.founded")),
             weight: weight(hands),
         });
     }
