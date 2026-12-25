@@ -120,11 +120,14 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     }
 
     out.push(Block::Heading("towns.card.houses".into()));
-    out.push(number("towns.card.rooms", t.rooms as f64, Unit::Count));
-    let empty = if t.rooms > 0.0 { t.empty / t.rooms } else { 0.0 };
-    out.push(number("towns.card.empty", empty as f64, Unit::Share));
-    out.push(number("towns.card.rising", today.rising.get(id.index()).map_or(0.0, |r| r[0] + r[1]), Unit::Count));
+    // In its own streets first, as its people are told, and then those of its villages.
+    let [rooms, empty] = t.stock(false);
+    out.push(number("towns.card.rooms", rooms as f64, Unit::Count));
+    out.push(number("towns.card.empty", if rooms > 0.0 { empty / rooms } else { 0.0 } as f64, Unit::Share));
+    out.push(number("towns.card.rising", today.rising.get(id.index()).map_or(0.0, |r| r[0]), Unit::Count));
     if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t, false) { out.push(number("towns.card.lets_for", rent, Unit::PoundsAYear)); }
+    let [rooms, empty] = t.stock(true);
+    if rooms > 0.0 { out.push(Block::Fact(Fact { term: "towns.card.lanes".into(), value: Value::Number(rooms as f64, Unit::Count), parts: vec![("towns.card.lanes.lived_in".into(), (rooms - empty) as f64), ("towns.card.lanes.empty".into(), empty as f64)], measure: None })); }
     if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t, true) { out.push(number("towns.card.lets_for.lanes", rent, Unit::PoundsAYear)); }
     // Of the houses that somebody would build here to let: how long one takes, and what he would wait for.
     if let Some(h) = t.homes.iter().min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))) {

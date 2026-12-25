@@ -70,6 +70,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
     Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
+    Smoke { name: "who has work in the town lives in its streets, and all are counted once", run: by_their_work },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
@@ -1138,6 +1139,35 @@ fn houses_to_let() -> Result<String, String> {
     let pays = world.rooms_pay();
     if let Some((town, x)) = pays.iter().find(|(_, x)| x.counted < 0.99 * (x.rising + x.still + x.waiting)) { return Err(format!("in {} {:.0} rooms are going up, and builders count with {:.0}", world.board().towns[*town].name, x.rising + x.still + x.waiting, x.counted)); }
     Ok(format!("{begun} houses begun in four months, {stand} of them finished"))
+}
+
+/// Two months in an old country. Whoever is hired in the town lives there sooner than a farmhand does; the count of the streets on the
+/// board is that of the groups taken one by one; and both kinds of rooms have a rent. How many live in a town is not asked.
+fn by_their_work() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 60, &setup)?;
+    let (board, facts) = (world.board(), world.facts());
+    let (mut town, mut land) = ([0.0f64; 2], [0.0f64; 2]);
+    for (_, g) in board.groups_alive() {
+        let n = (g.women + g.men + g.children) as f64;
+        if !(0.0..=1.001).contains(&(g.works_at[0] + g.works_at[1])) || !(0.0..=1.001).contains(&g.inside) { return Err(format!("of a group {:?} have their work somewhere and {} live in the streets", g.works_at, g.inside)); }
+        let to = if g.works_at[0] > 0.7 { &mut town } else if g.works_at[1] > 0.7 { &mut land } else { continue };
+        *to = [to[0] + n * g.inside as f64, to[1] + n];
+    }
+    let [there, out] = [town, land].map(|x| x[0] / x[1].max(1.0));
+    if town[1] < 1.0 || land[1] < 1.0 { return Err(format!("{:.0} people have their work in a town and {:.0} on the land", town[1], land[1])); }
+    if there <= out { return Err(format!("of those with work in the town {:.0} in 100 live there, and of those with work on the land {:.0}", there * 100.0, out * 100.0)); }
+    let mut said = Vec::new();
+    for (id, t) in board.towns_alive().filter(|(_, t)| t.people > 1000) {
+        let one_by_one: f64 = board.groups_alive().filter(|(_, g)| g.town == id).map(|(_, g)| (g.women + g.men + g.children) as f64 * g.inside as f64).sum();
+        // The one is counted on the day on which rooms are let and the other once a week, group by group.
+        if (one_by_one - t.people as f64).abs() > 0.15 * t.people as f64 { return Err(format!("{} live in {}, and one by one they are {one_by_one:.0}", t.people, t.name)); }
+        let rents = [facts::RoomKind::Home, facts::RoomKind::Lane].map(|k| board.wares[(id, facts.ware(facts::Ware::Room(k)))].price);
+        let [Some(street), Some(lane)] = rents else { return Err(format!("in {} a room in the streets lets for {:?} and one in a village for {:?}", t.name, rents[0], rents[1])) };
+        said.push(street.to_f64() / lane.to_f64());
+    }
+    Ok(format!("of those with work in the town {:.0} in 100 live there, and {:.0} of those with work on the land; a room in the streets lets for {:.2} times one in a village", there * 100.0, out * 100.0, said.iter().sum::<f64>() / said.len().max(1) as f64))
 }
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so

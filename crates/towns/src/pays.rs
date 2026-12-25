@@ -74,9 +74,11 @@ impl Towns {
             }
             all.push((id, x));
         }
+        let lane = |s: StreetId| self.streets.get(s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_some());
         let rooms = |build: BuildId, storeys: u8, count: u32| cost::rooms_in(look.facts, build, storeys) * count as f64;
         for (_, p) in look.board.projects_alive() {
-            let ProjectWhat::Homes { build, count, storeys, .. } = p.what else { continue };
+            let ProjectWhat::Homes { build, count, storeys, street, .. } = p.what else { continue };
+            if street.is_some_and(lane) { continue; }
             let Some((_, x)) = all.iter_mut().find(|x| x.0 == p.town) else { continue };
             let n = rooms(build, storeys, count);
             match p.state {
@@ -86,7 +88,7 @@ impl Towns {
                 ProjectState::Finished | ProjectState::GivenUp => {}
             }
         }
-        for w in &look.board.half_built {
+        for w in look.board.half_built.iter().filter(|w| !lane(w.street)) {
             let Some(town) = look.land.streets.get(w.street).map(|s| s.town) else { continue };
             if let Some((_, x)) = all.iter_mut().find(|x| x.0 == town) { x.given_up += rooms(w.build, w.storeys, w.count); }
         }
