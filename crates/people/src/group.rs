@@ -6,7 +6,7 @@ use crate::cures::Healed;
 use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
 use crate::own::Own;
-use crate::placed::{Placed, PutIn};
+use crate::placed::{AtBank, Placed, PutIn};
 use base::*;
 use board::LivesOn;
 use judging::{Lived, Temper};
@@ -229,6 +229,8 @@ pub(crate) struct Group {
     /// first asks ([`crate::placed`]).
     pub believes: Option<[f32; judging::ON.len()]>,
     pub placed: Vec<Placed>,
+    /// What lies with banks for them, as it was at the last look.
+    pub at_bank: Vec<AtBank>,
     pub put_in: Vec<PutIn>,
     /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
     /// it would keep; and pounds that it would have in the drawer ([`crate::stores`]).
@@ -400,6 +402,7 @@ impl Group {
             lived: Lived::default(),
             believes: None,
             placed: Vec::new(),
+            at_bank: Vec::new(),
             put_in: Vec::new(),
             tight: 0.0,
             drawer: 0.0,

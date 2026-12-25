@@ -3,7 +3,8 @@
 //! A pound that is lent is partly a saver's and partly the owners', because savers do not
 //! want to lose anything and some of every loan may be lost. So the ask is
 //!
-//! * what savers want for their part, or what the pound would earn at another bank;
+//! * what savers want for their part, which is more where banks have shut of which people hear, or what the pound would earn at
+//!   another bank;
 //! * what the owners want for theirs, about ten in a hundred, and more when the bank has
 //!   already lent many times what it owns;
 //! * what is lost on such loans in a usual year, by the bank's own books;
@@ -188,8 +189,11 @@ impl Bank {
     }
 
     /// Pounds that it could give for its promises within some days: what is in the till, and what lies
-    /// at other banks; less what is asked for already.
-    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.away - self.counted.claims).to_f64() }
+    /// at other banks that are open; less what is asked for already.
+    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.away - self.counted.shut_in - self.counted.claims).to_f64() }
+
+    /// What people want for coin that they can have back on any day, and beside that what they fear to lose of it.
+    pub fn savers_ask(&self, look: &Look) -> f64 { judging::asks(look.given(&given::SAVERS_ASK), self.savers_fear) }
 
     /// What it asks for a loan after which it will have lent so many pounds more than it had
     /// at its last count, some of them in coin and the rest in its own notes. `lends` is how much it
@@ -201,7 +205,7 @@ impl Bank {
             return None;
         }
         let part = at_risk_of(at_risk(look, kind), lends);
-        let savers = look.given(&given::SAVERS_ASK).max(self.elsewhere);
+        let savers = self.savers_ask(look).max(self.elsewhere);
         // At once what it owns, their patience. At twice, twice that: a loss would now take
         // twice as much of what they have. With hardly anything lent their coin lies idle
         // beside the savers', and earns no less than that.

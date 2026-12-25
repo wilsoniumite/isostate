@@ -52,6 +52,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
     Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
+    Smoke { name: "an ironworks that did better than its founder's sums makes others think of one, and of anything else a little less", run: a_success_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
@@ -157,6 +158,38 @@ fn a_fright_is_told() -> Result<String, String> {
     let (his, his_own) = (loses(&hears(&from_hungry, None), &hungry, 1000.0), hungry.loses(&givens, day, On::Safe, 0.004, 1000.0));
     if (his - his_own).abs() > 1e-9 { return Err(format!("he who lost it reckons to lose {his}, and by his own memory {his_own}")); }
     Ok(format!("weeks of hunger a year: {:.2} next door and {:.2} had it been calm there; with a full larder among the hungry {full:.2}, and the hungry themselves {theirs:.2}; a newcomer {there:.2} there and {here:.2} here; of a hundred pounds lent {:.2} are lost, next door {:.2}, where one was lost {:.2}", after, before, nobody * 100.0, next * 100.0, at_home * 100.0))
+}
+
+/// In one town somebody founded an ironworks that brings more than he had promised himself, and in another one that brings less. No world: only what is told and
+/// what is made of it.
+fn a_success_is_told() -> Result<String, String> {
+    use judging::{Heard, Lived, On, Tells, Temper};
+    let (givens, metal, cloth) = (Givens::default(), key_of("metal"), key_of("cloth"));
+    let day = |year: i32| Day(year * calendar::DAYS_IN_YEAR);
+    // Five years with a thousand pounds in it, and each year as much more, or less, as if iron had fetched three tenths more, or less.
+    let founder = |beside: f64| { let mut l = Lived::default(); for year in 1..=5 { l.sees(&givens, day(year), metal, 1000.0, 1000.0 * beside); } l };
+    let now = day(5);
+    // Those who live on business there: he, and others with as much again who never founded anything.
+    let of_town = |who: &Lived| { let mut t = Tells::default(); t.began(&givens, who.came(), 1500.0); t.began(&givens, &[], 1500.0); t.told() };
+    let hears = |told: &judging::Told, share: f64| { let mut h = Heard::default(); h.hears(&givens, now, told, share, share > 0.5); if share > 0.5 { h.is_one_of(told, share); } h };
+    let (none, rich, poor) = (Lived::default(), founder(0.3), founder(-0.3));
+    let [there, next, unlucky, nowhere] = [hears(&of_town(&rich), 0.95), hears(&of_town(&rich), 0.05), hears(&of_town(&poor), 0.95), hears(&of_town(&none), 0.95)];
+    let hopes = |h: &Heard, kind: Key| h.hopes(&givens, now, kind, &none, 0.0);
+    let (iron, other, far, less) = (hopes(&there, metal), hopes(&there, cloth), hopes(&next, metal), hopes(&unlucky, metal));
+    if hopes(&nowhere, metal) != 0.0 { return Err("where nobody founded anything something is heard of it".to_string()); }
+    if !(iron > other && other > 0.0 && far > 0.0 && far < iron && iron < 0.3 && less < 0.0) { return Err(format!("iron {iron:.3}, cloth {other:.3}, iron in the next town {far:.3}, and where it brought less {less:.3}")); }
+    // He knows of it already, and is told nothing new.
+    let (his, alone) = (there.hopes(&givens, now, metal, &rich, 1500.0), nowhere.hopes(&givens, now, metal, &rich, 1500.0));
+    if (his - alone).abs() > 1e-9 { return Err(format!("he who has it hopes for {his:.4} more, and by what he saw himself for {alone:.4}")); }
+    // It moves what he hopes and not what he is like; and a loan that was lost is another matter.
+    let temper = Temper::draw(&givens, Chance::new(NUMBER).who(key_of("a founder")), 0.1);
+    let [plain, moved] = [0.0, iron].map(|came| temper.hopes_of(&givens, metal, came));
+    if (moved / plain - 1.0 - iron).abs() > 1e-9 { return Err("a temper took part of it".to_string()); }
+    if rich.lost(&givens, now, On::Share) != 0.0 { return Err("what was earned is counted as lost".to_string()); }
+    // It fades like a loss.
+    let later = { let told = of_town(&rich); let mut h = Heard::default(); h.hears(&givens, day(35), &told, 0.95, true); h.hopes(&givens, day(35), metal, &none, 0.0) };
+    if later >= iron / 3.0 { return Err(format!("thirty years on they still hope for {later:.3} more")); }
+    Ok(format!("an ironworks that brings three tenths more than its sums makes others there hope for {:.1} in 100 more of iron, {:.1} of cloth, {:.1} of iron in the next town; one that brings less, for {:.1} less", iron * 100.0, other * 100.0, far * 100.0, -less * 100.0))
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.

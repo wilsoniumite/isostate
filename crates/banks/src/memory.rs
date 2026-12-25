@@ -41,6 +41,8 @@ pub(crate) struct Bank {
     /// The bank that took over what it held and owed.
     pub into: Option<BankId>,
     pub purse: Option<PurseId>,
+    /// What lies at houses that have shut their doors: how much that is by its count, and how much of it it still counts on.
+    pub shut_in: Vec<ShutIn>,
     /// Coin that its owners have put in, and coin that is still to come into its purse when
     /// the old country is laid out.
     pub put_in: Coin,
@@ -78,6 +80,9 @@ pub(crate) struct Bank {
     pub lost: [f64; 2],
     pub lost_there: f64,
     pub lost_month: f64,
+
+    /// Of a pound that lies with a bank for a year, what those of its town reckon to lose who have coin. They want that much more for it.
+    pub savers_fear: f64,
 
     /// Interest earned since savers were last paid, and that day.
     pub earned: f64,
@@ -131,11 +136,13 @@ impl Bank {
             counted: Counted { day: since, ..Counted::default() },
             loans: BTreeMap::new(),
             stakes: Vec::new(),
+            shut_in: Vec::new(),
             unrest: unrest * unrest,
             loses,
             lost: [0.0; 2],
             lost_there: 0.0,
             lost_month: 0.0,
+            savers_fear: 0.0,
             bought: 0.0,
             today: 0.0,
             work: 0.0,
@@ -182,6 +189,10 @@ pub(crate) struct Called {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Hurt { pub who: Party, pub by: Party, pub coin: Coin, pub day: Day }
 
+/// Coin of a bank that lies at another one behind doors that are shut.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct ShutIn { pub deal: DealId, pub key: Key, pub owed: Coin, pub good: Coin }
+
 /// How far the winding up of a bank has come.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Winding {
@@ -210,6 +221,8 @@ pub(crate) struct Counted {
     pub to_banks: Coin,
     /// The part of that which somebody of its own has with him in another town. It is a day's ride or more from the counter.
     pub away: Coin,
+    /// And the part that lies behind doors that are shut, as far as it counts on it: it can give that to nobody.
+    pub shut_in: Coin,
     /// Owed to savers, and what they have asked for and not got.
     pub savers: Coin,
     pub claims: Coin,

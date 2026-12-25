@@ -306,8 +306,13 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     kinds.sort_unstable();
     kinds.dedup();
     for kind in kinds {
-        let hopes = f.temper.hopes_of(look.givens, key_of(kind));
-        if (hopes - 1.0).abs() > 0.005 { out.push(fact("works.firm.hopes", Value::Said(Said::new("works.firm.hopes_of").with(Arg::Phrase(Word::from(format!("family.{kind}")))).with(Arg::Number(hopes, Unit::Ratio))))); }
+        let hopes = all.hopes_of(look, &f.temper, f.home, board::LivesOn::Business, Some(id), key_of(kind));
+        if (hopes - 1.0).abs() <= 0.005 { continue; }
+        let came = 1.0 + all.came_of(look, f.home, board::LivesOn::Business, Some(f), key_of(kind));
+        // Of the works of others and of its own it has the one part, and from its founder the other.
+        let parts = if (came - 1.0).abs() > 0.005 { vec![(Word::new("works.firm.temper"), hopes / came.max(1e-9)), (Word::new("works.firm.heard"), came)] } else { Vec::new() };
+        let said = Said::new("works.firm.hopes_of").with(Arg::Phrase(Word::from(format!("family.{kind}")))).with(Arg::Number(hopes, Unit::Ratio));
+        out.push(Block::Fact(Fact { term: Word::new("works.firm.hopes"), value: Value::Said(said), parts, measure: None }));
     }
     // What its works that stand cold have taught it.
     let fears = f.fears(look);

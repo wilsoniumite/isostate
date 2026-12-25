@@ -10,6 +10,11 @@
 //! | A share ends: the firm was wound up, or went to somebody else for its debts | the coin put into it, less what had come back of that |
 //! | It is called on for the debts of what it owned | what it pays |
 //! | Whoever owned the borrower is called on, and pays (`Why::Called`) | that is taken off again |
+//! | A bank shuts its doors | all that it had there, savings and notes, on that day |
+//! | It shares out what has come in, or opens again | that much is taken off again |
+//!
+//! Coin at a bank is out with nobody as long as anybody can fetch it on any day, so it is coin and not a thing lent. But it can be lost, and it is
+//! remembered in the same way ([`AtBank`]).
 //!
 //! What a share pays year by year is income and not coin that comes back. What comes back has a name of its own
 //! (`Why::WoundUp`, `Why::Founded`, `Why::Moved`): a list that did not fill, a share that somebody else bought, or what
@@ -41,6 +46,10 @@ pub(crate) struct Placed {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct PutIn { pub with: Party, pub coin: Coin, pub day: Day }
 
+/// What a bank keeps for a group, and how much of that it has given up for lost, because the doors are shut.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct AtBank { pub deal: DealId, pub key: Key, pub coin: Coin, pub given_up: Coin }
+
 /// A group looks at what it has out once a week.
 const WEEK: f64 = 7.0 / calendar::DAYS_IN_YEAR as f64;
 /// Shares that have not come by then never will: the list was closed, or nothing came of it.
@@ -55,6 +64,8 @@ fn hears(givens: &Givens, on: On) -> f64 {
         On::Safe => givens.get(&cost::LOSES_SAFE),
         On::Venture => givens.get(&cost::LOSES_VENTURE),
         On::Share => 0.0,
+        // The same of a bank: it promises that the coin is there on any day, and people believe that until one of whom they hear has shut its doors.
+        On::Bank => 0.0,
         On::Trust => givens.get(&cost::BAD_DEBTS),
     }
 }
@@ -82,6 +93,9 @@ impl Group {
             coin -= back;
         }
     }
+
+    /// Does a bank that gives so much a year on savings pay for the fear of losing them? What lies in the drawer brings nothing.
+    pub fn keeps_at_bank(&self, look: &Look, pays: f64) -> bool { self.fears(look.givens, look.day, On::Bank) <= pays }
 
     /// So much of what it had out is gone for good.
     pub fn loses(&mut self, look: &Look, on: On, coin: Coin) { self.lived.risks(look.givens, look.day, on, 0.0, coin.to_f64()); }
@@ -120,7 +134,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
     let out = |on: On| g.placed.iter().filter(|p| p.on == on).map(|p| p.coin.to_f64()).sum::<f64>();
     let all: f64 = judging::ON.iter().map(|on| out(*on)).sum();
     // A shilling in a hundred pounds is not worth a line.
-    if all < 1.0 && fears(On::Share) < 0.0005 { return Vec::new(); }
+    if all < 1.0 && fears(On::Share).max(fears(On::Bank)) < 0.0005 { return Vec::new(); }
     let fact = |term: &'static str, value: f64, unit: Unit, parts: Vec<(&'static str, f64)>| {
         let parts = parts.into_iter().filter(|p| p.1 > 0.0).map(|(w, x)| (Word::new(w), x)).collect();
         Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts, measure: None })
@@ -132,6 +146,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
         fact("people.card.asks_share", asks(On::Share), Unit::ShareAYear, vec![("people.asks.patience", g.temper.patience()), ("people.asks.fear", fears(On::Share))]),
     ];
     if g.temper.hopes > 0.0 { card.push(Block::Fact(Fact { term: Word::new("people.card.hopes"), value: Value::Said(Said::new("people.card.times").with(Arg::Number(g.temper.hopes, Unit::Ratio))), parts: Vec::new(), measure: None })); }
+    if fears(On::Bank) > 0.0005 { card.push(fact("people.card.loses_bank", fears(On::Bank), Unit::ShareAYear, Vec::new())); }
     if out(On::Safe) + out(On::Venture) > 0.0 { card.push(fact("people.card.loses_loans", fears(On::Venture), Unit::ShareAYear, Vec::new())); }
     card
 }
@@ -172,6 +187,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     g.put_in.retain(|p| ctx.day - p.day < COMES);
 
     let (mut risked, mut lost) = ([0.0; judging::ON.len()], [0.0; judging::ON.len()]);
+    (risked[On::Bank as usize], lost[On::Bank as usize]) = at_bank(ctx, g);
     for p in &now { risked[p.on as usize] += p.coin.to_f64() * WEEK; }
     for p in was.iter().filter(|p| now.binary_search_by_key(&p.deal, |n| n.deal).is_err()) {
         let Some(deal) = look.books.get_deal(p.deal).filter(|d| d.key == p.key && d.to == who && d.ended.is_some()) else { continue };
@@ -184,7 +200,44 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     }
     for on in judging::ON {
         let n = on as usize;
-        if risked[n] > 0.0 || lost[n] > 0.0 { g.lived.risks(look.givens, ctx.day, on, risked[n], lost[n]); }
+        if risked[n] > 0.0 || lost[n] != 0.0 { g.lived.risks(look.givens, ctx.day, on, risked[n], lost[n]); }
     }
     g.placed = now;
 }
+
+/// What lay at a bank for one more week, savings and notes, and what of it is lost since the last look or has come back.
+fn at_bank(ctx: &Ctx, g: &mut Group) -> (f64, f64) {
+    let look = &ctx.look;
+    let was = std::mem::take(&mut g.at_bank);
+    let (mut risked, mut lost) = (Coin::NONE, Coin::NONE);
+    let mut now: Vec<AtBank> = Vec::with_capacity(was.len());
+    for id in look.books.is_owed(g.party()) {
+        let deal = look.books.deal(id);
+        let (Terms::Savings { owed }, Party::Bank(bank)) = (&deal.terms, deal.from) else { continue };
+        let before = was.iter().find(|w| w.deal == id && w.key == deal.key).copied();
+        let mut line = AtBank { deal: id, key: deal.key, coin: *owed, given_up: Coin::NONE };
+        if look.books.is_shut(bank) {
+            // Its notes became such a claim on the day the doors were shut. An older one that is new here was inherited, or came with
+            // somebody who has moved in: he lost it then, and brought that along too.
+            let new = before.map_or(ctx.day - deal.since <= 2 * ROUND, |b| !b.given_up.is_some());
+            lost += if new { *owed } else { before.map_or(Coin::NONE, |b| *owed - b.given_up) };
+            line.given_up = *owed;
+        } else {
+            // It has opened again.
+            lost -= before.map_or(Coin::NONE, |b| b.given_up);
+            risked += *owed;
+        }
+        now.push(line);
+    }
+    // One that was paid out to the last penny has come back; of one that was wound up with something still owed that much never will.
+    for b in was.iter().filter(|b| b.given_up.is_some() && !now.iter().any(|n| n.deal == b.deal && n.key == b.key)) {
+        let Some(deal) = look.books.get_deal(b.deal).filter(|d| d.key == b.key && d.to == g.party()) else { continue };
+        if let Terms::Savings { owed } = deal.terms { lost += owed - b.given_up; }
+    }
+    if let Some(p) = g.purse.and_then(|p| look.books.get_purse(p)) { risked += p.paper.iter().map(|n| n.1).sum::<Coin>(); }
+    g.at_bank = now;
+    (risked.to_f64() * WEEK, lost.to_f64())
+}
+
+/// Days between two looks.
+const ROUND: i32 = 7;

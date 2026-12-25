@@ -254,7 +254,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &all.firms[w.firm].temper, all.firms[w.firm].home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -381,7 +381,7 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let firm = &all.firms[w.firm];
     let (theirs, asks) = town_puts_in(look, firm.home);
     let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + theirs;
-    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), temper: firm.temper, itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &firm.temper, firm.home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };

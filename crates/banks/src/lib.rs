@@ -130,7 +130,9 @@ impl Bank {
         let counts = self.counts_today(look);
         let month = look.turn(self.key, 30, "closes the month");
         if counts {
+            let before = self.shut_in.len();
             self.count(look, me);
+            if self.shut_in.len() > before { self.tell_shut_in(look, me, tray); }
             self.look_into(look, me, hurt, tray);
             self.wait_in_vain(look, me, late, hurt, tray);
         }

@@ -67,6 +67,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.towns("market_area", |t, v| if let Some(l) = b.towns.get_mut(t) { l.area_km2 = v as f32; });
     of.towns("rooms", |t, v| if let Some(l) = b.towns.get_mut(t) { l.rooms = whole(v); });
     of.towns("rooms_empty", |t, v| if let Some(l) = b.towns.get_mut(t) { l.rooms_empty = whole(v); });
+    of.towns("heard_hope", |t, v| if let Some(h) = b.hearing.heard.get_mut(t) { h.hope = v as f32; });
     of.towns("town_rent", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[0] = Price::from_f64(v / HECTARE); });
     of.towns("town_rent_edge", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[1] = Price::from_f64(v / HECTARE); });
 

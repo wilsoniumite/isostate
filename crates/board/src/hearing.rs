@@ -20,6 +20,7 @@
 //! * For what somebody expects of a thing that he has not lived through himself, how often bread is short or how much of a pound is
 //!   lost on a loan, ask [`Board::first_short`] and [`Board::first_lost`]. They answer with what those have been through whom he
 //!   hears ([`Telling`]), weighed against what the old people say; his own life he weighs beside that himself.
+//! * For how far the sums of founders come out, ask [`Board::hopes`].
 //!
 //! **Nobody forgets what he has heard.** When a way is cut or the ice comes news takes longer from that day, or does not come
 //! at all, and what was heard before stays known: it only grows older ([`HearLine::knew`]).
@@ -29,7 +30,7 @@
 
 use crate::pages::{Board, LIVINGS, LivesOn, WareLine};
 use base::*;
-use judging::{Heard, Lacks, Of, On, Risked, Short, Told};
+use judging::{Heard, Lacks, Lived, Of, On, Risked, Short, Told};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -220,7 +221,13 @@ pub struct Telling {
 
 /// What people have heard in a town, of their own and of the others, by the same two.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct HasHeard { pub lives: [Heard; LIVINGS.len()], pub trade: Heard }
+pub struct HasHeard {
+    pub lives: [Heard; LIVINGS.len()],
+    pub trade: Heard,
+    /// By how much more than the plain sums of its founder a works brings, whatever it makes, as a part of its price, in the eyes of whoever lives here on
+    /// business and has none of his own.
+    pub hope: f32,
+}
 
 /// Who tells others what he has been through. Everybody does. The other two are for a history to be laid beside that one, and
 /// nobody sets them in a game.
@@ -391,6 +398,7 @@ impl Board {
                 if let Some(until) = self.heard_until(here, lives, e.town) { of_town(e.town, lives, e.share[lives as usize] as f64, until); }
             }
         }
+        out.hope = out.lives[LivesOn::Business as usize].hopes(givens, self.day, Key::default(), &Lived::default(), 0.0) as f32;
         out
     }
 
@@ -419,6 +427,13 @@ impl Board {
     /// `mine` is what he has been through, so that nobody frightens himself twice.
     pub fn first_lost(&self, givens: &Givens, here: TownId, lives: LivesOn, on: On, say: f64, mine: Risked) -> f64 {
         self.hearing.heard.get(here).map_or(say, |h| h.lives[lives as usize].lost(givens, self.day, on, say, mine))
+    }
+
+    /// By how much more than the plain sums say a thing of this kind will bring, as a part of its price, or by how much less, as somebody of this
+    /// living believes it here: by what came of the works of others, and by what he has seen of his own (`mine`), who owns so much (`had`).
+    pub fn hopes(&self, givens: &Givens, here: TownId, lives: LivesOn, kind: Key, mine: &Lived, had: f64) -> f64 {
+        let nothing = Heard::default();
+        self.hearing.heard.get(here).map_or(&nothing, |h| &h.lives[lives as usize]).hopes(givens, self.day, kind, mine, had)
     }
 
     /// What is told here of a thing running short to somebody of this living: by each town of which he hears, his own first, and as it was

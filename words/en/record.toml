@@ -215,6 +215,8 @@
 "tip.measure.told_of_hunger" = "What people have heard from other towns adds so many weeks a year to their fear of hunger. Below nought it takes some away: elsewhere they have had it easier."
 "measure.fears_loss" = "Fear of losing coin"
 "tip.measure.fears_loss" = "Of a pound that is lent on something new, what people reckon not to see again in a year. It rises when a borrower fails, for the one who lent and for everybody who hears of it, and loans get dearer by it."
+"measure.heard_hope" = "Works beside their promise"
+"tip.measure.heard_hope" = "What came of the works that were founded here and in the towns of which one hears, beside what their founders' sums had said, as a part of the price of what they make. Whoever thinks of founding something reckons with so much more, or less."
 "measure.hungry" = "Hungry"
 "tip.measure.hungry" = "People who for some weeks have eaten clearly less than a body needs."
 "measure.students" = "Students"
