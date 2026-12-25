@@ -280,15 +280,22 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let n = site.edge.0.len();
     b.taken.push((site.edge.clone(), GroundInk::Grass));
     let paths = 4.min(n);
-    let paths: Vec<[Spot; 3]> = (0..paths).map(|i| {
+    let mut paths: Vec<[Spot; 3]> = (0..paths).map(|i| {
         let (a, c) = (site.edge.0[i * n / paths], site.edge.0[(i * n / paths + 1) % n]);
         let gate = a.toward(c, 0.5);
         let bend = gate.toward(middle, 0.5).step(toward(gate, middle) + QUARTER, gate.far(middle) * luck(site.key, "a winding path").nth(i as i64).between(-0.18, 0.18));
         [gate, bend, middle]
     }).collect();
     // Where the lawns are wide enough there is one to play on, and no tree stands on it.
-    let lawn = |at: Spot| at.far(middle) > 15.0 && paths.iter().all(|p| p.windows(2).all(|w| super::around::off_stretch(w[0], w[1], at) > 4.5));
-    let pitch = play::room(here, site, &lawn);
+    let open = |paths: &[[Spot; 3]], at: Spot| at.far(middle) > 15.0 && paths.iter().all(|p| p.windows(2).all(|w| super::around::off_stretch(w[0], w[1], at) > 4.5));
+    let mut pitch = play::room(here, site, &|at| open(&paths, at));
+    // For the pitch of a club one of the paths gives way, where that is all it takes: from the other gates one comes to the middle
+    // as before.
+    if here.year >= play::SINCE && paths.len() > 3 && !pitch.as_ref().is_some_and(play::Pitch::is_a_clubs) {
+        let without = |n: usize| { let mut rest = paths.clone(); rest.remove(n); rest };
+        if let Some((rest, p)) = (0..paths.len()).map(without).find_map(|rest| play::room(here, site, &|at| open(&rest, at)).filter(|p| p.is_a_clubs()).map(|p| (rest, p))) { (paths, pitch) = (rest, Some(p)); }
+    }
+    let lawn = |at: Spot| open(&paths, at);
     if let Some(p) = &pitch { play::put(b, here, p, site.key, of); }
     // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
     // and the last thing of a park that is seen.
