@@ -272,7 +272,7 @@ fn spoken_of(asked: &Asked) -> Vec<(TownId, board::Tale)> {
     board.towns_alive().filter_map(|(t, _)| tale(t)).collect()
 }
 
-/// A fright on its way: a ring round each town that speaks of a hunger of its own, and an arc from there to every town in which that hunger
+/// A fright on its way: a ring round each town that had a hunger, and an arc from there to every town in which that hunger
 /// is the one most spoken of, both the darker the more weeks it was. From week to week the arcs reach further, and in time they fade.
 pub(crate) fn fright(asked: &Asked) -> Laid {
     let board = &asked.sight.board;
@@ -294,12 +294,14 @@ pub(crate) fn fright(asked: &Asked) -> Laid {
         })
         .collect();
     if !lines.is_empty() { laid.layers.push(Layer::Flows { lines }); }
-    let own = told.iter().filter(|(t, x)| *t == x.town).map(|(t, x)| Disc { at: board.towns[*t].middle, across: 22.0, square: false, ring: true, colour: shades.mark(x.weeks as f32), of: Some(Thing::Town(*t)) });
-    let discs: Vec<Disc> = own.collect();
-    if !discs.is_empty() {
-        laid.key.kinds.push((Said::new("view.kind.own_hunger"), shades.mark(ends.1)));
-        laid.layers.push(Layer::Discs { discs });
+    // Wherever a hunger was of which anybody speaks, though they may speak there of a worse one that was elsewhere.
+    let mut there: Vec<(TownId, f64)> = Vec::new();
+    for (_, x) in &told {
+        match there.iter_mut().find(|t| t.0 == x.town) { Some(t) => t.1 = t.1.max(x.weeks), None => there.push((x.town, x.weeks)) }
     }
+    let ring = |(t, weeks): &(TownId, f64)| Some(Disc { at: board.towns.get(*t)?.middle, across: 24.0, square: false, ring: true, colour: shades.mark(*weeks as f32), of: Some(Thing::Town(*t)) });
+    laid.key.kinds.push((Said::new("view.kind.own_hunger"), shades.mark(ends.1)));
+    laid.layers.push(Layer::Discs { discs: there.iter().filter_map(ring).collect() });
     key::scale(&mut laid.key, &shades, ends, false, Unit::Weeks);
     laid.towns = board.towns_alive().map(|(t, _)| (t, board.living.get(t).map_or(0.0, |l| l.larder.fears))).collect();
     laid
