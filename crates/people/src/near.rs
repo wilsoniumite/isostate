@@ -15,7 +15,7 @@
 use crate::given::*;
 use crate::group::Group;
 use crate::kit::Kit;
-use crate::town::Ctx;
+use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Look};
 use books::Terms;
@@ -45,7 +45,10 @@ pub(crate) fn lived_in(look: &Look, town: TownId) -> [f64; 2] {
 
 /// The part of a group's people who have their work in the town, and the part who have it out on its land, by the promises in the books
 /// as they stand today.
-pub(crate) fn works_at(ctx: &Ctx, g: &Group) -> [f64; 2] {
+///
+/// A smith finds enough to do in one village and stays there. Of doctors, printers and clockmakers there are fewer than villages, since none of these
+/// keeps one by itself: they sit where the people of all of them come on market day.
+pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
     if g.kind.lives == LivesOn::Land { return [0.0, 1.0]; }
     let (look, books) = (&ctx.look, ctx.look.books);
     // How much of whoever pays them is out there. None for a small workshop: that is where those live who work in it.
@@ -85,12 +88,29 @@ pub(crate) fn works_at(ctx: &Ctx, g: &Group) -> [f64; 2] {
     if owned > 0.0 { return owns.map(|n| n / owned); }
     // The family goes with whoever has learnt its trade. Hours that he has at a bench of his own, or has no work for, hold him nowhere.
     let of = (g.able.own as f64).max(all).max(1e-9);
-    hours.map(|h| h / of)
+    let [inside, outside] = hours.map(|h| h / of);
+    let villages = look.board.towns.get(town.id).map_or(0, |t| t.villages) as f64;
+    let rare = g.kind.trade.filter(|_| villages > 0.0 && !serves).and_then(|t| town.trades.get(t.index())).map_or(0.0, |t| (1.0 - t.hands / town.times.day_hours.max(1.0) / villages).max(0.0));
+    [inside + (1.0 - inside - outside).max(0.0) * rare, outside]
+}
+
+/// The part of a group's people who sleep in the streets of the town, if that is so large a part of its own rooms. Those who live in are where
+/// the houses are in which they serve.
+pub(crate) fn with_masters(ctx: &Ctx, g: &Group, rooms: f64) -> f64 {
+    let serves = crate::servants::live_in(ctx, g);
+    if serves <= 0.0 { return rooms; }
+    let (mut hours, mut inside) = (0.0, 0.0);
+    for d in ctx.look.books.is_owed(g.party()).into_iter().map(|d| ctx.look.books.deal(d)).filter(|d| d.ended.is_none()) {
+        let (Party::Group(of), Terms::Job { hours_a_day, .. }) = (d.from, &d.terms) else { continue };
+        let n = hours_a_day.to_f64();
+        (hours, inside) = (hours + n, inside + n * ctx.look.board.groups.get(of).map_or(0.0, |l| l.inside as f64));
+    }
+    maths::lerp(rooms, inside / hours.max(1e-9), serves)
 }
 
 /// Once a week: where the work of a group has been these last months.
-pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
-    let now = works_at(ctx, g);
+pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
+    let now = works_at(ctx, town, g);
     // Those who have only just come here go by what they have found so far.
     let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.since).max(0) as f64 / 7.0);
     let part = (1.0 / weeks) as f32;

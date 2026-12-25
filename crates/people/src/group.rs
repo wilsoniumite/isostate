@@ -317,6 +317,8 @@ pub(crate) struct Group {
     /// in the town, and the part whose work is out there ([`crate::near`]).
     pub leased: [f32; 2],
     pub near: [f32; 2],
+    /// The part of its people who sleep in the streets of the town.
+    pub inside: f32,
     /// Houses of its own among them, and those of its people who have no roof ([`crate::roofs`]).
     pub roofs: crate::roofs::Roofs,
     /// Streets in which it lets rooms to others.
@@ -453,6 +455,7 @@ impl Group {
             lasting: 0.0,
             leased: [0.0; 2],
             near: [0.0; 2],
+            inside: 0.0,
             roofs: Default::default(),
             lets: Vec::new(),
             other: kit.common,

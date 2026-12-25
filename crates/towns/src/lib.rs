@@ -517,8 +517,10 @@ impl Part for Towns {
         sale::at_home(night, board);
         board.lane_of.grow_to(self.streets.len(), None);
         for (id, a) in self.streets.iter() { board.lane_of[id] = a.as_ref().and_then(|a| a.village); }
+        let mut villages = vec![0u32; self.towns.len()];
         for (id, v) in self.villages.iter() {
             let town = self.sells.get(v.tract).copied().flatten();
+            if let Some(t) = town.filter(|_| v.stands() && v.market.is_none() && v.everybody() > 0) { villages[t.index()] += 1; }
             match board.villages.get_mut(id) {
                 Some(line) => {
                     if line.name != v.name { line.name = v.name.clone(); }
@@ -560,6 +562,7 @@ impl Part for Towns {
                     lane_rooms_empty: 0,
                     walk: 0.0,
                     near: 0.0,
+                    villages: 0,
                     harbour: t.harbour,
                     seat: false,
                 });
@@ -582,7 +585,7 @@ impl Part for Towns {
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
             (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
-            (line.walk, line.near) = (t.walk, t.near);
+            (line.walk, line.near, line.villages) = (t.walk, t.near, villages[id.index()]);
             line.harbour = t.harbour;
             line.seat = seat;
         }
@@ -676,6 +679,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         lane_rooms_empty: 0,
         walk: 0.0,
         near: 0.0,
+        villages: 0,
         harbour: place::has_landing(land, f.at),
         seat: false,
     };

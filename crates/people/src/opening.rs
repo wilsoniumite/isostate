@@ -285,7 +285,8 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
 /// for 126,000; they had gone by June.
 pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray) {
     let look = &ctx.look;
-    for g in &mut town.groups { g.near = crate::near::works_at(ctx, g).map(|n| n as f32); }
+    let near: Vec<[f32; 2]> = town.groups.iter().map(|g| crate::near::works_at(ctx, town, g).map(|n| n as f32)).collect();
+    for (g, near) in town.groups.iter_mut().zip(near) { g.near = near; }
     let (mut rooms, mut by_foot) = ([0.0f64; 2], 0.0);
     for (id, s) in look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
         let n = s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();

@@ -386,6 +386,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
                     let rooms = t.amount.to_f64() as f32;
+                    let streets = g.inside * g.rooms + if t.ware == kit.lanes { 0.0 } else { rooms };
+                    g.inside = streets / (g.rooms + rooms).max(1e-6);
                     g.rooms += rooms;
                     g.lasting += rooms;
                     g.leased[(t.ware == kit.lanes) as usize] += rooms;

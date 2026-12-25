@@ -95,7 +95,7 @@ impl Turns {
 
 /// One group: where it lives.
 #[derive(Clone, Copy, Default)]
-struct Lives { town: Option<TownId>, lives: LivesOn, trade: Option<TradeId>, heads: f64, roofless: f64, street: f64, lane: f64, farm: f64, spare: f64, serves: f64, with: f64 }
+struct Lives { town: Option<TownId>, lives: LivesOn, trade: Option<TradeId>, heads: f64, roofless: f64, street: f64, lane: f64, farm: f64, spare: f64, serves: f64, with: f64, at: [f64; 2] }
 
 impl Lives {
     fn rooms(&self) -> f64 { self.street + self.lane + self.farm }
@@ -120,7 +120,7 @@ impl Count {
         let (board, land, books, facts) = (world.board(), world.land(), world.books(), world.facts());
         let mut groups: BTreeMap<GroupId, Lives> = board
             .groups_alive()
-            .map(|(id, g)| (id, Lives { town: Some(g.town), lives: g.lives_on, trade: g.trade, heads: (g.women + g.men + g.children) as f64, roofless: g.roofless as f64, farm: g.farm_rooms as f64, spare: g.spare_hours as f64, serves: g.serves as f64, ..Lives::default() }))
+            .map(|(id, g)| (id, Lives { town: Some(g.town), lives: g.lives_on, trade: g.trade, heads: (g.women + g.men + g.children) as f64, roofless: g.roofless as f64, farm: g.farm_rooms as f64, spare: g.spare_hours as f64, serves: g.serves as f64, at: g.works_at.map(|n| n as f64), ..Lives::default() }))
             .collect();
         let is_lane = |s: StreetId| board.lane_of.get(s).copied().flatten().is_some();
         let (mut shops, mut rents) = (BTreeMap::new(), [[0.0; 2]; 2]);
@@ -237,14 +237,14 @@ impl Count {
     fn trades(&self, world: &World, first: &Count, n: usize) {
         let facts = world.facts();
         let by = |c: &Count| {
-            let mut of: BTreeMap<(LivesOn, Option<TradeId>), [f64; 2]> = BTreeMap::new();
-            for l in c.groups.values() { let x = of.entry((l.lives, l.trade)).or_default(); *x = [x[0] + l.inside(), x[1] + l.heads]; }
+            let mut of: BTreeMap<(LivesOn, Option<TradeId>), [f64; 6]> = BTreeMap::new();
+            for l in c.groups.values() { let x = of.entry((l.lives, l.trade)).or_default(); for (x, n) in x.iter_mut().zip([l.inside(), l.heads, l.heads * l.at[0], l.heads * l.at[1], l.street, l.lane + l.farm]) { *x += n; } }
             of
         };
         let (was, is) = (by(first), by(self));
         let said = |k: &(LivesOn, Option<TradeId>)| k.1.map_or(format!("{:?}", k.0), |t| facts.trades[t].name.clone());
-        let mut list: Vec<_> = is.iter().map(|(k, x)| (*k, *x, was.get(k).copied().unwrap_or_default())).chain(was.iter().filter(|(k, _)| !is.contains_key(k)).map(|(k, x)| (*k, [0.0; 2], *x))).collect();
-        let tell = |x: &((LivesOn, Option<TradeId>), [f64; 2], [f64; 2])| println!("      {:<28} {:>7.0} in the streets of {:>7.0}; on the first evening {:>7.0} of {:>7.0}", said(&x.0), x.1[0], x.1[1], x.2[0], x.2[1]);
+        let mut list: Vec<_> = is.iter().map(|(k, x)| (*k, *x, was.get(k).copied().unwrap_or_default())).chain(was.iter().filter(|(k, _)| !is.contains_key(k)).map(|(k, x)| (*k, [0.0; 6], *x))).collect();
+        let tell = |x: &((LivesOn, Option<TradeId>), [f64; 6], [f64; 6])| println!("      {:<28} {:>7.0} in the streets of {:>7.0}, {:>3.0} in 100 work there and {:>3.0} out on the land, {:.2} rooms a head in the streets and {:.2} elsewhere; on the first evening {:>7.0} of {:>7.0}", said(&x.0), x.1[0], x.1[1], 100.0 * x.1[2] / x.1[1].max(1.0), 100.0 * x.1[3] / x.1[1].max(1.0), x.1[4] / x.1[1].max(1.0), x.1[5] / x.1[1].max(1.0), x.2[0], x.2[1]);
         list.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(&b.0)));
         println!("    most in the streets");
         list.iter().take(n).for_each(tell);

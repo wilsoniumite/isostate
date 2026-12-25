@@ -68,24 +68,27 @@ pub(crate) fn changes_hands(look: &Look, by: GroupId, street: StreetId, row: Row
 
 /// Rooms and houses in the streets of its town in which each group lives as its own landlord.
 pub(crate) fn at_home(night: &Night, board: &mut Board) {
-    let mut out: Table<GroupId, [f32; 2]> = std::mem::take(&mut board.at_home);
-    out.rows_mut().fill([0.0; 2]);
-    out.grow_to(board.groups.len(), [0.0; 2]);
+    let mut out: Table<GroupId, [f32; 3]> = std::mem::take(&mut board.at_home);
+    out.rows_mut().fill([0.0; 3]);
+    out.grow_to(board.groups.len(), [0.0; 3]);
     // Most streets have such a house or two, and there are thousands of them.
-    let town_of = |g: GroupId| board.groups.get(g).map(|l| l.town);
-    let found: Vec<(GroupId, f32, f32)> = night
+    let seen: &Board = board;
+    let town_of = |g: GroupId| seen.groups.get(g).map(|l| l.town);
+    let town_of = &town_of;
+    let found: Vec<(GroupId, f32, f32, bool)> = night
         .land
         .streets
         .rows()
         .par_iter()
+        .enumerate()
         .with_min_len(256)
-        .filter(|s| s.gone.is_none())
-        .flat_map_iter(|s| s.houses.iter().filter(|h| h.own > 0).filter_map(|h| {
+        .filter(|(_, s)| s.gone.is_none())
+        .flat_map_iter(|(id, s)| s.houses.iter().filter(|h| h.own > 0).filter_map(move |h| {
             let Party::Group(g) = h.owner else { return None };
-            (town_of(g) == Some(s.town)).then(|| (g, homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32, h.own as f32))
+            (town_of(g) == Some(s.town)).then(|| (g, homes::rooms_in(night.facts, h.build, h.storeys) as f32 * h.own as f32, h.own as f32, seen.lane_of.get(StreetId::new(id)).copied().flatten().is_none()))
         }))
         .collect();
-    for (g, rooms, houses) in found { out[g] = [out[g][0] + rooms, out[g][1] + houses]; }
+    for (g, rooms, houses, street) in found { out[g] = [out[g][0] + rooms, out[g][1] + houses, out[g][2] + rooms * street as u8 as f32]; }
     board.at_home = out;
 }
 

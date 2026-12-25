@@ -205,7 +205,7 @@ impl Group {
         self.trust.since = was.trust.since;
         (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting, self.roofs, self.leased, self.near) = (was.rooms, was.lasting, was.roofs, was.leased, was.near);
+        (self.rooms, self.lasting, self.roofs, self.leased, self.near, self.inside) = (was.rooms, was.lasting, was.roofs, was.leased, was.near, was.inside);
         (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
     }
 }

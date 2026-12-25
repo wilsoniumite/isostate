@@ -713,5 +713,7 @@ pub(crate) fn as_ever(ctx: &Ctx, first: &board::FirstTown, town: &mut Town) {
         let own = own_rows(ctx, town.id, g);
         g.roofs.street = own.iter().fold([0.0; 2], |s, (_, h)| [s[0] + cost::rooms_in(ctx.look.facts, h.build, h.storeys) as f32 * h.own as f32, s[1] + h.own as f32]);
         (g.rooms, g.lasting) = (g.rooms + g.roofs.rooms(), g.lasting + g.roofs.rooms());
+        let in_town: f64 = own.iter().filter(|(street, _)| crate::near::place_of(&ctx.look, *street) == crate::near::IN_TOWN).map(|(_, h)| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.own as f64).sum();
+        g.inside = (in_town / (g.rooms as f64).max(1e-6)) as f32;
     }
 }

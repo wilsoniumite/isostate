@@ -122,9 +122,9 @@ pub struct Board {
     /// ground and houses are lacking, the best first; and the houses that stand on its farms. By `towns`.
     pub cabins: Table<TownId, Vec<CabinLine>>,
     pub farm_homes: Table<TownId, FarmHomes>,
-    /// Rooms and houses in streets and lanes in which the group that owns them lives itself, and what
+    /// Rooms and houses in streets and lanes in which the group that owns them lives itself, and those of the rooms that are in the streets; and what
     /// landlords would sell. By `towns`.
-    pub at_home: Table<GroupId, [f32; 2]>,
+    pub at_home: Table<GroupId, [f32; 3]>,
     pub houses_for_sale: Table<TownId, Vec<HouseLine>>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
@@ -237,14 +237,14 @@ impl Board {
     pub fn wishes(&self, town: TownId) -> &[WishLine] { self.wishes.get(town).map_or(&[], |w| w) }
     /// How much of somebody is out in the country, among the villages of a town's land and not
     /// in its streets: 1 for its farms and for a pit out there, 0 for a merchant, and for people
-    /// the share of their kind who rent in the villages. The small workshops that are counted
+    /// those of them who sleep in the villages. The small workshops that are counted
     /// together are where those who work in them live. What passes from one who is out there to
     /// another never sees the town.
     pub fn out_there(&self, who: Party, land: &land::Land) -> f64 {
         let lives = |town: TownId, kind: LivesOn| self.towns.get(town).map_or(0.0, |t| t.out[kind as usize] as f64);
         match who {
             Party::Farms(_) => 1.0,
-            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| lives(l.town, l.lives_on)),
+            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| (1.0 - l.inside as f64).clamp(0.0, 1.0)),
             Party::Works(w) => self.works.get(w).map_or(0.0, |w| match w.site.and_then(|s| land.sites.get(s)) {
                 Some(s) => self.towns.get(w.town).map_or(0.0, |t| if t.is_out(s.gate) { 1.0 } else { 0.0 }),
                 None => lives(w.town, LivesOn::Shopwork),
@@ -346,6 +346,8 @@ pub struct TownLine {
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,
     pub near: f32,
+    /// Villages on its land in which somebody lives.
+    pub villages: u32,
     pub harbour: bool,
     pub seat: bool,
 }
@@ -711,6 +713,8 @@ pub struct GroupLine {
     /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
     /// do theirs in one as well as in the other.
     pub works_at: [f32; 2],
+    /// The part of them who sleep in the streets of the town, and not in a village or on a farm.
+    pub inside: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],

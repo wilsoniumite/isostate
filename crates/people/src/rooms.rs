@@ -19,11 +19,11 @@ use books::{BookAct, Leased, Terms};
 use market::Bid;
 
 /// Once a week: which agreements still stand, and which the group can no longer pay.
-pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
+pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let books = ctx.look.books;
     let soon = ctx.day + ctx.given(&LOOKS_AHEAD_DAYS) as i32;
-    near::week(ctx, g);
-    let (mut all, mut lasting) = (0.0, [0.0f64; 2]);
+    near::week(ctx, town, g);
+    let (mut all, mut streets, mut lasting) = (0.0, 0.0, [0.0f64; 2]);
     // The dearest in the streets, and the dearest in the lanes.
     let mut dearest: [Option<(DealId, f64, u32)>; 2] = [None; 2];
     g.leases.retain(|&id| {
@@ -36,6 +36,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
         let place = near::place_of(&ctx.look, street);
         all += rooms as f64;
+        if place == IN_TOWN { streets += rooms as f64; }
         if deal.until.is_none_or(|u| u > soon) {
             lasting[place] += rooms as f64;
         }
@@ -46,8 +47,13 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         true
     });
     // What is their own in the streets stands in the land's book.
-    g.roofs.street = ctx.look.board.at_home.get(g.id).copied().unwrap_or(g.roofs.street);
+    if let Some([rooms, houses, in_town]) = ctx.look.board.at_home.get(g.id) {
+        g.roofs.street = [*rooms, *houses];
+        streets += *in_town as f64;
+    }
     let own = g.roofs.rooms() as f64;
+    let theirs = if all + own > 0.0 { streets / (all + own) } else { 0.0 };
+    g.inside = near::with_masters(ctx, g, theirs) as f32;
     let rents: f64 = lasting.iter().sum();
     (g.rooms, g.lasting, g.leased) = ((all + own) as f32, (rents + own) as f32, lasting.map(|n| n as f32));
     // More rooms than they would rent today, or rooms far from their work, now that they have others near it: the dearest are given

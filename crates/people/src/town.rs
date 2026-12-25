@@ -658,7 +658,7 @@ impl Town {
         drop(step);
         // Whose roof is over whom comes before everything that is done in a week: who has none builds.
         let step = watch!("act/people/a week of a household/the roof");
-        rooms::week(ctx, g, &mut out.tray);
+        rooms::week(ctx, self, g, &mut out.tray);
         crate::roofs::week(ctx, self, g, &mut out.tray);
         drop(step);
         let step = watch!("act/people/a week of a household/what they use up");
