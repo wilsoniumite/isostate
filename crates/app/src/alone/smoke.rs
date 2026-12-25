@@ -51,6 +51,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
+    Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -107,6 +108,48 @@ fn a_shortage_is_learnt() -> Result<String, String> {
     let [bare, full] = [0.0, 5.0].map(|goods| divides(&givens, &one, waits, 1000.0, goods).1);
     if !(bare > full && full > 0.0) { return Err(format!("{bare:.1} pounds in the drawer of an empty house and {full:.1} in that of a full one")); }
     Ok(format!("thread for {thread:.0} weeks, leather for {leather:.0}; corn for {calm:.0} weeks in calm years, {after:.0} after a hunger, {later:.0} forty years on"))
+}
+
+/// Ten years in which one valley went hungry for half a year and the next one did not; and somebody who comes to live in each. No world:
+/// only what is told and what is made of it.
+fn a_fright_is_told() -> Result<String, String> {
+    use judging::{Heard, Lacks, Lived, Of, On, Tells};
+    let (givens, corn) = (Givens::default(), Of::Want(WantId(0)));
+    let say = Lacks { times: 1.0 / 6.0, weeks: 26.0, dear: 2.0 };
+    let mut day = Day(0);
+    let [mut calm, mut hungry] = [Lived::default(), Lived::default()];
+    for week in 0..520 {
+        day = day + 7;
+        calm.lives(&givens, day, 40.0, corn, 1.0, 1.0);
+        let short = (400..426).contains(&week);
+        hungry.lives(&givens, day, 40.0, corn, if short { 0.3 } else { 1.0 }, if short { 3.0 } else { 1.0 });
+    }
+    // One of them lent a hundred pounds for two years and never saw them again; most of the rest never lent any.
+    hungry.risks(&givens, day, On::Safe, 200.0, 100.0);
+    let of_town = |who: &Lived| { let mut t = Tells::default(); t.adds(&givens, day, who, 1.0, 1000.0); t.adds(&givens, day, &who.told(1.0), 30.0, 50.0); t.told() };
+    let [from_calm, from_hungry] = [&calm, &hungry].map(of_town);
+    // Who hears nineteen words in twenty at home, and one from the other valley.
+    let hears = |home: &judging::Told, far: Option<&judging::Told>| {
+        let mut h = Heard::default();
+        h.hears(&givens, day, home, 0.95, true, true);
+        if let Some(far) = far { h.hears(&givens, day, far, 0.05, false, true); }
+        h
+    };
+    let weeks = |h: &Heard, own: &Lived| own.reckons(&givens, corn, &h.short(&givens, corn, &say, own.short_of(corn))).a_year();
+    let [alone, told, calmed] = [hears(&from_calm, None), hears(&from_calm, Some(&from_hungry)), hears(&from_calm, Some(&from_calm))];
+    let (before, after) = (weeks(&calmed, &calm), weeks(&told, &calm));
+    if (weeks(&alone, &calm) - calm.reckons(&givens, corn, &say).a_year()).abs() > 1e-9 { return Err("somebody is told what he was there for himself".to_string()); }
+    if !(after > before && after < weeks(&hears(&from_hungry, None), &hungry)) { return Err(format!("next door they reckon with {after:.2} weeks after it and {before:.2} without it")); }
+    let new = Lived::default();
+    let (there, here) = (weeks(&hears(&from_hungry, None), &new), weeks(&alone, &new));
+    if !(there > here && here < say.a_year()) { return Err(format!("whoever comes to live there reckons with {there:.2} weeks, and here with {here:.2}")); }
+    // The loan: heard of next door, louder at home, and nobody frightens himself twice.
+    let loses = |h: &Heard, own: &Lived, had: f64| own.loses(&givens, day, On::Safe, h.lost(&givens, day, On::Safe, 0.004, own.risked(On::Safe)), had);
+    let (nobody, next, at_home) = (loses(&alone, &new, 200.0), loses(&told, &new, 200.0), loses(&hears(&from_hungry, None), &new, 200.0));
+    if !(nobody == 0.004 && next > nobody && at_home > next) { return Err(format!("of a pound they reckon to lose {nobody}, next door {next}, where it happened {at_home}")); }
+    let (his, his_own) = (loses(&hears(&from_hungry, None), &hungry, 1000.0), hungry.loses(&givens, day, On::Safe, 0.004, 1000.0));
+    if (his - his_own).abs() > 1e-9 { return Err(format!("he who lost it reckons to lose {his}, and by his own memory {his_own}")); }
+    Ok(format!("weeks of hunger a year: {:.2} next door and {:.2} had it been calm there; a newcomer {there:.2} there and {here:.2} here; of a hundred pounds lent {:.2} are lost, next door {:.2}, where one was lost {:.2}", after, before, nobody * 100.0, next * 100.0, at_home * 100.0))
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.

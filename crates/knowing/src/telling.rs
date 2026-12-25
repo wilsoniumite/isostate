@@ -13,7 +13,7 @@ use crate::Knowing;
 use base::*;
 use board::{Board, HasHeard, LIVINGS, LivesOn, Look, Telling};
 use facts::Ware;
-use judging::{Of, On, REMEMBERS, Short, Tells};
+use judging::{Of, On, REMEMBERS, Risked, Short, Tells};
 
 const WEEK: i32 = 7;
 
@@ -25,12 +25,40 @@ pub(crate) fn today(k: &mut Knowing, look: &Look) {
     let new = |t: TownId| look.board.hearing.heard.get(t).is_none();
     let all: Vec<TownId> = look.board.towns_alive().filter(|(t, l)| look.turn(l.key, WEEK, "what people tell") || new(*t)).map(|t| t.0).collect();
     if all.is_empty() { return; }
-    let sold = on_trust(look, &all);
-    for (t, sold) in all.into_iter().zip(sold) {
+    let houses = houses(look, &all);
+    for (t, houses) in all.into_iter().zip(houses) {
         market(k, look, t);
-        let telling = Telling { lives: homes_and_houses(look, t, sold), trade: trade(k, look, t) };
+        let mut trade = houses.purses;
+        for (of, short) in &k.lacked[t] { trade.short(*of, short, 1.0); }
+        let telling = Telling { lives: homes_and_houses(look, t, &houses.lost), trade: trade.told() };
         k.tells.push((t, telling, look.board.hears_today(look.givens, t)));
     }
+}
+
+/// What the works, banks, firms and shops of a town have been through: how often a works had no coin, and what each had out in which
+/// way, what of that was lost, and what it was worth before.
+#[derive(Default)]
+struct Houses { purses: Tells, lost: Vec<(On, Risked, f64)> }
+
+/// Of these towns, everybody gone through once. What a house has lost is told for some years after it has shut its doors.
+fn houses(look: &Look, towns: &[TownId]) -> Vec<Houses> {
+    let mut slot = vec![None; look.board.towns.len()];
+    for (n, t) in towns.iter().enumerate() { slot[t.index()] = Some(n); }
+    let of = |t: TownId| slot.get(t.index()).copied().flatten();
+    let mut out: Vec<Houses> = towns.iter().map(|_| Houses::default()).collect();
+    for w in look.board.works.rows().iter().filter(|w| w.state != board::WorksState::Gone && w.broke.seen()[0] > 0.0) {
+        if let Some(n) = of(w.town) { out[n].purses.short(Of::Coin, &w.broke, w.how_many.max(1) as f64); }
+    }
+    for b in look.board.banks.rows() {
+        if let Some(n) = of(b.town) { out[n].lost.extend([On::Safe, On::Venture].into_iter().zip(b.lived).map(|(on, risked)| (on, risked, b.put_in.to_f64()))); }
+    }
+    for f in look.board.firms.rows() {
+        if let Some(n) = of(f.home) { out[n].lost.push((On::Share, f.lived, f.had as f64)); }
+    }
+    for (seller, line) in &look.board.trust {
+        if let Some(n) = of(line.town) { out[n].lost.extend(cost::let_have(look, *seller).map(|(risked, had)| (On::Trust, risked, had))); }
+    }
+    out
 }
 
 /// One more week at the market of a town: which goods were to be had, and at what price?
@@ -40,6 +68,8 @@ fn market(k: &mut Knowing, look: &Look, t: TownId) {
     let list = &mut k.lacked[t];
     for (n, line) in look.board.wares.row(t).iter().enumerate() {
         let (Ware::Good(good), Some(usual)) = (look.facts.wares[WareId::new(n)], line.slow) else { continue };
+        // Of what nobody came for and nobody had to sell there is nothing to tell.
+        if !line.sold.is_some() && line.unmet <= line.to_keep { continue; }
         let (had, dear) = cost::runs_short(line, usual.to_f64());
         let of = Of::Good(good);
         let n = match list.binary_search_by_key(&of, |s| s.0) { Ok(n) => n, Err(n) => { list.insert(n, (of, Short::default())); n } };
@@ -47,37 +77,15 @@ fn market(k: &mut Knowing, look: &Look, t: TownId) {
     }
 }
 
-/// What those say who trade: which goods the market lacked, and how often a works here had no coin.
-fn trade(k: &Knowing, look: &Look, t: TownId) -> judging::Told {
-    let mut tells = Tells::default();
-    for w in look.board.works.rows().iter().filter(|w| w.town == t && w.state != board::WorksState::Gone) { tells.short(Of::Coin, &w.broke, if w.broke.seen()[0] > 0.0 { w.how_many.max(1) as f64 } else { 0.0 }); }
-    for (of, short) in &k.lacked[t] { tells.short(*of, short, 1.0); }
-    tells.told()
-}
-
 /// What the homes say, by way of living; and those who live on business say as well what banks, firms and shops have lost.
-fn homes_and_houses(look: &Look, t: TownId, sold: Vec<(judging::Risked, f64)>) -> [judging::Told; LIVINGS.len()] {
+fn homes_and_houses(look: &Look, t: TownId, houses: &[(On, Risked, f64)]) -> [judging::Told; LIVINGS.len()] {
     let Some(line) = look.board.living.get(t) else { return Default::default() };
     let (givens, day, business) = (look.givens, look.day, LivesOn::Business as usize);
     let mut lives = line.lived.clone();
     let mut tells = Tells::beside(&lives[business], line.lives[business] as f64);
-    for b in look.board.banks.rows().iter().filter(|b| b.town == t) {
-        for (on, risked) in [On::Safe, On::Venture].into_iter().zip(b.lived) { tells.risked(givens, day, on, risked, b.put_in.to_f64()); }
-    }
-    for f in look.board.firms.rows().iter().filter(|f| f.home == t) { tells.risked(givens, day, On::Share, f.lived, f.had as f64); }
-    for (risked, had) in sold { tells.risked(givens, day, On::Trust, risked, had); }
+    for (on, risked, had) in houses { tells.risked(givens, day, *on, *risked, *had); }
     lives[business] = tells.told();
     lives
-}
-
-/// What everybody in these towns has let others have on trust, and lost.
-fn on_trust(look: &Look, towns: &[TownId]) -> Vec<Vec<(judging::Risked, f64)>> {
-    let mut out = vec![Vec::new(); towns.len()];
-    for (seller, line) in &look.board.trust {
-        let Some(n) = towns.iter().position(|t| *t == line.town) else { continue };
-        out[n].extend(cost::let_have(look, *seller));
-    }
-    out
 }
 
 /// At night all of it goes on the board, for whoever hears of it next.

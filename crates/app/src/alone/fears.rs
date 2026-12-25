@@ -41,8 +41,8 @@ that they work up.
     run,
 };
 
-const COLUMNS: [&str; 21] = [
-    "people", "hungry", "corn_dear", "lies", "would", "times", "weeks", "fear", "fear_poor", "fear_well_off", "heard", "coin_weeks", "loses_safe", "loses_venture", "loses_share", "asks_safe", "asks_venture", "stuff_would", "stuff_times", "stuff_weeks", "real_wage",
+const COLUMNS: [&str; 22] = [
+    "people", "hungry", "corn_dear", "lies", "would", "times", "weeks", "fear", "fear_poor", "fear_well_off", "heard", "coin_weeks", "loses_safe", "loses_venture", "loses_share", "asks_safe", "asks_venture", "stuff_would", "stuff_times", "stuff_weeks", "real_wage", "vain_to_keep",
 ];
 
 fn run(args: &mut Args) -> Result<(), String> {
@@ -128,13 +128,20 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
             let l = ware(g);
             if let (Some(price), Some(slow)) = (l.price, l.slow) { let much = l.sold.to_f64() * slow.to_f64(); (now, usual) = (now + much * (price.to_f64() / slow.to_f64().max(1e-9)).ln(), usual + much); }
         }
+        // Of all that was wanted in vain, at what it usually costs, the part that was only to lie somewhere.
+        let mut vain = [0.0; 2];
+        for (g, _) in facts.goods.iter() {
+            let l = ware(g);
+            let each = l.slow.map_or(0.0, Price::to_f64);
+            (vain[0], vain[1]) = (vain[0] + l.to_keep.to_f64() * each, vain[1] + l.unmet.to_f64() * each);
+        }
         let bank = board.banks.iter().find(|b| b.1.town == t && b.1.serves()).map(|b| b.1.asks);
         let living = &board.living[t];
         let mean = |sum: f64, all: f64| if all > 0.0 { sum / all } else { f64::NAN };
         out.push((t, [
             heads, living.hungry as f64, if usual > 0.0 { (now / usual).exp() } else { f64::NAN }, lies / heads.max(1.0) / (0.71 / 52.0), mean(house[0], house[3]), mean(house[1], house[3]), mean(house[2], house[3]),
             mean(fear, heads), mean(poor[0], poor[1]), mean(well[0], well[1]), living.larder.heard as f64, mean(purse[0], purse[1]), mean(loses[On::Safe as usize], loses[3]), mean(loses[On::Venture as usize], loses[3]), mean(loses[On::Share as usize], loses[3]),
-            bank.map_or(f64::NAN, |b| b[0] as f64), bank.map_or(f64::NAN, |b| b[1] as f64), mean(stuff[0], stuff[3]), mean(stuff[1], stuff[3]), mean(stuff[2], stuff[3]), living.real_wage as f64,
+            bank.map_or(f64::NAN, |b| b[0] as f64), bank.map_or(f64::NAN, |b| b[1] as f64), mean(stuff[0], stuff[3]), mean(stuff[1], stuff[3]), mean(stuff[2], stuff[3]), living.real_wage as f64, mean(vain[0], vain[1]),
         ]));
     }
     out

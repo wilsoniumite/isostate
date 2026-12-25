@@ -170,7 +170,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     }
     g.put_in.retain(|p| ctx.day - p.day < COMES);
 
-    let (mut risked, mut lost) = ([0.0; 3], [0.0; 3]);
+    let (mut risked, mut lost) = ([0.0; judging::ON.len()], [0.0; judging::ON.len()]);
     for p in &now { risked[p.on as usize] += p.coin.to_f64() * WEEK; }
     for p in was.iter().filter(|p| now.binary_search_by_key(&p.deal, |n| n.deal).is_err()) {
         let Some(deal) = look.books.get_deal(p.deal).filter(|d| d.key == p.key && d.to == who && d.ended.is_some()) else { continue };
