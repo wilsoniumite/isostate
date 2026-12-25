@@ -172,9 +172,7 @@ pub(crate) fn keep(ctx: &Ctx, town: &Town, groups: &[Group]) -> f64 {
 pub(crate) fn bound(ctx: &Ctx, town: TownId) -> Vec<f32> {
     let mut all = vec![0.0f32; ctx.kit.trades.len()];
     let Some(line) = ctx.look.board.living.get(town).filter(|l| !l.bound.is_empty()) else { return all };
-    for w in ctx.look.board.works.rows().iter().filter(|w| w.town == town && w.own.boys > 0.0) {
-        if let Some(t) = w.makes.first().and_then(|m| whose(&ctx.look.facts.recipes[m.recipe])) { all[t.index()] += w.own.boys; }
-    }
+    for c in ctx.look.board.crafts_of(town) { all[c.trade.index()] += c.boys; }
     for (t, n, _) in &line.bound { all[t.index()] = (all[t.index()] / n.max(1e-6)).min(1.0); }
     all
 }

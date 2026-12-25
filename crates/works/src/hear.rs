@@ -14,6 +14,7 @@ use board::{Call, Done, Happening, Look, ProjectWhat, Thing, Tray, What, WorksSt
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Ware;
 use land::GroundDone;
+use rayon::prelude::*;
 
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     answers(all, look, done, tray);
@@ -37,7 +38,7 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         all.laid_out = false;
         all.first_masters(look, tray);
     }
-    for (id, w) in all.works.iter_mut().filter(|(_, w)| w.small && w.touched == look.day) { w.told_own = crate::masters::line(id, w, look); }
+    all.works.rows_mut().par_iter_mut().enumerate().filter(|(_, w)| w.small && w.touched == look.day).for_each(|(n, w)| w.told_own = crate::masters::line(WorksId(n as u32), w, look));
 }
 
 // ---------------------------------------------------------------- answers

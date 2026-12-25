@@ -154,7 +154,7 @@ fn own_coin(look: &Look, founder: &Founder) -> f64 {
 /// and they let nobody in as long as there is not enough to do for the shops there are. To take one over that a master leaves he need not wait for that
 /// (`people/shop.rs`).
 fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: RecipeId) -> bool {
-    let Some(trade) = craft_in(look, recipe) else { return true };
+    let Some(trade) = craft_in(look.facts, recipe) else { return true };
     if look.board.effects.to(Some(town), "law.trade_open", None).unwrap_or(0.0) > 0.5 || !look.facts.trades[trade].asks_a_master() { return true; }
     let Whose::Group(id) = founder.whose else { return true };
     if look.board.groups[id].trade != Some(trade) { return false; }
@@ -202,7 +202,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         // A firm knows its own trade, and those before and after it, better than others.
         Whose::Firm(id) => all.firms[id].works.iter().flat_map(|w| all.works[*w].shelves.iter().map(|s| s.good)).collect(),
         // And whoever has learnt a trade sees what is lacking in it.
-        Whose::Group(id) => look.board.groups[id].trade.map_or(Vec::new(), |t| look.facts.recipes.ids().filter(|r| craft_in(look, *r) == Some(t)).map(|r| look.facts.recipes[r].main()).collect()),
+        Whose::Group(id) => look.board.groups[id].trade.map_or(Vec::new(), |t| look.facts.recipes.ids().filter(|r| craft_in(look.facts, *r) == Some(t)).map(|r| look.facts.recipes[r].main()).collect()),
     };
 
     // One founder thinks of a dozen goods in as many places, and on most days only a few look about. So

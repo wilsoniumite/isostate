@@ -84,6 +84,8 @@ pub struct Board {
     /// And those in small shops who live with their master and eat at his table ([`OwnShop::boards`]): pounds an hour that this is worth to them, and which part of
     /// them do. By `works`.
     pub at_table: Vec<(DealId, f32, f32)>,
+    /// By town and trade: small shops that have masters, and boys who are bound to them. Sorted. By `works`.
+    pub crafts: Vec<CraftLine>,
     /// By town, what everybody there knows of a thing that comes off the land. By `fields`, sorted by good.
     pub off_land: Table<TownId, Vec<OffLand>>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
@@ -203,6 +205,12 @@ impl Board {
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
+    /// The small shops of a town, craft by craft.
+    pub fn crafts_of(&self, town: TownId) -> &[CraftLine] {
+        let from = self.crafts.partition_point(|c| c.town < town);
+        let many = self.crafts[from..].partition_point(|c| c.town == town);
+        &self.crafts[from..from + many]
+    }
     /// Pounds an hour that somebody has in bed and board at his master's beside the coin of a job, and which part of those who hold it live there.
     pub fn at_table(&self, job: DealId) -> (f64, f64) { self.at_table.binary_search_by_key(&job, |b| b.0).map_or((0.0, 0.0), |n| (self.at_table[n].1 as f64, self.at_table[n].2 as f64)) }
     /// The ground of its own that a group lives from, if it has any.
@@ -1109,6 +1117,10 @@ pub struct WorksLine {
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
     pub own: OwnShop,
 }
+
+/// The small shops of one craft in one town.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CraftLine { pub town: TownId, pub trade: TradeId, pub shops: f32, pub boys: f32 }
 
 /// A small shop as those see it whose own it is (`works/masters.rs`, `people/shop.rs`). All the small ones of a kind in one town
 /// are counted together, and so are their masters.

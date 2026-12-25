@@ -16,6 +16,12 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
     board.at_table.clear();
     board.at_table.extend(all.works.rows().iter().filter(|w| w.small).flat_map(|w| &w.jobs).filter(|j| j.lives_in > 0.0).map(|j| (j.deal, j.keep as f32, j.lives_in as f32)));
     board.at_table.sort_unstable_by_key(|j| j.0);
+    let mut crafts: Vec<board::CraftLine> = all.works.rows().iter().filter(|w| w.told_own.shops > 0.0 && w.has_masters()).filter_map(|w| Some(board::CraftLine { town: w.town, trade: crate::masters::craft_in(facts, w.lines.first()?.recipe)?, shops: w.told_own.shops, boys: w.told_own.boys })).collect();
+    crafts.sort_by_key(|c| (c.town, c.trade));
+    board.crafts.clear();
+    for c in crafts {
+        match board.crafts.last_mut().filter(|l| (l.town, l.trade) == (c.town, c.trade)) { Some(l) => (l.shops, l.boys) = (l.shops + c.shops, l.boys + c.boys), None => board.crafts.push(c) }
+    }
     for (id, w) in all.works.iter() {
         let new = id.index() >= board.works.len();
         if !new && w.touched != night.day { continue; }

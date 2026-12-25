@@ -128,8 +128,7 @@ pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray
     let target = match (craft, there) {
         (Some(t), Some((boys, does))) if does > 0.0 && does * cost::WORK_DAYS * cost::wage(look, w.town, t) > w.keep => {
             w.boy_does = does;
-            let same = |l: &board::WorksLine| l.town == w.town && l.own.shops > 0.0 && l.makes.first().and_then(|m| craft_in(look, m.recipe)) == Some(t);
-            let all: f64 = look.board.works.rows().iter().filter(|l| same(l)).map(|l| l.own.shops as f64).sum();
+            let all = look.board.crafts_of(w.town).iter().find(|c| c.trade == t).map_or(0.0, |c| c.shops as f64);
             let wants = w.posts.iter().map(|p| p.want).sum::<f64>() - w.own_hours();
             (boys * shops / all.max(shops).max(1e-9)).min(shops * look.given(&BOYS_A_SHOP)).min((wants / does).max(0.0))
         }
@@ -143,7 +142,7 @@ pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray
 }
 
 /// The trade that has most of the hours in a way of making something.
-pub fn craft_in(look: &Look, recipe: RecipeId) -> Option<TradeId> { look.facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade) }
+pub fn craft_in(facts: &facts::Catalogue, recipe: RecipeId) -> Option<TradeId> { facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours).then(b.trade.cmp(&a.trade))).map(|h| h.trade) }
 
 /// Heads at the table of the masters who are none of theirs: hired hands, and boys.
 fn at_table(w: &Workplace, look: &Look) -> (f64, f64) { (w.jobs.iter().map(|j| j.hours * j.lives_in).sum::<f64>() / crate::sums::day_hours(look, w.town).max(1.0), w.boys) }
