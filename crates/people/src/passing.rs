@@ -630,6 +630,7 @@ impl People {
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
             g.lived.hears(&old.lived, part as f64);
+            for (mine, theirs) in g.near.iter_mut().zip(old.near) { blend(mine, theirs, part); }
         }
         for c in &old.grown {
             g.add_grown(c);
@@ -645,6 +646,7 @@ impl People {
         }
         (g.rent, g.taken) = (g.rent + old.rent, g.taken + old.taken);
         (g.rooms, g.lasting) = (g.rooms + old.rooms, g.lasting + old.lasting);
+        for (x, y) in g.leased.iter_mut().zip(old.leased) { *x += y; }
         g.roofs.adds(&old.roofs);
         for (now, was) in g.wants.iter_mut().zip(&old.wants) {
             (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);

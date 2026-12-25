@@ -31,7 +31,8 @@ pub(crate) struct Today {
     groups: Vec<(TownId, GroupId)>,
     starts: Vec<usize>,
     /// Rooms in all houses that somebody has begun or ordered, by town; ground taken by them, by street.
-    pub rising: Vec<f64>,
+    /// In the streets of the town and in the lanes on its land.
+    pub rising: Vec<[f64; 2]>,
     pub on_street: BTreeMap<StreetId, f64>,
     /// Those houses one row after the other, by town, and what they will still take, for whoever asks.
     pub begun: Vec<Vec<Begun>>,
@@ -61,7 +62,12 @@ pub(crate) fn months(days: i32) -> f64 { days as f64 * 12.0 / 365.0 }
 pub(crate) struct Sited { pub town: TownId, pub works: WorksId, pub tract: TractId, pub gate: Spot, pub hands: f32 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Wares { pub home: WareId, pub shop: WareId, pub town_ground: WareId, pub works_ground: WareId, pub safe: WareId }
+pub(crate) struct Wares { pub home: WareId, pub shop: WareId, pub lane: WareId, pub town_ground: WareId, pub works_ground: WareId, pub safe: WareId }
+
+impl Wares {
+    /// Rooms to live in, in the streets of a town or in the lanes on its land.
+    pub fn rooms(&self, lane: bool) -> WareId { if lane { self.lane } else { self.home } }
+}
 
 /// Is a town on the board yet? One founded today is not, and has no market before tomorrow.
 pub(crate) fn posted(look: &Look, town: TownId) -> bool { town.index() < look.board.towns.len() && town.index() < look.board.wares.rows() }
@@ -89,6 +95,7 @@ impl Today {
         let wares = Wares {
             home: ware(Ware::Room(RoomKind::Home)),
             shop: ware(Ware::Room(RoomKind::Shop)),
+            lane: ware(Ware::Room(RoomKind::Lane)),
             town_ground: ware(Ware::Ground(GroundKind::Town)),
             works_ground: ware(Ware::Ground(GroundKind::Works)),
             safe: ware(Ware::Loan(LoanKind::Safe)),
@@ -114,12 +121,13 @@ impl Today {
         };
 
         let plans = || {
-            let mut rising = vec![0.0f64; n];
+            let mut rising = vec![[0.0f64; 2]; n];
+            let lane = |s: Option<StreetId>| s.and_then(|s| me.streets.get(s)).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_some());
             let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
             let mut begun: Vec<Vec<Begun>> = vec![Vec::new(); n];
             let mut late: BTreeMap<(TownId, BuildId), [f64; 2]> = BTreeMap::new();
             let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
-                if let Some(r) = rising.get_mut(town.index()) { *r += rooms; }
+                if let Some(r) = rising.get_mut(town.index()) { r[lane(street) as usize] += rooms; }
                 if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
             };
             let mut took = |town: TownId, build: BuildId, count: u32, months: f64, done: bool| {

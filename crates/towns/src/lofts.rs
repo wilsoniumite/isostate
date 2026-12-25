@@ -57,14 +57,15 @@ impl Towns {
         let fits = (m2 / (b.floor_m2 * (1.0 + look.given(&STAIRS)))).floor();
         if fits < 1.0 { return None; }
         let near = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none()).and_then(|s| s.line.nearest(site.gate)).map(|n| n.2);
-        let (street, _) = t.streets.iter().filter_map(|s| Some((*s, near(s)?))).filter(|s| s.1 < look.given(&NEXT_DOOR_M)).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
-        let rent = rent_of_a_room(look, today, w.town, t)?;
+        let of_the_town = |s: &&StreetId| self.streets.get(**s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
+        let (street, _) = t.streets.iter().filter(of_the_town).filter_map(|s| Some((*s, near(s)?))).filter(|s| s.1 < look.given(&NEXT_DOOR_M)).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
+        let rent = rent_of_a_room(look, today, w.town, t, false)?;
         let who: Builder = builder(look, today, w.town, t, look.luck(w.key, "who walks round it"))?;
         let let_out = 1.0 - look.given(&EMPTY_USUAL);
         let can = ((who.spare * look.given(&PUTS_IN) - asked) / (bill.coin * who.own_share).max(1e-9)).floor();
         let mut n = fits.min(can);
         while n >= 1.0 {
-            let a_year = rooms_after(look, today, w.town, t, rent, n * b.rooms) * b.rooms * let_out - bill.upkeep;
+            let a_year = rooms_after(look, today, w.town, t, false, rent, n * b.rooms) * b.rooms * let_out - bill.upkeep;
             let worth = Hope { a_year, grows: 0.0, years: look.given(&OLD_WALLS), wait: b.months / 12.0, scrap: 0.0, patience: who.rate }.worth() * n;
             let cost = bill.coin * n;
             let there = || bill.goods.iter().all(|(g, each)| cost::months_to_have(look, w.town, *g, each * n, today.still_take(look, w.town, *g)) <= content_to_wait(look, b.months));

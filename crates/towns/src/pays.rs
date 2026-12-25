@@ -7,7 +7,7 @@ use crate::{Towns, streets};
 use base::*;
 use board::{Look, ProjectState, ProjectWhat};
 
-/// Rooms and pounds of one town with its villages, today. Pounds of rent and of upkeep are by the year.
+/// Rooms and pounds of the streets of one town, today. Pounds of rent and of upkeep are by the year.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RoomsPay {
     /// Rooms, those of them in which nobody lives, and rooms that somebody would take at the old rents and
@@ -50,12 +50,13 @@ impl Towns {
         for (id, t) in self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id)) {
             let rate = today.rate(look, id);
             let seen = today::seen(look, id, today.wares.home);
-            let rent = streets::rent_of_a_room(look, &today, id, t).unwrap_or(0.0);
+            let rent = streets::rent_of_a_room(look, &today, id, t, false).unwrap_or(0.0);
+            let [rooms, empty] = t.stock(false);
             let mut x = RoomsPay {
-                rooms: t.rooms as f64,
-                empty: t.empty as f64,
-                lacking: streets::lacking(look, id, &today),
-                counted: today.rising.get(id.index()).copied().unwrap_or(0.0),
+                rooms: rooms as f64,
+                empty: empty as f64,
+                lacking: streets::lacking(look, id, &today, false),
+                counted: today.rising.get(id.index()).map_or(0.0, |r| r[0]),
                 rent,
                 slow: seen.slow.map_or(0.0, |p| p.to_f64() * 12.0),
                 pays_from: t.curve.edge_room as f64,
@@ -63,8 +64,8 @@ impl Towns {
             };
             let least = |a: &&Home, b: &&Home| a.a_year(rate).total_cmp(&b.a_year(rate));
             if let Some(h) = t.homes.iter().min_by(least) {
-                let better = (t.usual_warm - h.warm) as f64 - t.usual_saves as f64;
-                let room = streets::rooms_after(look, &today, id, t, rent, h.rooms as f64);
+                let better = t.better(false, h.warm as f64, 0.0);
+                let room = streets::rooms_after(look, &today, id, t, false, rent, h.rooms as f64);
                 let months = today.takes_months(id, h);
                 let hope = streets::hope(look.givens, h, months, room + better, 0.0, 0.0, rate);
                 (x.best, x.each, x.costs, x.keep) = (Some(h.build), h.rooms as f64, h.cost as f64 / h.rooms as f64, h.keep as f64 / h.rooms as f64);

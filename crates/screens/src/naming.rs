@@ -133,6 +133,7 @@ impl<'a> Names<'a> {
             Ware::Hours(t) => self.say(Said::new("ware.hours").with(Arg::Trade(t))),
             Ware::Room(RoomKind::Home) => self.word("ware.room.home"),
             Ware::Room(RoomKind::Shop) => self.word("ware.room.shop"),
+            Ware::Room(RoomKind::Lane) => self.word("ware.room.lane"),
             Ware::Ground(GroundKind::Town) => self.word("ware.ground.town"),
             Ware::Ground(GroundKind::Works) => self.word("ware.ground.works"),
             Ware::Ground(GroundKind::Farm) => self.word("ware.ground.farm"),

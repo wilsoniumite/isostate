@@ -219,8 +219,8 @@ impl Towns {
                 let t = &me.towns[id];
                 let mut d = TownDay::default();
                 let w = today.wares;
-                let (homes, shops) = (look.meets(id, w.home), look.meets(id, w.shop));
-                if homes || shops { d.letting = Some(rooms::market(me, look, today, id, homes, shops)); }
+                let meets = rooms::Meets { homes: look.meets(id, w.home), shops: look.meets(id, w.shop), lanes: look.meets(id, w.lane) };
+                if meets.homes || meets.shops || meets.lanes { d.letting = Some(rooms::market(me, look, today, id, meets)); }
                 if look.meets(id, w.works_ground) { ground::offer(me, look, id, true, w.works_ground, &mut d.tray); }
                 if look.meets(id, w.town_ground) { ground::offer(me, look, id, false, w.town_ground, &mut d.tray); }
                 // A town that found nothing to build with looks again before long.
@@ -507,7 +507,7 @@ impl Part for Towns {
         };
     }
 
-    fn engage(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
+    fn house(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
@@ -556,6 +556,10 @@ impl Part for Towns {
                     ground: [Price::default(); 2],
                     rooms: 0,
                     rooms_empty: 0,
+                    lane_rooms: 0,
+                    lane_rooms_empty: 0,
+                    walk: 0.0,
+                    near: 0.0,
                     harbour: t.harbour,
                     seat: false,
                 });
@@ -577,6 +581,8 @@ impl Part for Towns {
             line.ground = [Price::from_f64(t.curve.middle()), Price::from_f64(t.curve.edge())];
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
+            (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
+            (line.walk, line.near) = (t.walk, t.near);
             line.harbour = t.harbour;
             line.seat = seat;
         }
@@ -666,6 +672,10 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         ground: [Price::default(); 2],
         rooms: 0,
         rooms_empty: 0,
+        lane_rooms: 0,
+        lane_rooms_empty: 0,
+        walk: 0.0,
+        near: 0.0,
         harbour: place::has_landing(land, f.at),
         seat: false,
     };

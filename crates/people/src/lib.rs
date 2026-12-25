@@ -18,6 +18,7 @@
 //! | `shelf` | the town's prices, as a household compares them |
 //! | `purse` | what to spend, and what a coin more is worth |
 //! | `buying`, `rooms` | going to market |
+//! | `near` | whether their work is in the town or out on its land, and where they would live by that |
 //! | `roofs` | a house of one's own, put up or bought, and those who have no roof |
 //! | `using` | eating, burning, wearing out |
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
@@ -65,6 +66,7 @@ mod lying;
 mod making;
 mod mortgages;
 mod moving;
+mod near;
 mod news;
 mod opening;
 mod own;
@@ -386,6 +388,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     let rooms = t.amount.to_f64() as f32;
                     g.rooms += rooms;
                     g.lasting += rooms;
+                    g.leased[(t.ware == kit.lanes) as usize] += rooms;
                 }
                 Ware::Hours(trade) => {
                     let hours = t.amount.to_f64();
@@ -529,7 +532,6 @@ impl Part for People {
         for ((town, year), first) in self.towns.iter_mut().zip(&opening.year).zip(&opening.towns) {
             town.as_ever(&ctx);
             roofs::as_ever(&ctx, first, town);
-            opening::roofs(&ctx, first, town, year, tray);
             opening::for_hire(&ctx, town, year, tray);
             let mut groups = std::mem::take(&mut town.groups);
             for g in &mut groups {
@@ -539,6 +541,13 @@ impl Part for People {
             }
             town.groups = groups;
         }
+    }
+
+    fn house(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
+        let kit = self.kit(look);
+        let ages = Ages::new(look.givens);
+        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+        for (town, year) in self.towns.iter_mut().zip(&opening.year) { opening::roofs(&ctx, town, year, tray); }
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

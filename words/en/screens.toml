@@ -710,7 +710,8 @@
 "party.hand" = "You"
 
 "ware.hours" = "An hour, {0:low}"
-"ware.room.home" = "Room to live in"
+"ware.room.home" = "Room in the town"
+"ware.room.lane" = "Room in a village"
 "ware.room.shop" = "Room for a shop"
 "ware.ground.town" = "Ground in town"
 "ware.ground.works" = "Ground for works"

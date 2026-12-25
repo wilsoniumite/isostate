@@ -89,6 +89,11 @@ base::givens! { pub GIVENS:
     LEASE_YEARS = 2.0, "years", Chosen, "a guess, between a week in a mill town and three lives on an estate";
     /// How much longer or shorter than that one agreement is than another.
     LEASES_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, a town would look for rooms in one month of every second year";
+    /// How unlike families are in what a room in the streets is worth to them beside one in a village: where one costs so much of a rent less than
+    /// the other, it is taken nearly three times (e) as often for each that there is.
+    STREETS_OR_LANES = 0.2, "of a rent", Chosen, "a guess: whoever has a garden, a brother or an alehouse in one of the two does not move for a shilling or two a year";
+    /// For how many weeks somebody has had his work in the town, or out of it, before he takes a room there.
+    MOVES_FOR_WORK_WEEKS = 13.0, "weeks", Chosen, "a guess: nobody gives up his room for the harvest or for one ship";
     /// Days before an agreement runs out that a family looks for the next.
     LOOKS_AHEAD_DAYS = 30.0, "days", Chosen, "a month's notice";
     /// People who can lie down in one room, and no more.

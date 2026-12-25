@@ -88,7 +88,15 @@ pub enum Ware {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum RoomKind { Home, Shop }
+pub enum RoomKind {
+    /// To live in, in one of the streets of a town.
+    Home,
+    /// At the front of a house, to sell in.
+    Shop,
+    /// To live in, in the lane of a village out on a town's land. Whoever has work in the town has no use for one, unless he
+    /// can get there and back in a day, and whoever has his work out there none for a room in the town: so the two have rents of their own.
+    Lane,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum GroundKind {
@@ -108,7 +116,7 @@ pub enum LoanKind {
 }
 
 impl Ware {
-    pub const ROOMS: [RoomKind; 2] = [RoomKind::Home, RoomKind::Shop];
+    pub const ROOMS: [RoomKind; 3] = [RoomKind::Home, RoomKind::Shop, RoomKind::Lane];
     pub const GROUNDS: [GroundKind; 3] = [GroundKind::Town, GroundKind::Works, GroundKind::Farm];
     pub const LOANS: [LoanKind; 2] = [LoanKind::Safe, LoanKind::Venture];
 }

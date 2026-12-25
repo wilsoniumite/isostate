@@ -123,8 +123,9 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     out.push(number("towns.card.rooms", t.rooms as f64, Unit::Count));
     let empty = if t.rooms > 0.0 { t.empty / t.rooms } else { 0.0 };
     out.push(number("towns.card.empty", empty as f64, Unit::Share));
-    out.push(number("towns.card.rising", today.rising.get(id.index()).copied().unwrap_or(0.0), Unit::Count));
-    if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t) { out.push(number("towns.card.lets_for", rent, Unit::PoundsAYear)); }
+    out.push(number("towns.card.rising", today.rising.get(id.index()).map_or(0.0, |r| r[0] + r[1]), Unit::Count));
+    if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t, false) { out.push(number("towns.card.lets_for", rent, Unit::PoundsAYear)); }
+    if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t, true) { out.push(number("towns.card.lets_for.lanes", rent, Unit::PoundsAYear)); }
     // Of the houses that somebody would build here to let: how long one takes, and what he would wait for.
     if let Some(h) = t.homes.iter().min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))) {
         const LONG: f64 = 120.0;

@@ -313,6 +313,10 @@ pub(crate) struct Group {
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,
     pub lasting: f32,
+    /// Of the lasting ones those that it rents, in the streets of the town and in the lanes of its villages; and the part of its people whose work is
+    /// in the town, and the part whose work is out there ([`crate::near`]).
+    pub leased: [f32; 2],
+    pub near: [f32; 2],
     /// Houses of its own among them, and those of its people who have no roof ([`crate::roofs`]).
     pub roofs: crate::roofs::Roofs,
     /// Streets in which it lets rooms to others.
@@ -447,6 +451,8 @@ impl Group {
             goes: 0.0,
             rooms: 0.0,
             lasting: 0.0,
+            leased: [0.0; 2],
+            near: [0.0; 2],
             roofs: Default::default(),
             lets: Vec::new(),
             other: kit.common,

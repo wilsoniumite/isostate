@@ -339,6 +339,13 @@ pub struct TownLine {
     pub ground: [Price; 2],
     pub rooms: u32,
     pub rooms_empty: u32,
+    /// Of these, the ones in the lanes of its villages.
+    pub lane_rooms: u32,
+    pub lane_rooms_empty: u32,
+    /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
+    /// them from which one gets to work in the town and home again in a day.
+    pub walk: f32,
+    pub near: f32,
     pub harbour: bool,
     pub seat: bool,
 }
@@ -701,6 +708,9 @@ pub struct GroupLine {
     pub roofless_since: Option<Day>,
     /// The part of its people who sleep in the house that they serve in: none of its rooms is theirs.
     pub serves: f32,
+    /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
+    /// do theirs in one as well as in the other.
+    pub works_at: [f32; 2],
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
