@@ -1295,6 +1295,18 @@ at_home = true
 mark = "unchecked"
 source = "from memory: two to four pounds in 1780"
 
+[[recipe]]
+key = "hand_loom.joiner"
+makes = { hand_loom = 1 }
+takes = { sawn_timber = 0.48, wrought_iron = 0.008, yarn = 0.002 }
+hours = { tending = 170, judging = 2 }
+craft = "carpenter"
+plant = "workshop"
+runs_a_year = 58
+wears = { tools = 0.0009 }
+mark = "unchecked"
+source = "from memory: loom makers with a shop of their own in every weaving district; whoever sets up a weaving shed orders them by the dozen. Sawn boards spare a sixth of the carpenter's hours"
+
 [[good]]
 key = "spinning_jenny"
 family = "machine"
@@ -1319,6 +1331,19 @@ knows = ["spinning_jenny"]
 at_home = true
 mark = "unchecked"
 source = "from memory: some six pounds"
+
+[[recipe]]
+key = "spinning_jenny.joiner"
+makes = { spinning_jenny = 1 }
+takes = { sawn_timber = 0.27, wrought_iron = 0.012, brass = 0.001 }
+hours = { tending = 350, judging = 4 }
+craft = "carpenter"
+plant = "workshop"
+runs_a_year = 28
+wears = { tools = 0.0018 }
+knows = ["spinning_jenny"]
+mark = "unchecked"
+source = "from memory: Hargreaves himself made them for sale in Blackburn, joiners of Lancashire soon after him; some 20,000 stood in England by 1788. The spindles come from a smith"
 
 [[good]]
 key = "water_frame"
