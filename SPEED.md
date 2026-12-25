@@ -4,7 +4,20 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 ## The night of 25 December 2026: second shops, and why each year took longer than the last
 
-@@TABLE@@
+Small regions (`--quick --cut 120,160 --before 0`), luck 1, seconds of work on one thread (`--stopwatch --work`), main of that night before (558d1209) and after, side by side on a computer that others kept full: on a quiet one
+all of them would be some third less, and a single run lies up to a tenth beside its mean. About half of it comes of the cuts and half of there being fewer shops. The steps of 1753:
+
+| | Planet 7 | Planet 5 |
+|---|---|---|
+| The whole year | 73 → **61** | 103 → **93** |
+| · people | 18.0 → 14.9 | 22.5 → 19.1 |
+| · trade | 5.0 → 3.3 | 8.6 → 5.8 |
+| · water for the fields | 1.9 → 1.1 | 0.2 |
+| Markets | 8.4 → 6.2 | 12.4 → 9.5 |
+| · who trusts whom | 2.7 → 1.4 | 4.2 → 2.3 |
+| What people hear | 5.3 → 3.6 | 6.5 → 5.1 |
+
+Year by year on planet 7, 1750 to 1754: 39, 54, 68, 73, 76 before, and 38, 51, 60, 61, 62 after. From the third year to the fifth that is 4 in 100 more, for 3 in 100 more people. The aim, a fourth year that is a third quicker, is not reached.
 
 **Why it grew.** Two in three of the merchants' houses were dead and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
 empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
@@ -21,10 +34,11 @@ their number settles.
 | Each day the whole larder was gone through to see whether something of it was grown and met that day | `people/own.rs`, `sell` |
 | A purse was found at the desk of its town by halving a list of ten thousand | `books/desk.rs`, `places` |
 | The three tanners whom a mill owes for hides were looked for among the wages of its hundred hands | `Books::on_trust` |
+| Farmers who wanted a lake for their fields had it reckoned behind walls of up to sixty metres when one of twelve held water enough. In dry country more of them ask every year, and by 1754 it was 4 in 100 of all work | `cost/dams.rs`, `best_dam` |
 
-**Who trusts whom** still goes by pair, but a pair is four sums now and no search, and most are answered by the first of them: whoever owes more than he has gets nothing from anybody.
+**Who trusts whom** still goes by pair, but a pair is a few sums now and one look into a short list, and whoever owes more than he has is told no before that. It still grows with sellers times buyers.
 
-**What is left is flat.** After these cuts no function of ours takes more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, most of it lists that are made anew every day) and what families buy (8). `ask.py` and `prof.py` in
+**What is left is flat.** After these cuts no single function takes much more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, most of it lists that are made anew every day) and what families buy (8). `ask.py` and `prof.py` in
 `D:/WS/isostate-work/scratch/quick-shops` say of any function who calls it and where its time goes.
 
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds

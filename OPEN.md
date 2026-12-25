@@ -428,11 +428,11 @@ What each mender said of their own work, before anything had been run. Check in 
   home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
   (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
   the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open and end. Since 25 December a house is judged by what
-  it earned and not by what its shelves mean to sell (`House::stock_taking`; `iso-run shops` counts them and says what each lives on). On planet 7 their number settles at 125 to 170 after three years and
-  on planet 5 at 350 to 400 after six; before, there were 377 and 917 after fifteen, more every year, and two in three of them had gained less than half a common living. One in six gives up in a year, as with shops in life
-  (`comparison/reading/markets.md`: 12 to 14 in 100 in Preston). One house stands for many alike: there are 900 to 1,600 people to each, where England had 43 to a shop and 220 to a merchant's family in 1759. Weak still: whoever sets up thinks that he will earn ten times
-  what comes of it, for he counts on every gap in prices to stay as wide as his part leaves it, whatever forty others see in it that month (`trade/rivals.rs`, `thinks_of`), and so half of them fail. Whoever takes over the goods of one who
-  gave up takes over all his kinds of goods as well, so that after ten years the oldest house of a town deals in nearly everything again.
+  it earned and not by what its shelves mean to sell (`House::stock_taking`; `iso-run shops` counts them and says what each lives on and what came of those who set up). On planet 7 their number settles at 150 to 170 after two years and
+  on planet 5 at some 400 after seven; before, there were 377 and 917 after fifteen, more every year, and two in three of them had gained less than half a common living. Of those who set up half still stand after three years, a third after four or five and one in five to ten
+  after ten, much as in life (`comparison/reading/markets.md`, owners who still have the firm). One house stands for many alike: there are 800 to 1,350 people to each, where England had 43 to a shop and 220 to a merchant's family in 1759. Weak still:
+  whoever sets up hopes for one to four livings a year beside his own keep, and the middle one has gained nothing when a year is over (`trade/rivals.rs`, `thinks_of`): every gap that he sees he counts as open for a year, whatever others see in it.
+  And whoever takes over the goods of one who gave up takes over all his kinds of goods as well, so that after ten years the oldest house of a town deals in nearly everything.
   `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
   (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
