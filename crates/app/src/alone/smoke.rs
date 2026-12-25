@@ -78,12 +78,12 @@ fn a_barn() -> Result<String, String> {
     let givens = Givens::default();
     let costs = Costs { waits: 0.1, wastes: 0.2 };
     // Corn that has always cost three pounds, and as much of it in the town as lasts until the harvest in thirty weeks.
-    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0 });
+    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0 });
     let [cheap, dear] = [1.5, 6.0].map(|now| ahead(now).to_keep(&givens, costs, just));
     if !(cheap > 1.5 && cheap < 3.0 && dear < 6.0 && dear > 3.0) { return Err(format!("at 1.50 pounds it is worth {cheap:.2} to keep it, and at 6.00 {dear:.2}")); }
-    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0 }));
+    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0 }));
     if !(fuller < full && full < ahead(2.5).to_keep(&givens, costs, just)) { return Err(format!("with corn for 80 weeks a sack is worth {full:.2}, and with corn for 200 {fuller:.2}")); }
-    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0 });
+    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0 });
     if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
     // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
     let [soon, orchard] = [ahead(6.0).in_years(&givens, 1.0), ahead(6.0).from_then_on(&givens, 6.0, 0.1)];

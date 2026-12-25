@@ -795,6 +795,9 @@ pub struct OffLand {
     pub until: f32,
     /// Weeks from one harvest of it to the next; nought for what comes in all the year round.
     pub every: f32,
+    /// What the fields of the town are to bear in a year, as they are sown or meant to be sown, with what will be left over of the last, beside what goes in a
+    /// year: 1 is as much as is used. Everybody sees what stands in his neighbours' fields.
+    pub grows: f32,
 }
 
 impl Board {

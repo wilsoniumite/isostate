@@ -1106,7 +1106,7 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 pub(crate) fn post(f: &Fields, board: &mut board::Board) {
     board.holdings.clear();
     board.off_land = Table::from_vec(f.towns.iter().map(|tf| {
-        let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).filter(|((_, least), lies)| **least > 0.0 || lies.weeks > 0.0).map(|((g, least), lies)| board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, until: lies.until as f32, every: lies.every as f32 }).collect();
+        let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).filter(|((_, least), lies)| **least > 0.0 || lies.weeks > 0.0).map(|((g, least), lies)| board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32 }).collect();
         list.sort_unstable_by_key(|x| x.good);
         list
     }).collect());

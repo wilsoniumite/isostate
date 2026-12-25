@@ -60,6 +60,8 @@ pub struct TownFarm {
     /// What a measure of each good would fetch beside its price, if all came to market that the
     /// fields and herds of the town are to bear in a year.
     pub crowd: Vec<f32>,
+    /// How much of each goes in a year, used here or carried away beyond what is brought, as a mean of the last year or so.
+    pub goes: Vec<f32>,
     /// The day of the week on which each good meets here, and the day of the year on which
     /// the next lot of it comes in, if it comes once a year.
     pub meets: Vec<u8>,
@@ -280,6 +282,7 @@ impl TownFarm {
             keeps: vec![0.0; lay.goods.len()],
             lies: vec![judging::Lies::default(); lay.goods.len()],
             crowd: vec![1.0; lay.goods.len()],
+            goes: vec![-1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
             told_seed: Day(i32::MIN / 2),

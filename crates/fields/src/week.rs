@@ -428,7 +428,9 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
 /// How much of a year's crop the town would take at today's price. A farmer sees what stands in
 /// his neighbours' fields. When a rich man has paid a pound for a pound of tea, he does not
 /// reckon that the next hundred tonnes will fetch as much: all together get no more for them
-/// than the town spends on it now.
+/// than the town spends on it now. And where they have all left their corn, and eat what lies in the barns, he sees that as well:
+/// the few who sow get as much between them as the town spends on it now. Only the first was looked at once, so in a cool country with
+/// two harvests in the barns corn stayed cheap for three years while a fifth less was reaped than eaten, and was gone in the fourth.
 fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32]) {
     let lay = rows.lay;
     let mut bears = vec![0.0f64; lay.goods.len()];
@@ -459,13 +461,20 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         bears[c.from as usize] -= made;
         for (k, n) in &c.gives { bears[*k as usize] += made / c.each.max(1e-6) as f64 * *n as f64; }
     }
-    // The board's month, as far as there has been one.
-    let days = look.day - tf.began.unwrap_or(look.day);
-    let known_for = (1.0 - maths::exp(-days as f64 / 30.0)).max(0.1);
+    let known_for = prices::known_for(look, tf);
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
-        let takes = line.map_or(0.0, |l| l.sold.to_f64().max(l.used.to_f64() + l.went.to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
-        let share = if takes > 0.0 && bears > takes { takes / bears } else { 1.0 };
+        let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
+        // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year.
+        let was = tf.goes[k] as f64;
+        let goes = if was < 0.0 || known_for < 0.9 { takes } else { was + (takes - was) * 7.0 / DAYS as f64 };
+        tf.goes[k] = goes as f32;
+        // What will still lie there of the last harvest comes to market beside the next.
+        let lies = &tf.lies[k];
+        let over = if lies.every > 0.0 && lies.weeks.is_finite() { (lies.weeks - lies.until).max(0.0) * 7.0 / DAYS as f64 * goes } else { 0.0 };
+        let share = if goes > 0.0 && bears > 0.0 { goes / (bears + over) } else { 1.0 };
+        // Of wood, milk and fish more comes from elsewhere than from these fields.
+        let share = if lies.every > 0.0 { share } else { share.min(1.0) };
         tf.crowd[k] += (share as f32 - tf.crowd[k]) * prices::A_WEEK;
     }
 }

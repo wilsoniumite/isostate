@@ -82,14 +82,20 @@ impl Ahead {
         if in_season < 1e-3 { return self.now * kept_for(years); }
         // What it costs on the day before there is more.
         let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / WEEKS);
-        Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) * kept_for(years)
+        let season = Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) * kept_for(years);
+        // Or he keeps it for the next year, in the middle of which it fetches the usual price, and more where he sees that his neighbours have sown less
+        // than is used.
+        let next = until + 0.5 * lies.every.max(0.0) / WEEKS;
+        let after = if lies.every > 0.0 && lies.grows > 0.0 { self.in_years(givens, next) / lies.grows * kept_for(next) } else { 0.0 };
+        season.max(after)
     }
 }
 
 /// How much of a thing lies in a town, all barns together: so many weeks' use; weeks until more comes; and weeks from one time that
-/// more comes to the next, nought for what comes in all the year round.
+/// more comes to the next, nought for what comes in all the year round. And what the fields round it are to bear until then with what
+/// will be left over, beside what goes in a year: 1 is as much as is used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Lies { pub weeks: f64, pub until: f64, pub every: f64 }
+pub struct Lies { pub weeks: f64, pub until: f64, pub every: f64, pub grows: f64 }
 
 impl Lies {
     /// Weeks until the last of it is sold.
