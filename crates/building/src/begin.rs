@@ -194,7 +194,21 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
         .or_else(|| look.board.towns.get(town).map(|t| t.middle))?;
     let within = radius_m(look, town) + 1200.0 * (1.0 + tries as f64);
     let on_water = Named::of(look.facts).is_harbour(build);
-    cheapest(plots(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries)))
+    let mut found = plots(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries));
+    if let Some(bed) = over { found.retain_mut(|(coin, p)| dug_from(look, town, plan, bed, p.gate).map(|shaft| *coin += shaft).is_some()); }
+    cheapest(found)
+}
+
+/// Pounds to sink what is planned down to a bed from another spot than the one that was thought of. None where the bed lies so deep
+/// that this way of digging wins nothing. A bed that comes to the surface here is 300 metres down some kilometres on, and rows
+/// of small coal pits were put there, over ore that nobody could reach with a spade.
+fn dug_from(look: &Look, town: TownId, plan: &Plan, bed: BedId, at: Spot) -> Option<f64> {
+    let ProjectWhat::Plant { build, size, recipes, .. } = &plan.what else { return Some(0.0) };
+    let lode = look.land.beds.get(bed)?;
+    let deep = look.land.lode_top_m(bed, at)?;
+    let rich = (0..3).find(|c| lode.left[*c].to_f64() > 1.0).map(|c| lode.bed.grade[c])?;
+    let digs = recipes.iter().map(|r| &look.facts.recipes[*r]).any(|r| facts::load::suits(r, deep, rich as f64));
+    if digs { cost::shaft(look, town, *build, *size as f64, deep).map(|b| b.coin) } else { None }
 }
 
 /// Outlines, lakes and everybody who stands there.

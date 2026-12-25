@@ -58,6 +58,23 @@ pub fn is_there(look: &Look, bed: Option<BedId>, recipe: RecipeId, at: Spot, gon
     next_ore(look, bed, at, gone_t).is_some_and(|l| suits(&look.facts.recipes[recipe], l.depth_m as f64, l.grade as f64))
 }
 
+/// The ground for a pit that a firm opens for itself: the plot over the bed, near the spot at which the ore was found,
+/// where it lies as was thought, and where earth and neighbours come to least.
+pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: RecipeId, bed: BedId, at: Spot, dug: &Workings, luck: Chance) -> Option<land::Plot> {
+    let b = look.facts.builds.get(build)?;
+    let (floor, yard) = (b.floor_m2 * size, b.yard_m2 * size);
+    [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)].into_iter().find_map(|within_m| {
+        let want = land::PlotWant { floor_m2: floor, yard_m2: yard, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: false, over: Some(bed), within_m, mine: None };
+        look.land
+            .plots(at, &want, look.facts, luck.why("which plot"))
+            .into_iter()
+            .filter(|plot| is_there(look, Some(bed), recipe, plot.gate, dug.near(look, bed, plot.gate)))
+            .filter_map(|plot| Some((cost::ground(look, town, &plot.work).coin + cost::clearing(look, town, &plot.work, false)?, plot)))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
+            .map(|p| p.1)
+    })
+}
+
 /// Tonnes in one measure of what is dug.
 pub fn tonnes(look: &Look, good: GoodId) -> f64 {
     let t = look.facts.goods[good].weight_t;
