@@ -26,6 +26,16 @@ pub(crate) const GIVEN_TIME: i32 = 91;
 /// Years for which it is remembered who took whom along.
 const REMEMBERED: f64 = 2.0;
 
+/// The town in whose house it is judged what somebody of this one owes: its own, or if it has given up its market the nearest that has a
+/// house. Seven of the sixteen largest debts that stood unpaid in a country of 1799 were of merchants of one town that was given up in 1769, each asked
+/// for 122 times. Dead houses owed one another for thirty years, and the living counted such claims as worth.
+fn judged_in(look: &Look, town: TownId) -> TownId {
+    let towns = &look.board.towns;
+    let Some(of_old) = towns.get(town).filter(|t| t.gone.is_some()) else { return town };
+    let houses = look.board.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door != Door::Shut && towns.get(b.town).is_some_and(|t| t.gone.is_none()));
+    houses.map(|(_, b)| (towns[b.town].middle.far(of_old.middle), b.town)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map_or(town, |h| h.1)
+}
+
 /// Those who have been waited for in vain, by the town in which they were to pay, each once.
 pub(crate) fn late(look: &Look) -> Vec<(TownId, DealId)> {
     let mut late = Vec::new();
@@ -35,7 +45,7 @@ pub(crate) fn late(look: &Look) -> Vec<(TownId, DealId)> {
             let d = look.books.deal(*id);
             matches!(d.terms, Terms::Trust { .. }) && d.behind.is_some() && d.missed >= IN_VAIN
         });
-        if let Some(id) = one { late.push((look.books.purse(look.books.deal(id).from_purse).home, id)); }
+        if let Some(id) = one { late.push((judged_in(look, look.books.purse(look.books.deal(id).from_purse).home), id)); }
     }
     late.sort_unstable();
     late
