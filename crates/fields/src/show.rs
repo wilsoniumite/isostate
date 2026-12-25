@@ -610,7 +610,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     for y in &tf.yards {
         let name = &look.facts.recipes[lay.yards[y.kind as usize].recipe].name;
-        for (what, x) in [("size", y.size), ("rising", y.rising), ("runs", y.runs), ("hands", if y.runs > 0.0 { crate::yards::at_hand(tf, y) } else { 0.0 })] { out.push((format!("yard.{name}.{what}"), x as f64)); }
+        for (what, x) in [("size", y.size), ("rising", y.rising), ("runs", y.runs), ("hands", if y.runs > 0.0 { crate::yards::at_hand(look, tf, y) } else { 0.0 })] { out.push((format!("yard.{name}.{what}"), x as f64)); }
         for (what, x) in &y.why { out.push((format!("yard.{name}.{what}"), *x as f64)); }
     }
     for h in &tf.hire {

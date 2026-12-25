@@ -132,6 +132,20 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
 /// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
 fn takes_itself(r: &facts::Recipe, good: GoodId) -> bool { r.takes.iter().any(|t| t.0 == good) }
 
+/// Whose hours a run of something public really takes. A head of a school who would cost more than two teachers is one of the teachers: he
+/// needs longer for it than a manager would, and the town still has a school. In a town of 1,700 people where the great farm bid
+/// seven pounds for an hour of a manager the 48 hours of them for its schools came to 105,000 pounds a year, fifty times the teachers.
+fn who_does_it(look: &Look, town: TownId, r: &facts::Recipe, run: &cost::RunCost) -> Vec<(TradeId, f64)> {
+    let Some(main) = r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade) else { return run.hands.clone() };
+    let help = look.given(&cost::WRONG_HAND).clamp(0.05, 1.0);
+    let most = hall::usual_wage(look, town, main) / help;
+    let mut out = Vec::with_capacity(run.hands.len());
+    for (t, h) in &run.hands {
+        if hall::usual_wage(look, town, *t) > most { add(&mut out, main, h / help); } else { add(&mut out, *t, *h); }
+    }
+    out
+}
+
 /// What there is to do in one house, and what a year of it costs.
 pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId, force: &InForce, reach: &Reach) -> Chore {
     let s = &SERVICES[p.service as usize];
@@ -154,7 +168,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
         let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize).max(size));
-        for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
+        for (t, h) in who_does_it(look, town, r, &run) { add(&mut hands, t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
         // Where the only fuel to be had costs more than all who work there, children keep their coats on. One town paid 340,000
@@ -317,7 +331,7 @@ fn in_church(look: &Look, hall: &Hall, town: TownId, force: &InForce, reach: &Re
     let recipe = way_known(look, town, build)?;
     let run = one_run(look, town, recipe)?;
     let runs = look.facts.recipes[recipe].runs_a_year * size;
-    let hands: Vec<(TradeId, f64)> = run.hands.iter().map(|(t, h)| (*t, h * runs / cost::WORK_DAYS)).collect();
+    let hands: Vec<(TradeId, f64)> = who_does_it(look, town, &look.facts.recipes[recipe], &run).into_iter().map(|(t, h)| (t, h * runs / cost::WORK_DAYS)).collect();
     let needs = look.facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade).into_iter().collect();
     // What they write on. Nobody heats a church.
     let goods = run.takes.iter().filter(|(g, _)| takes_itself(&look.facts.recipes[recipe], *g)).map(|(g, a)| (*g, a * runs / 12.0)).collect();

@@ -20,6 +20,9 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    /// Of an hour of the wrong hand, so much is as good as one of the right hand.
+    WRONG_HAND = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best; the same number as in the works (`works::given::HELP`)";
+
     // Banks, as whoever has something there sees them
     /// Of what a bank owns, the part that one month has to take before anybody comes for his
     /// savings because of it. When it takes all of it everybody comes.
