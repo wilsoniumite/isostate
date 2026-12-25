@@ -33,6 +33,7 @@ pub(crate) struct Draft {
     pub electric_kwh: f64,
     pub plant: Option<String>,
     pub runs_a_year: f64,
+    pub campaign_months: f64,
     pub water_m3: f64,
     /// Tonnes of air that go into what is made.
     pub air_t: f64,
@@ -95,6 +96,7 @@ impl Draft {
             electric_kwh: r.electric_kwh,
             plant: r.plant.clone(),
             runs_a_year: if r.plant.is_some() { r.runs_a_year } else { 0.0 },
+            campaign_months: r.campaign_months.clamp(0.0, 12.0),
             water_m3,
             air_t,
             days: r.days,

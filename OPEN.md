@@ -10,7 +10,6 @@ each in the code first: some were done by their owner in the same hour.
 * **cost** (asked by works): A wish, not a fault: a public function for what a helper does in an hour in a town (`Sheet::does`). works/src/machine.rs has to repeat the power of NOVICE by hand, and would go wrong again if `Practice` changes.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
-* **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
 ## Known to be weak
@@ -32,7 +31,8 @@ each in the code first: some were done by their owner in the same hour.
   since that has been lent all it can use, brought nothing either way in four pairs. (g) Landlords and dealers sit idle still: a group of 300 on planet 7 used 200 of 4,500 hours a week, and tried antimony, rope and machines in turn.
 * **A country begun in 1900 on planet 3** (25 December). Since whoever builds pays as the work goes (`Project::takes_home`) fewer go hungry from 1900 on planet 7 (4,100 and 8,000 at the end of the first year where it
   was 23,200 and 22,000; 5,200 and 4,400 at the end of the second where it was 13,400 and 112,200), on the whole of planet 1 (91,800 for 146,900) and from 1960 on planet 5 (960 for 6,950). On planet 3 it
-  is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`).
+  is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`). With the whole of `first_bread`
+  it is 13,300 hungry at the end of 1900 and 12,000 at the end of 1901, and 758,200 people are left (9,400, 9,700 and 764,800 before either; one kind of luck). So a little worse than before, and no longer much. As its second reader left it: 12,100 and 6,000 hungry, and 767,800 left.
 
 * **The same history on every system, but for its mark** (25 December). `pack.yml` has each system live 1750 on the small region of planet 7. Windows and Linux give the same mark; a Mac gives every
   printed figure the same (people, births, deaths, output, coin, to seven places) and another mark, in the smoke tests as well. Probably its processor writes nought with another sign: the larger of nought and
@@ -94,11 +94,40 @@ each in the code first: some were done by their owner in the same hour.
   **What rots** at home is dried, pressed, churned and smoked with idle hours (`people/putting_by.rs`). Of fruit, beets and vegetables 48 to 59 in 100 rot in a year on planet 7 now where it was 55 to 77; by weight as much as before, since more is planted (orchards
   bear for the plan's dried fruit). What holds it back is hours: the trees and the beets all come in the weeks of harvest when hardly anybody sits idle. Of what beasts give as much goes bad as before, 17 to 25 a year of 150 to 180: some of it in larders that
   buy for a week what is bad after five days, a third in the farms' barns, where nobody churns or salts more than the milk that is too far from town. Vegetables are not soured: there is no such good.
-  (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
-  laid out for a country that hardly eats bread.
-  Of 474,000 and 480,000 people 468,000 and 474,000 are left at the end of 1900 and 437,000 and 459,000 a year later. In 1901 the great farms
-  mean to work with tractors and drills that nobody sells them, and petrol neither (Stenwood in June: 0.95 of the ploughing meant for them and 0.2 done, 55,000 of 59,000
-  hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
+  (c) **A country that begins in 1900 lives now** (`first_bread`, 25 December), on the small regions of planets 3, 5 and 7. The whole region of planet 1 does not.
+  Thousand people after two years, the hungry of the last month in brackets, small region. The first figure is main before any of this (b6bda764), the second main with the two mends that were taken in first
+  (coin on building sites, and current: `ready/first-bread-1`, at 4cf26a50), the third the whole piece as its second reader left it, before the merges of the morning:
+  1900 planet 7, luck 1 463.7 (39.9), 467.6 (4.8), 470.9 (4.6). Planet 5, luck 1 538.7 (39.5), 659.5 (23.2), 677.2 (0.9); luck 2 537.1 (109), 662.0 (19.5), 695.2 (2.5). Planet 3, luck 1 764.8 (9.7), 701.1 (112), 767.8 (6.0).
+  So on planet 7 nearly all of the gain is coin and current, on planet 5 a good part is the plan, and on planet 3 the plan mends what those two alone had made worse.
+  Beside the main it was merged into (65962412), luck 1, main and then with the piece: 1900 planet 5 653.4 (31.5) and 673.8 (4.2), planet 7 469.7 (12.7) and 471.2 (3.1); 1850 planet 7 318.9 (13.6) and 319.2 (9.6); 1750 planet 7 192.0 (2.4) and 192.4 (1.3);
+  1990 planet 5 1,171.8 (1.3) and 1,177.9 (2.1). With other luck: planet 3, luck 2 700.1 (68.4) and 790.4 (11.6); planet 5, luck 3 582.6 (48.7) and 680.2 (4.0).
+  1850 on planet 7 stands on an edge with luck 1: 36,000 were hungry in its second winter on that main, 30,000 with the piece, and 95,000 to 115,000 with earlier plans of the piece, which had 4,000 hectares of beets and 20,000 under the plough less. There is no corn to spare in it.
+  Of a thousand people 109 and 135 died of hunger in the two years on planet 5 from 1900 before any of this, and 3.8 and 4.9 with the piece as it was handed in; on planet 7 5.6 and 13.9, and 3.3 and 4.3 (`iso-run lives`).
+  **Planet 1 from 1900, the whole region**, after one year: 1,612 of 1,686 before and 1,579 now with luck 1; 1,608 of 1,719 before and 1,640 now with luck 2. One better and one worse, so nothing is shown but that it still starves. As the second reader left it, beside the main it went into (luck 1): 1,612.8 with 110,000 hungry on main, 1,603.0 with 180,000 with the piece. In 1900 122,700 die and
+  38,800 are born (luck 1). It is another cause than on planets 5 and 7: there people starved beside corn, here there is none. All corn there is falls from 560 to 197 thousand million kilocalories from January to June, and the harvest comes in October.
+  What was wrong, the largest first. *Coin.* Every building site had all of its coin from the first day; 7,400 of them waited for boards and pipes and held 844,000 of 1.3
+  million pounds at the end of 1901 (planet 7), and households 66,000: nobody was left to buy with, and people starved beside corn at a third of its price. *Current.* It counts as a
+  fuel, and the power stations waited for current to heat their boilers with; 176 works stood still for want of it (planet 5). *Hand spinning.* Makers of the plan who had not got the newest
+  way were put back to the oldest, so 23 to 27 in 100 people lived by the wheel and nobody bought their yarn. *Oil.* Four fifths of it came out of cotton seed of which there was a tenth. *Machines.* Farms chose
+  tractors by what one would cost if somebody made it. What is left:
+  **People eat sugar, oil and tins in the plan and corn in life.** A head of 1900 means to eat 0.23 to 0.25 of its 1.1 million kilocalories as oil, 0.19 as sugar, 0.09 to 0.14 out of tins, and
+  0.10 to 0.13 as bread, flour and maize; in Britain flour gave 35 in 100 in 1909-13 and potatoes 6. Fat and sugar are at the most that a whole people has ever eaten (`stirs_in`, wants.toml). It is so in 1750 as well (0.21 oil, 0.14 sugar,
+  where England had 0.03). The purse does what the budgets say; the prices are not those of the budgets. In hours of common work the plan of 1900 has flour as dear as it was in Britain about 1904, but meat at 0.6 of that,
+  sugar at 0.7, tins, fruit and greens at a fifth (my sums from pence a pound, from memory). Fields and works give them so cheap; what the way to the town, the market and the shop took of the price of a cabbage is nowhere in the first prices.
+  And the works that make this food run at a sixth of the plan: on planet 5 38 of 159 thousand million kilocalories of sugar in the first year, 4 of 59 of tins, 4 of 68 of flour. So the country lives on corn that it did not mean to eat.
+  **`held::sows_the_rest` cannot go yet.** Without it planet 7 of 1900 has 439.4 thousand people after one year and 376.5 after two, and 193,000 are hungry in the first December (luck 1; with it 470.3 and 467.1; 373.4 after one year before
+  this piece; tried again by the second reader: 426.0 and 364.9). On planet 5 it does next to nothing any more: 674.0 and 669.2 without, 674.8 and 669.5 with it. The rule fills a field up to seven tenths, and there the plan has that much on nearly every field. On planet 7 the plan has 0.49 hectares a head
+  under the plough and sows 0.28. That much lies bare because the search for the rent never
+  sees it: as long as one crop finds too little ground that suits it (potatoes, oats), farms with nothing sown do not count among the fields there are (`open.rs`, `as_wanted`, `lacking`), so the rent stays where it draws too much
+  under the plough. Whoever mends that takes the corn away that planet 7 lives on. In 1950 and 1990 it is more than half of the ploughland. The rule can go when the plan's bread is bread.
+  **Works lay nothing in.** Beets are rotten by March and greens within weeks, but a works makes what is asked for this week. So sugar gives out in spring and there is no tin in the shops, while the plan counts on both. It is to be mended in `works`.
+  Leaving works that run for less than half of the year out of the plan was tried and taken back: 1900 lost by it (584.8 for 669.5 on planet 5, 452.2 for 467.1 on planet 7).
+  In the plan whoever has a campaign lays in what rots until its end (`campaign_months`): a third more beets, twice the greens. For a night the plan also laid out his plant for those months in which his stuff costs least (`Seasons`, changed by the second reader). But what a plant does in a year
+  stands in the facts with its campaign in it ("Magdeburg about 1850, a campaign of four months", `sugar.beet`; a cannery "busy for the months of harvest"), so the season was counted twice: every sugar house of 1850 was laid out for one month, twelve times too large, and did less than a tenth of what it could
+  on the first evening (planet 7, 20 of 20). The same rule had post riders and coaches whose horses eat mixed feed ride for one month of the year, and inns that serve cabbage open for five to seven.
+  **Tobacco.** It has 1,000 to 1,500 hectares in the plan of 1900 and ripens on 63,000 (planet 7) and 90,000 (planet 5) in the second year; on main it was 49,000 and 13,000. `fields/choose.rs`; not looked into.
+  **The plan of a later year ploughs with horses.** `open.rs`, `guess`, chooses the teams of the plan with `&|_| false`, so no machine that hangs on an idea is in it: in 1990 70 in 100 people are to live from the land (planet 7), and
+  on the first evening the farms have tractors after all. Read in the code, not mended: the towns would have to feed all those people, and their works do not run.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
@@ -913,7 +942,8 @@ well:
   families' own ground asks for twice the hours that they have from February to October. (b) *Homes.* The first rent of a room
   is 1.20 pounds a year (`FIRST_ROOM_HOURS`, 200 hours from memory), and a new one costs 0.27 at the edge of a town
   (`Curve::edge_room`). So building pays four times over: 3,400 houses are begun in the first year, a seventh of the bills is
-  spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. Without any new house the year was no better, so
+  spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. (Since 25 December whoever builds pays as the work goes. From 1900 on that halves
+  what lies there, 435,000 to 313,000 pounds at the end of the first year of planet 7; in 1750 it changes little, 126,000 to 122,000, since those sites do go forward, slowly.) Without any new house the year was no better, so
   it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
   off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
   year go in the plan, and 0.2 to 0.9 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 103 of the 176 hours that
