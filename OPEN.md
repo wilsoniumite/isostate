@@ -29,17 +29,20 @@ each in the code first: some were done by their owner in the same hour.
   the cool country 368,400 and 367,000 at the end of 1752 (lucks 2 and 6; 361,900 and 347,600), and from 1900 on 433,200 and 417,100 at the end of 1901 (435,800 and 444,900).
   Alive is not well fed: at the end of 1754 between 28,000 and 78,000 of the 360,000 of planet 3 were hungry, and 100,000 to 190,000 of 430,000 at the end of 1901.
   (a) **The dearth of the third to seventh year** (`corn_over`, 25 December) is gone from planet 3, where a quarter to three tenths of the people went hungry in 1754 and 1755, and comes a year and a half
-  later and shorter in the cool country (planet 5, `--region 48,-20,120,160`). Seven years of each, one kind of luck a line: main of the early morning of 25 December, and with the piece on the main of three o'clock. Prices are those of the cheapest corn, the mean of the towns in a month, pounds for a
+  later and shorter in the cool country (planet 5, `--region 48,-20,120,160`). Seven years of each, one kind of luck a line: main of the early morning of 25 December, and the piece on the main of three o'clock. Prices are those of the cheapest corn, the mean of the towns in a month, pounds for a
   million kilocalories; corn is what lay in all stores and ricks, thousand million kilocalories.
 
   | | alive at the end of 1756 | most hungry in 1750 and 1751 | most hungry in 1754 to 1756 | price, lowest and highest month | corn in June 1752 and 1753 |
   |---|---|---|---|---|---|
-  | planet 3, luck 6 | 329,600 -> 394,200 | 25,600 -> 12,700 | 106,000 -> 7,100 | 0.36 to 7.91 -> 0.57 to 1.23 | 202, 164 -> 297, 289 |
-  | cool country, luck 6 | 300,100 -> 383,400 | 48,700 -> 11,000 | 132,900 -> 117,400 | 0.57 to 7.59 -> 0.59 to 5.87 | 60, 51 -> 196, 178 |
-  | planet 5, luck 1 | 325,300 -> 324,700 | 4,400 -> 10,700 | 4,300 -> 3,600 | 0.51 to 3.14 -> 0.55 to 1.50 | 93, 89 -> 170, 132 |
-  | planet 5, luck 2 | 323,600 -> 321,500 | 5,400 -> 15,300 | 11,900 -> 2,300 | 0.29 to 4.97 -> 0.48 to 1.14 | 82, 116 -> 97, 152 |
-  | planet 7, luck 1 | 208,400 -> 207,200 | 2,000 -> 4,000 | 3,400 -> 1,700 | 0.21 to 1.69 -> 0.36 to 1.01 | 80, 95 -> 135, 114 |
-  | planet 7, luck 2 | 205,100 -> 206,300 | 11,500 -> 5,200 | 3,400 -> 1,100 | 0.21 to 1.67 -> 0.24 to 1.14 | 142, 148 -> 183, 162 |
+  | planet 3, luck 6 | 329,600 -> 393,700 | 25,600 -> 13,700 | 106,000 -> 16,000 | 0.36 to 7.91 -> 0.52 to 1.75 | 202, 164 -> 302, 284 |
+  | cool country, luck 6 | 300,100 -> 379,900 | 48,700 -> 15,500 | 132,900 -> 84,600 | 0.57 to 7.59 -> 0.51 to 5.26 | 60, 51 -> 196, 165 |
+  | planet 5, luck 1 | 325,300 -> 324,100 | 4,400 -> 10,900 | 4,300 -> 2,800 | 0.51 to 3.14 -> 0.56 to 1.26 | 93, 89 -> 162, 136 |
+  | planet 5, luck 2 | 323,600 -> 321,600 | 5,400 -> 21,100 | 11,900 -> 2,600 | 0.29 to 4.97 -> 0.43 to 1.27 | 82, 116 -> 110, 165 |
+  | planet 7, luck 1 | 208,400 -> 207,200 | 2,000 -> 2,900 | 3,400 -> 2,400 | 0.21 to 1.69 -> 0.29 to 1.03 | 80, 95 -> 141, 123 |
+  | planet 7, luck 2 | 205,100 -> 206,200 | 11,500 -> 3,900 | 3,400 -> 1,700 | 0.21 to 1.67 -> 0.31 to 1.11 | 142, 148 -> 173, 177 |
+
+  Two of them beside the main of three o'clock, which burns grown trees already, until the end of 1760: planet 3 395,200 alive without the piece and 415,000 with it, at the most 67,300 and 16,000 hungry; planet 5 (luck 1) 342,300 and 344,500. There corn costs 3.0 and 4.2 pounds in 1760
+  without it, and 1.4 and 1.2 with it. Planets 5 (luck 2) and 7 have no dearth in the eleven years either (341,100, 220,900 and 219,200 alive).
 
   Before, corn was sown, sold and fed by the price of the day. *Whoever had corn asked less for it each week than the week before*, down to the work of threshing it; now he asks what it will fetch later. *A farmer sowed by the price of this
   spring*, and saw when his neighbours had sown too much but not when they had sown too little. *Beasts were reckoned at the cheapest kind of corn*, of which there was a sack, and ate wheat in a dearth.
@@ -47,7 +50,7 @@ each in the code first: some were done by their owner in the same hour.
   **What it costs.** Corn is dearer in the first two years than it was, for nobody throws it away, and more go hungry then on planets 5 and 7, all of them in towns where corn is on offer (1,570 and 1,670 died of hunger in 1750 and 1751 on planet 5, luck 1, and 600 and 1,080 without the piece). At the
   end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time: Cuthfork on planet 5 (luck 2) had 10,700 of the 12,700 in September 1751, with groundnuts at 1.37 pounds and at 0.76 in Blackford, 120 km off by road, where
   they lay in heaps. Twelve houses each send a cartload more from week to week, or think that others have sent enough (`iso-run gaps --says`). What is still open here is trade and not storing.
-  **The cool country** still loses people in 1755 and 1756 (405,800 to 383,400). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
+  **The cool country** still loses people in 1755 and 1756 (402,000 to 379,900), and in 1760 a third dearth begins (92,100 hungry). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
   plant food out of the ground as it brings, and clover takes a quarter of the ploughland. Whether such ground feeds 390,000 people at all is not known.
   **Merchants and mills keep little over.** A farmer with coin in his purse asks for his corn what it is worth to keep it, so there is nothing to be had for less by buying it up; a house would only buy where farms are short of coin, and they seldom are. No town has a granary.
   **The rule of the first morning** (`held::sows_the_rest`) carries nothing from 1750 on planets 3, 5 and 7 any more: without it 391,000 live there at the end of 1756 and 390,500 with it (planet 3), 320,400 and 322,200 (planet 5, luck 1), 206,600 and 206,800 (planet 7, luck 1). In the cool country it still
