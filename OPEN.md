@@ -462,8 +462,17 @@ What each mender said of their own work, before anything had been run. Check in 
   carriers get few. (b) **Places on the cart** are bought, and a cart that goes
   home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
   (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
-  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open, 240 to 520 in five years in a country of five or six towns, two in three of them by carriers on planet 7 and half by clerks on planet 5, and 70 to 230
-  houses have ended by then. That seems many. `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
+  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open and end. Since 25 December a house is judged by what
+  it earned and not by what its shelves mean to sell (`House::stock_taking`; `iso-run shops` counts them and says what each lives on and what came of those who set up). On planet 7 their number goes up and down between 135 and 205 from the third year to the sixteenth (down by 36 in 1764 alone, a bad year) and
+  on planet 5 it stands at 390 to 430 from the sixth on; before, there were 377 and 917 after fifteen, more every year, and three in five of them had gained less than half a common living. Of those who set up half still stand after three years, four in ten after four and one in three (planet 5) to ten (planet 7)
+  after ten. In life (`comparison/reading/markets.md`, owners who still have the firm) it is a third after four years and a fifth after ten as well, but there a third are gone after the first, and here nobody gives up before he has stood for two. One house stands for many alike: there are 780 to 1,700 people to each, where England had 43 to a shop and 220 to a merchant's family in 1759.
+  Prices lie no further apart with fewer houses (`iso-run gaps`, planet 7 under two lucks to 1756 and planet 5 under one). Weak still:
+  whoever sets up hopes for one to four livings a year beside his own keep, and the middle one has gained nothing when a year is over (`trade/rivals.rs`, `thinks_of`): every gap that he sees he counts as open for a year, whatever others see in it.
+  After ten years the oldest house of a town deals in nearly everything. That is no slip of whoever takes over a house: of 172 that ended in six years 27 left him a kind of goods that was new to him, and in all 27 nobody else in the town dealt in
+  it any more. Ore, chemicals, machines, fuel and metal do not feed a house of their own in a town of 1750, and end up with a general merchant; but it is always the richest who gets them.
+  How many new things a house begins in a month still goes by what its shelves mean to sell (`House::starts`), and not by what it earned: in the first year there is nothing earned to go by.
+  A house is judged by a year's gain that glides, stock at today's price included, so 15 of those 172 gave up though their last 52 weeks had brought half a living.
+  `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
   (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
   (h) Potatoes were seen at 30 to 40 pounds a tonne beside maize at one to three: whoever wants them in the ground wants them at any price

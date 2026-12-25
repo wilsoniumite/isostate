@@ -2,6 +2,59 @@
 
 Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
+## The night of 25 December 2026: second shops, and why each year took longer than the last
+
+Small regions (`--quick --cut 120,160 --before 0`), luck 1, seconds of work on one thread (`--stopwatch --work`), main of that night before (558d1209) and after, side by side on a computer that others kept full: on a quiet one
+all of them would be some third less, and a single run lies up to a tenth beside its mean. About half of it comes of the cuts and half of there being fewer shops. The steps of 1753:
+
+| | Planet 7 | Planet 5 |
+|---|---|---|
+| The whole year | 73 → **61** | 103 → **93** |
+| · people | 18.0 → 14.9 | 22.5 → 19.1 |
+| · trade | 5.0 → 3.3 | 8.6 → 5.8 |
+| · water for the fields | 1.9 → 1.1 | 0.2 |
+| Markets | 8.4 → 6.2 | 12.4 → 9.5 |
+| · who trusts whom | 2.7 → 1.4 | 4.2 → 2.3 |
+| What people hear | 5.3 → 3.6 | 6.5 → 5.1 |
+
+Year by year on planet 7, 1750 to 1754: 39, 54, 68, 73, 76 before, and 38, 51, 60, 61, 62 after. From the third year to the fifth that is 4 in 100 more, for 3 in 100 more people. The aim, a fourth year that is a third quicker, is not reached.
+
+**Eleven years, held against each other by a second pair of eyes** the same morning, with what a thing cost a house put right and builders' plans that sleep (`quick_year`) in as well; the computer as full as before:
+
+| | 1750 | 1752 | 1754 | 1756 | 1758 | 1760 |
+|---|---|---|---|---|---|---|
+| Planet 7, the whole year | 36 | 55 | 54 | 51 | 48 | 57 |
+| · trade | 1.2 | 2.8 | 2.9 | 3.0 | 3.2 | 4.5 |
+| · who trusts whom | 0.6 | 1.4 | 1.4 | 1.5 | 1.6 | 2.3 |
+| Planet 5, the whole year | 52 | 78 | 83 | 98 | 114 | 103 |
+| · trade | 2.0 | 4.6 | 6.8 | 9.7 | 11.9 | 11.5 |
+| · who trusts whom | 0.7 | 2.0 | 3.0 | 4.7 | 7.1 | 8.2 |
+
+On planet 7 the growth has stopped. **On planet 5 it has not:** from 1752 to 1760 people grow by an eighth, the houses from 259 to some 400, and trade and who trusts whom to two and a half and four times what they were. That is the square of the sellers,
+and a cheaper pair does not take it away. What would is that a buyer asks only the few who sell cheapest, or those from whom he has always bought; it changes histories.
+
+**Why it grew.** Three in five of the merchants' houses did not earn half a living and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
+empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
+their number settles.
+
+**What was cut,** each a commit that changes no history. The largest first.
+
+| What was done in vain | |
+|---|---|
+| Of every good, every family asked each of its eight benches what of it is theirs, also where none lay in the house, and where no bench has a use for it | `Group::worked`, `Group::benched_of` |
+| Whenever a field changed its market every group of the town was copied whole, before it was known whether anybody goes along | `people/along.rs`, `cut` |
+| At every stall for every buyer all his promises were gone through, and for each two a tree of all pairs of the country was searched. Now each seller and each buyer is looked up once for the day, and what a seller knows of his buyers lies side by side | `world/market_day.rs`, `who_trusts_whom`; `cost::seller` |
+| Every house asked some thousand times a day what the carriers of two towns want for a tonne, by place on the cart, and got the same few numbers | `trade/legs.rs`, `ask_at_inns` |
+| Each day the whole larder was gone through to see whether something of it was grown and met that day | `people/own.rs`, `sell` |
+| A purse was found at the desk of its town by halving a list of ten thousand | `books/desk.rs`, `places` |
+| The three tanners whom a mill owes for hides were looked for among the wages of its hundred hands | `Books::on_trust` |
+| Farmers who wanted a lake for their fields had it reckoned behind walls of up to sixty metres when one of twelve held water enough. In dry country more of them ask every year, and by 1754 it was 4 in 100 of all work | `cost/dams.rs`, `best_dam` |
+
+**Who trusts whom** still goes by pair, but a pair is a few sums now and one look into a short list, and whoever owes more than he has is told no before that. It still grows with sellers times buyers.
+
+**What is left is flat.** After these cuts no single function takes much more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, before `quick_year` has kept with each what follows from its stages) and what families buy (8). `ask.py` and `prof.py` in
+`D:/WS/isostate-work/scratch/quick-shops` say of any function who calls it and where its time goes.
+
 ## The small hours of 25 December 2026: people, and the plans of builders
 
 Seconds of work on one thread in 1751 (`--stopwatch --work`): main of half past two that night (558d1209), the same with the first cuts of `quick_shops` (books, trade, markets, benches), and with
