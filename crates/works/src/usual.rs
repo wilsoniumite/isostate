@@ -44,8 +44,10 @@ struct Way {
     hours: Vec<(TradeId, f64)>,
     /// Pounds for a measure of the main thing, everything counted.
     each: f64,
-    /// Which part of all that is made here is made in this way.
+    /// Which part of all that is made here is made in this way. Where it `hangs` on something that only falls off beside
+    /// something else that is as far as there is enough of that ([`OldYear::fed`]), and the shares of the others are among themselves.
     share: f64,
+    hangs: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,9 +102,11 @@ pub struct OldYear {
     owners: f64,
     /// The part of the rents of the land that there is coin for in the end.
     pays_rent: f64,
-    /// By good: does it come only beside something else that is made here, so that nobody can have more of it by
-    /// making more?
-    falls_off: Vec<bool>,
+    /// By recipe: how far a way that takes something which only falls off beside something else is gone, by how much of that there
+    /// is. 1 for all others ([`Plan::ration`]).
+    fed: Vec<f64>,
+    /// By good: of what there is of it, the part that somebody takes. 1 where nobody has reckoned yet.
+    taken: Vec<f64>,
 }
 
 struct Plan<'a> {
@@ -114,6 +118,9 @@ struct Plan<'a> {
     ways: Vec<Vec<Vec<Way>>>,
     /// By good.
     pits: Vec<Vec<Pit>>,
+    /// By good: does it come only beside something else that is made here, so that nobody can have more of it by
+    /// making more?
+    falls_off: Vec<bool>,
     /// Hours that a measure takes which grows by itself and is only felled.
     felled: Vec<f64>,
     /// By good: is it sent from town to town?
@@ -160,7 +167,8 @@ impl OldYear {
             // A guess, and soon forgotten: a sixth of what everybody earns.
             owners: people * look.given(&FIRST_BUDGET) * look.given(&FIRST_WAGE) / 6.0,
             pays_rent: 1.0,
-            falls_off: vec![false; facts.goods.len()],
+            fed: vec![1.0; facts.recipes.len()],
+            taken: vec![1.0; facts.goods.len()],
         }
     }
 
@@ -168,8 +176,11 @@ impl OldYear {
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
-        let falls_off = plan.falls_off();
-        self.falls_off = falls_off;
+        let there = self.there(asks);
+        for (g, taken) in self.taken.iter_mut().enumerate() {
+            let now = if there[g] > 0.0 { (self.need.iter().map(|t| t[g]).sum::<f64>() / there[g]).min(1.0) } else { 1.0 };
+            *taken += (now - *taken) * TOWARDS;
+        }
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
@@ -183,10 +194,6 @@ impl OldYear {
     /// Of what only falls off beside something else, or lies in few places: how many times what there
     /// is of it is wanted in the whole country. `ground` are the goods of the land of which there is what the
     /// ground bears for them, and `caught` those of which the water has only so many.
-    ///
-    /// What falls off in a works is among them. The seed that a gin leaves over once cost a quarter of the cotton however much of it
-    /// was asked for. So the country of 1900 pressed four fifths of its oil out of cotton seed, and there was a tenth of that seed; a
-    /// quarter of all that people meant to eat was in it. Its lamps burnt on diesel that nobody had boiled out of anything.
     pub fn wanted_over(&self, asks: &YearAsks, ground: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
         let mut there = self.there(asks);
         let need = |g: usize| self.need.iter().map(|t| t[g]).sum::<f64>();
@@ -199,7 +206,7 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || self.falls_off[*g] || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.
@@ -219,10 +226,13 @@ impl OldYear {
         let facts = look.facts;
         let grown = |g: GoodId| bears[g.index()] || asks.land.iter().any(|l| l.felled.iter().any(|f| f.0 == g));
         let dug = |g: GoodId| !pits_of(look, g, &self.shows).is_empty();
-        // Left over from something else: rags of worn cloth, tar of a charcoal heap.
-        let usual = |r: &facts::Recipe| !r.forbidden && known(look, TownId(0), &r.knows);
+        // Left over from something else: rags of worn cloth, tar of a charcoal heap. But not from what is dug where nothing lies: every
+        // country without a drop of oil once had gas and diesel to burn, for a well leaves gas over, and in 1900 most of its fires and
+        // lamps went by them in the plan. On the first market day there was none.
+        let lies = self.ores(look);
+        let usual = |r: &facts::Recipe| !r.forbidden && known(look, TownId(0), &r.knows) && r.digs.is_none_or(|ore| lies[ore.index()]);
         let left = |g: GoodId| facts.recipes.rows().iter().any(|r| usual(r) && r.makes.iter().skip(1).any(|m| m.0 == g) && r.takes.iter().all(|t| priced(look, t.0)));
-        facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g).is_empty())).collect()
+        facts.goods.ids().filter(|g| priced(look, *g) && !grown(*g) && !left(*g) && !dug(*g) && (0..opening.towns.len()).all(|t| ways_of(look, asks, TownId::new(t), *g, &[]).is_empty())).collect()
     }
 
     /// For every way of making something at a bench at home: the hours of a run as one pair of hands does it,
@@ -275,17 +285,39 @@ impl<'a> Plan<'a> {
     fn draw(look: &'a Look<'a>, opening: &Opening, asks: &'a YearAsks<'a>, y: &'a mut OldYear) -> Plan<'a> {
         let facts = look.facts;
         let towns = opening.towns.len();
-        let ways: Vec<Vec<Vec<Way>>> = (0..towns)
-            .into_par_iter()
-            .map(|t| {
-                let mut ways: Vec<Vec<Way>> = facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g)).collect();
-                leave_out_rings(facts, &mut ways);
-                ways
-            })
-            .collect();
-        let pits = facts.goods.ids().map(|g| pits_of(look, g, &y.shows)).collect();
+        let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| ways_of(look, asks, TownId::new(t), g, &y.taken)).collect()).collect();
+        let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| pits_of(look, g, &y.shows)).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
+        let mut falls_off = vec![false; facts.goods.len()];
+        for r in facts.recipes.rows().iter().filter(|r| !r.forbidden) { for (g, _) in r.makes.iter().skip(1) { falls_off[g.index()] = true; } }
+        for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { falls_off[g.index()] = false; }
+        for (g, falls) in falls_off.iter_mut().enumerate() { *falls &= felled[g] <= 0.0 && Vec::is_empty(&pits[g]) && ways.iter().all(|t| t[g].is_empty()); }
+        // What costs far more than the cheapest is no way of the country. But where the cheapest hangs on what falls off beside
+        // something else, the others are held against one another alone, for most of the good will have to come by them.
+        let (hardly, sharply) = (look.given(&HARDLY), look.given(&SHARPLY));
+        ways.par_iter_mut().enumerate().for_each(|(t, town)| {
+            let common = |list: &mut Vec<Way>| {
+                let Some(least) = list.first().map(|w| w.each) else { return };
+                for w in list.iter_mut() { w.share = maths::pow(least / w.each, sharply); }
+                new_and_plain(look, TownId::new(t), list);
+                let all: f64 = list.iter().map(|w| w.share).sum();
+                for w in list.iter_mut() { w.share /= all.max(1e-12); }
+            };
+            for list in town.iter_mut() {
+                for w in list.iter_mut() { w.hangs = made_of(facts, w.recipe).is_some_and(|g| falls_off[g.index()]); }
+                let mut firm: Vec<Way> = if list.iter().any(|w| w.hangs) { list.iter().filter(|w| !w.hangs).cloned().collect() } else { Vec::new() };
+                common(list);
+                common(&mut firm);
+                let most = |list: &[Way]| list.iter().map(|w| w.share).fold(0.0, f64::max);
+                let (of_all, of_firm) = (most(list) * hardly, most(&firm) * hardly);
+                if !firm.is_empty() { list.retain(|w| w.hangs); }
+                list.retain(|w| w.share >= of_all);
+                list.extend(firm.into_iter().filter(|w| w.share >= of_firm));
+                list.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
+            }
+            leave_out_rings(facts, town);
+        });
         let kept = (0..towns).into_par_iter().map(|t| facts.builds.ids().map(|b| wears(look, TownId::new(t), b)).collect()).collect();
         let at: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
         // To the next town, on the middle.
@@ -309,6 +341,7 @@ impl<'a> Plan<'a> {
             at,
             ways,
             pits,
+            falls_off,
             felled,
             kept,
             wages: facts.trades.ids().map(|k| cost::wage(look, TownId(0), k)).collect(),
@@ -319,14 +352,20 @@ impl<'a> Plan<'a> {
         }
     }
 
-    /// Which goods nobody here makes for their own sake, digs, fells or grows, though some recipe leaves them over.
-    fn falls_off(&self) -> Vec<bool> {
-        let facts = self.look.facts;
-        let mut left = vec![false; facts.goods.len()];
-        for r in facts.recipes.rows().iter().filter(|r| !r.forbidden) { for (g, _) in r.makes.iter().skip(1) { left[g.index()] = true; } }
-        for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { left[g.index()] = false; }
-        for (g, left) in left.iter_mut().enumerate() { *left &= self.felled[g] <= 0.0 && self.pits[g].is_empty() && self.ways.iter().all(|t| t[g].is_empty()); }
-        left
+    /// Nobody presses seed that is not there. Whatever only falls off beside something else is shared among the ways that take it, and what
+    /// they cannot make of it is made in another way.
+    ///
+    /// By its price such a thing says nothing of how little of it there is: the seed that a gin leaves over is worth some part of the cotton. So
+    /// the country of 1900 pressed four fifths of its oil out of cotton seed, of which it had a tenth, and a quarter of all that people
+    /// meant to eat was in that oil. Its current came of diesel that nobody had boiled out of anything.
+    fn ration(&mut self) {
+        let there = self.y.there(self.asks);
+        let need = |g: usize| self.y.need.iter().map(|t| t[g]).sum::<f64>();
+        let part: Vec<f64> = (0..there.len()).map(|g| if self.falls_off[g] { (there[g] / need(g).max(1e-9)).clamp(0.05, 4.0) } else { f64::INFINITY }).collect();
+        for (n, fed) in self.y.fed.iter_mut().enumerate() {
+            let Some(least) = made_of(self.look.facts, RecipeId::new(n)).map(|g| part[g.index()]).filter(|p| p.is_finite()) else { continue };
+            *fed = (*fed * maths::sqrt(least)).clamp(1e-9, 1.0);
+        }
     }
 
     fn price(&self, t: usize, g: GoodId) -> f64 { crate::sums::good_line(self.look, TownId::new(t), g).price.map_or(0.0, Price::to_f64) }
@@ -336,7 +375,10 @@ impl<'a> Plan<'a> {
     /// Once round: what is bought, what is made, who makes it, what they have for it.
     fn go_round(&mut self) {
         let (wanted, sold) = self.bought();
-        for _ in 0..STEPS { self.step_down(&wanted); }
+        for _ in 0..STEPS {
+            self.step_down(&wanted);
+            self.ration();
+        }
         let hours = self.hours();
         // Of every pound that is paid for something in the end, so much went to those who worked
         // for it. The rest is rent, and what is asked for waiting.
@@ -541,11 +583,14 @@ impl<'a> Plan<'a> {
     fn parts(&self, t: usize, g: usize, much: f64) -> Vec<(&Way, f64)> {
         let mut list: Vec<&Way> = self.ways[t][g].iter().collect();
         loop {
-            let all: f64 = list.iter().map(|w| w.share).sum();
-            let small = |w: &&Way| much * w.share / all < self.least(w);
-            match (0..list.len()).rev().find(|n| small(&list[*n])) {
+            let sum = |hangs: bool| list.iter().filter(|w| w.hangs == hangs).map(|w| if hangs { w.share * self.y.fed[w.recipe.index()] } else { w.share }).sum::<f64>();
+            let (hang, firm) = (sum(true), sum(false));
+            let of_hang = if firm > 0.0 { hang.min(1.0) } else { 1.0 };
+            let part = |w: &Way| if w.hangs { w.share * self.y.fed[w.recipe.index()] / hang.max(f64::MIN_POSITIVE) * of_hang } else { w.share / firm.max(f64::MIN_POSITIVE) * (1.0 - of_hang) };
+            // The one goes first that has least of it, the dearer of two.
+            match (0..list.len()).filter(|n| much * part(list[*n]) < self.least(list[*n])).min_by(|a, b| part(list[*a]).total_cmp(&part(list[*b])).then(b.cmp(a))) {
                 Some(n) if list.len() > 1 => { list.remove(n); }
-                _ => return list.into_iter().map(|w| (w, much * w.share / all)).collect(),
+                _ => return list.iter().map(|w| (*w, much * part(w))).collect(),
             }
         }
     }
@@ -846,15 +891,24 @@ fn lives_on(look: &Look, asks: &YearAsks, town: TownId, w: &Living) -> (board::B
 /// How much more an owner's household lives on than another owner's: landlords beside masters.
 fn rich(look: &Look, lives: LivesOn) -> f64 { if lives == LivesOn::Property { 1.0 } else { look.given(&MASTERS_LIVE) } }
 
+/// What a thing is made of: of all that goes into a run, what weighs most.
+fn made_of(facts: &facts::Catalogue, recipe: RecipeId) -> Option<GoodId> {
+    let weighs = |t: &(GoodId, f64)| facts.goods[t.0].weight_t * t.1;
+    facts.recipes[recipe].takes.iter().max_by(|a, b| weighs(a).total_cmp(&weighs(b)).then(b.0.cmp(&a.0))).map(|t| t.0)
+}
+
 /// Pounds for a tonne and a kilometre from town to town.
 fn tonne_km(look: &Look, asks: &YearAsks) -> f64 {
     let goods: f64 = asks.carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum();
     goods + asks.carts.hours.iter().map(|(k, h)| h * cost::wage(look, TownId(0), *k)).sum::<f64>()
 }
 
-/// The ways of making a good that cost least in a town, everything counted, the cheapest first: at
+/// The ways of making a good in a town, each with what it costs, everything counted, the cheapest first: at
 /// somebody's bench, in a plant, or in a yard of the farms. None for what is only dug or grown.
-fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way> {
+///
+/// What falls off beside it brings something in as far as somebody takes it (`taken`, by good). In the country of 1900 oil out of cotton
+/// seed cost nothing once, since the cake that is left was sold, eleven times as much of it as the beasts could eat.
+fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f64]) -> Vec<Way> {
     let facts = look.facts;
     let common = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map_or(look.given(&FIRST_WAGE), |(id, _)| cost::wage(look, town, id));
     let mut out: Vec<Way> = Vec::new();
@@ -880,7 +934,8 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
         let size = match place { Place::Home => 1.0, Place::Plant(b) | Place::Yard(b) => 1.0f64.clamp(facts.builds[b].sizes[0], facts.builds[b].sizes[1].max(facts.builds[b].sizes[0])) };
         let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
         let Some(mut run) = cost::run(look, &ask) else { continue };
-        let mut each = run.each;
+        let in_vain: f64 = r.makes[1..].iter().map(|(g, n)| n * cost::fetches(look, town, *g) * (1.0 - taken.get(g.index()).copied().unwrap_or(1.0))).sum();
+        let mut each = if in_vain > 0.0 { ((run.whole + in_vain) / r.makes[0].1).max(run.each) } else { run.each };
         if place == Place::Home {
             // Whoever makes it does all of it himself, in hours between meals that cost little, or in those of
             // somebody who has learnt it and would be paid for them elsewhere.
@@ -889,7 +944,7 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
             let worth: f64 = run.hands.iter().map(|(t, h)| h * asks.folk.at_home(look, *t, cost::wage(look, town, *t), common)).sum();
             each += (worth - paid) / r.makes[0].1;
         }
-        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0 }); }
+        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0, hangs: false }); }
     }
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
     // Ways that differ only in what they do without are one: where stainless steel is to be had nobody
@@ -898,8 +953,6 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId) -> Vec<Way>
     out.retain(|w| seen.insert(facts::load::kind_name(&facts.recipes[w.recipe].name)));
     let Some(least) = out.first().map(|w| w.each) else { return out };
     for w in &mut out { w.share = maths::pow(least / w.each, look.given(&SHARPLY)); }
-    new_and_plain(look, town, &mut out);
-    out.retain(|w| w.share >= look.given(&HARDLY));
     out
 }
 
