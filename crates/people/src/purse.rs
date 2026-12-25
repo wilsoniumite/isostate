@@ -39,6 +39,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.savings.clear();
     g.lets.clear();
     (g.saved, g.lends, g.lent, g.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
+    let mut firms: Vec<(DealId, FirmId, u32)> = Vec::new();
     for id in books.is_owed(who) {
         let deal = books.deal(id);
         if deal.ended.is_some() {
@@ -50,8 +51,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Job { trade, hours_a_day, wage } => {
                 // A part of it may be paid in corn, and lies in the larder already.
                 let corn = ctx.look.board.in_corn(id);
+                // And one who lives with his master has bed and board, which is no coin but worth as much.
+                let table = ctx.look.board.at_table(id).0;
                 g.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
-                g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn) as f32 });
+                g.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn + table) as f32 });
             }
             // Behind doors that are shut lies nothing that anybody could spend. What comes of it comes as coin.
             Terms::Savings { .. } if matches!(deal.from, Party::Bank(bank) if books.is_shut(bank)) => {}
@@ -83,7 +86,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                     g.lets.push(street);
                 }
             }
-            Terms::Owned { .. } => g.owns = true,
+            Terms::Owned { of, parts } => {
+                g.owns = true;
+                if let Party::Firm(firm) = of { firms.push((id, firm, parts)); }
+            }
             // A promise of others for goods, bought of whoever had it. It is paid in one sum.
             Terms::Trust { owed, .. } => g.lent += owed,
             // A debtor who is behind brings no interest.
@@ -94,6 +100,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
+    crate::shop::reads(ctx, g, &firms);
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }
@@ -110,12 +117,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     }
     // The carrier comes round once a week, and is paid for what he brought and took.
     let carried = std::mem::take(&mut g.carried_t) as f64;
-    if let Some(c) = ctx.look.board.carters.get(g.kind.town)
-        && let (Some(to), freight) = (c.purse, Coin::from_f64(carried * c.tonne as f64))
-        && freight.is_some()
-    {
-        tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight });
-    }
+    let round = ctx.look.board.carters.get(g.kind.town).and_then(|c| Some((c.purse?, Coin::from_f64(carried * c.tonne as f64))));
+    Group::glide(&mut g.freight, round.map_or(0.0, |r| r.1.to_f64()) * WEEKS, ctx.given(&INCOME_WEEKS));
+    if let Some((to, freight)) = round.filter(|r| r.1.is_some()) { tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight }); }
     // Not theirs is what they owe for stuff that is worked up and sold, nor what new stuff costs for it.
     g.last_coin = (books.coin(purse) + g.saved - Coin::from_f64(g.bound.max(g.turns) as f64)).at_least_none();
     // Rents from houses in other towns come into purses there. They are sent home.
@@ -175,8 +179,13 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
     for ((now, want), aisle) in g.wants.iter_mut().zip(&ctx.kit.wants).zip(&town.shelf.aisles) {
         now.heads = ((young * want.young + grown + old * want.old) * aisle.cold) as f32;
-        now.least = (want.least * now.heads as f64) as f32;
     }
+    // Journeymen and boys sleep and eat with their masters: what they want of bread, of a warm room and of the bed in it is wanted there and not here.
+    let more = crate::shop::at_table(ctx, town, g);
+    for w in [ctx.kit.food, ctx.kit.table, ctx.kit.warmth, ctx.kit.room].into_iter().flatten() {
+        g.wants[w].heads = (g.wants[w].heads as f64 + more * town.shelf.aisles.get(w).map_or(1.0, |a| a.cold)).max(0.0) as f32;
+    }
+    for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.least = (want.least * now.heads as f64) as f32; }
     // Whoever works with his back eats more before he has enough.
     let strength = ctx.kit.strength_of(g.kind.lives, g.kind.trade);
     for (now, want) in g.wants.iter_mut().zip(&ctx.kit.wants) { now.hard = (1.0 + want.by_work * strength) as f32; }
@@ -187,7 +196,7 @@ pub(crate) fn heads(ctx: &Ctx, town: &Town, g: &mut Group) {
     // Servants sleep where they serve.
     if let Some(w) = ctx.kit.room { g.wants[w].heads *= (1.0 - crate::servants::live_in(ctx, g)) as f32; }
     let (child, aged) = ctx.kit.food.map_or((1.0, 1.0), |w| (ctx.kit.wants[w].young, ctx.kit.wants[w].old));
-    g.mouths = (young * child + grown + old * aged) as f32;
+    g.mouths = (young * child + grown + old * aged + more).max(0.0) as f32;
 }
 
 /// Units a year of one want at a price: the least, bought in its cheapest form, and what is

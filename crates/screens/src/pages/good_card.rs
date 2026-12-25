@@ -248,22 +248,25 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     let Some(at) = town.or_else(|| o.makers.first().map(|m| m.0)).or_else(|| b.towns_alive().next().map(|t| t.0)) else { return El::Nothing };
     let all = f.find.made_by.get(good).cloned().unwrap_or_default();
     let known = |r: RecipeId| f.recipes[r].knows.iter().all(|i| b.towns_alive().any(|(t, _)| b.knows(t, *i)));
-    let whole: f64 = o.ways.iter().map(|w| w.1).sum();
+    // Of all that is made: works say how much they make by which way, and what they do not make is made at benches at home.
+    let in_works: f64 = o.ways.iter().map(|w| w.1).sum();
+    let whole = in_works.max(o.made);
     let kwh = tool::power(c.sight, at, &tool::IN_A_WORKS);
     let mut sorted: Vec<(RecipeId, Option<f64>, f64)> = all.iter().copied().filter(|r| known(*r)).map(|r| (r, run_cost(c, at, r, kwh), o.ways.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1 / whole.max(1e-9)))).collect();
     sorted.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.unwrap_or(f64::INFINITY).total_cmp(&b.1.unwrap_or(f64::INFINITY))).then(a.0.cmp(&b.0)));
     // One way of digging is written out for many depths, and one of making for each metal that would do
-    // and for each thing that it can do without. The one most used stands for all, or the cheapest.
-    let way = |r: RecipeId| facts::load::plain_name(&f.recipes[r].name);
-    let mut at_row: BTreeMap<&str, usize> = BTreeMap::new();
+    // and for each thing that it can do without. The one most used stands for all, or the cheapest. What is done at home and what is done so in a shop stand apart.
+    let way = |r: RecipeId| (facts::load::plain_name(&f.recipes[r].name), f.recipes[r].name.contains("+hired_hands"));
+    let mut at_row: BTreeMap<(&str, bool), usize> = BTreeMap::new();
     let mut rows: Vec<(RecipeId, Option<f64>, f64, BTreeSet<&str>)> = Vec::new();
     for one in sorted {
         let kind = facts::load::way_name(&f.recipes[one.0].name);
         let n = *at_row.entry(way(one.0)).or_insert(rows.len());
         if n < rows.len() { rows[n].2 += one.2; rows[n].3.insert(kind); } else { rows.push((one.0, one.1, one.2, BTreeSet::from([kind]))); }
     }
-    let unknown = all.iter().map(|r| way(*r)).collect::<BTreeSet<&str>>().len() - rows.len();
+    let unknown = all.iter().map(|r| way(*r)).collect::<BTreeSet<(&str, bool)>>().len() - rows.len();
     let mut out = vec![El::Rule, term(c.w("good.recipes"), TextLook::Heading, tip("good.recipes"))];
+    if whole - in_works > 0.01 * whole { out.push(pair(term(c.w("good.recipes.at_home"), TextLook::Body, tip("good.recipes.at_home")), small(c.num((whole - in_works) / whole, Unit::Share)))); }
     for (r, cost, share, kinds) in rows.iter().take(8) {
         let recipe = &f.recipes[*r];
         let look = if recipe.forbidden { TextLook::Bad } else { TextLook::Body };

@@ -219,8 +219,8 @@ impl Towns {
                 let t = &me.towns[id];
                 let mut d = TownDay::default();
                 let w = today.wares;
-                let (homes, shops) = (look.meets(id, w.home), look.meets(id, w.shop));
-                if homes || shops { d.letting = Some(rooms::market(me, look, today, id, homes, shops)); }
+                let meets = rooms::Meets { homes: look.meets(id, w.home), shops: look.meets(id, w.shop), lanes: look.meets(id, w.lane) };
+                if meets.homes || meets.shops || meets.lanes { d.letting = Some(rooms::market(me, look, today, id, meets)); }
                 if look.meets(id, w.works_ground) { ground::offer(me, look, id, true, w.works_ground, &mut d.tray); }
                 if look.meets(id, w.town_ground) { ground::offer(me, look, id, false, w.town_ground, &mut d.tray); }
                 // A town that found nothing to build with looks again before long.
@@ -498,14 +498,16 @@ impl Part for Towns {
             // The streets lie. By the second evening it stands on the board who lives from property,
             // and the houses along them are theirs; on the third they stand.
             Some(1) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(2) }
-            // And on the fourth it is known who lives in them.
-            Some(3) => { first::count_rooms(self, look, tray); None }
+            // And as soon as the bargains of the country stand in the books it is known who lives in them. That is no round with a number: when one more
+            // came before it the towns counted a round too early, by leases that nobody had yet, and Taronmeet had 23,122 people for one evening.
+            // Where nobody hired or let anything that evening, on new land, it is the day after.
+            Some(3..) if !done.trades.is_empty() || look.day > self.began => { first::count_rooms(self, look, tray); None }
             Some(n) => Some(n + 1),
             None => None,
         };
     }
 
-    fn engage(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
+    fn house(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
@@ -515,8 +517,10 @@ impl Part for Towns {
         sale::at_home(night, board);
         board.lane_of.grow_to(self.streets.len(), None);
         for (id, a) in self.streets.iter() { board.lane_of[id] = a.as_ref().and_then(|a| a.village); }
+        let mut villages = vec![0u32; self.towns.len()];
         for (id, v) in self.villages.iter() {
             let town = self.sells.get(v.tract).copied().flatten();
+            if let Some(t) = town.filter(|_| v.stands() && v.market.is_none() && v.everybody() > 0) { villages[t.index()] += 1; }
             match board.villages.get_mut(id) {
                 Some(line) => {
                     if line.name != v.name { line.name = v.name.clone(); }
@@ -554,6 +558,11 @@ impl Part for Towns {
                     ground: [Price::default(); 2],
                     rooms: 0,
                     rooms_empty: 0,
+                    lane_rooms: 0,
+                    lane_rooms_empty: 0,
+                    walk: 0.0,
+                    near: 0.0,
+                    villages: 0,
                     harbour: t.harbour,
                     seat: false,
                 });
@@ -575,6 +584,8 @@ impl Part for Towns {
             line.ground = [Price::from_f64(t.curve.middle()), Price::from_f64(t.curve.edge())];
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
+            (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
+            (line.walk, line.near, line.villages) = (t.walk, t.near, villages[id.index()]);
             line.harbour = t.harbour;
             line.seat = seat;
         }
@@ -680,6 +691,11 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         ground: [Price::default(); 2],
         rooms: 0,
         rooms_empty: 0,
+        lane_rooms: 0,
+        lane_rooms_empty: 0,
+        walk: 0.0,
+        near: 0.0,
+        villages: 0,
         harbour: place::has_landing(land, f.at),
         seat: false,
     };

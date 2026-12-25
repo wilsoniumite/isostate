@@ -4,6 +4,9 @@
 //! The books of the ground hold an outline and a year, and no more. What stands inside
 //! follows from what comes there: rails or water, people or tonnes, and how much of each.
 
+use super::around::{Around, Runs, all_of};
+use super::course::Course;
+use super::given::DROPS_T;
 use super::index::Here;
 use super::put::*;
 use super::yard::Yard;
@@ -16,9 +19,13 @@ use board::Thing;
 use facts::Medium;
 use kit::{Detail, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
+use ways::NodeWhat;
+
+/// A station with less ground than this has no yard for goods beside it.
+const GOODS_M2: f64 = 6_500.0;
 
 /// What comes to a place in a day by one medium.
-struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load }
+struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load, coal: f64 }
 
 fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
     let sight = here.sight;
@@ -32,12 +39,14 @@ fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
         let angle = l.line.at(along).map_or(0.0, |a| a.1);
         let (tonnes, people) = (seen::steps((l.tonnes[0] + l.tonnes[1]) as f64), seen::steps((l.people[0] + l.people[1]) as f64));
         let load = here.ix.carried(sight, id).map_or(Load::Crates, |c| (0..c[0].len()).max_by(|a, b| (c[0][*a] + c[1][*a]).total_cmp(&(c[0][*b] + c[1][*b]))).map_or(Load::Crates, |i| inks::LOADS[i]));
+        // Of that, coal, whichever way it goes.
+        let coal = here.ix.carried(sight, id).map_or(0.0, |c| (0..2).map(|way| seen::steps(l.tonnes[way] as f64) * c[way][Load::Coal as usize] as f64).sum::<f64>());
         match &mut best {
             Some(b) => {
                 if tonnes + people > b.tonnes + b.people { (b.angle, b.at, b.load) = (angle, at, load); }
-                (b.tonnes, b.people) = (b.tonnes + tonnes, b.people + people);
+                (b.tonnes, b.people, b.coal) = (b.tonnes + tonnes, b.people + people, b.coal.max(coal));
             }
-            None => best = Some(Comes { angle, tonnes, people, at, load }),
+            None => best = Some(Comes { angle, tonnes, people, at, load, coal }),
         }
     }
     best
@@ -56,14 +65,14 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let (frame, level) = (yard.frame, site.level_m);
     let own = luck(site.key, "a station");
     let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
-    let (angle, tonnes, travellers, load) = rail.map_or((frame.angle, 0.0, 50.0, Load::Crates), |c| (c.angle, c.tonnes, c.people, c.load));
+    let (angle, tonnes, travellers, load, coal) = rail.map_or((frame.angle, 0.0, 50.0, Load::Crates, 0.0), |c| (c.angle, c.tonnes, c.people, c.load, c.coal));
     // Do the tracks run along the gate side, or into the yard?
     let along = off(angle, frame.angle);
     let runs_along = along.abs() < QUARTER / 2.0 || along.abs() > QUARTER * 1.5;
     let size = if travellers > 40_000.0 { 4 } else if travellers > 9000.0 { 3 } else if travellers > 1500.0 { 2 } else if travellers > 200.0 { 1 } else { 0 };
     // The outline decides in the end: a yard has no station house, and a small one no hall.
     let passengers = travellers >= 1.0 || tonnes <= 0.0;
-    let goods = tonnes > 0.0 && (site.edge.area_m2() > 6_500.0 || !passengers);
+    let goods = tonnes > 0.0 && (site.edge.area_m2() > GOODS_M2 || !passengers);
 
     if passengers {
         let mut size: u8 = size;
@@ -89,6 +98,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             size -= 1;
         }
     }
+    // What most of the wagons bring has the best place after the travellers.
+    let drops = goods && rising.is_none() && coal_drops(b, here, &mut yard, site, coal, runs_along, level, own, of);
     // Engines drink, and stand under a roof at night.
     if rising.is_none() && (1840..1966).contains(&year) && tonnes + travellers > 300.0 {
         if let Some(o) = yard.take(16.0, 16.0, [whole.u1 - 12.0, whole.v1 - 12.0], 0.8) {
@@ -110,7 +121,9 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let long = whole.wide().max(whole.deep()) * 0.75;
     let shed_near = [whole.u0 + whole.wide() * 0.25, whole.v1 - 14.0];
     let shed = if built < 1930 { PlantWhat::Workshop } else { PlantWhat::Shed };
-    let shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    let mut shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    // Beside the drops it is as long as there is still room for.
+    while drops && shed_long > 9.0 && yard.find(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0).is_none() && yard.find(9.0 * LARGE, shed_long * LARGE, shed_near, 1.0).is_none() { shed_long *= 0.8; }
     if let Some((o, turned)) = yard.take_either(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0) {
         let [u, v] = o.middle();
         let wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
@@ -144,6 +157,97 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             Item::new(wagon(if full { load } else { Load::Empty }), place(x), angle, of).level(level).put(b);
         }
         Item::new(PieceWhat::Way(WayPart::BufferStop), place(run / 2.0 - 1.2), angle + maths::PI, of).level(level).put(b);
+    }
+}
+
+/// Where a town's coal comes by rail its merchants have bays under a raised line, and their carts back up to
+/// them. That was over when houses were warmed by other things and lorries brought what was left.
+#[allow(clippy::too_many_arguments)]
+fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f64, runs_along: bool, level: f32, own: Chance, of: Thing) -> bool {
+    if coal < DROPS_T.value * 0.5 || !(1826..1968).contains(&here.year) || site.town.is_none() { return false; }
+    let ink = match site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall) { stone @ (Ink::GreyStone | Ink::PaleStone) => stone, brick => brick };
+    let whole = yard.span();
+    let mut bays = (coal / DROPS_T.value).ceil().clamp(2.0, 8.0) as u8;
+    while bays >= 2 {
+        let what = PieceWhat::Way(WayPart::CoalDrops { bays, ink });
+        // Before the bays there has to be room for a cart to turn.
+        const TURNS_M: f64 = 7.0;
+        let [long, deep] = takes(b, &what);
+        let near = [whole.u0 + whole.wide() * 0.6, whole.v0 + whole.deep() * 0.45];
+        let mut lie = |along: bool| if along { yard.take(long, deep + TURNS_M, near, 0.6) } else { yard.take(deep + TURNS_M, long, near, 0.6) }.map(|o| (o, along));
+        if let Some((o, runs_along)) = lie(runs_along).or_else(|| lie(!runs_along)) {
+            let [u, v] = o.middle();
+            let frame = yard.frame;
+            // It looks at the gate side, where the carts come from; or along the yard if the rails run into it.
+            let faces = if runs_along { frame.angle - QUARTER } else { frame.angle };
+            let at = if runs_along { frame.spot(u, v + TURNS_M / 2.0) } else { frame.spot(u - TURNS_M / 2.0, v) };
+            Item::new(what, at, faces, of).turn(turn_of(own.why("coal drops"))).level(level).put(b);
+            let year = here.year;
+            let cart = PieceWhat::Vehicle(Vehicle { what: if year < 1925 { VehicleWhat::Cart } else { VehicleWhat::Lorry }, decade: decade(year - 6), load: Load::Coal });
+            for i in 0..(bays as usize).div_ceil(3) {
+                let k = own.why("which bay a cart stands at").nth(i as i64).between(-0.05, 0.42) * long;
+                let at = if runs_along { frame.spot(u - k, v - deep / 2.0 + 1.0) } else { frame.spot(u + deep / 2.0 - 1.0, v - k) };
+                if b.detail != Detail::Far { Item::new(cart.clone(), at, faces, of).turn(turn_of(own.nth(i as i64))).level(level).put(b); }
+            }
+            return true;
+        }
+        bays -= 1;
+    }
+    false
+}
+
+/// The same where the station of a town has no yard: beside the line, on the nearest free ground before it.
+pub(super) fn drops_by_the_line(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half: f64, of: Thing) {
+    let sight = here.sight;
+    if b.detail == Detail::Far || !(1826..1968).contains(&here.year) { return; }
+    let link = &sight.ways.links[id];
+    let coal = |id: LinkId| here.ix.carried(sight, id).map_or(0.0, |c| (0..2).map(|way| seen::steps(sight.ways.links[id].tonnes[way] as f64) * c[way][Load::Coal as usize] as f64).sum::<f64>());
+    let own_coal = coal(id);
+    if own_coal < DROPS_T.value * 0.5 { return; }
+    for end in [0usize, 1] {
+        let node = &sight.ways.nodes[link.ends[end]];
+        let NodeWhat::Station(station) = node.what else { continue };
+        let Some(site) = sight.land.sites.get(station) else { continue };
+        let Some(town) = site.town.filter(|_| site.edge.area_m2() <= GOODS_M2) else { continue };
+        // Of several railways that meet there the one that brings the most.
+        let more = |o: &LinkId| *o != id && sight.facts.way_kinds.get(sight.ways.links[*o].kind).is_some_and(|k| k.medium == Medium::Rail) && sight.ways.links[*o].closed.is_none_or(|c| c > sight.day) && (coal(*o), std::cmp::Reverse(*o)).partial_cmp(&(own_coal, std::cmp::Reverse(id))) == Some(std::cmp::Ordering::Greater);
+        if node.links.iter().any(more) { continue; }
+        let ink = match here.face(town).map_or(Ink::RedBrick, |f| f.wall) { stone @ (Ink::GreyStone | Ink::PaleStone) => stone, brick => brick };
+        let bays = (own_coal / DROPS_T.value).ceil().clamp(2.0, 8.0) as u8;
+        let what = PieceWhat::Way(WayPart::CoalDrops { bays, ink });
+        let [long, deep] = takes(b, &what);
+        let (wide, across) = (long + 14.0, deep + 20.0);
+        let own = luck(link.key, "coal drops").nth(end as i64);
+        let first = if own.happens(0.5) { 1.0 } else { -1.0 };
+        let found = (0..30).map(|k| 70.0 + long / 2.0 + 25.0 * k as f64).take_while(|m| *m < course.long * 0.45).find_map(|out| {
+            let m = if end == 0 { out } else { course.long - out };
+            if course.span(m).is_some() { return None; }
+            let (at, angle) = course.at(m);
+            // On a bank or in a cutting nobody could get to it with a cart.
+            if (course.level(m) - sight.land.height(at)).abs() > 1.5 { return None; }
+            [first, -first].into_iter().find_map(|side| {
+                let f = Frame::new(at.step(angle + side * QUARTER, half + 3.0 + across / 2.0), angle);
+                let ring = f.ring(Oblong::about(0.0, 0.0, wide, across));
+                let around = Around::of(here, &ring.bounds().grown(40.0));
+                let level = ring.0.iter().map(|s| sight.land.height(*s)).fold([f32::MAX, f32::MIN], |[lo, hi], h| [lo.min(h), hi.max(h)]);
+                (level[1] - level[0] < 3.0 && around.is_free_ring(sight, &ring, &|s| if s.of == Runs::Link(id) { 0.0 } else { all_of(s) })).then_some((f, side, ring, m))
+            })
+        });
+        let Some((f, side, ring, m)) = found else { continue };
+        let level = founded(b, &ring);
+        b.taken.push((ring, GroundInk::Gravel));
+        // The bays look away from the line, and the wagons are pushed up from it.
+        let back = f.spot(0.0, -side * (across / 2.0 - deep / 2.0 - 2.0));
+        let faces = f.angle + side * QUARTER;
+        Item::new(what, back, faces, of).turn(turn_of(own)).level(level).put(b);
+        let foot = back.step(f.angle, side * long / 2.0);
+        let (joins, _) = course.at((m + side * (long / 2.0 + 55.0)).clamp(0.0, course.long));
+        b.taken.push((Line(vec![joins, joins.toward(foot, 0.55).step(f.angle, -side * 6.0), foot]).strip(6.0), GroundInk::Ballast));
+        let cart = PieceWhat::Vehicle(Vehicle { what: if here.year < 1925 { VehicleWhat::Cart } else { VehicleWhat::Lorry }, decade: decade(here.year - 6), load: Load::Coal });
+        for i in 0..(bays as i64 + 2) / 3 {
+            let u = -side * own.why("which bay a cart stands at").nth(i).between(-0.05, 0.42) * long;
+            Item::new(cart.clone(), back.step(f.angle, u).step(faces, deep / 2.0 + 6.0), faces, of).turn(turn_of(own.nth(i))).level(level).put(b);
+        }
     }
 }
 

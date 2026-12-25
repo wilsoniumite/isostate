@@ -87,7 +87,7 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
             Some(n) => before.swap_remove(n),
             None => {
                 let ware = facts.find.trade_ware[trade];
-                Post { trade, ware, weekday: weekday(look, w.town, ware), want: 0.0, have: 0.0, usual: 0.0, over: 0, bidding: false, vain: 0 }
+                Post { trade, ware, weekday: weekday(look, w.town, ware), want: 0.0, have: 0.0, own: 0.0, boys: 0.0, usual: 0.0, over: 0, bidding: false, vain: 0 }
             }
         })
         .collect();
@@ -147,6 +147,7 @@ pub fn count(w: &mut Workplace, look: &Look) {
     for j in 0..w.jobs.len() {
         if let Some(p) = w.post(w.jobs[j].trade) { w.posts[p].have += w.jobs[j].hours; }
     }
+    crate::masters::spread(w);
 }
 
 /// Measures of a line's main product that its owner would like to have made this week.
@@ -250,6 +251,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
 
     // What is wanted, less what a cheaper plant under this roof will make of it.
     let s = w.shelf(main)?;
+    let roofed = crate::premises::roofed(id, w, look);
     let line = &w.lines[n];
     let cheaper: f64 = w
         .lines
@@ -258,7 +260,8 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .filter(|(k, l)| *k != n && l.cold.is_none() && l.main(facts) == main && (l.sum.each, *k) < (line.sum.each, n))
         .map(|(_, l)| l.wished * l.out(facts))
         .sum();
-    let most = line.most(facts);
+    // Benches for which no room has been found yet are of no use to anybody.
+    let most = line.most(facts) * roofed;
     let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
     let gross = line.sum.gross;
     let brings = brings_now(line, w, look);
@@ -342,7 +345,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // in which it could not have paid for what it wished to do is a poor one too, however
     // well a run would pay: a works without coin comes to an end, and somebody who has some
     // takes it up.
-    let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * gross;
+    let dry = wish > 0.0 && runs * out * (ONE as f64) < 1.0 && w.free(look) < wish * (gross - line.sum.own);
     let notice = look.given(&NOTICE);
     let (waits, small) = (w.is_half_done(), w.small);
     let line = &mut w.lines[n];

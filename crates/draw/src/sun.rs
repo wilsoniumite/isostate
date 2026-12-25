@@ -185,6 +185,8 @@ pub(crate) struct Shade {
     deep: f32,
     /// How low the land lies anywhere, measured from the eye: no shadow goes on below that.
     low: f32,
+    /// Metres by which this map may be drawn again beside where it lies now, before the wider ones are.
+    loose: f32,
 }
 
 pub(crate) const SHADES: usize = 4;
@@ -219,11 +221,25 @@ pub(crate) fn shades(view: &View, sun: Vec3, low: f32, dots: u32) -> [Shade; SHA
             (-sun / (2.0 * deep)).extend(0.5 + at.z / (2.0 * deep)),
             Vec4::W,
         );
-        Shade { to_map, dot, slack: 0.6 * dot / (2.0 * deep), right, up, sun, middle: at, round, deep, low }
+        Shade { to_map, dot, slack: 0.6 * dot / (2.0 * deep), right, up, sun, middle: at, round, deep, low, loose: 0.0 }
     })
 }
 
 impl Shade {
+    /// The same map, for an eye that has gone on by so much since it was drawn.
+    pub fn seen_from(&self, on: Vec3) -> Shade {
+        Shade { to_map: self.to_map * Mat4::from_translation(on), middle: self.middle - vec3(on.dot(self.right), on.dot(self.up), on.dot(self.sun)), low: self.low - on.y, ..*self }
+    }
+    /// Does it still lie nearly where this one would, and show the land as large?
+    pub fn is_like(&self, o: &Shade) -> bool {
+        // Beside the next smaller map that is not much more than its rim, by which `loosened` goes.
+        const FAR: f32 = 0.03;
+        self.sun == o.sun && self.dot == o.dot && (self.middle - o.middle).truncate().length() < FAR * o.round && (self.middle.z - o.middle.z).abs() < 0.1 * o.deep
+    }
+    /// It may be drawn again a little beside this in the next picture, and what stands near its edge has to be in the
+    /// wider one as well.
+    pub fn loosened(self) -> Shade { Shade { loose: 0.1 * self.round, ..self } }
+
     /// Does all of the shadow of such a ball fall where only this map is asked? As the sun sees it a
     /// thing lies where its shadow does, and each spot of the land asks the smallest map it lies in, but
     /// for the rim, where the next one is asked as well (`in_sun` in `common.wgsl`). A wider map asks some
@@ -231,7 +247,7 @@ impl Shade {
     /// lies behind that end asks the next: with a low sun that is half of the land one sees.
     fn serves(&self, middle: Vec3, round: f32, dot: f32) -> bool {
         const RIM: f32 = 0.82;
-        let reach = RIM * self.round - round - 8.0 * dot;
+        let reach = RIM * self.round - round - 8.0 * dot - self.loose;
         let long = (middle.y + round - self.low).max(0.0) / self.sun.y.max(0.01);
         middle.dot(self.sun) - self.middle.z - round - long - 8.0 * dot > -self.deep
             && (middle.dot(self.right) - self.middle.x).abs() < reach

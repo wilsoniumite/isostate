@@ -65,11 +65,16 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
         rooms[g.town.index()] += folk.map_or(0.0, |f| f.rooms) * sums::heads(g);
     }
     // No more rooms pay than stand.
-    let mut stand = vec![0.0; towns];
-    for s in look.land.streets.rows().iter().filter(|s| s.gone.is_none()) {
-        if let Some(n) = stand.get_mut(s.town.index()) { *n += s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>(); }
+    let mut stand = vec![[0.0; 2]; towns];
+    for (id, s) in look.land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
+        let lane = look.board.rooms_of(id) == facts::RoomKind::Lane;
+        if let Some(n) = stand.get_mut(s.town.index()) { n[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64).sum::<f64>(); }
     }
-    for (t, sum) in all.towns.iter_mut() { sum.rooms = rooms[t.index()].min(stand[t.index()]); }
+    // Nobody has moved in yet, so as large a part of the streets is lived in as of the villages.
+    for (t, sum) in all.towns.iter_mut() {
+        let there = stand[t.index()];
+        sum.rooms = there.map(|n| n * (rooms[t.index()] / (there[0] + there[1]).max(1e-9)).min(1.0));
+    }
     s.sums = all;
     s.wide = sums::wide(look, &s.bare, &s.sums, &s.wide);
     s.students = students(s, look);

@@ -12,12 +12,12 @@ use super::given::*;
 use super::index::Here;
 use super::put::*;
 use super::{around, inks, people, seen, ways as laid};
-use crate::Mover;
+use crate::{GroundInk, Mover};
 use crate::inner::Bench;
 use base::*;
 use board::Thing;
 use facts::{Carrier, Medium, WayKind};
-use kit::{Detail, Load, PersonState, Piece, PieceWhat, Vehicle, VehicleWhat};
+use kit::{Detail, Load, PersonState, Piece, PieceWhat, Vehicle, VehicleWhat, WayPart};
 use std::sync::Arc;
 
 /// One sort of traveller on a way: how many pass in a day each way, how many of them one
@@ -38,7 +38,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         if matches!(kind.medium, Medium::Pipe | Medium::Wire | Medium::Air) { continue; }
         // From higher up only what is large is seen: trains and ships.
         if b.detail == Detail::Far && side_km > 5.0 && !matches!(kind.medium, Medium::Rail | Medium::Sea) { continue; }
-        let Some(course) = Course::of(sight, id) else { continue };
+        let Some(course) = Course::of(here, id) else { continue };
         for (n, s) in streams(here, id, kind).into_iter().enumerate() {
             if s.what == What::Walker && b.detail != Detail::Near { continue; }
             send(b, here, id, &course, kind, &s, n);
@@ -154,6 +154,14 @@ fn pace(v: VehicleWhat) -> f64 {
     }
 }
 
+/// How much dust a vehicle raises when the road is dry: by what the road is made of, and by how fast it goes.
+fn raises(here: &Here, kind: &WayKind, what: What) -> f32 {
+    if kind.medium != Medium::Road { return 0.0; }
+    let loose = match inks::surface(&here.sight.facts, kind) { GroundInk::Dirt => 1.0, GroundInk::Gravel => 0.6, _ => return 0.0 };
+    let What::Alone(v, _) = what else { return 0.0 };
+    loose * match v { VehicleWhat::PackHorse | VehicleWhat::Bicycle => 0.15, VehicleWhat::Cart | VehicleWhat::Wagon => 0.35, VehicleWhat::Coach | VehicleWhat::Cab => 0.7, _ => 1.0 }
+}
+
 // ---------------------------------------------------------------- setting them going
 
 fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind, s: &Stream, n: usize) {
@@ -168,6 +176,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let seen_from_afar = |own: Chance| larger <= 1.0 || own.why("seen from afar").happens(1.0 / larger);
     let tracks = link.lanes.max(1) as usize;
     let one_track = course.medium == Medium::Rail && tracks < 2;
+    let dust = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
     // Metres of way to one drawn vehicle, each way.
     let apart = s.a_day.map(|n| if n > 0.0 { 1000.0 * s.stands_for / n } else { f64::INFINITY });
     let both = 1000.0 * s.stands_for / (s.a_day[0] + s.a_day[1]).max(1e-9);
@@ -187,9 +196,10 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let forth = s.a_day[1] <= 0.0 || own.why("more go one way").happens(s.a_day[0] / (s.a_day[0] + s.a_day[1]));
             let off = lane(course, kind, half, tracks, one_track, true, s.what);
             let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
-            let line = path(b, course, from, to, off);
-            let pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
+            let line = path(b, here, id, course, from, to, off);
+            let mut pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
+            white_water(b, course.medium, half, &mut pieces);
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
         }
         return;
     }
@@ -215,13 +225,14 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             // At a ferry they turn round: the boat goes to and fro by itself.
             let Some((a, z)) = without_ferries(course, from, to) else { continue };
             let turns = (a, z) != (from, to);
-            let line = path(b, course, a, z, off);
+            let line = path(b, here, id, course, a, z, off);
             for i in 0..on_each {
                 // The same one on every stretch, so that nobody is another when the next begins.
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
-                let pieces = pieces(b, here, s, way, own);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), of: Thing::Link(id) });
+                let mut pieces = pieces(b, here, s, way, own);
+                white_water(b, course.medium, half, &mut pieces);
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
             }
         }
     }
@@ -275,19 +286,34 @@ pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
 
 /// The line a vehicle takes. It lies on the way's own height, over bridges and through
 /// tunnels, and on a road that follows the land it lies on the land.
-fn path(b: &Bench, course: &Course, from: f64, to: f64, off_m: f64) -> Arc<Vec<[f32; 3]>> {
+fn path(b: &Bench, here: &Here, id: LinkId, course: &Course, from: f64, to: f64, off_m: f64) -> Arc<Vec<[f32; 3]>> {
     let step = if course.medium == Medium::Sea { 300.0 } else { 16.0 };
     let n = (((to - from).abs() / step).ceil() as usize).clamp(1, 600);
+    let junctions = here.ix.junctions(here);
     Arc::new(
         (0..=n)
             .map(|k| {
                 let m = from + (to - from) * k as f64 / n as f64;
-                let (at, angle) = course.at(m);
-                let at = at.step(angle + QUARTER, off_m);
-                stands(b, course, m, at)
+                stands(b, course, m, junctions.goes(id, course, m, off_m, to >= from))
             })
             .collect(),
     )
+}
+
+/// What a ship leaves behind her: her wake comes after her as the wagons do after an engine. On a canal
+/// she goes at the pace of a horse and hardly stirs the water.
+pub(super) fn white_water(b: &mut Bench, medium: Medium, half: f64, pieces: &mut Vec<u32>) {
+    if !matches!(medium, Medium::Sea | Medium::River) { return; }
+    let [Some(ship)] = [pieces.first().and_then(|r| b.pieces.rows.get(*r as usize)).cloned()] else { return };
+    let PieceWhat::Vehicle(v) = &ship.what else { return };
+    if v.what == VehicleWhat::Rowboat { return; }
+    let [wide, long] = takes(b, &ship.what).map(|m| m / LARGE);
+    // At sea it spreads as far as it likes, and on a river to the banks.
+    let room = if medium == Medium::Sea { f64::INFINITY } else { half * 0.6 / LARGE };
+    let out = (long * 0.55 + wide * 0.5).min(room).max(wide * 0.6);
+    let what = WayPart::Wake { long: dm(long, 2.0), wide: dm(wide, 0.5), out: dm(out, 1.0) };
+    let row = b.pieces.row(Piece { what: PieceWhat::Way(what), turn: 0 });
+    pieces.push(row);
 }
 
 /// The pieces of one mover: a cart is one, a train is an engine and what it pulls.

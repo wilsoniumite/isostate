@@ -746,6 +746,10 @@ pub struct Build {
     pub leaks_warmth: f64,
     /// It is put into walls that stand, and has none of its own.
     pub within: bool,
+    /// Room for whatever hands make at home with what stands in every house: hours a year that are worked in it at size 1. Nought: it was built for something else.
+    pub bench_hours: f64,
+    /// How hot the fire is that burns in it, for whoever works at those benches.
+    pub fire_c: f64,
     /// A family can put it up by itself, out of what lies on its ground. What of it is made in a shop
     /// (a pane, some nails) it buys, or does without.
     pub own_hands: bool,

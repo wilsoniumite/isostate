@@ -95,7 +95,7 @@ fn table(page: &Page, turn: f32, air: &Air) -> Patch {
     let placed = page
         .puts
         .iter()
-        .map(|p| Placed { piece: p.row, at: [inset + p.at[0] * LARGER, 0.0, inset + p.at[1] * LARGER], turn, size: [LARGER; 3], of: Thing::Region, risen: 1.0, lit: Lit::Electric })
+        .map(|p| Placed { piece: p.row, at: [inset + p.at[0] * LARGER, 0.0, inset + p.at[1] * LARGER], turn, size: [LARGER; 3], of: Thing::Region, risen: 1.0, lit: Lit::Electric, climbs: 0.0 })
         .collect();
     Patch {
         key: PatchKey { x: 0, y: 0, detail: Detail::Near, size: 0 },

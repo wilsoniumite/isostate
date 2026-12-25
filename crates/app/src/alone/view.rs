@@ -88,6 +88,9 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
                     to yet. Nothing else about the land is as it would be then
   --fields          prints what the farms say of the land there today: each crop, how far it is, who
                     was at work on it, and what lies in the yards
+  --find WORD       prints where in the view things stand or go that have this in their name (Overhead, Goal,
+                    Wake, SteamEngine; `iso-run showroom` writes the names beside them), as --at takes it: one for
+                    each hundred metres, those with the most of them first
   --pace            tells how long one picture of the view takes once everything is there
   --flight          then turns once round the place in six seconds, comes down to a tenth of the
                     height and goes up to six times of it, sixty pictures a second as in the window,
@@ -105,7 +108,7 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
 };
 
 /// One camera, before the region is there to look its place up in.
-pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, flight: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool }
+pub(crate) struct Camera { pub name: String, at: Option<String>, far: Option<f64>, turn: f32, tip: f32, maps: Vec<String>, hills: f32, season: Option<f32>, hour: Option<f32>, focus: bool, dark: bool, apart: bool, bare: bool, cut: Option<f32>, pace: bool, flight: bool, fields: bool, as_if: Option<String>, sound: bool, page: Option<String>, choose: Vec<String>, script: Option<String>, text: f32, check: bool, find: Option<String> }
 
 impl Camera {
     /// One number cuts the land open in the picture. Two say how much of the region is lived
@@ -151,6 +154,7 @@ impl Camera {
             fields: args.flag("fields"),
             as_if: args.text("as-if")?,
             sound: args.flag("sound"),
+            find: args.text("find")?,
             cut: Self::cut_open(args)?,
         })
     }
@@ -407,12 +411,30 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
         all(&|p| p.placed.len()),
         begun.elapsed().as_millis(),
     );
+    if let Some(word) = &camera.find { find(stage, word); }
     if camera.pace {
         let (ms, [seen, shades]) = painter.pace(&frame, wide, high);
         eprintln!("    one picture in {ms:.1} ms, with {:.1} million triangles of pieces and {:.1} in their shadows", seen as f64 / 1.0e6, shades as f64 / 1.0e6);
     }
     if camera.flight { fly(painter, stage, sight, camera, when, [wide, high])?; }
     Ok(picture)
+}
+
+/// Where things of a name are, for whoever wants to look at one and does not know where to look.
+fn find(stage: &Stage, word: &str) {
+    let named: Vec<bool> = stage.pieces().iter().map(|p| format!("{:?}", p.what).contains(word)).collect();
+    let mut found: std::collections::BTreeMap<(i64, i64), usize> = std::collections::BTreeMap::new();
+    for p in stage.patches() {
+        let going = p.movers.iter().flat_map(|m| m.pieces.iter().map(|r| (*r, m.line[m.line.len() / 2])));
+        for (_, at) in p.placed.iter().map(|x| (x.piece, x.at)).chain(going).filter(|x| named.get(x.0 as usize) == Some(&true)) {
+            let hundreds = |m: f64| (m / 100.0).round() as i64;
+            *found.entry((hundreds(p.from[0] + at[0] as f64), hundreds(p.from[1] - at[2] as f64))).or_default() += 1;
+        }
+    }
+    let mut list: Vec<_> = found.into_iter().collect();
+    list.sort_by_key(|(at, many)| (std::cmp::Reverse(*many), *at));
+    println!("{word}: {} in {} places", list.iter().map(|x| x.1).sum::<usize>(), list.len());
+    for ((east, north), many) in list.into_iter().take(40) { println!("  --at {:.1},{:.1}  {many}", east as f64 / 10.0, north as f64 / 10.0); }
 }
 
 /// Goes once round the place and down and up again, and tells how long each part of each picture took.

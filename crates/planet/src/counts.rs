@@ -69,17 +69,27 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
     c.lakes = (0..net.len()).filter(|p| matches!(skin.water[*p], Water::Lake(_))).map(|p| net.area_km2[p] as f64).sum::<f64>() / land;
     c.largest_river = skin.flow.iter().copied().fold(0.0, f32::max) as f64;
     let spacing_km = net.spacing_km(radius);
-    c.canyon_km = (0..net.len())
+    let mut gorges: Vec<(usize, f64)> = (0..net.len())
         .into_par_iter()
         .with_min_len(LOT)
         .filter(|p| dry(*p) && skin.flow[*p] > 5.0)
-        .map(|p| {
+        .filter_map(|p| {
             let near = round_about(net, radius, p as u32, 3.0);
             // A rim may lean more than the plain behind it.
-            let above = near.iter().filter(|(q, _)| skin.height[*q] > skin.height[p] + 200.0 && leans[*q] < 0.05).count();
-            if above * 5 > near.len() { spacing_km } else { 0.0 }
+            let rims: Vec<f64> = near.iter().map(|(q, _)| *q as usize).filter(|q| skin.height[*q] > skin.height[p] + 200.0 && leans[*q] < 0.05).map(|q| (skin.height[q] - skin.height[p]) as f64).collect();
+            (rims.len() * 5 > near.len()).then(|| (p, rims.iter().sum::<f64>() / rims.len() as f64))
         })
-        .sum();
+        .collect();
+    c.canyon_km = gorges.len() as f64 * spacing_km;
+    // The one with the most of its own round it is the middle of the longest, and so on.
+    while c.canyons.len() < 5 && !gorges.is_empty() {
+        const WITHIN_KM: f64 = 10.0;
+        let round = |p: usize| gorges.iter().filter(|(q, _)| far_km(net, radius, p, *q) < WITHIN_KM).count();
+        let Some(middle) = gorges.iter().map(|g| g.0).max_by_key(|p| (round(*p), std::cmp::Reverse(*p))) else { break };
+        let (own, rest): (Vec<_>, Vec<_>) = gorges.iter().copied().partition(|(q, _)| far_km(net, radius, middle, *q) < WITHIN_KM);
+        c.canyons.push((net.points[middle].lat_lon(), own.len() as f64 * spacing_km, own.iter().map(|g| g.1).sum::<f64>() / own.len() as f64));
+        gorges = rest;
+    }
     lies.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut below = 0.0;
     for (h, km2) in &lies {

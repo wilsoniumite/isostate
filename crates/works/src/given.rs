@@ -33,6 +33,12 @@ base::givens! { pub GIVENS:
     /// And how many hands that has to be. Fewer find a bed in the village.
     SOME_HANDS = 4.0, "hands", Chosen, "a guess: one household or two";
 
+    /// As long as bed and board come to so much of his wage a journeyman without a family lives with his master; and in the measure in which it is less, fewer of them do.
+    BOARDS_FROM = 0.33, "share", Read, "K. van der Beek and M. Justman, Market forces shaping human capital in eighteenth century London, 2013, table 1 and pages 12 and 13 of the file: 5 shillings a week for bed and board, where journeymen were paid 15 on the mean of 178 trades (R. Campbell, The London Tradesman, 1747). That fewer live in as wages rise is a guess";
+    /// Years for which a shop hires its rooms.
+    ROOMS_FOR_YEARS = 3.0, "years", Chosen, "a guess: longer than a family, whose bed is moved in a day and not its oven";
+    /// Boys who are bound to one master at a time.
+    BOYS_A_SHOP = 1.0, "boys", Chosen, "a guess: a journeyman and a boy were usual; guilds often let a master have no more than two";
     /// Weeks of sales that a maker likes to have on the shelf.
     COVER = 3.0, "weeks", Chosen, "a guess: two to six weeks of finished goods were usual";
     /// Weeks in which a shelf that is too full or too empty is put right. Slowly, because

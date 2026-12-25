@@ -43,6 +43,12 @@ pub(crate) struct Town {
     /// the day is the rent of that room; a better one is worth more.
     pub usual_warm: f32,
     pub usual_saves: f32,
+    /// The same of the usual room in the lanes of its villages, which have a rent of their own: what it costs to warm.
+    /// Ways to work it saves nobody. And what a room there costs its people in ways to market beside one in the streets.
+    pub lane_warm: f32,
+    pub walk: f32,
+    /// Of the rooms in the lanes, the part from which one gets to work in the town and home again in a day.
+    pub near: f32,
     /// Ground near by that could be let: tract, and pounds a room a year saved there.
     pub offers: Vec<(TractId, f32)>,
     pub looked: Option<Day>,
@@ -57,6 +63,8 @@ pub(crate) struct Town {
     pub lets: Vec<Let>,
     pub rooms: f32,
     pub empty: f32,
+    /// Of both, those in the lanes.
+    pub lanes: [f32; 2],
     /// Ground built over in the town itself, and metres of its own streets.
     pub built_m2: i64,
     pub streets_m: f32,
@@ -87,14 +95,19 @@ impl Town {
             key, name, at, node: None, founded: day, gone: None, into: None, why, what, village, harbour,
             streets: Vec::new(), tracts: Vec::new(), area_m2: 0,
             poles: vec![Pole { at, share: 1.0 }], pace: [1.0; SECTORS], a_km: 0.0, homes: Vec::new(), curve: Curve::default(),
-            usual_warm: 0.0, usual_saves: 0.0,
+            usual_warm: 0.0, usual_saves: 0.0, lane_warm: 0.0, walk: 0.0, near: 0.0,
             offers: Vec::new(), looked: None, reach: 1.0,
             way_km: 0.0, trips: 0.0,
-            lets: Vec::new(), rooms: 0.0, empty: 0.0, built_m2: 0, streets_m: 0.0,
+            lets: Vec::new(), rooms: 0.0, empty: 0.0, lanes: [0.0; 2], built_m2: 0, streets_m: 0.0,
             people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None, hall: None, keepers: (0.0, 0),
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
+    /// Rooms, and those in which nobody lives: of the streets of the town, or of the lanes on its land.
+    pub fn stock(&self, lane: bool) -> [f32; 2] { if lane { self.lanes } else { [(self.rooms - self.lanes[0]).max(0.0), (self.empty - self.lanes[1]).max(0.0)] } }
+    /// Pounds a year that a room is worth more to those who live in it than the usual one that is let at the same rent: what it costs less to
+    /// warm, and saves in journeys.
+    pub fn better(&self, lane: bool, warm: f64, saves: f64) -> f64 { if lane { self.lane_warm as f64 - warm + saves } else { (self.usual_warm as f64 - warm) + saves - self.usual_saves as f64 } }
     /// The share of each kind of people who live in its villages. While nobody has counted,
     /// farm people do first of all, and of the others as many as make up the number.
     pub fn lives_out(&self, kinds: &[f64; board::LIVINGS.len()]) -> [f32; board::LIVINGS.len()] {

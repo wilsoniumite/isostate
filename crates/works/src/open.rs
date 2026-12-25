@@ -80,7 +80,7 @@ fn hands_of(facts: &Catalogue, givens: &Givens, recipe: RecipeId, build: BuildId
 }
 
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
-    let mut all = Works::default();
+    let mut all = Works { laid_out: true, ..Works::default() };
     let users = roofs::Users::of(look, opening);
     for (n, year) in opening.year.iter().enumerate() {
         for work in &one_way(look, opening, &year.work) {

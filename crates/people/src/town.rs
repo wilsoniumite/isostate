@@ -279,6 +279,9 @@ pub(crate) struct Face {
     /// Rooms standing empty, beside all there are; and whether whoever comes for ground could put up a house
     /// before the frost.
     pub empty: f64,
+    /// The same of its streets and of the lanes of its villages, and what a room costs in each.
+    pub empties: [f64; 2],
+    pub rooms: [f64; 2],
     pub builds: bool,
     pub hungry: f64,
     pub life: f64,
@@ -307,8 +310,9 @@ impl Cause {
     ];
 }
 
-/// Turns, and behind them causes of death.
-const COUNTS: usize = TURNS + Cause::ALL;
+/// Turns, behind them causes of death, and at the end those who were born and who died in the streets of the town itself.
+const STREETS: usize = TURNS + Cause::ALL;
+const COUNTS: usize = STREETS + 2;
 
 /// People who came and went, in the order of [`Turn`], and what they died of.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -380,6 +384,8 @@ pub(crate) struct Town {
     /// that over a generation.
     pub open: f32,
     pub trades: Vec<TradeNow>,
+    /// By trade: which part of the children who learn it away from home lives with a master ([`crate::shop::bound`]).
+    pub bound: Vec<f32>,
     /// The learned trade in which a rich house here would keep somebody ([`crate::patrons`]).
     pub scholar: Option<TradeId>,
     /// Who is asked this week to grow into a trade that nobody left here has learnt.
@@ -473,6 +479,8 @@ pub(crate) struct Out {
     pub folds: Vec<GroupId>,
     /// Which sickness has come to which town, and how bad.
     pub fevers: Vec<(TownId, usize, f64)>,
+    /// Shops whose masters leave them.
+    pub shops: Vec<crate::shop::Handed>,
     /// People who took ship.
     pub sailed: u32,
 }
@@ -501,6 +509,7 @@ impl Town {
             settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
+            bound: Vec::new(),
             called: Vec::new(),
             scholar: None,
             hand: Vec::new(),
@@ -557,9 +566,18 @@ impl Town {
         (self.expected_to_live, self.risk, self.wed_at) = (old.expected_to_live, old.risk, old.wed_at);
     }
 
-    /// So many have died of something.
-    pub fn dies(&mut self, of: Cause, n: f64) {
+    /// So many were born to a group of which that part lives in the streets.
+    pub fn bears(&mut self, n: f64, inside: f64) {
+        self.counted.add(Turn::Born, n);
+        self.counted.put(STREETS, n * inside);
+    }
+
+    /// So many have died of something, of a group of which that part lives in the streets. `country` is how much those outside meet of what
+    /// the streets do to people.
+    pub fn dies(&mut self, of: Cause, n: f64, inside: f64, country: f64) {
         if n > 0.0 {
+            let there = if matches!(of, Cause::Crowd | Cause::Water | Cause::Smoke) { inside / (inside + (1.0 - inside) * country).max(1e-9) } else { inside };
+            self.counted.put(STREETS + 1, n * there);
             self.counted.put(TURNS + of as usize, n);
             self.counted.put(Turn::Died as usize, n);
         }
@@ -658,7 +676,7 @@ impl Town {
         drop(step);
         // Whose roof is over whom comes before everything that is done in a week: who has none builds.
         let step = watch!("act/people/a week of a household/the roof");
-        rooms::week(ctx, g, &mut out.tray);
+        rooms::week(ctx, self, g, &mut out.tray);
         crate::roofs::week(ctx, self, g, &mut out.tray);
         drop(step);
         let step = watch!("act/people/a week of a household/what they use up");
@@ -674,6 +692,10 @@ impl Town {
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/a shop of their own");
+        crate::shop::week(ctx, self, g, &mut out.tray);
+        crate::shop::whether_to_go_on(ctx, g, out);
         drop(step);
         let step = watch!("act/people/a week of a household/the bench");
         making::week(ctx, self, g, &mut out.tray);
@@ -734,6 +756,7 @@ impl Town {
         let of = |x: f32| (x as f64).clamp(0.0, 1.0);
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
+        self.bound = crate::shop::bound(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
         self.tends = crate::hours::tends(ctx, self.id, groups);
         self.heard = crate::moving::hears_of(ctx, self.id);
@@ -867,6 +890,8 @@ impl Town {
             groups.iter().filter(|g| g.rooms > 0.0).map(|g| (g.heads() as f32 - g.roofs.out) * (of(g) / g.rooms).min(1.0)).sum::<f32>() / all.max(1.0)
         };
         self.line = LivingLine {
+            bound: crate::shop::who_is_bound(ctx, self, groups),
+            keep: crate::shop::keep(ctx, self, groups) as f32,
             year: self.custom,
             works: cost::year(&ctx.look, self.id),
             born,
@@ -876,6 +901,7 @@ impl Town {
             from_sea,
             in_a_year: std::array::from_fn(|n| year[n]),
             dead_of: std::array::from_fn(|n| year[TURNS + n]),
+            in_streets: [year[STREETS], year[STREETS + 1]],
             homes,
             to_sea,
             ages,
@@ -923,6 +949,11 @@ impl Town {
             more: self.shelf.aisles.iter().map(|a| a.more).collect(),
             builds: crate::roofs::by_hand(ctx, self),
             empty: if town.rooms > 0 { town.rooms_empty as f64 / town.rooms as f64 } else { 0.0 },
+            empties: {
+                let of = |all: u32, empty: u32| if all > 0 { empty as f64 / all as f64 } else { 0.0 };
+                [of(town.rooms.saturating_sub(town.lane_rooms), town.rooms_empty.saturating_sub(town.lane_rooms_empty)), of(town.lane_rooms, town.lane_rooms_empty)]
+            },
+            rooms: self.shelf.rents.map(|r| r * 12.0),
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
             fever: self.fevers.iter().map(|f| f.now).fold(0.0, f64::max),

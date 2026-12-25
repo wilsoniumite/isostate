@@ -73,7 +73,7 @@ impl Towns {
             .groups_of(id)
             .map(|g| &look.board.groups[g])
             .filter(|g| KEEPERS.contains(&g.lives_on))
-            .map(|g| (g.women + g.men + g.children) as f64 * (1.0 - t.out[g.lives_on as usize] as f64).clamp(0.0, 1.0))
+            .map(|g| (g.women + g.men + g.children) as f64 * (g.inside as f64).clamp(0.0, 1.0))
             .sum();
         let near = if what == Market::Post { look.land.tract_at(t.at).map_or(0.0, |tract| self.hands_near(look, today, tract)) } else { 0.0 };
         own / look.given(&HEADS_A_HAND) + near

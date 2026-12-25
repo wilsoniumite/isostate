@@ -27,6 +27,8 @@ base::givens! { pub GIVENS:
     // The purse
     /// Years of income a group with plenty would like to have put by when it is sixty.
     SAVES_YEARS = 3.0, "years", Chosen, "a guess; what it can spare decides how much of it comes about";
+    /// How far apart lies what the homes of one group have put by: the logarithm by which two in three of them are off the middle one.
+    HOMES_DIFFER = 0.9, "log", Chosen, "a guess: with it the home at the tenth place of a hundred has ten times as much as the one at the ninetieth. All homes of England together lay much further apart, but one group is of one trade and age";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
     /// How often a family that has something over goes to the attorney with it.
@@ -89,6 +91,11 @@ base::givens! { pub GIVENS:
     LEASE_YEARS = 2.0, "years", Chosen, "a guess, between a week in a mill town and three lives on an estate";
     /// How much longer or shorter than that one agreement is than another.
     LEASES_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, a town would look for rooms in one month of every second year";
+    /// How unlike families are in what a room in the streets is worth to them beside one in a village: where one costs so much of a rent less than
+    /// the other, it is taken nearly three times (e) as often for each that there is.
+    STREETS_OR_LANES = 0.2, "of a rent", Chosen, "a guess: whoever has a garden, a brother or an alehouse in one of the two does not move for a shilling or two a year";
+    /// For how many weeks somebody has had his work in the town, or out of it, before he takes a room there.
+    MOVES_FOR_WORK_WEEKS = 13.0, "weeks", Chosen, "a guess: nobody gives up his room for the harvest or for one ship";
     /// Days before an agreement runs out that a family looks for the next.
     LOOKS_AHEAD_DAYS = 30.0, "days", Chosen, "a month's notice";
     /// People who can lie down in one room, and no more.

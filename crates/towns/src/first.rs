@@ -204,7 +204,7 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
 /// The rooms of an old country, on the evening on which it is laid out: those by the market place first,
 /// and the lanes of its villages after them, so that whoever works in the town finds a roof there.
 pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
-    let ware = look.facts.ware(facts::Ware::Room(facts::RoomKind::Home));
+    let ware = |lane: bool| look.facts.ware(facts::Ware::Room(if lane { facts::RoomKind::Lane } else { facts::RoomKind::Home }));
     for (id, t) in me.towns.iter().filter(|(_, t)| t.stands()) {
         let mut streets: Vec<(bool, i64, StreetId)> = t
             .streets
@@ -216,12 +216,12 @@ pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
             })
             .collect();
         streets.sort_unstable();
-        for (_, _, street) in streets {
+        for (lane, _, street) in streets {
             for h in &look.land.streets[street].houses {
                 let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
                 let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).round();
                 if rooms < 1.0 { continue; }
-                tray.ask(id, ware, market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
+                tray.ask(id, ware(lane), market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
             }
         }
     }
@@ -234,7 +234,7 @@ pub(crate) fn count_rooms(me: &mut Towns, look: &Look, tray: &mut Tray) {
     let today = Today::of(me, look);
     let ids: Vec<TownId> = me.towns.iter().filter(|(id, t)| t.stands() && crate::today::posted(look, *id)).map(|t| t.0).collect();
     for id in ids {
-        let letting = crate::rooms::market(me, look, &today, id, true, false);
+        let letting = crate::rooms::market(me, look, &today, id, crate::rooms::Meets { homes: true, shops: false, lanes: true });
         // Nobody asks for a tenant tonight: only what is written in the land goes on the tray.
         let mut asked = Tray::new();
         me.enter_letting(look, id, letting, &mut asked);
@@ -243,5 +243,8 @@ pub(crate) fn count_rooms(me: &mut Towns, look: &Look, tray: &mut Tray) {
     }
     let today = Today::of(me, look);
     me.count(look, &today);
+    // The largest by this count and not by the plan: whoever stands before another only since tonight has
+    // overtaken nobody.
+    me.rank();
     me.live = today.live;
 }

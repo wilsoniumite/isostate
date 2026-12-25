@@ -181,7 +181,9 @@ fn prices(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     for (w, ware) in s.facts.wares.iter() {
         let Ware::Good(good) = *ware else { continue };
         let (p, u) = (price[w.index()], usual[w.index()]);
-        if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 || (p / u < FAR && u / p < FAR) { continue; }
+        if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 { continue; }
+        // Each of the last months, and not the middle of them alone: two dear ones after a usual one are no run yet.
+        if !late.iter().all(|m| if p > u { m[w.index()] / u >= FAR } else { u / m[w.index()] >= FAR }) { continue; }
         let weight = price_matters(p / u, share[w.index()], people);
         if weight < 0.5 { continue; }
         let word = if p > u { "record.price_up" } else { "record.price_down" };
@@ -409,7 +411,8 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let because = |t: TownId, what: What| {
         let about = r.told.about(Thing::Town(t));
         let begun = about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).filter(|h| h.what == what && !h.said.word.0.starts_with("record.died"));
-        if what == What::Hunger { return begun.max_by(|a, b| a.weight.total_cmp(&b.weight)).and_then(|h| h.because.clone()); }
+        // Who feeds the hungry, and why nobody does, is told by `state` and is not what they went hungry of.
+        if what == What::Hunger { return begun.filter(|h| !h.said.word.0.starts_with("state.")).max_by(|a, b| a.weight.total_cmp(&b.weight)).and_then(|h| h.because.clone()); }
         let mut names: Vec<(&Arg, f32)> = Vec::new();
         for h in begun.filter(|h| s.day - h.day < DAYS_IN_YEAR + 60) {
             let Some(name) = h.said.args.iter().find(|a| matches!(a, Arg::Phrase(_))) else { continue };

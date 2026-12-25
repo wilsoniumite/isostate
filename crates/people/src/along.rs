@@ -79,7 +79,7 @@ impl People {
             self.towns[to.index()].counted.take_from(&mut year, part);
             let old = &mut self.towns[from.index()];
             old.counted = year;
-            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of) { *n *= 1.0 - part as f32; }
+            for n in old.line.in_a_year.iter_mut().chain(&mut old.line.dead_of).chain(&mut old.line.in_streets) { *n *= 1.0 - part as f32; }
             for (born, n) in parts.iter().flat_map(|p| p.pass.grown.iter().map(|c| (c.born, c.n)).chain(p.pass.kids.iter().map(|k| (k.born, k.n)))) {
                 let step = crate::town::step_of(look.day, born);
                 for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }
@@ -163,7 +163,7 @@ impl Group {
         let a = &mut self.able;
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
         for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends, &mut self.drawer, &mut self.own.beyond] { *x *= by; }
-        for x in self.school_need.iter_mut().chain(&mut self.school_had) { *x *= by; }
+        for x in self.school_need.iter_mut().chain(&mut self.school_had).chain(&mut self.leased).chain([&mut self.freight]) { *x *= by; }
         self.roofs.keeps_part(by);
         for b in &mut self.benches { b.keeps_part(share); }
     }
@@ -180,6 +180,8 @@ impl Group {
             }
             for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
             for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends), (&mut self.drawer, was.drawer), (&mut self.own.beyond, was.own.beyond)] { *x += y; }
+            for (x, y) in self.leased.iter_mut().zip(was.leased) { *x += y; }
+            self.freight += was.freight;
             self.roofs.adds(&was.roofs);
             // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
             // up when somebody next looks round).
@@ -204,7 +206,7 @@ impl Group {
         self.trust.since = was.trust.since;
         (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
         (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting, self.roofs) = (was.rooms, was.lasting, was.roofs);
+        (self.rooms, self.lasting, self.roofs, self.leased, self.near, self.inside, self.freight) = (was.rooms, was.lasting, was.roofs, was.leased, was.near, was.inside, was.freight);
         (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
     }
 }

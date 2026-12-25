@@ -282,13 +282,32 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         parts.carriage += (cart / out) as f32;
     }
     hands.retain(|h| h.1 > 0.0);
-    let wages = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
+    let mut wages: f64 = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
+    // What a master does himself costs what an hour is worth to him, and if that is more than a wage he hires somebody.
+    let mut own = 0.0;
+    if w.has_masters() {
+        let worth = w.own_worth();
+        let mut less = 0.0;
+        let (kind, all) = w.jobs.iter().fold((0.0, 0.0), |s, j| (s.0 + j.hours * j.keep, s.1 + j.hours * j.wage));
+        let in_kind = if all > 0.0 { kind / all } else { 0.0 };
+        for (t, h) in &hands {
+            let (wage, part) = (cost::wage(look, w.town, *t), w.own_part(*t));
+            let his = worth.min(wage);
+            // A boy costs what he eats, and so does a part of what a journeyman earns.
+            let boys = w.post(*t).map(|p| &w.posts[p]).map_or(0.0, |p| if p.want > 1e-9 { (p.boys / p.want).min(1.0 - part) } else { 0.0 });
+            let theirs = (w.keep / (w.boy_does * cost::WORK_DAYS).max(1e-9)).min(wage);
+            own += h * (part * his + boys * theirs + (1.0 - part - boys) * wage * in_kind);
+            less += h * (part * (wage - his) + boys * (wage - theirs));
+        }
+        (gross, wages, each) = (gross - less, wages - less, each - less / out);
+        parts.wages -= (less / out) as f32;
+    }
     let years = look.given(&HORIZON);
     let of_plant = line.paid * (w.mind.patience + 1.0 / years) / (could * out * look.given(&USE)).max(1e-9);
     let fuel = line.fuel.or(sum.fuel);
     let power = sum.power.unwrap_or_default();
     let at = sum.takes.iter().map(|(g, _)| (*g, cost::to_have(look, w.town, *g).unwrap_or(0.0))).collect();
-    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, each, full: each + of_plant, wages, parts, power, helps }, fuel))
+    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full: each + of_plant, wages, parts, power, helps }, fuel))
 }
 
 /// Pounds that one run brings in at the prices its owner expects in the long run. For the

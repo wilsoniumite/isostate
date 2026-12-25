@@ -10,7 +10,7 @@ use crate::inner::Made;
 use crate::water::{by_month, dry, frozen};
 use crate::{GroundInk, GroundMesh, Patch, Weather, When};
 use base::*;
-use kit::Piece;
+use kit::{Ink, Piece};
 use land::Tract;
 use record::Sight;
 use std::collections::BTreeMap;
@@ -25,6 +25,8 @@ pub(crate) struct Clothes {
     seasonal: Vec<bool>,
     roaming: Vec<bool>,
     weather: Weather,
+    /// How dry the roads are, 0 to 1.
+    dusty: f32,
     pub mark: u64,
 }
 
@@ -49,6 +51,15 @@ fn drought(t: &Tract, when: When) -> f32 {
     let (warm, wet) = (by_month(&t.warmth_c, month - 0.3), by_month(&t.rain_mm, month - 0.7));
     if warm < 6.0 { return 0.0; }
     (1.25 - (wet + 30.0 * t.wet) / (2.2 * warm)).clamp(0.0, 1.0)
+}
+
+/// How dusty a dirt road is, 0 to 1: what the sun takes in a month beside the rain that fell in it. Where the
+/// two are even there is a shower every few days, and the road never dries.
+fn dust(t: &Tract, when: When) -> f32 {
+    let month = when.season * 12.0;
+    let (warm, wet) = (by_month(&t.warmth_c, month), by_month(&t.rain_mm, month - 0.2));
+    if warm < 5.0 { return 0.0; }
+    ((4.4 * warm - wet) / 60.0).clamp(0.0, 1.0)
 }
 
 /// In steps, so that a patch is not dressed anew for a snowflake.
@@ -156,14 +167,19 @@ pub(crate) fn clothes(laid: &Laid, sight: &Sight, when: When) -> Clothes {
     let seasonal = all_out(sight, laid.seasonal.iter().map(|s| s.on), when);
     let roaming = all_out(sight, laid.roaming.iter().map(|r| r.1), when);
     let weather = weather(laid, sight, when);
+    let dry: Vec<f32> = if laid.patch.movers.iter().any(|m| m.dust > 0.0) || laid.patch.smoke.iter().any(|s| s.ink == Ink::Dust) {
+        laid.tracts.iter().filter_map(|id| sight.land.tracts.get(*id)).filter(|t| !t.is_water()).map(|t| dust(t, when)).collect()
+    } else { Vec::new() };
+    let dusty = (dry.iter().sum::<f32>() / dry.len().max(1) as f32 * 8.0).round() / 8.0;
     let snows = |id: TractId| sight.land.tracts.get(id).map_or(0.0, |t| snow(sight, id, t, when));
     let work = work::hands(laid, sight, when, &years, &snows);
     let mut mark = stir(0x5ce2e, work.mark());
+    if dusty > 0.0 { mark = stir(mark, dusty.to_bits() as u64); }
     for (i, h) in inks.iter().zip(&highs) { mark = stir(mark, *i as u64 | (h.to_bits() as u64) << 8); }
     for (p, c) in pieces.iter().zip(&laid.pieces) { mark = stir(mark, state_of(p, c)); }
     for s in seasonal.iter().chain(&roaming) { mark = stir(mark, *s as u64); }
     for w in weather.snow.iter().chain(&weather.dry) { mark = stir(mark, w.to_bits() as u64); }
-    Clothes { inks, highs, pieces, work, seasonal, roaming, weather, mark }
+    Clothes { inks, highs, pieces, work, seasonal, roaming, weather, dusty, mark }
 }
 
 /// The part of a piece that a month can change.
@@ -185,7 +201,7 @@ fn mesh(of: &GroundMesh, cloth: &[u32], inks: &[GroundInk]) -> GroundMesh {
 pub(crate) fn dress(laid: &Laid, c: Clothes) -> Made {
     let p = &laid.patch;
     let placed = p.placed.iter().copied().chain(laid.seasonal.iter().zip(&c.seasonal).filter(|s| *s.1).map(|s| s.0.placed)).chain(c.work.placed).collect();
-    let movers = p.movers.iter().cloned().chain(laid.roaming.iter().zip(&c.roaming).filter(|r| *r.1).map(|r| r.0.0.clone())).chain(c.work.movers).collect();
+    let movers = p.movers.iter().cloned().map(|m| crate::Mover { dust: m.dust * c.dusty, ..m }).chain(laid.roaming.iter().zip(&c.roaming).filter(|r| *r.1).map(|r| r.0.0.clone())).chain(c.work.movers).collect();
     let mut ground = mesh(&p.ground, &laid.ground_cloth, &c.inks);
     for ((at, cloth), lift) in ground.points.iter_mut().zip(&laid.ground_cloth).zip(&laid.lifts) { if *lift > 0 { at[1] += c.highs[*cloth as usize]; } }
     let mut pieces = c.pieces;
@@ -197,7 +213,7 @@ pub(crate) fn dress(laid: &Laid, c: Clothes) -> Made {
         water: mesh(&p.water, &laid.water_cloth, &c.inks),
         placed,
         movers,
-        smoke: p.smoke.iter().copied().chain(c.work.smoke).collect(),
+        smoke: p.smoke.iter().copied().filter_map(|s| if s.ink != Ink::Dust { Some(s) } else { (c.dusty > 0.0).then_some(crate::Smoke { much: s.much * c.dusty, ..s }) }).chain(c.work.smoke).collect(),
         wide_m: p.wide_m,
         tall_m: p.tall_m,
         weather: c.weather,

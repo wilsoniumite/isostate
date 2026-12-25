@@ -166,6 +166,8 @@ pub enum Why {
     Called,
     /// What was had on trust some months ago is paid for.
     OnTrust,
+    /// What a master takes home out of the shop in which he works himself: his living, and no share of what others earn there.
+    OwnShop,
     // Goods. `Built` is also said of coin that was spent on building and mending, where
     // somebody adds up what they spent.
     Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,

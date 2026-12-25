@@ -6,7 +6,7 @@
 
 use base::*;
 use books::Why;
-use facts::Task;
+use facts::{RoomKind, Task, Ware};
 use market::Seen;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -81,6 +81,11 @@ pub struct Board {
     /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
     /// come on top of what the promise says.
     pub board_wages: Vec<(DealId, f32)>,
+    /// And those in small shops who live with their master and eat at his table ([`OwnShop::boards`]): pounds an hour that this is worth to them, and which part of
+    /// them do. By `works`.
+    pub at_table: Vec<(DealId, f32, f32)>,
+    /// By town and trade: small shops that have masters, and boys who are bound to them. Sorted. By `works`.
+    pub crafts: Vec<CraftLine>,
     /// By town, what everybody there knows of a thing that comes off the land. By `fields`, sorted by good.
     pub off_land: Table<TownId, Vec<OffLand>>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
@@ -122,9 +127,9 @@ pub struct Board {
     /// ground and houses are lacking, the best first; and the houses that stand on its farms. By `towns`.
     pub cabins: Table<TownId, Vec<CabinLine>>,
     pub farm_homes: Table<TownId, FarmHomes>,
-    /// Rooms and houses in streets and lanes in which the group that owns them lives itself, and what
+    /// Rooms and houses in streets and lanes in which the group that owns them lives itself, and those of the rooms that are in the streets; and what
     /// landlords would sell. By `towns`.
-    pub at_home: Table<GroupId, [f32; 2]>,
+    pub at_home: Table<GroupId, [f32; 3]>,
     pub houses_for_sale: Table<TownId, Vec<HouseLine>>,
     /// What went from town to town this month, sorted by good, then from, then to.
     pub flows: Vec<Flow>,
@@ -198,8 +203,33 @@ impl Board {
     }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
+    /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
+    pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
+    /// Pounds that a room is let for a month in the streets of a town and in the lanes on its land, by the price that is read off the line of each.
+    /// Where nobody lets any in one of the two it is as in the other.
+    pub fn rents(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<[f64; 2]> {
+        // Of a town that was founded today nobody has written down anything yet.
+        if town.index() >= self.wares.rows() { return None; }
+        let [streets, lanes] = [RoomKind::Home, RoomKind::Lane].map(|k| read(&self.wares[(town, facts.ware(Ware::Room(k)))]).filter(|p| p.0 > 0).map(|p| p.to_f64()));
+        Some([streets.or(lanes)?, lanes.or(streets)?])
+    }
+    /// The same for the usual room of the two, by how many somebody lives in.
+    pub fn rent(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<f64> {
+        let [streets, lanes] = self.rents(facts, town, read)?;
+        let [a, b] = self.towns.get(town).map_or([0.0; 2], |t| t.lived_in());
+        Some(if a + b > 0.0 { (streets * a + lanes * b) / (a + b) } else { streets })
+    }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
+    /// The small shops of a town, craft by craft.
+    pub fn crafts_of(&self, town: TownId) -> &[CraftLine] {
+        let from = self.crafts.partition_point(|c| c.town < town);
+        let many = self.crafts[from..].partition_point(|c| c.town == town);
+        &self.crafts[from..from + many]
+    }
+    /// Pounds an hour that somebody has in bed and board at his master's beside the coin of a job, and which part of those who hold it live there.
+    pub fn at_table(&self, job: DealId) -> (f64, f64) { self.at_table.binary_search_by_key(&job, |b| b.0).map_or((0.0, 0.0), |n| (self.at_table[n].1 as f64, self.at_table[n].2 as f64)) }
     /// The ground of its own that a group lives from, if it has any.
     pub fn holds(&self, group: GroupId) -> Option<&HoldLine> { self.holdings.binary_search_by_key(&group, |h| h.group).ok().map(|n| &self.holdings[n]) }
     /// Of a town that was founded today nobody has written down anything yet.
@@ -237,14 +267,14 @@ impl Board {
     pub fn wishes(&self, town: TownId) -> &[WishLine] { self.wishes.get(town).map_or(&[], |w| w) }
     /// How much of somebody is out in the country, among the villages of a town's land and not
     /// in its streets: 1 for its farms and for a pit out there, 0 for a merchant, and for people
-    /// the share of their kind who rent in the villages. The small workshops that are counted
+    /// those of them who sleep in the villages. The small workshops that are counted
     /// together are where those who work in them live. What passes from one who is out there to
     /// another never sees the town.
     pub fn out_there(&self, who: Party, land: &land::Land) -> f64 {
         let lives = |town: TownId, kind: LivesOn| self.towns.get(town).map_or(0.0, |t| t.out[kind as usize] as f64);
         match who {
             Party::Farms(_) => 1.0,
-            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| lives(l.town, l.lives_on)),
+            Party::Group(g) => self.groups.get(g).map_or(0.0, |l| (1.0 - l.inside as f64).clamp(0.0, 1.0)),
             Party::Works(w) => self.works.get(w).map_or(0.0, |w| match w.site.and_then(|s| land.sites.get(s)) {
                 Some(s) => self.towns.get(w.town).map_or(0.0, |t| if t.is_out(s.gate) { 1.0 } else { 0.0 }),
                 None => lives(w.town, LivesOn::Shopwork),
@@ -339,6 +369,15 @@ pub struct TownLine {
     pub ground: [Price; 2],
     pub rooms: u32,
     pub rooms_empty: u32,
+    /// Of these, the ones in the lanes of its villages.
+    pub lane_rooms: u32,
+    pub lane_rooms_empty: u32,
+    /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
+    /// them from which one gets to work in the town and home again in a day.
+    pub walk: f32,
+    pub near: f32,
+    /// Villages on its land in which somebody lives.
+    pub villages: u32,
     pub harbour: bool,
     pub seat: bool,
 }
@@ -349,6 +388,11 @@ impl TownLine {
     /// Is a spot so far from its last houses that whoever works there lives there too?
     /// Half an hour's walk is far for every morning, and with a bicycle or a tram it is not.
     pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > goes_to_work_m(self.reach as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
+    /// Rooms in its streets and in the lanes on its land in which somebody lives.
+    pub fn lived_in(&self) -> [f64; 2] {
+        let lanes = self.lane_rooms.saturating_sub(self.lane_rooms_empty) as f64;
+        [(self.rooms.saturating_sub(self.rooms_empty) as f64 - lanes).max(0.0), lanes]
+    }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
     /// Of what is made or dug out there for sale, the part that goes to the market place. The
@@ -701,6 +745,11 @@ pub struct GroupLine {
     pub roofless_since: Option<Day>,
     /// The part of its people who sleep in the house that they serve in: none of its rooms is theirs.
     pub serves: f32,
+    /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
+    /// do theirs in one as well as in the other.
+    pub works_at: [f32; 2],
+    /// The part of them who sleep in the streets of the town, and not in a village or on a farm.
+    pub inside: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
@@ -722,6 +771,10 @@ pub struct GroupLine {
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
+    /// Pounds that the best off of its homes could lay out for a shop of its own.
+    pub one_home: f32,
+    /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.
+    pub single: f32,
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
     /// lent on a venture, put into shares, let others have on trust, and kept with a bank ([`judging::On`]).
     pub loses: [f32; judging::ON.len()],
@@ -904,6 +957,10 @@ pub struct HomesLine {
 /// The people of a town all together.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
+    /// Boys and girls who learn a trade that is not their parents' own and for which one goes to a master: the trade, how many, and hours of a working day that each of
+    /// them does of somebody who knows it. And pounds a year that one more at the table costs a house.
+    pub bound: Vec<(TradeId, f32, f32)>,
+    pub keep: f32,
     /// Their year of work, by custom; and as it is with the law on top.
     pub year: YearOfWork,
     pub works: YearOfWork,
@@ -922,6 +979,9 @@ pub struct LivingLine {
     pub in_a_year: [f32; TURNS],
     /// Of those who died in that year, how many of what, in the order of [`DIES_OF`].
     pub dead_of: [f32; DIES_OF.len()],
+    /// Of those born and of those who died in that year, how many were in the streets of the town itself. An old town buried more than it
+    /// bore, and lived by those who came.
+    pub in_streets: [f32; 2],
     pub homes: HomesLine,
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
@@ -1002,6 +1062,9 @@ pub struct About {
     pub km: f32,
     /// Of the hours, those to work, to market, to school, and to kin and for pleasure.
     pub goes: [f32; 4],
+    /// What stands before their doors, for each head: motor cars, and coaches and carriages behind horses. Counted in
+    /// their stores, and not told from what was sold: in a month in which nobody buys one all of them are still there.
+    pub owns: [f32; 2],
 }
 
 /// How many steps a wish has: from four times what the same comes to here now down to a
@@ -1097,6 +1160,40 @@ pub struct WorksLine {
     pub earns: f32,
     /// How often it had no coin for what it meant to do.
     pub broke: judging::Short,
+    /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
+    pub own: OwnShop,
+}
+
+/// The small shops of one craft in one town.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CraftLine { pub town: TownId, pub trade: TradeId, pub shops: f32, pub boys: f32 }
+
+/// A small shop as those see it whose own it is (`works/masters.rs`, `people/shop.rs`). All the small ones of a kind in one town
+/// are counted together, and so are their masters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OwnShop {
+    /// Shops at work, each of them some family's.
+    pub shops: f32,
+    /// Hours of a working day for which there is something to do in all of them together, and pounds that an hour of the hands costs who
+    /// would have to be hired for what their masters do not do themselves.
+    pub wants: f32,
+    pub saves: f32,
+    /// Of these hours, those that the masters and their families give, and those of hands who are paid.
+    pub sits: f32,
+    pub hired: f32,
+    /// Hands who live in their masters' houses, and boys who are bound to them; and pounds a year that these cost there in bread and candles.
+    pub boards: f32,
+    pub boys: f32,
+    pub table: f32,
+    /// Pounds that are lacking for the stuff and the hired hands of the weeks that come.
+    pub lacks: f32,
+    /// Pounds that all of the benches and tools in them would fetch if they were sold.
+    pub fetches: f32,
+    /// Pounds that it has left to its masters in the last year: what they have taken home, less what they have brought from there and what hands and boys have
+    /// eaten at their table. The hours that they gave for it, and pounds that these would have brought them elsewhere.
+    pub leaves: f32,
+    pub gave: f32,
+    pub elsewhere: f32,
 }
 
 impl WorksLine {

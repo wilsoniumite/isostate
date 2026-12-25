@@ -56,6 +56,8 @@ pub(crate) struct Kit {
     pub home_things: Option<usize>,
     /// The want for getting about, and kilometres in an hour on one's own feet.
     pub about: Option<usize>,
+    /// Whatever somebody owns to ride in, and whether beasts draw it. A beast by itself is none.
+    pub vehicles: Vec<(GoodId, bool)>,
     pub walks: f64,
     /// What each level of school is sold as, by place in `goods`: the first letters, the high
     /// school, the university.
@@ -77,7 +79,9 @@ pub(crate) struct Kit {
     pub serves: Option<TradeId>,
     pub service: Option<u16>,
     pub service_an_hour: f64,
+    /// Rooms in the streets of a town, and those in the lanes of its villages.
     pub rooms: WareId,
+    pub lanes: WareId,
 }
 
 /// The want for news and company, and how many hours of it are one unit (`facts/people/wants.toml`).
@@ -471,6 +475,8 @@ impl Kit {
             pleasure: want("pleasure"),
             home_things: want("home_things"),
             about: all.wants.iter().find(|(_, w)| w.hours > 0.0).map(|(w, _)| w.index()),
+            // One that uses nothing is a bicycle.
+            vehicles: all.goods.iter().filter(|(_, g)| g.family == "vehicle" && !g.serves.is_empty() && !g.uses.is_empty() && g.lasts_years > 0.0).map(|(id, g)| (id, g.uses.iter().any(|u| all.herds.iter().any(|(_, h)| h.good == u.0)))).collect(),
             walks: givens.get(&cost::WALKS_KMH),
             schools: schools.map(|s| s.map(|g| at[g.index()])),
             heals,
@@ -493,6 +499,7 @@ impl Kit {
             service: service.map(|s| s.0),
             service_an_hour: service.map_or(0.0, |s| s.1),
             rooms: all.ware(Ware::Room(RoomKind::Home)),
+            lanes: all.ware(Ware::Room(RoomKind::Lane)),
         }
     }
 

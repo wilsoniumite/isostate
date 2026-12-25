@@ -74,6 +74,12 @@ pub(crate) struct Inside {
     pub shades: ShadeMaps,
     /// Of the wide shadow maps: what they were last drawn from.
     pub shades_done: [u64; SHADES],
+    /// The wide ones as they were drawn last, from where, and with hills how tall; whose turn it is, whether one of
+    /// them is a moment old in the last picture, and from where that was seen.
+    pub shades_kept: [Option<(crate::sun::Shade, glam::DVec3, f32)>; SHADES],
+    pub shades_turn: bool,
+    pub shades_old: bool,
+    pub eye_was: Option<(glam::DVec3, glam::Vec3, f32)>,
     pub above: Above,
     pub maps: (wgpu::BindGroup, u64),
 
@@ -175,6 +181,10 @@ impl Inside {
             cells,
             shades,
             shades_done: [0; SHADES],
+            shades_kept: [None; SHADES],
+            shades_turn: false,
+            shades_old: false,
+            eye_was: None,
             above,
             maps,
             pieces,
@@ -241,6 +251,7 @@ impl Inside {
         if shade_dots(&quality) != self.shades.dots {
             self.shades = ShadeMaps::new(&self.card, shade_dots(&quality));
             self.shades_done = [0; SHADES];
+            self.shades_kept = [None; SHADES];
             self.maps.1 = u64::MAX;
         }
         self.quality = quality;
@@ -248,7 +259,7 @@ impl Inside {
     }
 
     /// Is something still on its way to the card?
-    pub fn is_waiting(&self) -> bool { self.patches.is_waiting() || self.pieces.is_waiting() }
+    pub fn is_waiting(&self) -> bool { self.patches.is_waiting() || self.pieces.is_waiting() || self.shades_old }
     pub fn moves(&self) -> bool { self.last.as_ref().is_some_and(|l| l.moves || l.calm) }
 }
 

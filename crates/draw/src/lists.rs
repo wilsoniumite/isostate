@@ -8,7 +8,7 @@
 use crate::Quality;
 use crate::card::{Card, Growing};
 use crate::eye::View;
-use crate::patches::{MOVING, OnCard, Patches, Plume, plumes};
+use crate::patches::{MOVING, OnCard, Patches, Plume, Throws, plumes, raised};
 use crate::pieces::{Pieces, Shape, Thing};
 use crate::sun::Shade;
 use glam::Vec3;
@@ -20,7 +20,13 @@ pub(crate) struct Order { pub shape: Shape, pub from: u32, pub to: u32 }
 
 /// A stretch of equal things that lie next to one another in the long list of things.
 /// `passing`: they belong to a patch that comes or goes just now, or of which only a part is seen.
+#[derive(Clone, Copy)]
 struct Run { row: u32, detail: u8, first: u32, many: u32, passing: bool }
+
+impl Run {
+    /// In what order they are drawn, in one number: thousands of them are sorted for each picture, five times over.
+    fn turn(&self) -> u64 { (self.passing as u64) << 63 | (self.row as u64 & 0x7FFF_FFFF) << 34 | (self.detail as u64 & 3) << 32 | self.first as u64 }
+}
 
 struct OnTheMove { row: u32, detail: u8, at: Vec3, round: f32, passing: bool }
 
@@ -46,6 +52,9 @@ pub(crate) struct Orders {
     pub pieces: Vec<Order>,
     pub passing: Vec<Order>,
     pub shade_ground: [Vec<usize>; 4],
+    /// Of the two wide sheets, those of `shade_ground` that throw all of their shadow, though they are seen in
+    /// part as yet.
+    pub shade_whole: [Vec<usize>; 4],
     pub shade_pieces: [Vec<Order>; 4],
     pub shade_passing: [Vec<Order>; 4],
     pub chosen: Vec<Order>,
@@ -85,6 +94,8 @@ impl Lists {
         pieces: &mut Pieces,
         view: &View,
         shades: Option<&[Shade; 4]>,
+        // Sheets that stay as they were in the last picture.
+        stays: [bool; 4],
         quality: &Quality,
         seconds: f64,
         chosen: Option<board::Thing>,
@@ -118,14 +129,17 @@ impl Lists {
         [out.pieces, out.passing] = self.order(pieces, now);
 
         if let Some(shades) = shades {
+            let throws = if patches.on_card.iter().any(|o| o.is_in_part()) { patches.throws() } else { Vec::new() };
             for (i, shade) in shades.iter().enumerate() {
+                if stays[i] { continue; }
                 self.runs.clear();
                 let smaller = &shades[..i];
                 for (n, o) in patches.on_card.iter().enumerate().filter(|(_, o)| o.is_shown()) {
                     let (middle, round) = o.round(view);
-                    if !shade.wants(view, smaller, middle, round) { continue; }
-                    out.shade_ground[i].push(n);
-                    self.throw_shade(o, view, shade, smaller, quality);
+                    let throws = if i < 2 { Throws::AsSeen } else { throws.get(n).copied().unwrap_or(Throws::AsSeen) };
+                    if throws == Throws::Nothing || !shade.wants(view, smaller, middle, round) { continue; }
+                    if throws == Throws::Whole { out.shade_whole[i].push(n); } else { out.shade_ground[i].push(n); }
+                    self.throw_shade(o, view, shade, smaller, quality, throws == Throws::Whole);
                 }
                 // From further off a cart's shadow is not seen.
                 if i < 2 {
@@ -160,24 +174,24 @@ impl Lists {
             if !view.sees(middle, round) { continue; }
             // By how large it looks where it is nearest.
             let nearest = (middle.length() - round).max(view.near);
-            if let Some(d) = detail(2.0 * g.own * view.dots_a_metre(nearest)) {
+            if let Some(d) = detail(2.0 * g.looks * view.dots_a_metre(nearest)) {
                 self.runs.push(Run { row: g.row, detail: d as u8, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() });
             }
         }
     }
 
-    fn throw_shade(&mut self, o: &OnCard, view: &View, shade: &Shade, smaller: &[Shade], quality: &Quality) {
+    fn throw_shade(&mut self, o: &OnCard, view: &View, shade: &Shade, smaller: &[Shade], quality: &Quality, whole: bool) {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
-            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !o.sees_quarter(g.quarter) { continue; }
+            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !(whole || o.sees_quarter(g.quarter)) { continue; }
             // A shadow of less than two dots of the map is not worth drawing, and its outline
             // needs no more corners than a middling detail has.
-            let dots = 2.0 * g.own / shade.dot;
+            let dots = 2.0 * g.looks / shade.dot;
             if dots < 2.0 { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
             if !shade.wants(view, smaller, middle, g.round * tall) { continue; }
-            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() });
+            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() && !whole });
         }
     }
 
@@ -190,15 +204,21 @@ impl Lists {
         if view.dots_a_metre((middle.length() - round).max(view.near)) * 6.0 * LARGER < LEAST { return; }
         for m in &o.movers {
             let mark = u32::from(chosen == Some(m.of));
-            let (moving, movers) = (&mut self.moving, &mut self.movers);
-            m.now(seconds, view.hills, o.slot, |_, row, mut thing| {
+            let (moving, movers, plumes) = (&mut self.moving, &mut self.movers, &mut self.plumes);
+            m.now(seconds, view.hills, o.slot, |n, row, mut thing| {
                 if row == u32::MAX || moving.len() as u32 >= MOVING { return; }
-                if o.much_at(thing.at[0] / o.patch.wide_m, thing.at[2] / o.patch.wide_m) <= 0.0 { return; }
+                let much = o.much_at(thing.at[0] / o.patch.wide_m, thing.at[2] / o.patch.wide_m);
+                if much <= 0.0 { return; }
                 let at = corner + Vec3::new(thing.at[0], thing.at[1] * view.hills, thing.at[2]);
                 let own = 9.0 * thing.size[0];
                 let dots = own * view.dots_a_metre(at.length());
                 let Some(d) = detail(dots) else { return };
                 if !view.sees(at, own * 4.0) && view.far > 1500.0 { return; }
+                // Its dust is seen as long as the cart is more than a few dots.
+                if n == 0 && m.dust > 0.02 && in_view && dots > 7.0 {
+                    let way = thing.turn + std::f32::consts::FRAC_PI_2;
+                    plumes.push(raised(at, Vec3::new(way.cos(), 0.0, -way.sin()) * m.pace(), m.dust, thing.size[0] / LARGER, (thing.more >> 16 & 0xFF) as f32 / 255.0, 1.0 - much));
+                }
                 thing.spare = mark;
                 moving.push(thing);
                 movers.push(OnTheMove { row, detail: d as u8, at, round: own, passing: o.is_in_part() });
@@ -209,7 +229,7 @@ impl Lists {
     /// Puts equal shapes together and writes down whose turn it is: first of what is there, then of what
     /// comes or goes.
     fn order(&mut self, pieces: &mut Pieces, now: u64) -> [Vec<Order>; 2] {
-        self.runs.sort_unstable_by_key(|r| (r.passing, (r.row as u64) << 8 | r.detail as u64, r.first));
+        self.runs.sort_unstable_by_key(Run::turn);
         let mut out = [Vec::new(), Vec::new()];
         let mut last: Option<(u32, u8, bool, Option<Shape>)> = None;
         for r in &self.runs {

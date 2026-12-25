@@ -3,7 +3,7 @@
 
 use super::index::Here;
 use super::put::*;
-use super::{people, seen};
+use super::{people, play, seen};
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
@@ -159,6 +159,17 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
             if i == 0 { super::scaffolds::crane(b, at.step(front, d * fit * 0.5 + 4.0), front + maths::PI, 12.0, ground, here.year, of); }
         }
     }
+    // What its houses leave of the ground of a school is played on, where there is enough of it.
+    if matches!(name, "school" | "high_school" | "university") && rising.is_none() {
+        let houses: Vec<(Frame, [f64; 2])> = (0..many).map(|i| {
+            let u = along * ((i as f64 + 0.5) / many as f64 - 0.5);
+            let at = if each { frame.spot(u, 0.0) } else { frame.spot(0.0, u) };
+            (Frame::new(at, frame.angle + if each { 0.0 } else { QUARTER }), [w * fit / 2.0 + 6.0, d * fit / 2.0 + 6.0])
+        }).collect();
+        let gate = site.gate;
+        let open = |s: Spot| s.far(gate) > 9.0 && houses.iter().all(|(f, half)| { let [u, v] = f.uv(s); u.abs() > half[0] || v.abs() > half[1] });
+        if let Some(p) = play::room(here, site, &open) { play::put(b, here, &p, site.key, of); }
+    }
     if spire && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
     if matches!(name, "school" | "high_school") && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
 }
@@ -268,6 +279,17 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let middle = site.edge.middle();
     let n = site.edge.0.len();
     b.taken.push((site.edge.clone(), GroundInk::Grass));
+    let paths = 4.min(n);
+    let paths: Vec<[Spot; 3]> = (0..paths).map(|i| {
+        let (a, c) = (site.edge.0[i * n / paths], site.edge.0[(i * n / paths + 1) % n]);
+        let gate = a.toward(c, 0.5);
+        let bend = gate.toward(middle, 0.5).step(toward(gate, middle) + QUARTER, gate.far(middle) * luck(site.key, "a winding path").nth(i as i64).between(-0.18, 0.18));
+        [gate, bend, middle]
+    }).collect();
+    // Where the lawns are wide enough there is one to play on, and no tree stands on it.
+    let lawn = |at: Spot| at.far(middle) > 15.0 && paths.iter().all(|p| p.windows(2).all(|w| super::around::off_stretch(w[0], w[1], at) > 4.5));
+    let pitch = play::room(here, site, &lawn);
+    if let Some(p) = &pitch { play::put(b, here, p, site.key, of); }
     // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
     // and the last thing of a park that is seen.
     let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
@@ -282,17 +304,13 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
             let clump = crate::ground::grain::slow({ let (x, y) = at.m(); [x, y] }, 60.0, key_of("clumps in a park"));
             if !site.edge.holds(at) || edge < 4.0 || at.far(middle) < 16.0 || (edge > 14.0 * larger && clump < 0.62) { continue; }
+            if pitch.as_ref().is_some_and(|p| p.off(at) < 5.0 * larger) { continue; }
             let at = b.moved.map_or(at, |m| m.of(at));
             b.trees.push(crate::inner::Tree { at, key: site.key.and(0x9a4).and(i as u64), tall_m: own.why("how tall").between(8.0, 16.0), larger });
         }
     }
-    let paths = 4.min(n);
-    for i in 0..paths {
-        let (a, c) = (site.edge.0[i * n / paths], site.edge.0[(i * n / paths + 1) % n]);
-        let gate = a.toward(c, 0.5);
-        let bend = gate.toward(middle, 0.5).step(toward(gate, middle) + QUARTER, gate.far(middle) * luck(site.key, "a winding path").nth(i as i64).between(-0.18, 0.18));
-        b.taken.push((Line(vec![gate, bend, middle]).strip(3.6), GroundInk::Gravel));
-    }
+    for p in &paths { b.taken.push((Line(p.to_vec()).strip(3.6), GroundInk::Gravel)); }
+    if let Some(p) = pitch.as_ref().filter(|_| b.detail != Detail::Far) { play::pavilion(b, here, site, p, &lawn, of); }
     let round = 9.0f64.min(site.edge.area_m2().sqrt() / 5.0);
     b.taken.push((Ring((0..8).map(|i| middle.step(maths::TAU * i as f64 / 8.0, round)).collect()), GroundInk::Gravel));
     let built = year_of(here, id, site);
