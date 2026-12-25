@@ -27,6 +27,8 @@ somebody else, and when those who have one there take another in a village.
   --to DAY            stops before it (default 1751-01)
   --every N           months from one count to the next (default 1). The first are after a day and a week
   --towns             a line for every town
+  --makes N           at the end, for every town the N goods into which most hours go, those that are worth most of
+                      what is made, and those of which most leaves for other towns beyond what comes from them
   --trades N          the N trades by which most people in the streets live, and those from which most are missing
 ",
         setup_help!()
@@ -37,6 +39,7 @@ somebody else, and when those who have one there take another in a village.
         let every: u32 = args.number("every", 1)?;
         let towns = args.flag("towns");
         let trades: usize = args.number("trades", 0)?;
+        let makes: usize = args.number("makes", 0)?;
         args.done()?;
         let mut world = run::begin(&setup)?;
         let begun = world.today();
@@ -57,6 +60,7 @@ somebody else, and when those who have one there take another in a village.
             if trades > 0 { now.trades(&world, &first, trades); }
             last = Some(now);
         }
+        if makes > 0 { made(&world, makes); }
         Ok(())
     },
 };
@@ -266,4 +270,33 @@ fn streets(world: &World, of: Option<TownId>) -> (f64, f64) {
         }
     }
     sum
+}
+
+/// What the people of each town do, by the hours, by what it is worth, and by what they live on: what leaves the town beyond
+/// what comes.
+fn made(world: &World, n: usize) {
+    let (board, facts) = (world.board(), world.facts());
+    let mut hours: BTreeMap<(TownId, GoodId), f64> = BTreeMap::new();
+    for s in world.seats() { if let Some(g) = s.makes { *hours.entry((s.town, g)).or_default() += s.worked / 7.0; } }
+    for (_, w) in board.works.iter().filter(|(_, w)| w.hands > 0.0) {
+        if let Some(o) = w.makes.first() { *hours.entry((w.town, facts.recipes[o.recipe].main())).or_default() += w.hands as f64 * w.busy as f64 * 9.0; }
+    }
+    println!("\n  What they do: hours a day; pounds a month that it is worth; pounds a month that leave beyond what comes");
+    for (id, t) in board.towns_alive() {
+        let line = |g: GoodId| &board.wares[(id, facts.find.good_ware[g])];
+        let price = |g: GoodId| line(g).going.or(line(g).price).map_or(0.0, |p| p.to_f64());
+        let best = |of: &dyn Fn(GoodId) -> f64| {
+            let mut all: Vec<(f64, GoodId)> = facts.goods.ids().map(|g| (of(g), g)).filter(|x| x.0 > 0.5).collect();
+            all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            all.into_iter().take(n).map(|(v, g)| format!("{} {v:.0}", facts.goods[g].name)).collect::<Vec<_>>().join(", ")
+        };
+        println!("  {:<16} hours: {}", t.name, best(&|g| hours.get(&(id, g)).copied().unwrap_or(0.0)));
+        println!("  {:<16} worth: {}", "", best(&|g| line(g).made.to_f64() * price(g)));
+        let value = |t: TownId, g: GoodId| { let l = &board.wares[(t, facts.find.good_ware[g])]; l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64()) };
+        let whole = |g: GoodId| board.towns_alive().map(|(t, _)| value(t, g)).sum::<f64>();
+        let trade = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g);
+        let part = facts.goods.ids().filter(|g| trade(*g)).map(|g| value(id, g)).sum::<f64>() / facts.goods.ids().filter(|g| trade(*g)).map(whole).sum::<f64>().max(1e-9);
+        println!("  {:<16} known for: {}", "", best(&|g| if trade(g) { value(id, g) - whole(g) * part } else { 0.0 }));
+        println!("  {:<16} sends: {}", "", best(&|g| (line(g).went - line(g).came).to_f64() * price(g)));
+    }
 }

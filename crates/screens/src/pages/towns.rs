@@ -22,22 +22,25 @@ pub(crate) struct TownRow {
     pub trade: Option<GoodId>,
 }
 
-/// What a town makes most of, by what it would fetch.
+/// What a town is known for: of all that is made there, the thing of which it makes most beyond what a town of its size would, if
+/// it went about as the whole region does. By pounds alone it was clothes nearly everywhere: in winter more hours go into them than into
+/// anything else, and in every town, for its own people. What falls off beside something else, like dung, is nobody's trade.
 pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
     let b = &s.board;
     if town.index() >= b.wares.rows() { return None; }
-    s.facts
-        .find
-        .good_ware
-        .iter()
-        .filter_map(|(g, w)| {
-            let l = &b.wares[(town, *w)];
-            // What leaves the town says more about it than the bread it bakes for itself.
-            let value = (l.went.to_f64() * 3.0 + l.made.to_f64()) * l.price?.to_f64();
-            (value > 0.0).then_some((value, g))
-        })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
-        .map(|x| x.1)
+    let find = &s.facts.find;
+    let value = |t: TownId, w: WareId| {
+        let l = &b.wares[(t, w)];
+        l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())
+    };
+    let goods: Vec<(GoodId, WareId)> = find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| find.made_by[*g].iter().any(|r| s.facts.recipes[*r].main() == *g)).collect();
+    let here: Vec<f64> = goods.iter().map(|(_, w)| value(town, *w)).collect();
+    let everywhere: Vec<f64> = goods.iter().map(|(_, w)| b.towns_alive().map(|(t, _)| value(t, *w)).sum()).collect();
+    let part = here.iter().sum::<f64>() / everywhere.iter().sum::<f64>().max(1e-9);
+    // Where there is one town alone it is what that makes most of.
+    let alone = b.towns_alive().count() < 2;
+    let beyond = |n: usize| if alone { here[n] } else { here[n] - everywhere[n] * part };
+    (0..goods.len()).filter(|n| here[*n] > 0.0 && beyond(*n) > 0.0).max_by(|x, y| beyond(*x).total_cmp(&beyond(*y)).then(goods[*y].0.cmp(&goods[*x].0))).map(|n| goods[n].0)
 }
 
 fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {

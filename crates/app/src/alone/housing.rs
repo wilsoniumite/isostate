@@ -111,7 +111,7 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let mean = |of: fn(&world::RoomsPay) -> f64| pays.iter().map(|x| of(&x.1) * x.1.rooms).sum::<f64>() / rooms.max(1.0);
     let (people, roofless) = board.groups_alive().fold((0u64, 0u64), |s, (_, g)| (s.0 + (g.women + g.men + g.children) as u64, s.1 + g.roofless as u64));
     println!("\n{}: {people} people, {roofless} of them without a roof", written(world.today()));
-    println!("  rooms: {rooms:.0} in streets and lanes, {:.1} in 100 empty; {:.0} are wanted at the old rents and not had", 100.0 * all(|x| x.empty) / rooms.max(1.0), all(|x| x.lacking));
+    println!("  rooms: {rooms:.0} in the streets of the towns, {:.1} in 100 empty; {:.0} are wanted at the old rents and not had", 100.0 * all(|x| x.empty) / rooms.max(1.0), all(|x| x.lacking));
     println!("  a room lets for {:.2} pounds a year ({:.2} on the mean of three years); a new one at the edge has to bring {:.2}. It costs {:.2} to build in {:.1} months and {:.2} a year to keep, is {:.2} a year better than the usual one, and is worth {:.2} to its builder", mean(|x| x.rent), mean(|x| x.slow), mean(|x| x.pays_from), mean(|x| x.costs), mean(|x| x.months), mean(|x| x.keep), mean(|x| x.better), mean(|x| x.worth));
     println!("  rooms that are being built: {:.0} go forward, {:.0} are at a stand, {:.0} are planned, {:.0} were given up half built; builders count with {:.0}", all(|x| x.rising), all(|x| x.still), all(|x| x.waiting), all(|x| x.given_up), all(|x| x.counted));
     let stand: u32 = world.land().streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| &s.houses).map(|h| h.count).sum();
