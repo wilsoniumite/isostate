@@ -54,12 +54,13 @@ fn drought(t: &Tract, when: When) -> f32 {
 }
 
 /// How dusty a dirt road is, 0 to 1: what the sun takes in a month beside the rain that fell in it. Where the
-/// two are even there is a shower every few days, and the road never dries.
+/// two are even there is a shower every few days, and the road never dries. And where one sees it rain nobody
+/// raises any.
 fn dust(t: &Tract, when: When) -> f32 {
     let month = when.season * 12.0;
     let (warm, wet) = (by_month(&t.warmth_c, month), by_month(&t.rain_mm, month - 0.2));
     if warm < 5.0 { return 0.0; }
-    ((4.4 * warm - wet) / 60.0).clamp(0.0, 1.0)
+    ((4.4 * warm - wet) / 60.0).clamp(0.0, 1.0) * (1.0 - 10.0 * crate::falls(wet)).max(0.0)
 }
 
 /// In steps, so that a patch is not dressed anew for a snowflake.

@@ -231,6 +231,10 @@ pub enum GroundInk {
     Glacier,
 }
 
+/// How hard it rains in the picture of a month with so many millimetres, 0 to 1. Below 25 it is fair whenever one looks;
+/// at 175 it is as wet as a picture gets. In the cold it comes down as snow.
+pub fn falls(rain_mm: f32) -> f32 { ((rain_mm - 25.0) / 150.0).clamp(0.0, 1.0) }
+
 /// One piece standing somewhere.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed {
