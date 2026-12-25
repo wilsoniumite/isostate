@@ -26,9 +26,15 @@ The briefs for every missing piece are in `.claude/workflows/missing-pieces.js`:
 with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for what is done. What the
 builders and readers reported is in `.claude/reports/`.
 
-Each time you merge, look for commits that builders have tagged as ready by themselves (`bash D:/WS/isostate-work/scratch/manager/ready.sh`),
-cherry-pick them, and hold their histories against the old ones with `alike.sh OLD NEW` beside it (`run --marks`, six countries side by side, two minutes).
-Who lives where, year by year: `lives.sh PROGRAM TAG 1753 7:1 7:2 5:1 5:2 3:6 c:6` beside it (planet:luck, `c` is the cool country; `FROM=1900` for a later start), six minutes.
+**The manager's scripts** lie in `D:/WS/isostate-work/scratch/manager/`, each with a line at its head that says what it does:
+
+| Script | What for |
+|---|---|
+| `under_way.sh` | every copy, its branch, how far it is from `main`, when it was last touched: ask it and no page |
+| `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
+| `prove.sh NAME BEFORE` | builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
+| `alike.sh OLD NEW` | for what should change no history: six countries, the same to the last bit or not; two minutes |
+| `eyes.py`, `keep.py`, `numbers.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
 
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
@@ -44,49 +50,35 @@ The entries for saltpetre and explosives in `facts/` were filled in by Stella he
 safety filter stopped a builder. Claude does not write, rework or explain them; they are used like
 any other good.
 
-## Under way in the night of 24 December 2026
+## What is under way
 
-Each piece runs as a workflow of its own: a builder, then a second pair of eyes that tries to refute
-the report and mends. A finished branch is merged at once, with `join.sh` in
-`D:/WS/isostate-work/scratch/manager/` (main into `merge-1`, the branch, its report, build, smoke
-tests), then `git merge --ff-only merge-1` in the main folder.
+`under_way.sh` says which copies there are and how far each is; the rows at the head of the last look in `ROADMAP.md` say what each is for, and `.claude/workflows/missing-pieces.js` has every brief. Each piece runs as
+a workflow of its own: a builder, then a second pair of eyes that tries to refute the report and mends. A finished branch is merged at once: `git merge piece/NAME` in the merge copy, clashes settled (look for markers with `git grep`
+before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
+their branches are not merged, their brief is.
 
-In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, merchants who close a gap, a roof of one's own, and whoever loses learns. Their reports are in `.claude/reports/`.
-
-| Piece | Copy | Branch | State on 25 December, one in the night |
-|---|---|---|---|
-| why a head makes no more after fifty years | `.../copies/fifty-*` | `look/fifty-*` | four investigators to 13:00, a judge to 16:30 |
-| what others hope for, and broken banks | `.../copies/heard-hope` | `piece/heard-hope` | builder, to 12:00 |
-
-In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
-(`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
-
-**Release 0.13.0** (tag `v0.13.0`, commit `c036c418`, 25 December, a quarter to ten in the morning) is the newest: the first in which people really eat, and the first for Mac and Linux as well. How it was made, for the next one: notes in
-`packing/notes-X.md`, the page of what is new (`screens/pages/whats_new.rs`, `words/en/screens.toml`), the version in `Cargo.toml` and `Cargo.lock`, `README.md` ("How it stands"), a walk through the first minutes
-(`iso-run view --page start --script crates/app/looks/first_minutes.txt`), `lives.sh` and `later.sh`; then `gh release create TAG --draft --prerelease --notes-file ...` and `gh workflow run pack.yml -f release=TAG`: it builds and tries all three and
-hangs the archives on the draft only if every test passed; then `gh release edit TAG --draft=false`. No person has played the Mac or the Linux one.
-
-**Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
-(tag `v0.12.1`, 24 December) followed it as a pre-release. Pushing `main` and putting out releases needs no asking any more (Stella, 24
-December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit
-that is on GitHub is rewritten, and nothing there is deleted. It is packed in
-`D:/WS/isostate-work/packing/packed/` (24 December, `packing/windows.ps1` with `CARGO_TARGET_DIR=D:/WS/isostate-work/packing`);
-its notes are `packing/notes-0.12.1.md`, and the page What's new has its lines.
-GitHub builds all three packs since 24 December (`gh workflow run pack.yml`, about twenty minutes; the archives hang on the run for two
-weeks). Since 25 December each of the three also runs all smoke tests there and lives one year. That night the Mac one was found to have fallen
-over at its first breath, always (`app/memory.rs`), and lives now; the Linux one passes all but the two tests that take pictures, for want of a graphics card, and has one of software since. No person
-has played either: say so where they are offered. The Linux archive is four times the size of the Windows one; look why.
-Before a version is packed, live a full year from 1800, 1900 and 1990 on several planets (`scratch/manager/later.sh`, four to eight minutes), and do the same before a merge
-that touches the first day or a purse: 0.12.0 passed every smoke test and starved a country of 1900, and `own_roof` passed them and emptied the countries of 1990.
-
-**The order** (changed on 24 December in the afternoon). Stella: hunger and merchants "after those are like properly investigated and built
-and in"; what is under way may go on, so long as the systems she talked about are not held back: "those kind of should take priority, really."
-1. In: `learned_losses` with the home of judgements, `who_hears` (page 22), `one_store`, and people really eat. Being built: `bold_founders`, `fear_and_hope`, `corn_over`, `first_bread`.
-   What later briefs rest on is measured again now, `own_masters` above all: works no longer die out. When this wave is in, a new version.
-2. The wave in the table above, each merged as it comes; then the whole `zoom-out`, which has not gone round since 24 December, four in the morning.
-3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
-4. `heard_hope` and `coin_at_work`, when `houses_finished` no longer has the builders' files open; then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
-   and cleared; `pop_in` last of all.
-As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
-treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
+
+## The order
+
+Stella, 24 December: hunger and merchants "after those are like properly investigated and built and in"; the systems she talked about (judgements, who hears whom, storing, hope and fear, bold founders) "should take priority, really."
+All of these are in but `heard_hope`. What comes next is in the table G1 to G7 at the head of the zoom-outs in `ROADMAP.md`. As many at a time as the processors carry and the files allow; usage is no reason to start fewer (Stella, 24
+December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
+
+## Versions
+
+**0.13.0** (tag `v0.13.0`, commit `c036c418`, 25 December) is the newest: the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
+Pushing `main` and putting out versions needs no asking (Stella, 24 December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit that is on GitHub is
+rewritten, and nothing there is deleted.
+
+How one is made: notes in `packing/notes-X.md`, the page of what is new (`screens/pages/whats_new.rs`, `words/en/screens.toml`), the version in `Cargo.toml` and `Cargo.lock`, `README.md` ("How it stands", written anew from that day's
+runs), a walk through the first minutes (`iso-run view --page start --script crates/app/looks/first_minutes.txt`), `prove.sh`; then `gh release create TAG --draft --prerelease --notes-file ...` and
+`gh workflow run pack.yml -f release=TAG`: it builds and tries all three and hangs the archives on the draft only if every test passed; then `gh release edit TAG --draft=false`. Later starts are lived before every version and
+before every merge that touches the first day or a purse: 0.12.0 passed every smoke test and starved a country of 1900. The Linux archive is four times the size of the Windows one; look why.
+
+## What has surprised us
+
+- Windows Defender once took a fresh build of ours for a trojan (a false alarm; Stella chose quarantine). Never restore what it put away, add exceptions or change its settings: that is hers. If a build vanishes or a run ends without a
+  word, look for its log ids 1116 and 1117 first.
+- A figure measured on a branch does not hold for `main`: write figures in `ROADMAP.md` from the merged program, with the commit beside them.
+- One run is no proof. A country's hunger swings twofold with the luck: run two or three lucks of both programs before you believe a difference, or call it a fault.
