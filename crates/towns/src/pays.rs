@@ -1,0 +1,90 @@
+//! What a room lets for beside what one costs to build, as whoever walks along a street reckons it: the
+//! figures from which every row of houses begins, for whoever asks why so many are begun or so few.
+
+use crate::homes::Home;
+use crate::today::{self, Today};
+use crate::{Towns, streets};
+use base::*;
+use board::{Look, ProjectState, ProjectWhat};
+
+/// Rooms and pounds of one town with its villages, today. Pounds of rent and of upkeep are by the year.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RoomsPay {
+    /// Rooms, those of them in which nobody lives, and rooms that somebody would take at the old rents and
+    /// has not got.
+    pub rooms: f64,
+    pub empty: f64,
+    pub lacking: f64,
+    /// Rooms in houses that are being built: those that go forward, those at a stand, and those that wait for
+    /// coin, for goods or for ground; those in rows that were given up; and how many of all these a builder
+    /// counts with.
+    pub rising: f64,
+    pub still: f64,
+    pub waiting: f64,
+    pub given_up: f64,
+    pub counted: f64,
+    /// What a room is let for, as a builder counts with it; the mean of three years; and what it has to bring
+    /// at the edge for a house there to pay.
+    pub rent: f64,
+    pub slow: f64,
+    pub pays_from: f64,
+    /// Of the house that costs least a year at the edge: its kind, its rooms, pounds to build one room of it,
+    /// to keep that room, what a tenant gives more for it than for the usual room, months until it stands,
+    /// and what one more such room is worth to its builder on the day he begins.
+    pub best: Option<BuildId>,
+    pub each: f64,
+    pub costs: f64,
+    pub keep: f64,
+    pub better: f64,
+    pub months: f64,
+    pub worth: f64,
+}
+
+impl Towns {
+    /// What building a room to let would bring in each town that stands, for `iso-run housing`.
+    pub fn rooms_pay(&self, look: &Look) -> Vec<(TownId, RoomsPay)> {
+        let today = Today::of(self, look);
+        let mut all: Vec<(TownId, RoomsPay)> = Vec::new();
+        for (id, t) in self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id)) {
+            let rate = today.rate(look, id);
+            let seen = today::seen(look, id, today.wares.home);
+            let rent = streets::rent_of_a_room(look, &today, id, t).unwrap_or(0.0);
+            let mut x = RoomsPay {
+                rooms: t.rooms as f64,
+                empty: t.empty as f64,
+                lacking: streets::lacking(look, id, &today),
+                counted: today.rising.get(id.index()).copied().unwrap_or(0.0),
+                rent,
+                slow: seen.slow.map_or(0.0, |p| p.to_f64() * 12.0),
+                pays_from: t.curve.edge_room as f64,
+                ..RoomsPay::default()
+            };
+            let least = |a: &&Home, b: &&Home| a.a_year(rate).total_cmp(&b.a_year(rate));
+            if let Some(h) = t.homes.iter().min_by(least) {
+                let better = (t.usual_warm - h.warm) as f64 - t.usual_saves as f64;
+                let room = streets::rooms_after(look, &today, id, t, rent, h.rooms as f64);
+                let hope = streets::hope(look.givens, h, room + better, 0.0, 0.0, rate);
+                (x.best, x.each, x.costs, x.keep) = (Some(h.build), h.rooms as f64, h.cost as f64 / h.rooms as f64, h.keep as f64 / h.rooms as f64);
+                (x.better, x.months, x.worth) = (better, h.months as f64, hope.worth() / h.rooms as f64);
+            }
+            all.push((id, x));
+        }
+        let rooms = |build: BuildId, storeys: u8, count: u32| cost::rooms_in(look.facts, build, storeys) * count as f64;
+        for (_, p) in look.board.projects_alive() {
+            let ProjectWhat::Homes { build, count, storeys, .. } = p.what else { continue };
+            let Some((_, x)) = all.iter_mut().find(|x| x.0 == p.town) else { continue };
+            let n = rooms(build, storeys, count);
+            match p.state {
+                ProjectState::Rising => x.rising += n,
+                ProjectState::Stopped => x.still += n,
+                ProjectState::Waiting => x.waiting += n,
+                ProjectState::Finished | ProjectState::GivenUp => {}
+            }
+        }
+        for w in &look.board.half_built {
+            let Some(town) = look.land.streets.get(w.street).map(|s| s.town) else { continue };
+            if let Some((_, x)) = all.iter_mut().find(|x| x.0 == town) { x.given_up += rooms(w.build, w.storeys, w.count); }
+        }
+        all
+    }
+}
