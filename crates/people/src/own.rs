@@ -133,7 +133,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let fed = (g.own.food as f64 + g.last_coin.to_f64().max(0.0) / least).min(1.0);
     if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack(free_for_it) > 0.5 && fed > 0.2 && looks
         && crate::roofs::in_time(ctx, town, g)
-        && ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS))
+        // Whoever has not half of what a home lives from goes as soon as he can, and does not wait for a day on which he thinks of it.
+        && (hold.map_or(0.0, |h| h.ha as f64) < 0.5 * ctx.given(&FARM_HA) * g.homes() || ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS)))
     {
         tray.call(Call::Claim { by: g.id, town: town.id, hours: (free_for_it * cost::WORK_DAYS * fed) as f32 });
     }

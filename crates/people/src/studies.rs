@@ -96,10 +96,12 @@ pub(crate) struct Studies {
     /// By trade: how many study it, and of all people how many live in the region.
     pub learners: Vec<f64>,
     pub people: f64,
+    /// Since when a country that has just been laid out waits for those who have long been at its universities ([`People::students_of_old`]).
+    pub waits: Option<Day>,
 }
 
 /// For whoever looks before anybody could go anywhere.
-pub(crate) static NOWHERE: Studies = Studies { universities: Vec::new(), under_way: Vec::new(), learners: Vec::new(), people: 0.0 };
+pub(crate) static NOWHERE: Studies = Studies { universities: Vec::new(), under_way: Vec::new(), learners: Vec::new(), people: 0.0, waits: None };
 
 impl Studies {
     /// Where one can study today, and for how much. A university is known by the places it offers.
@@ -138,6 +140,34 @@ pub(crate) fn nearest(ctx: &Ctx, from: TownId) -> Option<(University, f64)> {
 }
 
 impl People {
+    /// Those who were at a university already when the country was laid out: of each family's half-grown children so many as would have gone
+    /// in the years that such a study takes, by the choice that every child has on leaving school, and with so many of those years behind
+    /// them. In the first week nobody has looked yet what a place costs in the next town, so they go when that is known. Without them no
+    /// doctor or engineer finished for four years, and as many as ever stopped working.
+    pub(crate) fn students_of_old(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
+        const A_WEEK: i32 = 8;
+        if self.studies.waits.is_none_or(|d| look.day - d < A_WEEK) { return; }
+        self.studies.waits = None;
+        // Where no university offers a place by then there was none to be at. As long as they went on waiting for one, the first that was founded
+        // anywhere, on whatever day, had pupils who had studied at it for years.
+        if self.studies.universities.is_empty() { return; }
+        let mut all: Vec<(Going, f32)> = Vec::new();
+        {
+            let ages = crate::town::Ages::new(look.givens);
+            let ctx = Ctx::new(*look, kit, &self.faces, &self.free.found, &ages).with(&self.studies).with_old(&self.stood);
+            for n in 0..self.towns.len() {
+                let mut groups = std::mem::take(&mut self.towns[n].groups);
+                for g in groups.iter_mut().filter(|g| g.kind.lives != LivesOn::Study) { crate::learning::gone_by_now(&ctx, &self.towns[n], g, &mut all); }
+                self.towns[n].groups = groups;
+            }
+        }
+        for (g, had) in all {
+            let before = self.studies.under_way.len();
+            self.go_to_study(look, kit, g, tray);
+            for s in &mut self.studies.under_way[before..] { s.had = had; }
+        }
+    }
+
     /// They pack, and are there tomorrow.
     pub(crate) fn go_to_study(&mut self, look: &Look, kit: &Kit, g: Going, tray: &mut Tray) {
         let Some(home) = self.group(g.home) else { return };

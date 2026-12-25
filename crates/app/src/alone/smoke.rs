@@ -983,14 +983,35 @@ fn a_planet() -> Result<String, String> {
 fn lives(start: Start) -> Result<String, String> {
     let setup = common()?.starting(start);
     let mut world = begun_anew(&setup)?;
-    // Whoever lands on new land has brought what a year takes, and has no field yet.
-    if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
+    if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; } else { settled_for_a_year(&world, &setup)?; }
     // The roads and lanes of an old country lie there before its first morning.
     let [tied, villages] = tied_to_market(&world, &setup);
     if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// Whoever has landed on new land has broken ground and brought bread until it bears: nearly all are farmers who hold their own fields, and
+/// in their houses lies what keeps them until the harvest. Nobody lives from rents, and no works stands that somebody would have had to build.
+fn settled_for_a_year(world: &World, setup: &Setup) -> Result<(), String> {
+    let board = world.board();
+    let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f64;
+    let (mut all, mut farm, mut owned, mut food) = (0.0, 0.0, 0.0, 0.0);
+    let eaten = cost::eaten_at_home(&setup.facts);
+    for (id, g) in board.groups_alive() {
+        all += heads(g);
+        if g.lives_on == board::LivesOn::Property { return Err("somebody lives from rents on new land".to_string()); }
+        if g.lives_on != board::LivesOn::Land { continue; }
+        farm += heads(g);
+        owned += board.holds(id).map_or(0.0, |h| h.owned as f64);
+        food += world.books().stores_of(Party::Group(id)).into_iter().flat_map(|s| &world.books().store(s).goods).map(|(good, n)| eaten[good.index()] * n.to_f64()).sum::<f64>();
+    }
+    if farm < 0.6 * all { return Err(format!("only {farm:.0} of {all:.0} settlers live from the land")); }
+    if owned < 0.1 * farm { return Err(format!("{farm:.0} settlers have {owned:.0} hectares of their own")); }
+    if food < 0.05 * farm { return Err(format!("{farm:.0} settlers have bread for {:.0} days", food / farm * 365.0)); }
+    if world.board().works.iter().next().is_some() { return Err("a works stands where everybody landed last summer".to_string()); }
+    Ok(())
 }
 
 /// A country of a later year: its ideas, towns and ways are reckoned and not lived, and it goes on
@@ -1007,7 +1028,14 @@ fn later() -> Result<String, String> {
     if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
     let ideas = known(&world);
+    // The plan has reckoned with the hours that people then work, and with those who have stopped working.
+    let hours = |world: &World| { let towns: Vec<f64> = world.board().towns_alive().map(|(t, _)| cost::year_on(&setup.givens, world.board(), t).all()).collect(); towns.iter().sum::<f64>() / towns.len().max(1) as f64 };
+    let of = |world: &World, all: bool| world.board().groups_alive().filter(|(_, g)| all || g.lives_on == board::LivesOn::Savings).map(|(_, g)| (g.women + g.men + g.children) as f64).sum::<f64>();
+    let (first, rest) = (hours(&world), of(&world, false) / of(&world, true).max(1.0));
+    if rest < 0.01 { return Err(format!("{:.2} in 100 people of {YEAR} are at rest", 100.0 * rest)); }
     live(&mut world, DAYS / 3, &setup)?;
+    let then = hours(&world);
+    if (then / first - 1.0).abs() > 0.05 { return Err(format!("people of {YEAR} work {first:.0} hours a year on the first evening and {then:.0} after some weeks")); }
     let mut again = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;

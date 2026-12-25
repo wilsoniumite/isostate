@@ -128,6 +128,9 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
             // It takes a little of the family's coin along, a bed and a pot.
             let coin = g.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
             g.last_coin -= coin;
+            // And whoever sets up a farm his part of the bread in the house, for he has no corn of his own before the next harvest. Without it
+            // the young farmers of new land starved beside free ground, which nobody goes out to clear who has nothing to eat until it bears.
+            let goods = if lives == LivesOn::Land && trade.is_none() { bread_of(ctx, g, m as f64 / heads as f64) } else { Vec::new() };
             // They reckon with what their work is said to pay, by what is told of the town at home, until they have been paid.
             let said = if to == g.kind.town { pay } else { trade.and_then(|t| ctx.heard(town.id, g.kind.lives, to)?.pay.get(t.index()).copied()).unwrap_or(pay) };
             let mut income = [0.0; 5];
@@ -144,7 +147,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
                 school: k.school,
                 childhood: g.life,
                 coin,
-                goods: Vec::new(),
+                goods,
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),
@@ -156,4 +159,11 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         }
     }
     g.kids = kids;
+}
+
+/// So large a part of what lies in the house of a group to eat and keeps.
+fn bread_of(ctx: &Ctx, g: &Group, part: f64) -> Vec<(GoodId, Amount)> {
+    let Some(store) = g.store else { return Vec::new() };
+    let eaten = |good: GoodId| ctx.kit.place(good).map(|h| &ctx.kit.goods[h]).is_some_and(|k| !k.fresh && k.lasts <= 0.0 && k.serves.iter().any(|s| Some(s.0) == ctx.kit.food));
+    ctx.look.books.store(store).goods.iter().filter(|(good, _)| eaten(*good)).map(|(good, n)| (*good, n.share(part))).filter(|x| x.1.is_some()).collect()
 }

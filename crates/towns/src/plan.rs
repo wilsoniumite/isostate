@@ -246,6 +246,26 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
     }
 }
 
+/// Tracts between which one can go over dry ground have the same number, and what is no ground has none. As long as a landing was judged by all the
+/// land that lies round it as the crow flies an islet of two hectares was as good as the shore across the water, and with one kind of luck in six
+/// four thousand people went ashore on one (planet 7, 120 by 160 km), had not a single field, and starved.
+fn isles(land: &Land, dry: &dyn Fn(TractId) -> bool) -> Vec<Option<TractId>> {
+    let mut isle = vec![None; land.tracts.len()];
+    for (first, _) in land.in_use().filter(|(id, _)| dry(*id)) {
+        if isle[first.index()].is_some() { continue; }
+        isle[first.index()] = Some(first);
+        let mut goes_on = vec![first];
+        while let Some(id) = goes_on.pop() {
+            for b in &land.tracts[id].beside {
+                if isle.get(b.tract.index()).is_none_or(|n| n.is_some()) || !dry(b.tract) { continue; }
+                isle[b.tract.index()] = Some(first);
+                goes_on.push(b.tract);
+            }
+        }
+    }
+    isle
+}
+
 /// New land: some thousands of people have come ashore at one harbour in a corner, and
 /// hold no more ground than will feed them.
 fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g: &Givens, chance: Chance, opening: &mut Opening) {
@@ -255,14 +275,15 @@ fn land_in_a_corner(land: &Land, feeds: &[Feeds], all: &Catalogue, full: f64, g:
     let offers = place::offers(land, all);
     let wide = markets::Around::new(land.tracts.rows().iter().map(|t| t.middle.km()).collect(), 5.0);
     let dry = |id: TractId| land.tracts[id].into.is_empty() && !land.tracts[id].is_water();
-    // They look for shelter, for land that will feed them, and they come from outside.
+    let isles = isles(land, &dry);
+    // They look for shelter, for land that will feed them and to which they can walk, and they come from outside.
     let judge = |id: TractId, by_water: bool| -> f64 {
         let t = &land.tracts[id];
         let mut p = offers.get(&id).copied().unwrap_or_default();
         if by_water { p.harbour = place::harbour(land, t.middle); }
         let (x, y) = t.middle.km();
         let mut fed = 0.0;
-        wide.within(x, y, 12.0, |i, _| fed += feeds[i].people);
+        wide.within(x, y, 12.0, |i, _| if isles[i] == isles[id.index()] { fed += feeds[i].people });
         let corner = t.middle.far(middle) / half;
         maths::sqrt(fed.max(0.0)) * (0.3 + p.pull(g)) * (0.4 + corner) * chance.who(t.key).why("where they land").around(1.0, 0.15)
     };

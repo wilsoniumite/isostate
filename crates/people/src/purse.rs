@@ -537,15 +537,54 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     }
 }
 
+/// May people born in the ten years from the one and from the other be parents and children, or grandchildren?
+fn are_kin(a: i16, b: i16) -> bool { (20..=60).contains(&(a as i32 - b as i32).abs()) }
+
+/// Bread for kin out of one's own barn: whoever has less than keeps him alive, and next to nothing in the house, has some for the week from
+/// parents or children who farm here and have more than they need until there is new corn. No coin passes, and no price is asked.
+pub(crate) fn bread_for_kin(ctx: &Ctx, groups: &[Group], tray: &mut Tray) {
+    let Some(food) = ctx.kit.food else { return };
+    let of = |good: GoodId| ctx.kit.place(good).map(|h| &ctx.kit.goods[h]).filter(|k| !k.fresh && k.lasts <= 0.0).and_then(|k| k.serves.iter().find(|s| s.0 == food)).map(|s| s.1);
+    let lies = |g: &Group| g.store.map_or(0.0, |s| ctx.look.books.store(s).goods.iter().filter_map(|(good, n)| Some(of(*good)? * n.to_f64())).sum::<f64>());
+    // What each has beyond its own needs, as it goes down.
+    let mut spare: Vec<f64> = groups.iter().map(|g| if g.kind.lives == LivesOn::Land { (g.own.beyond as f64).min(lies(g)).max(0.0) } else { 0.0 }).collect();
+    if spare.iter().all(|s| *s <= 0.0) { return; }
+    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    for (i, g) in groups.iter().enumerate().filter(|(_, g)| g.body < 1.0 && g.kind.lives != LivesOn::Study) {
+        let Some(to) = g.store else { continue };
+        let a_week = ctx.kit.wants[food].least * mouths(g) / weeks;
+        let mut lacks = a_week - lies(g);
+        if lacks <= 0.0 { continue; }
+        for (n, giver) in groups.iter().enumerate().filter(|(n, x)| *n != i && are_kin(x.kind.born, g.kind.born)) {
+            let (Some(from), has) = (giver.store, spare[n]) else { continue };
+            if has <= 0.0 || lacks <= 0.0 { continue; }
+            let gives = lacks.min(has);
+            (spare[n], lacks) = (has - gives, lacks - gives);
+            // Of all that lies there an equal part.
+            let part = gives / lies(giver).max(1e-9);
+            for (good, much) in ctx.look.books.store(from).goods.iter().filter(|x| of(x.0).is_some()) {
+                let most = Amount::from_f64(much.to_f64() * part);
+                if most.is_some() { tray.book(giver.party(), TAG_KIN, BookAct::Move { from, to, good: *good, most, why: Why::Relief }); }
+            }
+        }
+    }
+}
+
 /// Families keep their own old and their own hungry, as far as they can (design page 9: the
 /// old "live on savings, a pension or the parish, or move in with a child"). Asked once a
-/// week, and never for more than a small part of what the younger ones have in hand.
+/// week, and never for more than a small part of what the others have in hand. Children do it for their parents and
+/// parents for their children who have a house of their own: a weaver whose father has corn in the barn does not starve next to it. As
+/// long as only the young gave to the old, a quarter of the people of new land died in one bad year beside farms with bread for half of the next.
 pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let bare = town.shelf.bare;
     if bare <= 0.0 {
         return;
     }
     let (gives, from) = (ctx.given(&KIN_GIVE), ctx.given(&KIN_FROM));
+    // What each gives to all of them together, as it goes down: whoever has a hungry son and a hungry father does not give that part twice. Counted
+    // for each of them anew, a farmer of new land gave up to six tenths of his purse in a week. Hunger is weighed by today's bread, on both sides.
+    let has = |g: &Group| if g.kind.lives == LivesOn::Study || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives };
+    let mut left: Vec<f64> = groups.iter().map(has).collect();
     for i in 0..groups.len() {
         let need = {
             let g = &groups[i];
@@ -559,19 +598,17 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         }
         let (born, to) = (groups[i].kind.born, groups[i].purse);
         let Some(to) = to else { continue };
-        // Children and grandchildren who stayed in the town, those with the most to spare first.
-        let can = |g: &Group| -> f64 {
-            let younger = (g.kind.born - born) as i32;
-            // Hunger is weighed by today's bread, on both sides.
-            if g.kind.lives == LivesOn::Study || !(20..=60).contains(&younger) || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives }
-        };
-        let all: f64 = groups.iter().map(can).sum();
+        // Parents, children and grandchildren who stayed in the town, those with the most to spare first.
+        let kin = |n: &usize| *n != i && are_kin(groups[*n].kind.born, born);
+        let all: f64 = (0..groups.len()).filter(kin).map(|n| left[n]).sum();
         if all <= 0.0 {
             continue;
         }
         let share = (need / all).min(1.0);
-        for g in groups.iter() {
-            let (most, Some(from)) = (Coin::from_f64(can(g) * share), g.purse) else { continue };
+        for n in (0..groups.len()).filter(kin) {
+            let g = &groups[n];
+            let (most, Some(from)) = (Coin::from_f64(left[n] * share), g.purse) else { continue };
+            left[n] *= 1.0 - share;
             if most.is_some() {
                 tray.book(g.party(), TAG_KIN, BookAct::Pay { from, to, most, why: Why::Relief });
             }

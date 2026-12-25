@@ -41,7 +41,8 @@ On the tract's own day, once a year: what could each side pay for it?
 
 A small farm needs half as many hours again and has a team for a few days only. So ground goes to families
 while hands are idle, on hills and with cows; to the great farm on plains, where wages are good elsewhere,
-and when machines do the work. A sixth† of the leases end each year. Whoever
+and when machines do the work. A sixth† of the leases end each year, and only leases: what a family owns
+stays its own until it sells it. And no family lets the field go that it has its bread from. Whoever
 cannot keep his ground, family or great farm, lets some go; a family with idle hands asks for some.
 
 ## What happens at
@@ -53,7 +54,10 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
   with coin and rent it back; who is two quarters behind sells a field (`fields/estates.rs`), to a neighbour
   who then works it or to somebody in town whose tenant he becomes; who owes for three quarters and has nothing to sell loses a part.
 - **An enclosure:** landlords have seven tenths of the common, the families the rest for their cows.
-- **Free land:** a group with idle hands and food for half a year asks for wild ground (`Call::Claim`).
+- **Free land:** a group with idle hands, or with hours at a bench that bring less than a field would, and food for half a
+  year asks for wild ground (`Call::Claim`); whoever has not half a farm goes at once. A craftsman without work, or hungry, becomes a farmer
+  within weeks. Young people who set up a farm take their part of the bread in the house along. A few heifers are no living:
+  the hours that they do not need go to the plough.
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
   now and 450 for the stumps nine years on, one of grass 130. It is theirs, and while there is enough of
   it nobody pays more rent than that work is worth. They put up a cabin there with their own hands, out of logs, turf,
@@ -73,6 +77,9 @@ The same comparison for each tract, with a chance of 0.7† of a place elsewhere
 in a hundred live from a farm (`LivesOn::Land` with no trade), the others from hire. Ground comes between
 twenty and forty: some five hectares to a home of the first kind, one or a garden to the second.
 `LET_SHARE` of it is let.
+
+On new land each family holds what it broke in the summer before, all of it its own, as much as feeds it and as two people can clear
+in a winter or two; the crops are those of every claim (`held::eats_first`), and its cabin stands there.
 
 ## What it costs
 
