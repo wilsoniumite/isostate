@@ -64,6 +64,8 @@ pub struct TownFarm {
     pub goes: Vec<f32>,
     /// And how much more of it the carts bring in a year than they take away; below nought where they take more.
     pub carts: Vec<f32>,
+    /// And how much of `goes` was asked for in vain: wanted at the price of its day, and not at every price.
+    pub in_vain: Vec<f32>,
     /// The day of the week on which each good meets here, and the day of the year on which
     /// the next lot of it comes in, if it comes once a year.
     pub meets: Vec<u8>,
@@ -290,6 +292,7 @@ impl TownFarm {
             crowd: vec![1.0; lay.goods.len()],
             goes: vec![-1.0; lay.goods.len()],
             carts: vec![0.0; lay.goods.len()],
+            in_vain: vec![0.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
             told_seed: Day(i32::MIN / 2),
