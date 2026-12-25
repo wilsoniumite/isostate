@@ -84,7 +84,7 @@ and in"; what is under way may go on, so long as the systems she talked about ar
    What later briefs rest on is measured again now, `own_masters` above all: works no longer die out. When this wave is in, a new version.
 2. The wave in the table above, each merged as it comes; then the whole `zoom-out`, which has not gone round since 24 December, four in the morning.
 3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
-4. `coin_at_work` (banks learn what is lost of a loan that fails), `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
+4. When `law_and_offices` is in: `quick_year` (people and builders' plans in less time) and `coin_at_work` (banks learn what is lost of a loan that fails); then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
    and cleared; `pop_in` last of all.
 As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
