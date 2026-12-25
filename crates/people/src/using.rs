@@ -26,8 +26,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // What is there for the household itself, beside what lies on its bench.
     let mut stock = vec![0.0f64; kit.goods.len()];
     let worked = g.worked();
+    // Of two hundred things that a home could have, the forty that it has, in their order.
+    let mut there: Vec<usize> = Vec::new();
     for &(good, amount) in &ctx.look.books.store(store).goods {
         if let Some(h) = kit.place(good) {
+            there.push(h);
             let benched = g.benched_of(&worked, good, amount.to_f64());
             // A night's spoiling comes before anything can be taken out again.
             stock[h] = ((amount.to_f64() - benched) * (1.0 - kit.goods[h].spoils)).max(0.0) * 0.999;
@@ -44,7 +47,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let mut need = vec![0.0f64; kit.slots.len()];
     // What all of it together is worth for what these things give.
     let mut worth = vec![0.0f64; kit.slots.len()];
-    for (h, k) in kit.goods.iter().enumerate() {
+    for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         if stock[h] > 0.0 && k.lasts > 0.0 {
             for &(slot, much) in &k.uses {
                 need[slot as usize] += stock[h] * much;
@@ -72,7 +75,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // Units a year that things in the house give, and the hours they save.
     let mut from_things = vec![0.0f64; kit.wants.len()];
     let mut spared = std::mem::take(&mut g.helped) as f64 / WEEK;
-    for (h, k) in kit.goods.iter().enumerate() {
+    for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         if k.lasts <= 0.0 || stock[h] <= 0.0 {
             continue;
         }
@@ -89,6 +92,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     crate::cures::week(ctx, g, &stock, &mut taken);
 
     let fill = crate::own::fill(ctx, g);
+    // What is used up, and for which want it was bought.
+    let used_up: Vec<(usize, usize, f64)> = there.iter().filter(|h| kit.goods[**h].lasts <= 0.0).filter_map(|h| town.shelf.main(kit, *h).map(|(w, much)| (*h, w, much))).collect();
     // What is left of each want is eaten, burnt or worn, as far as it is there.
     let mut had = vec![0.0f64; kit.wants.len()];
     let mut keeps_alive = 0.0;
@@ -114,24 +119,13 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         if Some(w) == kit.food { let all = now.fresh as f64; base::toll::note("fresh", g.id.0, || vec![all, all - fresh]); }
         now.fresh = if Some(w) == kit.food { 0.0 } else { (now.fresh as f64 - fresh) as f32 };
         let left = (plan - given - along - fresh).max(0.0);
-        let mut there = 0.0;
-        for &h in &want.goods {
-            if kit.goods[h as usize].lasts <= 0.0
-                && let Some((m, much)) = town.shelf.main(kit, h as usize)
-                && m == w
-            {
-                there += (stock[h as usize] - taken[h as usize]).max(0.0) * much;
-            }
-        }
+        let there: f64 = used_up.iter().filter(|x| x.1 == w).map(|&(h, _, much)| (stock[h] - taken[h]).max(0.0) * much).sum();
         let share = if there > 0.0 { (left / there).min(1.0) } else { 0.0 };
         if share > 0.0 {
-            for &h in &want.goods {
-                let k = &kit.goods[h as usize];
-                if k.lasts > 0.0 || town.shelf.main(kit, h as usize).is_none_or(|m| m.0 != w) {
-                    continue;
-                }
-                let much = (stock[h as usize] - taken[h as usize]).max(0.0) * share;
-                taken[h as usize] += much;
+            for &(h, ..) in used_up.iter().filter(|x| x.1 == w) {
+                let k = &kit.goods[h];
+                let much = (stock[h] - taken[h]).max(0.0) * share;
+                taken[h] += much;
                 for &(b, n) in &k.serves {
                     if b != w {
                         had[b] += much * n;
@@ -176,7 +170,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     purse::comes_along(ctx, town, g);
     // Each unit of such things gives some hours back, a day; and corn that is ground at home
     // takes some.
-    let grinds: f64 = kit.goods.iter().zip(&taken).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
+    let grinds: f64 = there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
     // Where the village has no well, somebody goes to the brook.
     let out = ctx.look.board.towns.get(town.id).map_or(0.0, |t| t.out[g.kind.lives as usize] as f64);
     let fetches = town.no_well * out * g.homes() * ctx.given(&cost::FETCHES_HOURS);
@@ -184,7 +178,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
     // among the wages already ([`crate::purse::promises`]).
     if g.own.food > 0.0 && ctx.look.board.holds(g.id).is_some() {
-        for (k, n) in kit.goods.iter().zip(&taken).filter(|(k, n)| k.grown && k.lasts <= 0.0 && **n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.own.food as f64); }
+        for (k, n) in there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, n)| k.grown && k.lasts <= 0.0 && *n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.own.food as f64); }
     }
 
     if let Some(food) = kit.food {
@@ -202,7 +196,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // Each by itself. A run does as much as its scarcest thing allows, and when the milk was gone the whole
     // table was cleared with the bread still on it: families were full from what nobody had taken out of the
     // larder, two thirds of all their food, and so nobody bought it again.
-    for (h, k) in kit.goods.iter().enumerate() {
+    for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         let much = Amount::from_f64(taken[h]);
         if much.is_none() { continue; }
         let why = if k.lasts <= 0.0 && k.serves.iter().any(|(w, _)| Some(*w) == kit.food) {

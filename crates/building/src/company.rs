@@ -759,7 +759,9 @@ impl Building {
         }
         let id = c.id;
         self.fresh.push(id);
-        for p in self.live.iter_mut().filter(|p| p.plan.for_whom == me) {
+        for n in 0..self.live.len() {
+            if self.live[n].plan.for_whom != me { continue; }
+            let p = self.wake(n);
             // Read again as anybody would who had just come to it.
             p.halted = false;
             p.moved = look.day;
