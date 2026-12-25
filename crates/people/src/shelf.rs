@@ -37,7 +37,7 @@
 //!   ([`Shelf::bears`]): a home gives up its telephone when the line costs more than the news.
 
 use crate::given::*;
-use crate::group::{Group, WantNow};
+use crate::group::{Group, WantNow, Worked};
 use crate::kit::{Gate, HomeGood, Kit};
 use crate::purse::units;
 use crate::town::Ctx;
@@ -395,6 +395,13 @@ impl Shelf {
 
     pub fn meets_today(&self, ctx: &Ctx, ware: WareId) -> bool {
         self.weekday.get(ware.index()).is_some_and(|d| *d as i32 == ctx.day.of_week())
+    }
+
+    /// All goods that meet their buyers here today, for whoever goes through his benches.
+    pub fn today(&self, ctx: &Ctx) -> Worked {
+        let mut today = Worked::NONE;
+        for good in ctx.look.facts.goods.ids().filter(|g| self.meets_today(ctx, ctx.look.facts.ware(Ware::Good(*g)))) { today.puts(good); }
+        today
     }
 
     /// So much was bought by villagers, and so much of that has to be brought from town.

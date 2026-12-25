@@ -11,7 +11,8 @@
 //! more of it come round to buying over a year or two.
 
 use crate::given::*;
-use crate::group::{Group, Worked};
+use crate::group::Group;
+use crate::lying::Lying;
 use crate::kit::{comes, haggles};
 use crate::making;
 use crate::shelf::{Steps, UP_TO, cube};
@@ -20,11 +21,10 @@ use crate::town::{Ctx, Town};
 use base::*;
 use board::Tray;
 use market::Bid;
-use std::cell::OnceCell;
 
 const WEEK: f64 = 7.0 / 365.0;
 
-pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[OnceCell<Worked>], tray: &mut Tray) {
+pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray: &mut Tray) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
@@ -44,7 +44,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[OnceCell
         let far_off = town.fair.as_ref().is_some_and(|f| f.sells(h));
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
-        for (((g, left), back), worked) in groups.iter().zip(&mut purses).zip(&mut backs).zip(worked) {
+        for (((n, g), left), back) in groups.iter().enumerate().zip(&mut purses).zip(&mut backs) {
             if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
             // Of a street some come this week and some another. A house or two come all together, once in so many weeks.
             let part = if offer.every > 1 && g.homes() >= 2.0 * offer.every as f64 { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
@@ -57,8 +57,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[OnceCell
                 0.0
             } else {
                 // Where nothing lies there is nothing to part between the kitchen and the bench, and most goods lie in few houses.
-                let there = books.has(store, k.good).to_f64();
-                if there > 0.0 { (there - g.benched_of(worked.get_or_init(|| g.worked()), k.good, there)).max(0.0) } else { 0.0 }
+                let there = lying.has(n, k.good);
+                if there > 0.0 { lying.at_home(n, g, k.good, there).max(0.0) } else { 0.0 }
             };
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
@@ -107,7 +107,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[OnceCell
             tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps: rungs, spend, days: how, pledge: None });
         }
     }
-    making::stuff(ctx, town, groups, &mut purses, tray);
+    making::stuff(ctx, town, groups, lying, &mut purses, tray);
 }
 
 /// Pounds that a group does not touch for anything that can wait: some weeks of bread and rent, and what the bench
