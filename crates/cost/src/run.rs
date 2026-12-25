@@ -44,7 +44,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     } else {
         flat.runs
     };
-    let by = town.reckon_but(Patience::new(ask.patience), ask.but);
+    let by = Reckon { makes: Some(r.main()), ..town.reckon_but(Patience::new(ask.patience), ask.but) };
 
     let mut sum = Sum::default();
     let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);

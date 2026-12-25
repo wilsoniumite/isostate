@@ -15,7 +15,7 @@ impl Building {
         let all = self.next.max(1) as usize;
         if there < all { board.projects.grow_to(all, blank()); }
         let new = (there..all).map(ProjectId::new);
-        let changed = self.live.iter().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
+        let changed = self.awake().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, board, id) { board.projects[id] = line; }
         }
@@ -35,6 +35,9 @@ impl Building {
         board.nets.clear();
         board.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
     }
+
+    /// All plans but those that sleep, of which nothing is new.
+    fn awake(&self) -> impl Iterator<Item = &Project> { self.live.iter().enumerate().filter(|(i, _)| self.naps.get(*i).is_none_or(|n| !n.sleeps())).map(|p| &**p.1) }
 
     fn line_of(&self, night: &Night, board: &Board, id: ProjectId) -> Option<ProjectLine> {
         if let Some(p) = self.project(id) { 

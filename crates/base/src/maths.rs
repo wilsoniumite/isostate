@@ -36,6 +36,15 @@ pub fn whole(x: f64) -> i32 {
     (x + (0.5 - 0.25 * f64::EPSILON).copysign(x)) as i32
 }
 
+/// The same for a large one, as coin and goods are counted in: what `libm::round` gives, at a fifth of its price. What is cut off when a
+/// number is made whole is found without any rounding, so it can be held against a half as it is.
+#[inline]
+pub fn nearest(x: f64) -> i64 {
+    let cut = x as i64;
+    let rest = x - cut as f64;
+    cut + (rest >= 0.5) as i64 - (rest <= -0.5) as i64
+}
+
 #[inline]
 pub fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
