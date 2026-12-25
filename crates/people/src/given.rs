@@ -187,7 +187,7 @@ base::givens! { pub GIVENS:
 
     // The house
     /// As much housework as a home of ordinary size has a use for in a day, in hours by hand: beyond it nothing is cleaner.
-    HOUSE_ENOUGH = 13.0, "hours a day", WorkedOut, "with the two below it, from three readings: 5 hours a home about 1750, 7.5 about 1900 with a tap and a range, 7 in 2005 when machines did three sevenths of it (comparison/reading/spending.md, point 4)";
+    HOUSE_ENOUGH = 13.0, "hours a day", WorkedOut, "with the two below it, from three readings of whole households: 5 hours about 1750, 7.5 about 1900 with a tap and a range, 7 in 2005 when machines did three sevenths of it (comparison/reading/spending.md, point 4)";
     /// How soon it is enough, as in facts/people/wants.toml.
     HOUSE_SATES = 0.8, "power", WorkedOut, "the same";
     /// What it weighs beside the wants there.
@@ -196,10 +196,10 @@ base::givens! { pub GIVENS:
     HOUR_AT_FIRST = 1.8, "ratio", WorkedOut, "an hour's pay is worth three hours of rest to a labourer of 1750, and hers was 0.6 of that";
     /// Hours a day that a home of 1900 gave to what things and services have taken over since.
     HOUSE_BY_HAND = 7.5, "hours a day", Read, "54 hours a week of a man and a woman together in 1900 (Ramey and Francis 2009, table 4, in the same page); goods/house.toml says of each machine what it saves in such a home";
-    /// Rooms of a home that takes so much. One with more takes more by its rooms, to those who live
+    /// Rooms of a house that takes so much, for all who live round one hearth. One with more takes more by its rooms, to those who live
     /// in it or to their servants.
-    HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
-    /// The same for each child under six.
+    HOUSE_ROOMS = 4.7, "rooms", WorkedOut, "England and Wales 1911: of 100 families 3 had one room, 8 two, 14 three, 25 four, 21 five, 14 six and 15 seven and more, the kitchen counted, for 4.36 heads (census, general report, section 6, visionofbritain.org.uk; those with more taken as eight). It is the kind of house of which 7.5 hours about 1900 were read; at the nine rooms to ten people as which `towns` lays them out the 4.75 heads of 1750 have 4.3";
+    /// And beside that for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
     /// Days after the harvest by which a family has threshed and sold what pays for a loan on its field.
     THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";

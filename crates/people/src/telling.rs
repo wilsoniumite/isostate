@@ -349,7 +349,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     }
 
     if let Some(h) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.01 || h.beasts > 0.0) {
-        let homes = g.homes().max(1.0);
+        let homes = g.hearths().max(1.0);
         blocks.push(Block::Heading(Word::new("people.card.ground")));
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.holds"),

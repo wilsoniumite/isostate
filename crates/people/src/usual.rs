@@ -15,9 +15,6 @@ use crate::working::hands;
 use base::*;
 use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
 
-/// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
-const HEADS_A_HOME: f64 = 3.2;
-
 /// So often a planned household looks at which stoves and wires it has, and so often each time at its whole bill.
 const STOVES: usize = 3;
 const BILLS: usize = 8;
@@ -155,7 +152,7 @@ impl Folk {
 
         let mut out = Basket::default();
         let mut spend = income;
-        let homes = g.homes().max(1e-6);
+        let homes = g.hearths().max(1e-6);
         // How well they live, in bare livings: whether a wire is led into their house goes by that.
         g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
         // Of its rooms it rents those that are not its own.
@@ -321,7 +318,12 @@ impl Households for Folk {
     }
     fn servants(&self, look: &Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)> {
         let trade = self.kit.serves?;
-        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * HEADS_A_HOME, rooms * HEADS_A_HOME) / HEADS_A_HOME * cost::WORK_DAYS))
+        if !matches!(lives, LivesOn::Property | LivesOn::Business) { return Some((trade, 0.0)); }
+        // A house keeps them, for all who live in it.
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let g = self.crowd(&ctx, &self.towns[town.index()], lives, None, 0.0);
+        let each = g.heads() as f64 / g.hearths().max(1e-6);
+        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * each, rooms * each) / each * cost::WORK_DAYS))
     }
     fn quick(&self, trade: TradeId) -> bool { self.kit.trade(trade).quick }
     fn slowness(&self, trade: TradeId) -> Option<f64> {

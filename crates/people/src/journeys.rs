@@ -63,7 +63,7 @@ impl Fair {
 pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
     let board = ctx.look.board;
     let routes = board.routes.get(town.id)?;
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum();
+    let homes: f64 = groups.iter().map(|g| g.hearths()).sum();
     if homes < 1.0 { return None; }
     let usual = groups.iter().map(|g| g.spends as f64).sum::<f64>() / homes;
     let rare = ctx.given(&BOUGHT_SELDOM);
@@ -146,7 +146,7 @@ pub(crate) fn stalls(ctx: &Ctx, town: &Town) -> Vec<Stall> {
 
 /// The part of a group's homes from which somebody goes, by what they would save.
 fn goes(fair: &Fair, g: &Group) -> f64 {
-    let spends = g.spends as f64 / g.homes().max(1e-9) / fair.usual.max(1e-9);
+    let spends = g.spends as f64 / g.hearths().max(1e-9) / fair.usual.max(1e-9);
     let times = cube(fair.saves * spends / fair.journey.max(1e-9));
     times / (1.0 + times)
 }
@@ -191,7 +191,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let coin = Coin::from_f64(takes.min(books.coin(home).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
-    let people = (g.homes() * g.goes as f64 * WEEK) as f32;
+    let people = (g.hearths() * g.goes as f64 * WEEK) as f32;
     if let Some(Some(r)) = ctx.look.board.routes.get(town.id).and_then(|r| r.people.get(fair.town)) {
         for (link, forth) in &r.links {
             tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: *forth, tonnes: 0.0, people, near: false });
@@ -204,7 +204,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// home in them.
 fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, stall: &Stall, lies: f64) -> Option<([f64; 4], [f64; 4])> {
     // Only what lasts is worth the journey, and nobody goes that far to fill his larder.
-    let take = wanted(ctx, town, (g, g.homes()), f.h as usize, &stall.steps, lies, stall.round, false).0.map(|t| t * g.goes as f64);
+    let take = wanted(ctx, town, (g, g.hearths()), f.h as usize, &stall.steps, lies, stall.round, false).0.map(|t| t * g.goes as f64);
     (take[3] > 0.0).then_some((stall.steps.price, take))
 }
 
@@ -247,7 +247,7 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
 /// Of all homes here, the part from which somebody goes, and where to.
 pub(crate) fn told(town: &Town, groups: &[Group]) -> Option<(TownId, f32)> {
     let fair = town.fair.as_ref()?;
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum();
-    let go: f64 = groups.iter().filter(|g| g.goes > SOME).map(|g| g.homes() * g.goes as f64).sum();
+    let homes: f64 = groups.iter().map(|g| g.hearths()).sum();
+    let go: f64 = groups.iter().filter(|g| g.goes > SOME).map(|g| g.hearths() * g.goes as f64).sum();
     (go > 0.0 && homes > 0.0).then(|| (fair.town, (go / homes) as f32))
 }

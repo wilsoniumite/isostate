@@ -787,7 +787,7 @@ impl Town {
         self.parts_of_the_purse(ctx, groups);
         self.gave = (0..ctx.kit.wants.len()).map(|w| crate::stores::market(ctx, self, w)).collect();
         self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);
-        let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+        let homes: f64 = groups.iter().map(|g| g.hearths()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
@@ -983,10 +983,10 @@ impl Town {
 
 /// The share of all homes that are joined to the pipe or the wire of each good that needs one.
 fn joined(ctx: &Ctx, groups: &[Group]) -> Vec<(GoodId, f32)> {
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+    let homes: f64 = groups.iter().map(|g| g.hearths()).sum::<f64>().max(1.0);
     let of = |(n, gate): (usize, &crate::kit::Gate)| match gate {
         crate::kit::Gate::Joined(h) => {
-            let there = groups.iter().map(|g| g.homes() * g.gates[n] as f64).sum::<f64>() / homes;
+            let there = groups.iter().map(|g| g.hearths() * g.gates[n] as f64).sum::<f64>() / homes;
             (there > 0.0).then_some((ctx.kit.goods[*h as usize].good, there as f32))
         }
         crate::kit::Gate::Own(_) => None,

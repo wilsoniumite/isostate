@@ -538,8 +538,10 @@ impl Group {
     pub fn widows(&self) -> u32 {
         self.grown.iter().map(|c| c.widows).sum()
     }
-    /// Homes: one for each couple, and fewer for those who live alone, of whom many lodge with
-    /// somebody or serve in a house.
+    /// Couples and those who live by themselves, whose purses are their own: one home for each couple, and fewer for
+    /// those who live alone, of whom many lodge with somebody or serve in a house. It is asked for whatever two people
+    /// have, spend, save or send a child away with. What a house has once, a fire, a stove, a pipe, a floor to
+    /// sweep, somebody who goes to market, goes by [`Group::hearths`].
     pub fn homes(&self) -> f64 {
         let (grown, wed) = (self.grown_ups() as f64, self.wed() as f64);
         wed.min(grown) + (grown - 2.0 * wed).max(0.0) / ALONE_TO_A_HOME
@@ -547,9 +549,9 @@ impl Group {
     /// Households that live and eat under one roof: a couple with its children, its old and whoever has not
     /// married yet. Those who are all unmarried share a house by the six.
     pub fn hearths(&self) -> f64 { (self.wed() as f64).max(self.heads() as f64 / ROUND_ONE_HEARTH) }
-    /// How much more there is to clean, heat and carry in its homes than in a usual one.
+    /// How much more there is to clean, heat and carry in its houses than in a usual one.
     pub fn large_house(&self, usual_rooms: f64) -> f64 {
-        (self.rooms as f64 / (self.homes() * usual_rooms).max(1e-6)).max(1.0)
+        (self.rooms as f64 / (self.hearths() * usual_rooms).max(1e-6)).max(1.0)
     }
     /// Everything that came in, pounds a year.
     pub fn yearly(&self) -> f64 {

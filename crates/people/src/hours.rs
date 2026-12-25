@@ -126,15 +126,19 @@ pub(crate) struct Housework {
     pub kept: f64,
 }
 
+/// One pot, one fire and one floor serve parents, children, the old and whoever has not married yet, so the house is
+/// counted by the hearth and not by the couple. By couples and those who live alone a family with a grown daughter and
+/// a widowed mother had three kitchens, and planet 7 was laid out with 8 hours a day for each hearth where 5 were read.
 pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
-    let houses = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
+    let hearths = g.hearths();
+    let houses = hearths * g.large_house(ctx.given(&HOUSE_ROOMS));
     // What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
     let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
     let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, any)).max(town.times.rest * g.rests as f64) };
     let spared = if houses > 0.0 { g.spared as f64 / (houses * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
     let home = house(ctx, hour, 1.0 - (1.0 - spared) * town.times.house);
     let small: f64 = g.kids.iter().filter(|k| ctx.age(k.born) < 6.0).map(|k| (k.n[0] + k.n[1]) as f64).sum();
-    Housework { house: houses * home.hours, old: houses * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
+    Housework { house: houses * home.hours, old: hearths * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
 }
 
 /// Counts the hours a group has. Asked whenever its people are counted.
@@ -238,14 +242,14 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
 }
 
-/// Hours a day for each home of a town that go to the old who cannot be left alone, but for those whom somebody looks after
-/// for pay (`care`, by the month, at home or in a care home).
+/// Hours a day for each hearth of a town that go to the old who cannot be left alone, but for those whom somebody looks after
+/// for pay (`care`, by the month, at home or in a care home). [`hands`] takes them back by the same hearths, so that none are lost.
 pub(crate) fn tends(ctx: &Ctx, town: TownId, groups: &[Group]) -> f64 {
     let frail = |age: f64| ctx.given(&FRAIL) * maths::ease(70.0, 90.0, age);
     let old: f64 = groups.iter().flat_map(|g| &g.grown).map(|c| (c.n[0] + c.n[1]) as f64 * frail(ctx.age(c.born))).sum();
     let paid = ctx.look.facts.good("care").map_or(0.0, |g| ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[g])].sold.to_f64());
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum();
-    if homes > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / homes } else { 0.0 }
+    let hearths: f64 = groups.iter().filter(|g| g.kind.lives != LivesOn::Study).map(|g| g.hearths()).sum();
+    if hearths > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / hearths } else { 0.0 }
 }
 
 /// How much more than on the mean of the year people on the land do in a day at this time of it: by
