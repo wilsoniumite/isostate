@@ -181,7 +181,7 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
         size: [wide, high, wide],
         of: Thing::Plant(g.id),
         risen: 1.0,
-        lit: Lit::default(),
+        lit: Lit::default(), climbs: 0.0,
     };
     // What only shows while it is out comes and goes with its month.
     match g.plant.flowers.filter(|_| g.plant.shape == PlantShape::Flower) {
@@ -211,7 +211,7 @@ fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
         let piece = out.piece(costume);
         let size = LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3));
         let (wide, high) = ((size * t.larger) as f32, (size * maths::pow(t.larger, 0.7)) as f32);
-        out.patch.placed.push(Placed { piece, at: scope.stand([x, y], -0.1), turn: (unit(t.key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(tract), risen: 1.0, lit: Lit::default() });
+        out.patch.placed.push(Placed { piece, at: scope.stand([x, y], -0.1), turn: (unit(t.key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(tract), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
     }
 }
 
@@ -434,13 +434,13 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let along = maths::atan2(on[1] - at[1], on[0] - at[0]);
                         let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Field(FieldPart::Row { ink: Ink::DarkLeaf, tall: 13 }), turn: (unit(key, 2) * 8.0) as u8 }));
                         let size = (LARGER as f64 * every) as f32;
-                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
                     } else {
                         let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
                         let piece = out.piece(costume);
                         let size = LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3));
                         let (wide, high) = ((size * set.wide) as f32, size as f32);
-                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default() });
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: (unit(key, 4) * maths::TAU) as f32, size: [wide, high, wide], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
                     }
                 }
             }

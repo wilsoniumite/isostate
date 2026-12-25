@@ -26,6 +26,8 @@ pub(crate) fn size(f: &FarmPart) -> [f32; 3] {
         FarmPart::GrainStore => [12.0, 10.0, 22.0],
         FarmPart::Woodpile => [3.0, 1.0, 1.4],
         FarmPart::Privy => [1.3, 1.3, 2.2],
+        FarmPart::Garage { decade } => [if *decade >= 200 { 5.4 } else { 3.0 }, 5.4, 2.4],
+        FarmPart::PlotShed => [2.0, 1.7, 1.9],
     }
 }
 
@@ -134,6 +136,13 @@ pub(crate) fn make(b: &mut Blocks, f: &FarmPart, turn: u8) {
             b.roof(vec3(lo.x, t * 0.85, lo.z), vec3(hi.x, t * 0.85, hi.z), Roof { form: RoofForm::LeanTo, rise: t * 0.15, over: 0.15, ends: 0.1, along_x: true, ink: Ink::Slate, gable: Ink::Timber });
             b.door(walls(lo, hi)[0], w * 0.5, [0.8, 1.7], Ink::DarkTimber);
         }
+        FarmPart::Garage { .. } | FarmPart::PlotShed => {
+            let garage = *f != FarmPart::PlotShed;
+            let wall = if garage { Ink::RedBrick } else { Ink::DarkTimber };
+            b.walls(lo, hi, wall);
+            b.roof(at_eaves(lo), at_eaves(hi), Roof { form: RoofForm::Gable, rise: w * 0.25, over: 0.15, ends: 0.15, along_x: false, ink: if garage { Ink::Slate } else { Ink::Tar }, gable: wall });
+            b.door(walls(lo, hi)[0], w * 0.5, [w * if garage { 0.8 } else { 0.4 }, t * 0.85], Ink::Limewash);
+        }
     }
 }
 
@@ -147,6 +156,7 @@ pub(crate) fn field_size(f: &FieldPart) -> [f32; 3] {
         FieldPart::HayCock => [2.2, 2.2, 1.9],
         FieldPart::Bale => [1.5, 1.2, 1.2],
         FieldPart::Row { tall, .. } => [LENGTH, 0.8, dm(u16::from(*tall), 0.8)],
+        FieldPart::Beans => [3.2, 0.9, 2.1],
     }
 }
 
@@ -212,6 +222,14 @@ pub(crate) fn field(b: &mut Blocks, f: &FieldPart, turn: u8) {
             } else {
                 b.bar(vec3(-w / 2.0, t / 2.0, 0.0), vec3(w / 2.0, t / 2.0, 0.0), t, Ink::Straw);
             }
+        }
+        FieldPart::Beans => {
+            for i in 0..4 {
+                let x = w * (i as f32 / 3.0 - 0.5);
+                for s in [-0.5, 0.5] { b.bar(vec3(x, 0.0, s * d), vec3(x, t, 0.0), BAR, Ink::Timber); }
+            }
+            let below = [vec3(-w / 2.0, 0.2, d / 2.0), vec3(w / 2.0, 0.2, d / 2.0), vec3(w / 2.0, 0.2, -d / 2.0), vec3(-w / 2.0, 0.2, -d / 2.0)];
+            b.block(below, below.map(|p| vec3(p.x, t * 0.9, p.z * 0.2)), Ink::Leaf, false);
         }
         FieldPart::Row { ink, .. } => {
             let below = [vec3(-w / 2.0, 0.0, d / 2.0), vec3(w / 2.0, 0.0, d / 2.0), vec3(w / 2.0, 0.0, -d / 2.0), vec3(-w / 2.0, 0.0, -d / 2.0)];

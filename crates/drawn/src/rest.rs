@@ -30,6 +30,7 @@ pub(crate) fn field(f: &FieldPart, turn: u8, detail: Detail) -> Option<Mesh> {
         FieldPart::HayCock => cock(&mut h),
         FieldPart::Bale => bale(&mut h),
         FieldPart::Row { ink, tall } => row(&mut h, *ink, if *tall > 0 { f32::from(*tall) / 10.0 } else { 0.8 }),
+        FieldPart::Beans => beans(&mut h),
     }
     h.done()
 }
@@ -169,6 +170,8 @@ pub(crate) fn farm(f: &FarmPart, turn: u8, detail: Detail) -> Option<Mesh> {
         FarmPart::Corral => corral(&mut h),
         FarmPart::Woodpile => woodpile(&mut h),
         FarmPart::Privy => privy(&mut h),
+        FarmPart::Garage { decade } => garage(&mut h, *decade),
+        FarmPart::PlotShed => plot_shed(&mut h),
         _ => return None,
     }
     h.done()
@@ -227,6 +230,101 @@ fn privy(h: &mut Hand) {
     h.face(&[[-0.675, 1.95, -0.675], [0.675, 1.95, -0.675], [0.675, 2.36, -0.675], [-0.675, 2.36, -0.675]], shade(boards, 0.86), [0.0, 0.0, -1.0]);
     // A moon is cut in the door.
     if h.near() { h.disc([0.0, 1.45, 0.62], 0.1, 8, [0.0, 0.0, 1.0], *p.smoke.soot); h.disc([0.05, 1.48, 0.625], 0.08, 8, [0.0, 0.0, 1.0], h.paint()); }
+}
+
+/// A room for the motor car. The first are of boards or brick with two leaves to open; those of the years
+/// after the war have a flat roof and one leaf that swings up; the latest take two cars, and one fills up there.
+fn garage(h: &mut Hand, decade: u8) {
+    let p = h.pal;
+    let white = *p.walls.window_frame;
+    let doors = h.one(&[*p.vehicles.engine, *p.roofs.sheet_iron, *p.timber.door, white], 5);
+    match decade {
+        ..194 => {
+            let (w, d) = (3.0, 5.4);
+            let boards = h.turn % 3 == 1;
+            let wall = if boards { h.one(&[*p.timber.barn_tarred, *p.timber.boards, *p.vehicles.engine], 1) } else { h.one(&[*p.brick.red, *p.brick.terrace_orange, *p.walls.limewash], 1) };
+            let roof = h.one(&[*p.roofs.tile_dark, *p.slate.house, *p.roofs.tile_orange], 2);
+            h.body(&Body::new([0.0; 3], [w, d, 2.35], wall, white, white).top(Top::Across(1.1, GABLES), roof).holes(&[hole(FRONT, 0.0, 0.0, 2.3, 2.1, leaves(doors, false)), hole(RIGHT, 0.6, 0.9, 0.9, 0.8, CASEMENT)]));
+        }
+        ..198 => {
+            let (w, d) = (2.9, 5.4);
+            let wall = h.one(&[*p.modern.concrete, *p.brick.pale, *p.brick.terrace_brown], 1);
+            h.body(&Body::new([0.0; 3], [w, d, 2.35], wall, white, white).top(Top::Flat(0.12), *p.modern.felt).holes(&[hole(LEFT, 0.8, 1.2, 0.9, 0.6, CASEMENT)]));
+            up_and_over(h, [0.0, 0.0, d * 0.5], 2.3, h.bright()[usize::from(h.turn) % 4], h.turn % 2 == 0);
+        }
+        _ => {
+            let (w, d) = (5.2, 5.6);
+            let wall = h.one(&[*p.brick.pale, *p.modern.render, *p.brick.terrace_orange, *p.modern.cladding_timber], 1);
+            let roof = h.one(&[*p.roofs.tile_dark, *p.slate.house, *p.roofs.tile_dark], 2);
+            if decade >= 201 { h.body(&Body::new([0.0; 3], [w, d, 2.7], wall, white, *p.modern.mullion).top(Top::Flat(0.25), *p.modern.green_roof)); } else { h.body(&Body::new([0.0; 3], [w, d, 2.5], wall, white, white).top(Top::Across(1.7, GABLES), roof)); }
+            up_and_over(h, [0.0, 0.0, d * 0.5], 4.4, if decade >= 201 { *p.modern.mullion } else { white }, true);
+            // Where the current comes out for the car.
+            if decade >= 201 && !h.far() { h.soft([w * 0.5 - 0.25, 1.05, d * 0.5 + 0.1], [0.3, 0.18, 0.5], 0.06, *p.modern.cladding_white); h.bars(&[[w * 0.5 - 0.25, 1.1, d * 0.5 + 0.2], [w * 0.5 - 0.25, 0.5, d * 0.5 + 0.3], [w * 0.5 - 0.25, 1.0, d * 0.5 + 0.2]], h.by(0.05, 0.08, 0.1), *p.vehicles.tyres); }
+        }
+    }
+}
+
+/// A leaf as wide as the car that swings up under the roof, with the ribs that keep it stiff.
+fn up_and_over(h: &mut Hand, [x, y, z]: P, wide: f32, col: Rgba, upright: bool) {
+    let high = 2.05;
+    h.face(&[[x - wide * 0.5, y + 0.04, z + 0.05], [x + wide * 0.5, y + 0.04, z + 0.05], [x + wide * 0.5, y + high, z + 0.05], [x - wide * 0.5, y + high, z + 0.05]], col, [0.0, 0.0, 1.0]);
+    if h.far() { return; }
+    let line = shade(col, 0.8);
+    if upright { let (n, step) = share(wide - 0.3, h.by(0.36, 0.7, 2.0)); for i in 1..n { let q = x - (wide - 0.3) * 0.5 + step * i as f32; h.face(&[[q - 0.035, y + 0.2, z + 0.07], [q + 0.035, y + 0.2, z + 0.07], [q + 0.035, y + high - 0.16, z + 0.07], [q - 0.035, y + high - 0.16, z + 0.07]], line, [0.0, 0.0, 1.0]); } }
+    else { let n = h.by(5, 3, 1); for i in 1..n { let q = y + high * i as f32 / n as f32; h.face(&[[x - wide * 0.5 + 0.1, q - 0.04, z + 0.07], [x + wide * 0.5 - 0.1, q - 0.04, z + 0.07], [x + wide * 0.5 - 0.1, q + 0.04, z + 0.07], [x - wide * 0.5 + 0.1, q + 0.04, z + 0.07]], line, [0.0, 0.0, 1.0]); } }
+    if h.near() { h.block([x, y + 0.95, z + 0.1], [0.22, 0.08, 0.06], *h.pal.vehicles.brightwork); }
+}
+
+/// The shed on a rented bed, put together from whatever came to hand: boards of three colours, somebody's old
+/// front door, tarred felt or a sheet of iron, and a barrel for the rain.
+fn plot_shed(h: &mut Hand) {
+    let p = h.pal;
+    let (w, d) = (1.9 + 0.5 * h.luck(3), 1.6);
+    let boards = h.one(&[*p.timber.boards, *p.timber.barn_tarred, *p.vehicles.engine, *p.timber.fence], 1);
+    let roof = h.one(&[*p.modern.felt, *p.roofs.sheet_iron, *p.modern.felt, *p.vehicles.tarpaulin], 2);
+    let leans = h.turn % 2 == 0;
+    let holes = [hole(FRONT, w * 0.22, 0.05, 0.75, 1.7, door(h.paint())), hole(FRONT, -w * 0.24, 0.9, 0.6, 0.55, CASEMENT)];
+    let body = Body::new([0.0; 3], [w, d, 1.85], boards, boards, *p.walls.window_frame).holes(&holes);
+    if leans {
+        h.body(&body);
+        h.sheet(&[[-w * 0.5 - 0.15, 1.9, d * 0.5 + 0.25], [w * 0.5 + 0.15, 1.9, d * 0.5 + 0.25], [w * 0.5 + 0.15, 2.3, -d * 0.5 - 0.1], [-w * 0.5 - 0.15, 2.3, -d * 0.5 - 0.1]], roof, [0.0, 1.0, 0.2]);
+        for s in [-1.0f32, 1.0] { h.face(&[[s * w * 0.5, 1.85, d * 0.5], [s * w * 0.5, 1.85, -d * 0.5], [s * w * 0.5, 2.24, -d * 0.5], [s * w * 0.5, 1.94, d * 0.5]], shade(boards, 0.93), [s, 0.0, 0.0]); }
+        h.face(&[[-w * 0.5, 1.85, -d * 0.5], [w * 0.5, 1.85, -d * 0.5], [w * 0.5, 2.24, -d * 0.5], [-w * 0.5, 2.24, -d * 0.5]], shade(boards, 0.86), [0.0, 0.0, -1.0]);
+    } else { h.body(&body.top(Top::Pitched(0.6, GABLES), roof)); }
+    if h.far() { return; }
+    // A sheet of it was not enough for the whole side.
+    if h.near() { h.plate([0.0; 3], [w, d], RIGHT, [-0.5, 0.1], [0.15, 1.2], 0.03, *p.timber.planks); }
+    h.drum([w * 0.5 + 0.42, 0.0, d * 0.3], 0.3, 0.34, 0.85, h.by(8, 6, 5), *p.timber.barn_tarred, Some([p.water.river[0], p.water.river[1], p.water.river[2], crate::old::colour::settles::ICE]));
+    // Glass over the seedlings.
+    let x = -w * 0.5 - 0.75;
+    h.block([x, 0.0, 0.2], [1.1, 1.5, 0.25], *p.timber.planks);
+    h.face(&[[x - 0.5, 0.29, 0.9], [x + 0.5, 0.29, 0.9], [x + 0.5, 0.44, -0.5], [x - 0.5, 0.44, -0.5]], *p.glass.roof_light, [0.0, 1.0, 0.2]);
+    if h.near() { h.bar([w * 0.5 + 0.06, 0.0, -0.1], [w * 0.5 + 0.02, 1.25, -0.25], 0.05, *p.timber.scaffold_pole); h.block([w * 0.5 + 0.08, 0.0, -0.08], [0.05, 0.2, 0.28], *p.iron.plate); }
+}
+
+/// Poles that lean together in two rows with one along their heads, and what climbs up them.
+fn beans(h: &mut Hand) {
+    let p = h.pal;
+    let (w, d, t) = (3.2f32, 0.95f32, 2.1f32);
+    let pole = *p.timber.scaffold_pole;
+    let n = h.by(6, 4, 2);
+    let greens = [leaf(shade(*p.foliage.hedge, 1.18)), leaf(shade(*p.foliage.hedge, 1.02)), leaf(shade(*p.flora.hawthorn, 1.12))];
+    if h.far() { for s in [-1.0f32, 1.0] { h.face(&[[-w * 0.5, 0.0, s * d * 0.5], [w * 0.5, 0.0, s * d * 0.5], [w * 0.5, t, 0.0], [-w * 0.5, t, 0.0]], greens[0], [0.0, 0.3, s]); } return; }
+    h.bar([-w * 0.5 - 0.15, t - 0.12, 0.0], [w * 0.5 + 0.15, t - 0.12, 0.0], h.by(0.05, 0.08, 0.1), pole);
+    for i in 0..n {
+        let x = w * (i as f32 / (n - 1) as f32 - 0.5);
+        for (k, s) in [-1.0f32, 1.0].into_iter().enumerate() {
+            h.bar([x, 0.0, s * d * 0.5], [x, t + 0.12, -s * 0.07], h.by(0.045, 0.075, 0.1), pole);
+            // A ragged strip of leaves, wide at the knee and narrow at the head.
+            let top = t * (0.78 + 0.22 * h.luck((i * 2 + k) as i32));
+            let at = |u: f32, a: f32| [x + a, top * u, s * d * 0.5 * (1.0 - top / t * u) + s * 0.05];
+            let r = w / n as f32 * 0.55;
+            let c = greens[(i + k * 2 + usize::from(h.turn)) % 3];
+            h.face(&[at(0.06, -r * 0.6), at(0.06, r * 0.5), at(0.42, r), at(0.42, -r)], shade(c, 0.88), [0.0, 0.3, s]);
+            h.face(&[at(0.42, -r), at(0.42, r), at(1.0, r * 0.3), at(1.0, -r * 0.4)], c, [0.0, 0.4, s]);
+            if h.near() { for j in 0..3 { let q = at(0.3 + 0.2 * j as f32, r * (h.luck((i * 6 + k * 3 + j) as i32) - 0.5)); h.block([q[0], q[1], q[2] + s * 0.04], [0.1, 0.05, 0.1], *p.vehicles.engine_red); } }
+        }
+    }
 }
 
 // ---------------------------------------------------------------- work under way
