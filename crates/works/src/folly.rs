@@ -2,12 +2,14 @@
 //!
 //! Somebody opens a pit against all sums. It sells too little at too low a price and ruins him, and goes on under somebody who had it for
 //! nothing. Now coal is cheap, and a furnace pays that nobody would have built before. Nothing here makes that happen. It only notices it
-//! once, a year or more after the second works was begun, and tells it.
+//! once, a year or more after the second works was begun, and tells it. Cheap is what sells for less than it would cost to make, plant and
+//! all, by the sum of whoever built it: nobody would build it for that.
 
 use crate::Works;
 use crate::begin::weight;
 use crate::demand::reach;
 use crate::given::*;
+use crate::memory::{Origin, Workplace};
 use crate::page::hands;
 use base::*;
 use board::{Happening, Look, Thing, Tray, What};
@@ -24,9 +26,11 @@ impl Works {
         }
         buys.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         buys.truncate(look.given(&MAKES_ITSELF).max(1.0) as usize);
+        let paid = |good: GoodId| { let l = &look.board.wares[(w.town, look.facts.find.good_ware[good])]; l.price.and(l.going).or(l.price).map(Price::to_f64) };
+        let sells_cheaply = |f: &Workplace, o: &Origin| f.makes_a_week(f.good, look.facts) > 0.0 && paid(f.good).is_some_and(|p| p < o.costs);
         let is_one = |o: &WorksId| {
             let f = &self.works[*o];
-            f.stands() && !f.is_cold() && f.founded < w.founded && buys.iter().any(|b| b.0 == f.good) && f.origin.is_some_and(|x| x.daring.against_the_sums() && x.ruined.is_some() && !x.thanked)
+            f.stands() && !f.is_cold() && f.founded < w.founded && buys.iter().any(|b| b.0 == f.good) && f.origin.is_some_and(|x| x.daring.against_the_sums() && x.ruined.is_some() && !x.thanked && sells_cheaply(f, &x))
         };
         let Some(folly) = reach(look, w.town).into_iter().flat_map(|t| self.works_in(t).iter().copied()).find(is_one) else { return };
         let (town, large) = (w.town, hands(w, look));

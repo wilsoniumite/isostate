@@ -17,7 +17,7 @@
 "works.given_up" = "What was being built for {0} was given up"
 "works.firm_failed" = "{0} could not pay what it owed and failed"
 "works.folly_feeds" = "{0} was built against all sums and lost to whoever built it. It sells {1} so cheaply that {2} in {3} does well by it"
-"works.why.folly" = "{0} put {2} into it in {1}, and it never paid"
+"works.why.folly" = "{0} put {2} into it in {1}, and lost it"
 "works.firm_founded" = "{0} set up in {1} to make {2}"
 "works.good_first" = "The first {0} ever made here came from a works in {1}"
 

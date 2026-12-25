@@ -136,7 +136,7 @@ impl Works {
         if new_works {
             w.lode = p.lode;
             w.told = Some(Box::new(told(&p, next.as_ref(), look)));
-            w.origin = Some(Origin { on: look.day, by: p.by, outlay: p.outlay(), daring: p.daring(), ruined: None, thanked: false });
+            w.origin = Some(p.origin(look.day));
             if w.has_ground() { w.road = road::look_up(look, p.at, p.town, p.good); }
         }
         // The founder counted on the river, so the works has it: one of the many small mills of

@@ -413,6 +413,8 @@ pub struct Origin {
     pub on: Day,
     pub by: Party,
     pub outlay: f64,
+    /// What a measure was to cost with everything in it, the plant and the waiting too.
+    pub costs: f64,
     pub daring: Daring,
     /// The day on which whoever built it lost it: he could not pay, or let it go cold and sold it.
     pub ruined: Option<Day>,
