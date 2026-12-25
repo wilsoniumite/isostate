@@ -117,6 +117,26 @@ pub(crate) fn an_hour_at(ctx: &Ctx, age: f64, strength: f64) -> [f64; 2] {
     [his, his * by_strength(ctx, strength) * (1.0 - ctx.given(&KEPT_DOWN) * maths::ease(15.0, 25.0, age))]
 }
 
+/// Hours of a day from morning to night that the houses of a group take, whoever gives them, and how well they are kept by it.
+pub(crate) struct Housework {
+    /// Fire, water, cooking, washing and sweeping; for the old who cannot be left alone; and for children under six.
+    pub house: f64,
+    pub old: f64,
+    pub small: f64,
+    pub kept: f64,
+}
+
+pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
+    let houses = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
+    // What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
+    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, any)).max(town.times.rest * g.rests as f64) };
+    let spared = if houses > 0.0 { g.spared as f64 / (houses * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
+    let home = house(ctx, hour, 1.0 - (1.0 - spared) * town.times.house);
+    let small: f64 = g.kids.iter().filter(|k| ctx.age(k.born) < 6.0).map(|k| (k.n[0] + k.n[1]) as f64).sum();
+    Housework { house: houses * home.hours, old: houses * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
+}
+
 /// Counts the hours a group has. Asked whenever its people are counted.
 ///
 /// Two days are meant here. A long one is all that somebody can do from morning to night, at
@@ -151,14 +171,11 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
             any_by[sex] += n * ctx.ages.does(age, any) * place(any);
         }
     }
-    // Children earn from about ten, until school or the law keeps them. Those who are still
-    // too small, and those at school, help a little in the house.
-    let (mut small, mut help, mut child, mut learning) = (0.0, 0.0, 0.0, 0.0);
+    // Children earn from about ten, until school or the law keeps them. Until then, and beside
+    // school, they help a little in the house.
+    let (mut help, mut child, mut learning) = (0.0, 0.0, 0.0);
     for k in &g.kids {
         let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
-        if age < 6.0 {
-            small += n;
-        }
         let full = |asks: f64| n * ctx.ages.does(age, asks) * fit;
         if age < g.school_to as f64 {
             help += full(0.5) * ctx.given(&PUPILS_HELP);
@@ -174,12 +191,9 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         }
     }
 
-    // The house. What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
-    let homes = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
-    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest * g.rests as f64) };
-    let spared = if homes > 0.0 { g.spared as f64 / (homes * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
-    let home = house(ctx, hour, 1.0 - (1.0 - spared) * times.house);
-    let asks = homes * (home.hours + town.tends) + small * ctx.given(&CHILD_HOURS);
+    // What the house takes.
+    let home = housework(ctx, town, g);
+    let asks = home.house + home.old + home.small;
     let house = (asks - help * long).max(asks * 0.5);
     // By custom most of it falls to the women, and the less so the more of a year they are paid for.
     let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.able.hers as f64);

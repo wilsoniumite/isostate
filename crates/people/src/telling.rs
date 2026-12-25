@@ -720,6 +720,9 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
     let town = &me.towns[g.kind.town.index()];
     let [own, other] = g.at_work();
     let free = g.free();
+    let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+    let ctx = Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages);
+    let work = crate::hours::housework(&ctx, town, g);
     let mut out: Vec<(String, f64)> = vec![
         ("mouths".into(), g.mouths as f64),
         ("ln_worth".into(), g.ln_worth),
@@ -773,10 +776,12 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
         ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
         ("lives_on".into(), town.living.cost().unwrap_or(0.0)),
-        ("ready".into(), {
-            let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
-            crate::couples::means(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g)
-        }),
+        ("ready".into(), crate::couples::means(&ctx, town, g)),
+        ("hearths".into(), g.hearths()),
+        ("house.house".into(), work.house),
+        ("house.old".into(), work.old),
+        ("house.small".into(), work.small),
+        ("house.kept".into(), work.kept),
         ("wish".into(), g.wish as f64),
         ("child_costs".into(), g.child_costs as f64),
         ("plans".into(), g.plans as f64),
