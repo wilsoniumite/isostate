@@ -116,11 +116,11 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
 type Payer = (TownId, f64);
 /// A town where a good can be had, at what, and whether anybody bought it there.
 type Seller = (TownId, f64, bool);
-/// A town over an ore that nobody sells there, and what a measure of it would cost to dig.
-type Digger = (TownId, f64);
+/// A town over an ore, what a measure of it would cost to dig there, and whether it is sold there.
+type Digger = (TownId, f64, bool);
 
 /// What was paid in a town for an hour of each trade, what each good can be had for, and what lies
-/// in its ground that nobody has begun to dig for sale.
+/// in its ground.
 struct Rows { payers: Vec<(u32, Payer)>, sellers: Vec<(u32, Seller)>, diggers: Vec<(u32, Digger)> }
 
 impl Rows {
@@ -134,11 +134,11 @@ impl Rows {
         let digs = |g: GoodId| {
             let c = costs.get(g.index())?;
             facts.recipes[c.recipe?].digs?;
-            Some((g.0, (town, c.cost?.to_f64())))
+            Some((g.0, (town, c.cost?.to_f64(), false)))
         };
         let sellers: Vec<(u32, Seller)> = facts.goods.ids().filter_map(sells).collect();
-        let sold = |g: GoodId| sellers.binary_search_by_key(&g.0, |s| s.0).is_ok();
-        let diggers = facts.goods.ids().filter(|g| !sold(*g)).filter_map(digs).collect();
+        let sold = |g: u32| sellers.binary_search_by_key(&g, |s| s.0).is_ok();
+        let diggers = facts.goods.ids().filter_map(digs).map(|(g, (town, cost, _))| (g, (town, cost, sold(g)))).collect();
         Rows {
             diggers,
             payers: facts.trades.ids().filter_map(|t| Some((t.0, (town, paid(look, town, t)?)))).collect(),
@@ -154,7 +154,7 @@ impl Lists {
         Lists {
             payers: ByWare::of(look.facts.trades.len(), (TownId(0), 0.0), || rows.iter().flat_map(|r| &r.payers)),
             sellers: ByWare::of(look.facts.goods.len(), (TownId(0), 0.0, false), || rows.iter().flat_map(|r| &r.sellers)),
-            diggers: ByWare::of(look.facts.goods.len(), (TownId(0), 0.0), || rows.iter().flat_map(|r| &r.diggers)),
+            diggers: ByWare::of(look.facts.goods.len(), (TownId(0), 0.0, false), || rows.iter().flat_map(|r| &r.diggers)),
         }
     }
 }
@@ -257,8 +257,8 @@ impl Page {
         self.towns_by_ware(look).sellers.of_one(good.index())
     }
 
-    /// Every town with an ore in its ground that nobody sells there, and what a measure of it would
-    /// cost to dig, by that town's page of last week.
+    /// Every town with an ore in its ground, what a measure of it would cost to dig, by that town's page
+    /// of last week, and whether anybody sells it there.
     pub fn diggers(&self, look: &Look, good: GoodId) -> &[Digger] {
         self.towns_by_ware(look).diggers.of_one(good.index())
     }

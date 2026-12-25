@@ -82,6 +82,7 @@ fn matters(what: What) -> (f32, f32) {
         WorksSlack => (0.3, 0.0),
         FirmFounded => (0.4, 0.0),
         FirmFailed => (0.7, 0.0),
+        FollyFed => (1.0, 1.5),
         BankFailed => (1.0, 1.0),
         BankShort => (0.6, 0.0),
         BankLost => (0.8, 0.0),
@@ -243,6 +244,7 @@ fn heads(h: &Happening) -> Option<(&'static str, u64)> {
         WorksSlack => ("news.head.works_slack", 1),
         WorksClosed => ("news.head.works_closed", 3),
         WorksSold => ("news.head.works_sold", 1),
+        FollyFed => ("news.head.folly_fed", 2),
         WorksReopened => ("news.head.works_reopened", 2),
         MineSunk => ("news.head.mine_sunk", 2),
         MineSpent => ("news.head.mine_spent", 2),
@@ -303,7 +305,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
         // What the river did is one headline; that a wall held it back, or that it took some houses, is
         // said in a few words by whoever tells it.
         Flood if h.said.word.0 == "building.told.flood" => vec![town(h)?],
-        WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
+        WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent | FollyFed => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
         MineSunk => vec![good(h)?, town(h)?],
         GoodFirst => vec![good(h)?, town(h)?],
         WayOpened | WayBettered => vec![said_arg(h, |a| matches!(a, Arg::WayKind(_)))?, town(h)?],
