@@ -6,7 +6,8 @@ Measured again on 24 December 2026, with ground of their own, one plan for the f
 
 Seconds of work on one thread in 1751 (`--stopwatch --work`): main of half past two that night (558d1209), the same with the first cuts of `quick_shops` (books, trade, markets, benches), and with
 those of `quick_year` on top. All programs of a row ran side by side while others were at work, so go by the shares and not by the seconds. The marks are the same: six small countries
-(planets 7 and 5 with two kinds of luck, 1900 and 1990), and the whole region of planet 7 for two years.
+(planets 7 and 5 with two kinds of luck, 1900 and 1990), and the whole region of planet 7 for two years. The second pair of eyes held them on planet 3, and on planet 12 with sixteen edits on the way, for two years each, and lived six countries (planets 7 and 5, new land, edits, 1900, 1990) with a program that
+takes no short cut and says so where one would have been wrong (every sleeping plan lived on a copy, every kept list made again, every bench asked for everything): the same marks, and not one word.
 
 | 1751 | Planet 7, small region | Planet 5, small region | Planet 7, whole region |
 |---|---|---|---|
@@ -27,7 +28,9 @@ The first year of a beginning in 1900 (planet 7, small region) comes down from 9
 | Whether a good can be had, asked for all 330 goods in each town | asked for those that somebody builds of |
 
 **People.** "What they buy" was the largest step. In a small region families stand before a stall 2.8 million times a year; 2.2 million times it is their week for it, and 1.25 million times they bid. Of these
-bids 98 in 100 are for something that is on sale, so nearly all of them can be filled, and there is nothing to be left out there without another history. What could be left out:
+bids 98 in 100 are for something that is on sale. That does not fill them: with those for the bench there were 1.51 million in 1751, and 1.07 million of them got anything (counted by the second pair of eyes, with bold founders in). But
+who will go home with nothing cannot be known beforehand, for sellers name their prices on the same day, and what buyers did not get stands on the board that evening as `unmet` and `short`, by which others act. So there is nothing to be left
+out there without another history. What could be left out:
 
 | What was done in vain | |
 |---|---|
