@@ -46,7 +46,7 @@ impl Choices {
 /// about the last decades. So it stands on the page itself.
 const AFTER_TODAY: &str = "knowing::given::AFTER_TODAY";
 
-/// From this year on a country opens well and comes apart within two years, and new land goes hungry: known, and not mended yet
+/// From this year on a country opens well and comes apart within two years, and new land stands still after six: known, and not mended yet
 /// (`OPEN.md`, "A later beginning"). Whoever chooses one should know it before he waits for it. These two lines go when
 /// those are mended.
 const DOES_NOT_HOLD_FROM: i32 = 1890;
