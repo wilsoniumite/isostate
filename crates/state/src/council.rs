@@ -79,9 +79,10 @@ impl Council {
     pub fn line(&self) -> CouncilLine {
         CouncilLine {
             stands: self.stands,
-            // Filled in by whoever has the books at hand.
+            // Filled in by whoever has the books at hand, and the poor by those who went round (`relief`).
             coin: Coin::NONE,
             rate: self.rate as f32,
+            poor: board::PoorLine::default(),
             water: self.shown.water,
             drains: self.shown.drains,
             lamps: self.lamp,
@@ -101,6 +102,13 @@ impl Council {
     }
 }
 
+/// Pounds a year of rent of the farmland of a town that no family works for itself: the great farm pays the rates on it, and
+/// each family on what it holds.
+pub(crate) fn great_farm(s: &State, look: &Look, t: TownId) -> f64 {
+    let held: f64 = look.board.holdings.iter().filter(|h| h.town == t).map(|h| h.ha.max(0.0) as f64).sum();
+    s.sums.farms.get(t).copied().unwrap_or(0.0) * (1.0 - held / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9)).clamp(0.0, 1.0)
+}
+
 /// What a town adds to what a group pays and gets.
 pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
     let c = s.councils.get(t).filter(|c| c.stands);
@@ -109,8 +117,6 @@ pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
         room: sums::room(look, t).unwrap_or(0.0),
         hectare: s.sums.farms.get(t).copied().unwrap_or(0.0) / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9),
         rate: c.map_or(0.0, |c| c.rate),
-        parish: c.is_some(),
-        beds: c.map_or(0.0, |c| c.shown.poor_beds as f64),
     }
 }
 
@@ -239,13 +245,15 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     c.grant = c.hall.done_for_law() + of_law + law_loans + kept + rest;
     c.once = rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
-    // loans, the poor, a chest for some months, and what it saves for.
+    // loans, a chest for some months, and what it saves for. The poor have a rate of their own, by the week
+    // ([`crate::relief`]).
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
-    let need = c.hall.need - c.hall.of_law + mending + loans + c.hall.spent.of(Why::Relief) + chest + saving * (1.0 - of_wish);
+    let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish);
     let wants = hall::bearable(look, &c.hall, &[(base_of(s, look, t), 1.0)], sums::level(look, &[(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
-    let parts = [0.0, c.hall.spent.of(Why::Relief), 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
+    // The poor have a rate of their own, and pensions, the sick and the schools are the government's.
+    let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
     c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
@@ -269,9 +277,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if let Some(purse) = c.hall.purse {
         // The great farm of the town pays in one sum, from one purse, for the ground that families do not work for
         // themselves: they pay for theirs with the rate on their houses.
-        let held: f64 = look.board.holdings.iter().filter(|h| h.town == t).map(|h| h.ha.max(0.0) as f64).sum();
-        let part = (1.0 - held / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9)).clamp(0.0, 1.0);
-        let farms = s.sums.farms.get(t).copied().unwrap_or(0.0) * part * sums::brings(look, c.rate) * month;
+        let farms = great_farm(s, look, t) * sums::brings(look, c.rate) * month;
         c.hall.asks += farms;
         if let Some(theirs) = look.books.purses_of(Party::Farms(t)).first() {
             s.slips.pay(tray, look.day, me, [*theirs, purse], farms, Why::Tax, 0.0);

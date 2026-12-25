@@ -747,6 +747,7 @@ dependencies = [
  "books",
  "cost",
  "facts",
+ "judging",
  "land",
  "market",
  "rayon",

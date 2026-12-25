@@ -67,6 +67,8 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
                     usual: 0.0,
                     bidding: false,
                     vain: 0,
+                    short: Default::default(),
+                    hurt: 1.0,
                 }
             }
         })
@@ -95,6 +97,7 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
         if let Some(s) = w.shelf(main) { w.lines[n].day = w.shelves[s].weekday; }
     }
     count(w, look);
+    crate::stores::reckon(w, look);
 }
 
 /// When a works has come under another town its markets fall on other days.

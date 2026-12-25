@@ -24,7 +24,9 @@ impl House {
     pub fn reckon(&mut self, look: &Look, common: &Common, out: &mut Out) {
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
-        let weeks = look.given(&PURSE_WEEKS);
+        // What a pound laid out in a week brings him: what he adds to the price.
+        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, self.habit.margin) as f32;
+        let weeks = self.purse_weeks as f64;
         let party = self.party();
         let [mut owes_for_goods, mut owed, mut bound] = [0.0; 3];
         for d in &mut self.desks {
@@ -65,7 +67,9 @@ impl House {
             }
         }
 
-        let needs: f64 = self.desks.iter().map(|d| d.outlay as f64 * weeks).sum::<f64>() + bound;
+        let a_week = self.desks.iter().map(|d| d.outlay as f64).sum::<f64>();
+        crate::stores::paid_for(look, &mut self.broke, (whole - bound).max(0.0), a_week);
+        let needs: f64 = a_week * weeks + bound;
         let stock = self.stock(look);
         let owes = self.debts(look, left - keeps, out);
         // With less coin than he has use for, he looks at what each thing would bring him, and leaves alone what brings
@@ -74,7 +78,7 @@ impl House {
         let pressed = maths::ln(needs.max(1.0) / whole.max(1.0)).clamp(-1.0, 1.0);
         self.pinch = if pressed > 0.0 { self.pinch + (self.habit.step.max(0.0) * pressed) as f32 } else { self.pinch * (1.0 - look.given(&FOLLOWS) as f32) };
         // Borrow what is short, on goods that are there; never in place of the owners' part.
-        self.borrows = ((needs - whole).min(look.given(&LEND_ON) * stock - owes)).max(0.0) as f32;
+        self.borrows = ((needs - whole).min(look.given(&judging::IN_A_HURRY) * stock - owes)).max(0.0) as f32;
         let worth = whole + stock + owed - owes - owes_for_goods;
         // What everybody can see of the house, and how much more it lets stand out with its customers this week. Half of what it
         // likes to keep in the purse is enough to live on.
@@ -107,6 +111,12 @@ impl House {
                 let paid = pay_owners(look, me, home, Coin::from_f64(over), Why::Share, &mut out.tray);
                 self.paid_out += paid.to_f64() as f32;
             }
+        }
+        // A new house has nothing to show but what its founder thinks.
+        if self.venture.is_some() && !look.books.owners(me).is_empty() { self.venture = None; }
+        if let Some(v) = self.venture {
+            let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: v.coin as f64, gains: (v.coin * v.earns) as f64 };
+            return seek_owners(look, common, &asks, &mut self.asked, out);
         }
         let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: own, gains: self.gains as f64 };
         seek_owners(look, common, &asks, &mut self.asked, out);
@@ -378,7 +388,7 @@ pub(crate) fn seek_owners(look: &Look, common: &Common, it: &Partners, asked: &m
         earns: it.gains.max(0.0) / it.wants,
         parts: 1000,
         until,
-        why: Said::new("merchant.why.partners").with(Arg::Town(it.town)),
+        why: Said::new(if look.day - it.since < 2 * look.given(&STAKE_DAYS) as i32 { "merchant.why.second" } else { "merchant.why.partners" }).with(Arg::Town(it.town)),
         gains: None,
     });
 }

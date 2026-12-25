@@ -335,10 +335,10 @@ source = "Oil for the dry steppe, where rape fails. Nearest kin: rape. From memo
 
 [[crop]]
 key = "groundnuts"
-gives = { oilseed = 1.0, hay = 1.2 }
+gives = { groundnuts = 1.0, hay = 1.2 }
 limits = { coldest_month_c = [4.0, 29.0], warmest_month_c = [22.0, 36.0], warm_months = 6.0, rain_mm = [450.0, 1600.0], driest_months = 9.0, wetness = [0.08, 0.5], steepest = 0.3 }
 yields_t_ha = 0.7
-seed_t_ha = { oilseed = 0.063 }
+seed_t_ha = { groundnuts = 0.063 }
 fears = [{ side = "dry", months = [7, 8], costs = 0.20 }]
 hours = { plough = 180.0, sow = 60.0, weed = 200.0, reap = 170.0, thresh = 170.0 }
 sown = 6

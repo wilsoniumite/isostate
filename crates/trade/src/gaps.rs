@@ -6,7 +6,7 @@
 use crate::Trade;
 use crate::common::{Common, WEEKS_IN_MONTH, alive, line, wage};
 use crate::given::*;
-use crate::house::House;
+use crate::house::{Founder, House, Seat};
 use crate::looking::closes;
 use crate::sack::{counter, keeping};
 use base::*;
@@ -118,7 +118,19 @@ pub struct Yard {
     pub hired: f64,
     pub wants: f64,
     pub coin: f64,
+    /// Tonnes a day that go home in its half empty carts, and what part of the fare is asked for that; and which part of the hours of its loads has
+    /// paid for a better place on the cart. These are of the whole yard, on every line of it.
+    pub homeward: f64,
+    pub home_part: f64,
+    pub hurried: f64,
+    /// Which part of the work its beasts do that are no horses.
+    pub others: f64,
 }
+
+/// The merchant houses of a country: how many there are, who set up those that somebody opened on his own, how many have ended, and how many
+/// families of goods have more than one house in a town.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Houses { pub there: u32, pub clerks: u32, pub carriers: u32, pub drovers: u32, pub ended: u32, pub shared: u32, pub alone: u32 }
 
 impl Trade {
     /// What each town's carriers are doing and what they lack.
@@ -127,9 +139,31 @@ impl Trade {
         for c in self.carriers.iter().filter(|c| c.stands()) {
             let (hired, wants) = c.hands(look, &self.common);
             let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+            let back: f64 = c.homes.iter().map(|h| h.back as f64).sum();
+            let home_part = if back > 0.0 { c.homes.iter().map(|h| (h.back * h.part) as f64).sum::<f64>() / back } else { 1.0 };
+            let (all, better) = c.work.iter().flat_map(|w| w.comes.iter().enumerate()).fold((0.0, 0.0), |s, (n, h)| (s.0 + *h as f64, s.1 + if n > 0 { *h as f64 } else { 0.0 }));
+            let hurried = if all > 0.0 { better / all } else { 0.0 };
+            let others = c.drawn(look, &self.common).iter().skip(1).sum();
             for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
                 let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
-                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin });
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin, homeward: back, home_part, hurried, others });
+            }
+        }
+        out
+    }
+
+    pub fn houses(&self, look: &Look) -> Houses {
+        // Those that ended more than a year ago are struck off, and only their number is left.
+        let mut out = Houses { ended: self.seats.rows().iter().filter(|s| **s == Seat::Ended).count() as u32, ..Houses::default() };
+        for h in &self.houses {
+            match h.set_up { Some(Founder::Clerk) => out.clerks += 1, Some(Founder::Carrier) => out.carriers += 1, Some(Founder::Drover) => out.drovers += 1, None => {} }
+            if h.gone.is_none() { out.there += 1 } else { out.ended += 1 }
+        }
+        for (town, _) in look.board.towns_alive() {
+            for f in 0..self.common.families.len() as u8 {
+                // Those that sell something of it here, wherever their home is.
+                let sells = |h: &&House| h.gone.is_none() && h.shelves.iter().any(|s| s.sells > 0.0 && self.common.family_of[s.good] == f && h.desks[s.desk as usize].town == town);
+                match self.houses.iter().filter(sells).count() { 0 => {} 1 => out.alone += 1, _ => out.shared += 1 }
             }
         }
         out
@@ -193,7 +227,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let ware = look.facts.ware(Ware::Good(good));
     let (h, t) = (line(look, from, ware), line(look, to, ware));
     let leg = common.goes(look, from, to, good)?;
-    let way = common.way(look, from, to, good)?;
+    let way = common.way(look, from, to, good, there)?;
     let g = &look.facts.goods[good];
     let cartload = |l: &WareLine| l.sold.to_f64() * g.weight_t >= 0.5 || l.sold.to_f64() * there >= 5.0;
     let kind = match (h.going, t.going) {
@@ -203,16 +237,17 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
         (None, _) => Kind::NotHere,
     };
     let toll = leg.toll as f64 * common.pays_t[good] as f64;
-    let weeks = way.weeks + look.given(&SAFETY);
     let laid_out = here + way.pounds;
+    let safe = crate::stores::usual(look, common, usual, to, good, there, laid_out);
+    let weeks = way.weeks + safe;
     let keeps = keeping(look, common, usual, to, good, there) * weeks;
     let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / crate::common::WEEKS_IN_YEAR) * weeks;
     let shop = counter(look, common, to, good);
     let had = h.offered.to_f64() / WEEKS_IN_MONTH;
     let before = there - laid_out * (1.0 + keeps) - shop;
-    let taken = if before > 0.0 { closes(look, before, there, common.wanted(to, good, &t), here, common.wanted(from, good, &h), h.offered) } else { 0.0 };
+    let taken = if before > 0.0 { closes(look, before, there, common.wanted(&t, there - before), here, common.wanted(&h, here), h.offered) } else { 0.0 };
     // Each load has its waybill, and goes when there is some weeks' worth of it.
-    let a_load = had.min(taken) * (2.0 + look.given(&SAFETY));
+    let a_load = had.min(taken) * (2.0 + safe);
     let papers = if a_load > 0.0 { look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load } else { 0.0 };
     let left = before - papers;
     Some(Between {
@@ -265,7 +300,7 @@ impl House {
         };
         let (Some(f), Some(t)) = (from, to) else { return Says::NoDesk };
         if self.desks[f].open().is_none() || self.desks[t].open().is_none() { return Says::NoDesk }
-        let Some(way) = common.way(look, b.from, b.to, b.good) else { return Says::NoWay };
+        let Some(way) = common.way(look, b.from, b.to, b.good, b.there) else { return Says::NoWay };
         if way.waits > look.given(&CLEARS_DAYS) { return Says::WaitsForCarter; }
         let Some(p) = self.pull(sells, b.from, look, common) else { return Says::NoWay };
         // A shelf that is full there says more than what he means to do: he has it, and asks what the others ask.
@@ -279,7 +314,9 @@ impl House {
             // would close the gap in a week: a house may well mean to send more than anybody there would buy.
             let as_good_as_all = goes.min(b.taken) * look.given(&AS_GOOD_AS_ALL);
             let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.coin(purse).to_f64());
-            return if way.room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
+            // What the first has no room for the others may take.
+            let room: f64 = common.ways(look, b.from, b.to, b.good, b.there).filter(|w| w.waits <= look.given(&CLEARS_DAYS) && w.pounds - way.pounds < p.top).map(|w| w.room).sum();
+            return if room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };
         }
         if p.top <= costs { return Says::WontLast; }
         if !here.offered.is_some() { return Says::NoneOffered; }

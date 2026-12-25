@@ -301,7 +301,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
         .sum()
 }
 
-/// Has a running plant sold nothing of what it makes for half a year, though none of it is
+/// Has a running plant sold nothing of what it makes for half a year in which it had some for sale, though none of it is
 /// used under this roof? Then it reckons with nothing, whatever the good should fetch.
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
     line.cold.is_none()
@@ -357,15 +357,6 @@ pub fn by_hand(look: &Look, line: &Line, good: GoodId, share: f64) -> f64 {
 pub fn slower(line: &Line, more: f64) -> f64 {
     let hours: f64 = line.sum.hands.iter().map(|h| h.1).sum();
     if hours + more > 0.0 { hours / (hours + more) } else { 1.0 }
-}
-
-/// How far somebody goes over the usual price who could bear more: all the way for what is
-/// needed before the next market, and by no more than a haggle for what is to lie on the
-/// shelf. In between by degrees, as more or less of it is pressing.
-pub fn pressed(look: &Look, bears: f64, usual: f64, now: f64, all: f64) -> f64 {
-    if bears <= usual || usual <= 0.0 { return bears; }
-    let part = (2.0 * now / all.max(1e-12)).clamp(0.0, 1.0);
-    (usual * maths::pow(bears / usual, part)).max(usual * (1.0 + look.given(&HAGGLES))).min(bears)
 }
 
 /// What a buyer would give, as a list that falls ([`market::steps`]): so much at the usual

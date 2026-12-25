@@ -151,11 +151,11 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     }
     if about("law.care_paid") { give(kinds.each_ref().map(|k| k.care * then.care_paid.clamp(0.0, 1.0))); }
     if about("law.relief") {
-        give(kinds.each_ref().map(|k| match then.relief_to {
-            // Made up not to the whole of a bare living, but to a share of it.
-            1 => (k.short - k.hungry * (1.0 - then.relief) * s.wide.bare).max(0.0),
-            2 => k.hungry * then.relief * s.wide.bare * look.given(&ENTERS),
-            3 => k.heads * then.relief * s.wide.bare,
+        give(std::array::from_fn(|n| match then.relief_to {
+            // As the overseers found them, week by week ([`crate::relief`]).
+            1 => s.lacked.all[n],
+            2 => s.lacked.in_house[n],
+            3 => kinds[n].heads * then.relief * s.wide.bare,
             _ => 0.0,
         }));
     }

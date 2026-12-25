@@ -501,10 +501,18 @@ impl Project {
         const MONTH: i32 = 28;
         let since = *self.low_since.get_or_insert(look.day);
         if look.day - since < MONTH || self.plan.purse == purse || matches!(self.plan.for_whom, Party::Project(_)) { return; }
-        let theirs = look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES));
+        let theirs = self.owner_spares(look);
         let most = Coin::from_f64(short).min(theirs);
         self.low_since = Some(look.day);
         if most.is_some() { tray.book(self.party(), tag::OWN, BookAct::Pay { from: self.plan.purse, to: purse, most, why: Why::Founded }); }
+    }
+
+    /// What whoever it is built for can put into it today. A family that goes hungry orders no house, and pays for none that is begun:
+    /// old people once gave 22 pounds for theirs in a week in which three would have fed them, and the parish came
+    /// too late, for on each of those days they had had some coin.
+    fn owner_spares(&self, look: &Look) -> Coin {
+        let hungry = matches!(look.books.get_purse(self.plan.purse).map(|p| p.owner), Some(Party::Group(g)) if look.board.groups.get(g).is_some_and(|g| g.hungry_months > 0.0));
+        if hungry { Coin::NONE } else { look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES)) }
     }
 
     /// Does it wait for somebody to lend what its owner had not?
@@ -731,7 +739,7 @@ impl Project {
         let since = *self.low_since.get_or_insert(look.day);
         if look.day - since < FORTNIGHT || self.plan.purse == purse { return; }
         let wanting = (self.still_to_pay(look) - has).max(0.0);
-        let theirs = look.books.can_pay(self.plan.purse).share(look.given(&given::OWNER_SPARES));
+        let theirs = self.owner_spares(look);
         // The last crumb no lender troubles with, and half of a crumb every fortnight never ends.
         let crumb = wanting <= self.bill * look.given(&given::DEARER);
         let most = Coin::from_f64(wanting * if crumb { 1.0 } else { look.given(&given::OWNERS_PUT) }).min(theirs);

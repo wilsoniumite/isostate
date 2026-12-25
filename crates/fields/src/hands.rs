@@ -19,7 +19,7 @@ use books::{BookAct, Terms, Why};
 /// beasts and teams need is left out.
 fn corn(look: &Look, lay: &Lay, tf: &TownFarm) -> Vec<(GoodId, f64, f64)> {
     let Some(store) = tf.store else { return Vec::new() };
-    let food = cost::food_in(look.facts);
+    let food = cost::eaten_at_home(look.facts);
     let mut list: Vec<(GoodId, f64, f64, f64)> = lay
         .corn
         .iter()

@@ -44,6 +44,14 @@ The laws are one list of questions. Each has a few answers, and one is in force.
 | A house in the way of a railway | Only if the owner sells; by order of a court |
 | Who has a voice | Landowners; ratepayers; householders; every adult |
 
+## Bread for whoever cannot buy it
+
+Once a week the overseers of a town go round. They ask what the cheapest food costs that is really to be had, look into the purse and the larder of whoever may lack it, and bring what is wanting to a week's bread. What it comes to is laid on houses, farms and works on the same day, by what they are worth in rent. So the rate for the poor rises within a week of a dear market and falls again with it, and nobody caps it. Who is poor himself pays none of it.
+
+England paid some 0.11 pounds a head and year about 1750, one part in a hundred of all it earned, and twice that share by 1800 ([Boyer](https://eh.net/encyclopedia/english-poor-laws/)). The card of the law on relief shows the same figure for the region.
+
+The answer in force decides who is fed. The parish feeds whoever lacks bread. Under the workhouse the old have it brought to them as before, for of all paupers of England only 12 to 26 in 100 were ever in a house; and whoever could work goes in, some at once and the others as the months of hunger go by.† Where a town has no bed for them they are fed at the door. Where nobody is fed, kin are left, the road to another town, and begging. The News says how many beg, and people die.
+
 ## Who pays and who gets
 
 For each answer not in force, the game works out last year as if it had been: what each group would have paid and received, a head. What one pays another gets. A pension paid from a tax on pay costs all who work a few days' wages a year, and leaves landowners as they were. Paid from a tax on rent, it costs the landowners all of it.

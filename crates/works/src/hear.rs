@@ -273,12 +273,14 @@ fn markets(all: &mut Works, look: &Look) {
         if w.state == WorksState::Gone { continue; }
         for s in 0..w.shelves.len() {
             if w.shelves[s].weekday != today { continue; }
+            crate::stores::lived(w, s, look);
             if w.shelves[s].bidding {
                 w.shelves[s].bidding = false;
                 w.shelves[s].vain = w.shelves[s].vain.saturating_add(1);
             }
             market_day::after(w, s, look);
         }
+        if w.stands() && w.key.0 % 7 == today as u64 { crate::stores::paid_for(w, look); }
         for p in &mut w.posts {
             if p.weekday == today && p.bidding {
                 p.bidding = false;

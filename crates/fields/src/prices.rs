@@ -41,7 +41,7 @@ pub const A_WEEK: f32 = 0.35;
 /// equal parts by ratio. For whatever cannot wait a season to see whether a price lasts.
 pub fn now(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u16) -> f64 {
     let believes = tf.price(k);
-    let last = line(look, town, look.facts.ware(Ware::Good(lay.goods[k as usize]))).and_then(|l| l.price).map(Price::to_f64);
+    let last = line(look, town, look.facts.ware(Ware::Good(lay.goods[k as usize]))).and_then(|l| l.told.or(l.price)).map(Price::to_f64);
     match last {
         Some(p) if p > 0.0 && believes > 0.0 => maths::sqrt(p * believes),
         _ => believes,
@@ -129,7 +129,14 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;
-        tf.kill[h] = !herd.killed.is_empty() && yard > tf.price(herd.good);
+        // On its feet one brings the price, if somebody takes it: when more stand at the market than are sold, fewer are driven there next week and
+        // the others are killed at home; and more again when all of them went. Where the knife makes more of it all but a few are killed. But whatever brings so much
+        // alive that it pays to wait for the one buyer in ten is not killed for its hide: so it went with nearly every young horse, at a hundred times what the hide brought.
+        let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
+        let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
+        let few = look.given(&A_FEW_GO);
+        let would = if herd.killed.is_empty() || tf.price(herd.good) * goes > yard { 1.0 } else if yard > tf.price(herd.good) { few } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(few, 1.0) };
+        tf.on_foot[h] += (would as f32 - tf.on_foot[h]) * A_WEEK;
     }
     if monthly { learn(look, lay, town, tf); }
 }

@@ -29,7 +29,8 @@ in is divided by `own`.
 - **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
   there first, buy what is lacking, and sell a part each week of what will be left over at the next
   harvest. Whoever lives from a field sows his bread first.
-- **Hay, straw, pig's corn** never leave the yard.
+- **Hay, straw, pig's corn** never leave the yard. The pig gets corn only of what is over when the house has its bread and
+  seed until there is new corn.
 
 ## Who gets the ground
 

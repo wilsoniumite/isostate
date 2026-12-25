@@ -155,9 +155,23 @@ pub(crate) fn law(c: &Ctx, id: LawId) -> El<Act> {
     let key = format!("tip.law.{}", l.name);
     let mut out = vec![cards::head(c, Thing::Law(id), Vec::new())];
     if c.st.words.has(&key) { out.push(body(c.w(&key))); }
+    if l.answers.iter().any(|a| a.effects.iter().any(|e| e.what == "law.relief.to")) { out.push(the_poor(c)); }
     out.push(answers(c, id, &line, &heads(c)));
     out.push(cards::story(c, Thing::Law(id), 8));
     column(8.0, out)
+}
+
+/// Who lacks bread in all towns this week, how many of them are fed, and what that costs a head.
+fn the_poor(c: &Ctx) -> El<Act> {
+    let b = c.board();
+    let people: f64 = b.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
+    let sum = b.councils.rows().iter().fold([0.0f64; 3], |s, x| [s[0] + f64::from(x.poor.lacks), s[1] + f64::from(x.poor.fed), s[2] + x.poor.gives.to_f64()]);
+    let line = |word: &'static str, much: String| pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: much, look: TextLook::Number });
+    column(3.0, vec![
+        line("state.law.poor.lacks", c.num(sum[0], Unit::Count)),
+        line("state.law.poor.fed", c.num(sum[1], Unit::Count)),
+        line("state.law.poor.gives", c.num(sum[2] * 52.0 / people.max(1.0), Unit::PoundsAYear)),
+    ])
 }
 
 // ---------------------------------------------------------------- taxes in, spending out

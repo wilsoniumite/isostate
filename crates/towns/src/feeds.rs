@@ -7,9 +7,9 @@ use facts::Catalogue;
 use land::{Land, Sky, Tract};
 
 /// Food crops that keep until the next harvest: a country lives on what lies in its barns
-/// in March. Each with the food of a hectare of good ground, seed taken off.
+/// in March, and on what a kitchen can make of it. Each with the food of a hectare of good ground, seed taken off.
 pub(crate) fn staples(all: &Catalogue, year: &Harvest) -> Vec<(CropId, f64)> {
-    let food = cost::food_in(all);
+    let food = cost::eaten_at_home(all);
     let keeps = |g: GoodId| maths::pow(1.0 - all.goods[g].spoils_a_day.clamp(0.0, 1.0), 300.0) > 0.6;
     all.crops
         .iter()

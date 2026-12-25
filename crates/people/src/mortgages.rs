@@ -36,7 +36,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
         let has = needs * (g.own.food as f64).min(1.0) + g.last_coin.to_f64().max(0.0) + (g.income[WAGES].max(0.0) as f64 * left);
         let lacks = needs - has;
         // As long as there is something in the purse nobody goes to a lender.
-        let thin = g.hungry_months > 0.0 || g.poor || g.last_coin.to_f64() < town.shelf.bare * crate::purse::mouths(g) * ctx.given(&PURSE_YEARS);
+        let thin = g.hungry_months > 0.0 || g.poor || g.last_coin.to_f64() < g.drawer as f64;
         if !thin || lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }

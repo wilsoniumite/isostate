@@ -12,22 +12,29 @@
 //! outlines themselves as well ([`Walls::yards`]).
 
 use super::pieces::{NOW, PLOTS_M};
-use base::geo::{Bounds, cross};
+use base::geo::{self, Bounds, cross};
 use base::*;
 use land::{Land, SiteUse};
 
-const SQUARE_CM: i64 = 15_000;
+/// How wide a square is, as a power of two in centimetres: 41 metres, hardly more than a street with its
+/// gardens on one side. Squares of 150 metres had half of what a lane was looked for on lie among walls,
+/// though of the country only one part in fifty does. In a country so wide, in metres, that there would be
+/// millions of them they are four times as wide.
+const SQUARE: u32 = 12;
+const WIDE_FROM_M: f64 = 25_000.0;
 
 /// No way needs more room than this beside its middle: half of a motorway, and a margin.
 const ROOM_M: f64 = 20.0;
 
-pub(crate) struct Walls { lo: Spot, wide: i64, tall: i64, marked: Vec<bool>, yards: Vec<(Bounds, SiteId)> }
+pub(crate) struct Walls { lo: Spot, square: u32, wide: i64, tall: i64, marked: Vec<bool>, yards: Vec<(Bounds, SiteId)> }
 
 impl Walls {
     pub fn of(land: &Land, around: &Bounds) -> Walls {
-        let count = |lo: i32, hi: i32| (hi as i64 - lo as i64).max(0) / SQUARE_CM + 1;
+        let across = (around.hi.x as f64 - around.lo.x as f64).max(around.hi.y as f64 - around.lo.y as f64) / geo::CM_IN_M;
+        let square = if across < WIDE_FROM_M { SQUARE } else { SQUARE + 2 };
+        let count = |lo: i32, hi: i32| ((hi as i64 - lo as i64).max(0) >> square) + 1;
         let (wide, tall) = (count(around.lo.x, around.hi.x), count(around.lo.y, around.hi.y));
-        let mut w = Walls { lo: around.lo, wide, tall, marked: vec![false; (wide * tall) as usize], yards: Vec::new() };
+        let mut w = Walls { lo: around.lo, square, wide, tall, marked: vec![false; (wide * tall) as usize], yards: Vec::new() };
         for id in land.sites_in(around, NOW) {
             let s = &land.sites[id];
             // A way is crossed, over or under it or on the level, and is no wall.
@@ -45,7 +52,7 @@ impl Walls {
 
     /// The squares that a box touches, as the first and last column and row.
     fn squares(&self, b: &Bounds) -> [i64; 4] {
-        let at = |v: i32, lo: i32, count: i64| (v as i64 - lo as i64).div_euclid(SQUARE_CM).clamp(0, count - 1);
+        let at = |v: i32, lo: i32, count: i64| ((v as i64 - lo as i64) >> self.square).clamp(0, count - 1);
         [at(b.lo.x, self.lo.x, self.wide), at(b.hi.x, self.lo.x, self.wide), at(b.lo.y, self.lo.y, self.tall), at(b.hi.y, self.lo.y, self.tall)]
     }
 

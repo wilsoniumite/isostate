@@ -88,16 +88,24 @@ impl World {
     /// The same for debts that were given up for lost.
     pub fn let_go(&mut self) -> Vec<(DealId, Coin)> { std::mem::take(&mut self.bench.heard.let_go) }
 
-    /// What lies in all stores, by good, when somebody listens.
-    pub(crate) fn weigh_stores(&self) -> Vec<f64> {
+    /// What lies in all stores, by who has it and by good, when somebody listens.
+    pub(crate) fn weigh_stores(&self) -> Vec<(&'static str, Vec<f64>)> {
         if self.bench.ear.is_none() { return Vec::new(); }
-        let mut all = vec![0.0; self.facts.goods.len()];
-        for (_, s) in self.books.stores() { for (g, a) in &s.goods { all[g.index()] += a.to_f64(); } }
+        let mut all: Vec<(&'static str, Vec<f64>)> = Vec::new();
+        for (_, s) in self.books.stores() {
+            let who = kind(s.owner);
+            let at = all.iter().position(|a| a.0 == who).unwrap_or_else(|| {
+                all.push((who, vec![0.0; self.facts.goods.len()]));
+                all.len() - 1
+            });
+            for (g, a) in &s.goods { all[at].1[g.index()] += a.to_f64(); }
+        }
         all
     }
-    pub(crate) fn note_spoiled(&mut self, before: Vec<f64>) {
-        let after = self.weigh_stores();
-        for (n, (a, b)) in before.iter().zip(after).enumerate().filter(|(_, (a, b))| *a > b) { *self.bench.heard.sums.entry(("all", "spoiled".to_string(), GoodId::new(n))).or_default() -= a - b; }
+    pub(crate) fn note_spoiled(&mut self, before: Vec<(&'static str, Vec<f64>)>) {
+        for ((who, before), (_, after)) in before.iter().zip(self.weigh_stores()) {
+            for (n, (a, b)) in before.iter().zip(after).enumerate().filter(|(_, (a, b))| *a > b) { *self.bench.heard.sums.entry((*who, "spoiled".to_string(), GoodId::new(n))).or_default() -= a - b; }
+        }
     }
 
     /// What somebody thinks who is no more than a number on the board: whatever the parts
@@ -149,6 +157,8 @@ impl World {
 
     /// Million kilocalories that a measure of each good comes to on a table, wheat as flour.
     pub fn food_in(&self) -> Vec<f64> { cost::food_in(&self.facts) }
+    /// The same of what a kitchen can use, without a press or a sugar house.
+    pub fn eaten_at_home(&self) -> Vec<f64> { cost::eaten_at_home(&self.facts) }
 
     /// The plan of the first day, town by town. Empty in a game that was put away since.
     pub fn planned(&self) -> &[board::TownYear] { &self.bench.planned }

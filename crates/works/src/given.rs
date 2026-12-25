@@ -60,8 +60,6 @@ base::givens! { pub GIVENS:
     /// Hours it takes to go to market for one good. With the waiting for the money laid out
     /// it decides how seldom, and how much at a time, something small is bought.
     TO_MARKET = 1.0, "hours", Unchecked, "from memory";
-    /// Weeks of an input kept back in case a market fails.
-    SAFETY = 1.5, "weeks", Chosen, "a guess: one market may bring nothing";
     /// Of its machines so much can be worn out before new ones are sent for.
     WORN_FROM = 0.1, "share", Chosen, "a guess: nobody goes to market for one bobbin";
     /// Of its machines so much can be worn out before the work goes slower for it.
@@ -69,19 +67,15 @@ base::givens! { pub GIVENS:
     /// How much more than its part of the free coin one purchase may take, since the rest of
     /// the week brings coin as well.
     SPENDS = 1.5, "times", Chosen, "a guess";
-    /// Weeks of what it lays out that a works keeps in its purse.
-    PURSE_WEEKS = 8.0, "weeks", Chosen, "design page 10: cash for some weeks of wages";
     /// It sends up what is over when that is this much of what it keeps. Of what is over so
     /// much goes to the lenders while there are any.
     OVER_FROM = 0.1, "share", Chosen, "a guess: small change stays";
     TO_LENDERS = 0.5, "share", Chosen, "a guess: owners want to see something too";
     /// Under this part of what it should keep its firm helps, up to that part, and with no
     /// more than so much of the firm's own coin.
-    HELPED_FROM = 0.25, "share", Chosen, "a guess: two weeks are left";
+    HELPED_FROM = 0.25, "share", Chosen, "a guess, from when eight weeks were kept and two of them were left";
     HELPED_TO = 0.6, "share", Chosen, "a guess";
     HELPS_WITH = 0.5, "share", Chosen, "a guess: the other works may need it next";
-    /// Share of the worth of its stocks on which a works would borrow.
-    ON_STOCK = 0.6, "share", Unchecked, "what a lender would lose by selling in a hurry, from memory";
 
     /// How long somebody is hired for. The agreement is renewed while the work lasts.
     HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
@@ -167,7 +161,7 @@ base::givens! { pub GIVENS:
     /// The share of a plant that a founder counts on borrowing.
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
-    FIRST_STOCK = 8.0, "weeks", Chosen, "the same as is kept in the purse later";
+    FIRST_STOCK = 8.0, "weeks", Chosen, "a guess, from when a works kept eight weeks in its purse. By the sum in `works::stores` it keeps two or three, so on the first day of a country this is too much, and what is over goes up to the owners in the first month (OPEN.md, What is kept)";
     /// What it made lies on its shelf on the first day of the old country.
     FIRST_SHELF = 2.0, "weeks", Chosen, "a guess: made last week and the week before";
     /// A machine or a part that nobody sells yet needs a maker first, and before that

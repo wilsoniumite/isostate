@@ -40,7 +40,7 @@ A bank is described by these four, by the tools it uses, and by the places where
 | What does it cost, and what will it earn? | whoever makes, builds, buys or lends | there, and shared |
 | What price do I reckon with? | whoever buys or sells | there, and shared |
 | When do I take up something new? | works, farms, homes | there, and mostly shared |
-| How much do I keep? | whoever has a store or a purse | below |
+| How much do I keep? | whoever has a store or a purse | there, and shared since 24 December 2026 by homes, benches, works, merchants and farms; what others fear is still to come ([22](22-who-hears-whom.md)); below |
 | How likely am I to lose this? | whoever lends, lets others wait, puts coin into a venture or believes a bill | there, and shared since 24 December 2026; what others have lost is still to come ([22](22-who-hears-whom.md)) |
 | What is a thing worth that nobody sells? | founders, homes, builders, merchants | in many forms. Most go by what the few keenest would pay, as if all would |
 | What do I do with my price while I cannot sell, or cannot buy? | makers, landlords, councils, builders | for selling mostly shared, for buying not at all |

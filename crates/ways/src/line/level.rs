@@ -4,7 +4,8 @@
 //! any of many heights. Going from one end to the other, for every height the cheapest way
 //! of having come to it is kept, no steeper than the way can be; the best of all is then
 //! read back from the end. So the whole line is weighed at once: a cutting here is deeper
-//! because of the valley three kilometres on.
+//! because of the valley three kilometres on. A track that wheels wear is up to twice as steep
+//! where nothing else will do.
 //!
 //! **Cuts and banks.** What is dug on the line can be laid on the line. How much a cubic
 //! metre from a cutting is worth there is not known beforehand: nothing if there is too much
@@ -17,8 +18,9 @@ use super::bill::Cross;
 use super::tracks::How;
 use crate::ground::usual_deep;
 use crate::given::*;
-use crate::relief::{Look, Over, WET};
+use crate::relief::{LAKE, Look, Over, SEA, WET};
 use base::*;
+use land::Wet;
 
 /// A place on the course, looked at closely.
 pub(crate) struct Station {
@@ -44,6 +46,7 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
     let least = if c.bill.locks { LOCK_LONG_M.value } else { 15.0 };
     let n = (long / (long / 300.0).clamp(least, 100.0)).ceil().max(1.0) as usize;
     let strip = crate::net::Strip { line: course.line.clone(), level: vec![0.0; course.line.len()], pieces: Vec::new() };
+    let worn = c.bill.kind.worn;
     let mut out: Vec<Station> = (0..=n)
         .map(|i| {
             let along = long * i as f64 / n as f64;
@@ -52,7 +55,24 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
             let far = before.far(after).max(0.01) * geo::CM_IN_M;
             let heading = [(after.x as f64 - before.x as f64) / far, (after.y as f64 - before.y as f64) / far];
             let mut look = c.relief.look(at.x as f64, at.y as f64);
-            if look.what & WET == 0 { look.high = c.land.height(at) as f64; }
+            let ground = c.land.height(at) as f64;
+            if worn {
+                // The sheet was good enough to look for a course on, but a square of it at the shore is all wet or all
+                // dry. For a cart the land itself says where the water begins, and what is no deeper than a ford
+                // is ground to him, by the sea as in a river.
+                let water = match c.land.wet(at) {
+                    Some(Wet::Sea) => Some((SEA, 0.0)),
+                    Some(Wet::Lake(l)) => c.land.lakes.get(l).map(|l| (LAKE, l.level_m as f64)),
+                    _ => None,
+                };
+                look.what &= !WET;
+                (look.high, look.deep) = (ground, 0.0);
+                if let Some((what, level)) = water.filter(|w| !c.bill.ford || w.1 - ground > FORD_M.value) {
+                    (look.what, look.high, look.deep) = (look.what | what, level, level - ground);
+                }
+            } else if look.what & WET == 0 {
+                look.high = ground;
+            }
             let mut side = (look.leans[0] * heading[1] - look.leans[1] * heading[0]).abs();
             let track = course.track_at(along).map(|(t, x)| (&c.tracks[t as usize], x));
             if let Some(high) = track.and_then(|(t, x)| t.at(x).1) {
@@ -70,9 +90,10 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
             } else {
                 0.0
             };
-            // The stretches on a ferry lie one behind the other.
+            // The stretches on a ferry lie one behind the other. And where carts come to water that nobody saw from
+            // afar, there is a boat as well.
             let ferry = || course.afloat.get(course.afloat.partition_point(|(_, b)| *b < along)).is_some_and(|(a, _)| *a <= along);
-            let afloat = look.what & WET != 0 && ferry();
+            let afloat = look.what & WET != 0 && (worn && c.bill.ferry.is_some() || ferry());
             Station { at, along, look, side, land, on, river: None, afloat }
         })
         .collect();
@@ -124,7 +145,10 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
     let half = (((2.0 * bill.kind.deepest_cut_m.max(2.0) + 3.0) / step).ceil() as i64).min(160);
 
     let guide = guide_at(course, st);
-    let mut base: Vec<i64> = guide.iter().map(|g| (g / step).round() as i64).collect();
+    // Wheels follow the ground and a ferry the water, whatever height the search thought of from afar: between a
+    // boat and a village on a cliff it drew a straight line through the air.
+    let near = |g: &f64, s: &Station| if bill.kind.worn || s.afloat { s.look.high } else { *g };
+    let mut base: Vec<i64> = guide.iter().zip(st).map(|(g, s)| (near(g, s) / step).round() as i64).collect();
     (base[0], base[n - 1]) = ((ends[0] / step).round() as i64, (ends[1] / step).round() as i64);
     let wide = (2 * half + 1) as usize;
     let mut p = Prices { wide, base, parts: vec![[f32::INFINITY, 0.0, f32::INFINITY]; n * wide] };
@@ -157,7 +181,18 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
     let half_worth = if half_worth.is_finite() { half_worth } else { 0.0 };
     // Where feet make the way nobody reckons cubes.
     let chosen = if bill.kind.worn || !bill.fill.is_finite() {
-        weigh(&p, half, reach, &climbs, half_worth)?.0
+        match weigh(&p, half, reach, &climbs, half_worth) {
+            Some(line) => line.0,
+            // Where the land rises faster than a team gets up with its load, it takes half of it, goes up twice as
+            // steep a slope and comes back for the rest. What is steeper than that is no way for a cart. (Nobody
+            // charges him for the second turn yet: `OPEN.md`.)
+            None if bill.kind.worn => {
+                let reach = 2 * reach;
+                let climbs: Vec<f64> = (0..=reach).map(|d| bill.climb(d as f64 * step)).collect();
+                weigh(&p, half, reach, &climbs, half_worth)?.0
+            }
+            None => return None,
+        }
     } else {
         balanced(&p, half, reach, &climbs, bill.fill)?
     };

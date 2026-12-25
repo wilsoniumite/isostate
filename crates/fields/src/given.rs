@@ -4,6 +4,8 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
+pub use cost::given::{HEAVY_T_HA, SPOILS_SOON, YOKE_DAYS, YOKE_HOURS};
+
 base::givens! { pub GIVENS:
     // ------------------------------------------------ the sky
     /// Kilometres between the middles of two districts that have weather of their own.
@@ -215,8 +217,6 @@ base::givens! { pub GIVENS:
     /// Years in which corn that is never given a rest fills its field with weeds, or a field that rests
     /// is clean again.
     FOULS_YEARS = 3.0, "years", Chosen, "a guess: Broadbalk at Rothamsted sank within a few years of 1914, when hands for the weeds were short, and recovered once parts of it lay fallow (comparison/reading/herds.md)";
-    /// A crop heavier than this is dug or lifted and not reaped.
-    HEAVY_T_HA = 6.0, "t/ha", Chosen, "between corn and roots";
 
     // ------------------------------------------------ grass and beasts
     /// Dry grass that grows on a good hectare on its best day.
@@ -265,18 +265,22 @@ base::givens! { pub GIVENS:
     MILKING = 0.7, "share", Unchecked, "from memory of English dairies: two milkings of ten minutes a day are 120 hours of a cow's 170 (facts/living/herds.toml)";
     /// Hours to rear a beast for a year, beside those a grown one takes.
     REAR_HOURS = 0.25, "share", Unchecked, "young stock run on the rough grass and are fed once a day in winter";
-    /// How far straw goes as feed beside hay.
-    STRAW_FEEDS = 0.45, "share", Unchecked, "feeding tables";
-    /// Dry feed in a tonne of roots.
-    ROOTS_DRY = 0.23, "share", Unchecked, "potatoes";
-    /// What spoils quicker than this is no winter feed.
-    SPOILS_SOON = 0.02, "a day", Chosen, "half gone in five weeks";
     /// Feed that falls off a hectare of ploughland for pigs and hens.
     SCRAPS_T = 0.05, "t/ha", Unchecked, "gleanings, whey, peelings, acorns";
     /// How far apart the costs of pigs and hens lie from yard to yard, on either side of the middle one.
     SHEDS_DIFFER = 0.15, "share", Chosen, "a guess: by so much some farmers feed a pig for less than others";
     /// How much a yard of pigs or hens grows in a year when it earns as much as it costs.
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
+    /// How many times as many beasts are bought when they cost half: at 1 people spend the same on them.
+    BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
+    /// When so large a part of the beasts at a market finds a buyer, as many are driven there next week.
+    MOST_GO = 0.8, "share", Chosen, "a guess: some always go home again";
+    /// The part of the beasts that are parted with which goes to market on its feet, however few are bought there.
+    A_FEW_GO = 0.05, "share", Chosen, "a guess: or nobody would ever hear that somebody buys them again";
+    /// Grass beside hay of the same weight dry: nobody mows it, but what is eaten there is not made into hay.
+    GRASS_IS_HAY = 0.3, "share", Chosen, "a guess: mowing, turning and leading in are most of what hay costs";
+    /// Between which prices beside what a beast is worth in the herd some farmers sell it and others keep it, as a logarithm.
+    BREEDERS_DIFFER = 0.4, "ratio", Chosen, "a guess: half as dear again, and all but a few sell; a third cheaper, and hardly anybody does";
     /// Days in which beasts go to the butcher that eat more than they bring.
     KILLED_OFF_DAYS = 60.0, "days", Chosen, "a guess: a village kills its pigs over a winter and not in a week";
     /// Weeks of corn that lie threshed for the beasts while there is more in the ricks.
@@ -306,6 +310,8 @@ base::givens! { pub GIVENS:
     PLANT_HOURS = 100.0, "h/ha", Unchecked, "";
     /// What the owner of an estate asks for a year's waiting for his woods.
     ESTATE_WAITS = 0.04, "a year", Read, "design page 11: from 1750 to 1900 safe loans in Britain paid three to five";
+    /// What whoever holds a wood has of the timber that others fell there, beside the pay for felling and carting it.
+    STUMPAGE = 0.5, "share", Chosen, "a guess: half of what is left over";
     /// Share of a young stand that is taken out in a year so that the rest has light.
     THINNED = 0.012, "a year", Unchecked, "a stand loses some two fifths of all it ever grows to thinnings, from yield tables as remembered";
     /// Hours a year of a forester for each hectare that he keeps.
@@ -441,7 +447,7 @@ base::givens! { pub GIVENS:
     CARE_DAYS = 120.0, "days", Chosen, "a guess: a season";
     /// The part of its ground that a family lets go in a week that did nothing of what it asked for.
     LETS_GO = 0.02, "a week", Chosen, "a guess: half of it within a year";
-    /// The part of threshed corn that families keep back for their beasts until they have enough.
+    /// The part of threshed corn that families keep back for their beasts until they have enough, when the house has its bread.
     TAIL_CORN = 0.3, "share", Chosen, "a guess: the small grain and a little more";
     /// The part of its coin that a household of means puts into ground in a month when some is for
     /// sale.

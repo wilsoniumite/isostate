@@ -75,6 +75,7 @@ mod season;
 mod shelf;
 mod sickness;
 mod stakes;
+mod stores;
 mod studies;
 mod taking;
 mod telling;

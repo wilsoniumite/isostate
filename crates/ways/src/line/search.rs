@@ -154,13 +154,14 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
     let least = bill.least(free);
     let to = &places[goal as usize];
     let far = |p: &Place| maths::hypot(p.x - to.x, p.y - to.y) / geo::CM_IN_M;
-    // The least that is still to come from a place at a height: the way there, and as much more
-    // of it as the climb takes at its steepest, and the climb. A line that has kept low is
+    // The least that is still to come from a place at a height: the way there over the same places,
+    // as much more of it as the climb takes at its steepest, and the climb. A line that has kept low is
     // always the cheaper one so far. Without this it would drive out every other at each place,
     // and could then not get up to a town on a hill.
-    let left = |p: &Place, high: f64| {
+    let still = free.then(|| bare_ways(c, &places, &boxes, goal));
+    let left = |p: usize, high: f64| {
         let climb = (to.high - high).abs();
-        far(p).max(climb / bill.steepest) * least + bill.hauled(climb)
+        still.as_ref().map_or_else(|| far(&places[p]) * least, |s| s[p]).max(climb / bill.steepest * least) + bill.hauled(climb)
     };
     // What may be spent, and what has to be spent on every metre still to come: the bare way
     // on the ground.
@@ -173,7 +174,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
     let mut queue: Queue<u32> = Queue::new();
     let (heading, long) = c.came.unwrap_or_default();
     come[start as usize * WAYS + ON] = Come { cost: 0.0, high: places[start as usize].high, heading, long, ..NOT_YET };
-    queue.put(whole(left(&places[start as usize], places[start as usize].high)), (start as usize * WAYS + ON) as u32);
+    queue.put(whole(left(start as usize, places[start as usize].high)), (start as usize * WAYS + ON) as u32);
     let mut b = Between::default();
     let end = loop {
         let (_, at) = queue.take()?;
@@ -201,7 +202,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             let bare_way = b.long * bill.metre + b.long * bill.run;
             let on_land = |come: &[Come], high: f64, turn: f64| {
                 let i = q as usize * WAYS + stands_at(c, high, to);
-                !done[i] && here.cost + (least + turn) < come[i].cost && here.cost + (bare_way + turn) + left(to, high) < come[i].cost + left(to, come[i].high)
+                !done[i] && here.cost + (least + turn) < come[i].cost && here.cost + (bare_way + turn) + left(q as usize, high) < come[i].cost + left(q as usize, come[i].high)
             };
             // And a ferry goes only where there is water.
             let by_ferry = || bill.ferry.is_some() && gains(if to.wet { AFLOAT } else { ON }) && (from.wet || to.wet || c.relief.may_be([from.x, from.y], [to.x, to.y], WET));
@@ -214,8 +215,8 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
             let mut reach = |come: &mut [Come], way: usize, high: f64, pounds: Pounds| {
                 let (cost, spent) = (here.cost + pounds.all, here.spent + pounds.build);
                 let i = q as usize * WAYS + way;
-                let all = cost + left(to, high);
-                if done[i] || !(all < come[i].cost + left(to, come[i].high)) { return; }
+                let all = cost + left(q as usize, high);
+                if done[i] || !(all < come[i].cost + left(q as usize, come[i].high)) { return; }
                 if spent + far(to) * bare > most { return; }
                 let key = whole(all);
                 if key >= FAR { return; }
@@ -251,21 +252,7 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
         for q in from.beside {
             if q != NONE { go(q, &mut b); }
         }
-        let Some((i, j)) = boxes.box_of(from.x, from.y) else { continue };
-        for dj in -2i64..=2 {
-            for di in -2i64..=2 {
-                // Two boxes straight on lies behind one box straight on.
-                if di.abs().max(dj.abs()) == 2 && di.abs().min(dj.abs()) != 1 { continue; }
-                let (x, y) = (i as i64 + di, j as i64 + dj);
-                if x < 0 || y < 0 || x >= boxes.wide as i64 || y >= boxes.tall as i64 { continue; }
-                let mut q = boxes.head[y as usize * boxes.wide + x as usize];
-                while q != NONE {
-                    let same = from.on.is_some() && from.on.map(|o| o.0) == places[q as usize].on.map(|o| o.0);
-                    if q as usize != p && !same { go(q, &mut b); }
-                    q = boxes.next[q as usize];
-                }
-            }
-        }
+        round(&boxes, &places, p as u32, &mut |q| go(q, &mut b));
     };
 
     let mut out = Vec::new();
@@ -283,6 +270,68 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
     }
     out.reverse();
     (out.len() > 1).then_some(out)
+}
+
+/// Pounds that the way from each place to the end takes at the very least: over the same places, along
+/// the old ways that lie there, but on ground on which nothing has to be dug, bought or crossed. It is
+/// reckoned from the end outward and costs next to nothing beside a look at the ground. With it nobody
+/// goes back over the hill for an old road that leads elsewhere. Where nothing lies there already the
+/// straight line says as much.
+fn bare_ways(c: &Case, places: &[Place], boxes: &Boxes, goal: u32) -> Vec<f64> {
+    let bill = &c.bill;
+    // Over water a ferry may cost less by the metre than laying the way does.
+    let ferry = bill.ferry.map(|_| bill.boats()).filter(|b| *b < bill.metre);
+    let mut out = vec![f64::INFINITY; places.len()];
+    let mut queue: Queue<u32> = Queue::new();
+    out[goal as usize] = 0.0;
+    queue.put(0, goal);
+    while let Some((key, p)) = queue.take() {
+        let here = out[p as usize];
+        if whole(here) < key { continue; }
+        let from = &places[p as usize];
+        let mut go = |q: u32| {
+            let to = &places[q as usize];
+            let long = maths::hypot(from.x - to.x, from.y - to.y) / geo::CM_IN_M;
+            let mut metre = bill.metre;
+            let mut far = long;
+            if let (Some((t, x)), Some((u, y))) = (from.on, to.on) && t == u {
+                far = (y as f64 - x as f64).abs().max(long);
+                if c.tracks[t as usize].how == How::There { metre = 0.0; }
+            }
+            if let Some(boats) = ferry && (from.wet || to.wet || c.relief.may_be([from.x, from.y], [to.x, to.y], WET)) { metre = metre.min(boats); }
+            // Two spots that are one, where old ways meet.
+            if long < 1.0 { (metre, far) = (0.0, 0.0); }
+            let sum = here + far * (metre + bill.run);
+            if sum < out[q as usize] {
+                out[q as usize] = sum;
+                queue.put(whole(sum), q);
+            }
+        };
+        for q in from.beside { if q != NONE { go(q); } }
+        round(boxes, places, p, &mut go);
+    }
+    out
+}
+
+/// Every place to which one goes on from this one but by the old way on which it lies.
+#[inline]
+fn round(boxes: &Boxes, places: &[Place], p: u32, go: &mut impl FnMut(u32)) {
+    let from = &places[p as usize];
+    let Some((i, j)) = boxes.box_of(from.x, from.y) else { return };
+    for dj in -2i64..=2 {
+        for di in -2i64..=2 {
+            // Two boxes straight on lies behind one box straight on.
+            if di.abs().max(dj.abs()) == 2 && di.abs().min(dj.abs()) != 1 { continue; }
+            let (x, y) = (i as i64 + di, j as i64 + dj);
+            if x < 0 || y < 0 || x >= boxes.wide as i64 || y >= boxes.tall as i64 { continue; }
+            let mut q = boxes.head[y as usize * boxes.wide + x as usize];
+            while q != NONE {
+                let same = from.on.is_some() && from.on.map(|o| o.0) == places[q as usize].on.map(|o| o.0);
+                if q != p && !same { go(q); }
+                q = boxes.next[q as usize];
+            }
+        }
+    }
 }
 
 /// Puts out the places. Gives them, the boxes they lie in, and the two ends.
@@ -398,7 +447,14 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
 fn heights(c: &Case, from: f64, to: &Place, long: f64) -> [f64; 3] {
     let most = long * c.bill.steepest;
     let toward = |share: f64| to.high.clamp(from - most * share, from + most * share);
-    let tries = if to.fixed || c.bill.drapes { [to.high, f64::NAN, f64::NAN] } else { [toward(1.0), from, toward(0.4)] };
+    let tries = if to.fixed || c.bill.drapes {
+        [to.high, f64::NAN, f64::NAN]
+    } else if c.bill.kind.worn {
+        // Wheels follow the ground. It takes a spade to keep one's height.
+        [toward(1.0), f64::NAN, f64::NAN]
+    } else {
+        [toward(1.0), from, toward(0.4)]
+    };
     let mut out = [f64::NAN; 3];
     for (k, high) in tries.into_iter().enumerate() {
         let twice = tries[..k].iter().any(|o| (o - high).abs() < 0.5);
@@ -472,6 +528,9 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
         if price.is_finite() || last { price } else { dear }
     };
     let ends = [price(a), price(b)];
+    // Where no wall stands anywhere about the stretch it costs from the one end to the other what lies between.
+    let walled = || c.walls.near(Spot::new(a.x as i32, a.y as i32), Spot::new(b.x as i32, b.y as i32));
+    let open = track.is_none() && ends[0].is_finite() && ends[1].is_finite() && last && !walled();
     // An old way winds between two places on it. Among walls its own bends are gone along, or a
     // yard on one of them would be met only when the course is settled.
     let spot = |t: f64| match track {
@@ -496,7 +555,9 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
             }
         }
         out.wet |= look.what & WET != 0;
-        let land = if bought && last {
+        let land = if bought && open {
+            maths::lerp(ends[0], ends[1], t)
+        } else if bought && last {
             c.price_along(on, spot(k as f64 / n as f64), spot((k + 1) as f64 / n as f64), ends, t)
         } else {
             (ends[0] + ends[1]) / 2.0
@@ -539,18 +600,24 @@ fn turning(c: &Case, here: &Come, b: &Between) -> Option<f64> {
 /// holds it.
 fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds> {
     let bill = &c.bill;
+    // A track is trodden on the ground as it lies, and nobody evens out half a metre for a cart. Only where
+    // it would be too steep something has to be dug.
+    let treads = bill.kind.worn;
     let each = b.long / b.looks.len().max(1) as f64;
     let mut build = b.long * bill.metre + bill.locked(to - from);
     let mut used = b.long * bill.run + bill.hauled(to - from);
     if bill.locks && locks_for((to - from).abs()) * LOCK_LONG_M.value > b.long && (to - from).abs() > 0.05 { return None; }
     for (k, (look, side, land)) in b.looks.iter().enumerate() {
         let high = maths::lerp(from, to, (k as f64 + 0.5) / b.looks.len() as f64);
-        build += each * bill.metre_at(high - look.high, *side, look, *land, worth).0;
+        let off = high - look.high;
+        let off = if treads { (off.abs() - super::LEVEL_M).max(0.0).copysign(off) } else { off };
+        build += each * bill.metre_at(off, *side, look, *land, worth).0;
     }
     for (at, wide, deep, wades) in &b.rivers {
         let high = maths::lerp(from, to, *at);
         let look = &b.looks[((at * b.looks.len() as f64) as usize).min(b.looks.len() - 1)].0;
-        let (cost, by) = bill.over_river(high - look.high, *wide, *deep, *wades)?;
+        // Carts have worn the bank down to the ford.
+        let (cost, by) = bill.over_river(if treads { 0.0 } else { high - look.high }, *wide, *deep, *wades)?;
         // Whatever holds the line on either side, under a river it is a tunnel.
         let cost = if by == Cross::Under { bill.tunnel?.at(look.high - high) * *wide } else { cost };
         let waits = bill.waits(by, *wide);

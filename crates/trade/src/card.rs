@@ -3,7 +3,7 @@
 
 use crate::Trade;
 use crate::common::heads;
-use crate::fares::{kilometre, seen_from};
+use crate::fares::{driven, seen_from};
 use crate::house::Seat;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
@@ -35,7 +35,8 @@ fn of_way(trade: &Trade, look: &Look, kind: WayKindId) -> Option<Vec<Block>> {
     }
     let town = look.board.towns_alive().max_by(|a, b| heads(look, a.0).total_cmp(&heads(look, b.0)).then(b.0.cmp(&a.0))).map(|t| t.0);
     let parts = town.map_or(Vec::new(), |town| {
-        let k = seen_from(look, &trade.common, town, look.given(&cost::WAITING), &|_| false, |sees| kilometre(sees, carrier));
+        let drawn = trade.carriers.iter().find(|c| c.town == town && c.stands()).map_or(Vec::new(), |c| c.drawn(look, &trade.common));
+        let k = seen_from(look, &trade.common, town, look.given(&cost::WAITING), &|_| false, &drawn, |sees| driven(sees, kind.index(), rate.carrier as usize, carrier));
         let each = |x: f64| x / carrier.carries_t.max(1e-6);
         vec![
             (Word::new("merchant.part.hands"), each(k.hands)),
@@ -121,8 +122,9 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 for (k, x) in figures { out.push((format!("{shelf}.{k}"), x)); }
                 let town = h.desks[s.desk as usize].town;
                 out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &trade.common, &h.habit, town, s.good, s.worth as f64)));
+                out.extend(h.told(look, &trade.common, town, s, h.lies(look, i) + s.road as f64));
                 if s.desk != 0 {
-                    if let Some(way) = trade.common.way(look, town, h.home(), s.good) { out.push((format!("{shelf}.way_home"), way.pounds)); }
+                    if let Some(way) = trade.common.way(look, town, h.home(), s.good, s.worth as f64) { out.push((format!("{shelf}.way_home"), way.pounds)); }
                 }
                 for (n, p) in h.pulls(i, look, &trade.common).iter().take(3).enumerate() {
                     out.push((format!("{shelf}.to{n}.{}.top", name(p.desk)), p.top));
@@ -143,12 +145,14 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 out.push((format!("{}.tonne_load", kinds[k].name), c.fares[k].rate.tonne_load));
                 // A kilometre of the vehicle it sends, taken apart.
                 let Some(sends) = kinds[k].carriers.get(c.fares[k].rate.carrier as usize) else { continue };
-                let km = seen_from(look, &trade.common, c.town, c.habit.patience.max(0.0), &|_| true, |sees| kilometre(sees, sends));
+                let km = seen_from(look, &trade.common, c.town, c.habit.patience.max(0.0), &|_| true, &c.drawn(look, &trade.common), |sees| driven(sees, k, c.fares[k].rate.carrier as usize, sends));
                 for (part, x) in [("hands", km.hands), ("burns", km.burns), ("vehicle", km.vehicle), ("waiting", km.waiting), ("keeps", km.keeps)] { out.push((format!("{}.{}.{part}", kinds[k].name, sends.name), x)); }
             }
+            // Which part of the work the horses do, and which the oxen.
+            for (b, part) in trade.common.manger.beasts.iter().zip(c.drawn(look, &trade.common)) { out.push((format!("drawn.{}", look.facts.goods[b.good].name), part)); }
             for (k, x) in [("wait_days", c.wait_days as f64), ("waits_h", c.waits_h as f64), ("rush", c.rush(look)), ("fed", c.fed as f64), ("hired", c.jobs.iter().map(|j| j.hours as f64).sum())] { out.push((k.to_string(), x)); }
         }
-        None => {}
+        None | Some(Seat::Ended) => {}
     }
     out
 }

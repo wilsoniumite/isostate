@@ -48,13 +48,16 @@ not right yet:
 ## Running it
 
 It needs [Rust](https://rustup.rs) and a graphics card. Run it from this folder. The first
-build fetches other people's libraries and takes several minutes. Play with `--release`:
-without it the years pass many times slower.
+build fetches other people's libraries and takes several minutes. Play with `--profile shipped`, which is
+the program as it is handed out:
 
 ```
-cargo run --release --bin isolated-state      the game
-cargo run --release --bin iso-run -- help     the game without a person
+cargo run --profile shipped --bin isolated-state      the game
+cargo run --profile shipped --bin iso-run -- help     the game without a person
 ```
+
+`--release` is for whoever changes something: it builds anew in seconds and runs a seventh slower. Without either
+word the years pass many times slower.
 
 `iso-run` begins a game from given settings, lives it to a year, prints its figures, takes
 pictures of it and tries single parts alone. Each command explains itself with `--help`.
@@ -73,6 +76,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `lines` | The line finder alone: a road, a railway or a canal over ten small made-up landscapes |
 | `same` | Lives a region twice at once (put away and taken up again, or on one thread and on eight) and says on which day, in which part and in which figure the two first differ |
 | `loans` | What loans cost and what was lost on them, month by month and town by town, and what was founded: a sheet for a graph of interest beside losses |
+| `stores` | How many weeks of each good homes, benches, works and merchants have lying there, beside what the one sum would have and why; who holds the food; what corn costs beside the usual, for a graph |
 | `towns` | How many towns, posts and villages there are, and how far it is to market |
 | `mine` | One mine from year to year |
 | `matter` | What the facts come to: every good, and what cannot be made |
@@ -142,7 +146,7 @@ The parts, from the ground up. Each may use only those before it:
 base  facts            numbers, names, chance / what can be made of what
 matter  planet         worked out before a game begins
 land  ways  books      three ledgers: ground, ways, coin and goods and promises
-market  judging        how a price comes about / how people judge: tempers, what was lost, shared questions
+market  judging        how a price comes about / how people judge: tempers, what was lost and what ran short, shared questions
 board  cost            what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving

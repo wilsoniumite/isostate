@@ -40,7 +40,8 @@ pub(crate) struct Pull {
     pub lacks: f64,
     /// How much is fetched there at one time.
     pub lot: f64,
-    pub weeks: f64,
+    /// What a measure fetches there, by the last letter.
+    pub worth: f64,
 }
 
 /// Something a desk would buy today, before anybody has looked into the purse.
@@ -113,7 +114,7 @@ impl House {
         let s = shelf.as_told(look.day, letters_until(look, town, from));
         if s.want <= 0.0 || s.worth <= 0.0 { return None; }
         let good = shelf.good;
-        let way = common.way(look, from, town, good)?;
+        let way = common.way(look, from, town, good, s.worth as f64)?;
         let worth = s.worth as f64;
         let keeps = keeping(look, common, &self.habit, town, good, worth);
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
@@ -122,7 +123,7 @@ impl House {
         let weeks = way.weeks + 0.5 * usual / (s.sells as f64).max(usual / WEEKS_IN_YEAR).max(1.0e-9);
         let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, good);
         let lacks = s.want as f64 + (shelf.asked - s.asked).max(0.0) - s.has as f64 - (shelf.sent - s.sent).max(0.0);
-        Some(Pull { desk: shelf.desk, top, lacks, lot: s.lot as f64, weeks: way.weeks })
+        Some(Pull { desk: shelf.desk, top, lacks, lot: s.lot as f64, worth })
     }
 
     /// From which other desk of this house a good comes here cheapest: that town, and what a measure costs
@@ -138,7 +139,7 @@ impl House {
             .filter_map(|i| {
                 let s = &self.shelves[i];
                 let from = self.desks[s.desk as usize].town;
-                Some((from, s.worth as f64 + common.way(look, from, to, s.good)?.pounds))
+                Some((from, s.worth as f64 + common.way(look, from, to, s.good, here.worth as f64)?.pounds))
             })
             .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
     }
@@ -185,7 +186,8 @@ impl House {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
                 // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
-                (s.sold as f64 + common.wanted(town, s.good, &line)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
+                let asks = if s.tag.0 > 0 { s.tag.to_f64() } else { s.worth as f64 };
+                (s.sold as f64 + common.wanted(&line, asks)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
             } else {
                 s.sold as f64
             };
@@ -193,6 +195,7 @@ impl House {
             s.sold = 0.0;
         }
 
+        crate::stores::lived(look, &mut s, &line);
         self.shelves[at] = s;
         self.hears(at, look, common);
         s.sells = self.shelves[at].sells;
@@ -207,7 +210,7 @@ impl House {
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
-            (None, Some(_)) => goes_for(&line),
+            (None, Some(_)) => goes_for(look, town, s.good, &line),
             (Some(price), _) => thinks.or(Some(price.to_f64())),
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),
@@ -221,7 +224,7 @@ impl House {
         // Fetching often costs a waybill each time, and seldom costs waiting: the two are
         // even at this many weeks (Harris 1913).
         let lot = if a_week > 0.0 { maths::sqrt(2.0 * look.given(&LOT_HOURS) * hour / (a_week * keeps.max(1e-6))) } else { 0.0 };
-        let safety = look.given(&SAFETY) * common.store_weeks.get(town).copied().unwrap_or(1.0) as f64;
+        let safety = self.safe_on(look, common, town, &s, &line);
         // What lies here has to last until more is here: until they have read there that it runs low, and until the cart
         // has come. A wire takes the first away.
         let writes = self.comes_from(at, look, common).map_or(0.0, |c| letter_weeks(look, town, c.0));
@@ -242,9 +245,10 @@ impl House {
         let season_weeks = lasting(look, made, keeps);
         let winter_weeks = (lasting(look, lays, keeps) - season_weeks).max(0.0);
         // What is sent for now is sold in a few weeks at about today's price. Only what has to
-        // lie until a harvest is worth what people are used to.
+        // lie until a harvest is worth what people are used to. A crumb that somebody rich took at a mad price says next to nothing of what a
+        // herd of horses would bring (`WareLine::told`).
         let by_season = ahead / (ahead + every_day);
-        let soon = line.price.map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
+        let soon = line.told.or(line.price).map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
         s.worth = soon as f32;
         // A good that fetches more than it costs to bring is brought in larger amounts, until
         // it does not. Everybody who sells it here does the same, each to their own part.
@@ -287,6 +291,14 @@ impl House {
         } else {
             self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
         };
+        // With more lying there than he sells in the time he reckoned with, he thinks of what it cost him and asks less, as a workshop does with a full
+        // shelf (`works::market_day::after`). Without this a house that is alone goes by its own price of last week for ever: a hundred cattle stood for a year at
+        // twice what they had cost, in a town that bought twenty a week. What has to last until a harvest is no such heap.
+        let ask = if let Some(fair) = paid.map(Price::to_f64).filter(|fair| *fair > 0.0 && ask.to_f64() > *fair && have > 0.0) {
+            let has = have / (s.sells as f64).max(have / WEEKS_IN_YEAR);
+            let over = ((has - every_day) / (has + every_day)).max(0.0) * (1.0 - by_season);
+            ask.times(maths::pow(fair / ask.to_f64(), self.habit.made.cost.clamp(0.0, 1.0) * over)).max(Price::from_f64(elsewhere))
+        } else { ask };
         self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
         let tag = tag.max(look.board.mints(town, s.good).unwrap_or(Price(0)));
@@ -326,7 +338,7 @@ impl House {
         if lacks > 0.5 * s.lot as f64 && lacks > 0.0 {
             let top = fetches / (1.0 + margin) / (1.0 + keeps * 0.5 * wanted) - counter(look, common, town, s.good);
             if top > 0.0 {
-                lists.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, weeks: 0.0 });
+                lists.push(Pull { desk: s.desk, top, lacks, lot: s.lot as f64, worth: fetches });
             }
         } else {
             // There is some to spare already, and it goes first.
@@ -379,7 +391,7 @@ impl House {
             // And beyond that on trust, as far as whoever sells it lets him.
             let trusted = self.trust.a_month.is_some();
             // He pays today where his purse is as full as he likes it, and keeps what is in it where it is not.
-            let full = spare.to_f64() > self.desks[w.desk as usize].outlay as f64 * look.given(&PURSE_WEEKS);
+            let full = spare.to_f64() > self.desks[w.desk as usize].outlay as f64 * self.purse_weeks as f64;
             let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;

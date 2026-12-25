@@ -364,6 +364,9 @@ pub(crate) struct Town {
     pub gone: bool,
     pub groups: Vec<Group>,
     pub shelf: Shelf,
+    /// For each want: the part of what homes needed that the market gave this week to whoever had his usual coin for it, and
+    /// how many times the usual that cost ([`crate::stores::market`]). None for what is not sold or does not keep.
+    pub gave: Vec<Option<[f32; 2]>>,
     /// Houses on its farms, and who has none ([`crate::roofs`]).
     pub farms: crate::roofs::Farms,
     pub warmth: [f32; 12],
@@ -487,6 +490,7 @@ impl Town {
             gone: false,
             groups: Vec::new(),
             shelf: Shelf::default(),
+            gave: Vec::new(),
             warmth,
             times: Times::read(ctx, id),
             custom: cost::usual_year(ctx.look.givens),
@@ -630,6 +634,7 @@ impl Town {
         rooms::week(ctx, g, &mut out.tray);
         crate::roofs::week(ctx, self, g, &mut out.tray);
         using::week(ctx, self, g, &mut out.tray);
+        crate::stores::lived(ctx, self, g);
         own::week(ctx, self, g, &mut out.tray);
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
@@ -713,6 +718,7 @@ impl Town {
                 purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))
             });
         self.parts_of_the_purse(ctx, groups);
+        self.gave = (0..ctx.kit.wants.len()).map(|w| crate::stores::market(ctx, self, w)).collect();
         self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);
         let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();

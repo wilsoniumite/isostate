@@ -241,7 +241,7 @@ impl Waiting {
             };
             let gap = (dear - cheap) / weighs;
             // Whoever stands at the stall and gets none is no guess.
-            let vain = match (pa, pb) { (Some(_), None) => lb.lacking(), (None, Some(_)) => la.lacking(), _ => Amount::NONE }.to_f64();
+            let vain = match (pa, pb) { (Some(_), None) => lb.lacking_here(), (None, Some(_)) => la.lacking_here(), _ => Amount::NONE }.to_f64();
             // What would already pay to carry is in last year's loads.
             if gap <= 0.0 || (gap > now && !by_line) || uses + vain <= 0.0 { continue; }
             goods.push((gap, dear / weighs, uses * weighs * 12.0, vain * weighs * 12.0));

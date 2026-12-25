@@ -108,6 +108,8 @@ pub(crate) struct WantNow {
     pub aside: f32,
     /// Units that come for nothing: a walk in the park, a hot dinner out of what is in the house.
     pub free: f32,
+    /// What a week's use of it is worth in the middle of a shortage, beside what it usually costs ([`crate::stores`]).
+    pub hurt: f32,
 }
 
 impl WantNow {
@@ -125,7 +127,7 @@ impl WantNow {
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0 }
     }
 }
 
@@ -221,6 +223,10 @@ pub(crate) struct Group {
     pub lived: Lived,
     pub placed: Vec<Placed>,
     pub put_in: Vec<PutIn>,
+    /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
+    /// it would keep; and pounds that it would have in the drawer ([`crate::stores`]).
+    pub tight: f32,
+    pub drawer: f32,
 
     pub grown: Vec<Cell>,
     pub kids: Vec<Kid>,
@@ -387,6 +393,8 @@ impl Group {
             lived: Lived::default(),
             placed: Vec::new(),
             put_in: Vec::new(),
+            tight: 0.0,
+            drawer: 0.0,
             grown: Vec::new(),
             kids: Vec::new(),
             sent: Vec::new(),

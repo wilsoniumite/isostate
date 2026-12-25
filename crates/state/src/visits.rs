@@ -1,4 +1,4 @@
-//! Taxes, rates, pensions and relief: one visit a month to every group of people and one a
+//! Taxes, rates, pensions and what the government gives: one visit a month to every group of people and one a
 //! quarter to every firm, each on a day drawn afresh. What is owed is taken as far as the
 //! purse goes; what is not there is not written up against anybody.
 
@@ -33,6 +33,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     farms(s, look);
     groups(s, look, tray, force);
     firms(s, look, tray, force);
+    crate::relief::today(s, look, tray, force);
 }
 
 /// Everybody's means, counted at once on the evening on which an old country is laid out, by what the
@@ -209,7 +210,6 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
             c.hall.asks += due.to_town;
             if let Some(chest) = hers {
                 s.slips.pay(tray, look.day, council, [purse, chest], due.to_town, Why::Tax, 0.0);
-                s.slips.pay(tray, look.day, council, [chest, purse], due.from_town, Why::Relief, 0.0);
             }
         }
     }

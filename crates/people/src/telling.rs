@@ -344,6 +344,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
 
+    blocks.extend(crate::stores::card(ctx, town, g));
     blocks.extend(crate::placed::card(ctx, g));
 
     if g.wed() > 0 {
@@ -756,6 +757,12 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    // Million kilocalories a year: the least that keeps them, and what they mean to eat.
+    if let Some(food) = look.facts.want("food") {
+        out.push(("food.least".into(), look.facts.wants[food].least * mouths(g)));
+        out.push(("food.plan".into(), g.wants[food.index()].plan as f64));
+        out.push(("food.had".into(), g.wants[food.index()].had as f64));
+    }
     // The hours of a week that go to the bench or could, by what it makes, and those that stand idle for want of
     // stuff or of buyers.
     for (b, first) in g.benches.iter().filter_map(|b| Some((b, b.steps.first()?.gives[0].0))) {
@@ -786,6 +793,10 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
             // What lies in the purse for things that can wait.
             out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
+    }
+    {
+        let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+        out.extend(crate::stores::thinks(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g));
     }
     for b in g.benches.iter().filter(|b| !b.steps.is_empty()) { out.push((format!("makes.{}", look.facts.goods[b.steps[0].gives[0].0].name), b.hours)); }
     for (w, now) in g.wants.iter().enumerate() {

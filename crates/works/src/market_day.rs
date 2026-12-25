@@ -13,6 +13,7 @@ use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
 use crate::sums::*;
+use crate::stores::stands;
 use base::*;
 use board::{Look, Tray};
 use books::Pledge;
@@ -33,7 +34,7 @@ pub fn goods(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, look: &Look, 
     let used = once > 0.0 || w.lines.iter().any(|l| l.cold.is_none() && of(&l.sum.takes, shelf.good) > 0.0);
     if shelf.made || !used {
         // Its own later steps come first; then the merchants.
-        let later = if shelf.need > 0.0 { shelf.need * (1.0 + look.given(&SAFETY)) } else { 0.0 };
+        let later = if shelf.need > 0.0 { shelf.need * (1.0 + stands(w, s, shelf.usual, look).weeks(1.0)) } else { 0.0 };
         let keeps = later + once;
         offer(id, w, s, lies + fresh - keeps, purse, store, look, tray);
     }
@@ -194,7 +195,11 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
 /// He had nothing to sell. Those who came for it in vain tell him as much as an emptied shelf would, and what he makes
 /// next is dearer, up to what they would have given. Without this a shoemaker who had run out of leather still had last
 /// year's price on his door when half the town stood before it, and never earned enough on the few pairs he made to buy more.
+///
+/// And an empty shelf does not say that nobody buys ([`is_unsold`]). A cart shop that had got no iron for half a year took it for that, reckoned
+/// with nothing for a cart, and never made one again, though carts fetched three times their cost and hundreds were asked for in vain.
 fn had_none(w: &mut Workplace, s: usize, look: &Look) {
+    if w.shelves[s].made { w.shelves[s].last = look.day; }
     let shelf = &w.shelves[s];
     // What comes out of the ground has the price of the day, whoever asks it.
     if !shelf.made || shelf.ask.0 <= 0 || look.facts.find.raw[shelf.good] { return; }
@@ -203,43 +208,53 @@ fn had_none(w: &mut Workplace, s: usize, look: &Look) {
     let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
     let weeks = w.cover_of(shelf.good, look);
     let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price, vain);
-    w.shelves[s].ask = would.min(would_give).max(shelf.ask);
+    let ask = would.min(would_give).max(shelf.ask);
+    // Nobody has seen another price on the door since there was something behind it.
+    (w.shelves[s].ask, w.shelves[s].tag) = (ask, ask);
 }
 
 // ---------------------------------------------------------------- buying
 
 #[allow(clippy::too_many_arguments)]
-fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64, purse: PurseId, store: StoreId, look: &Look, tray: &mut Tray) {
+fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64, purse: PurseId, room: StoreId, look: &Look, tray: &mut Tray) {
     let facts = look.facts;
     let shelf = &w.shelves[s];
     let good = shelf.good;
     let need = (shelf.need - own).max(0.0);
     let usual = expects(look, &w.mind, w.town, good, None).unwrap_or(if shelf.usual > 0.0 { shelf.usual } else { cost::to_have(look, w.town, good).unwrap_or(0.0) });
     if usual <= 0.0 { return; }
-    let (now, soon) = if fleeting(&facts.goods[good]) {
+    // For the week that comes, and beyond that at each of four prices beside the usual.
+    let (now, store) = if fleeting(&facts.goods[good]) {
         // It has to serve for the one week that comes.
-        ((need * (1.0 + look.given(&SPARE)) - shelf.drawn).max(0.0), 0.0)
+        ((need * (1.0 + look.given(&SPARE)) - shelf.drawn).max(0.0), [0.0; 4])
     } else {
-        let safe = if quick(&facts.goods[good]) { 0.0 } else { look.given(&SAFETY) };
+        let keeps = !quick(&facts.goods[good]);
+        let how = stands(w, s, usual, look);
         // Something small is bought seldom and much at a time: going to market costs an
         // hour, and what lies on the shelf costs the waiting. This is where the two meet.
         let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
         let a_week = (need * usual).max(1e-9);
         let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week));
         // Nobody buys further ahead than a year, and the market meets once a week.
-        let lot = if safe > 0.0 { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
+        let lot = if keeps { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
         let has = lies + shelf.drawn + shelf.drawing;
         let laid = laid_in(w, good, usual, look);
-        if has >= need * (1.0 + safe + laid) + once && shelf.owed <= shelf.need { return; }
         let now = (need + once - has).max(0.0);
-        let much = need * (safe + lot + laid) + once + shelf.owed;
-        (now, (much - has - now).max(0.0))
+        // As the shelf runs low the dearer of these begin to count, and when it is cheap the shelf is never full.
+        let store = RUNGS.map(|price| {
+            let safe = if keeps { how.weeks(price) } else { 0.0 };
+            // An hour's walk is no reason to buy thread for half a year at twice what it costs.
+            let lot = if price > 1.0 { 1.0 } else { lot };
+            if has >= need * (1.0 + safe + laid) + once && shelf.owed <= shelf.need { return 0.0; }
+            (need * (safe + lot + laid) + once + shelf.owed - has - now).max(0.0)
+        });
+        (now, store)
     };
+    let soon = store[3];
     if now + soon <= 0.0 { return; }
     let mends = w.mends.iter().filter(|m| of(&m.goods, good) > 0.0).map(|m| m.bears).fold(0.0, f64::max);
     let bears = bears(w, good, look).max(holds_up(w, good, look)).max(usual * mends).max(machine::worth(w, good, look));
-    let most = pressed(look, bears, usual, now, now + soon);
-    if most <= 0.0 { return; }
+    if bears <= 0.0 { return; }
     // Wages come first. What is left goes to the goods by their weight in what it buys, and
     // something small is bought whole.
     let free = w.spare(look) - 2.0 * w.wages();
@@ -255,10 +270,27 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     if !spend.is_some() && !trusted { return; }
     // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
     let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
-    let much = (now + soon) * if trusted { hands } else { 1.0 };
-    let bid = Bid { who: Party::Works(id), purse, store: Some(store), steps: list(look, most, usual, much), spend, days: how, pledge: None };
-    tray.bid(w.town, w.shelves[s].ware, bid);
+    let part = if trusted { hands } else { 1.0 };
+    let mut bid = |steps: [(Price, Amount); 4], spend: Coin| if steps[0].1.is_some() || steps.iter().any(|s| s.1.is_some()) {
+        tray.bid(w.town, w.shelves[s].ware, Bid { who: Party::Works(id), purse, store: Some(room), steps, spend, days: how, pledge: None });
+    };
+    // What the week needs it takes up to what a run bears.
+    bid(list(look, bears, usual, now * part), spend);
+    // What is to lie there, out of coin that need not lie in the purse, or on trust.
+    let mut before = 0.0;
+    let steps = std::array::from_fn(|n| {
+        let more = (store[n] * part - before).max(0.0);
+        before = f64::max(before, store[n] * part);
+        (Price::from_f64((usual * RUNGS[n] * UP_TO).min(bears)), Amount::from_f64(more))
+    });
+    let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
+    bid(steps, Coin::from_f64(left * share));
 }
+
+/// Prices beside the usual at which a works asks itself how much ought to lie there, and up to where the answer to each
+/// holds: half way to the next, by ratio.
+const RUNGS: [f64; 4] = [2.0, 1.41, 1.0, 0.71];
+const UP_TO: f64 = 1.19;
 
 /// Weeks' use of something that ought to lie in the yard before ice or low water stop the boats that bring
 /// it (`Board::ahead`). The merchants lay it in as well, and theirs will be dearer in the winter by what it
@@ -463,7 +495,7 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     }
     let stock: f64 = look.books.store(store).goods.iter().map(|(g, a)| a.to_f64() * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     let owed: f64 = w.loans.iter().map(|d| owed(look, *d)).sum();
-    let could = stock * look.given(&ON_STOCK) - owed;
+    let could = stock * look.given(&judging::IN_A_HURRY) - owed;
     // Nobody writes papers for a week's flour. He asks for as much as they are written for, or does without.
     let least = cost::least_loan(look, w.town, LoanKind::Safe);
     let amount = lacks.max(least / FIRST_STEPS).min(could);

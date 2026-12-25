@@ -1691,7 +1691,19 @@ half_spoiled_days = 900
 travels = "sacks"
 wikipedia = "Vegetable oil"
 mark = "unchecked"
-source = "rape, sunflower, linseed, groundnuts, sesame: about four tenths oil"
+source = "rape, sunflower, linseed: about four tenths oil. Groundnuts are a good of their own, since they are eaten"
+
+[[good]]
+key = "groundnuts"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 900
+travels = "sacks"
+serves = { food = 5.67 }
+wikipedia = "Peanut"
+mark = "read"
+source = "groundnuts shelled, 567 kcal in 100 grams: FAO, Food balance sheets, a handbook, annex I, http://www.fao.org/4/X9892E/X9892E05.htm"
 
 [[good]]
 key = "vegetable_oil"
@@ -1735,6 +1747,72 @@ runs_a_year = 150
 wears = { timber = 0.01, wool = 0.002 }
 mark = "unchecked"
 source = "Dutch oil mills: stones on edge, a pan, and stampers driving wedges; three men to a pair"
+
+[[recipe]]
+key = "vegetable_oil.nuts_wedge_home"
+makes = { vegetable_oil = 1.0, cattle_feed = 2.7 }
+takes = { groundnuts = 3.8 }
+hours = { hauling = 190, tending = 90 }
+craft = "cook"
+heat_mj = 5000
+heat_c = 80
+at_home = true
+wears = { timber = 0.02 }
+mark = "unchecked"
+source = "seed pounded in a mortar, warmed, and squeezed in a sack with wedges; a quarter of the seed comes out as oil"
+
+[[recipe]]
+key = "vegetable_oil.nuts_stamp_mill"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.95 }
+takes = { groundnuts = 3.0 }
+hours = { tending = 34, hauling = 6, judging = 1 }
+moves = [{ tonnes = 6, along_m = 20, up_m = 2 }]
+craft = "machine_hand"
+heat_mj = 1800
+heat_c = 80
+power_kwh = 170
+plant = "oil_mill"
+runs_a_year = 150
+wears = { timber = 0.01, wool = 0.002 }
+mark = "unchecked"
+source = "Dutch oil mills: stones on edge, a pan, and stampers driving wedges; three men to a pair"
+
+[[recipe]]
+key = "vegetable_oil.nuts_screw_press"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.6 }
+takes = { groundnuts = 2.65 }
+hours = { tending = 7, judging = 0.4 }
+moves = [{ tonnes = 5.2, along_m = 60, up_m = 4 }]
+craft = "machine_hand"
+heat_mj = 1500
+heat_c = 110
+power_kwh = 230
+plant = "oil_mill"
+runs_a_year = 2500
+wears = { steel = 0.001 }
+water_m3 = 2
+knows = ["high_pressure_engine", "machine_shop", "cheap_steel"]
+mark = "unchecked"
+source = "hydraulic and then screw presses, 1880 to 1950"
+
+[[recipe]]
+key = "vegetable_oil.nuts_dissolved"
+makes = { vegetable_oil = 1.0, cattle_feed = 1.42 }
+takes = { groundnuts = 2.45 }
+hours = { tending = 1.6, judging = 0.15 }
+moves = [{ tonnes = 1.2, along_m = 80, up_m = 6 }]
+craft = "machine_hand"
+heat_mj = 2600
+heat_c = 120
+power_kwh = 110
+plant = "oil_mill"
+runs_a_year = 12000
+wears = { petrol = 0.004, sulphuric_acid = 0.002, steel = 0.0003 }
+water_m3 = 1
+knows = ["oil_still", "induction_motor", "stainless_steel"]
+instead = { sulphuric_acid = { hours = { tending = 0.15 } } }
+mark = "unchecked"
+source = "washed out with light petrol, which is boiled off and used again; from about 1930. Hot water takes the slime out nearly as well"
 
 [[recipe]]
 key = "vegetable_oil.cottonseed"
@@ -2104,6 +2182,7 @@ source = "a kilogram fills 400 pipes, a moderate smoker's year, and is set equal
 [[good]]
 key = "hay"
 family = "food"
+fodder = { rough = 1.0 }
 weight_kg = 1000
 bulk_m3 = 9.0
 half_spoiled_days = 700
@@ -2115,6 +2194,7 @@ source = "loose on a cart 110 kg a cubic metre, in a stack more"
 [[good]]
 key = "straw"
 family = "food"
+fodder = { rough = 0.45 }
 weight_kg = 1000
 bulk_m3 = 12.0
 half_spoiled_days = 900
@@ -2122,11 +2202,12 @@ travels = "loose"
 wikipedia = "Straw"
 burns = { mj = 14000, reaches_c = 850, smoke = 0.4 }
 mark = "unchecked"
-source = "bedding, thatch, packing, paper. As a fuel, from memory: its ash melts and chokes the grate"
+source = "bedding, thatch, packing, paper. As a fuel, from memory: its ash melts and chokes the grate. As feed it does as much as 0.45 of hay: from memory of feeding tables"
 
 [[good]]
 key = "cattle_feed"
 family = "food"
+fodder = { corn = 1.0 }
 weight_kg = 1000
 bulk_m3 = 1.8
 half_spoiled_days = 500
@@ -2139,6 +2220,7 @@ source = "bran, beans, oil cake, dried pulp and brewers' grains, ground corn: wh
 [[good]]
 key = "clover_roots"
 family = "food"
+fodder = { rough = 1.0 }
 weight_kg = 1000
 bulk_m3 = 7.0
 half_spoiled_days = 250
@@ -2198,7 +2280,7 @@ plant = "roller_mill"
 runs_a_year = 40000
 wears = { soda_potash = 0.002 }
 knows = ["feed_science", "induction_motor"]
-instead = { soda_potash = { takes = { limestone = 0.002 } } }
+instead = { soda_potash = { takes = { limestone = 0.002 } }, oilseed = { takes = { groundnuts = 0.12 } } }
 mark = "unchecked"
 source = "weighed by a formula, steamed and pressed to pellets; from about 1930"
 

@@ -43,9 +43,6 @@ pub(crate) struct Kind {
     pub shares: f64,
     pub bought: f64,
     pub care: f64,
-    /// Heads that go hungry, and pounds they are short of a bare living.
-    pub hungry: f64,
-    pub short: f64,
     /// Grown people by age, in steps of five years.
     pub ages: [f64; 24],
 }
@@ -119,8 +116,6 @@ impl Sums {
         k.shares += g.income[3].max(0.0) as f64 * heads;
         k.bought += bought_year[0];
         k.care += bought_year[1];
-        if g.hungry_months > 0.0 { k.hungry += heads; }
-        k.short += due.short;
         let grown = (g.women + g.men) as f64;
         let year = look.day.year();
         for i in 0..24 {
@@ -184,11 +179,8 @@ pub(crate) struct Due {
     pub pension: f64,
     /// From the government: care paid back, and a living by head.
     pub from_state: f64,
-    /// From the parish or the workhouse.
-    pub from_town: f64,
     /// For the count, by the year.
     pub taxed_wages: f64,
-    pub short: f64,
 }
 
 /// What a group's town adds to the reckoning.
@@ -200,9 +192,6 @@ pub(crate) struct There {
     /// Rent of a hectare of the farmland here for a year.
     pub hectare: f64,
     pub rate: f64,
-    /// Does a council stand, and how much of those who need a workhouse find a bed.
-    pub parish: bool,
-    pub beds: f64,
 }
 
 /// `holds` is how many hectares of fields and grass it works for itself.
@@ -213,11 +202,9 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     let grown = (g.women + g.men) as f64;
     if heads <= 0.0 { return out; }
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
-    let income: f64 = g.income.iter().map(|i| i.max(0.0) as f64).sum();
     let hungry = g.hungry_months > 0.0;
     // Pay is taxed above a bare living, by whoever earns it for however many.
     out.taxed_wages = (g.income[0].max(0.0) as f64 - there.bare).max(0.0) * heads;
-    out.short = if hungry { (there.bare - income).max(0.0) * heads } else { 0.0 };
 
     // The collector passes by a door behind which people starve.
     if !hungry {
@@ -235,15 +222,8 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
     // Whom the law sends to a university it feeds there as well.
     if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, there.bare, there.room) * heads * month; }
-    match force.relief_to {
-        // Made up to a share of a bare living, where it is hungry and a parish is there.
-        1 if hungry && there.parish => out.from_town = (force.relief * there.bare - income).max(0.0) * heads * month,
-        2 if hungry && there.parish => {
-            out.from_town = force.relief * there.bare * heads * month * look.given(&ENTERS) * there.beds.clamp(0.0, 1.0);
-        }
-        3 => out.from_state += force.relief * wide.bare * heads * month,
-        _ => {}
-    }
+    // The parish and the workhouse go by the week and by what is in the purse ([`crate::relief`]).
+    if force.relief_to == 3 { out.from_state += force.relief * wide.bare * heads * month; }
     out
 }
 

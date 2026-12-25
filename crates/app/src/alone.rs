@@ -7,12 +7,14 @@
 
 mod a_town;
 mod args;
+mod chains;
 mod compare;
 mod counts;
 mod earlier;
 mod edits;
 mod figures;
 mod follow;
+mod food;
 mod founding;
 mod gaps;
 mod roofs;
@@ -40,8 +42,10 @@ mod small;
 pub mod smoke;
 mod sounds;
 mod stopwatch;
+mod stores;
 mod streams;
 mod lives;
+mod hungry;
 mod taking;
 mod towns;
 mod view;
@@ -69,17 +73,21 @@ static COMMANDS: &[Command] = &[
     morning::MORNING,
     purse::PURSE,
     follow::FOLLOW,
+    food::FOOD,
     founding::FOUNDING,
     gaps::GAPS,
+    chains::CHAINS,
     roofs::ROOFS,
     harvests::HARVESTS,
     hears::HEARS,
     same::SAME,
     towns::TOWNS,
     lives::LIVES,
+    hungry::HUNGRY,
     schooling::SCHOOLING,
     upheld::UPHELD,
     loans::LOANS,
+    stores::STORES,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

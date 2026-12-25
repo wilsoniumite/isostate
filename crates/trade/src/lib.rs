@@ -17,6 +17,8 @@
 //! for something new ([`looking`]). Goods on the road have left the first store and are in
 //! the second, but under seal until the day on which they come.
 //!
+//! Where a house earns well somebody opens a second one ([`rivals`]).
+//!
 //! The **carriers** of a town ([`carrier`]) are paid by the merchants and pay hands, feed,
 //! fuel, vehicles and tolls. What they cost ([`fares`]) is what `rates` says; routes over
 //! the net ([`legs`]) follow from it.
@@ -44,13 +46,15 @@ mod legs;
 mod looking;
 mod manger;
 mod purses;
+mod rivals;
 mod sack;
 mod seasons;
 mod sending;
 mod stalls;
+mod stores;
 mod thieves;
 
-pub use gaps::{Between, Kind, Says, Yard};
+pub use gaps::{Between, Houses, Kind, Says, Yard};
 pub use given::GIVENS;
 
 use base::keep::Unreadable;
@@ -119,7 +123,8 @@ impl Trade {
             c.repriced = true;
             c.reckon_fares(look, common);
         });
-        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        self.common.rates = fares::usual(look, &self.common, &self.carriers, false);
+        self.common.costs = fares::usual(look, &self.common, &self.carriers, true);
         let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
         if named != self.common.named {
             tray.way(Party::Nobody, 0, WayAct::Carriers { on: named.iter().enumerate().map(|(k, c)| (WayKindId::new(k), *c)).collect() });
@@ -162,10 +167,11 @@ impl Trade {
     pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
         for e in events {
             match e {
-                Event::Sent { from, to, by, good, tonnes } => {
-                    let Some(at) = self.common.hauler(by).map(|h| h.at as usize) else { continue };
-                    if let Some(leg) = self.common.goes(look, from, to, good) {
-                        self.carriers[at].take_on(look, leg, good, tonnes);
+                Event::Sent { from, to, way, good, tonnes } => {
+                    let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
+                    if let Some(leg) = self.common.as_reckoned(look, from, to, way.by, good) {
+                        let (out, there) = if way.by == from { (true, to) } else { (false, from) };
+                        self.carriers[at].take_on(look, leg, out, there, good, tonnes, way.place, way.home);
                     }
                 }
                 Event::Road { town, good, by } => {
@@ -206,7 +212,8 @@ impl Trade {
             })
             .collect();
         self.gather(look, outs, tray);
-        self.common.rates = fares::usual(look, &self.common, &self.carriers);
+        self.common.rates = fares::usual(look, &self.common, &self.carriers, false);
+        self.common.costs = fares::usual(look, &self.common, &self.carriers, true);
         // How much a road can pass depends on who goes there, so the ways are told of it.
         let named: Vec<u8> = self.common.rates.by_kind.rows().iter().map(|r| r.carrier).collect();
         if named != self.common.named {
@@ -216,9 +223,11 @@ impl Trade {
         for h in self.common.haulers.rows_mut() {
             *h = None;
         }
-        self.common.waits.grow_to(self.common.haulers.len(), Vec::new());
+        self.common.inns.grow_to(self.common.haulers.len(), Vec::new());
+        self.common.homeward.grow_to(self.common.haulers.len(), Vec::new());
         for (at, c) in self.carriers.iter().enumerate() {
-            if let (true, Some(row)) = (c.stands(), self.common.waits.get_mut(c.town)) { *row = c.work.iter().map(|w| [w.wait_days, w.room_h, w.dear]).collect(); }
+            if let (true, Some(row)) = (c.stands(), self.common.inns.get_mut(c.town)) { *row = c.work.iter().map(|w| legs::Inn { dear: w.dear, ..w.inn }).collect(); }
+            if let (true, Some(row)) = (c.stands(), self.common.homeward.get_mut(c.town)) { *row = c.homeward(look); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
                 *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, drove_days: c.drove_days });
             }
@@ -319,6 +328,17 @@ impl Trade {
             })
             .collect();
         self.gather(look, outs, tray);
+        self.forget_ended(look);
+    }
+
+    /// A house that gave up long ago, with nothing in the books that is still its own, is struck off. Forty to two hundred of
+    /// them end in five years in a small region, and each would be looked at every day and put away with every year until 2050.
+    fn forget_ended(&mut self, look: &Look) {
+        let done = |h: &House| h.gone.is_some_and(|on| look.day - on > base::calendar::DAYS_IN_YEAR) && h.trips.is_empty() && look.books.purses_of(h.party()).is_empty();
+        if !self.houses.iter().any(done) { return; }
+        for h in self.houses.iter().filter(|h| done(h)) { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::Ended; } }
+        self.houses.retain(|h| !done(h));
+        for (at, h) in self.houses.iter().enumerate() { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::House(at as u32); } }
     }
 
     /// What others called. New purses first, since they may be needed at once.
@@ -544,7 +564,10 @@ impl House {
         if turns[0].is(self.key) {
             self.look_round(look, common, out);
         }
-        if turns[1].is(self.key) {
+        // Last of all, for whoever gives up puts up no shelf after that. Somebody who has asked the whole town for partners in vain gives up too.
+        if self.venture.is_some() && look.day - self.since > look.given(&given::STAKE_DAYS) as i32 + 14 {
+            out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.no_partners") });
+        } else if turns[1].is(self.key) {
             self.stock_taking(look, common, out);
         }
     }
@@ -620,6 +643,7 @@ impl Part for Trade {
         }
         let _step = watch!("act/trade/houses");
         self.mind_houses(look, tray);
+        self.rivals(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -641,6 +665,7 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         self.hear_trades(look, done, &mut passing, tray);
+        self.common.stalls_close(look);
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
@@ -682,6 +707,14 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
+        // How much of what is sold and asked for is only on its way to another town.
+        for town in (0..board.wares.rows().min(self.common.crowd.rows())).map(TownId::new) {
+            for (good, ware) in night.facts.find.good_ware.iter() {
+                let c = self.common.crowd(town, good);
+                let l = &mut board.wares[(town, *ware)];
+                (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
+            }
+        }
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());

@@ -15,7 +15,7 @@
 //! owned before the loss, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
 //! not a banker with ten thousand.
 
-use crate::REMEMBERS;
+use crate::{Lacks, Of, REMEMBERS, Short};
 use base::*;
 use serde::{Deserialize, Serialize};
 
@@ -91,8 +91,12 @@ pub fn asks(patience: f64, fear: f64) -> f64 { patience + fear }
 
 /// What somebody has been through, in the one form that everybody keeps: a few figures that fade, and
 /// no diary.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Lived { lost: [Risked; ON.len()] }
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lived {
+    lost: [Risked; ON.len()],
+    /// What he has had an eye on lest it run short, in the order of [`Of`].
+    short: Vec<(Of, Short)>,
+}
 
 impl Lived {
     /// He had so much out for so long (pounds times years), and has lost so many pounds of it.
@@ -114,10 +118,43 @@ impl Lived {
     /// Of what he had been through so large a part goes with those who leave, with their coin.
     pub fn parts(&mut self, share: f64) -> Lived {
         let share = share.clamp(0.0, 1.0);
-        let goes = Lived { lost: self.lost.map(|r| r.part(share)) };
+        // A hunger is no smaller for whoever stays because somebody has left with his coin.
+        let goes = Lived { lost: self.lost.map(|r| r.part(share)), short: Vec::new() };
         self.lost = self.lost.map(|r| r.part(1.0 - share));
         goes
     }
 
     pub fn joins(&mut self, givens: &Givens, other: &Lived) { for (mine, theirs) in self.lost.iter_mut().zip(&other.lost) { *mine = mine.and(theirs, givens.get(&REMEMBERS)); } }
+
+    /// One more week with a thing: the part of what he needed that the market alone would have given him, and
+    /// how many times the usual it cost ([`Short::week`]). `years` is how long he goes by it.
+    pub fn lives(&mut self, givens: &Givens, day: Day, years: f64, of: Of, had: f64, dear: f64) {
+        let n = match self.short.binary_search_by_key(&of, |s| s.0) { Ok(n) => n, Err(n) => { self.short.insert(n, (of, Short::default())); n } };
+        self.short[n].1.week(givens, day, years, had, dear);
+    }
+
+    pub fn short_of(&self, of: Of) -> Option<&Short> { self.short.binary_search_by_key(&of, |s| s.0).ok().map(|n| &self.short[n].1) }
+
+    /// How often he reckons that a thing will run short, for how long and at what price. `heard` is what he thought of it
+    /// before he had seen anything.
+    pub fn reckons(&self, givens: &Givens, of: Of, heard: &Lacks) -> Lacks { self.short_of(of).map_or(*heard, |s| s.expects(givens, heard)) }
+
+    /// What others have run short of, as so large a part of all he has in mind: of those who join a household by
+    /// their heads, and of the parents for those who set up for themselves.
+    pub fn hears(&mut self, other: &Lived, part: f64) {
+        for (of, theirs) in &other.short {
+            match self.short.binary_search_by_key(of, |s| s.0) {
+                Ok(n) => self.short[n].1.hears(theirs, part),
+                Err(n) => self.short.insert(n, (*of, theirs.part(part))),
+            }
+        }
+        // And of what they never had an eye on he knows a little less than before.
+        if part >= 1.0 { self.short.retain(|s| other.short_of(s.0).is_some()); }
+    }
+
+    /// So much of what he ran short of is told to his children.
+    pub fn told(&self, share: f64) -> Lived { Lived { lost: Default::default(), short: self.short.iter().map(|(of, s)| (*of, s.part(share))).collect() } }
+
+    /// What he no longer has any use for he forgets.
+    pub fn forgets(&mut self, keeps: impl Fn(Of) -> bool) { self.short.retain(|s| keeps(s.0)); }
 }

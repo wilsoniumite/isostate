@@ -446,7 +446,8 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
 /// not filled is not added to the next (design page 10). So such a want is taken for one
 /// order that is filled in the course of a year, and for the few that will wear out.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
-    let much = line.lacking().to_f64();
+    // What merchants would carry off is wanted in another town, and is counted there.
+    let much = line.lacking_here().to_f64();
     let Some(years) = lasts(look, good) else { return much };
     much / WEEKS_IN_MONTH / 12.0 * (1.0 + 1.0 / years)
 }
