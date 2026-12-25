@@ -126,8 +126,9 @@ impl Patches {
         }
     }
 
-    /// Follows the stage. With `wait` everything lies on the card afterwards, and nothing is half there.
-    pub fn follow(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, wait: bool) {
+    /// Follows the stage, and first where `view` looks. With `wait` everything lies on the card afterwards,
+    /// and nothing is half there.
+    pub fn follow(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, view: &View, wait: bool) {
         // When a picture takes long, those that change places take so much longer, and do not leap over it.
         self.clock += self.last.elapsed().as_secs_f64().min(A_STEP_S);
         self.last = Instant::now();
@@ -138,7 +139,7 @@ impl Patches {
         self.next = next;
         self.wanted = wanted;
 
-        self.ask(pieces, stage);
+        self.ask(pieces, stage, view);
         loop {
             let come = if wait && !self.asked.is_empty() { self.come.recv_timeout(PATIENCE).ok() } else { self.come.try_recv().ok() };
             let Some(ready) = come else { break };
@@ -148,6 +149,10 @@ impl Patches {
         }
         let wanted = &self.wanted;
         self.ready.retain(|r| wanted.contains(&name_of(&r.patch)));
+
+        // After a great turn of the wheel hundreds of patches come at once, and it takes a second to lay them all
+        // down. Those in view come first, and of them the largest in it.
+        if !wait { self.ready.sort_by_cached_key(|r| soon(&r.patch, view)); }
 
         let mut spent = 0;
         while !self.ready.is_empty() && (wait || spent < BYTES_A_PICTURE) {
@@ -159,10 +164,11 @@ impl Patches {
         self.tidy(card);
     }
 
-    fn ask(&mut self, pieces: &Pieces, stage: &Stage) {
+    fn ask(&mut self, pieces: &Pieces, stage: &Stage, view: &View) {
         let have: BTreeSet<usize> = self.on_card.iter().map(|o| name_of(&o.patch)).chain(self.ready.iter().map(|r| name_of(&r.patch))).collect();
-        let fresh: Vec<&Arc<Patch>> = stage.patches().iter().filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p))).collect();
+        let mut fresh: Vec<&Arc<Patch>> = stage.patches().iter().filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p))).collect();
         if fresh.is_empty() { return; }
+        fresh.sort_by_cached_key(|p| soon(p, view));
         if self.rows.as_slice() != stage.pieces() { self.rows = Arc::new(stage.pieces().to_vec()); }
         for patch in fresh {
             self.asked.insert(name_of(patch));
@@ -355,6 +361,22 @@ impl Patches {
     }
 }
 
+/// How soon a patch is to lie on the card: those in view before the rest, and first what fills the most of it.
+fn soon(p: &Patch, view: &View) -> (bool, i64) {
+    let (middle, round) = ball_round(p, view);
+    (!view.sees(middle, round), (middle.length() / p.wide_m.max(1.0) * 1000.0) as i64)
+}
+
+/// The ball round all of a patch, measured from the eye.
+fn ball_round(p: &Patch, view: &View) -> (Vec3, f32) {
+    let [low, high] = p.tall_m;
+    let half = p.wide_m * 0.5;
+    // Towers and trees stand higher than the ground.
+    let (low, high) = (low * view.hills, high * view.hills + 90.0 * LARGER);
+    let middle = view.from_eye(p.from[0], 0.0, p.from[1]) + Vec3::new(half, (low + high) * 0.5, half);
+    (middle, (2.0 * half * half + ((high - low) * 0.5).powi(2)).sqrt())
+}
+
 impl OnCard {
     pub fn is_shown(&self) -> bool { !self.places.is_empty() }
     /// Is only a part of it to be seen, or all of it only in a part of the places of a dot?
@@ -405,14 +427,7 @@ impl OnCard {
     /// Its corner, measured from the eye, with nought metres above the sea.
     pub fn corner(&self, view: &View) -> Vec3 { view.from_eye(self.patch.from[0], 0.0, self.patch.from[1]) }
     /// The ball round all of it, measured from the eye.
-    pub fn round(&self, view: &View) -> (Vec3, f32) {
-        let [low, high] = self.patch.tall_m;
-        let half = self.patch.wide_m * 0.5;
-        // Towers and trees stand higher than the ground.
-        let (low, high) = (low * view.hills, high * view.hills + 90.0 * LARGER);
-        let middle = self.corner(view) + Vec3::new(half, (low + high) * 0.5, half);
-        (middle, (2.0 * half * half + ((high - low) * 0.5).powi(2)).sqrt())
-    }
+    pub fn round(&self, view: &View) -> (Vec3, f32) { ball_round(&self.patch, view) }
 }
 
 /// The ground a patch covers, metres east and south.
