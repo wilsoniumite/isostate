@@ -46,6 +46,7 @@ fn ground(c: &Counted) {
     println!("  high and level         {:>7.1}           over 300 m, leaning less than 1 in 50", c.high_plain * 100.0);
     println!("  lakes                  {:>7.1} {EARTH_LAKES:>7.1}", c.lakes * 100.0);
     println!("  canyons, km            {:>7.0}           rivers with level ground 200 m above them", c.canyon_km);
+    for (at, km, deep) in &c.canyons { println!("    {km:.0} km round {:.2},{:.2}, {deep:.0} m deep", at.lat, at.lon); }
     println!("  largest river, m³ a s  {:>7.0}", c.largest_river);
     println!("  under 100, 200, 500, 1,000, 2,000, 3,000 m: {}", c.under.iter().map(|u| format!("{:.0}", u * 100.0)).collect::<Vec<_>>().join(", "));
 }

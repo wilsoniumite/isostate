@@ -1159,11 +1159,13 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
   the most when one goes out.
 * A long pull along the land by a key runs before the fine patches at the edge one goes to.
-* A picture costs more while the eye moves, since fine patches are seen where coarse ones stood and patches change places by degrees. The two wide sheets of
-  shadow take turns since 25 December and only one of two changing patches throws into them: told to draw, the middle picture of `--flight` takes 3.25
-  thousandths of a second in 1754 where it took 3.75, and 6.0 for 7.2 in 2015. What is left of it is gathering for the eye and the two near
-  sheets, and what the driver does with some 2,400 orders. Threads of their own cost what they save, and one line for a patch seen all of
-  it helps nothing, for hardly any is.
+* **A picture still costs more while the eye moves**, since fine patches are seen where coarse ones stood and patches change places by degrees. The two
+  wide sheets of shadow take turns since 25 December and only one of two changing patches throws into them. That helps less than was hoped.
+  `--flight`, the same program with and without it by turns, ten runs each on a busy computer, middle one of the ten, thousandths of a second: the whole middle picture
+  9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
+  ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
+  1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
+  with some 2,400 orders. Tried and left out: threads of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
 * Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
   (`Stage::under`, `looks/just_opened.txt`).
 
@@ -1171,15 +1173,21 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 * Nobody drives on a slip road. Cars go along the links of the ways, and those meet in the node: they go round the island of a
   roundabout, and over the bridge at a crossing.
-* A road that meets a motorway at a flat angle would need a bridge of more than 170 metres, and one that runs among houses a bank where they stand. Both still cross it on
+* A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
   the level, and so does a road of which only one side reaches the node.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
-* Coal drops need a goods yard, and few of the stations that are laid are large enough for one (6,500 m2): one town of twelve in the small region of planet 5 in 1900.
+* Coal drops stand in the goods yard of a station, or beside the line before one that has none (under 6,500 m2, as most have). The ground there is nobody's in the books,
+  as under a petrol station.
 * A pitch takes a part of a park or of the ground of a school. No council lays out a field to play on for itself, and a park of one
   hectare has no room beside its bandstand.
+* The crevasses of a glacier are blue strokes along its heights, in groups, and from 6 km they look a little like contour lines.
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
 * Dust goes by the usual weather of the month and not by whether it rained today.
+
+* Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
+  piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them.
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
