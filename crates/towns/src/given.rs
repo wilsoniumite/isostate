@@ -75,7 +75,7 @@ base::givens! { pub GIVENS:
     /// A step lower than this parts nobody.
     LEAST_BARRIER_M = 15.0, "m", Chosen, "a slope one walks up without noticing";
     /// Share of the settlers who still live by the landing on the first day.
-    BY_THE_LANDING = 0.4, "share", Chosen, "a guess; the rest have gone to their fields";
+    BY_THE_LANDING = 0.17, "share", ReadBefore, "Philadelphia had some 2,000 of the 11,500 people of Pennsylvania in 1690 and 3,000 of 18,000 in 1700 (Encyclopedia of Greater Philadelphia, 'Founding of Pennsylvania')";
     /// From one village of an old country to the next.
     VILLAGES_APART_KM = 2.4, "km", Unchecked, "England has a parish to every ten square kilometres and two villages in many; no field is then more than half an hour away";
     /// People to one church in an old town.

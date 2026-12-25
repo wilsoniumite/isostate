@@ -442,15 +442,18 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
 /// Some of a group live by another trade from now on, with their children and their part of the purse.
 #[allow(clippy::too_many_arguments)]
 fn into_trade(ctx: &Ctx, town: &Town, g: &mut Group, t: TradeId, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
+    goes_to(ctx, town, g, Kind { lives: ctx.kit.lives(Some(t)), trade: Some(t), ..g.kind }, knows_it, grown, kids, out);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn goes_to(ctx: &Ctx, town: &Town, g: &mut Group, to: Kind, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
     let share = part_of(&grown, g);
-    let trade = Some(t);
     let coin = g.last_coin.at_least_none().share(share);
     g.last_coin -= coin;
     let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-    let to = Kind { lives: ctx.kit.lives(trade), trade, ..g.kind };
     // Nobody leaves his own house because he works at something else.
-    let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(t.0 as i64));
-    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
+    let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(to.trade.map_or(-1, |t| t.0 as i64)));
+    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, to.trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
 }
 
 /// Those of a group who read best and are asked to grow into a trade that nobody left here has learnt
@@ -464,6 +467,27 @@ pub(crate) fn called(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         let (grown, kids) = g.take(ctx.now, |age| if age + years < ctx.given(&RESTS_FROM) { part } else { 0.0 }, true, ctx.luck(g.key, "asked to learn a trade").nth(n as i64));
         if !grown.is_empty() { into_trade(ctx, town, g, c.trade, 0.0, grown, kids, out); }
     }
+}
+
+/// Whoever has no work beside free land goes and clears a field, within weeks and not at the yearly look at other trades: a joiner whom
+/// nobody has given a day's work since autumn has an axe. As many of a group go in a week as find nothing to do, over so many weeks as
+/// anybody looks for ground, if a farm of their own would keep them clearly better than they live now; and nobody so late in the year that
+/// no roof would stand there by the frost. Of the 1,004 men who landed in Algoa Bay in 1820 with land for each of them 438 were on it three
+/// years later: it goes both ways, and those who left the land for a town did so when three harvests had failed.
+pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
+    if g.kind.trade.is_none() || !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) || !g.shops.is_empty() || g.body <= 0.7 { return; }
+    let homes = g.homes().max(1e-6);
+    let free = ctx.free.get(town.id.index()).map_or(0.0, |f| f.hectares);
+    if town.land.hour <= 0.0 || free < homes * ctx.given(&FARM_HA) || g.mean_age(ctx.now) > ctx.given(&TOO_OLD) { return; }
+    let able = (g.able.own + g.able.other) as f64;
+    let idle = if able > 0.0 { (g.idle() / able).clamp(0.0, 1.0) } else { 0.0 };
+    let has = g.yearly() / homes;
+    let farm = town.land.hour * town.land.place * crate::working::year(town);
+    let hungry = g.hungry_months > 0.5;
+    if !hungry && (idle < 0.1 || farm < has * (1.0 + ctx.given(&CHANGE_COSTS))) || !crate::roofs::in_time(ctx, town, g) { return; }
+    let part = if hungry { 1.0 } else { idle } / ctx.given(&LOOKS_FOR_GROUND);
+    let (grown, kids) = g.take(ctx.now, |_| part, true, ctx.luck(g.key, "onto the land"));
+    if !grown.is_empty() { goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, out); }
 }
 
 /// Which part of a group's grown people those are who have just left it.

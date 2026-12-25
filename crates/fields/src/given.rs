@@ -438,6 +438,8 @@ base::givens! { pub GIVENS:
     GARDEN_HA = 0.05, "ha", Chosen, "a guess: half an acre to a cottage of four or five";
     /// Hectares below which nobody goes out to clear wild ground.
     A_CLAIM_HA = 2.0, "ha", Chosen, "a guess: what two people can break in a winter or two";
+    /// People to a household of those who go to new land.
+    A_HOUSEHOLD = 4.6, "people", Unchecked, "from memory: two parents and between two and three children, as in the lists of ships to Pennsylvania and to Albany in 1820";
     /// Kilometres to the market at which wild ground is worth about a third of the same next to it.
     HEARD_OF_KM = 40.0, "km", Chosen, "a guess: two days there and back";
     /// Days over which it shows how well somebody keeps his ground.
