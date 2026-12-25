@@ -6,7 +6,9 @@ use base::*;
 use board::{Happening, Thing, What};
 
 /// What a town is known for: the good of which it has sent most away to others in the last twelve months, by its worth
-/// and without what came back of it. The firewood, bread and shirts that every town makes for itself are nobody's name.
+/// and without what came back of it. The firewood, bread and shirts that every town makes for itself are nobody's name; and
+/// what four towns send counts for each of them as much as its part of all that is sent, for nobody is known for what the next town has
+/// as well.
 ///
 /// Where nothing leaves the town it is what it makes most of beside other towns of its size.
 pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
@@ -19,13 +21,28 @@ pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
     // One month in three says as much as all of them: what passes is counted by the year on each page.
     let pages = || r.months.iter().rev().take(12).step_by(3);
     let mut sent = vec![0.0f64; s.facts.wares.len()];
+    // What went from here, and from all towns together.
+    let mut went = vec![[0.0f64; 2]; s.facts.wares.len()];
     for (key, sign) in [("went", 1.0), ("came", -1.0)] {
         let Some(id) = MeasureId::of(key) else { continue };
-        for (at, v) in pages().flat_map(|p| ask::every(r, p, id, At::Town(town))) { if let At::TownWare(_, w) = at { sent[w.index()] += sign * f64::from(v); } }
+        for (at, v) in pages().flat_map(|p| ask::every(r, p, id, At::Town(town))) {
+            let At::TownWare(_, w) = at else { continue };
+            sent[w.index()] += sign * f64::from(v);
+            if sign > 0.0 { went[w.index()][0] += f64::from(v); }
+        }
+        if sign < 0.0 { continue; }
+        for (at, v) in pages().flat_map(|p| ask::every(r, p, id, At::Region)) { if let At::Ware(w) = at { went[w.index()][1] += f64::from(v); } }
     }
     // On the first evening nothing is written down yet, but what has gone to and fro is on the board.
-    if r.months.is_empty() { for (_, w) in goods() { let l = &b.wares[(town, *w)]; sent[w.index()] = (l.went - l.came).to_f64(); } }
-    if let Some(g) = most(&|w| worth(town, w, sent[w.index()])) { return Some(g); }
+    if r.months.is_empty() {
+        for (_, w) in goods() {
+            let l = &b.wares[(town, *w)];
+            sent[w.index()] = (l.went - l.came).to_f64();
+            went[w.index()] = [l.went.to_f64(), b.towns_alive().map(|(t, _)| b.wares[(t, *w)].went.to_f64()).sum()];
+        }
+    }
+    let part = |w: WareId| { let [here, all] = went[w.index()]; if all > 0.0 { (here / all).min(1.0) } else { 0.0 } };
+    if let Some(g) = most(&|w| worth(town, w, sent[w.index()]) * part(w)) { return Some(g); }
     // Of all that the towns make, the part that is this good, and what this town would make of it if it were like the others.
     let made = |t: TownId, w: WareId| worth(t, w, b.wares[(t, w)].made.to_f64());
     let all = |w: WareId| b.towns_alive().map(|(t, _)| made(t, w)).sum::<f64>();
