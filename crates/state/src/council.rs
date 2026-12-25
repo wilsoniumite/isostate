@@ -210,7 +210,10 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // when it can pay but half of him.
     let Some(clerk) = hall::a_year_of(look, t, Task::Clerking) else { return };
     // A post is too small a place to have one at all.
-    let stands = look.board.towns[t].is_town() && could > if c.stands { clerk / 2.0 } else { clerk * 2.0 };
+    // What rooms let for is said in the last round of the first evening, after this has been asked. Until it is known nobody gives up a council for
+    // want of a rate on them: where the fields paid no rent either, a whole country began without one.
+    let rents_known = sums::rents(look, t).iter().any(|r| *r > 0.0);
+    let stands = look.board.towns[t].is_town() && (c.stands && !rents_known || could > if c.stands { clerk / 2.0 } else { clerk * 2.0 });
     if stands != c.stands { change(c, look, tray, t, stands); }
     if !c.stands { return; }
     c.hall.ask_for_purse(look, tray);
