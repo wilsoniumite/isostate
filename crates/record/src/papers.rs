@@ -96,6 +96,9 @@ fn matters(what: What) -> (f32, f32) {
 const FED: &str = "state.poor.fed";
 
 /// How many people a thing touches, and how hard it is on them, 1 being hunger. None where whoever
+/// A river that has gone back, with all that it did (`building::walls`).
+const FLOOD: &str = "building.told.flood";
+
 /// told it did not say, and where it cannot be said: a law, an idea.
 fn touches(h: &Happening) -> Option<(f64, f64)> {
     use What::*;
@@ -118,11 +121,11 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
         // From how many it fell to how many.
         TownOvertook if counts.len() == 2 => ((counts[0] - counts[1]).max(1.0), 1.1),
         HousesFell | HousesBuilt => (first? * A_FAMILY, 0.4),
-        Flood if counts.len() == 2 => {
-            let ha = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Hectares) = a { Some(*n) } else { None }).unwrap_or(0.0);
-            // A hectare feeds about one.
-            (ha + counts[0] * A_FAMILY, 1.0)
-        }
+        // By what it cost, which its teller gives as the root of years of pay in tens: water in the street
+        // is mended with a broom and some lime, and whoever loses a year's pay has a family to feed.
+        Flood if word == FLOOD => ((h.weight as f64).powi(2) * 10.0 * A_FAMILY, 1.0),
+        // The same flood, told by the town whose houses it took. The paper has them under the other.
+        Flood if word == "towns.told.river_took" => (0.0, 1.0),
         // `works` tells the size as the root of its hands in twenties.
         WorksClosed | MineSpent if h.weight > 0.3 => (hands(), 0.9),
         WorksOpened | WorksReopened => (hands(), 0.7),
@@ -304,7 +307,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
         TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | OnTheRoad | BankFailed | BankShort | BankLost => vec![town(h)?],
         // What the river did is one headline; that a wall held it back, or that it took some houses, is
         // said in a few words by whoever tells it.
-        Flood if h.said.word.0 == "building.told.flood" => vec![town(h)?],
+        Flood if h.said.word.0 == FLOOD => vec![town(h)?],
         WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent | FollyFed => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
         MineSunk => vec![good(h)?, town(h)?],
         GoodFirst => vec![good(h)?, town(h)?],
@@ -356,19 +359,15 @@ fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: 
     }
 }
 
-/// What was under water, and what of it there was none of is not said.
+/// What was under water, what fell and what it cost.
 fn flooded(h: &Happening) -> Option<Said> {
-    let ha = h.said.args.iter().find(|a| matches!(a, Arg::Number(n, Unit::Hectares) if *n >= 1.0))?.clone();
-    let mut counts = h.said.args.iter().filter(|a| matches!(a, Arg::Number(_, Unit::Count)));
-    let (houses, bridges) = (counts.next()?.clone(), counts.next()?.clone());
-    let any = |a: &Arg| matches!(a, Arg::Number(n, _) if *n >= 1.0);
-    let word = match (any(&houses), any(&bridges)) {
-        (false, false) => "news.body.flood",
-        (true, false) => "news.body.flood_houses",
-        (false, true) => "news.body.flood_bridges",
-        (true, true) => "news.body.flood_both",
-    };
-    Some(Said::new(word).with(ha).with(houses).with(bridges))
+    let number = |unit: Unit| h.said.args.iter().filter_map(move |a| if let Arg::Number(n, u) = a { (*u == unit).then_some(*n) } else { None });
+    let ha = number(Unit::Hectares).next()?;
+    let mut counts = number(Unit::Count);
+    let (houses, bridges, fell) = (counts.next()?, counts.next()?, counts.next().unwrap_or(0.0));
+    let cost = h.said.args.iter().find(|a| matches!(a, Arg::Coin(_)))?.clone();
+    let many = |n: f64| Arg::Number(n, Unit::Count);
+    Some(Said::new("news.body.flood").with(Arg::Number(ha, Unit::Hectares)).with(many(houses)).with(many(fell)).with(many(bridges)).with(cost))
 }
 
 /// Where a click goes: to the thing itself, and never to a project, which is over by the time
