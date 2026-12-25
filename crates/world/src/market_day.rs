@@ -141,6 +141,8 @@ pub(crate) struct Hall {
     bids: Vec<Bid>,
     /// How well lenders like each of those bids, for loans.
     likes: Vec<f64>,
+    /// What those who have lent to one of them already still let him have.
+    rooms: Vec<market::Room>,
     /// Where the slips of the asks and the bids at a stall lie; who trusts whom there, for how many days, and how much each
     /// seller still lets stand out; and what everybody has let others have on trust today.
     slips: [Vec<(u32, u32)>; 2],
@@ -240,6 +242,7 @@ impl Hall {
             }
         }
         self.likes.clear();
+        self.rooms.clear();
         for s in bids {
             let mut bid = sq.trays[s.tray as usize].bids[s.at as usize].2;
             match kind {
@@ -247,7 +250,7 @@ impl Hall {
                 Ware::Loan(_) => {
                     // Nobody lends more on a thing than it bears, whatever is asked for on it.
                     let Ok(n) = sq.papers.binary_search_by_key(&(s.tray, s.at), |p| p.0) else { continue };
-                    let read = sq.papers[n].1;
+                    let read = &sq.papers[n].1;
                     let mut left = Amount::from_f64(read.most);
                     for step in &mut bid.steps {
                         step.1 = step.1.min(left);
@@ -255,6 +258,12 @@ impl Hall {
                     }
                     if !bid.steps.iter().any(|x| x.1.is_some()) { continue; }
                     self.likes.push(read.likes);
+                    for (lender, room) in &read.rooms {
+                        // A bank stands there with its coin in several parts, the last of them dearer than the first.
+                        let parts = self.asks.iter().filter(|a| a.who == *lender).count().max(1);
+                        let at = self.bids.len();
+                        self.rooms.extend(self.asks.iter().enumerate().filter(|(_, a)| a.who == *lender).map(|(n, _)| market::Room { bid: at, ask: n, most: Amount::from_f64(room.max(0.0) / parts as f64) }));
+                    }
                 }
                 Ware::Good(_) | Ware::Hours(_) => bid.spend = bid.spend.min(desk.coin(bid.purse)),
                 Ware::Room(_) | Ware::Ground(_) => {}
@@ -262,13 +271,14 @@ impl Hall {
             self.bids.push(bid);
             self.slips[1].push((s.tray, s.at));
         }
+        self.rooms.sort_unstable_by_key(|r| (r.bid, r.ask));
         self.pairs.clear();
         self.days.clear();
         if matches!(kind, Ware::Good(_)) { self.who_trusts_whom(sq); }
 
         let luck = luck.who(sq.facts.ware_key(ware));
         let meeting = match (kind, sq.interest) {
-            (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, luck.why("market")),
+            (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, &self.rooms, luck.why("market")),
             _ => meet(sq.facts, kind, &self.asks, &self.bids, market::OnTrust { pairs: &self.pairs, lets: &self.lets }, luck.why("market")),
         };
         let mut met = Met {
@@ -457,7 +467,13 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
             };
             (QUARTER, Terms::Lease { what, a_month: Coin(p.price.of(p.amount).0 / 12) })
         }
-        Ware::Loan(kind) => (MONTH, loan(kind, Coin(p.amount.0), p.price, p.bid.days, p.bid.pledge?)),
+        Ware::Loan(kind) => {
+            let against = p.bid.pledge?;
+            // A family that borrows on its field until its corn is sold has nothing to pay with before: it pays in one sum on the last
+            // day. By the month it would bring back in spring the coin that was to feed it until the harvest.
+            let every = if matches!((p.bid.who, against), (Party::Group(_), Pledge::Ground(_))) { p.bid.days.max(1) } else { MONTH };
+            (every, loan(kind, Coin(p.amount.0), p.price, p.bid.days, against))
+        }
         // Paid for in one sum on the last day.
         Ware::Good(good) => (MONTH, Terms::Trust { owed: Coin(p.amount.0), good, backs: Vec::new() }),
     };

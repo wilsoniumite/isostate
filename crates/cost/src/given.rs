@@ -243,6 +243,8 @@ base::givens! { pub GIVENS:
     /// Of what a pledge fetches in a hurry, the part that a lender never sees where no court makes
     /// anybody hand it over.
     NO_COURT = 0.25, "share", Chosen, "a guess, on the low side: the World Bank's lists, from memory, had lenders get back some 70 in the hundred where courts work and 20 to 40 where they do not";
+    /// Of a debt that is not paid, what is got back in the end where a court works.
+    GOT_BACK = 0.7, "share", Unchecked, "the same lists, from memory: some 70 in the hundred";
 
     // How a new way is taken up by those who know of it (`taking`)
     /// How steep the S of those who use a new way is in the usual case, before there were

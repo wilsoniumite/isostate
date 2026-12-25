@@ -136,6 +136,8 @@ pub struct TownFarm {
     pub back: f32,
     pub grows: f32,
     pub common_open: bool,
+    /// Hectares of common that were shared out the last time the law had it fenced.
+    pub shared_out: f32,
 
     // From day to day
     pub need: [f32; JOBS],
@@ -304,6 +306,7 @@ impl TownFarm {
             back: 1.0,
             grows: 1.0,
             common_open: true,
+            shared_out: 0.0,
             got: [1.0; JOBS],
             parts: [1.0; JOBS],
             drawn: [1.0; JOBS],

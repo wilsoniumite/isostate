@@ -31,6 +31,7 @@ year = 1851
 after = ["telegraph"]
 in_use = [["copper_wire"], ["sailing_ship", "steamship"]]
 craft = "wires"
+effects = [{ what = "wire.over_sea", to = 1.0 }]
 wikipedia = "Submarine communications cable"
 mark = "unchecked"
 marks = { year = "read_before" }
@@ -76,6 +77,7 @@ year = 1897
 after = ["telegraph", "dynamo"]
 in_use = [["electricity", "telegraph_gear"]]
 craft = "radio"
+effects = [{ what = "wire.over_sea", to = 1.0 }]
 wikipedia = "Wireless telegraphy"
 mark = "unchecked"
 source = "From memory: Marconi, 1897."

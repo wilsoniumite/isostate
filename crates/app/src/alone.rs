@@ -34,6 +34,7 @@ mod real;
 mod run;
 mod same;
 mod schooling;
+mod upheld;
 mod setup;
 mod sheets;
 mod showroom;
@@ -84,6 +85,7 @@ static COMMANDS: &[Command] = &[
     lives::LIVES,
     hungry::HUNGRY,
     schooling::SCHOOLING,
+    upheld::UPHELD,
     loans::LOANS,
     stores::STORES,
     mine::MINE,
