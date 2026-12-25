@@ -18,12 +18,17 @@
 //!
 //! Against everybody spinning at once: whoever sits at a bench looks at what else he
 //! might make a few times a year, sees how much of a good is wanted beside what is offered
-//! already, starts small, and makes more only as it sells.
+//! already, starts small, and makes more only as it sells; but where people stand before the door
+//! he need not try out first whether it will.
 //!
 //! A group is some hundreds of people, and they sit at several benches ([`Bench::seats`]). Whoever finds
 //! something better takes some of them along, and the others go on as before. If all of them had one bench
 //! together, a town would have nobody left who mends shoes on the day on which a group of spinners and
 //! cobblers took to weaving.
+//!
+//! Work at home comes and goes: the yarn is late, or nobody came for the cloth. The hours of such a week are lent to whatever else they
+//! have to do ([`shares_out`]), and the loom stays where it stands. A seat at which next to nothing was done for months is given up, and
+//! one that is always short of hands gets hands of its own ([`Bench::weigh`]).
 
 use crate::given::*;
 use crate::group::Group;
