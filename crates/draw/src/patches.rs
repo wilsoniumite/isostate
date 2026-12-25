@@ -34,7 +34,8 @@ use std::time::{Duration, Instant};
 pub(crate) const SLOTS: u32 = 4096;
 /// Room for everything that moves, written anew for each picture.
 pub(crate) const MOVING: u32 = 24_576;
-/// No picture has to carry more new things to the card than this.
+/// No picture has to carry more new things to the card than this where sixty are painted in a second, and up to
+/// twice as much where they are fewer: the land is there as soon.
 const BYTES_A_PICTURE: usize = 20 << 20;
 /// A picture by command does wait, but not for ever.
 pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
@@ -130,7 +131,8 @@ impl Patches {
     /// and nothing is half there.
     pub fn follow(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, view: &View, wait: bool) {
         // When a picture takes long, those that change places take so much longer, and do not leap over it.
-        self.clock += self.last.elapsed().as_secs_f64().min(A_STEP_S);
+        let since = self.last.elapsed().as_secs_f64();
+        self.clock += since.min(A_STEP_S);
         self.last = Instant::now();
         pieces.with_kit(stage.kit());
         let wanted: BTreeSet<usize> = stage.patches().iter().map(name_of).collect();
@@ -154,8 +156,9 @@ impl Patches {
         // down. Those in view come first, and of them the largest in it.
         if !wait { self.ready.sort_by_cached_key(|r| soon(&r.patch, view)); }
 
+        let most = (BYTES_A_PICTURE as f64 * (since * 60.0).clamp(1.0, 2.0)) as usize;
         let mut spent = 0;
-        while !self.ready.is_empty() && (wait || spent < BYTES_A_PICTURE) {
+        while !self.ready.is_empty() && (wait || spent < most) {
             let ready = self.ready.remove(0);
             spent += ready.points.len() * 28 + ready.corners.len() * 4 + ready.things.len() * THING_BYTES as usize;
             if !self.put_down(card, pieces, ready) { break; }
