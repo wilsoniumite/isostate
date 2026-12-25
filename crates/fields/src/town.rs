@@ -57,9 +57,12 @@ pub struct TownFarm {
     /// last ([`judging::Ahead`]).
     pub keeps: Vec<f32>,
     pub lies: Vec<judging::Lies>,
-    /// What a measure of each good would fetch beside its price, if all came to market that the
-    /// fields and herds of the town are to bear in a year.
+    /// How many times what the fields and herds of the town are to bear of each good in a year goes in a year. By this it is reckoned
+    /// for how many weeks a harvest will last.
     pub crowd: Vec<f32>,
+    /// What a measure of it would fetch beside its price, if all of that came to market. Where it is too much that is the same: all together
+    /// get no more than the town spends on it now. Where it is too little nobody pays more than he has offered.
+    pub fetches: Vec<f32>,
     /// How much of each goes in a year, used here or carried away beyond what is brought, as a mean of the last year or so.
     pub goes: Vec<f32>,
     /// And how much more of it the carts bring in a year than they take away; below nought where they take more.
@@ -290,6 +293,7 @@ impl TownFarm {
             keeps: vec![0.0; lay.goods.len()],
             lies: vec![judging::Lies::default(); lay.goods.len()],
             crowd: vec![1.0; lay.goods.len()],
+            fetches: vec![1.0; lay.goods.len()],
             goes: vec![-1.0; lay.goods.len()],
             carts: vec![0.0; lay.goods.len()],
             in_vain: vec![0.0; lay.goods.len()],

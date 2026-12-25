@@ -414,7 +414,7 @@ impl Eye<'_> {
             let ahead = Ahead { now, usual: own.map_or(now, |a| a.usual) };
             let price = if self.years.get() { ahead.from_then_on(self.look.givens, 0.0, self.patience) } else { ahead.in_years(self.look.givens, prices::sold_in(self.look, tf, k)) };
             // And a town does not pay more for all that its fields bear than it does now.
-            let price = price * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
+            let price = price * tf.fetches.get(k).copied().unwrap_or(1.0) as f64;
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
                     let days = (road.km / lay.walks[k]) as f64;
