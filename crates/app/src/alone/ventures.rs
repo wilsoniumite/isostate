@@ -29,6 +29,7 @@ not pay: how old they were, what they owed and to whom, and what their works lac
   --years N        lives so many (default 10)
   --after N        counts only what happened after so many years (default 0)
   --list           every works that was founded against the sums or by somebody who saw far, one line each
+  --every          the same of every works that was founded, those at the prices of the day among them
   --failed         every firm that could not pay, one line each
   --gaps           what would pay at the end if it were made in earnest, and does not at the prices of the day, in every town
 
@@ -54,7 +55,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let years: i32 = args.number("years", 10)?;
     let after: i32 = args.number("after", 0)?;
-    let (list, each_failed) = (args.flag("list"), args.flag("failed"));
+    let every = args.flag("every");
+    let (list, each_failed) = (args.flag("list") || every, args.flag("failed"));
     let gaps = args.flag("gaps");
     args.done()?;
     let mut world = begin(&setup)?;
@@ -124,7 +126,7 @@ fn run(args: &mut Args) -> Result<(), String> {
 
     if list {
         println!("\n{:<11}{:>6} {:<22}{:<14}{:>7}{:>10}{:>10}{:>9}{:>9}{:>10}{:>9}  {}", "day", "number", "makes", "in", "hopes", "plain", "outlay", "price", "a run", "earns", "state", "");
-        for v in was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && kind(&o) != 0)) {
+        for v in was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from && (every || kind(&o) != 0))) {
             let (o, s) = (v.origin.unwrap_or_else(|| unreachable!()), stories.get(&v.works).cloned().unwrap_or_default());
             let [price, each, _] = v.told.unwrap_or_default();
             println!(
