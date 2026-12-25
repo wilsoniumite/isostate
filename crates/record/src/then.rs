@@ -180,7 +180,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     for t in towns {
         for l in b.wares.row_mut(t) {
             (l.price, l.going, l.told, l.slow, l.next, l.turned_away) = (None, None, None, None, None, None);
-            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
+            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
         ware("price", &|l, v| l.price = Some(Price::from_f64(v)));

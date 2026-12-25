@@ -419,6 +419,10 @@ pub struct WareLine {
     /// town (`trade`).
     pub carried: Amount,
     pub to_carry: Amount,
+    /// Of what was sold and of `unmet`, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
+    /// merchant's shelf (`market::TO_KEEP`).
+    pub kept: Amount,
+    pub to_keep: Amount,
     /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.

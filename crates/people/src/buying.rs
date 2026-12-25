@@ -72,7 +72,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let price = offer.price + offer.haul;
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
-            let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay * part);
+            let lays: [f64; 4] = std::array::from_fn(|n| lays[n].min(over / steps.price[n].max(1e-12)) * stay * part);
+            let take = take.map(|t| t * stay * part);
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
             let starves = k.eaten && g.starves_for(kit) > 0.0;
             let first = first || starves;
@@ -90,19 +91,29 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let spend = if can >= SMALLEST.to_f64() && dearest > 0.0 { Coin::from_f64(can.min(dearest)).max(SMALLEST) } else { Coin::NONE };
             // What nobody can do without, and the purse does not reach for, goes on the slate.
             let how = if first && can < plan && g.trust.a_month.is_some() { market::COIN_FIRST } else { market::NO_TRUST };
-            if !spend.is_some() && how == market::NO_TRUST {
+            if !spend.is_some() && how == market::NO_TRUST && (lays[3] <= 0.0 || can < SMALLEST.to_f64()) {
                 continue;
             }
             *left -= plan.min(can);
-            let mut rungs = [(Price::default(), Amount::NONE); 4];
-            let mut asked = 0.0;
-            for n in 0..4 {
-                let bid = steps.price[n] * stair - far;
-                if bid <= 0.0 { break; }
-                rungs[n] = (Price::from_f64(bid), Amount::from_f64((take[n] - asked).max(0.0)));
-                asked = f64::max(asked, take[n]);
+            let rungs = |much: &[f64; 4]| {
+                let mut rungs = [(Price::default(), Amount::NONE); 4];
+                let mut asked = 0.0;
+                for n in 0..4 {
+                    let bid = steps.price[n] * stair - far;
+                    if bid <= 0.0 { break; }
+                    rungs[n] = (Price::from_f64(bid), Amount::from_f64((much[n] - asked).max(0.0)));
+                    asked = f64::max(asked, much[n]);
+                }
+                rungs
+            };
+            let mut bids = |steps: [(Price, Amount); 4], spend: Coin, days: i32| tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps, spend, days, pledge: None });
+            if take[3] > 0.0 { bids(rungs(&take), spend, how); }
+            // And what is to lie in the house, on a slip of its own: nobody goes hungry this week for want of that.
+            let can = (can - plan.min(can)).min((0..4).map(|n| lays[n] * steps.price[n] * stair).fold(0.0, f64::max));
+            if lays[3] > 0.0 && can >= SMALLEST.to_f64() {
+                *left -= (lays[2] * price).min(can);
+                bids(rungs(&lays), Coin::from_f64(can), market::NO_TRUST | market::TO_KEEP);
             }
-            tray.bid(town.id, k.ware, Bid { who: g.party(), purse, store: Some(store), steps: rungs, spend, days: how, pledge: None });
         }
     }
     making::stuff(ctx, town, groups, &mut purses, tray);

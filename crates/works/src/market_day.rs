@@ -270,11 +270,11 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
     let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
     let part = if trusted { hands } else { 1.0 };
-    let mut bid = |steps: [(Price, Amount); 4], spend: Coin| if steps[0].1.is_some() || steps.iter().any(|s| s.1.is_some()) {
-        tray.bid(w.town, w.shelves[s].ware, Bid { who: Party::Works(id), purse, store: Some(room), steps, spend, days: how, pledge: None });
+    let mut bid = |steps: [(Price, Amount); 4], spend: Coin, days: i32| if steps[0].1.is_some() || steps.iter().any(|s| s.1.is_some()) {
+        tray.bid(w.town, w.shelves[s].ware, Bid { who: Party::Works(id), purse, store: Some(room), steps, spend, days, pledge: None });
     };
     // What the week needs it takes up to what a run bears.
-    bid(list(look, bears, usual, now * part), spend);
+    bid(list(look, bears, usual, now * part), spend, how);
     // What is to lie there, out of coin that need not lie in the purse, or on trust.
     let mut before = 0.0;
     let steps = std::array::from_fn(|n| {
@@ -283,7 +283,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
         (Price::from_f64((usual * RUNGS[n] * UP_TO).min(bears)), Amount::from_f64(more))
     });
     let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
-    bid(steps, Coin::from_f64(left * share));
+    bid(steps, Coin::from_f64(left * share), how | market::TO_KEEP);
 }
 
 /// Prices beside the usual at which a works asks itself how much ought to lie there, and up to where the answer to each

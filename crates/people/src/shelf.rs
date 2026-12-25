@@ -421,8 +421,7 @@ impl Shelf {
                 o.price = p.to_f64();
                 o.since = o.since.or(Some(ctx.day));
                 o.last = Some(ctx.day);
-                let (sold, unmet) = (line.sold.to_f64(), line.unmet.to_f64());
-                o.sure = if unmet > 0.0 && sold > 0.0 { sold / (sold + unmet) } else { 1.0 };
+                o.sure = if line.sold.is_some() { cost::part_had(line) } else { 1.0 };
             }
             None => {
                 o.sure = 0.0;

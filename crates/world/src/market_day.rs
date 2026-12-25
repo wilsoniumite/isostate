@@ -275,6 +275,8 @@ impl Hall {
             price: meeting.price,
             sold: Amount::NONE,
             unmet: meeting.unmet,
+            kept: Amount::NONE,
+            to_keep: meeting.to_keep,
             short: meeting.short,
             offered: self.asks.iter().map(|a| a.amount).sum(),
             next: meeting.next,
@@ -294,6 +296,7 @@ impl Hall {
                     if t.later {
                         if !moved.is_some() { continue; }
                         met.sold += moved;
+                        if bid.is_to_keep() { met.kept += moved; }
                         match self.let_out.iter_mut().find(|l| l.0 == ask.who) {
                             Some(l) => l.1 += costs,
                             None => self.let_out.push((ask.who, costs)),
@@ -317,6 +320,7 @@ impl Hall {
                         continue;
                     }
                     met.sold += moved;
+                    if bid.is_to_keep() { met.kept += moved; }
                     self.trades.push(TradeDone { amount: moved, coin: paid, ..done });
                     self.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coin);
                 }
@@ -532,7 +536,7 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
     if look.board.trust.is_empty() { return Vec::new(); }
     let bid_of = |s: &Slip| &trays[s.tray as usize].bids[s.at as usize].2;
     let ask_of = |s: &Slip| &trays[s.tray as usize].asks[s.at as usize].2;
-    let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).days > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
+    let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).pays() > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
     // They lie in the order of towns and wares, so those who came to one stall lie together.
     let at_stalls: Vec<&[&Slip]> = wants.chunk_by(|a, b| (a.town, a.ware) == (b.town, b.ware)).collect();
     let mut found: Vec<((u32, u32), (u32, u32), cost::OnTrust)> = at_stalls
@@ -551,7 +555,7 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
             for s in here {
                 let bid = bid_of(s);
                 let Some(buyer) = cost::buyer(look, bid.who) else { continue };
-                found.extend(gives.iter().filter_map(|(who, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, *who, good, bid.days)?))));
+                found.extend(gives.iter().filter_map(|(who, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, *who, good, bid.pays())?))));
             }
             found
         })

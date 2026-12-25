@@ -378,6 +378,9 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
                 price: meeting.price,
                 sold: sold[n].max(bought[n]),
                 unmet: meeting.unmet.share(at_price[n]),
+                // What travels by a wire or a pipe lies nowhere.
+                kept: Amount::NONE,
+                to_keep: Amount::NONE,
                 short: meeting.short.share(at_cost[n]),
                 offered: asks.iter().zip(&asks_in).filter(|(_, at)| **at == n).map(|(a, _)| a.amount).sum(),
                 next: meeting.next,
