@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use ways::Rates;
 
 pub(crate) const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
+pub(crate) const MONTH: i32 = 30;
 /// The board counts the last thirty days as a month.
 pub(crate) const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
 pub(crate) const NO_FAMILY: u8 = u8::MAX;
@@ -39,6 +40,25 @@ pub(crate) struct Crowd {
     pub takes: f32,
     pub vain: f32,
     pub new: [f32; 2],
+}
+
+/// A load that some merchant has sent to a town. Where it left everybody saw it go; elsewhere they hear of it with the news from there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Load { pub to: TownId, pub good: GoodId, pub from: TownId, pub sent: Day, pub comes: Day, pub by: MerchantId, pub trip: u32, pub much: f32 }
+
+impl Load {
+    /// The order in which they are kept: whoever asks for those of one good to one town finds them side by side.
+    pub fn key(&self) -> (TownId, GoodId, TownId, Day, MerchantId, u32) { (self.to, self.good, self.from, self.sent, self.by, self.trip) }
+}
+
+/// What a merchant has heard of the loads of all merchants that go to a town.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Coming {
+    /// Measures a week that are to come in until his own could be there, beyond what came in a week in the month before the last price that he
+    /// has heard from there: that price has the usual loads in it, and not these.
+    pub more: f64,
+    /// The part of a gap for which he goes: he shares it with all who have sent any of it there in that month or since, as far as he has heard.
+    pub part: f64,
 }
 
 /// Whoever carries for a town.
@@ -69,6 +89,8 @@ pub(crate) struct Common {
     /// What stands in for what in a horse's manger.
     pub manger: crate::manger::Manger,
     pub crowd: Cross<TownId, GoodId, Crowd>,
+    /// Every load of the last weeks, in the order of where they go and what they are.
+    pub loads: Vec<Load>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
     /// By town and then by town: what a tonne costs by ways that are open all the year, where the usual
@@ -90,6 +112,11 @@ pub(crate) struct Common {
     /// anew every morning; where there is none yet it is reckoned when somebody asks.
     #[serde(skip)]
     pub asked: Vec<Vec<Option<Box<crate::legs::Asked>>>>,
+    /// What stands beside what on the stalls, and what each town used of all of it in the last month. Made anew every morning.
+    #[serde(skip)]
+    pub beside: crate::beside::Beside,
+    #[serde(skip)]
+    pub used: Cross<TownId, WantId, f32>,
     /// What ideas make of the weeks kept in store, town by town.
     pub store_weeks: Table<TownId, f32>,
     /// Goods that were for sale or asked for anywhere last month.
@@ -193,6 +220,8 @@ impl Common {
     /// Every morning.
     pub fn wake(&mut self, look: &Look) {
         self.asked.clear();
+        if !self.beside.is_ready() { self.beside = crate::beside::Beside::new(look); }
+        self.used = self.beside.used(look, look.board.towns.len());
         if !self.manger.is_ready() { self.manger = crate::manger::Manger::new(look); }
         let towns = look.board.towns.len();
         self.crowd.grow_to(towns);
@@ -218,6 +247,9 @@ impl Common {
                 });
             }
         }
+        // So long as somebody may still hear of it, and a month beyond that.
+        let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
+        self.loads.retain(|l| l.comes > old);
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
@@ -243,6 +275,50 @@ impl Common {
 
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
+    }
+    /// A load that has been handed to the carriers takes its place among the others at once: the page of a good asks for them in the evening too.
+    pub fn is_sent(&mut self, load: Load) { let at = self.loads.partition_point(|l| l.key() < load.key()); self.loads.insert(at, load); }
+    /// What a merchant who is at home in one town has heard of the loads that go to another, he who would send one that is so many weeks
+    /// under way.
+    ///
+    /// Of his own town he knows what left it this morning. Of any other he knows what the last letter from there told, so two who see one gap
+    /// from two sides both send, and in some weeks too much comes. What has come in by the day on which the price was written that he goes by is in
+    /// that price already. Of the days for which no letter can have told him yet what comes from a town he takes it that as much comes as usual:
+    /// that he has heard of no cart is no sign that none is on the way.
+    pub fn coming(&self, look: &Look, home: TownId, me: MerchantId, to: TownId, good: GoodId, weeks: f64) -> Coming {
+        let knows = |t: TownId| hears_until(look, home, t);
+        let written = knows(to);
+        let month = (written - self.begun).clamp(0, MONTH);
+        let there = look.day + (weeks * 7.0).ceil() as i32;
+        let mut others: Vec<MerchantId> = Vec::new();
+        let mut of = |good: GoodId, count: bool| {
+            let all = &self.loads[self.loads.partition_point(|l| (l.to, l.good) < (to, good))..];
+            let all = &all[..all.partition_point(|l| (l.to, l.good) == (to, good))];
+            let mut more = 0.0;
+            for from in all.chunk_by(|a, b| a.from == b.from) {
+                let known = knows(from[0].from);
+                let (mut usual, mut comes, mut way) = (0.0, 0.0, 0);
+                for l in from.iter().filter(|l| l.sent <= known && written - l.comes < month) {
+                    way = way.max(l.comes - l.sent);
+                    if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
+                    if count && l.by != me && !others.contains(&l.by) { others.push(l.by); }
+                }
+                // So many days after that price was written he can overlook: what left there last, as far as he has heard, is in by then.
+                let sees = ((known + way).min(there) - written).max(0) as f64;
+                more += comes - usual * sees / month.max(7) as f64;
+            }
+            more * 7.0 / (there - written).max(7) as f64
+        };
+        let mut more = of(good, true);
+        // Whatever else is to stand beside it fills the same want.
+        for (other, as_good) in self.beside.others(good) { more += of(other, false) * as_good; }
+        // Before there has been a week of trade nobody can say what usually comes.
+        Coming { more: if month < 7 { 0.0 } else { more.max(0.0) }, part: 1.0 / (others.len() + 1) as f64 }
+    }
+    /// Of all that is on its way to a town today, how much somebody has heard of who is at home in another; and all of it.
+    pub fn heard_of(&self, look: &Look, home: TownId, to: TownId, good: GoodId) -> [f64; 2] {
+        let knows = |t: TownId| hears_until(look, home, t);
+        self.loads.iter().filter(|l| l.to == to && l.good == good && l.comes > look.day).fold([0.0; 2], |s, l| [s[0] + if l.sent <= knows(l.from) { l.much as f64 } else { 0.0 }, s[1] + l.much as f64])
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
     /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go
@@ -343,6 +419,9 @@ pub(crate) fn heard(look: &Look, home: TownId, there: TownId, ware: WareId) -> W
 pub(crate) fn letter_weeks(look: &Look, from: TownId, to: TownId) -> f64 {
     look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.hearing.oldest()) / 7.0
 }
+
+/// The last day of which a merchant who is at home in one town knows what left another: of his own he has seen it today.
+fn hears_until(look: &Look, home: TownId, town: TownId) -> Day { if town == home { look.day } else { letters_until(look, town, home) } }
 
 /// The last day of which letters from one town have come to the other. What was read once stays known when the way is cut.
 pub(crate) fn letters_until(look: &Look, from: TownId, to: TownId) -> Day {
