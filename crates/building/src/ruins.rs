@@ -77,7 +77,7 @@ impl Building {
         }
         // Walls for a hall half as large are walls for half of this one.
         let fits = (ruin.size / size.max(1e-9)).min(1.0);
-        for new in &mut p.stages {
+        for new in p.stages.change() {
             if let Some(old) = ruin.stages.iter().find(|s| s.name == new.name) { new.done = (old.done * stands * fits).min(1.0); }
         }
         if let (Some(site), Some(first)) = (ruin.site, p.stakes.first_mut()) {
@@ -128,7 +128,7 @@ impl Building {
                 what: p.plan.what.clone(),
                 town: p.town,
                 holder: p.plan.for_whom,
-                stages: p.stages.clone(),
+                stages: p.stages.to_vec(),
                 spent: p.spent.to_f64(),
                 size: begin::main_part(look, &p.plan.what).map_or(1.0, |m| m.1),
                 since: look.day,
