@@ -26,6 +26,8 @@ impl Building {
         // A lake lives as long as its dam.
         board.town_lakes.extend(self.town_lakes.iter().filter(|l| night.land.sites.get(l.0).is_some_and(|s| s.gone.is_none())).map(|l| (l.1, l.2)));
         board.town_works.clone_from(&self.town_works);
+        board.goes_between.clear();
+        board.goes_between.extend(self.traffic.lines());
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.wells = self.wells.seen();

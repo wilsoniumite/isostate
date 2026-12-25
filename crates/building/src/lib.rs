@@ -356,7 +356,7 @@ impl Part for Building {
         for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
         let lanes = self.village_lanes(look);
-        if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
+        if look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic.a_month_on(look); }
         // Each project looks only at the board and at itself.
         let today = project::Today::of(look);
         let (live, naps) = (&mut self.live, &mut self.naps);

@@ -95,7 +95,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     let town = links::town_near(look, first)?;
     let k = look.facts.way_kinds.get(kind)?;
     let other = links::town_near(look, last)?;
-    let traffic = Traffic::count(look);
+    let traffic = Traffic::on_the_board(look);
     let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
     let rate = roads::rate(look, town, kind);
     let case = if town == other { None } else { traffic::case(look, &traffic, town, other) };

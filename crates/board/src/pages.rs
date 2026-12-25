@@ -106,6 +106,8 @@ pub struct Board {
     pub town_lakes: Vec<(TownId, f32)>,
     /// What towns would have built and have no coin for. By `building`.
     pub town_works: Vec<TownWork>,
+    /// What went between each two towns in the last year. By `building`.
+    pub goes_between: Vec<GoesBetween>,
     /// What farmers would lead to their fields if the river had it in summer. By `fields`.
     pub thirst: Vec<ThirstLine>,
     /// By `trade`.
@@ -1451,6 +1453,11 @@ pub struct Flow {
     pub a_month: Amount,
     pub coin: Coin,
 }
+
+/// What went between two towns in the last year, both ways together, the lower number first: tonnes and pounds of everything, and of what could as well go through a pipe.
+/// Whoever lays something that stands for forty years goes by this, and not by [`Flow`], which is the last month alone.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GoesBetween { pub towns: [TownId; 2], pub tonnes: [f32; 2], pub coin: [f32; 2] }
 
 /// Journeys from one town to another in a month. Whoever goes comes home again, by the same way.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
