@@ -128,6 +128,9 @@ pub struct Good {
     pub serves: Vec<(WantId, f64)>,
     /// The most of a want that can come of it, as a share. 1 for nearly everything.
     pub at_most: f64,
+    /// Of what is only spread, fried or stirred in: a number for its kind, and the most of all that somebody eats that can come of
+    /// everything of that kind.
+    pub stirred_in: Option<(u8, f64)>,
     /// The want it is bought for, if that does not hang on what things cost.
     pub bought_for: Option<WantId>,
     /// Of what carries people, from door to door.

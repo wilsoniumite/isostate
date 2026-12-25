@@ -100,6 +100,9 @@ pub struct OldYear {
     owners: f64,
     /// The part of the rents of the land that there is coin for in the end.
     pays_rent: f64,
+    /// By good: does it come only beside something else that is made here, so that nobody can have more of it by
+    /// making more?
+    falls_off: Vec<bool>,
 }
 
 struct Plan<'a> {
@@ -157,6 +160,7 @@ impl OldYear {
             // A guess, and soon forgotten: a sixth of what everybody earns.
             owners: people * look.given(&FIRST_BUDGET) * look.given(&FIRST_WAGE) / 6.0,
             pays_rent: 1.0,
+            falls_off: vec![false; facts.goods.len()],
         }
     }
 
@@ -164,6 +168,8 @@ impl OldYear {
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
+        let falls_off = plan.falls_off();
+        self.falls_off = falls_off;
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
@@ -177,6 +183,10 @@ impl OldYear {
     /// Of what only falls off beside something else, or lies in few places: how many times what there
     /// is of it is wanted in the whole country. `ground` are the goods of the land of which there is what the
     /// ground bears for them, and `caught` those of which the water has only so many.
+    ///
+    /// What falls off in a works is among them. The seed that a gin leaves over once cost a quarter of the cotton however much of it
+    /// was asked for. So the country of 1900 pressed four fifths of its oil out of cotton seed, and there was a tenth of that seed; a
+    /// quarter of all that people meant to eat was in it. Its lamps burnt on diesel that nobody had boiled out of anything.
     pub fn wanted_over(&self, asks: &YearAsks, ground: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
         let mut there = self.there(asks);
         let need = |g: usize| self.need.iter().map(|t| t[g]).sum::<f64>();
@@ -189,7 +199,7 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || self.falls_off[*g] || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.
@@ -307,6 +317,16 @@ impl<'a> Plan<'a> {
             new_land: opening.beginning.start == board::Start::NewLand,
             y,
         }
+    }
+
+    /// Which goods nobody here makes for their own sake, digs, fells or grows, though some recipe leaves them over.
+    fn falls_off(&self) -> Vec<bool> {
+        let facts = self.look.facts;
+        let mut left = vec![false; facts.goods.len()];
+        for r in facts.recipes.rows().iter().filter(|r| !r.forbidden) { for (g, _) in r.makes.iter().skip(1) { left[g.index()] = true; } }
+        for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { left[g.index()] = false; }
+        for (g, left) in left.iter_mut().enumerate() { *left &= self.felled[g] <= 0.0 && self.pits[g].is_empty() && self.ways.iter().all(|t| t[g].is_empty()); }
+        left
     }
 
     fn price(&self, t: usize, g: GoodId) -> f64 { crate::sums::good_line(self.look, TownId::new(t), g).price.map_or(0.0, Price::to_f64) }

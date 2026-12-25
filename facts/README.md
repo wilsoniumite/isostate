@@ -94,7 +94,8 @@ A pair of two noughts in `limits` says nothing, and is no limit.
 
 What one unit of each want is, by which every good says how much it `serves`, stands at the
 head of `people/wants.toml`. A good that can give only a part of a want, however cheap it is, says
-so with `at_most`: shoes are a quarter of what somebody wears, and no coat. One that serves several is
+so with `at_most`: shoes are a quarter of what somebody wears, and no coat. Food that is only spread, fried or
+stirred in says as what (`stirred_in = "fat"`), and the want for food how much of all that is eaten can come of that kind. One that serves several is
 bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
 and is bought because it is liked.
 

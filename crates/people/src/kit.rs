@@ -144,6 +144,8 @@ pub(crate) struct HomeGood {
     pub always: bool,
     /// The most of a want that can come of it, as a share.
     pub at_most: f64,
+    /// Of what is only spread, fried or stirred in: its kind, and the most of all that somebody eats that can come of that kind.
+    pub stirred: Option<(u8, f64)>,
     pub lasts: f64,
     /// Spoils within days, so it is eaten or enjoyed when it is bought.
     pub fresh: bool,
@@ -334,6 +336,7 @@ impl Kit {
                 eaten: eaten && g.lasts_years <= 0.0,
                 always: always.is_some(),
                 at_most: g.at_most,
+                stirred: g.stirred_in,
                 lasts: g.lasts_years,
                 fresh: g.lasts_years <= 0.0 && g.spoils_a_day > keeps_from,
                 spoils: g.spoils_a_day,
