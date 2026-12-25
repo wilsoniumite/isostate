@@ -134,16 +134,16 @@ each in the code first: some were done by their owner in the same hour.
 * **Towns lost people to the land, and do no more** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
   rooms elsewhere made the difference, who came and went, who was born and died there, what each town makes; treaty **Where somebody has his room**). In Averil Taronmeet went from 26,645 people in its first week to 16,081 in June 1750, and its streets
   had been laid for some 15,700: nobody had gone. (1) Servants were counted by the rooms of the few of their trade who rent, and on the first evening nearly all of them were taken to live in, so three stood in a room. (2) Every room of a
-  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now (Taronmeet 14,080, 16,365 in June and 17,520 in December):
+  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now (Taronmeet 14,064, 16,313 in June and 17,674 in December):
 
   | in the streets, of 100 people | 1 January 1750 | end of June | end of December | end of 1751 |
   |---|---|---|---|---|
   | Averil, before | 21.6 | 12.4 | 12.8 | |
-  | Averil | 11.9 | 12.2 | 12.7 | 12.0 (November, some hours' work earlier) |
+  | Averil | 11.9 | 12.2 | 12.6 | 12.0 (before (4)) |
   | planet 5, before | 14.1 | 11.4 | 11.0 | |
-  | planet 5 | 10.5 | 11.2 | 10.9 | 11.5 |
+  | planet 5 | 10.5 | 11.4 | 11.2 | 11.0 |
   | planet 7, before | 13.6 | 10.9 | 11.5 | |
-  | planet 7 | 11.0 | 11.4 | 11.7 | 12.0 |
+  | planet 7 | 11.0 | 11.4 | 11.4 | 11.8 |
 
   (4) Nobody built in the streets of a town, where a room lets for a third to a half more than in a village: whoever thought of it saw all the houses of the villages waiting before him for the same doors (`would_come`). Now he counts those who build where rents are as high (`Today::still_take`), for they are who outbids him. To the end of 1754, planets 5 and 7: rooms built in the
   streets 1,300 and 1,700 where it was 330 and 320, in the lanes 7,900 and 7,600 where it was 12,700 and 13,000; of a hundred people 11.2 and 11.8 live in towns, and it would be 9.9 and 10.3.
