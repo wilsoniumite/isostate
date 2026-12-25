@@ -51,6 +51,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
+    Smoke { name: "whoever has corn keeps it in a cheap year and lets it go in a dear one", run: a_barn },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -70,6 +71,30 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// What corn is worth to whoever has a barn, in cheap years and dear ones, and what he asks for each part of it. No world.
+fn a_barn() -> Result<String, String> {
+    use judging::{Ahead, Costs, Lies, Store};
+    let givens = Givens::default();
+    let costs = Costs { waits: 0.1, wastes: 0.2 };
+    // Corn that has always cost three pounds, and as much of it in the town as lasts until the harvest in thirty weeks.
+    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0 });
+    let [cheap, dear] = [1.5, 6.0].map(|now| ahead(now).to_keep(&givens, costs, just));
+    if !(cheap > 1.5 && cheap < 3.0 && dear < 6.0 && dear > 3.0) { return Err(format!("at 1.50 pounds it is worth {cheap:.2} to keep it, and at 6.00 {dear:.2}")); }
+    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0 }));
+    if !(fuller < full && full < ahead(2.5).to_keep(&givens, costs, just)) { return Err(format!("with corn for 80 weeks a sack is worth {full:.2}, and with corn for 200 {fuller:.2}")); }
+    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0 });
+    if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
+    // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
+    let [soon, orchard] = [ahead(6.0).in_years(&givens, 1.0), ahead(6.0).from_then_on(&givens, 6.0, 0.1)];
+    if !(soon > 4.0 && soon < 6.0 && orchard < 3.1 && orchard >= 3.0) { return Err(format!("at 6 pounds today he reckons with {soon:.2} in a year and {orchard:.2} for an orchard")); }
+    let spare = Amount::from_f64(100.0);
+    let all = Store { spare, all: 120.0, a_week: Amount::from_f64(4.0), over: just.over(), kept: cheap, going: 1.5, least: 0.4, pressed: 0.1 }.asks(&givens);
+    let sum: Amount = all.iter().map(|a| a.0).sum();
+    if sum != spare { return Err(format!("he asks something for {} of {}", sum.to_f64(), spare.to_f64())); }
+    if !(all[0].1 < cheap && all[1..].windows(2).all(|w| w[0].1 <= w[1].1) && all[8].1 > cheap) { return Err(format!("he asks {:?}", all.map(|a| a.1))); }
+    Ok(format!("three pounds in most years: at 1.50 today a sack is worth {cheap:.2} to keep, at 6.00 {dear:.2}; and with corn for four years in the barns {fuller:.2} at 2.50"))
+}
 
 /// What is kept of thread, leather, milk and corn, by the one sum for all of them and by what somebody has run short of. No world.
 fn a_shortage_is_learnt() -> Result<String, String> {
