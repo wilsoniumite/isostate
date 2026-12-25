@@ -35,12 +35,15 @@ Early, and open about it. A planet forms before your eyes, a region opens within
 towns, land, houses, markets, works, banks, laws and ways are all there to be looked into. What is
 not right yet:
 
-- **People eat what nobody took out of a larder.** Of the food that is eaten in 0.12.1 only about four tenths leaves a
-  shelf, so its country grows on bread that was never baked. With that mended it starves, and why it does is what is
-  being worked on now. Until then the game says nothing true about hunger, the price of corn or how many can be fed.
-- **Small shops close too easily, and prices of single goods leap.** Two in five hands have no paid work after twenty years. No number has been fitted: first every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list).
-- **The later centuries are for looking at.** A game can begin in any year up to 2020, but most works of 1990 stand still
-  after three months. Nobody has played from 1750 through to them yet.
+- **Nobody is better off after fifty years.** People eat what they have grown or paid for since 0.13, and a country of 1750 lives and grows
+  to 1800. But a head makes no more by then than at the beginning. Ideas arrive about when they did in life, and hardly anybody goes by them.
+  Why is being looked into now.
+- **There are dearths.** A land without much sun has a bad one after five or six years, and people may go hungry in one town while the
+  next has corn to sell.
+- **No number has been fitted.** First every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list). Prices halve in one country and rise fivefold in another, by how much silver lies in the ground.
+- **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
+  what they could. Nobody has played from 1750 through to them yet.
+- **Mac and Linux** pass every test, and nobody has played on either.
 - **It is slow.** A year of a whole region takes about half a minute at full speed, and one of a smaller
   region several times less.
 - **Every sound is put together by rules,** and nobody has listened to all of them.

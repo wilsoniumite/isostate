@@ -61,6 +61,11 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
 (`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
 
+**Release 0.13.0** (tag `v0.13.0`, commit `c036c418`, 25 December, a quarter to ten in the morning) is the newest: the first in which people really eat, and the first for Mac and Linux as well. How it was made, for the next one: notes in
+`packing/notes-X.md`, the page of what is new (`screens/pages/whats_new.rs`, `words/en/screens.toml`), the version in `Cargo.toml` and `Cargo.lock`, `README.md` ("How it stands"), a walk through the first minutes
+(`iso-run view --page start --script crates/app/looks/first_minutes.txt`), `lives.sh` and `later.sh`; then `gh release create TAG --draft --prerelease --notes-file ...` and `gh workflow run pack.yml -f release=TAG`: it builds and tries all three and
+hangs the archives on the draft only if every test passed; then `gh release edit TAG --draft=false`. No person has played the Mac or the Linux one.
+
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
 (tag `v0.12.1`, 24 December) followed it as a pre-release. Pushing `main` and putting out releases needs no asking any more (Stella, 24
 December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit
