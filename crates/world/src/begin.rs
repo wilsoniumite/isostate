@@ -311,6 +311,8 @@ impl World {
             let asks = self.asks(opening, &mut country, &wanted);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
+            // How long people work by now goes by what they are paid, and what they are paid in a year by how long they work.
+            if opening.beginning.is_later() { self.keep_customs(year.customs(&look!(self), &asks.with())); }
             let last = if tried == 0 && !known { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             // Nobody has met at a market yet where everybody has only just landed. They go by what a thing fetched at home, where ground was let
@@ -370,6 +372,12 @@ impl World {
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
         Ok((year.write(&look, opening, &asks.with()), country.holds(), Found { lets, fetch, alone, wanted }))
+    }
+
+    /// Puts the year of work of each town on the board, where everybody asks for it.
+    fn keep_customs(&mut self, years: Vec<board::YearOfWork>) {
+        self.board.living.grow_to(years.len(), board::LivingLine::default());
+        for (t, year) in years.into_iter().enumerate() { self.board.living[TownId::new(t)].year = year; }
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The

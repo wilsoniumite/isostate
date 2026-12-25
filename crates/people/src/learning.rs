@@ -499,6 +499,20 @@ fn part_of(went: &[Cell], g: &Group) -> f64 {
     n as f64 / (g.grown_ups() + n).max(1) as f64
 }
 
+/// Of the people of an old country who have come to an age, the part that has stopped working by then, year by year by the same rule
+/// ([`rest_at_last`]): with a pension from the age on which the law gives one, and before that as people stop who have put nothing by.
+/// The plan of the first day once had nobody at rest: 19 of 187,700 in 1750 and 342 of 870,200 in 1990, where 41,900 stopped within the
+/// year whom it had counted as hands.
+pub(crate) fn rests_by(ctx: &Ctx, town: &Town, age: f64) -> f64 {
+    let (from, pension) = (ctx.given(&TIRES_FROM), town.times.pension_age);
+    let mut works = 1.0;
+    for a in (from as i32..=age as i32).map(f64::from) {
+        let goes = if pension.is_some_and(|p| a >= p) { ctx.given(&PENSIONED) } else { let r = maths::ease(from, 80.0, a) * ctx.given(&RESTS_ANYHOW); r / (1.0 + r) };
+        works *= 1.0 - goes;
+    }
+    1.0 - works
+}
+
 /// The old stop working when they can live without it, or when nobody wants them. They go
 /// on living in the town, on what they have put by, a pension, their children or the parish.
 fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {

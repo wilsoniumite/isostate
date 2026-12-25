@@ -342,6 +342,33 @@ impl TownFarm {
 }
 
 impl TownFarm {
+    /// What the farms of a country do each kind of work with on the day on which it is laid out, of all that is known there by then. As in any
+    /// other week those of each size have taken to a machine that pays them, and as many of them as would have come round to it since it was
+    /// first known ([`take_up`]); with everything there that it takes, for they have had it for years. `yearly` are the hours of each kind of
+    /// work in a year, by hand, on `farmed_ha` of which families have the part `own`.
+    ///
+    /// The plan had left out every machine that hangs on an idea, so that 72 in 100 people of 1990 were to live from the land behind horses,
+    /// and stood idle on the first evening beside the tractors that the farms had after all.
+    pub fn of_their_year(&mut self, look: &Look, lay: &Lay, town: TownId, yearly: [f32; JOBS], farmed_ha: f64, own: f64, leaves: f64) {
+        (self.yearly, self.farmed_ha, self.small.ha, self.rent) = (yearly, farmed_ha as f32, own as f32, leaves as f32);
+        self.newer.clear();
+        let fleet = vec![1.0; lay.tool_goods.len()];
+        let wage = self.wage as f64;
+        for round in 0..2 {
+            // First what everybody had before, against which the new is weighed.
+            for job in 0..JOBS {
+                let best = |me: &TownFarm, uses: &dyn Fn(IdeaId) -> bool| choose(look, lay, town, job, wage, look.given(&cost::WAITING), me.turns, &fleet, &|_, _| 0.0, uses, &|_, _| 1.0);
+                let (new, old) = (best(self, &|i| self.part_with(look, i) > 0.0), best(self, &|i| self.part_with(look, i) >= ALL_OF_THEM));
+                let part = match lay.helpers.get(new.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
+                    Some(idea) if new.helper != old.helper => self.part_with(look, idea),
+                    _ => 1.0,
+                };
+                (self.tools[job], self.olds[job], self.parts[job]) = (new, old, part);
+            }
+            if round == 0 { take_up(look, lay, town, self); }
+        }
+    }
+
     /// How much of its part of a job a helper could do in the season to come, from nought to one: with the machines, the beasts and the
     /// fuel that lie there, and all of it where what lacks is to be had. By the scarcest of them.
     fn reaches(&self, look: &Look, lay: &Lay, town: TownId, job: usize, h: &HelperLay, does: f64) -> f64 {

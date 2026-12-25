@@ -10,7 +10,7 @@
 use crate::given::*;
 use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN, decade};
 use crate::kit::Kit;
-use crate::group::{RENTS, SALES, SHARES, WAGES};
+use crate::group::{RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::making;
 use crate::near::{IN_TOWN, ON_THE_LAND};
 use crate::town::{Ages, Ctx, Town, year_of};
@@ -46,6 +46,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
             let mut town = Town::plain(&ctx, id, key, warmth);
             if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
+            if let Some(year) = opening.year.get(i) { crate::hours::settle(&ctx, &mut town, year.custom); }
             if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &by_age, &mut town, &mut me.places, tray); }
             for g in &mut town.groups { g.plans = opening.past.plans as f32; }
             me.towns.push(town);
@@ -167,7 +168,8 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         hands(ctx, town, &mut g);
         let heads = g.heads() as f64;
         // What it lives on until it has seen a few weeks of its own.
-        for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (if kind.lives == LivesOn::Property { RENTS } else { SHARES }, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
+        let third = match kind.lives { LivesOn::Property => RENTS, LivesOn::Savings => RELIEF, _ => SHARES };
+        for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (third, way.folk.income[2])] { g.income[kind] = (pounds * heads) as f32; }
         g.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
         for (n, gate) in ctx.kit.gates.iter().enumerate() {
             if let crate::kit::Gate::Joined(h) = gate { g.gates[n] = way.folk.joined.iter().find(|j| j.0 == ctx.kit.goods[*h as usize].good).map_or(0.0, |j| j.1) as f32; }
@@ -461,7 +463,7 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     let at_work = |born: i16| (20.0..ctx.given(&RESTS_FROM)).contains(&(ctx.now - born as f64 - 5.0));
     let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| at_work(d.0) && d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
     let mut out = Vec::new();
-    for (n, folk) in year.folk.iter().enumerate() {
+    for (n, folk) in year.folk.iter().enumerate().filter(|f| f.1.lives != LivesOn::Savings) {
         let mut heads = folk.share * all;
         if working.is_empty() { continue; }
         // One man who mends clocks lives by something else as well, or there are a dozen here and none
@@ -483,6 +485,14 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
             ((ends.clone().min().unwrap_or(i16::MIN), ends.max().unwrap_or(i16::MAX)), heads / there.max(1.0))
         };
         out.push(Way { folk, born, share, rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) });
+    }
+    // Those at rest are the old: of each decade so many beside the others as have stopped by that age.
+    if let Some(folk) = year.folk.iter().find(|f| f.lives == LivesOn::Savings && f.share > 0.0) {
+        for (born, _) in decades {
+            let part = crate::learning::rests_by(ctx, town, ctx.now - *born as f64 - 5.0).min(0.99);
+            let others: f64 = out.iter().filter(|w: &&Way| w.folk.lives != LivesOn::Savings && (w.born.0..=w.born.1).contains(born)).map(|w| w.share).sum();
+            if part > 0.0 && others > 0.0 { out.push(Way { folk, born: (*born, *born), share: others * part / (1.0 - part), rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) }); }
+        }
     }
     out
 }

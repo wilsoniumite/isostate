@@ -13,7 +13,7 @@ use crate::shelf::{Wanes, cube, keeps, most_of, parts, wanes};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
-use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start};
+use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start, YearOfWork};
 
 /// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
 const HEADS_A_HOME: f64 = 3.2;
@@ -113,7 +113,11 @@ impl Folk {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
         let mut g = Group::new(GroupId(0), kind, key_of("the usual household"), ctx.look.chance, ctx.day, ctx.look.givens, &self.kit);
         let this_year = year_of(ctx.day).floor() as i16;
-        for (age, n) in share_out(CROWD, &self.by_age).into_iter().enumerate() {
+        // Those who have stopped working are old and have nobody at home, and among the others they are missing.
+        let rests = |age: usize| crate::learning::rests_by(ctx, town, age as f64 + 0.5);
+        let old = lives == LivesOn::Savings;
+        let by_age: Vec<f64> = self.by_age.iter().enumerate().map(|(age, n)| n * if old { rests(age) } else { 1.0 - rests(age) }).collect();
+        for (age, n) in share_out(CROWD, &by_age).into_iter().enumerate() {
             let born = this_year - 1 - age as i16;
             let stay = (n as f64 * (1.0 - maths::ease(14.0, 27.0, age as f64))).round() as i64;
             if stay > 0 {
@@ -309,6 +313,12 @@ impl Households for Folk {
         let kitchen = hours.kitchen.min((busy(pays[2]) - own - other).max(0.0));
         HandHours { own, other, kitchen, house: hours.house }
     }
+    fn year_by_now(&self, look: &Look, town: TownId, hands: &[(f64, f64, f64)]) -> YearOfWork {
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let town = &self.towns[town.index()];
+        let (sum, all) = hands.iter().fold((0.0, 0.0), |s, (n, hour, rest)| (s.0 + n * crate::hours::would_like(&ctx, town, *hour, *rest), s.1 + n));
+        if all > 0.0 { crate::hours::by_then(&ctx, town, sum / all) } else { cost::usual_year(look.givens) }
+    }
     fn basket(&self, look: &Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket { self.buys(look, town, lives, trade, school, pounds) }
     fn farmers(&self, look: &Look) -> f64 {
         // Whoever has come to new land has come for a farm. Nobody there has had time to be anybody's hand.
@@ -342,6 +352,21 @@ impl Households for Folk {
     }
     fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
+    fn at_rest(&self, look: &Look, town: TownId) -> [f64; 2] {
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let town = &self.towns[town.index()];
+        let all: f64 = self.by_age.iter().sum::<f64>().max(1e-9);
+        let (mut rest, mut pensioned) = (0.0, 0.0);
+        for (age, n) in self.by_age.iter().enumerate() {
+            let part = n * crate::learning::rests_by(&ctx, town, age as f64 + 0.5);
+            rest += part;
+            if town.times.pension_age.is_some_and(|p| age as f64 >= p) { pensioned += part; }
+        }
+        if rest <= 0.0 { return [0.0; 2]; }
+        // A pension is so large a part of what a labourer has; and nobody lets his mother have less than a plain living.
+        let pension = look.board.effects.to(None, "law.pension", None).unwrap_or(0.0) * self.kit.common.map_or(0.0, |t| cost::wage(look, town.id, t)) * cost::year_hours(look, town.id);
+        [rest / all, (pension * pensioned / rest).max(town.plain_living())]
+    }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
         // Landlords everywhere, masters where there is a town to sell in. Where everybody can have ground for nothing nobody lives from
         // letting it.

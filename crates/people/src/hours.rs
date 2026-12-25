@@ -287,26 +287,39 @@ fn all_would(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<f64> {
     (hands > 0.0).then(|| sum / hands)
 }
 
-/// An old country that opens later than 1750 has kept its customs for as long, and they have gone where
-/// its people would have them; they may have agreed on the day for as long as the law has let them, and
-/// women have come to a man's pay for as long as it has asked for that.
-pub(crate) fn settle(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
-    let Some(wish) = all_would(ctx, town, groups) else { return };
-    town.settled = true;
-    let years = ctx.now - calendar::FIRST_YEAR as f64;
-    let union = town.times.union;
-    // Years for which the law has said so, by the year in which it says it by itself.
-    let for_years = |what: &str, to: f64| {
-        let answers = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers);
-        let since = answers.filter(|a| a.effects.iter().any(|e| e.what == what && e.to == Some(to))).filter_map(|a| a.year).min();
-        ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64
-    };
-    let agreed = if union >= 1.0 { for_years("law.union", union) } else { 0.0 };
-    if town.times.equal_pay { town.open = 1.0 - maths::exp(-for_years("law.women_pay", 1.0).max(0.0) / ctx.given(&GENERATION)) as f32; }
-    let weeks = |years: f64| (years * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
-    let mut year = town.custom;
-    for left in (0..weeks(years)).rev() { moves(ctx, &mut year, wish, left < weeks(agreed)); }
-    town.custom = year;
+/// Years for which the law has said something in an old country, by the year in which it says it by itself.
+fn for_years(ctx: &Ctx, what: &str, to: f64) -> f64 {
+    let answers = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers);
+    let since = answers.filter(|a| a.effects.iter().any(|e| e.what == what && e.to == Some(to))).filter_map(|a| a.year).min();
+    ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64
+}
+
+/// An old country that opens later than 1750 has kept its customs for as long, and they have gone where its people would have them. How far
+/// that is the plan of the first day knows, which reckoned with those hours ([`by_then`], [`board::TownYear::custom`]). And women have come to
+/// a man's pay for as long as the law has asked for that.
+pub(crate) fn settle(ctx: &Ctx, town: &mut Town, custom: YearOfWork) {
+    if custom.hours > 0.0 { town.custom = custom; }
+    if town.times.equal_pay { town.open = 1.0 - maths::exp(-for_years(ctx, "law.women_pay", 1.0).max(0.0) / ctx.given(&GENERATION)) as f32; }
+}
+
+/// Hours a year that somebody would like to work who is paid so many pounds for one, when an hour of rest is worth so many to him, if he
+/// is at work all the year ([`board::Basket::rest`]).
+pub(crate) fn would_like(ctx: &Ctx, town: &Town, hour: f64, rest: f64) -> f64 { wishes(ctx, hour / rest.max(1e-12) * town.times.rest) }
+
+/// What has become by now of the year of work of 1750 in a town whose people would like to work so many hours today. They have come to
+/// wish for that little by little, as their pay did: in 1750 custom and wish were one, as far as anybody knows, and in the years between
+/// the wish has gone from the one to the other by the same part each year. People could agree among themselves for as long as the law has
+/// let them.
+///
+/// All of it once happened in the first week, by what people wished on their first evening and as if they had wished it since 1750: a hand
+/// of 1900 worked 1,905 hours in place of the 2,668 for which the country had been laid out.
+pub(crate) fn by_then(ctx: &Ctx, town: &Town, wish: f64) -> YearOfWork {
+    let weeks = |years: f64| (years.max(0.0) * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
+    let agreed = if town.times.union >= 1.0 { weeks(for_years(ctx, "law.union", town.times.union)) } else { 0 };
+    let (all, mut year) = (weeks(ctx.now - calendar::FIRST_YEAR as f64), cost::usual_year(ctx.look.givens));
+    let (usual, by) = (year.all(), maths::ln((wish / year.all()).max(0.05)) / all.max(1) as f64);
+    for n in 0..all { moves(ctx, &mut year, usual * maths::exp(by * n as f64), all - n <= agreed); }
+    year
 }
 
 /// A week in the life of a custom: people would like to work so many hours in a year, and they may agree
