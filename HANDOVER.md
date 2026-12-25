@@ -59,7 +59,7 @@ a workflow of its own: a builder, then a second pair of eyes that tries to refut
 before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
 their branches are not merged, their brief is.
 
-**State of 25 December, half past ten in the evening.** 0.15.0 is out or about to be (`gh release view v0.15.0`; if it is still a draft and the run of `pack.yml` is green, `gh release edit v0.15.0 --draft=false`). The week's usage stood at some 94 in 100, renewed on 31 December;
+**State of 25 December, half past ten in the evening.** 0.15.0 is out. The week's usage stood at some 94 in 100, renewed on 31 December;
 Stella expects some on Sunday, 27 December. **One builder is still at work: `own_measure`** (row 0f, the piece that matters most): copy `D:/WS/isostate-work/copies/own-measure`, branch `piece/own-measure`, tags `ready/own-measure-N`; after it a second reader. If it was cut off, its commits
 stand: read them, take main in, prove with `prove2.sh NAME late1` (all parts side by side, some half an hour), then merge. It touches how everybody lives, so walk through both beginnings after it (`scratch/manager/look014/walk.txt` and `look0141/walk.txt`), and give it a version of its own.
 After that, in this order: towns that hardly grow (G9), the works of a later year that stand idle within a quarter (G3), `true_sums` (G8), the investigation of row 0g (why an hour makes no more in 1799 than in 1750), `pages_sorted` (G7), and the great looking-around (G11) before
