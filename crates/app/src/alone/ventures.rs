@@ -17,6 +17,8 @@ pub(crate) const VENTURES: Command = Command {
         "
 iso-run ventures: lives some years and follows every works that somebody founds, from his sum to its end.
 A works of which only a step stands, the weaving shed of a tailor, counts as rising.
+Whoever joins a row of small works that is there already founds no works of his own, and is not in the table: most of the
+small ones do that. How many plants such rows and other works have added is told below it.
 At the end it says how many were founded because they paid at the prices of the day, how many because their founder
 makes himself what is dear, how many because he counted on others, and how many against all sums; what stands of each,
 what coin was lost, and which works stand that nobody could have founded otherwise. And of the firms that could
@@ -174,6 +176,17 @@ fn where_they_are(world: &World, was: &[Venture], from: Day, reasons: &Reasons) 
         if let Party::Works(w) = p.for_whom { of.entry(w).or_default().push(id); }
     }
     let new: Vec<&Venture> = was.iter().filter(|v| v.origin.is_some_and(|o| o.on >= from)).collect();
+    // Of works that nobody new has founded: how many plants were begun in rows of small ones and in others, and how many of them finished.
+    let mut added = [[0u32; 2]; 2];
+    for (w, plants) in of.iter().filter(|(w, _)| !new.iter().any(|v| v.works == **w)) {
+        let kind = &mut added[!was.get(w.index()).is_some_and(|v| v.small) as usize];
+        for p in plants.iter().map(|p| &board.projects[*p]).filter(|p| p.since >= from) {
+            kind[0] += 1;
+            kind[1] += (p.state == ProjectState::Finished) as u32;
+        }
+    }
+    let [rows, others] = added;
+    println!("Beside these {} plants were begun in rows of small works that nobody new had founded, {} of them finished, and {} in other works, {} finished", rows[0], rows[1], others[0], others[1]);
     let none = new.iter().filter(|v| !of.contains_key(&v.works));
     let gone = none.clone().filter(|v| v.state == WorksState::Gone).count();
     println!("Of all of them the list never filled for {gone}, and is open for {}; with the builders:", none.count() - gone);
