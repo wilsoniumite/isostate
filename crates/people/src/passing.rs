@@ -652,6 +652,7 @@ impl People {
         g.drawer += old.drawer;
         g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
         g.put_in.extend(old.put_in);
+        g.at_bank.extend(old.at_bank);
         g.recount = true;
         g.touched = look.day;
         g.tidy();

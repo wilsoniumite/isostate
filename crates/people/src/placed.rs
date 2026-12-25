@@ -47,9 +47,9 @@ pub(crate) struct Placed {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct PutIn { pub with: Party, pub coin: Coin, pub day: Day }
 
-/// What a bank keeps for a group, and how much of that it has given up for lost, because the doors are shut.
+/// A claim of a group on a bank, and how much of it is given up for lost, because the doors are shut.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct AtBank { pub deal: DealId, pub key: Key, pub coin: Coin, pub given_up: Coin }
+pub(crate) struct AtBank { pub deal: DealId, pub key: Key, pub given_up: Coin }
 
 /// A group looks at what it has out once a week.
 const WEEK: f64 = 7.0 / calendar::DAYS_IN_YEAR as f64;
@@ -214,33 +214,39 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
 
 /// What lay at a bank for one more week, savings and notes, and what of it is lost since the last look or has come back.
 fn at_bank(ctx: &Ctx, g: &mut Group) -> (f64, f64) {
-    let look = &ctx.look;
+    let (look, who) = (&ctx.look, g.party());
     let was = std::mem::take(&mut g.at_bank);
     let (mut risked, mut lost) = (Coin::NONE, Coin::NONE);
     let mut now: Vec<AtBank> = Vec::with_capacity(was.len());
-    for id in look.books.is_owed(g.party()) {
+    for id in look.books.is_owed(who) {
         let deal = look.books.deal(id);
         let (Terms::Savings { owed }, Party::Bank(bank)) = (&deal.terms, deal.from) else { continue };
-        let before = was.iter().find(|w| w.deal == id && w.key == deal.key).copied();
-        let mut line = AtBank { deal: id, key: deal.key, coin: *owed, given_up: Coin::NONE };
-        if look.books.is_shut(bank) {
+        let before = was.iter().find(|w| w.deal == id && w.key == deal.key);
+        let shut = look.books.is_shut(bank);
+        if shut {
             // Its notes became such a claim on the day the doors were shut. An older one that is new here was inherited, or came with
             // somebody who has moved in: he lost it then, and brought that along too.
-            let new = before.map_or(ctx.day - deal.since <= 2 * ROUND, |b| !b.given_up.is_some());
-            lost += if new { *owed } else { before.map_or(Coin::NONE, |b| *owed - b.given_up) };
-            line.given_up = *owed;
+            if before.map_or(ctx.day - deal.since <= 2 * ROUND, |b| !b.given_up.is_some()) { lost += *owed; }
         } else {
             // It has opened again.
             lost -= before.map_or(Coin::NONE, |b| b.given_up);
             risked += *owed;
         }
-        now.push(line);
+        now.push(AtBank { deal: id, key: deal.key, given_up: if shut { *owed } else { Coin::NONE } });
     }
-    // One that was paid out to the last penny has come back; of one that was wound up with something still owed that much never will.
-    for b in was.iter().filter(|b| b.given_up.is_some() && !now.iter().any(|n| n.deal == b.deal && n.key == b.key)) {
-        let Some(deal) = look.books.get_deal(b.deal).filter(|d| d.key == b.key && d.to == g.party()) else { continue };
-        if let Terms::Savings { owed } = deal.terms { lost += owed - b.given_up; }
+    // What is owed no longer has come back; and of a house that was wound up with something still owed that much never will. All that lies behind the
+    // same doors is one sum, since two claims become one when two households do. If more is owed than was given up, somebody else had lost it.
+    let mut behind: Vec<(Party, Coin, Coin)> = Vec::new();
+    for b in was.iter().filter(|b| b.given_up.is_some()) {
+        let Some(deal) = look.books.get_deal(b.deal).filter(|d| d.key == b.key && d.to == who) else { continue };
+        let Terms::Savings { owed } = deal.terms else { continue };
+        if now.iter().any(|n| n.deal == b.deal && n.key == b.key && !n.given_up.is_some()) { continue; }
+        match behind.iter_mut().find(|x| x.0 == deal.from) {
+            Some(x) => (x.1, x.2) = (x.1 + b.given_up, x.2 + owed),
+            None => behind.push((deal.from, b.given_up, owed)),
+        }
     }
+    for (_, given_up, owed) in behind { lost -= (given_up - owed).at_least_none(); }
     if let Some(p) = g.purse.and_then(|p| look.books.get_purse(p)) { risked += p.paper.iter().map(|n| n.1).sum::<Coin>(); }
     g.at_bank = now;
     (risked.to_f64() * WEEK, lost.to_f64())
