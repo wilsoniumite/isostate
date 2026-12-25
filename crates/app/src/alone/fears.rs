@@ -28,8 +28,8 @@ that they work up.
 
   --days N            lives so many days (default 365)
   --every N           a row for each town every so many days (default 7)
-  --talk WHO          all (as in the game), home (people hear only their own town) or nobody: a history in which nobody hears
-                      what others have been through, to lay beside the first
+  --talk WHO          all (as in the game), home (people hear only their own town), losses (of everything but what came of works) or
+                      nobody: a history in which nobody hears what others have been through, to lay beside the first
   --edits FILE        changes made on the way
   --out FILE          the sheet (default: printed)
   --founded           at the end: every works that somebody founded, on a line of its own with commas: the day, the kind of thing, the good,
@@ -54,7 +54,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let days: i32 = args.number("days", 365)?;
     let every: i32 = args.number("every", 7)?.max(1);
-    let talk = match args.text("talk")?.as_deref() { None | Some("all") => Talk::ToAll, Some("home") => Talk::AtHome, Some("nobody") => Talk::ToNobody, Some(x) => return Err(format!("--talk {x}: all, home or nobody")) };
+    let talk = match args.text("talk")?.as_deref() { None | Some("all") => Talk::ToAll, Some("home") => Talk::AtHome, Some("nobody") => Talk::ToNobody, Some("losses") => Talk::NotOfWorks, Some(x) => return Err(format!("--talk {x}: all, home, losses or nobody")) };
     let (out, whose, moods) = (args.text("out")?, args.flag("whose"), args.text("moods")?);
     let founded = args.flag("founded");
     let edits = Edits::from(args)?;

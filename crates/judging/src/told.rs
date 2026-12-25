@@ -144,6 +144,9 @@ impl Heard {
         if told.began > 0.0 { self.own_came += share / told.began; }
     }
 
+    /// As if nobody had said what came of anything that somebody began: for a history to be laid beside another.
+    pub fn forgets_works(&mut self) { (self.came, self.own_came) = (Vec::new(), 0.0); }
+
     pub fn hears_short(&mut self, told: &[(Of, Short)], share: f64, at_home: bool) {
         let list = if at_home { &mut self.home } else { &mut self.far };
         // Both stand in the same order.

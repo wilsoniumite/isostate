@@ -229,10 +229,10 @@ pub struct HasHeard {
     pub hope: f32,
 }
 
-/// Who tells others what he has been through. Everybody does. The other two are for a history to be laid beside that one, and
-/// nobody sets them in a game.
+/// Who tells others what he has been through. Everybody does. The others are for a history to be laid beside that one, and
+/// nobody sets them in a game: people hear only their own town, or nobody, or everything but what came of works.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Talk { #[default] ToAll, AtHome, ToNobody }
+pub enum Talk { #[default] ToAll, AtHome, ToNobody, NotOfWorks }
 
 /// The page itself.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -398,6 +398,7 @@ impl Board {
                 if let Some(until) = self.heard_until(here, lives, e.town) { of_town(e.town, lives, e.share[lives as usize] as f64, until); }
             }
         }
+        if self.hearing.talk == Talk::NotOfWorks { out.lives.iter_mut().for_each(Heard::forgets_works); }
         out.hope = out.lives[LivesOn::Business as usize].hopes(givens, self.day, Key::default(), &Lived::default(), 0.0) as f32;
         out
     }
@@ -441,7 +442,7 @@ impl Board {
     pub fn tales(&self, here: TownId, who: Option<LivesOn>, of: Of) -> Vec<Tale> {
         let Some(line) = self.hearing.towns.get(here).filter(|_| self.hearing.talk != Talk::ToNobody) else { return Vec::new() };
         let (lives, began) = (who.unwrap_or(LivesOn::Business), self.hearing.began());
-        let far = line.from.iter().filter(|_| self.hearing.talk == Talk::ToAll).filter_map(|e| Some((e.town, e.share[lives as usize] as f64, self.heard_until(here, lives, e.town)?)));
+        let far = line.from.iter().filter(|_| self.hearing.talk != Talk::AtHome).filter_map(|e| Some((e.town, e.share[lives as usize] as f64, self.heard_until(here, lives, e.town)?)));
         let tale = |(town, share, until): (TownId, f64, Day)| {
             let told = self.hearing.told.get(town)?.on(until, began)?;
             let kinds = self.kinds_heard(town, lives);
