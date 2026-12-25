@@ -236,8 +236,6 @@ impl World {
     pub fn givens(&self) -> &Givens { &self.givens }
     /// The number that all its luck comes from.
     pub fn seed(&self) -> u64 { self.seed }
-    /// From tomorrow all luck falls otherwise. For trials that go on several times from one kept region; no game does this.
-    pub fn turn_the_luck(&mut self, seed: u64) { self.seed = seed; }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Where a good is dearer in one town than bringing it from the next would make it, and what the merchants say.
