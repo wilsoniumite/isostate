@@ -231,6 +231,10 @@ pub enum GroundInk {
     Glacier,
 }
 
+/// How hard it rains in the picture of a month with so many millimetres, 0 to 1. Below 25 it is fair whenever one looks;
+/// at 175 it is as wet as a picture gets. In the cold it comes down as snow.
+pub fn falls(rain_mm: f32) -> f32 { ((rain_mm - 25.0) / 150.0).clamp(0.0, 1.0) }
+
 /// One piece standing somewhere.
 #[derive(Clone, Copy, Debug)]
 pub struct Placed {
@@ -336,6 +340,9 @@ impl Stage {
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// Patches that could not be laid because of a fault in this program: where they belong there is a hole in the land. For
+    /// pictures and checks that are taken by command.
+    pub fn given_up(&self) -> usize { stage::given_up(self) }
     /// All patches of which anything is seen, each once.
     pub fn patches(&self) -> &[Arc<Patch>] { &self.patches }
     /// Which of them is seen where. No two of these squares lie over one another.

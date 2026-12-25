@@ -1533,6 +1533,7 @@ fn pictures() -> Result<String, String> {
     let mut stage = Stage::usual();
     let land = photograph(&mut painter, &mut stage, &player.record(), &sight, &camera("--at largest")?, size)?;
     let land = filled(land, "land.png")?;
+    if stage.given_up() > 0 { return Err(format!("{} patches of the land could not be laid", stage.given_up())); }
     // The land comes in patches, the smaller the nearer. From this near the largest ones would
     // be a bare map without a tree on it, and still have colours enough.
     let finest = stage.patches().iter().map(|p| p.wide_m).fold(f32::INFINITY, f32::min);
