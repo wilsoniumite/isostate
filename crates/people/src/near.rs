@@ -61,8 +61,9 @@ pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
                 let n = hours_a_day.to_f64();
                 hours = [hours[0] + n * (1.0 - out), hours[1] + n * out];
             },
-            // A master lives by his works, and a merchant by his store.
-            Terms::Owned { of: of @ (Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Bank(_)), parts } if g.kind.lives == LivesOn::Business => {
+            // A master lives by his works, a merchant by his store, and whose the great farm is out on it. (By the parts as they are written, which
+            // are a thousand of a merchant's house and some hundreds of a farm.)
+            Terms::Owned { of: of @ (Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Bank(_) | Party::Farms(_)), parts } if g.kind.lives == LivesOn::Business => {
                 let n = parts as f64;
                 all_owned += n;
                 if let Some(out) = place(of) { owns = [owns[0] + n * (1.0 - out), owns[1] + n * out]; }

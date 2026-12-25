@@ -131,7 +131,7 @@ each in the code first: some were done by their owner in the same hour.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
-* **Towns lost people to the land, and do no more** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
+* **Towns lost people to the land: most of it was the count, and in the largest region they still shrink a little** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
   rooms elsewhere made the difference, who came and went, who was born and died there, what each town makes; treaty **Where somebody has his room**). In Averil Taronmeet went from 26,645 people in its first week to 16,081 in June 1750, and its streets
   had been laid for some 15,700: nobody had gone. (1) Servants were counted by the rooms of the few of their trade who rent, and on the first evening nearly all of them were taken to live in, so three stood in a room. (2) Every room of a
   market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now (Taronmeet 14,064, 16,313 in June and 17,674 in December):
@@ -139,23 +139,30 @@ each in the code first: some were done by their owner in the same hour.
   | in the streets, of 100 people | 1 January 1750 | end of June | end of December | end of 1751 |
   |---|---|---|---|---|
   | Averil, before | 21.6 | 12.4 | 12.8 | |
-  | Averil | 11.9 | 12.2 | 12.6 | 12.0 (before (4)) |
+  | Averil | 11.9 | 12.2 | 12.6 | 11.8 (second pair of eyes) |
   | planet 5, before | 14.1 | 11.4 | 11.0 | |
   | planet 5 | 10.5 | 11.4 | 11.2 | 11.0 |
   | planet 7, before | 13.6 | 10.9 | 11.5 | |
   | planet 7 | 11.0 | 11.4 | 11.4 | 11.8 |
 
+  (The rows "before" are the board's count, which put servants where few of them were; by the tool's count planet 5 had 13.1 and planet 7 13.6 on the first day.)
+
   (4) Nobody built in the streets of a town, where a room lets for a third to a half more than in a village: whoever thought of it saw all the houses of the villages waiting before him for the same doors (`would_come`). Now he counts those who build where rents are as high (`Today::still_take`). To the end of 1754, planets 5 and 7: rooms built in the
   streets 1,300 and 1,700 where it was 330 and 320, in the lanes 7,900 and 7,600 where it was 12,700 and 13,000; of a hundred people 11.2 and 11.8 live in towns, and it would be 9.9 and 10.3. Those are one luck each. After the
   second pair of eyes, with two lucks each: 1,250 to 2,000 rooms in the streets, 5,800 to 13,200 in the lanes, 10.6 to 11.0 of a hundred people in towns. So the towns about hold their part and do not gain.
+  **In Averil (4) does nothing for two years:** of all rooms begun in its streets 21 were finished by the end of 1751, 5,100 waited, and 2,200 of 114,100 were gone. Its towns went from 128,700 people at the end of 1750 to 121,900 a year later, and
+  Taronmeet from 16,647 to 15,569.
 
-  Left open: (a) **Whoever builds in a town is served no sooner.** He counts only those who build in the streets, but at the joiner's whoever has waited longest gives most (`building`, `go_on`): half of the houses finished in the streets took 19 months and in
+  Left open: (0) **Clerks and masters are no more in town than before.** Of those who live by an office 35 in 100 were in the streets of planet 5 at the end of 1750 before the piece, 37 after it and 27 at the end of 1754; on the first day it is 42 now
+  and was 86. Of those with a business 27, 36 and 15, and on the first day 4, for the owners of the merchants' houses are only found when these first pay out (`trade`, `find_owner`), so nobody knows yet that their work is in the town. Only farm people left
+  the streets for good (4.0 in 100 of them before, 1.8 now). Half of those bound to the town live in lanes from which one can walk to work (`TownLine::near`), and offices are founded in the villages; which of the two it is was not followed. What a master owns is weighed by parts, and
+  these are a thousand of a merchant's house and some hundreds of a farm (`near.rs`, `works_at`). (a) **Whoever builds in a town is served no sooner.** He counts only those who build in the streets, but at the joiner's whoever has waited longest gives most (`building`, `go_on`): half of the houses finished in the streets took 19 months and in
   the lanes 16 (planet 7; planet 5 18 and 18; `iso-run housing`), and all of them had meant to wait for a season. Tried: he counts whoever will still give more than he by then. In four runs 320 to 530 rooms were built in the streets, and they were
   finished no sooner. (a2) **What is finished in the streets are sod houses**: on planet 5 at least 1,750 of 1,905 to the end of 1754, and of 634 plain town houses that were begun one, while 579 were given up. Why fewer rooms were built in all in the two runs above is
   not known; with two lucks each it is no rule. (a3) **In the first two years old houses in the streets are pulled down for better ones that then wait**: 1 to 2 in 100 rooms of a town are gone for so long (`streets.rs`, `replace`, believes the mason's four months until enough houses have been late). Tried and left out: of a kind that nobody has built yet he thinks as of all others here; on planet 5 more rooms were built by it and on planet 7 fewer, one luck each. (b) What the plan of the first day gives a head in rooms is less than what
   stands there (see *A roof of one's own*, a), so in Averil three rooms in ten are empty in the first week, in streets and lanes alike, and let by June. (c) `STREETS_OR_LANES` (how unlike families are in what the one or the other is worth to them) and `MOVES_FOR_WORK_WEEKS` are guesses that carry weight. What a room in the streets has beside its rent and the way to market is not in the choice: the parks and churches there (`treats`), a well at the door, and more fever and smoke. (d) Merchants let two in three of their carters go
   between January and April 1750 (59,900 hours a day in the streets of planet 5, 22,600 in April): that is most of the work that is only in a town, and the first day may give them too many (`trade`). (e) A family is one lot: a carter's wife who spins goes where he goes, and a farmer's daughter in service in the town
-  is of the town only while she lives in. (f) A town of 1750 bears 45 and buries 35 to 46 of a thousand in a year, the land 43 and 24 to 27, so it takes in a few and hardly lives by them yet.
+  is of the town only while she lives in. (f) A town of 1750 bears 45 and buries 35 to 46 of a thousand in a year, the land 43 and 24 to 27, so it takes in a few and hardly lives by them yet. In Averil its towns buried 50 and bore 46 in 1751, most of it one town with a fever.
   England about 1750 had 15 to 21 in 100 in towns of over 5,000, a tenth of all in London; no region has such a town, so 12 in 100 is no fault by itself (`IN_TOWNS`).
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
