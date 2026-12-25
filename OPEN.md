@@ -134,16 +134,16 @@ each in the code first: some were done by their owner in the same hour.
 * **Towns lost people to the land, and do no more** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
   rooms elsewhere made the difference, who came and went, who was born and died there, what each town makes; treaty **Where somebody has his room**). In Averil Taronmeet went from 26,645 people in its first week to 16,081 in June 1750, and its streets
   had been laid for some 15,700: nobody had gone. (1) Servants were counted by the rooms of the few of their trade who rent, and on the first evening nearly all of them were taken to live in, so three stood in a room. (2) Every room of a
-  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now:
+  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now (Taronmeet 14,080, 16,365 in June and 17,520 in December):
 
   | in the streets, of 100 people | 1 January 1750 | end of June | end of December | end of 1751 |
   |---|---|---|---|---|
   | Averil, before | 21.6 | 12.4 | 12.8 | |
-  | Averil | 11.9 | 12.0 | 12.4 | 12.0 |
+  | Averil | 11.9 | 12.2 | 12.7 | 12.0 (November, some hours' work earlier) |
   | planet 5, before | 14.1 | 11.4 | 11.0 | |
-  | planet 5 | 10.4 | 11.6 | 11.0 | 11.4 |
+  | planet 5 | 10.5 | 11.2 | 10.9 | 11.5 |
   | planet 7, before | 13.6 | 10.9 | 11.5 | |
-  | planet 7 | 10.9 | 11.3 | 11.7 | 11.8 |
+  | planet 7 | 11.0 | 11.4 | 11.7 | 12.0 |
 
   Left open: (a) **Nobody builds in the streets of a town.** There a room lets for a quarter to a third more than in a village and for two or three times what a new one costs a year, and in three years 14 to 16 rooms were built in the streets of five towns beside 1,600 (two years, planet 5) and 2,500 (planet 7) in the lanes. So a town holds and
   does not grow: by 1757 the country has a tenth more people and its towns none, and of a hundred people 9.5 live there. In the lanes stand sod houses, quickly made; the houses of a town wait for glass, doors and sawn timber behind a queue that the villages began in the first weeks (`would_come`). Tried and taken back: whoever builds where rents are higher counts
