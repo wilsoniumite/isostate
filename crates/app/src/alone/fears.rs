@@ -33,8 +33,8 @@ that they work up.
   --edits FILE        changes made on the way
   --out FILE          the sheet (default: printed)
   --whose             at the end, for each town: what ran short that its people think of most, and whom they have it from
-  --moods FIGURE      at the end: how far that column of the sheet goes together in two towns, over all pairs, week by week
-                      and from one year to the next; for several, with commas between
+  --moods FIGURE      at the end: how far that column of the sheet goes together in two towns, over all pairs: as it stands, about
+                      its own straight line, week by week and from one year to the next; for several, with commas between
 ",
         setup_help!()
     ),
@@ -194,12 +194,19 @@ fn together(rows: &[(i32, TownId, [f64; COLUMNS.len()])], name: &str, every: i32
         (own > 0.0).then(|| sum(&|x, y| x * y) / own.sqrt())
     };
     let steps = |line: &[f64], by: usize| -> Vec<f64> { line.windows(by + 1).map(|w| w[by] - w[0]).collect() };
+    // Whatever begins to be learnt on the first day climbs everywhere at once for some years, and that is no mood.
+    let sways = |line: &[f64]| -> Vec<f64> {
+        let mid = (line.len() as f64 - 1.0) / 2.0;
+        let mean = line.iter().sum::<f64>() / line.len().max(1) as f64;
+        let (up, wide) = line.iter().enumerate().fold((0.0, 0.0), |(up, wide), (n, x)| { let at = n as f64 - mid; (up + at * (x - mean), wide + at * at) });
+        line.iter().enumerate().map(|(n, x)| x - mean - up / wide.max(1e-9) * (n as f64 - mid)).collect()
+    };
     let pairs = |of: &dyn Fn(&[f64]) -> Vec<f64>| {
         let all: Vec<Vec<f64>> = series.iter().map(|s| of(s)).collect();
         let each: Vec<f64> = (0..all.len()).flat_map(|a| (a + 1..all.len()).map(move |b| (a, b))).filter_map(|(a, b)| alike(&all[a], &all[b])).collect();
         each.iter().sum::<f64>() / each.len().max(1) as f64
     };
     let year = (365 / every).max(1) as usize;
-    println!("{name}: {} towns; as it stands {:.2}, the change from one row to the next {:.2}, over a year {:.2}", series.len(), pairs(&|s| s.to_vec()), pairs(&|s| steps(s, 1)), pairs(&|s| if s.len() > year { steps(s, year) } else { Vec::new() }));
+    println!("{name}: {} towns; as it stands {:.2}, without the straight line in it {:.2}, the change from one row to the next {:.2}, over a year {:.2}", series.len(), pairs(&|s| s.to_vec()), pairs(&|s| sways(s)), pairs(&|s| steps(s, 1)), pairs(&|s| if s.len() > year { steps(s, year) } else { Vec::new() }));
     Ok(())
 }
