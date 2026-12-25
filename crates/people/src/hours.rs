@@ -291,21 +291,31 @@ fn all_would(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<f64> {
 pub(crate) fn settle(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let Some(wish) = all_would(ctx, town, groups) else { return };
     town.settled = true;
-    let years = ctx.now - calendar::FIRST_YEAR as f64;
-    let union = town.times.union;
-    // Years for which the law has said so, by the year in which it says it by itself.
-    let for_years = |what: &str, to: f64| {
-        let answers = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers);
-        let since = answers.filter(|a| a.effects.iter().any(|e| e.what == what && e.to == Some(to))).filter_map(|a| a.year).min();
-        ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64
-    };
-    let agreed = if union >= 1.0 { for_years("law.union", union) } else { 0.0 };
-    if town.times.equal_pay { town.open = 1.0 - maths::exp(-for_years("law.women_pay", 1.0).max(0.0) / ctx.given(&GENERATION)) as f32; }
-    let weeks = |years: f64| (years * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
-    let mut year = town.custom;
-    for left in (0..weeks(years)).rev() { moves(ctx, &mut year, wish, left < weeks(agreed)); }
-    town.custom = year;
+    if town.times.equal_pay { town.open = 1.0 - maths::exp(-for_years(ctx, "law.women_pay", 1.0).max(0.0) / ctx.given(&GENERATION)) as f32; }
+    // The country was laid out for the hours that its people have come to work, where a plan was made for a later year.
+    if !planned(ctx, town.id) { town.custom = since_the_first(ctx, town.custom, wish, town.times.union); }
 }
+
+/// Has the plan of the first day said how long people work here ([`crate::usual::Folk::year_of_work`])?
+pub(crate) fn planned(ctx: &Ctx, town: TownId) -> bool { ctx.look.board.living.get(town).is_some_and(|l| l.year.hours > 0.0) }
+
+/// Years for which the law has said so, by the year in which it says it by itself.
+fn for_years(ctx: &Ctx, what: &str, to: f64) -> f64 {
+    let answers = ctx.look.facts.laws.iter().flat_map(|(_, l)| &l.answers);
+    let since = answers.filter(|a| a.effects.iter().any(|e| e.what == what && e.to == Some(to))).filter_map(|a| a.year).min();
+    ctx.now - since.unwrap_or(calendar::FIRST_YEAR) as f64
+}
+
+/// What becomes of a custom from the first year of the calendar until today, where people would like to work so many hours.
+pub(crate) fn since_the_first(ctx: &Ctx, mut year: YearOfWork, wish: f64, union: f64) -> YearOfWork {
+    let agreed = if union >= 1.0 { for_years(ctx, "law.union", union) } else { 0.0 };
+    let weeks = |years: f64| (years * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
+    for left in (0..weeks(ctx.now - calendar::FIRST_YEAR as f64)).rev() { moves(ctx, &mut year, wish, left < weeks(agreed)); }
+    year
+}
+
+/// Hours a year that somebody would like to work to whom a coin is worth so much (its logarithm), at so many pounds an hour.
+pub(crate) fn would_at(ctx: &Ctx, ln_worth: f64, hour: f64) -> f64 { wishes(ctx, maths::exp(ln_worth) * hour) }
 
 /// A week in the life of a custom: people would like to work so many hours in a year, and they may agree
 /// with one another or not.

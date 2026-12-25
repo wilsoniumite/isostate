@@ -497,7 +497,7 @@ impl Town {
             gave: Vec::new(),
             warmth,
             times: Times::read(ctx, id),
-            custom: cost::usual_year(ctx.look.givens),
+            custom: ctx.look.board.living.get(id).map(|l| l.year).filter(|y| y.hours > 0.0).unwrap_or_else(|| cost::usual_year(ctx.look.givens)),
             settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],

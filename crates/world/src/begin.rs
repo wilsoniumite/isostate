@@ -154,6 +154,8 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
         world.draw_towns(&mut opening);
+        // By now it is known how well its people live, and so how long they have come to work. The rest of the plan is made for those hours.
+        world.years_since_the_first(&opening);
         (opening.year, opening.holds, _) = world.think_out(&opening, Some(found), [half, OPENING], &told)?;
     } else {
         world.draw_towns(&mut opening);
@@ -511,6 +513,16 @@ impl World {
         self.board.effects.region.sort_by(|a, b| a.0.cmp(&b.0));
     }
 
+    /// Puts on the board how long people work in each town of a country that opens in a later year.
+    fn years_since_the_first(&mut self, opening: &Opening) {
+        let years: Vec<board::YearOfWork> = {
+            let look = look!(self);
+            let folk = people::Folk::of(&look, opening);
+            opening.year.iter().enumerate().map(|(t, y)| folk.year_of_work(&look, TownId::new(t), y).unwrap_or_default()).collect()
+        };
+        self.board.living = Table::from_vec(years.into_iter().map(|year| board::LivingLine { year, ..Default::default() }).collect());
+    }
+
     /// What everybody goes by until the first markets have met: every good at the hours in it
     /// by the cheapest way known to anybody here, everything followed back to land and
     /// hands, and every hour at what common work is paid and learning adds.
@@ -526,7 +538,10 @@ impl World {
     /// them.
     fn first_prices(&self, facts: &Catalogue, rents: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<Vec<(WareId, Price)>> {
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
-        let (patience, year_hours) = (self.givens.get(&cost::WAITING), self.givens.get(&cost::YEAR_HOURS));
+        // A machine stands still as long as those who mind it are at home.
+        let of_1750 = self.givens.get(&cost::YEAR_HOURS);
+        let now = if self.board.living.is_empty() { of_1750 } else { cost::usual_day(&self.givens, &self.board) * cost::WORK_DAYS };
+        let (patience, year_hours) = (self.givens.get(&cost::WAITING), now.max(1.0));
         let terms = matter::Terms { learning, patience, year_hours, ..matter::Terms::default() };
         let known = |idea: IdeaId| (0..self.board.known.rows()).any(|t| self.board.knows(TownId::new(t), idea));
         let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| if never[g.index()] { Some((g, f64::INFINITY)) } else { Some((g, fetch[g.index()]?)) }).collect();

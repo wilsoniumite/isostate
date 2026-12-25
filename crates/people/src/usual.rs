@@ -109,6 +109,24 @@ impl Folk {
     pub fn through_the_years(&self, look: &Look, pay: &[(f64, f64)], agree_from: f64, tell: &[f64]) -> Vec<board::YearOfWork> { crate::hours::through_the_years(&Ctx::new(*look, &self.kit, &[], &[], &self.ages), pay, agree_from, tell) }
     pub fn a_home(&self, look: &Look, hour: f64, spared: f64) -> [f64; 2] { crate::hours::a_home(&Ctx::new(*look, &self.kit, &[], &[], &self.ages), hour, spared) }
 
+    /// How long people have come to work in a town by the year in which the game opens, by custom: as in the years that nobody lived
+    /// they would have had it who live as the plan has them ([`crate::hours::since_the_first`]). Without this the plan of 1950 was made
+    /// for people who work 2,668 hours a year, as in 1750. In the first week they went over to 1,900, and of everything that the
+    /// country had been laid out for, clerks, teachers, coal and bread, there was a quarter too little.
+    pub fn year_of_work(&self, look: &Look, town: TownId, year: &board::TownYear) -> Option<board::YearOfWork> {
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let at = self.towns.get(town.index())?;
+        let (mut sum, mut all) = (0.0, 0.0);
+        for f in year.folk.iter().filter(|f| f.lives != LivesOn::Study && f.share > 0.0) {
+            let Some(trade) = f.trade.or(if f.lives == LivesOn::Land { self.kit.field } else { None }) else { continue };
+            let rest = self.buys(look, town, f.lives, f.trade, f.school, f.income.iter().sum()).rest;
+            if rest <= 0.0 || at.times.rest <= 0.0 { continue; }
+            let would = crate::hours::would_at(&ctx, maths::ln(at.times.rest / rest), cost::wage(look, town, trade));
+            (sum, all) = (sum + would * f.share, all + f.share);
+        }
+        (all > 0.0).then(|| crate::hours::since_the_first(&ctx, cost::usual_year(look.givens), sum / all, at.times.union))
+    }
+
     /// A crowd of people of all ages who live in one way, with their children.
     fn crowd(&self, ctx: &Ctx, town: &Town, lives: LivesOn, trade: Option<TradeId>, school: f64) -> Group {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
