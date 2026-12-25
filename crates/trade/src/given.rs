@@ -53,6 +53,8 @@ base::givens! { pub GIVENS:
     RIVALS_DAYS = 91.0, "days", Chosen, "a guess: whoever is behind the counter sees every day what it earns, and one in a season dares";
     /// Which part of a common family's living a house has to gain in a year where others deal in the same, or it is given up.
     LIVES_ON = 0.5, "share", Chosen, "a guess: the wife's garden and a room that is let make up for the rest";
+    /// How long a new house is given before anybody asks whether it feeds a family.
+    TRIED_YEARS = 2.0, "years", Chosen, "a guess: a year to find its trade and a year to live by it. Of owners in the America of 1946 to 1954 a third had gone after one and half after two (comparison/reading/markets.md)";
     /// Towns a house keeps an eye on: the nearest, and beyond them the largest for their distance.
     NEAR_TOWNS = 4.0, "count", Chosen, "a guess: a small view (design page 2), of towns 45 km apart (TOY.md)";
     FAR_TOWNS = 3.0, "count", Chosen, "a guess: a small view (design page 2), of a dozen or two towns (TOY.md)";

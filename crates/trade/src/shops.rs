@@ -16,6 +16,8 @@ pub struct Shop {
     /// Who opened it on his own: `clerk`, `carrier` or `drover`. None for those of the first day and what came out of them.
     pub set_up: Option<&'static str>,
     pub since: Day,
+    /// It has stood long enough to be given up if it earns too little.
+    pub tried: bool,
     /// While it has not found its partners yet: pounds that it asks for, and what whoever set it up thinks that it will earn in a year.
     pub asks: Option<[f64; 2]>,
     /// What it means to sell, and to add to the price of that; what it really gained by its last reckonings, which is what it goes by when
@@ -47,6 +49,7 @@ impl Trade {
                 families: h.families.iter().filter_map(|f| self.common.families.get(*f as usize)).map(|f| f.name.clone()).collect(),
                 set_up: h.set_up.map(|f| match f { Founder::Clerk => "clerk", Founder::Carrier => "carrier", Founder::Drover => "drover" }),
                 since: h.since,
+                tried: h.is_tried(look),
                 asks: h.venture.map(|v| [v.coin as f64, (v.coin * v.earns) as f64]),
                 sells,
                 adds: sells * h.habit.margin.max(0.0),

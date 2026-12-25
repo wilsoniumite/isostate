@@ -529,6 +529,8 @@ impl House {
         }
     }
 
+    /// Has it stood long enough to be asked what it lives on?
+    pub fn is_tried(&self, look: &Look) -> bool { look.day.years_since(self.since) >= look.given(&TRIED_YEARS) }
     /// Pounds a year without which it is given up where others deal in the same.
     pub fn has_to_gain(&self, look: &Look, common: &Common) -> f64 { wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()) * look.given(&LIVES_ON) }
 
@@ -545,7 +547,7 @@ impl House {
         let all_hopes: f64 = self.shelves.iter().map(hopes).sum();
         let came = if all_hopes > 0.0 { self.gains.max(0.0) as f64 / all_hopes } else { 0.0 };
         let brings = |s: &Shelf| hopes(s) * came;
-        let young = look.day.years_since(self.since) < 2.0;
+        let young = !self.is_tried(look);
         if self.worth <= 0.0 && self.shelves.is_empty() && !young {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.nothing") });
             return;
