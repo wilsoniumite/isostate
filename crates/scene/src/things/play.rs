@@ -59,8 +59,11 @@ pub(super) fn room(here: &Here, site: &Site, free: &dyn Fn(Spot) -> bool) -> Opt
                     let p = Pitch { frame: Frame::new(at, frame.angle + if turned { QUARTER } else { 0.0 }), half };
                     let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
                     if !corners.iter().all(|c| inside(p.frame.spot(c.0 * half[0], c.1 * half[1]))) { continue; }
-                    let sees = (-4..=4).all(|a| (-3..=3).all(|c| free(p.frame.spot(half[0] * a as f64 / 4.0, half[1] * c as f64 / 3.0))));
-                    if sees { best = Some((away, p)); }
+                    // Asked so closely that no path slips through between two spots.
+                    const ASKS_M: f64 = 6.0;
+                    let [n, m] = half.map(|h| (h / ASKS_M).ceil() as i32);
+                    let open = (-n..=n).all(|a| (-m..=m).all(|c| free(p.frame.spot(half[0] * a as f64 / n as f64, half[1] * c as f64 / m as f64))));
+                    if open { best = Some((away, p)); }
                 }
             }
         }
