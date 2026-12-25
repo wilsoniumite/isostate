@@ -65,6 +65,8 @@ pub(crate) struct Worked {
     pub goods: Once<Vec<pages::goods::GoodRow>>,
     pub towns: Once<Vec<pages::towns::TownRow>>,
     pub people: Once<pages::people::Folk>,
+    /// All who live here, in town and country, and how many of them in the streets of a town.
+    pub heads: Once<[u32; 2]>,
     pub ideas: Once<Vec<pages::ideas::Stand>>,
     pub making: Once<views::graphs::Plotted>,
     pub outward: Once<views::graphs::Plotted>,

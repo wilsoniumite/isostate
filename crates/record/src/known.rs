@@ -92,11 +92,17 @@ pub(crate) fn begins(r: &mut Record, s: &Sight) {
         new.push(tell(vec![Thing::Town(*t), Thing::Good(*g)], s.board.towns.get(*t).map(|l| l.middle), Said::new(word).with(Arg::Town(*t)).with(Arg::Good(*g)), (!others.is_empty()).then_some(more)));
     }
     let land: f64 = s.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Land).map(|g| (g.women + g.men + g.children) as f64).sum();
+    // On new land there is no town yet, only the market where they have landed.
+    let landed = s.board.towns_alive().max_by_key(|(t, l)| (l.everybody(), std::cmp::Reverse(*t))).filter(|_| towns.is_empty()).map(|l| l.0);
+    let who = match landed {
+        Some(t) => Said::new("record.begins.landed").with(count(all)).with(Arg::Town(t)),
+        None => Said::new("record.begins.people").with(count(all)).with(count(towns.len() as f64)).with(Arg::Number(in_towns / all, Unit::Share)),
+    };
     // Last, so that it stands at the top of the page, which begins with the newest.
     new.push(tell(
         vec![Thing::Region],
         None,
-        Said::new("record.begins.people").with(count(all)).with(count(towns.len() as f64)).with(Arg::Number(in_towns / all, Unit::Share)),
+        who,
         (land > 0.0).then(|| Said::new("record.begins.land").with(Arg::Number(land / all, Unit::Share))),
     ));
     r.told.add(new);
