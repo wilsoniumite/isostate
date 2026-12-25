@@ -57,12 +57,16 @@ impl Banks {
         let mut banks = Banks::default();
         let people = |t: &board::FirstTown| (t.people + t.country_people) as f64;
         let largest = opening.towns.iter().enumerate().max_by(|a, b| people(a.1).total_cmp(&people(b.1)).then(b.0.cmp(&a.0))).map(|t| t.0);
+        // How far the years have come from the time when one country bank served half a million people to that when there was one in every town.
+        const EVERYWHERE: f64 = 1812.0;
+        let on = ((opening.beginning.year - calendar::FIRST_YEAR) as f64 / (EVERYWHERE - calendar::FIRST_YEAR as f64)).clamp(0.0, 1.0);
+        let to_a_bank = look.given(&given::FIRST_BANKS).max(1.0) * maths::pow(look.given(&given::LATER_BANKS).max(1.0) / look.given(&given::FIRST_BANKS).max(1.0), on);
         for (i, first) in opening.towns.iter().enumerate() {
             // `towns` numbers the first towns in the order in which they were planned.
             let town = TownId::new(i);
             let key = key_of(&first.name).and(key_of("bank").0);
             let mut bank = new_house(look, key, town);
-            let has_one = Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / look.given(&given::FIRST_BANKS).max(1.0));
+            let has_one = Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / to_a_bank);
             if has_one {
                 bank.door = Door::Open;
                 bank.wants = Coin::from_f64(look.given(&given::FIRST_OWN));
