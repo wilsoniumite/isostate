@@ -19,6 +19,20 @@ all of them would be some third less, and a single run lies up to a tenth beside
 
 Year by year on planet 7, 1750 to 1754: 39, 54, 68, 73, 76 before, and 38, 51, 60, 61, 62 after. From the third year to the fifth that is 4 in 100 more, for 3 in 100 more people. The aim, a fourth year that is a third quicker, is not reached.
 
+**Eleven years, held against each other by a second pair of eyes** the same morning, with what a thing cost a house put right and builders' plans that sleep (`quick_year`) in as well; the computer as full as before:
+
+| | 1750 | 1752 | 1754 | 1756 | 1758 | 1760 |
+|---|---|---|---|---|---|---|
+| Planet 7, the whole year | 36 | 55 | 54 | 51 | 48 | 57 |
+| · trade | 1.2 | 2.8 | 2.9 | 3.0 | 3.2 | 4.5 |
+| · who trusts whom | 0.6 | 1.4 | 1.4 | 1.5 | 1.6 | 2.3 |
+| Planet 5, the whole year | 52 | 78 | 83 | 98 | 114 | 103 |
+| · trade | 2.0 | 4.6 | 6.8 | 9.7 | 11.9 | 11.5 |
+| · who trusts whom | 0.7 | 2.0 | 3.0 | 4.7 | 7.1 | 8.2 |
+
+On planet 7 the growth has stopped. **On planet 5 it has not:** from 1752 to 1760 people grow by an eighth, the houses from 259 to some 400, and trade and who trusts whom to two and a half and four times what they were. That is the square of the sellers,
+and a cheaper pair does not take it away. What would is that a buyer asks only the few who sell cheapest, or those from whom he has always bought; it changes histories.
+
 **Why it grew.** Three in five of the merchants' houses did not earn half a living and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
 empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
 their number settles.
