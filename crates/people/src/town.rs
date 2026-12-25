@@ -566,37 +566,53 @@ impl Town {
         if self.gone || self.id.index() >= board.towns.len() || self.id.index() >= board.wares.rows() {
             return out;
         }
+        // Each step has its name on the stopwatch (`iso-run run --stopwatch`): nearly a quarter of a year goes by in here.
+        let step = watch!("act/people/the shelf");
         self.shelf.refresh(ctx, self.id, &self.warmth);
+        drop(step);
         self.fade(ctx);
         self.askers_leave(ctx.day);
         // The groups are taken out for the day, so that each can be changed while the rest
         // of the town is looked at.
         let mut groups = std::mem::take(&mut self.groups);
+        let step = watch!("act/people/roofs and ground");
         crate::roofs::day(ctx, self, &mut groups, &mut out);
         if !board.floods.is_empty() { using::wet_larders(ctx, self.id, &groups, &mut out.tray); }
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);
         }
+        drop(step);
         for g in &mut groups {
             if ctx.look.board.holds(g.id).is_some() {
                 own::fresh(ctx, g, &mut out.tray);
             }
             if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.unpacks.is_none_or(|d| ctx.day > d) {
+                let _step = watch!("act/people/a week of a household");
                 self.week_of(ctx, g, &mut out);
             }
         }
+        let step = watch!("act/people/what they buy");
         buying::goods(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/journeys and rooms");
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         crate::roofs::buys_for_it(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/work they offer");
         working::offer(ctx, self, &groups, &mut out.tray);
         crate::servants::hire(ctx, self, &mut groups, &mut out.tray);
         crate::patrons::hire(ctx, self, &mut groups, &mut out.tray);
         season::offer(ctx, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/what they sell");
         making::sell(ctx, self, &mut groups, &mut out.tray);
         own::sell(ctx, self, &groups, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/coin they lend");
         lends::offer(ctx, self, &groups, &mut out.tray);
         crate::roofs::borrow_on_them(ctx, self, &groups, &mut out.tray);
+        drop(step);
         self.groups = groups;
         out
     }
@@ -620,26 +636,42 @@ impl Town {
             working::hands(ctx, self, g);
         }
         // How much they want hangs on what is to be had here too, and that changes by the week.
+        let step = watch!("act/people/a week of a household/heads, promises and accounts");
         purse::heads(ctx, self, g);
         purse::promises(ctx, g, &mut out.tray);
         crate::placed::week(ctx, g);
         crate::servants::week(ctx, g);
         purse::accounts(ctx, g);
+        drop(step);
         // Whose roof is over whom comes before everything that is done in a week: who has none builds.
+        let step = watch!("act/people/a week of a household/the roof");
         rooms::week(ctx, g, &mut out.tray);
         crate::roofs::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/what they use up");
         using::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/what they ran short of");
         crate::stores::lived(ctx, self, g);
+        drop(step);
+        let step = watch!("act/people/a week of a household/their own ground");
         own::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/work and journeys");
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/the bench");
         making::week(ctx, self, g, &mut out.tray);
+        drop(step);
         // Not before its first coin is there: it would take itself for poor.
         let there = g.coin_comes.is_none_or(|day| ctx.day > day);
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {
+            let _step = watch!("act/people/a week of a household/the purse laid out anew");
             purse::reckon(ctx, self, g, &mut out.tray);
         }
+        let step = watch!("act/people/a week of a household/shares, births and what is ahead");
         crate::learning::called(ctx, self, g, out);
         stakes::week(ctx, self, g, &mut out.tray);
         if ctx.due(g.key, g.counted, ctx.given(&COUNTS_DAYS), "count") {
@@ -654,6 +686,7 @@ impl Town {
         if ctx.due(g.key, g.thought, ctx.given(&THINKS_DAYS) * soon, "think ahead") {
             crate::learning::think_ahead(ctx, self, g, out);
         }
+        drop(step);
         g.touched = ctx.day;
     }
 
