@@ -6,7 +6,8 @@
 //! north pole; x goes through the place where the equator meets longitude nought, and -z
 //! through longitude 90 east. Heights stand out from it as many times too tall as was asked.
 //! **The flat map** lies in the plane of x, east, and z, south, with its heights up along y
-//! and longitude nought in the middle: like the ground of a region, seen from above.
+//! and longitude nought in the middle: like the ground of a region, seen from above. It has no
+//! end: the card draws it again beyond each edge, so a region that lies across longitude 180 is seen whole.
 //!
 //! The sea is a surface of its own height, coloured by what lies below it. Colours are red,
 //! green and blue from 0 to 1, as they are written on a page (sRGB).

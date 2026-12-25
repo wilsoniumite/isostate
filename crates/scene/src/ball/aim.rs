@@ -46,7 +46,8 @@ pub(super) fn pick(eye: &BallEye, radius_km: f64, shape: f32, screen: [f32; 2]) 
         if ray.y >= -1e-9 { return None; }
         let at = from + ray * (-from.y / ray.y);
         let (lon, lat) = ((at.x / radius_km).to_degrees(), (-at.z / radius_km).to_degrees());
-        return (lat.abs() <= 90.0 && lon.abs() <= 180.0).then_some(LatLon { lat, lon });
+        // Beyond its end the map goes on with its beginning.
+        return (lat.abs() <= 90.0).then_some(LatLon { lat, lon: (lon + 180.0).rem_euclid(360.0) - 180.0 });
     }
     // The nearer of the two places where the ray goes through the ball.
     let along = -from.dot(ray);
