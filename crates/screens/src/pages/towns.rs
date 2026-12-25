@@ -24,7 +24,8 @@ pub(crate) struct TownRow {
 
 /// What a town is known for: of all that is made there, the thing of which it makes most beyond what a town of its size would, if
 /// it went about as the whole region does. By pounds alone it was clothes nearly everywhere: in winter more hours go into them than into
-/// anything else, and in every town, for its own people. What falls off beside something else, like dung, is nobody's trade.
+/// anything else, and in every town, for its own people. What falls off beside something else, like dung, is nobody's trade, and what cannot be
+/// carried away, like a shave, makes no town known.
 pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
     let b = &s.board;
     if town.index() >= b.wares.rows() { return None; }
@@ -33,7 +34,7 @@ pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
         let l = &b.wares[(t, w)];
         l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())
     };
-    let goods: Vec<(GoodId, WareId)> = find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| find.made_by[*g].iter().any(|r| s.facts.recipes[*r].main() == *g)).collect();
+    let goods: Vec<(GoodId, WareId)> = find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| s.facts.goods[*g].weight_t > 0.0 && find.made_by[*g].iter().any(|r| s.facts.recipes[*r].main() == *g)).collect();
     let here: Vec<f64> = goods.iter().map(|(_, w)| value(town, *w)).collect();
     let everywhere: Vec<f64> = goods.iter().map(|(_, w)| b.towns_alive().map(|(t, _)| value(t, *w)).sum()).collect();
     let part = here.iter().sum::<f64>() / everywhere.iter().sum::<f64>().max(1e-9);
