@@ -18,8 +18,8 @@ pub struct Shop {
     pub since: Day,
     /// While it has not found its partners yet: pounds that it asks for, and what whoever set it up thinks that it will earn in a year.
     pub asks: Option<[f64; 2]>,
-    /// What it sells, and what it adds to the price of that, which is what it goes by when it takes stock; what it really gained by its last
-    /// reckonings; and what feeds one family there.
+    /// What it means to sell, and to add to the price of that; what it really gained by its last reckonings, which is what it goes by when
+    /// it takes stock; and what feeds one family there.
     pub sells: f64,
     pub adds: f64,
     pub gains: f64,
