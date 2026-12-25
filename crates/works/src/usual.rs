@@ -179,6 +179,8 @@ struct Plan<'a> {
     common: Option<TradeId>,
     field: Option<TradeId>,
     new_land: bool,
+    /// By good: does it come off a field, a tree or a beast?
+    off_the_land: Vec<bool>,
 
     /// What is found out.
     y: &'a mut OldYear,
@@ -343,7 +345,8 @@ impl<'a> Plan<'a> {
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
         let mut falls_off = vec![false; facts.goods.len()];
         for r in facts.recipes.rows().iter().filter(|r| !r.forbidden) { for (g, _) in r.makes.iter().skip(1) { falls_off[g.index()] = true; } }
-        for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { falls_off[g.index()] = false; }
+        let mut off_the_land = vec![false; facts.goods.len()];
+        for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { (falls_off[g.index()], off_the_land[g.index()]) = (false, true); }
         for (g, falls) in falls_off.iter_mut().enumerate() { *falls &= felled[g] <= 0.0 && Vec::is_empty(&pits[g]) && ways.iter().all(|t| t[g].is_empty()); }
         // What costs far more than the cheapest is no way of the country. But where the cheapest hangs on what falls off beside
         // something else, the others are held against one another alone, for most of the good will have to come by them.
@@ -400,6 +403,7 @@ impl<'a> Plan<'a> {
             common: facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|(id, _)| id),
             field: facts.trade(FIELD),
             new_land,
+            off_the_land,
             y,
         }
     }
@@ -467,9 +471,10 @@ impl<'a> Plan<'a> {
     /// keeps, for the first year, as far as they cannot have it here.
     fn comes_true(&self) -> Vec<f64> {
         let there = self.made_here();
-        there.into_iter().enumerate().map(|(g, part)| if self.brought(g) { 1.0 } else { part }).collect()
+        there.into_iter().enumerate().map(|(g, part)| if self.brings(g) { 1.0 } else { part }).collect()
     }
-    fn brought(&self, g: usize) -> bool { self.new_land && !fleeting(&self.look.facts.goods[GoodId::new(g)]) }
+    /// Would whoever goes to new land take some of it along?
+    fn brings(&self, g: usize) -> bool { self.new_land && !self.off_the_land[g] && !fleeting(&self.look.facts.goods[GoodId::new(g)]) }
     fn made_here(&self) -> Vec<f64> { self.y.there(self.asks).into_iter().enumerate().map(|(g, n)| (n / self.y.need.iter().map(|t| t[g]).sum::<f64>().max(1e-9)).min(1.0)).collect() }
 
     /// What everybody buys for themselves, by town and good; with what the farms use up, and what
@@ -879,6 +884,7 @@ impl<'a> Plan<'a> {
         let flows = self.flows();
         let hauls = self.hauls();
         let comes = self.comes_true();
+        let brought: Vec<(GoodId, f64)> = self.made_here().into_iter().enumerate().filter(|(g, part)| *part < 1.0 && self.brings(*g)).map(|(g, part)| (GoodId::new(g), 1.0 - part)).collect();
         // What nobody has nobody has in his house either.
         let there = |list: Vec<(GoodId, f64)>| list.into_iter().map(|(g, n)| (g, n * comes[g.index()])).filter(|x| x.1 > 0.0).collect::<Vec<_>>();
         (0..self.towns())
@@ -929,6 +935,7 @@ impl<'a> Plan<'a> {
                 for f in &folk { for (g, n) in self.asks.folk.laid_in(self.look, id, &f.uses) { put(&mut larder, g, n * f.share); } }
                 TownYear {
                     new_land: self.new_land,
+                    brought: brought.clone(),
                     folk,
                     work,
                     wanted,

@@ -179,8 +179,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
         let mut lies = laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land);
-        // Whoever goes where nothing is made takes along what a year uses up of all that he cannot make there: salt, iron, a bolt of cloth.
-        for (good, n) in &mut lies { if new_land && year.makes.iter().all(|m| m.0 != *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1)); } }
+        for (good, n) in &mut lies { if let Some(b) = year.brought.iter().find(|b| b.0 == *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1 * b.1)); } }
         g.given.extend(lies.into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
@@ -387,7 +386,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
         if does < 1.0 || groups[n].benches.len() >= making::BENCHES || groups[n].benches.iter().any(|b| b.steps.first().is_some_and(|s| s.recipe == w.recipe)) { return false; }
         let Some((bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) else { return false };
         // The same holds for the stuff of a bench: iron for the smith, until somebody smelts some.
-        let stuff = if !year.new_land { stuff } else { stuff.into_iter().map(|(good, n)| (good, if year.makes.iter().any(|m| m.0 == good) { n } else { n.max(Amount::from_f64(bench.a_week_of(good) * weeks)) })).collect() };
+        let stuff: Vec<(GoodId, Amount)> = stuff.into_iter().map(|(good, n)| (good, year.brought.iter().find(|b| b.0 == good).map_or(n, |b| n.max(Amount::from_f64(bench.a_week_of(good) * weeks * b.1))))).collect();
         groups[n].benches.push(bench);
         groups[n].given.extend(stuff);
         spare[n] -= does;
