@@ -66,7 +66,7 @@ pub struct Way {
 
 /// A plant that stands in a town, and hours of its hands in a week: with all it could do, as it wishes, and as it goes.
 #[derive(Clone, Copy, Debug)]
-pub struct Plant { pub id: WorksId, pub town: TownId, pub good: GoodId, pub hours: [f64; 3], pub lacks: Option<GoodId>, pub cold: bool, pub no_coin: bool, pub no_hands: bool, pub poor: bool }
+pub struct Plant { pub id: WorksId, pub town: TownId, pub good: GoodId, pub recipe: RecipeId, pub count: u32, pub runs: [f64; 3], pub river: Option<ReachId>, pub hired: f64, pub hours: [f64; 3], pub lacks: Option<GoodId>, pub cold: bool, pub no_coin: bool, pub no_hands: bool, pub poor: bool }
 
 impl Works {
     /// Every plant that stands, for whoever asks what holds it up.
@@ -77,7 +77,7 @@ impl Works {
             for l in &w.lines {
                 let hours: f64 = l.sum.hands.iter().map(|h| h.1).sum();
                 out.push(Plant {
-                    id, town: w.town, good: l.main(look.facts), hours: [l.most(look.facts) * hours, l.wished * hours, l.runs * hours], cold: l.cold.is_some(),
+                    id, town: w.town, good: l.main(look.facts), recipe: l.recipe, count: l.count, runs: [l.most(look.facts), l.wished, l.runs], river: w.river.map(|r| r.0), hired: if w.lines.len() == 1 { have } else { have / w.lines.len() as f64 }, hours: [l.most(look.facts) * hours, l.wished * hours, l.runs * hours], cold: l.cold.is_some(),
                     lacks: w.lacks.filter(|_| l.fed < 0.8), no_coin: w.free(look) < w.keeps(look) * 0.25, no_hands: have < 0.5 * want, poor: l.poor > 4,
                 });
             }

@@ -40,6 +40,8 @@ macro_rules! setup_help {
                         that year stands, since nobody has lived the years before
     --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
+    --take-up FILE      goes on from a world that a run put away (`iso-run worth --keep-at`), with the
+                        facts and the givens it had. Say the rest as it was said then
 "
     };
 }
@@ -52,6 +54,8 @@ pub(crate) struct Setup {
     pub region: Region,
     pub beginning: Beginning,
     pub givens: Givens,
+    /// A world that was put away, to go on from.
+    pub take_up: Option<PathBuf>,
 }
 
 impl Setup {
@@ -68,7 +72,8 @@ impl Setup {
         }
         let beginning = beginning(args)?;
         let givens = givens(args)?;
-        Ok(Setup { words, facts, planet, region, beginning, givens })
+        let take_up = args.text("take-up")?.map(PathBuf::from);
+        Ok(Setup { words, facts, planet, region, beginning, givens, take_up })
     }
 
     pub fn names(&self) -> Plain<'_> { Plain { words: &self.words, facts: &self.facts, board: None } }

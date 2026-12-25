@@ -30,6 +30,8 @@ pub struct Seat {
     pub trade: Option<TradeId>,
     /// None: hours that are left over and meant for no bench.
     pub makes: Option<GoodId>,
+    /// The way it goes about it.
+    pub recipe: Option<RecipeId>,
     pub meant: f64,
     pub worked: f64,
     /// Not worked, since an hour of it brings less than rest is worth; since no more of it is sold; and since stuff
@@ -80,12 +82,13 @@ pub(crate) fn seats(ctx: &Ctx, town: &Town, g: &Group, out: &mut Vec<Seat>) {
     let spare = spare_hours(g);
     let share = share_of_seats(g, spare);
     let asks = rest(town.times.rest, g);
-    let seat = |makes, meant| Seat { town: town.id, group: g.id, lives: g.kind.lives, trade: g.kind.trade, makes, meant, worked: 0.0, rests: 0.0, buyers: 0.0, stuff: 0.0, lacks: None, why: Lacks::NotSold, pays: 0.0, brought: 0.0, rest: asks };
+    let seat = |makes, meant| Seat { town: town.id, group: g.id, lives: g.kind.lives, trade: g.kind.trade, makes, recipe: None, meant, worked: 0.0, rests: 0.0, buyers: 0.0, stuff: 0.0, lacks: None, why: Lacks::NotSold, pays: 0.0, brought: 0.0, rest: asks };
     let mut left = spare;
     for b in &g.benches {
         let Some(first) = b.steps.first() else { continue };
         let main = first.gives[0];
         let mut s = seat(Some(main.0), b.seats * share);
+        s.recipe = Some(first.recipe);
         left -= s.meant;
         (s.pays, s.brought) = (b.pays(ctx, town), b.an_hour());
         let hours = if s.pays < asks { s.meant * maths::pow((s.pays / asks).max(0.0), 1.0 / ctx.given(&REST_BENDS)) } else { s.meant };
