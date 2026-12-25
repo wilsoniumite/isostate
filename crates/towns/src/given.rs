@@ -64,7 +64,7 @@ base::givens! { pub GIVENS:
     /// Food from the meat and milk of an ordinary hectare of old grassland.
     GRASS_FEEDS = 0.35, "million kcal/ha", Unchecked, "from memory: a cow to a hectare and a half";
     /// Share of the people of an old country who live in its towns.
-    IN_TOWNS = 0.12, "share", Unchecked, "England about 1750 without London, from memory; another tenth lived in small towns that are villages here";
+    IN_TOWNS = 0.12, "share", WorkedOut, "15 to 21 in 100 people of England lived in towns of over 5,000 about 1750 (Warwick University, module HI284, lecture 17, read; the upper one is E. A. Wrigley's 1985 count, from memory) and about a tenth of all in London (campop.geog.cam.ac.uk, 'Urban society', read), which no region here has: that leaves 6 to 12 in 100 of the others, and the market towns of 2,500 to 5,000 come on top";
     /// How much farther into empty land the farms of an old country reach every year, for a game that
     /// opens later than the calendar begins.
     FRONTIER_KM = 1.5, "km a year", Unchecked, "from memory: the farms of Pennsylvania and Virginia went inland by one to three kilometres a year between 1700 and 1770, before there was a railway";

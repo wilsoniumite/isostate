@@ -65,6 +65,8 @@ struct Ground {
     /// Pounds to buy a square metre, and to clear it of what stands there.
     price_m2: f64,
     clears: f64,
+    /// Out on the land, where rooms have a rent of their own.
+    lane: bool,
 }
 
 struct Pick { home: Home, count: u32, outlay: f64, a_year: f64, worth: f64 }
@@ -99,7 +101,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let t = &me.towns[a.town];
     let Some(s) = look.land.streets.get(sid) else { return deed };
     if s.gone.is_some() { return deed; }
-    let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t)).flatten();
+    let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t, a.village.is_some())).flatten();
     wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
     if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() { return deed; }
     let Some(hour) = today.hour(look, a.town) else { return deed };
@@ -118,7 +120,8 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     }
     let Some((middle, _)) = s.line.at(s.line.length_m() / 2.0) else { return deed };
     let Some(under) = look.land.under(middle) else { return deed };
-    let Some(rent) = rent_of_a_room(look, today, a.town, t) else { return deed };
+    let lane = a.village.is_some();
+    let Some(rent) = rent_of_a_room(look, today, a.town, t, lane) else { return deed };
     let who = builder(look, today, a.town, t, luck);
     let typical = today.rate(look, a.town);
 
@@ -133,6 +136,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
         deep_m: s.deep_m as f64,
         price_m2: t.curve.ground(saves) / typical,
         clears: 0.0,
+        lane,
     };
     let mut full = true;
     if let Some(who) = &who {
@@ -182,12 +186,13 @@ fn wish(who: &Builder, p: &Pick, ground: f64, bought: bool, why: Said) -> Wish {
 /// Pounds a year that shops add to a square metre, where the shops are.
 fn shops_at(t: &Town, saves: f64) -> f64 { if t.curve.shops_add > 0.0 && saves >= t.curve.shops_from as f64 { t.curve.shops_add as f64 } else { 0.0 } }
 
-/// Pounds a year for the usual room of a town. Where none was ever let, what whoever went
+/// Pounds a year for the usual room in the streets of a town, or in the lanes on its land. Where none was ever let, what whoever went
 /// without offered; and where nobody has asked yet, what one costs.
-pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town) -> Option<f64> {
-    let usual = today.room_year(look, town, today.wares.home);
-    let offered = || look.board.wares[(town, today.wares.home)].turned_away.map(|p| p.to_f64() * 12.0);
-    let cost = || (t.curve.edge_room > 0.0 && t.people > 0 && t.rooms < 1.0).then_some((t.curve.edge_room - t.usual_warm) as f64 * 1.1);
+pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town, lane: bool) -> Option<f64> {
+    let ware = today.wares.rooms(lane);
+    let usual = today.room_year(look, town, ware);
+    let offered = || look.board.wares[(town, ware)].turned_away.map(|p| p.to_f64() * 12.0);
+    let cost = || (t.curve.edge_room > 0.0 && t.people > 0 && t.stock(lane)[0] < 1.0).then_some((t.curve.edge_room - if lane { t.lane_warm } else { t.usual_warm }) as f64 * 1.1);
     usual.or_else(offered).or_else(cost).filter(|r| *r > 0.0)
 }
 
@@ -233,9 +238,9 @@ pub(crate) fn builder(look: &Look, today: &Today, town: TownId, t: &Town, luck: 
     }
     // The council borrows on its taxes at the price of a safe loan. It builds where rooms
     // were wanted in vain and nobody else has answered.
-    let short = lacking(look, town, today);
+    let short = lacking(look, town, today, false);
     if let (Some(c), Some(_)) = (look.board.councils.get(town), loan) {
-        if c.stands && t.rooms > 0.0 && short > t.rooms as f64 * look.given(&EMPTY_USUAL) {
+        if c.stands && t.rooms > 0.0 && short > t.stock(false)[0] as f64 * look.given(&EMPTY_USUAL) {
             all.push((Party::Council(town), c.coin.to_f64() * look.given(&COUNCIL_PUTS)));
         }
     }
@@ -248,8 +253,8 @@ pub(crate) fn builder(look: &Look, today: &Today, town: TownId, t: &Town, luck: 
 /// without are few, so it is not they who are counted (treaty 4); where nobody lets any
 /// they are all there is. Orders that were not filled are given again every week, so a month
 /// counts them four times.
-pub(crate) fn lacking(look: &Look, town: TownId, today: &Today) -> f64 {
-    let line = &look.board.wares[(town, today.wares.home)];
+pub(crate) fn lacking(look: &Look, town: TownId, today: &Today, lane: bool) -> f64 {
+    let line = &look.board.wares[(town, today.wares.rooms(lane))];
     line.short.max(line.unmet).to_f64() * 7.0 / 30.0
 }
 
@@ -271,11 +276,12 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
 
 /// Pounds a year for a room here once so many more are let. One more room is worth the less the
 /// more rooms people have: the want itself says by how much.
-pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, rent: f64, rooms: f64) -> f64 {
-    let wanted = (t.rooms - t.empty).max(0.0) as f64 + lacking(look, town, today);
-    let there = t.rooms as f64 * (1.0 - look.given(&EMPTY_USUAL)) + today.rising.get(town.index()).copied().unwrap_or(0.0);
+pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, lane: bool, rent: f64, rooms: f64) -> f64 {
+    let [all, empty] = t.stock(lane);
+    let wanted = (all - empty).max(0.0) as f64 + lacking(look, town, today, lane);
+    let there = all as f64 * (1.0 - look.given(&EMPTY_USUAL)) + today.rising.get(town.index()).map_or(0.0, |r| r[lane as usize]);
     let sates = look.facts.want("room").map_or(1.0, |w| look.facts.wants[w].sates.max(0.1));
-    if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
+    if wanted <= 0.0 { if all < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
 }
 
 /// What one house is hoped to bring to somebody with such patience, where it takes so many months to build, a room
@@ -303,7 +309,7 @@ pub(crate) fn hope(g: &Givens, h: &Home, months: f64, room: f64, shops: f64, pri
 #[allow(clippy::too_many_arguments)]
 fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, walls: &[board::HalfLine], luck: Chance) -> Option<Pick> {
     let g = look.givens;
-    let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
+    let after = |rooms: f64| rooms_after(look, today, town, t, ground.lane, rent, rooms);
     let dug = cost::ground(look, town, &GroundWork { cut_m3: vec![(ground.rock, 100.0)], fill_m3: 100.0, carried_m: 15.0, ..GroundWork::default() }).coin / 100.0;
 
     let mut found: Option<(f64, Pick)> = None;
@@ -321,7 +327,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         let taste = luck.why("how they reckon").nth(h.build.index() as i64).around(1.0, g.get(&DIFFER));
         let costs = half.map_or(h.cost as f64, |w| h.cost as f64 * (1.0 - w.done as f64) + w.price as f64);
         let outlay = costs * taste + earth + ground.price_m2 * plot + ground.clears * plot;
-        let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
+        let better = t.better(ground.lane, h.warm as f64, ground.saves);
         let months = today.takes_months(town, h);
         let hope = |room: f64| hope(g, h, months, room + better, ground.shops, ground.price_m2, who.rate);
         let can = (who.spare * g.get(&PUTS_IN) / (outlay * who.own_share).max(1e-9)).floor();
@@ -331,7 +337,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         while n >= 1.0 {
             let hope = hope(after(n * h.rooms as f64));
             let worth = hope.worth();
-            if worth > outlay && would_come(look, today, town, h, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
+            if worth > outlay && would_come(look, today, town, h, ground.lane, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
                 let gains = worth / outlay.max(1e-9);
                 if found.as_ref().is_none_or(|f| gains > f.0) {
                     found = Some((gains, Pick { home: *h, count: n as u32, outlay: outlay * n, a_year: hope.a_year * n, worth: worth * n }));
@@ -352,9 +358,9 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
 /// market for more than he makes. (Tried, 25 December 2026: he orders all the same, as long as a joiner who only
 /// replaces what falls could serve the line in a season. A tenth to seven tenths as many houses were finished, for
 /// with so many orders at the market no line was ever short enough for anybody to begin.)
-pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
+pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, lane: bool, houses: f64) -> bool {
     let content = content_to_wait(look, h.months as f64);
-    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= content;
+    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g, lane)) <= content;
     homes::takes(look, town, h.build, h.storeys).into_iter().all(comes)
 }
 
@@ -363,8 +369,8 @@ pub(crate) fn content_to_wait(look: &Look, months: f64) -> f64 { look.given(&cos
 
 /// The good for which whoever would build one such house today would wait longest, and for how many months, if that
 /// is longer than he would: the reason why nobody begins one here though it seems to pay.
-pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home) -> Option<(GoodId, f64)> {
-    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g))));
+pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home, lane: bool) -> Option<(GoodId, f64)> {
+    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g, lane))));
     waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > content_to_wait(look, h.months as f64))
 }
 
@@ -405,7 +411,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let plot = (b.floor_m2 + b.yard_m2).max(1.0);
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
         let (keep, warm) = old.map_or((0.0, t.usual_warm as f64), |x| (x.keep as f64, x.warm as f64));
-        let better = t.usual_warm as f64 - warm + a.saves as f64 - t.usual_saves as f64;
+        let better = t.better(a.village.is_some(), warm, a.saves as f64);
         // Its walls have so many years left, fewer where nobody has mended it; then it is worth its
         // ground.
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
@@ -462,7 +468,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     let saves = if a.village.is_some() { 0.0 } else { t.saves(end, winds) };
     let price_m2 = t.curve.ground(saves) / typical;
     let most = look.given(&STREET_MOST_M);
-    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves, shops: shops_at(t, saves), free_m: most * 2.0, deep_m: 75.0, price_m2, clears: 0.0 };
+    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves, shops: shops_at(t, saves), free_m: most * 2.0, deep_m: 75.0, price_m2, clears: 0.0, lane: a.village.is_some() };
     let luck = luck.why("a new street");
     let Some(p) = best(look, today, a.town, t, who, &ground, rent, &[], luck) else { return };
     let young = look.day.years_since(t.founded) < look.given(&YOUNG_YEARS);
@@ -517,7 +523,7 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
 }
 
 /// A lane out among the fields, where hands walk far to their work. Whoever builds there to let is paid what a
-/// room far from the market place lets for, and nothing for the walk to the fields: all rooms of a market go at one
+/// room in the villages lets for, and nothing for the walk to the fields: all rooms on the land of a town go at one
 /// price, and no tenant gives more for one near his field.
 pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, town: TownId) -> Option<Deed> {
     let t = me.towns.get(town).filter(|t| t.stands() && today::posted(look, town) && !t.homes.is_empty())?;
@@ -562,7 +568,7 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     let (g, land) = (look.givens, look.land);
     let (at, tract) = (r.at, land.tract_at(r.at)?);
     let hour = today.hour(look, town)?;
-    let rent = rent_of_a_room(look, today, town, t)?;
+    let rent = rent_of_a_room(look, today, town, t, true)?;
     let rooms = r.hands * g.get(&HEADS_A_HAND) * g.get(&ROOMS_A_HEAD);
     // There and back on every working day, for each hand; shared by the rooms its family
     // lives in.
@@ -573,7 +579,7 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     let fields = look.board.tracts[tract].rent.max(0.0) as f64 / 10_000.0 / today.rate(look, town);
     // As far from the market place as any room can be, which is how its landlord will reckon with it from the day it
     // stands (`NewStreet::saves` below, `rooms.rs`).
-    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves: walked, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0 };
+    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves: walked, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0, lane: true };
     let mut p = best(look, today, town, t, who, &ground, rent, &[], luck)?;
     let count = p.count.min((rooms / p.home.rooms as f64).ceil() as u32);
     // One family more or less is no reason for a lane: a cabin stands on the farm.

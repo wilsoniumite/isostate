@@ -40,6 +40,8 @@ Learners earn little and somebody feeds them, so a trade that takes five years p
 
 **A trade** is learnt by doing it, only where there are works that use it. It fades slowly in people who stop.
 
+**A boy who learns a trade that is not his father's** is bound to a master and lives in his house, if there is a shop that has work for him. He may have the shop one day, or open his own ([10](10-work-and-prices.md#a-shop-and-its-master)).
+
 **People look ahead** when they choose. They ask what a trade pays once they have learnt it, and count those already learning it. If they looked only at the wage of the day, a generation would rush into one trade and ruin its pay, again and again.
 
 **How far to go.** That groups differ in schooling, experience, wages and property is certain: "different pops with different amounts of experience and so on and so forth, and then different wages. So, and like owning different things too". What a person is able to do, and how a job splits into tasks, is a trial: "That I'm really not so sure about" (both Stella, 21 Dec).

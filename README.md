@@ -36,13 +36,13 @@ towns, land, houses, markets, works, banks, laws and ways are all there to be lo
 not right yet:
 
 - **Nobody is better off after fifty years.** People eat what they have grown or paid for since 0.13, and a country of 1750 lives and grows
-  to 1800. But a head makes no more by then than at the beginning. Ideas arrive about when they did in life, and hardly anybody goes by them.
-  Why is being looked into now.
-- **There are dearths.** A land without much sun has a bad one after five or six years, and people may go hungry in one town while the
-  next has corn to sell.
+  to 1800. But a head makes no more by then than at the beginning. Several reasons were found on 25 December 2026 and are being mended.
+- **There are dearths.** A land without much sun has a bad one after five or six years. New land goes hungry from its first summer on, for its settlers
+  bring hardly any corn.
+- **Hardly anything large is built** while one looks on: no railway, canal or quay, and few real town houses.
 - **No number has been fitted.** First every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list). Prices halve in one country and rise fivefold in another, by how much silver lies in the ground.
 - **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
-  what they could. Nobody has played from 1750 through to them yet.
+  what they could. Within two years most of them stand still for want of fuel and current. Nobody has played from 1750 through to them yet.
 - **Mac and Linux** pass every test, and nobody has played on either.
 - **It is slow.** A year of a whole region takes about half a minute at full speed, and one of a smaller
   region several times less.

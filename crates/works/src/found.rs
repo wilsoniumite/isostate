@@ -19,6 +19,7 @@
 use crate::Works;
 use crate::demand::*;
 use crate::given::*;
+use crate::masters::craft_in;
 use crate::memory::of;
 use crate::{mine, taking, unmade};
 use crate::prospect::*;
@@ -140,6 +141,31 @@ pub fn could_raise(look: &Look, founder: &Founder, all: &Works) -> (f64, Option<
     }
 }
 
+/// What a founder has for a shop of his own: what the best off of the families like his has put by. The town is asked for nothing: whoever sits at the bench
+/// himself has no use for partners who do not, and what he lacks he borrows.
+fn own_coin(look: &Look, founder: &Founder) -> f64 {
+    match founder.whose {
+        Whose::Group(id) => look.board.groups[id].one_home as f64,
+        Whose::Firm(_) => 0.0,
+    }
+}
+
+/// May he open a small shop there for which one goes to a master for years? Where the law leaves it to those of the trade whom they let in, he has to have learnt it,
+/// and they let nobody in as long as there is not enough to do for the shops there are. To take one over that a master leaves he need not wait for that
+/// (`people/shop.rs`).
+fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: RecipeId) -> bool {
+    let Some(trade) = craft_in(look.facts, recipe) else { return true };
+    if look.board.effects.to(Some(town), "law.trade_open", None).unwrap_or(0.0) > 0.5 || !look.facts.trades[trade].asks_a_master() { return true; }
+    let Whose::Group(id) = founder.whose else { return true };
+    if look.board.groups[id].trade != Some(trade) { return false; }
+    let good = look.facts.recipes[recipe].main();
+    let (busy, shops) = all.works_in(town).iter().map(|w| &all.works[*w]).filter(|w| w.small && w.good == good && w.stands() && !w.is_cold()).fold((0.0, 0.0), |s, w| {
+        let n = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum::<f64>();
+        (s.0 + w.busy(look.facts) * n, s.1 + n)
+    });
+    shops <= 0.0 || busy / shops >= look.given(&SLACK)
+}
+
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
 /// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
 /// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
@@ -173,13 +199,14 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         Whose::Group(id) => hoped(all, look, &temper, founder.town, look.board.groups[id].lives_on, None),
         Whose::Firm(id) => hoped(all, look, &temper, founder.town, LivesOn::Business, Some(id)),
     };
-    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, hoped, itself: look.given(&MAKES_ITSELF) as usize, far: false };
+    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, hoped, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
         // A firm knows its own trade, and those before and after it, better than others.
         Whose::Firm(id) => all.firms[id].works.iter().flat_map(|w| all.works[*w].shelves.iter().map(|s| s.good)).collect(),
-        Whose::Group(_) => Vec::new(),
+        // And whoever has learnt a trade sees what is lacking in it.
+        Whose::Group(id) => look.board.groups[id].trade.map_or(Vec::new(), |t| look.facts.recipes.ids().filter(|r| craft_in(look.facts, *r) == Some(t)).map(|r| look.facts.recipes[r].main()).collect()),
     };
 
     // One founder thinks of a dozen goods in as many places, and on most days only a few look about. So
@@ -223,8 +250,16 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
     rough.truncate(look.given(&WAYS_SEEN) as usize);
     // Walls that stand empty may do as well as new ones.
+    let alone = Eye { coin: own_coin(look, &founder), asks: None, alone: true, ..eye.clone() };
     let sum = |place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
-        let said = weighed(&eye, place, buyers, recipe, build);
+        let mut said = weighed(&eye, place, buyers, recipe, build);
+        // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
+        if matches!(founder.whose, Whose::Group(_)) && said.as_ref().is_ok_and(|p| p.is_small(look)) {
+            said = if lets_in(all, look, &founder, place.town, recipe) { weighed(&alone, place, buyers, recipe, build) } else { Err(Not::Closed) };
+        } else if place.lode.is_none() && said.as_ref().is_ok_and(|p| p.is_small(look)) {
+            // Four hands who are left to themselves do little for people who live elsewhere. What a firm needs for its own works it builds there (`year`).
+            said = Err(Not::Small);
+        }
         let good = look.facts.recipes[recipe].main();
         match &said {
             Ok(p) => unmade::note(look, place.town, good, Some(recipe), "pays", [p.each, p.price_left]),
@@ -551,7 +586,7 @@ pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First>
     // Somebody who hopes neither more nor less than his sums say.
     let mind = temper(look, key).habit;
     let (coin, asks) = town_puts_in(look, town);
-    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), hoped: Vec::new(), itself: look.given(&MAKES_ITSELF) as usize, far: false };
+    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), hoped: Vec::new(), itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

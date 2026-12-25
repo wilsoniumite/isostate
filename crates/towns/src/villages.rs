@@ -290,8 +290,12 @@ impl Towns {
 
         // The cottages by the shaft and the inn at the ford are the town's now.
         for s in &lanes {
-            if let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) { a.village = None; }
             self.move_street(*s, id, tray);
+            let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) else { continue };
+            a.village = None;
+            let (rooms, empty) = (a.rooms, (a.rooms - a.let_out).max(0.0));
+            let l = &mut self.towns[id].lanes;
+            *l = [(l[0] - rooms).max(0.0), (l[1] - empty).max(0.0)];
         }
         if lanes.is_empty() { self.first_streets(look, id, tray); }
 

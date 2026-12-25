@@ -88,7 +88,15 @@ pub enum Ware {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum RoomKind { Home, Shop }
+pub enum RoomKind {
+    /// To live in, in one of the streets of a town.
+    Home,
+    /// At the front of a house, to sell in.
+    Shop,
+    /// To live in, in the lane of a village out on a town's land. Whoever has work in the town has no use for one, unless he
+    /// can get there and back in a day, and whoever has his work out there none for a room in the town: so the two have rents of their own.
+    Lane,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum GroundKind {
@@ -108,7 +116,7 @@ pub enum LoanKind {
 }
 
 impl Ware {
-    pub const ROOMS: [RoomKind; 2] = [RoomKind::Home, RoomKind::Shop];
+    pub const ROOMS: [RoomKind; 3] = [RoomKind::Home, RoomKind::Shop, RoomKind::Lane];
     pub const GROUNDS: [GroundKind; 3] = [GroundKind::Town, GroundKind::Works, GroundKind::Farm];
     pub const LOANS: [LoanKind; 2] = [LoanKind::Safe, LoanKind::Venture];
 }
@@ -186,6 +194,9 @@ pub struct Sickness {
 impl Good {
     /// Is it electricity? Warmth is sold by the megawatt hour too, but nothing turns by it.
     pub fn is_current(&self) -> bool { self.measure == Measure::Mwh && self.travels == Travels::Wire }
+    /// Cubic metres of a room that a measure of it takes up. What goes in sacks, boxes and barrels lies under a roof; coal, timber, stone and hay are thrown on a
+    /// heap in the yard, gas keeps in a holder and cattle on a common.
+    pub fn under_a_roof_m3(&self) -> f64 { if matches!(self.travels, Travels::Sacks | Travels::Boxed | Travels::Tank) { self.bulk_m3 } else { 0.0 } }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -403,6 +414,12 @@ pub struct Trade {
     pub at_home: bool,
     /// Killed at it in a year, of a thousand. None: as many as in most work.
     pub killed: Option<f64>,
+}
+
+impl Trade {
+    /// Is it a trade for which one is bound to a master for years, and which therefore has members who can let others in or keep them out? Nobody ever kept
+    /// anybody from what is learnt at home or in a season.
+    pub fn asks_a_master(&self) -> bool { !self.at_home && self.work_years >= 2.0 }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

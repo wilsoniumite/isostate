@@ -60,8 +60,8 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     for (_, id) in found {
         let Some(course) = Course::of(here, id) else { continue };
         let laid = how(b, here, id);
-        let (own, rest) = here.ix.junctions(here).parts(id, course.long);
-        lay(b, here, &course, &laid, &reach, own);
+        let [own, rest] = here.ix.junctions(here).parts(id, course.long);
+        for part in own { lay(b, here, &course, &laid, &reach, part); }
         // Between the last roundabout and the town a motorway is a road like any other.
         for part in rest { lay(b, here, &course, &Laid { half: laid.half.min(junctions::GOES_ON_M), parted: false, paved: laid.paved.clone(), ..laid }, &reach, part); }
         // Not as wide as the line is drawn from very far, or a brook would lie under a roof.
@@ -166,7 +166,8 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
             let held = matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ferry));
             let lock = course.locks.iter().any(|l| (l.at - middle).abs() < l.half);
             // From afar a bank is not seen, and what lies on the land is all there is.
-            let lies = b.detail == Detail::Far || (laid.medium != Medium::Canal && before.off.abs() < given::LIES_M.value as f32 && now.off.abs() < given::LIES_M.value as f32);
+            let formed = course.formed.iter().any(|f| f[0] < middle && middle < f[1]);
+            let lies = b.detail == Detail::Far || (laid.medium != Medium::Canal && !formed && before.off.abs() < given::LIES_M.value as f32 && now.off.abs() < given::LIES_M.value as f32);
             if held || lock {
                 flat(b, laid, &mut run);
                 // What is laid on the land goes on over a bridge, as wide and in the same bend.

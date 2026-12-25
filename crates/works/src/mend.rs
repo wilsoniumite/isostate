@@ -56,7 +56,9 @@ pub(crate) fn cheapest_to_own(look: &Look, town: TownId, part: &BuildPart, times
 pub fn bill_of(look: &Look, town: TownId, line: &Line, part: usize, share: f64, patience: f64) -> Option<PartBill> {
     let p = look.facts.builds[line.build].parts.get(part)?;
     let n = line.count.max(1) as f64;
-    cheapest_to_own(look, town, p, p.grows.at(line.size / n) * n * share, patience)
+    // The roof over hired rooms is mended by whoever lets them.
+    let own = if p.shell { 1.0 - line.hired as f64 } else { 1.0 };
+    cheapest_to_own(look, town, p, p.grows.at(line.size / n) * n * share * own, patience)
 }
 
 /// How many years each part of a build would last, as it would be built here today.
@@ -144,7 +146,8 @@ pub fn all_but_shell(look: &Look, town: TownId, line: &Line, patience: f64) -> V
 fn taken_out(look: &Look, town: TownId, line: &Line, patience: f64, shell_stays: bool) -> Vec<(GoodId, f64)> {
     let mut all: Vec<(GoodId, f64)> = line.machines.iter().map(|m| (m.good, m.count)).collect();
     for part in 0..line.worn.len() {
-        if shell_stays && look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell) { continue; }
+        let shell = look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell);
+        if shell && (shell_stays || line.hired > 0.99) { continue; }
         if let Some(bill) = bill_of(look, town, line, part, 1.0, patience) {
             for (g, a) in bill.goods { put(&mut all, g, a); }
         }

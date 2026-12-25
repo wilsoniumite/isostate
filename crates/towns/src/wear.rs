@@ -65,7 +65,7 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
         // The bill is for the usual height, and the same house higher has more to mend.
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
         let keep = home.keep as f64 * rooms / (home.rooms as f64).max(0.1);
-        let better = (t.usual_warm - home.warm) as f64 + (a.saves - t.usual_saves) as f64;
+        let better = t.better(a.village.is_some(), home.warm as f64, a.saves as f64);
         let brings = (rent + better) * rooms;
         // This year's wear, and what was let go before, as far as a year's rent goes.
         let years_of = |which: usize, brings: f64| if brings < keep { 0.0 } else { (1.0 + h.worn[which] as f64 / step).min(brings / keep) };
@@ -101,8 +101,10 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
 /// rooms as the town lets in a year beside those that wait for it, and less where this street is
 /// emptier than the others.
 fn to_be_let(look: &Look, today: &Today, a: &Along, t: &Town) -> f64 {
-    if t.empty <= 0.0 { return 1.0; }
-    let sold = if today::posted(look, a.town) { look.board.wares[(a.town, today.wares.home)].sold.to_f64() * 365.0 / 30.0 } else { 0.0 };
-    let beside = if a.rooms > 0.0 && t.rooms > 0.0 { ((a.rooms - a.let_out) / a.rooms).max(0.0) / (t.empty / t.rooms) } else { 1.0 };
-    (sold / t.empty as f64 / (beside as f64).max(0.1)).min(1.0)
+    let lane = a.village.is_some();
+    let [rooms, empty] = t.stock(lane);
+    if empty <= 0.0 { return 1.0; }
+    let sold = if today::posted(look, a.town) { look.board.wares[(a.town, today.wares.rooms(lane))].sold.to_f64() * 365.0 / 30.0 } else { 0.0 };
+    let beside = if a.rooms > 0.0 && rooms > 0.0 { ((a.rooms - a.let_out) / a.rooms).max(0.0) / (empty / rooms) } else { 1.0 };
+    (sold / empty as f64 / (beside as f64).max(0.1)).min(1.0)
 }

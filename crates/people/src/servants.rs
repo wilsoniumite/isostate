@@ -84,9 +84,9 @@ pub(crate) fn live_in(ctx: &Ctx, g: &Group) -> f64 {
     sleeps_there(ctx.look.books, ctx.kit.serves, g)
 }
 
+/// The same by the books alone, which know of it before anybody has heard.
 pub(crate) fn sleeps_there(books: &books::Books, trade: Option<TradeId>, g: &Group) -> f64 {
     if g.kind.trade.is_none() || g.kind.trade != trade { return 0.0; }
-    let serves = |deal: DealId| books.get_deal(deal).is_some_and(|d| matches!(d.from, Party::Group(_)) && matches!(d.terms, Terms::Job { .. }));
-    let hours: f64 = g.jobs.iter().filter(|j| serves(j.deal)).map(|j| j.hours as f64).sum();
+    let hours: f64 = books.is_owed(g.party()).into_iter().map(|d| books.deal(d)).filter(|d| d.ended.is_none() && matches!(d.from, Party::Group(_))).map(|d| if let Terms::Job { hours_a_day, .. } = d.terms { hours_a_day.to_f64() } else { 0.0 }).sum();
     (hours / (g.able.own as f64).max(1e-6)).min(1.0)
 }

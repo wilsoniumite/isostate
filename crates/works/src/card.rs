@@ -41,6 +41,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     let mut out = vec![Block::Heading(Word::new("works.now"))];
     out.push(number("works.hands", hands(w, look), Unit::Count));
     out.push(number("works.busy", w.busy(facts), Unit::Share));
+    out.extend(crate::masters::card(w, look));
     if w.shut { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
     if let Some(good) = w.lacks { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
     for p in w.posts.iter().filter(|p| p.want > p.have * 1.1 + 1.0) {
@@ -120,16 +121,14 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     }
     let a = &w.accounts.year;
     if a.sales > 0.0 {
+        let mut lines = vec![(Word::new("works.year.sales"), a.sales), (Word::new("works.year.goods"), -a.goods), (Word::new("works.year.wages"), -a.wages)];
+        // Of a shop with masters in it: what nobody was paid for, and what was eaten at their table.
+        if a.own > 0.0 { lines.push((Word::new("works.year.own"), -a.own)); }
+        if a.table > 0.0 { lines.push((Word::new("works.year.table"), -a.table)); }
+        lines.extend([(Word::new("works.year.mending"), -a.mending), (Word::new("works.year.dues"), -a.dues), (Word::new("works.year.left"), w.accounts.earns())]);
         out.push(Block::Sum {
             term: Word::new("works.year"),
-            lines: vec![
-                (Word::new("works.year.sales"), a.sales),
-                (Word::new("works.year.goods"), -a.goods),
-                (Word::new("works.year.wages"), -a.wages),
-                (Word::new("works.year.mending"), -a.mending),
-                (Word::new("works.year.dues"), -a.dues),
-                (Word::new("works.year.left"), w.accounts.earns()),
-            ],
+            lines,
             beside: None,
             unit: Unit::PoundsAYear,
         });
@@ -257,6 +256,8 @@ fn good(all: &Works, look: &Look, good: GoodId) -> Option<Vec<Block>> {
                     Not::Coin(needs, has) => Said::new("works.first.coin").with(Arg::Town(town)).with(Arg::Number(*needs, Unit::Pounds)).with(Arg::Number(*has, Unit::Pounds)),
                     Not::Step => Said::new("works.first.step").with(Arg::Town(town)),
                     Not::Makers => Said::new("works.first.makers").with(Arg::Town(town)),
+                    Not::Closed => Said::new("works.first.closed").with(Arg::Town(town)),
+                    Not::Small => Said::new("works.first.small").with(Arg::Town(town)),
                 }
             }
         };
@@ -342,6 +343,12 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Some(w) = all.works.get(id) else { return Vec::new() };
     let mut out = vec![("free".to_string(), w.free(look)), ("margin".to_string(), w.mind.margin), ("by_cost".to_string(), w.mind.made.cost)];
     out.extend(crate::stores::thinks(w, look));
+    if w.has_masters() {
+        let o = &w.told_own;
+        out.extend([("own.shops", o.shops), ("own.wants", o.wants), ("own.sits", o.sits), ("own.hired", o.hired), ("own.boys", o.boys), ("own.boards", o.boards), ("own.lacks", o.lacks), ("own.leaves", o.leaves)].map(|(k, x)| (k.to_string(), x as f64)));
+        out.push(("own.worth".to_string(), w.own_worth()));
+        out.push(("own.rooms".to_string(), w.rents));
+    }
     if let Some((_, wants)) = w.studies {
         out.push(("studies.wants".to_string(), wants));
         out.push(("studies.has".to_string(), crate::study::has(w)));

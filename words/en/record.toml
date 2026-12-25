@@ -137,7 +137,9 @@
 "measure.rooms_empty" = "Empty rooms"
 "tip.measure.rooms_empty" = "Rooms that nobody rents."
 "measure.room_rent" = "Rent of a room"
-"tip.measure.room_rent" = "What a room lets for in a month to somebody who moves in today."
+"tip.measure.room_rent" = "What a room in the streets of a town lets for in a month to somebody who moves in today."
+"measure.lane_rent" = "Rent of a room in a village"
+"tip.measure.lane_rent" = "What a room in the lanes of the villages on a town's land lets for in a month to somebody who moves in today."
 
 # ------------------------------------------------------------------ people
 
@@ -505,7 +507,7 @@
 "record.once.more_off_the_land" = "Fewer than half of all people live off the land"
 "record.once.wage_times" = "A day's work buys {0} times what it did in {1}"
 
-"record.why.went_about" = "{0} went about[, {1}][, {2}]"
+"record.why.went_about" = "[{2}, ][{1} and ]{0} went about"
 "record.why.cost_goods" = "The materials in {0} went from {1} to {2}"
 "record.why.cost_fuel" = "The fuel in {0} went from {1} to {2}"
 "record.why.cost_wages" = "The wages in {0} went from {1} to {2}"
