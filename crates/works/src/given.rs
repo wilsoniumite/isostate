@@ -55,6 +55,10 @@ base::givens! { pub GIVENS:
     SOLD_OUT = 0.03, "share", Chosen, "a guess: the last loaf is crumbs";
     /// What haggling gives at most for something that is only to fill the shelf.
     HAGGLES = 0.05, "share", Chosen, "a guess: as in building";
+    /// Weeks without the fuel that a grate was built for, after which its owner thinks of another.
+    GRATE_WEEKS = 4.0, "weeks", Chosen, "a guess: a month before cold ovens";
+    /// What another grate costs, of all that the plant has cost.
+    GRATE = 0.03, "share", Chosen, "a guess: the bars, the doors and the flue of an oven or a boiler beside its walls, pans and shafts";
     /// Of an hour of the wrong hand, so much is as good as one of the right hand.
     HELP = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
     /// Hours it takes to go to market for one good. With the waiting for the money laid out

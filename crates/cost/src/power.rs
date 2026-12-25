@@ -174,9 +174,9 @@ fn turning(by: &Reckon, number: usize, kwh: f64) -> Option<Turning> {
     let mut burns = None;
     if mover.uses > 0.0 {
         let mj = MJ_KWH / mover.uses;
-        // A motor only where current is sold today. Without a wire it turns nothing, and
-        // whoever counted on one would build a mill that stands still.
-        let costs = |good: GoodId| if by.makes == Some(good) { NEVER } else if mover.by == Power::Wire { by.town.price(good).unwrap_or(NEVER) } else { by.town.had(good).each };
+        // A motor only where current is sold today, and an engine only on what can be had ([`Town::can_burn`]). Without a wire it
+        // turns nothing, and whoever counted on one would build a mill that stands still.
+        let costs = |good: GoodId| if by.makes == Some(good) { NEVER } else if mover.by == Power::Wire { by.town.price(good).unwrap_or(NEVER) } else if by.town.can_burn(good) { by.town.had(good).each } else { NEVER };
         let (good, each, heat) =
             mover.fuels.iter().map(|(g, heat)| (*g, costs(*g) / heat, *heat)).reduce(|best, one| if one.1 < best.1 { one } else { best })?;
         cost.fuel += mj * each;

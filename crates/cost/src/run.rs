@@ -70,7 +70,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     let mut fuel = None;
     if flat.heat_mj > 0.0 {
         let kept = built_for.and_then(|good| fire(town, &[*fuels(town, flat).iter().find(|f| f.0 == good)?]));
-        let (good, each, way) = kept.or_else(|| burnt(town, town, flat))?;
+        let (good, each, way) = kept.or_else(|| laid(town, flat)).or_else(|| burnt(town, town, flat))?;
         let mj = flat.heat_mj * walls_lose(town, &size);
         sum.fuel += mj * (each - way);
         sum.carriage += mj * way;
@@ -172,6 +172,13 @@ fn fuels<'t>(town: &Town<'t>, flat: &Flat) -> &'t [(GoodId, f64)] {
 /// The cheapest fuel of those that serve a recipe, by the megajoule, and the way it came.
 pub(crate) fn burnt<S: Shelf>(town: &Town, shelf: &S, flat: &Flat) -> Option<(GoodId, f64, f64)> {
     fire(shelf, fuels(town, flat))
+}
+
+/// The same of those that can be had here: whoever lays a fire, or a new grate, goes by that. Where nobody has any of them he goes
+/// by what they would cost.
+fn laid(town: &Town, flat: &Flat) -> Option<(GoodId, f64, f64)> {
+    let there: Vec<(GoodId, f64)> = fuels(town, flat).iter().copied().filter(|f| town.can_burn(f.0)).collect();
+    fire(town, &there)
 }
 
 /// What only a wire can give, by the megawatt hour. Whoever wants it for more than wheels

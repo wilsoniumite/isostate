@@ -67,6 +67,7 @@ pub(crate) struct Sheet {
     dug: Slots,
     fetched: Slots,
     hired: Slots,
+    fires: Slots,
     wheels: OnceLock<Option<Wheels>>,
     choices: Box<[OnceLock<Option<Box<Choices>>>]>,
     raised: Box<[OnceLock<Option<Box<Raised>>>]>,
@@ -183,6 +184,7 @@ impl Sheet {
             dug: Slots::new(facts.goods.len()),
             fetched: Slots::new(facts.goods.len()),
             hired: Slots::new(page.packed.kinds.len()),
+            fires: Slots::new(facts.goods.len()),
             wheels: OnceLock::new(),
             choices: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             raised: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
@@ -397,6 +399,11 @@ impl<'t> Town<'t> {
     pub fn sold_or_made(&self, good: GoodId) -> bool {
         self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
     }
+
+    /// Is this something to lay a fire with, or to run an engine on? Not what nobody here could lay hands on within a season,
+    /// whatever it would cost if somebody made it: bakers and brass founders of 1901 had chosen diesel by such a sum, in a country
+    /// where nobody sold any, and stood before cold ovens for as long as they lived.
+    pub fn can_burn(&self, good: GoodId) -> bool { self.sheet.fires.get(good.index(), || (if self.soon(good) { 1.0 } else { 0.0 }, 0.0)).0 > 0.5 }
 
     /// Months until somebody who asks for it today would have so much of it: all who went home without any last
     /// week are served before him, or `ahead` if he knows of more who will want it, by what lies unsold on the shelves here or in another town within reach, and

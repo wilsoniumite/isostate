@@ -10,7 +10,7 @@ use crate::memory::*;
 use crate::sums::*;
 use crate::{machine, tag};
 use base::*;
-use board::{Look, Tray};
+use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Why};
 use land::GroundAct;
 
@@ -186,6 +186,40 @@ fn staffed(w: &Workplace, needs: &[f64], help: f64) -> f64 {
     lo
 }
 
+/// A plant burns what its grate was built for. When there has been none of that for some weeks, and another fuel is to be had here with
+/// which a run would pay, its own hands build it another grate. Whoever had once chosen a fuel was bound to it for life before: a
+/// baker with cold ovens and coal at his door, in a country that had run out of the gas he was built for.
+fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
+    let line = &w.lines[n];
+    let (Some(was), Some(store)) = (line.fuel, w.store) else { return };
+    let Some(k) = w.shelf(was) else { return };
+    let vain = w.shelves[k].vain;
+    let there = look.books.has(store, was).to_f64() + w.shelves[k].drawn;
+    if (vain as f64) < look.given(&GRATE_WEEKS) || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
+    let mut other = line.clone();
+    other.fuel = None;
+    let Some((sum, Some(fuel))) = reckon(&other, w, look) else { return };
+    if fuel == was || brings_now(line, w, look) < sum.gross * (1.0 - look.given(&EITHER_WAY)) { return; }
+    // The bars, the doors and the flue, in hours of whoever works there most.
+    let Some(trade) = sum.hands.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0) else { return };
+    let hours = line.paid * look.given(&GRATE) / cost::wage(look, w.town, trade).max(1e-9);
+    w.mends.push(Mend { line: n, part: usize::MAX, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
+    let line = &mut w.lines[n];
+    (line.sum, line.fuel) = (sum, Some(fuel));
+    if !w.small {
+        tray.tell(Happening {
+            day: look.day,
+            what: What::WorksChanged,
+            of: vec![Thing::Works(id), Thing::Town(w.town), Thing::Good(fuel)],
+            at: Some(w.at),
+            said: Said::new("works.another_fire").with(Arg::Works(id)).with(Arg::Good(fuel)),
+            because: Some(Said::new("works.why.no_fuel").with(Arg::Good(was)).with(Arg::Number(vain as f64, Unit::Weeks))),
+            weight: 0.5,
+        });
+    }
+    set_out(w, look);
+}
+
 /// A week's making of one plant, on the market day of what it makes. Tells how many
 /// measures of its main product will be on the shelf this evening.
 pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) -> Option<(GoodId, f64)> {
@@ -205,6 +239,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         fresh += ripe * out;
     }
     let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
+    if w.lines[n].cold.is_none() { another_fire(id, w, n, look, tray); }
     if w.lines[n].cold.is_some() || could <= 0.0 {
         w.lines[n].asked = 0.0;
         w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
