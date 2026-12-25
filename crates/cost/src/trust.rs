@@ -200,7 +200,12 @@ pub fn takes_word(look: &Look, taker: Party, deal: DealId) -> Option<f64> {
     // Whoever has it now puts his name on it too.
     let best = backs.iter().copied().chain([d.to]).filter(|w| *w != taker).filter_map(good).fold(good(d.from)?, f64::max);
     if d.from != taker && best < look.given(&KNOWN_HOUSE) { return None; }
-    let (asks, lost) = in_trade(look, taker).map_or((look.given(&WAITING), look.given(&BAD_DEBTS)), |l| (l.asks as f64, risk(look, taker, d.from, l)));
+    // Who is in no trade himself, a bank or a neighbour, goes by what is said of such debts where the payer has his house.
+    let said = |town: TownId| look.board.first_lost(look.givens, town, board::LivesOn::Business, On::Trust, look.given(&BAD_DEBTS), Risked::default());
+    let (asks, lost) = match in_trade(look, taker) {
+        Some(l) => (l.asks as f64, risk(look, taker, d.from, l)),
+        None => (look.given(&WAITING), in_trade(look, d.from).map_or(look.given(&BAD_DEBTS), |l| said(l.town))),
+    };
     let year = (d.until.map_or(30, |u| (u - look.day).max(1)) as f64 / 365.0).max(1.0 / 365.0);
     Some(if d.from == taker { 0.0 } else { asks + lost * (1.5 - best) / year })
 }
