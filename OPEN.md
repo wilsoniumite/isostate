@@ -24,24 +24,36 @@ each in the code first: some were done by their owner in the same hour.
   313,900 and 311,100 at the end of 1754 (lucks 1 and 2; 300,600 and 307,100 before), planet 7 195,300 and 195,600 (196,300 and 196,000), planet 3 364,600 and 367,100 (lucks 1 and 6; 372,100 and 354,000),
   the cool country 368,400 and 367,000 at the end of 1752 (lucks 2 and 6; 361,900 and 347,600), and from 1900 on 433,200 and 417,100 at the end of 1901 (435,800 and 444,900).
   Alive is not well fed: at the end of 1754 between 28,000 and 78,000 of the 360,000 of planet 3 were hungry, and 100,000 to 190,000 of 430,000 at the end of 1901.
-  (a) **A dearth comes in the third to seventh year, after the cheap ones.** It was looked into and left alone. The first morning has a part in it: `held::sows_the_rest`
-  is a rule of that morning alone, the farmers drop those fields within the year, and part of what it saves in the first two years dies in the third. Without it
-  354,100 and 348,900 were left in the cool country (luck 6) at the end of 1751 and 1752, with it 388,100 and 347,600; on planet 5 (luck 1) 296,500 at the end of 1751 and 304,300 at the end of 1754, with it 300,200 and 300,600. The
-  country of 1900 cannot do without it yet: 373,400 of 474,400 were left after one year, and 466,800 with it, for the plan of that year has no bread in it (c). The first two harvests are more than anybody buys: corn
-  falls from 1.3 pounds for a million kilocalories to 0.3 to 0.7 within the first year, a third of what it costs. So the great farms leave it, each by the price of
-  the spring. In the cool country (luck 6) maize, wheat, barley, millet and rye stood on 114,000 hectares on the first morning and on 60,000 at the end of 1752, coppice on none and
-  then on 43,000, orchards on 3,500 and 37,000, tobacco on 600 and 36,000. A tonne of firewood cost as much as one of wheat by then (3.2 and 3.1 pounds in 1751; in
-  England wheat was some ten times as dear, from memory), and a wood stays for decades. On planet 3 (luck 6) corn and groundnuts went from 84,000 hectares at the end of 1751 to
-  61,000 four years later, coppice from 4,000 to 55,000, oats for beasts from 8,000 to 37,000; on planet 5 the great farms reaped 113 thousand million kilocalories in 1750 and 20 in
-  1754, and coffee, tea, fruit and hay stood in the fields. Meanwhile pigs that live on corn went from 17,000 to 81,000 on planet 3: beasts ate 16 of the 378 reaped in the first year and
-  122 of 263 in the fourth, more than the people did. **Nobody keeps corn over**, though it would fetch three times as much two years later: the farms' barns held 64.6 at the end of
-  1750, 7.2 a year later, then 2.6, 0.5 and 0.4. They were sold, brewed and fed in 1751. So it is less that people grow careless than that nobody
-  buys to keep, and that each farmer goes by this spring's price. Month by month, what lay where and who had it:
-  `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 72`.
-  (b) **What rots.** A fifth of what the land gives: 60 to 64 thousand million kilocalories of some 300 a year on planet 7, 35 to 38 of it in homes and 17 to 19 in
-  the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
-  of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
-  2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
+  (a) **The dearth of the third to seventh year** (`corn_over`, 25 December) is gone from planet 3, where a quarter to three tenths of the people went hungry in 1754 and 1755, and comes a year and a half
+  later and shorter in the cool country (planet 5, `--region 48,-20,120,160`). Seven years of each, one kind of luck a line: main of the early morning of 25 December, and with the piece on the main of three o'clock. Prices are those of the cheapest corn, the mean of the towns in a month, pounds for a
+  million kilocalories; corn is what lay in all stores and ricks, thousand million kilocalories.
+
+  | | alive at the end of 1756 | most hungry in 1750 and 1751 | most hungry in 1754 to 1756 | price, lowest and highest month | corn in June 1752 and 1753 |
+  |---|---|---|---|---|---|
+  | planet 3, luck 6 | 329,600 -> 394,200 | 25,600 -> 12,700 | 106,000 -> 7,100 | 0.36 to 7.91 -> 0.57 to 1.23 | 202, 164 -> 297, 289 |
+  | cool country, luck 6 | 300,100 -> 383,400 | 48,700 -> 11,000 | 132,900 -> 117,400 | 0.57 to 7.59 -> 0.59 to 5.87 | 60, 51 -> 196, 178 |
+  | planet 5, luck 1 | 325,300 -> 324,700 | 4,400 -> 10,700 | 4,300 -> 3,600 | 0.51 to 3.14 -> 0.55 to 1.50 | 93, 89 -> 170, 132 |
+  | planet 5, luck 2 | 323,600 -> 321,500 | 5,400 -> 15,300 | 11,900 -> 2,300 | 0.29 to 4.97 -> 0.48 to 1.14 | 82, 116 -> 97, 152 |
+  | planet 7, luck 1 | 208,400 -> 207,200 | 2,000 -> 4,000 | 3,400 -> 1,700 | 0.21 to 1.69 -> 0.36 to 1.01 | 80, 95 -> 135, 114 |
+  | planet 7, luck 2 | 205,100 -> 206,300 | 11,500 -> 5,200 | 3,400 -> 1,100 | 0.21 to 1.67 -> 0.24 to 1.14 | 142, 148 -> 183, 162 |
+
+  Before, corn was sown, sold and fed by the price of the day. *Whoever had corn asked less for it each week than the week before*, down to the work of threshing it; now he asks what it will fetch later. *A farmer sowed by the price of this
+  spring*, and saw when his neighbours had sown too much but not when they had sown too little. *Beasts were reckoned at the cheapest kind of corn*, of which there was a sack, and ate wheat in a dearth.
+  *A town burned small trees only* (b).
+  **What it costs.** Corn is dearer in the first two years than it was, for nobody throws it away, and more go hungry then on planets 5 and 7, all of them in towns where corn is on offer (1,570 and 1,670 died of hunger in 1750 and 1751 on planet 5, luck 1, and 600 and 1,080 without the piece). At the
+  end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time: Cuthfork on planet 5 (luck 2) had 10,700 of the 12,700 in September 1751, with groundnuts at 1.37 pounds and at 0.76 in Blackford, 120 km off by road, where
+  they lay in heaps. Twelve houses each send a cartload more from week to week, or think that others have sent enough (`iso-run gaps --says`). What is still open here is trade and not storing.
+  **The cool country** still loses people in 1755 and 1756 (405,800 to 383,400). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
+  plant food out of the ground as it brings, and clover takes a quarter of the ploughland. Whether such ground feeds 390,000 people at all is not known.
+  **Merchants and mills keep little over.** A farmer with coin in his purse asks for his corn what it is worth to keep it, so there is nothing to be had for less by buying it up; a house would only buy where farms are short of coin, and they seldom are. No town has a granary.
+  **The rule of the first morning** (`held::sows_the_rest`) carries nothing from 1750 on planets 3, 5 and 7 any more: without it 391,000 live there at the end of 1756 and 390,500 with it (planet 3), 320,400 and 322,200 (planet 5, luck 1), 206,600 and 206,800 (planet 7, luck 1). In the cool country it still
+  holds up the first two years (366,100 and 391,200 at the end of 1751) and costs some of it later (362,300 and 353,700 at the end of 1756). The country of 1900 was not tried without it. It can go when the plan of a cool country and of 1900 asks for bread.
+  To look at all this again: `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 84`; and `iso-run follow --who farms --good wheat --thinks barn` says what a farm thinks its corn is worth, and why.
+  (b) **Firewood** went from two pence a tonne to a pound and more because a town took it from small trees alone: round Badgerholt (planet 3, luck 6) the last of 160,000 tonnes of them was gone after fifteen months, with 600,000 tonnes of grown trees
+  standing there. A stem that nobody wants for timber is cut up for the hearth now. By itself that kept 25,700 more people alive on planet 3 until the end of 1756. Coppices stand on 3,000 hectares there in 1756 where they had 25,000 in 1754, and on 22,500 in the cool country where they had 82,000. Firewood still climbs, from 0.05
+  pounds in 1750 to 0.73 in 1754 on planet 3, a sixth of wheat, as the woods are felled faster than they grow. How dear it was beside wheat in England was looked for and not found: only that G. Clark's price history (2004) has it, as faggots, and that it rose tenfold between 1540 and 1620.
+  **What rots** at home is dried, pressed, churned and smoked with idle hours (`people/putting_by.rs`). Of beets, fruit and vegetables 19 to 24 thousand million kilocalories rot on planet 7 in 1750 where it was 28 to 29, and as much as before in later years, when there is more of it. Of what beasts give as much
+  goes bad as before, 20 to 28 a year of 160 to 190: some of it in larders that buy for a week what is bad after five days, a third in the farms' barns, where nobody churns or salts more than the milk that is too far from town. Vegetables are not soured: there is no such good.
   (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
   laid out for a country that hardly eats bread.
   Of 474,000 and 480,000 people 468,000 and 474,000 are left at the end of 1900 and 437,000 and 459,000 a year later. In 1901 the great farms
@@ -94,10 +106,9 @@ each in the code first: some were done by their owner in the same hour.
   the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
   (`ENOUGH`): whoever pays three tenths more for a year remembers nothing of it.
   (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
-  (d) *What the usual price is* follows the last three years, so in a dearth of some months the dear price becomes the usual one and the store is filled at it. (e) *A works* thinks of
+  (d) What the usual price is followed the last three years, so in a dearth of some months the dear price became the usual one; since 25 December it is what people remember of ten years (`WareLine::long`). (e) *A works* thinks of
   everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
-  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) *Farms* sell their corn by the calendar, as before (`sell.rs`): of the food that lies in their barns in summer half to three quarters is oil seed that
-  nobody presses. (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It costs some two milliseconds a day on one thread, of about ninety (`people` 13.4 and 15.3 without and 15.0 and 16.3 with it, `works` 2.1 and 2.5 without and 2.8 and 3.1 with it).
+  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) Farms no longer sell by the calendar (treaty **What a sack is worth that is kept**). (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It costs some two milliseconds a day on one thread, of about ninety (`people` 13.4 and 15.3 without and 15.0 and 16.3 with it, `works` 2.1 and 2.5 without and 2.8 and 3.1 with it).
   (j) *Two weeks of bread and rent* (`KEEPS_BACK_WEEKS`) are still kept back beside the drawer, a second answer to the same question, and what a house pays of its stock with coin of its own (`OWN_PART`) is a third. (k) *The memory of a works* fades in ten years, whoever works there. (l) *What works and benches ask for their
   stores* is counted by the market among those who went home without, so a town that fills its shelves takes that for a shortage.
 * **What a yard cannot carry** (25 December, `trade/carrier.rs`). A carrier with a last plank of a barge kept his loads for fourteen years, where one without any handed them to the next town.
