@@ -1186,7 +1186,8 @@ fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], dug_at: &std::collectio
             .filter_map(|r| {
                 let recipe = &facts.recipes[*r];
                 if !known(look, town, &recipe.knows) { return None; }
-                let build = plant_of(look, *r).filter(|b| known(look, town, &facts.builds[*b].knows))?;
+                // Nor from deeper than the ropes of the year reach.
+                let build = plant_of(look, *r).filter(|b| known(look, town, &facts.builds[*b].knows) && s.lode.depth_m as f64 <= cost::winds_to(look, town, *b))?;
                 let size = 1.0f64.clamp(facts.builds[build].sizes[0], facts.builds[build].sizes[1].max(facts.builds[build].sizes[0]));
                 let ask = cost::RunAsk { recipe: *r, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
                 let run = cost::run(look, &ask)?;

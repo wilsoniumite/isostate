@@ -403,6 +403,10 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .filter(|l| l.cold.is_none() && of(&l.sum.hands, trade) > 0.0)
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
+        // Those who are there anyway would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
+        // without him.
+        let main = w.posts.iter().max_by(|a, b| a.want.total_cmp(&b.want)).filter(|m| m.trade != trade).map(|m| m.usual / look.given(&HELP).max(0.05));
+        let most = main.map_or(most, |m| most.min(m.max(usual)));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
