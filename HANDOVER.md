@@ -62,7 +62,6 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 | houses that are begun are finished | `.../copies/houses-finished` | `piece/houses-finished` | builder, to 07:00 |
 | two hundred merchants at the cost of thirty | `.../copies/quick-shops` | `piece/quick-shops` | begun; its commits may come in one by one (tags `ready/quick-shops-N`) |
 | people and standing plans in less time | `.../copies/quick-year` | `piece/quick-year` | begun |
-| popping in | `.../copies/pop-in` | `piece/pop-in` | begun |
 
 In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
 (`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
