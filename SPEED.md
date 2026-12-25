@@ -32,7 +32,7 @@ bids 98 in 100 are for something that is on sale, so nearly all of them can be f
 | What was done in vain | |
 |---|---|
 | Each larder of sixty things searched for every good of the day, by the kitchen, the bench and the field in turn | `people/src/lying.rs`: gone through once in the morning |
-| All benches asked for every good, also when somebody hears what was bought | `Bench::worked`: a bit for each good that a bench has to do with |
+| All benches asked for every good, also when somebody hears what was bought | `Bench::goods`: a bit for each good that a bench has to do with |
 | One in five worked out four prices with nothing in the purse that was free for it | `buying::goods` looks into the purse first |
 | The prices of the far market added up by each family for each day of the week to come | `journeys::stalls`, once a day for the town |
 | Two hundred goods gone through seven times to see what a home has used up of forty | `using::week` |
