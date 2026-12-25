@@ -962,6 +962,9 @@ fn lives_on(look: &Look, asks: &YearAsks, town: TownId, w: &Living) -> (board::B
 /// How much more an owner's household lives on than another owner's: landlords beside masters.
 fn rich(look: &Look, lives: LivesOn) -> f64 { if lives == LivesOn::Property { 1.0 } else { look.given(&MASTERS_LIVE) } }
 
+/// Is this done for less than half of the year, since what it takes has gone bad by then?
+fn only_in_season(seasons: &Seasons, recipe: RecipeId) -> bool { seasons.busy(recipe) < 0.5 }
+
 /// What a thing is made of: of all that goes into a run, what weighs most.
 fn made_of(facts: &facts::Catalogue, recipe: RecipeId) -> Option<GoodId> {
     let weighs = |t: &(GoodId, f64)| facts.goods[t.0].weight_t * t.1;
@@ -988,9 +991,11 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
         // Beasts are killed in the yards of the farms, which send meat, hides and tallow.
         let killed = |g: GoodId| facts.goods[g].travels == Travels::OnFoot || facts.herds.rows().iter().any(|h| h.good == g && !h.killed.is_empty());
         if r.takes.iter().any(|t| killed(t.0)) { continue; }
-        // Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
-        // of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
-        // not a stalk of it came to a mill.
+        // Cane is cut in one month and sour in the next week, beets are rotten by March, and greens within weeks. Whoever works them up is at it
+        // for a part of the year and would have to make for all of it, and in life nobody does: a works makes what is asked for this
+        // week. So the plan of a whole year cannot live by him. It had half a hundredweight of sugar a head in 1900, a fifth of all food, and
+        // a tenth out of tins; lived, not a stalk of cane came to a mill, sugar gave out in spring, and there was not a tin in the shops.
+        if only_in_season(seasons, *id) { continue; }
         if r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0))) { continue; }
         if r.forbidden || r.digs.is_some() || r.makes.is_empty() || r.main() != good || r.makes[0].1 <= 0.0 || !known(look, town, &r.knows) { continue; }
         let place = if asks.folk.at_a_bench(*id) {
