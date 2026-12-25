@@ -292,9 +292,12 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
     let mut told: Vec<(f64, GoodId, Said)> = Vec::new();
     let mut tell = |pounds: f64, good: GoodId, weeks: f64, of: Of, hunger: bool| {
         if weeks < 1.0 || told.iter().any(|t| t.1 == good) { return; }
-        let said = match g.lived.short_of(of).and_then(|s| s.since()) {
-            Some(day) => Said::new(if hunger { "people.keeps.hunger" } else { "people.keeps.since" }).with(weeks_of(weeks)).with(Arg::Year(day.year())),
-            None => Said::new("people.keeps.heard").with(weeks_of(weeks)),
+        // Since when, and whose fear is it: what they went through themselves, or what somebody told them of.
+        let who = if matches!(of, Of::Good(_)) { None } else { Some(g.kind.lives) };
+        let said = match (g.lived.short_of(of).and_then(|s| s.since()), ctx.look.board.whose_fear(town.id, who, of, &heard(ctx.look.givens, ctx.kit, of))) {
+            (Some(day), _) => Said::new(if hunger { "people.keeps.hunger" } else { "people.keeps.since" }).with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            (None, Some((from, day))) => Said::new(if hunger { "people.keeps.told_hunger" } else { "people.keeps.told" }).with(weeks_of(weeks)).with(Arg::Town(from)).with(Arg::Year(day.year())),
+            (None, None) => Said::new("people.keeps.heard").with(weeks_of(weeks)),
         };
         told.push((pounds, good, said));
     };

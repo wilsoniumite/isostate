@@ -253,6 +253,68 @@ pub(crate) fn says_hears(asked: &Asked, at: Spot) -> Option<Said> {
     Some(match ear.first { board::By::Told(g) | board::By::Wire(g) => said.with(Arg::Good(g)), _ => said })
 }
 
+/// For each town, whose hunger its homes have been told of and when that began: of all who live there the tale that counts for most, and how many
+/// weeks of a year more or less they fear for all that they have heard from elsewhere.
+fn told_of(asked: &Asked) -> Vec<(TownId, TownId, Day, f32)> {
+    let board = &asked.sight.board;
+    let Some(food) = asked.sight.facts.want("food") else { return Vec::new() };
+    let of = board::Of::Want(food);
+    let tale = |t: TownId| {
+        let l = board.living.get(t)?;
+        // As the most of them live.
+        let lives = board::LIVINGS.into_iter().max_by(|a, b| l.lives[*a as usize].total_cmp(&l.lives[*b as usize]).then(b.cmp(a)))?;
+        let (from, since) = board.whose_fear(t, Some(lives), of, &l.larder.said)?;
+        Some((t, from, since, l.larder.heard))
+    };
+    board.towns_alive().filter_map(|(t, _)| tale(t)).collect()
+}
+
+/// A fright on its way: a ring round each town that remembers a hunger of its own, the darker the more weeks of a year its people reckon to go
+/// short of bread; and an arc from it to every town that has heard of it and has had none as bad. From week to week the arcs reach
+/// further, and in time they fade.
+pub(crate) fn fright(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let told = told_of(asked);
+    if told.is_empty() { return Laid::nothing(asked); }
+    let fears = |t: TownId| board.living.get(t).map_or(0.0, |l| l.larder.fears);
+    let all = board.towns_alive().map(|(t, _)| fears(t));
+    let ends = (0.0, all.fold(1.0f32, f32::max));
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let mut laid = Laid::new(asked, Vec::new());
+    let closer = nearness(asked);
+    let far = told.iter().filter(|(t, from, _, _)| t != from);
+    let lines: Vec<FlowLine> = far
+        .filter_map(|(t, from, _, _)| {
+            let ends = vec![board.towns.get(*from)?.middle, board.towns.get(*t)?.middle];
+            // As wide as they are heard there.
+            let ear = board.hearing.towns.get(*t).and_then(|l| l.ear(*from)).map_or(0.0, |e| e.talk);
+            let w = (1.4 + 3.0 * ear.min(1.0)) * closer.max(1.0);
+            Some(FlowLine { line: ends, wide: [w, (w * 0.45).max(0.9)], colour: shades.mark(fears(*from)), moving: true, arc: true, of: Some(Thing::Town(*from)) })
+        })
+        .collect();
+    if !lines.is_empty() { laid.layers.push(Layer::Flows { lines }); }
+    let discs: Vec<Disc> = told.iter().filter(|(t, from, _, _)| t == from).map(|(t, _, _, _)| Disc { at: board.towns[*t].middle, across: 20.0, square: false, ring: true, colour: shades.mark(fears(*t)), of: Some(Thing::Town(*t)) }).collect();
+    if !discs.is_empty() {
+        laid.key.kinds.push((Said::new("view.kind.own_hunger"), shades.mark(ends.1)));
+        laid.layers.push(Layer::Discs { discs });
+    }
+    key::scale(&mut laid.key, &shades, ends, false, Unit::Weeks);
+    laid.towns = board.towns_alive().map(|(t, _)| (t, fears(t))).collect();
+    laid
+}
+
+/// Of the town under the pointer: whose hunger they speak of there.
+pub(crate) fn says_fright(asked: &Asked, at: Spot) -> Option<Said> {
+    let there = town_at(asked, at)?;
+    let fears = asked.sight.board.living.get(there)?.larder.fears as f64;
+    let weeks = Arg::Number(fears, Unit::Weeks);
+    Some(match told_of(asked).into_iter().find(|x| x.0 == there) {
+        Some((t, from, since, _)) if t == from => Said::new("view.says.fright.own").with(Arg::Town(t)).with(weeks).with(Arg::Year(since.year())),
+        Some((t, from, since, _)) => Said::new("view.says.fright.told").with(Arg::Town(t)).with(weeks).with(Arg::Town(from)).with(Arg::Year(since.year())),
+        None => Said::new("view.says.fright.none").with(Arg::Town(there)).with(weeks),
+    })
+}
+
 // ---------------------------------------------------------------- works
 
 /// The trades of works in six lots. A family that somebody adds later falls among the rest.

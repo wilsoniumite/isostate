@@ -217,5 +217,6 @@
 "tip.works.keeps_coin" = "Coin for so long a time as it lays out for goods and wages. It is kept by the same rule as coal or yarn: a week without it stops everything. What is over goes to the lenders and the owners."
 "works.keeps.since" = "for {0}, since it ran short in {1}"
 "works.keeps.heard" = "for {0}"
+"works.keeps.told" = "for {0}, since word came that it ran short in {1} in {2}"
 "works.keeps.coin" = "for {0}"
 "works.keeps.coin_since" = "for {0}, since the lean time of {1}"

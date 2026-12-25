@@ -35,6 +35,8 @@ pub use cards::*;
 pub use edits::*;
 pub use happenings::*;
 pub use hearing::*;
+/// By these a line says what was risked and what ran short, for whoever only reads it.
+pub use judging::{Of, On};
 pub use opening::*;
 pub use pages::*;
 

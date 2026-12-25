@@ -148,9 +148,10 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
         if need <= 0.0 || s.usual <= 0.0 || quick(&look.facts.goods[s.good]) { continue; }
         let weeks = stands(w, n, s.usual, look).weeks(1.0);
         if weeks < 1.0 { continue; }
-        let said = match s.short.since() {
-            Some(day) => Said::new("works.keeps.since").with(weeks_of(weeks)).with(Arg::Year(day.year())),
-            None => Said::new("works.keeps.heard").with(weeks_of(weeks)),
+        let said = match (s.short.since(), look.board.whose_fear(w.town, None, Of::Good(s.good), &Lacks::of_anything(look.givens))) {
+            (Some(day), _) => Said::new("works.keeps.since").with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            (None, Some((from, day))) => Said::new("works.keeps.told").with(weeks_of(weeks)).with(Arg::Town(from)).with(Arg::Year(day.year())),
+            (None, None) => Said::new("works.keeps.heard").with(weeks_of(weeks)),
         };
         told.push(((s.hurt - 1.0) * need * s.usual, s.good, said));
     }
