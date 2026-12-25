@@ -96,10 +96,21 @@ impl Menders {
         if price <= 0.0 { return; }
         // Dearer than thought last year: a little more; cheaper: a little less.
         let owes = self.still_to_pay(look) - look.books.coin(purse).to_f64();
+        let whole = price;
         let price = price * (1.0 + owes / self.a_year.max(price)).max(0.0);
         let most = Coin::from_f64(price);
-        if most.is_none() { return; }
         self.serial = (self.serial + 1) % 50_000;
+        if most.is_none() {
+            // What was paid for last year's slates and is left over mends this roof. Such orders were dropped: the yard sat on its coin,
+            // since nobody had to pay it anything, and the houses fell down round it.
+            let (lies, waits) = (look.books.coin(purse).to_f64(), self.still_to_pay(look));
+            if lies - waits < whole { return; }
+            goods.iter().for_each(|(g, n)| put(&mut self.goods, *g, *n));
+            hours.iter().for_each(|(t, h)| put(&mut self.hours, *t, *h));
+            self.a_year += whole;
+            self.orders.push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, what, goods, hours, price: whole, years, sounder, rows });
+            return;
+        }
         let order = Order { tag: FIRST_ORDER + self.serial, asked: look.day, what, goods, hours, price, years, sounder, rows };
         tray.book(self.party(), order.tag, BookAct::Pay { from, to: purse, most, why: mending(look) });
         self.offers.push(order);
