@@ -98,6 +98,10 @@ pub(crate) struct Desk {
     /// Pounds laid out here in a week, gliding, and what it meant to lay out in this one.
     pub outlay: f32,
     pub meant: f32,
+    /// Coin that was really paid here for goods and freight in a week, gliding, and since it was last counted. He means to lay out much more where he
+    /// is outbid.
+    pub paid: f32,
+    pub pays: f32,
     /// Of what lies in its purse, so much is due to others within the month for goods had on trust, less what comes in.
     pub bound: f32,
     /// Hours at the counter, hours of a clerk and thousands of letters not yet had.
@@ -273,7 +277,7 @@ pub(crate) enum Event {
 
 impl Desk {
     pub fn new(look: &Look, common: &Common, town: TownId) -> Desk {
-        Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, bound: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }
+        Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, paid: 0.0, pays: 0.0, bound: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }
     }
     pub fn open(&self) -> Option<(PurseId, StoreId)> { self.purse.zip(self.store) }
 }

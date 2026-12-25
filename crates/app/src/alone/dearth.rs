@@ -173,6 +173,15 @@ fn run(args: &mut Args) -> Result<(), String> {
         let flows = &world.board().flows;
         both += flows.iter().filter(|f| f.from < f.to).filter_map(|f| { let back = flows.iter().find(|b| (b.good, b.from, b.to) == (f.good, f.to, f.from))?; Some(2.0 * f.a_month.to_f64().min(back.a_month.to_f64()) * food[f.good.index()]) }).sum::<f64>();
         if today.is_year_end() {
+            // How much coin lies with merchants, and with such as leave alone whatever would bring them less than a quarter on it.
+            let mut lies = [0.0f64; 2];
+            for id in world.shops().iter().map(|s| s.id) {
+                let of: BTreeMap<String, f64> = world.thinks(Party::Merchant(id)).into_iter().collect();
+                let coin: f64 = of.iter().filter(|(k, _)| k.starts_with("desk@") && k.ends_with(".coin")).map(|x| x.1).sum();
+                lies[0] += coin;
+                if of.get("house.pinch").is_some_and(|p| *p > 0.25) { lies[1] += coin; }
+            }
+            println!("      merchants have {:.0} pounds of coin, {:.0} in 100 of it such as take themselves to be short of it", lies[0], 100.0 * lies[1] / lies[0].max(1.0));
             println!("{}: {:.0} alive. Months of hunger, thousands: {:.1} where bread would cost less if somebody brought it, {:.1} where it would not, {:.1} with none in reach. Most hungry {:.0} at {}. Food sent from town to town {:.0} Mkcal, {:.0} in 100 of it to and fro. Bread cost {:.2} pounds on the mean of all people, {:.1} in 100 more than bringing it would, and {:.0} in 100 of them lived where it was {:.0} in 100 more. Merchants that gave up: {}", today.date().year, folk.values().map(|f| f.heads).sum::<f64>(), sums[0] / 1000.0, sums[1] / 1000.0, sums[2] / 1000.0, worst.0, written(worst.1), sent, 100.0 * both / sent.max(1.0), all[1] / all[0].max(1.0), 100.0 * all[2] / all[0].max(1.0), 100.0 * all[3] / all[0].max(1.0), 100.0 * (OPEN - 1.0), ended.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
             (sums, worst, sent, all, both) = ([0.0; 3], (0.0, Day(0)), 0.0, [0.0; 4], 0.0);
             ended.clear();

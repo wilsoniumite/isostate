@@ -37,6 +37,8 @@ impl House {
             bound += d.bound as f64;
             d.outlay += (d.meant - d.outlay) * look.given(&FOLLOWS) as f32;
             d.meant = 0.0;
+            d.paid += (d.pays - d.paid) * look.given(&FOLLOWS) as f32;
+            d.pays = 0.0;
         }
         let Some(home) = self.desks[0].purse else { return };
         let me = self.party();
@@ -75,7 +77,13 @@ impl House {
         // With less coin than he has use for, he looks at what each thing would bring him, and leaves alone what brings
         // least; and comes back to it when coin lies idle. Without that whatever meets on a Monday would have his coin, and
         // the cattle on Friday that sell for ten times as much in the next town would find an empty purse.
-        let pressed = maths::ln(needs.max(1.0) / whole.max(1.0)).clamp(-1.0, 1.0);
+        //
+        // It is what he pays that empties a purse, and not what he would like to pay. A house of Badgerholt (planet 3, luck 6) meant to lay out six thousand
+        // pounds in a week of October 1751, on tea, camels and dung, and got next to none of it. For that it took itself to be short of coin and left alone whatever
+        // brought less than nine tenths: with six thousand pounds in its purses it bought no corn in the next town at half the price, and five thousand went
+        // hungry at its door.
+        let pays: f64 = self.desks.iter().map(|d| d.paid as f64).sum::<f64>() * weeks + bound;
+        let pressed = maths::ln(pays.max(1.0) / whole.max(1.0)).clamp(-1.0, 1.0);
         self.pinch = if pressed > 0.0 { self.pinch + (self.habit.step.max(0.0) * pressed) as f32 } else { self.pinch * (1.0 - look.given(&FOLLOWS) as f32) };
         // Borrow what is short, on goods that are there; never in place of the owners' part.
         self.borrows = ((needs - whole).min(look.given(&judging::IN_A_HURRY) * stock - owes)).max(0.0) as f32;
