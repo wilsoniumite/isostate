@@ -1,6 +1,7 @@
 //! Making a patch ready for the card: its ground laid out by clean zones of ink, equal pieces
 //! put together, everything that moves measured, and the heights that others stand on.
 
+use crate::patches::CELLS as SQUARES;
 use crate::pieces::{self, AT_WORK_ALL_NIGHT, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
@@ -27,6 +28,8 @@ pub(crate) struct Group {
     /// How large one of them is.
     pub own: f32,
     pub small_life: bool,
+    /// In which quarter of the patch across and down, row by row.
+    pub quarter: u8,
 }
 
 /// Something that moves, with the sums that say where it is.
@@ -58,7 +61,7 @@ pub(crate) struct Ready {
     pub ground: u32,
     pub things: Vec<Thing>,
     pub groups: Vec<Group>,
-    pub owners: Vec<(Of, u32)>,
+    pub owners: Vec<(Of, u32, u8)>,
     pub movers: Vec<Going>,
     pub pools: Vec<Pool>,
     pub tall: Tall,
@@ -114,7 +117,7 @@ pub(crate) fn chance_at(at: [f32; 3]) -> u32 {
     (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D) >> 24
 }
 
-fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) -> (Vec<Thing>, Vec<Group>, Vec<(Of, u32)>) {
+fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) -> (Vec<Thing>, Vec<Group>, Vec<(Of, u32, u8)>) {
     // A quarter of a patch each way is small enough to leave out what is not in view.
     const CELLS: f32 = 4.0;
     let cell = |at: [f32; 3]| {
@@ -140,7 +143,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let at = Vec3::from_array(p.at);
         if last != Some((row, cell)) {
             last = Some((row, cell));
-            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, small_life: pieces::is_small_life(&rows[row as usize]) });
+            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, small_life: pieces::is_small_life(&rows[row as usize]), quarter: cell as u8 });
         }
         if let Some(g) = groups.last_mut() {
             g.many += 1;
@@ -153,7 +156,8 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
         if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
-        owners.push((p.of, things.len() as u32));
+        let k = |v: f32| ((v / wide * SQUARES as f32) as usize).min(SQUARES - 1);
+        owners.push((p.of, things.len() as u32, (k(p.at[2]) * SQUARES + k(p.at[0])) as u8));
         things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: 0.0, more, spare: 0 });
     }
     for g in &mut groups {

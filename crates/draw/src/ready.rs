@@ -12,7 +12,7 @@ use crate::letters::PAINTED;
 use crate::lists::Orders;
 use crate::marks::{Mark, Marks};
 use crate::names::Names;
-use crate::patches::SLOTS;
+use crate::patches::{CELLS, SLOTS};
 use crate::pipes::{CHOSEN, bound};
 use crate::sun::{self, SHADES};
 use crate::told::{self, LookRow};
@@ -54,9 +54,10 @@ impl Inside {
             Shown::Region { stage, eye, when, sun, hills, layers, slice, chosen, .. } => {
                 self.globe.leave();
                 self.pieces.take_in(&self.card);
-                self.patches.follow(&self.card, &mut self.pieces, stage, wait);
-                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground);
                 let hills = hills.clamp(0.1, 20.0);
+                self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, self.ground, hills, dots), wait);
+                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground - self.lag) + stage.lag();
+                self.lag = stage.lag();
                 let view = View::of(eye, self.ground, hills, dots);
 
                 let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
@@ -136,21 +137,30 @@ impl Inside {
         let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), &self.quality, seconds, *chosen, self.count);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 
+        // A row for each patch: where its corner lies, and how wide it is. Only of those of which a part is
+        // seen the card is told which part.
         let mut slots = vec![[0f32; 4]; SLOTS as usize + 1];
         let mut last = 0;
+        let mut cells: Vec<[u32; CELLS * CELLS]> = Vec::new();
         for o in &self.patches.on_card {
             let at = o.corner(&view);
-            slots[o.slot as usize] = [at.x, at.y, at.z, 0.0];
+            slots[o.slot as usize] = [at.x, at.y, at.z, o.patch.wide_m.max(1.0)];
+            if o.is_in_part() {
+                let slot = o.slot as usize;
+                if cells.len() <= slot { cells.resize(slot + 1, [0; CELLS * CELLS]); }
+                cells[slot] = o.cells();
+            }
             last = last.max(o.slot as usize + 1);
         }
         if last > 0 { self.card.queue.write_buffer(&self.slots, 0, bytemuck::cast_slice(&slots[..last])); }
+        if !cells.is_empty() { self.card.queue.write_buffer(&self.cells, 0, bytemuck::cast_slice(&cells)); }
         if let Some(f) = &self.face {
             let at = f.corner(&view);
             self.card.queue.write_buffer(&self.slots, SLOTS as u64 * 16, bytemuck::cast_slice(&[at.x, at.y, at.z, 0.0]));
         }
 
         let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
-        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus);
+        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus, self.pipes.many);
         if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
         row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
         if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
@@ -217,13 +227,14 @@ impl Inside {
         let mut rows: Vec<PoolRow> = Vec::new();
         for n in &orders.ground {
             let o = &self.patches.on_card[*n];
-            let corner = o.corner(view);
+            let (corner, wide) = (o.corner(view), o.patch.wide_m.max(1.0));
             for p in &o.pools {
                 let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
+                let much = o.much_at(p.at[0] / wide, p.at[2] / wide);
                 // The glow of a house takes the place of its windows once they are too small to see.
                 let bright = if p.from_afar { bright * ((view.far - 3000.0) / 9000.0).clamp(0.0, 1.0) } else { bright };
-                if bright <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
-                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright), spare: 0.0 });
+                if bright * much <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright * much), spare: 0.0 });
             }
         }
         self.pools.write(&self.card, bytemuck::cast_slice(&rows));
@@ -234,7 +245,7 @@ impl Inside {
     pub(crate) fn bind_again(&mut self) {
         let (c, l) = (&self.card, &self.layouts);
         let now = [self.patches.things.version, self.plumes.version, self.layers.tracts.version, 0];
-        if now != self.things.1 { self.things = (things_group(c, l, &self.slots, &self.patches, &self.plumes, &self.layers), now); }
+        if now != self.things.1 { self.things = (things_group(c, l, &self.slots, &self.cells, &self.patches, &self.plumes, &self.layers), now); }
         let now = [self.layers.stretches.version, self.layers.rounds.version];
         if now != self.overlay.1 { self.overlay = (overlay_group(c, l, &self.layers), now); }
         if self.pools.version != self.pooling.1 { self.pooling = (bound(c, "pools", &l.pools, &[self.pools.buffer.as_entire_binding()]), self.pools.version); }

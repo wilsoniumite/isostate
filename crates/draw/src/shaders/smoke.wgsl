@@ -10,6 +10,7 @@ struct Plume {
     ink: vec3<f32>,
     chance: f32,
     larger: f32,        // from afar one chimney stands for several, and its smoke with it
+    thinner: f32,       // by so much while its patch comes or goes
 }
 
 @group(2) @binding(2) var<storage, read> plumes: array<Plume>;
@@ -49,7 +50,7 @@ fn lump(in: LumpIn) -> Lump {
     var out: Lump;
     out.rel = in.at * size + p.at + vec3<f32>(away.x, high, away.y);
     // A little smoke is thin from the first.
-    out.thick = (0.42 + 0.42 * min(much, 1.0)) * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.3);
+    out.thick = (0.42 + 0.42 * min(much, 1.0)) * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.3) * (1.0 - p.thinner);
     out.age = age;
     return out;
 }

@@ -23,7 +23,7 @@ dear; one in so many sees far; everybody is wrong in a way of his own; all are w
   --coin X         pounds that the families have put by together (default 10000)
   --looks X        how often in a year somebody thinks of each of the three (default 1)
   --errors LIST    instead: only errors of one's own, of each of these spreads
-  --given KEY=VALUE  changes a given number, such as judging.HOPES_DIFFER or works.SEES_FAR
+  --given KEY=VALUE  changes a given number, such as judging::HOPES_DIFFER or works::given::SEES_FAR
 ",
     run,
 };
