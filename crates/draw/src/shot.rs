@@ -18,7 +18,7 @@ pub fn written(dots: &[u8], size: [u32; 2]) -> Vec<u8> {
 }
 
 /// Red, green and blue of every dot, row by row.
-fn read(card: &Card, picture: &wgpu::Texture, [wide, high]: [u32; 2]) -> Vec<u8> {
+pub(crate) fn read(card: &Card, picture: &wgpu::Texture, [wide, high]: [u32; 2]) -> Vec<u8> {
     // The card hands over rows of a length it finds easy; what is too much is left out.
     let row = (wide * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let buffer = card.room("dots of a picture", row as u64 * high as u64, wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ);

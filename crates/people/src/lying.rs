@@ -49,7 +49,11 @@ impl Lying {
     pub fn looks_at_benches(&mut self, groups: &[Group]) { self.worked = groups.iter().map(|g| g.worked()).collect(); }
 
     /// Measures of a good that lie in the house of the group at this place of the list. Asked only of what meets today, and of milk.
-    pub fn has(&self, group: usize, good: GoodId) -> f64 { self.much[group * self.wide + self.column[good.index()] as usize] }
+    pub fn has(&self, group: usize, good: GoodId) -> f64 {
+        let at = self.column[good.index()];
+        assert!(at != NONE, "good {} is no milk and does not meet here today: ask the books", good.0);
+        self.much[group * self.wide + at as usize]
+    }
     /// Of so much that is `there`, what does not belong to the benches.
     pub fn at_home(&self, group: usize, g: &Group, good: GoodId, there: f64) -> f64 { there - g.benched_of(&self.worked[group], good, there) }
     pub fn worked(&self, group: usize) -> &Worked { &self.worked[group] }

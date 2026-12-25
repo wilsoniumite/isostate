@@ -116,7 +116,8 @@ fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64) -> [f64; 2] {
     let wave = 1700.0;
     let country = sky[FARMED] as f64 * 1.12 - patches(at, wave * 1.3, key_of("country"));
     let free = (1.0 - sky[FARMED] as f64).max(0.05);
-    [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, wave, key_of("woods"))]
+    // Woods by the same chance as from near by, so that one seen from forty kilometres lies where it is found when one comes closer.
+    [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, WAVE_M, key_of("woods"))]
 }
 
 /// Does a tree stand here, seen from high up? By the same scores by which the ground is laid.

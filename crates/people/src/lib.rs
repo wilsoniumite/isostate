@@ -375,7 +375,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             for (who, at, tonnes) in [(t.buyer, buyer, n * each * buys * (1.0 - sells)), (t.seller, seller, n * each * sells * (1.0 - buys))] {
                 let Some(at) = at else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
-                if who == t.seller && groups[at].benches.iter().any(|b| b.worked.has(good) && b.digs(good)) { continue; }
+                if who == t.seller && groups[at].benches.iter().any(|b| b.goods.has(good) && b.digs(good)) { continue; }
                 groups[at].carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
@@ -388,7 +388,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32;
                         told.bought(kit, h, g.kind.lives, t.amount.to_f64());
                     }
-                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.worked.has(good) && b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
+                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.goods.has(good) && b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
@@ -423,7 +423,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 Ware::Good(good) => {
                     // Two benches may have some of it. Whichever has most has sold it.
                     let has = |b: &making::Bench| b.outs.iter().find(|o| o.good == good).map_or(Amount(-1), |o| o.stock);
-                    let Some(bench) = g.benches.iter_mut().filter(|b| b.worked.has(good)).max_by_key(|b| has(b)) else { continue };
+                    let Some(bench) = g.benches.iter_mut().filter(|b| b.goods.has(good)).max_by_key(|b| has(b)) else { continue };
                     if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
                         o.stock = (o.stock - t.amount).at_least_none();
                         o.sold += t.amount;
@@ -449,7 +449,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let before = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - bought;
         let fresh = kit.place(good).filter(|h| kit.goods[*h].fresh);
         // Whoever has no use for it keeps nothing of it, unless a rounding makes it look as if less than nothing had been there.
-        let kept = g.benches.iter().filter(|b| b.worked.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
+        let kept = g.benches.iter().filter(|b| b.goods.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
         let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
         if bought > 0.0 { g.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
         let Some(h) = fresh else { continue };

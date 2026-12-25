@@ -247,7 +247,12 @@ impl Inside {
         };
 
         for (place, root) in places.iter().zip(&mut roots) {
+            let first = show.pen.sheet.shapes.len();
             show.place(place, root);
+            if place.shown < 1.0 {
+                for s in &mut show.pen.sheet.shapes[first..] { s.thin(place.shown.max(0.0)); }
+                show.again = true;
+            }
         }
         show.draw_tips(&mut tips, tell);
         show.draw_dropped();

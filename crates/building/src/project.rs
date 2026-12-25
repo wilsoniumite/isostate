@@ -349,7 +349,8 @@ impl Project {
         self.asked = day;
     }
 
-    /// Everything it does of its own accord on one day.
+    /// Everything it does of its own accord on one day. Whoever gives it something to do on yet another day says so in [`Project::nap`], or it
+    /// will be asleep.
     pub fn act(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         if !prices::stands(look, self.town) { return; }
         if self.is_weekday(look.day) {
