@@ -59,7 +59,6 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 | a later first morning that asks for bread | `.../copies/first-bread` | `piece/first-bread` | begun |
 | why a head makes no more after fifty years | `.../copies/fifty-*` | `look/fifty-*` | four investigators to 13:00, a judge to 16:30 |
 | what others hope for, and broken banks | `.../copies/heard-hope` | `piece/heard-hope` | builder, to 12:00 |
-| hands and wishes that find one another | `.../copies/at-the-bench` | `piece/at-the-bench` | builder, to 07:00 |
 | houses that are begun are finished | `.../copies/houses-finished` | `piece/houses-finished` | builder, to 07:00 |
 
 In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together

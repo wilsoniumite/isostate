@@ -113,8 +113,14 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let place = if place > 0.0 { place } else { common_hour(ctx, town) };
     let idle = g.idle();
     let able = (g.able.own + g.able.other) as f64;
-    let slack = if able > 0.0 { maths::ease(0.02, 0.3, idle / able) } else { 0.0 };
-    g.own.hour = maths::lerp(place, rest(town.times.rest, g).min(place), slack) as f32;
+    let slack = |hours: f64| if able > 0.0 { maths::ease(0.02, 0.3, hours / able) } else { 0.0 };
+    // An hour at the bench is no idle one, and yet it is to be had for no more than it brings there: whoever spins gives up
+    // an hour at the wheel for a row of turnips, and not a day's wage. Counted by the wage, the fields of small people went out of
+    // corn as soon as their benches had enough to do.
+    let whole = rest(town.times.rest, g).min(place);
+    let bench = maths::lerp(place, (g.bench_hour as f64).clamp(whole, place), slack(idle + crate::working::at_bench(g).0));
+    let slack = slack(idle);
+    g.own.hour = maths::lerp(bench, whole, slack) as f32;
 
     // Free land. A family with idle hands looks round for some now and then, unless it is too
     // weak to begin.

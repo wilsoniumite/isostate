@@ -122,7 +122,6 @@ pub(crate) const TAG_ROOMS: u32 = TAGS + 4;
 pub(crate) const TAG_BANK: u32 = TAGS + 5;
 pub(crate) const TAG_KIN: u32 = TAGS + 6;
 pub(crate) const TAG_PASS: u32 = TAGS + 7;
-pub(crate) const TAG_SERVE: u32 = TAGS + 8;
 pub(crate) const TAG_STAKE: u32 = TAGS + 9;
 /// And the step of the bench that worked. The last of the tags.
 pub(crate) const TAG_MAKE: u32 = TAGS + 0x100;
@@ -330,18 +329,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, share) in ran {
         let Some(n) = place(*who) else { continue };
-        let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
-        let Some(step) = bench.steps.get_mut(at) else { continue };
-        if step.digs.is_none() { stands::ran(step.gives[0].0, step.pending * step.hours, *share); }
-        let runs = std::mem::take(&mut step.pending) * share;
-        // Only what the first step makes is for sale; the rest goes into it.
-        if at == 0 {
-            for (good, much) in &step.gives {
-                if let Some(o) = bench.outs.iter_mut().find(|o| o.good == *good) {
-                    o.stock += Amount::from_f64(much * runs * 0.999);
-                }
-            }
-        }
+        if let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) { bench.did(look.facts, at, *share); }
     }
     for (who, tag, tonnes) in found {
         let Some(n) = place(*who) else { continue };
@@ -353,6 +341,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         // It is brought home tomorrow, and the pit is that much larger.
         let gives = step.gives.iter().map(|&(g, n)| (g, Amount::from_f64(n * step.pending))).filter(|x| x.1.is_some()).collect();
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug });
+        making::wears(*who, store, step, step.pending, &mut tray);
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how

@@ -15,6 +15,21 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **At the bench** (25 December, `at_the_bench`; why nobody made what was wanted is in `.claude/reports/why_nobody_makes_it.md`, its parts 1 to 4 are built, 5 was tried and left out). Hours in which a bench stands still
+  are lent to other work of the same family, a thing is judged by one price, and where most go home without it whoever makes it works till dark. Counted again by the second reader with his mends in, lucks 1, 2, 5 and 6 on the main of six o'clock, with and without:
+  made without silver in 1751 and 1752 667 and 606 thousand pounds for 451 and 442 on planet 5, 392 and 373 for 293 and 286 on planet 7; homes used 1,203 and 1,185 for 1,027 and 1,060, 704 and 731 for 641 and 683;
+  without work at the end of 1752 8.9 and 8.7 in 100 for 14.2 and 13.7; 305,100 people for 305,800 and 194,900 for 195,300. On the main of seven o'clock, with what others fear and the merchants in, lucks 2 and 5, it is the same. It holds to the end of 1756 on planet 7
+  (luck 5: homes 753 for 678, 208,000 people for 207,600), from 1900 on planet 5 (luck 1: 665,400 for 653,500 at the end of 1901) and from 1990 on planet 7 (luck 5: 911,900 for 900,400 at the end of 1991). Nearly all of it is the lending. By one price alone 0 to 8 in 100 more was made, with the first lot 0 to 17, and homes used no more than 2 in 100 more; that wear is a run of its own changed no total. What is open:
+  (a) **In a cool country more die in the dearth that comes there anyway.** On planet 5 at `--region 48,-20,120,160` 383, 329, 384 and 368 thousand are alive at the end of 1753 where it was 382, 345, 393 and 381 (lucks 1, 2, 5
+  and 6, main of seven o'clock): 2.4 in 100 fewer on the mean, though homes use 9 to 15 in 100 more in each year. From the first summer on less land is meant for corn (149,000 hectares in December 1750 for 160,000) and more sheep are kept, while a farm hand's hour costs 6 in 100 more: hands and ground go
+  where they are paid better, in years in which corn is cheap, and then the harvest is short. That small people counted an hour at the bench at a day's wage when they weighed their fields was one cause and is mended
+  (`own::week`; it gave back 9,000 of 16,000). That they ask for less ground when fewer hours are idle (`held.rs`, the wish) was tried and brought nothing. The rest is the round of cheap and dear corn, which others have in hand.
+  Elsewhere as many or more are alive than before. (b) **Shops** seemed to lose by it on an older main (311 at work at the end of 1756 on planet 7 for 425); since the founders and merchants of 25 December are in it is the other way
+  (544 for 394, luck 5, and more at the end of the third year under each of eight lucks). Planet 5 was not lived to 1756 again. (c) **Neighbours are not looked at.** What those who have sat at a bench for a season bring home for an hour that they meant to give it was tried in place of the sum on paper, over
+  five pairs of runs: no more was made or used, and twice as many hours were meant for lamp oil and meat, of which a few turn over much with little work. So people still sit down to slaughter, to silk and to lamp oil in turn, 20,000 to 80,000
+  hours a week, see for months that nobody comes, and get up again. The hours are not lost, since they are lent, but the place among the eight benches is. (d) **A first lot is all or a quarter.** The part of those who come that goes without, in a straight line, was
+  counted in four pairs and did the same; the step stands since treaty 142 has it as well. (e) **A third of all hours at benches is sewing,** as before. (f) Looking for new work only, and never for more of what one makes already,
+  since that has been lent all it can use, brought nothing either way in four pairs. (g) Landlords and dealers sit idle still: a group of 300 on planet 7 used 200 of 4,500 hours a week, and tried antimony, rope and machines in turn.
 * **A country begun in 1900 on planet 3** (25 December). Since whoever builds pays as the work goes (`Project::takes_home`) fewer go hungry from 1900 on planet 7 (4,100 and 8,000 at the end of the first year where it
   was 23,200 and 22,000; 5,200 and 4,400 at the end of the second where it was 13,400 and 112,200), on the whole of planet 1 (91,800 for 146,900) and from 1960 on planet 5 (960 for 6,950). On planet 3 it
   is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`).
@@ -198,7 +213,7 @@ each in the code first: some were done by their owner in the same hour.
   (`--given cost::given::STANDS_OUT=0`) and 100 by the program before it, the mean of four runs each (from run to run it is 75 to 145). In the larger region (`--cut 120,160`) they go from 337 at the end of 1750 to 201, 189 and 257 at the end of 1752, 1755 and 1759. Fewer shops close (484 against 585 in all), above all fewer for want of something to work up (119 against 207), and fewer are opened. What had emptied their purses was something else. Shoemakers had paid
   1.4 times what they sold for to hands who sat there, while thread, tools or leather were not to be had. Small shops pay by the piece now. Of the shops that ended 40 in 100 had ended for want of coin; it was 18 with that alone changed, and 5 when only those are
   counted so who still meant to make something. Of the rest 35 in 100 find nobody to buy what they make, 25 look for something for months in vain, and 25 have an owner
-  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench makes it, though thousands of hours are idle. (b) What nobody buys is mostly made at home for less:
+  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench made it, though thousands of hours were idle (mended for the most part on 25 December, `at_the_bench` below). (b) What nobody buys is mostly made at home for less:
   shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop has no master who works in it himself: all its hands are hired and paid every Saturday. In 1750 he and his sons sat
   at the bench and ate from what was sold.
   **Counted again by the second reader** on the same region, with later beginnings and the mends below merged in, four runs each: 154, 118, 100, 94, 116 works at the end of 1750 to 1754
@@ -873,8 +888,8 @@ well:
   it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
   off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
   year go in the plan, and 0.2 to 0.9 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 103 of the 176 hours that
-  farms want in the plan and for 132 of 178 elsewhere. (e) *Benches* stand at half of their hours at the end of March, most for want of stuff:
-  a chain from fleece to coat has four markets, one a week, and each looks at last month. (f) *Feed.* A farm bids up to
+  farms want in the plan and for 132 of 178 elsewhere. (e) *Benches* stood at half of their hours at the end of March, most for want of stuff:
+  a chain from fleece to coat has four markets, one a week, and each looks at last month. Such hours are lent to other work since 25 December (`at_the_bench`). (f) *Feed.* A farm bids up to
   what a beast is worth to it, so barley went from 3 to 40 pounds a tonne in a hungry August with 3,300 pounds of the farms' coin behind it. People's own horses
   were not looked at, nor ploughs and horses that nobody offers. (g) *Cane* goes bad in days and is cut in one month. The plan of 1900 had a
   fifth of all food from it and not a stalk came to a mill; it is left out of the plan now, and in life nobody can press it either.

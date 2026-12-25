@@ -18,12 +18,17 @@
 //!
 //! Against everybody spinning at once: whoever sits at a bench looks at what else he
 //! might make a few times a year, sees how much of a good is wanted beside what is offered
-//! already, starts small, and makes more only as it sells.
+//! already, starts small, and makes more only as it sells; but where people stand before the door
+//! he need not try out first whether it will.
 //!
 //! A group is some hundreds of people, and they sit at several benches ([`Bench::seats`]). Whoever finds
 //! something better takes some of them along, and the others go on as before. If all of them had one bench
 //! together, a town would have nobody left who mends shoes on the day on which a group of spinners and
 //! cobblers took to weaving.
+//!
+//! Work at home comes and goes: the yarn is late, or nobody came for the cloth. The hours of such a week are lent to whatever else they
+//! have to do ([`shares_out`]), and the loom stays where it stands. A seat at which next to nothing was done for months is given up, and
+//! one that is always short of hands gets hands of its own ([`Bench::weigh`]).
 
 use crate::given::*;
 use crate::group::{Group, Worked};
@@ -31,7 +36,7 @@ use crate::lying::Lying;
 use crate::shelf::{costs_here, price_of};
 use crate::town::{Ctx, Town};
 use crate::working::{common_hour, grade, rest};
-use crate::{TAG_MAKE, TAG_SERVE};
+use crate::{TAG_MAKE, TAG_USE};
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Why};
@@ -127,16 +132,30 @@ pub(crate) struct Bench {
     /// Hours a week that those who sit there have for it, and that went into it lately.
     pub seats: f64,
     pub hours: f64,
-    /// Hours a week that a first lot would take of them now.
+    /// Hours that it has this week ([`shares_out`]), those that it would have had if there had been hours enough for all their benches,
+    /// and those of its seats that are not needed in the harvest or elsewhere.
+    pub week: f64,
+    full: f64,
+    pub meant: f64,
+    /// Whoever has just sat down knows of it only what he hoped: hours a week that he means to work there, and pounds a week
+    /// that he thought they would bring. Week by week what comes of it takes their place ([`Bench::weigh`]).
+    pub means: f64,
+    hopes: f64,
+    /// Hours a week that a first lot would take of them now: by this the week was shared out, and then so much stuff is bought.
     lot: f64,
     /// Hours for one run of the first step, with everything that has to be made for it.
     pub run_hours: f64,
-    /// Pounds a week, lately, after the stuff is paid.
+    /// Pounds a week, lately, after the stuff is paid, and hours a week that they had for it in the same weeks, whether or not anything
+    /// was done in them.
     brought: f64,
-    /// Pounds of stuff that went into it since the last week was added up, and coin that came for what it made.
+    sat: f64,
+    /// Since the last week was added up: hours that were worked, pounds of stuff that went into it, and coin that came for
+    /// what it made.
+    spent: f64,
     used: f64,
     pub took: Coin,
-    pub since: Day,
+    /// Pounds of stuff in one run of the first step, when they last set to work.
+    in_a_run: f64,
     /// Nobody sold this here when it was begun.
     pub trial: bool,
     /// What held it up this week: the part of the runs that it meant to make and could not, and for want of which
@@ -193,12 +212,12 @@ impl Bench {
     /// So large a part of the hands sits at it from now on. Answers to what was begun go to those who
     /// began it.
     pub fn goes_by(&mut self, share: f64) {
-        for x in [&mut self.seats, &mut self.hours, &mut self.lot, &mut self.brought, &mut self.used] { *x *= share; }
+        for x in [&mut self.seats, &mut self.hours, &mut self.week, &mut self.full, &mut self.meant, &mut self.means, &mut self.hopes, &mut self.lot, &mut self.brought, &mut self.sat, &mut self.spent, &mut self.used] { *x *= share; }
         for s in &mut self.steps { s.pending = 0.0; }
     }
     /// More hands that do the same.
     pub fn adds(&mut self, others: &Bench) {
-        for (x, y) in [(&mut self.seats, others.seats), (&mut self.hours, others.hours), (&mut self.lot, others.lot), (&mut self.brought, others.brought), (&mut self.used, others.used)] { *x += y; }
+        for (x, y) in [(&mut self.seats, others.seats), (&mut self.hours, others.hours), (&mut self.week, others.week), (&mut self.full, others.full), (&mut self.meant, others.meant), (&mut self.means, others.means), (&mut self.hopes, others.hopes), (&mut self.lot, others.lot), (&mut self.brought, others.brought), (&mut self.sat, others.sat), (&mut self.spent, others.spent), (&mut self.used, others.used)] { *x += y; }
     }
 
     /// How much of a good in the store belongs to the bench and not to the kitchen.
@@ -223,15 +242,11 @@ impl Bench {
         // Asked of every bench for every good, and nearly always of one that it has no use for.
         self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * self.runs_a_week() * (1.0 + l.weeks as f64))
     }
-    /// Pounds that a run brings over all the stuff in it. He reckons with what he asks for it himself, if that is more than it
-    /// fetched last: whoever strains oil for lamps adds an hour to twenty pounds of it, and by last week's price of lamp
-    /// oil he would have sat idle beside a full mill for every penny that the oil had gone up.
+    /// Pounds that a run brings over all the stuff in it, by what the things in it will fetch ([`fetches`]).
     fn earns(&self, ctx: &Ctx, town: &Town) -> f64 {
-        let brings: f64 = self.steps[0].gives.iter().map(|&(made, much)| {
-            let ask = self.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
-            much * costs_here(ctx, town.id, made).map_or(ask, |p| p.max(ask))
-        }).sum();
-        brings - self.stuff(ctx, town)
+        let Some(first) = self.steps.first() else { return 0.0 };
+        let asks = |good: GoodId| self.outs.iter().find(|o| o.good == good).map(|o| o.ask.to_f64());
+        first.gives.iter().map(|&(good, much)| much * fetches(ctx, town.id, good, asks(good)).unwrap_or(0.0)).sum::<f64>() - self.stuff(ctx, town)
     }
     /// The same less what the hours in it are worth for rest: the last hour of a day.
     fn leaves_over(&self, town: &Town, g: &Group, earns: f64) -> f64 { earns - self.run_hours * rest(town.times.rest, g) }
@@ -271,19 +286,49 @@ impl Bench {
         let week = self.needs.iter().find(|n| n.0 == good).map_or(0.0, |n| n.1 * runs * LAY_IN_FRESH);
         (week - before).clamp(0.0, bought)
     }
-    /// Adds up a week: what was sold, less the stuff that was worked up.
-    pub fn weigh(&mut self) {
-        let (used, sold) = (std::mem::take(&mut self.used), std::mem::take(&mut self.took));
+    /// What came of the runs that they meant to do at one step: so large a `part` of them. Hours, stuff and finished things are
+    /// booked by this answer and not by the wish: of what two benches take from one shelf the second may find too little.
+    pub fn did(&mut self, all: &facts::Catalogue, at: usize, part: f64) {
+        let Some(step) = self.steps.get_mut(at) else { return };
+        if step.digs.is_none() { crate::stands::ran(step.gives[0].0, step.pending * step.hours, part); }
+        let runs = std::mem::take(&mut step.pending) * part;
+        self.spent += runs * step.hours;
+        // Only what the first step makes is for sale; the rest goes into it.
+        if at > 0 { return; }
+        self.used += runs * self.in_a_run;
+        for (good, much) in &step.gives {
+            let Some(o) = self.outs.iter_mut().find(|o| o.good == *good) else { continue };
+            let made = Amount::from_f64(much * runs * 0.999);
+            o.stock += made;
+            if gone_by_morning(all, *good) { o.ready += made; }
+        }
+    }
+    /// Adds up a week: the hours that were worked, and what was sold less the stuff that was worked up.
+    ///
+    /// The seat follows what is done at it, over as many `weeks` as people go before they think of other work. So a weaver whose
+    /// yarn is late keeps his loom, and has it no more when he has seen for months that none comes; and a bench that has borrowed the
+    /// hours of others all the time has people of its own in the end.
+    pub fn weigh(&mut self, weeks: f64) {
+        let (worked, used, sold) = (std::mem::take(&mut self.spent), std::mem::take(&mut self.used), std::mem::take(&mut self.took));
+        // Whoever has come under another market sits down over his affairs again only when he has unpacked, after some weeks.
+        let worked = worked.min(self.week);
+        // Where nobody had an hour for it nothing is said by that.
+        let done = if self.week > 0.0 { self.full * worked / self.week } else if self.full > 0.0 { self.seats } else { 0.0 };
+        self.seats += (done - self.seats) / weeks;
+        self.hours += (worked - self.hours) / 4.0;
         self.brought += (sold.to_f64() - used - self.brought) / 8.0;
+        self.sat += (self.meant.max(worked) - self.sat) / 8.0;
+        for x in [&mut self.means, &mut self.hopes] { *x -= *x / 8.0; }
     }
     /// Pounds a week that it has brought.
     pub fn brings(&self) -> f64 { self.brought.max(0.0) }
-    /// Pounds that an hour at it leaves at the prices of the town, when the stuff is paid.
-    pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 {
-        let Some(first) = self.steps.first() else { return 0.0 };
-        let brings: f64 = first.gives.iter().map(|&(good, n)| n * costs_here(ctx, town.id, good).unwrap_or(0.0)).sum();
-        (brings - self.stuff(ctx, town)) / self.run_hours.max(1e-9)
-    }
+    /// Pounds that they reckon with for an hour that is meant for it, whether or not there is something to do in it: what it has
+    /// brought, and what is left of what they hoped.
+    fn expects(&self) -> f64 { ((self.brought + self.hopes) / (self.sat + self.means).max(1.0)).max(0.0) }
+    /// Hours a week that are taken up by it.
+    pub fn busy(&self) -> f64 { self.hours.max(self.means) }
+    /// Pounds that an hour at it leaves when the stuff is paid.
+    pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 { self.earns(ctx, town) / self.run_hours.max(1e-9) }
     /// Pounds a week that it takes for what it makes, before the stuff is paid.
     pub fn a_week(&self) -> f64 { self.outs.iter().map(|o| o.pace * o.ask.to_f64()).sum() }
     /// What it sold in the week before the first morning, of all goods but those whose market day is still
@@ -377,9 +422,14 @@ const STEPS_AHEAD: f64 = 2.0;
 pub(crate) const BENCHES: usize = 8;
 /// Places on the tray for the steps of one bench.
 const STEPS_OF_ONE: u32 = 8;
-/// Days in which a new bench cannot be judged yet: four months, as many market days as it
-/// takes to be known.
-const NEW_BENCH: i32 = 120;
+/// Pounds that a measure of something will fetch for whoever makes it at home: what it fetched here last, or what he `asks` for it
+/// himself if that is more. By this one judgement he thinks of a bench, sits down to it on Monday and buys the stuff for it. A
+/// joiner knows on Monday what he will ask on Saturday: by last week's price alone he took up doors because they were wanted at
+/// three times their cost, found every Monday that they did not pay, and bought no boards; and whoever strains oil for
+/// lamps, with an hour's work in twenty pounds of it, sat idle beside a full mill for every penny that the oil had gone up.
+fn fetches(ctx: &Ctx, town: TownId, good: GoodId, asks: Option<f64>) -> Option<f64> {
+    match (costs_here(ctx, town, good), asks.filter(|a| *a > 0.0)) { (Some(last), Some(asks)) => Some(last.max(asks)), (last, asks) => last.or(asks) }
+}
 
 /// What those would give who go without ([`judging::would_pay`]), where more people go without the thing than get it. None where most who ask for it have it.
 fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { judging::would_pay(line.keenest(), line.was(None)) } else { None } }
@@ -437,7 +487,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     // and whoever has begun since is not in it: ten who hear of one want would all sit down to it.
     let mut sits = vec![0.0f64; all.goods.len()];
     for b in groups.iter().flat_map(|g| &g.benches) {
-        if let Some(first) = b.steps.first() { sits[first.gives[0].0.index()] += b.hours.max(b.lot); }
+        if let Some(first) = b.steps.first() { sits[first.gives[0].0.index()] += b.busy().max(b.lot); }
     }
 
     town.crafts.clear();
@@ -473,7 +523,8 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             }
             continue;
         }
-        let (pays, part) = vain.unwrap_or((prices[good.index()].unwrap_or(0.0), 1.0));
+        // Where most go home without he would ask what they would have given ([`planned`]).
+        let (pays, part) = (fetches(ctx, town.id, good, vain.map(|v| v.0)).unwrap_or(0.0), vain.map_or(1.0, |v| v.1));
         let value = r.makes[0].1 * pays + beside;
         let an_hour = (value - stuff) / hours * had;
         if an_hour <= 0.0 {
@@ -602,21 +653,55 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     look_round(ctx, town, g);
 
-    let spare = spare_hours(g);
-    let share = share_of_seats(g, spare);
     let mut benches = std::mem::take(&mut g.benches);
+    shares_out(ctx, town, g, &mut benches, store);
     for (n, b) in benches.iter_mut().enumerate() {
         b.counts();
-        work(ctx, town, g, b, store, b.seats * share, TAG_MAKE + n as u32 * STEPS_OF_ONE, tray);
+        work(ctx, town, g, b, store, TAG_MAKE + n as u32 * STEPS_OF_ONE, tray);
     }
     g.benches = benches;
 }
 
-/// What part of the hours that they mean to give to their benches its people have this week: in the harvest
-/// they stand empty.
-pub(crate) fn share_of_seats(g: &Group, spare: f64) -> f64 {
-    let seats: f64 = g.benches.iter().map(|b| b.seats).sum();
-    if seats > spare { spare / seats } else { 1.0 }
+/// Shares out the hours of a week. Each bench has first what those who sit at it can do there; if that is more than the
+/// hours there are, as in the harvest, each has so much less.
+///
+/// What is left over, since the yarn is late or nobody has come for the cloth, is lent for the week to whatever else of theirs has more to
+/// do, the best paid first. The loom is still theirs, and next week they may sit at it again.
+fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: StoreId) {
+    let spare = spare_hours(g);
+    // What an hour at each of them pays, and the part of the evenings that is worth it.
+    let worth: Vec<(f64, f64)> = benches.iter().map(|b| b.pays(ctx, town)).map(|pays| (pays, evenings(ctx, town, g, pays))).collect();
+    // Hours that a bench would work of so many, and those that a first lot would take of them.
+    let would = |b: &Bench, hours: f64, evenings: f64| {
+        let lot = b.first_lot(ctx, town, hours, evenings);
+        (b.plan(ctx, town, store, hours * evenings, lot).hours, lot)
+    };
+    let mut does = Vec::with_capacity(benches.len());
+    for (b, w) in benches.iter_mut().zip(&worth) {
+        let (hours, lot) = would(b, b.seats, w.1);
+        b.lot = lot;
+        does.push(hours);
+    }
+    let all: f64 = does.iter().sum();
+    let part = |of: f64| if of > spare { spare / of } else { 1.0 };
+    // Those who sit there may be wanted elsewhere this week, whether or not there would have been anything for them to do here: nobody
+    // reckons an hour in the harvest as one that the loom has brought him nothing for.
+    let (part, there) = (part(all), part(benches.iter().map(|b| b.seats).sum()));
+    for (b, does) in benches.iter_mut().zip(&mut does) { (b.full, *does, b.meant) = (*does, *does * part, b.seats * there); }
+    let mut left = spare - does.iter().sum::<f64>();
+    if left > 1.0 {
+        let mut order: Vec<usize> = (0..benches.len()).filter(|n| !benches[*n].steps.is_empty()).collect();
+        order.sort_by(|a, b| worth[*b].0.total_cmp(&worth[*a].0).then(a.cmp(b)));
+        for n in order {
+            let (hours, lot) = would(&benches[n], benches[n].seats + left, worth[n].1);
+            let more = (hours - does[n]).clamp(0.0, left);
+            does[n] += more;
+            benches[n].full += more;
+            benches[n].lot = lot;
+            left -= more;
+        }
+    }
+    for (b, does) in benches.iter_mut().zip(does) { b.week = does; }
 }
 
 /// What was sold since last week, what is left, and what it is to cost now.
@@ -648,11 +733,15 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         let sold = o.sold.to_f64();
         o.sold = Amount::NONE;
         o.pace += (sold - o.pace) / 4.0;
+        let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
         let weeks = if let Some(full) = full {
             full
         } else if served(ctx, o.good) {
             WEEKS_WANTED
-        } else if o.pace > 0.0 { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else { WEEKS_WANTED };
+        } else if o.pace > 0.0 { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else if line.lacking().is_some() {
+            // Those who came for it in vain tell him as much as an emptied shelf would. So it is in every shop (`had_none` of `works`).
+            0.0
+        } else { WEEKS_WANTED };
         // Every week it begins again from what the thing is worth here, and the shelf only
         // shades that. An ask that remembered itself would drift away from its cost.
         let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
@@ -666,7 +755,6 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         // in which people go home without, up to what those would have given. So does every workshop. Else a town
         // could stand before empty shelves for a year with coats at the old price, and nobody in it could
         // pay for the yarn.
-        let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
         let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
         let most = if line.lacking().is_some() { line.turned_away.or(line.next) } else { line.next };
         if !seen.raw && weeks < WEEKS_WANTED && stood.0 > 0 && let Some(most) = most {
@@ -676,69 +764,105 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
     }
     if b.steps.is_empty() {
         b.outs.retain(|o| o.stock.is_some());
-        b.hours *= 0.5;
-        b.seats = 0.0;
+        (b.seats, b.hours, b.week, b.full, b.means, b.hopes) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     }
 }
 
-/// A week's work at one bench of those who have so many `hours` for it.
-#[allow(clippy::too_many_arguments)]
-fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, hours: f64, tag: u32, tray: &mut Tray) {
+/// The part of the hours that goes into a first lot: how sure it is that the thing will sell. A quarter goes into what nobody here
+/// asks for, for that may be left on the shelf. Where most who come for it go home without, whoever sits there works till dark.
+pub(crate) fn first_lot(ctx: &Ctx, town: &Town, good: GoodId) -> f64 {
+    let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
+    if line.lacking() > line.sold { 1.0 } else { ctx.given(&FIRST_LOT) }
+}
+
+/// The part of a day that is worth working where an hour `pays` so much. As long as it pays for the evening all of it is, and at less than
+/// that as much less as rest is dear: the last hour of a long day is given up first, and who works half a day less for it asks a
+/// good deal less for the others ([`crate::hours::rest_worth`]).
+pub(crate) fn evenings(ctx: &Ctx, town: &Town, g: &Group, pays: f64) -> f64 {
+    let asks = rest(town.times.rest, g);
+    if pays < asks { maths::pow((pays / asks).max(0.0), 1.0 / ctx.given(&REST_BENDS)) } else { 1.0 }
+}
+
+/// What a bench would do in a week: runs of each step, the hours in them, and what holds it up.
+struct Plan { runs: [f64; STEPS_OF_ONE as usize], hours: f64, held_up: f32, lacks: Option<GoodId> }
+
+impl Bench {
+    /// Of so many `hours` in a week, of whose `evenings` ([`evenings`]) so large a part is worth working, those that would go into a first
+    /// lot. Nobody borrows hours for what may not sell.
+    fn first_lot(&self, ctx: &Ctx, town: &Town, hours: f64, evenings: f64) -> f64 {
+        let Some(first) = self.steps.first() else { return 0.0 };
+        let sure = first_lot(ctx, town, first.gives[0].0);
+        let hours = if sure > ctx.given(&FIRST_LOT) { hours } else { hours.min(self.seats) };
+        hours * sure * evenings
+    }
+    /// What those who sit there would do in a week in which they had so many `hours`, of which a first lot would take `lot`
+    /// ([`Bench::first_lot`]), with the stuff that lies there.
+    fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, lot: f64) -> Plan {
+        let books = ctx.look.books;
+        let mut plan = Plan { runs: [0.0; STEPS_OF_ONE as usize], hours: 0.0, held_up: 0.0, lacks: None };
+        let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
+        let main = first.gives[0];
+        let out = self.outs.iter().find(|o| o.good == main.0);
+        let (pace, stock) = out.map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
+        if served(ctx, main.0) {
+            // As many as came last week and a few more. If there was no stuff for them, less is kept free for it than was meant.
+            let would = (pace * 1.25 / main.1 * self.run_hours).max(lot).min(hours);
+            plan.hours = would * (1.0 - self.held_up as f64).max(ctx.given(&FIRST_LOT));
+            return plan;
+        }
+        // Enough to fill what a month of buyers take, and at first no more than a small lot.
+        let lot = lot / self.run_hours * main.1;
+        let mut runs = ((pace * (WEEKS_WANTED + 1.0)).max(lot) - stock).max(0.0) / main.1;
+        let mut left = hours;
+        for (n, s) in self.steps.iter().enumerate() {
+            if left <= 0.0 { break; }
+            if n > 0 {
+                // What the bench lacks of this for the runs that are planned.
+                let (good, gives) = s.gives[0];
+                // Yarn that he spins himself he need not lay in: enough for the week, and for the next.
+                let wanted = s.per * gives * runs * STEPS_AHEAD;
+                runs = (wanted - books.has(store, good).to_f64()).max(0.0) / gives;
+            }
+            let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { books.has(store, good).to_f64() * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
+            let can = runs.min(left / s.hours).min(there);
+            if n == 0 { (plan.held_up, plan.lacks) = held_up(books, store, s, runs, can, there); }
+            if can > 0.0 && can.is_finite() {
+                left -= can * s.hours;
+                (plan.runs[n], plan.hours) = (can, plan.hours + can * s.hours);
+            }
+            // The steps before it work towards the same number of finished things.
+            runs = if n == 0 { runs.max(lot / main.1) } else { (lot.max(pace * WEEKS_WANTED)) / main.1 };
+        }
+        plan
+    }
+}
+
+/// A week's work at one bench, in the hours that it has.
+fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u32, tray: &mut Tray) {
     let books = ctx.look.books;
-    // As long as it pays for the evening, and at less than that as much shorter as rest is dear: the last hour of
-    // a long day is given up first, and who works half a day less for it asks a good deal less for the others
-    // ([`crate::hours::rest_worth`]).
-    let (pays, asks) = (b.pays(ctx, town), rest(town.times.rest, g));
-    let hours = if pays < asks { hours * maths::pow((pays / asks).max(0.0), 1.0 / ctx.given(&REST_BENDS)) } else { hours };
-    b.lot = hours * ctx.given(&FIRST_LOT);
-    if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) {
-        return;
-    }
-    // Enough to fill what a month of buyers take, and at first no more than a small lot.
-    let stuff = b.stuff(ctx, town);
+    // For the same first lot by which it was given its hours: counted anew from those hours, it would be a quarter of a quarter,
+    // and what lies there finished would come off it twice.
+    let plan = b.plan(ctx, town, store, b.week, b.lot);
+    // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
+    // weave again.
+    b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, evenings(ctx, town, g, b.pays(ctx, town))));
+    if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) { return; }
+    // But what lies there finished is a first lot already.
     let main = b.steps[0].gives[0];
-    let lot = b.lot / b.run_hours * main.1;
-    let out = b.outs.iter().find(|o| o.good == main.0).copied();
-    let (pace, stock) = out.map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
-    let mut runs = ((pace * (WEEKS_WANTED + 1.0)).max(lot) - stock).max(0.0) / main.1;
-    let mut left = hours;
-    let mut used = 0.0;
-    for n in 0..b.steps.len() {
-        if left <= 0.0 {
-            break;
+    let lies = b.outs.iter().find(|o| o.good == main.0).map_or(0.0, |o| o.stock.to_f64()) / main.1 * b.run_hours;
+    b.lot = (b.lot - lies).max(0.0);
+    b.in_a_run = b.stuff(ctx, town);
+    (b.held_up, b.lacks) = (plan.held_up, plan.lacks);
+    for (n, (s, runs)) in b.steps.iter_mut().zip(plan.runs).enumerate().filter(|x| x.1.1 > 0.0) {
+        run(g.id, store, s, runs, tag + n as u32, tray);
+        let (Some(dig), Some(purse)) = (&s.digs, g.purse) else { continue };
+        let due = Coin::from_f64(dues(ctx, dig, s.gives[0].1 * runs, price_of(ctx, town.id, s.gives[0].0)));
+        if due.is_some() && dig.owner != Party::Group(g.id)
+            && let Some(to) = books.purse_at(dig.owner, town.id).or_else(|| books.purses_of(dig.owner).first().copied())
+        {
+            tray.book(Party::Group(g.id), 0, BookAct::Pay { from: purse, to, most: due, why: Why::Rent });
         }
-        if n > 0 {
-            // What the bench lacks of this for the runs that are planned.
-            let (good, gives) = b.steps[n].gives[0];
-            // Yarn that he spins himself he need not lay in: enough for the week, and for the next.
-            let wanted = b.steps[n].per * gives * runs * STEPS_AHEAD;
-            runs = (wanted - books.has(store, good).to_f64()).max(0.0) / gives;
-        }
-        let s = &mut b.steps[n];
-        let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { books.has(store, good).to_f64() * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
-        let can = runs.min(left / s.hours).min(there);
-        if n == 0 { (b.held_up, b.lacks) = held_up(books, store, s, runs, can, there); }
-        if can > 0.0 && can.is_finite() {
-            left -= can * s.hours;
-            used += can * s.hours;
-            let price = price_of(ctx, town.id, s.gives[0].0);
-            run(books, g.id, store, s, can, tag + n as u32, tray);
-            if let (Some(dig), Some(purse)) = (&s.digs, g.purse) {
-                let due = Coin::from_f64(dues(ctx, dig, s.gives[0].1 * can, price));
-                if due.is_some() && dig.owner != Party::Group(g.id)
-                    && let Some(to) = books.purse_at(dig.owner, town.id).or_else(|| books.purses_of(dig.owner).first().copied())
-                {
-                    tray.book(Party::Group(g.id), 0, BookAct::Pay { from: purse, to, most: due, why: Why::Rent });
-                }
-            }
-            if n == 0 {
-                b.used += can * stuff;
-            }
-        }
-        // The steps before it work towards the same number of finished things.
-        runs = if n == 0 { runs.max(lot / main.1) } else { (lot.max(pace * WEEKS_WANTED)) / main.1 };
     }
-    b.hours += (used - b.hours) / 4.0;
 }
 
 pub(crate) const WEEKS_WANTED: f64 = 3.0;
@@ -750,7 +874,7 @@ fn held_up(books: &books::Books, store: StoreId, s: &Step, runs: f64, can: f64, 
     (short as f32, first.filter(|_| short > 0.0 && there <= can))
 }
 
-fn run(books: &books::Books, who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &mut Tray) {
+fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &mut Tray) {
     let times = |list: &[(GoodId, f64)]| list.iter().map(|&(g, n)| (g, Amount::from_f64(n * runs))).filter(|x| x.1.is_some()).collect::<Vec<_>>();
     s.pending = runs;
     if let Some(dig) = &s.digs {
@@ -760,16 +884,18 @@ fn run(books: &books::Books, who: GroupId, store: StoreId, s: &mut Step, runs: f
         tray.ground(Party::Group(who), tag, land::GroundAct::Dig { bed: dig.bed, tonnes });
         return;
     }
-    let mut takes = times(&s.takes);
-    for (good, much) in times(&s.wears) {
-        // What the same thing is taken for besides comes first.
-        let there = books.has(store, good) - takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum::<Amount>();
-        let much = much.min(there.at_least_none());
-        if much.is_none() { continue; }
-        match takes.iter_mut().find(|t| t.0 == good) { Some(t) => t.1 += much, None => takes.push((good, much)) }
+    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made });
+    wears(who, store, s, runs, tray);
+}
+
+/// What wears at the work is used up when it is done, each thing by itself and as far as any of it is there (treaty 39). In one
+/// run with the yarn it held up the loom: the family drank the milk in the morning, and the linen that was to be bleached in
+/// what was left of it was not woven.
+pub(crate) fn wears(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mut Tray) {
+    for &(good, much) in &s.wears {
+        let much = Amount::from_f64(much * runs);
+        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Made }); }
     }
-    takes.sort_by_key(|t| t.0);
-    tray.book(Party::Group(who), tag, BookAct::Run { store, takes, gives: times(&s.gives), why: Why::Made });
 }
 
 /// Hours a week that nobody pays for and the house does not take.
@@ -779,18 +905,15 @@ pub(crate) fn spare_hours(g: &Group) -> f64 {
 }
 
 /// A service is made while the buyer waits, so it is made on its market day.
-pub(crate) fn served(ctx: &Ctx, good: GoodId) -> bool {
-    // Gone by the next morning.
-    ctx.look.facts.goods[good].spoils_a_day > 0.5
-}
+pub(crate) fn served(ctx: &Ctx, good: GoodId) -> bool { gone_by_morning(ctx.look.facts, good) }
+fn gone_by_morning(all: &facts::Catalogue, good: GoodId) -> bool { all.goods[good].spoils_a_day > 0.5 }
 
-/// Whoever has nothing to do looks round for work at home about once a month, and those at a bench a few times a
-/// year. They do not all go: those of a group who hear of something better take as many along as there is
+/// Whoever has nothing to do looks round for work at home about once a month, whether he has no bench or sits at one at which
+/// nothing is done; and those at work a few times a year. They do not all go: those of a group who hear of something better take as many along as there is
 /// a living in it for, and no more than a part of the bench at a time.
 fn look_round(ctx: &Ctx, town: &Town, g: &mut Group) {
     let spare = spare_hours(g);
-    let seats: f64 = g.benches.iter().map(|b| b.seats).sum();
-    let free = spare - seats;
+    let free = spare - g.benches.iter().map(|b| b.busy()).sum::<f64>();
     if free > 1.0 && free > 0.02 * spare && ctx.luck(g.key, "work at home").happens(1.0 / 4.0) {
         // Half of the idle, or all of them if they are few.
         choose(ctx, town, g, None, if free > 0.1 * spare { free * 0.5 } else { free });
@@ -803,15 +926,14 @@ fn look_round(ctx: &Ctx, town: &Town, g: &mut Group) {
         let hours = if b.seats < 0.1 * spare { b.seats } else { b.seats * goes };
         choose(ctx, town, g, Some(n), hours);
     }
-    // As many live benches as somebody can keep an eye on: those of the smallest go to the largest.
+    // As many live benches as somebody can keep an eye on. The one that brings least is given up.
     loop {
         let live = g.benches.iter().filter(|b| !b.steps.is_empty()).count() as f64;
         if limit::hold("people: benches of a group", live, 0.0, BENCHES as f64) >= live { break; }
-        let Some(small) = (0..g.benches.len()).filter(|n| !g.benches[*n].steps.is_empty()).min_by(|a, b| g.benches[*a].seats.total_cmp(&g.benches[*b].seats)) else { break };
-        let seats = std::mem::take(&mut g.benches[small].seats);
-        // And the stuff that lay there goes to market, like that of any bench that nobody sits at.
-        close(ctx, town, g, small);
-        if let Some(large) = g.benches.iter_mut().filter(|b| !b.steps.is_empty()).max_by(|a, b| a.brought.total_cmp(&b.brought)) { large.seats += seats; }
+        let brings = |n: &usize| g.benches[*n].brought + g.benches[*n].hopes;
+        let Some(least) = (0..g.benches.len()).filter(|n| !g.benches[*n].steps.is_empty()).min_by(|a, b| brings(a).total_cmp(&brings(b))) else { break };
+        // The stuff that lay there goes to market, like that of any bench that nobody sits at.
+        close(ctx, town, g, least);
     }
 }
 
@@ -824,17 +946,22 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
     let mut trial = false;
     let mut found: Option<RecipeId> = None;
     // What the hours where they sit now bring, by all that there are, and by those that find work.
-    let now = from.map(|n| { let b = &g.benches[n]; (b.brings() / b.seats.max(1.0), b.an_hour()) });
+    let now = from.map(|n| { let b = &g.benches[n]; (b.expects(), b.an_hour()) });
+    // What he makes already he need not guess at: he knows what an hour brings that is meant for it.
+    let known = |recipe: RecipeId| {
+        let main = ctx.look.facts.recipes[recipe].main();
+        g.benches.iter().find(|b| b.steps.first().is_some_and(|s| s.gives[0].0 == main)).map(|b| b.expects())
+    };
     let ours = |trade: Option<TradeId>| g.kind.trade.is_some() && trade == g.kind.trade;
     let try_one = |only_ours: bool, luck: Chance| {
-        let comes = |u: &Untried| if (!only_ours || ours(u.trade)) && hours_of(ctx, g, u.recipe).is_some() { u.likely } else { 0.0 };
+        let comes = |u: &Untried| if (!only_ours || ours(u.trade)) && hours_of(ctx, g, u.recipe).is_some() && known(u.recipe).is_none() { u.likely } else { 0.0 };
         let likely: Vec<f64> = town.untried.iter().map(comes).collect();
         luck.pick(&likely).map(|n| town.untried[n].recipe)
     };
     // Whoever has learnt a trade, finds no place in it and could not live by anything it
     // makes that is sold here, makes something of that trade that nobody sells yet. What
     // was begun lately is given its time first.
-    let begun = from.is_some_and(|n| ctx.day - g.benches[n].since < NEW_BENCH);
+    let begun = from.is_some_and(|n| g.benches[n].means > 0.5 * g.benches[n].seats);
     let no_place = g.free()[0] > 0.5 * g.able.own && !town.crafts.iter().any(|c| ours(c.trade) && c.brings(hours) > floor);
     if no_place && !begun {
         found = try_one(true, luck.nth(2));
@@ -849,14 +976,14 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
     // really brought him, and not against the best that he might hope for beside others who make the
     // same, and takes the first that pays him better. By what pays best alone everybody in a country without
     // coats would sew, and nobody teach, or dip candles.
-    if found.is_none() && !begun {
+    if found.is_none() {
         let now = now.map_or(0.0, |n| n.0) * (1.0 + ctx.given(&BEARS));
         let loud = |c: &Craft| -> f64 {
             let r = &ctx.look.facts.recipes[c.recipe];
             if c.in_vain <= 0.0 || r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { return 0.0; }
             let Some(theirs) = hours_of(ctx, g, c.recipe) else { return 0.0 };
             let slow = theirs / r.hours.iter().map(|h| h.hours).sum::<f64>();
-            let an_hour = c.an_hour / slow;
+            let an_hour = (c.an_hour / slow).min(known(c.recipe).unwrap_or(f64::MAX));
             if an_hour > floor && an_hour * (c.in_vain * slow / hours).min(1.0) > now { 1.0 } else { 0.0 }
         };
         let mut asked: Vec<f64> = town.crafts.iter().map(loud).collect();
@@ -875,7 +1002,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
             // What is new comes to those at home one after another, as to everybody.
             if r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { continue; }
             let Some(slow) = hours_of(ctx, g, c.recipe) else { continue };
-            let an_hour = c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / slow;
+            let an_hour = (c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / slow).min(known(c.recipe).unwrap_or(f64::MAX));
             if an_hour > floor {
                 // What it takes away from others who offer the same is no gain to be had for
                 // long, so everybody reckons with their own hours beside those.
@@ -887,8 +1014,8 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
         // people ask for in vain and makes that. So a chain begins at its far end, with somebody who
         // wants a spade, and is followed back to the iron and the ore.
         let feeds = now.is_some_and(|n| n.0 > floor);
-        if best <= floor && !begun && !feeds {
-            let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() { 1.0 } else { 0.0 }).collect();
+        if best <= floor && !feeds {
+            let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() && known(u.recipe).is_none() { 1.0 } else { 0.0 }).collect();
             found = luck.nth(5).pick(&in_vain).map(|n| town.untried[n].recipe);
             trial = found.is_some();
         }
@@ -899,29 +1026,29 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
         if best > floor && now.is_none_or(|(brings, _)| best > brings * bears) {
             let weights: Vec<f64> = good.iter().map(|x| crate::shelf::cube(x.1 * x.2 / best)).collect();
             found = luck.nth(3).pick(&weights).map(|n| good[n].0);
-        } else if found.is_none() && (now.is_some_and(|(_, brings)| brings > floor) || begun) {
+        } else if found.is_none() && (feeds || now.is_some_and(|(_, brings)| brings > floor)) {
             return;
         }
     }
     let new = found.and_then(|r| set_up(ctx, town, g, r));
     if new.is_none() && now.is_none() { return; }
-    // They leave where they sat. Whatever is left there from before is still to be sold.
-    let (mut came, mut worked) = (0.0, 0.0);
+    // They leave where they sat. Whatever is left there from before is still to be sold, and brings nothing to those who have gone.
     if let Some(n) = from {
         let b = &mut g.benches[n];
         let part = (hours / b.seats.max(1e-9)).min(1.0);
-        (came, worked) = (b.brought * part, b.hours * part);
-        b.seats -= hours.min(b.seats);
-        (b.brought, b.hours) = (b.brought - came, b.hours - worked);
+        for x in [&mut b.seats, &mut b.hours, &mut b.means, &mut b.hopes, &mut b.brought, &mut b.sat] { *x *= 1.0 - part; }
         if part > 0.99 { close(ctx, town, g, n); }
     }
     let Some(mut new) = new else { return };
     let (recipe, main) = (new.steps[0].recipe, new.steps[0].gives[0].0);
+    // They mean to work, and hope that it will bring what they took it up for: as much of it as is wanted here beside what others offer.
+    let sells = town.crafts.iter().find(|c| c.recipe == recipe).map_or(1.0, |c| c.brings(hours) / c.an_hour);
+    let hopes = hours * f64::max(new.pays(ctx, town) * sells, floor);
     if let Some(b) = g.benches.iter_mut().find(|b| b.steps.first().is_some_and(|s| s.recipe == recipe)) {
-        b.seats += hours;
+        (b.seats, b.means, b.hopes) = (b.seats + hours, b.means + hours, b.hopes + hopes);
         return;
     }
-    (new.seats, new.hours, new.brought, new.trial) = (hours, worked, came, trial);
+    (new.seats, new.means, new.hopes, new.trial) = (hours, hours, hopes, trial);
     // Whoever makes the same another way from now on sells what is there of it.
     for b in &mut g.benches {
         for n in &mut new.outs {
@@ -958,11 +1085,10 @@ fn close(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
 pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, hours: f64) -> Option<(Bench, Vec<(GoodId, Amount)>)> {
     let mut b = set_up(ctx, town, g, recipe)?;
     let runs = hours / b.run_hours.max(1e-9);
-    (b.seats, b.hours) = (hours, hours);
+    (b.seats, b.hours, b.week, b.full, b.meant, b.sat) = (hours, hours, hours, hours, hours, hours);
     b.brought = runs * (b.steps[0].gives.iter().map(|&(good, n)| n * price_of(ctx, town.id, good).unwrap_or(0.0)).sum::<f64>() - b.stuff(ctx, town)).max(0.0);
-    b.since = ctx.day - 2 * NEW_BENCH;
-    // What was worked up last week.
-    b.used = runs * b.stuff(ctx, town);
+    // What was done and worked up last week.
+    (b.spent, b.used) = (hours, runs * b.stuff(ctx, town));
     // Stuff is bought on its market day and a week of it is worked up on their own day. So as much lies there as after
     // whichever of the two came last: if everybody had just been to market, nobody would buy any in the first week,
     // and the spinners would have sold nothing. With what was made it is the other way round.
@@ -1049,11 +1175,11 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
             let floor = if n == 0 { floor } else { 0.0 };
             // Whoever is first with a thing asks what the hours in it would bring elsewhere; and where people
             // have asked for it in vain, what he took it up for.
-            let ask = asked(good).or(price(good)).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
+            let ask = fetches(ctx, town.id, good, asked(good)).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
             Made { good, stock: Amount::NONE, ready: Amount::NONE, ask: Price::from_f64(f64::max(ask, floor)), floor, pace: 0.0, sold: Amount::NONE }
         })
         .collect();
-    let mut b = Bench { trade: whose(first), steps, lays: vec![Lays { weeks: 0.0, lay: 0.0 }; needs.len()], needs, outs, seats: 0.0, hours: 0.0, lot: 0.0, run_hours, brought: 0.0, used: 0.0, took: Coin::NONE, since: ctx.day, trial: false, held_up: 0.0, lacks: None, goods: Worked::NONE };
+    let mut b = Bench { trade: whose(first), steps, lays: vec![Lays { weeks: 0.0, lay: 0.0 }; needs.len()], needs, outs, seats: 0.0, hours: 0.0, week: 0.0, full: 0.0, meant: 0.0, means: 0.0, hopes: 0.0, lot: 0.0, run_hours, brought: 0.0, sat: 0.0, spent: 0.0, used: 0.0, took: Coin::NONE, in_a_run: stuff, trial: false, held_up: 0.0, lacks: None, goods: Worked::NONE };
     b.counts();
     // He begins with what others at such a bench have beside them.
     let over = b.loses(ctx, town, g, b.earns(ctx, town));
@@ -1068,15 +1194,14 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &mut [Group], lying: &Lying, 
     for (n, g) in groups.iter_mut().enumerate() {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
         if !lying.worked(n).meets(today) { continue; }
-        let share = share_of_seats(g, spare_hours(g));
         let mut benches = std::mem::take(&mut g.benches);
-        for b in benches.iter_mut().filter(|b| b.goods.meets(today)) { offer(ctx, town, g, b, (purse, store), b.seats * share, tray); }
+        for (n, b) in benches.iter_mut().enumerate().filter(|x| x.1.goods.meets(today)) { offer(ctx, town, g, b, (purse, store), TAG_MAKE + n as u32 * STEPS_OF_ONE, tray); }
         g.benches = benches;
     }
 }
 
-/// What comes off one bench today, of those who have so many `hours` a week for it.
-fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (PurseId, StoreId), hours: f64, tray: &mut Tray) {
+/// What comes off one bench today.
+fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (PurseId, StoreId), tag: u32, tray: &mut Tray) {
     for n in 0..b.outs.len() {
         let mut o = b.outs[n];
         let ware = ctx.look.facts.ware(facts::Ware::Good(o.good));
@@ -1084,20 +1209,19 @@ fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (Purs
         let mut amount = o.stock;
         if n == 0 && !b.steps.is_empty() && b.steps[0].gives[0].0 == o.good && served(ctx, o.good) {
             let gives = b.steps[0].gives[0].1;
-            let most = hours / b.run_hours * gives;
-            // As many as came last week and a few more. Hours nobody buys are lost.
-            let much = (o.pace * 1.25).max(most * ctx.given(&FIRST_LOT)).min(most);
+            // In the hours that were kept free for it on Monday ([`Bench::plan`]). Those that nobody buys are lost.
+            let much = b.week / b.run_hours * gives;
             let s = &mut b.steps[0];
             let there = s.takes.iter().map(|&(good, m)| if m > 0.0 { ctx.look.books.has(store, good).to_f64() * 0.98 / m } else { f64::MAX }).fold(f64::MAX, f64::min);
             let runs = (much / gives).min(there);
             (b.held_up, b.lacks) = held_up(ctx.look.books, store, s, much / gives, runs, there);
-            if runs <= 0.0 || !runs.is_finite() { continue; }
-            run(ctx.look.books, g.id, store, s, runs, TAG_SERVE, tray);
-            b.used += runs * b.stuff(ctx, town);
-            b.hours += (runs * b.run_hours - b.hours) / 4.0;
-            amount = Amount::from_f64(runs * gives);
-            (o.stock, o.ready) = (amount, amount);
+            // Nothing is left of the last market day. What is held ready today they hear when it is done ([`Bench::did`]).
+            (o.stock, o.ready) = (Amount::NONE, Amount::NONE);
             b.outs[n] = o;
+            if runs <= 0.0 || !runs.is_finite() { continue; }
+            run(g.id, store, s, runs, tag, tray);
+            b.in_a_run = b.stuff(ctx, town);
+            amount = Amount::from_f64(runs * gives);
         }
         if amount.is_some() && o.ask.0 > 0 {
             tray.ask(town.id, ware, Ask { who: g.party(), purse, store: Some(store), amount, least: o.ask, each: None, what: None });
@@ -1195,7 +1319,7 @@ pub(crate) fn at_home(ctx: &Ctx, town: &Town, good: GoodId) -> Option<(String, S
     let hand = town.hand.get(good.index()).filter(|h| h.recipe.is_some());
     let untried = town.untried.iter().find(|u| known.contains(&u.recipe));
     let common = common_hour(ctx, town);
-    let spare: f64 = town.groups.iter().map(|g| (spare_hours(g) - g.benches.iter().map(|b| b.seats).sum::<f64>()).max(0.0)).sum();
+    let spare: f64 = town.groups.iter().map(|g| (spare_hours(g) - g.benches.iter().map(|b| b.busy()).sum::<f64>()).max(0.0)).sum();
     let name = |g: GoodId| all.goods[g].name.as_str();
     let stops = if known.is_empty() { "not known".to_string() }
         else if hand.is_none() { let r = &all.recipes[known[0]]; format!("no stuff: {}", r.takes.iter().filter(|t| price_of(ctx, town.id, t.0).is_none() && town.hand.get(t.0.index()).is_none_or(|h| h.recipe.is_none())).map(|t| name(t.0)).collect::<Vec<_>>().join(", ")) }
@@ -1215,10 +1339,9 @@ pub(crate) fn at_home(ctx: &Ctx, town: &Town, good: GoodId) -> Option<(String, S
 pub(crate) fn waiting(town: &Town) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> {
     let mut out = Vec::new();
     for g in &town.groups {
-        let share = share_of_seats(g, spare_hours(g));
         for b in g.benches.iter() {
             let Some(first) = b.steps.first() else { continue };
-            let meant = b.seats * share;
+            let meant = b.meant;
             out.push((g.id, first.gives[0].0, [meant, b.hours.min(meant), (meant - b.hours).max(0.0) * b.held_up as f64], b.lacks));
         }
     }
