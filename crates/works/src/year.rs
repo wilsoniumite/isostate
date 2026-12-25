@@ -84,6 +84,15 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         let brings = brings(l, w, look);
         let gross = l.sum.gross.max(1e-9);
         match l.cold {
+            // Whether a shop is worth going on with, and who has it when its master is dead, is a matter for his family (`people/shop.rs`). Here
+            // it is only seen that a kiln has fallen in.
+            None if w.has_masters() => {
+                if l.fit() <= 0.05 && !w.mends.iter().any(|m| m.line == n) && worth_mending(w, n, look).is_none() {
+                    steps.push(Step::Cold { line: n, why: Said::new("works.closed.worn_out") });
+                } else {
+                    warm += 1;
+                }
+            }
             None => {
                 if w.small && l.count > 1 {
                     let idle = 1.0 - l.runs / l.most(facts).max(1e-9);
@@ -250,11 +259,13 @@ fn ground_too_dear(w: &Workplace, look: &Look, id: WorksId) -> Option<Said> {
 fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let w = &all.works[id];
     let facts = look.facts;
-    let own = all.firms[w.firm].free(look) + (w.free(look) - w.keeps(look)).max(0.0);
+    // What a small shop leaves over lies at home with its masters, and whichever of them has most by him thinks of another bench.
+    let home = w.richest(look).map_or(0.0, |r| r.1);
+    let own = all.firms[w.firm].free(look) + (w.free(look) - w.keeps(look)).max(0.0) + home;
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: all.wary(w, look), coin: own * 2.0, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &all.firms[w.firm].temper, all.firms[w.firm].home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: if home > 0.0 { own } else { own * 2.0 }, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &all.firms[w.firm].temper, all.firms[w.firm].home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false, alone: w.has_masters() };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -381,7 +392,7 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let firm = &all.firms[w.firm];
     let (theirs, asks) = town_puts_in(look, firm.home);
     let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + theirs;
-    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &firm.temper, firm.home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &firm.temper, firm.home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false, alone: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
@@ -439,7 +450,7 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     for part in 0..l.worn.len() {
         if w.mends.iter().any(|m| m.line == n && m.part == part) { continue; }
         let share = mend::due(l, part, w.small);
-        if share <= 0.0 { continue; }
+        if share <= 0.0 || l.hired > 0.99 && look.facts.builds[l.build].parts.get(part).is_some_and(|p| p.shell) { continue; }
         // A part that nobody here can make any more: the plant runs on it to the end.
         if let Some(bill) = mend::bill_of(look, w.town, l, part, share, w.mind.patience) { due.push((part, share, bill)); }
     }
@@ -458,6 +469,10 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
 
 /// Puts every part that is due on the list of the running plants, where it is worth it.
 pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
+    for l in w.lines.iter_mut().filter(|l| l.hired > 0.99) {
+        // Whoever lets the rooms keeps the rain out.
+        for (worn, _) in l.worn.iter_mut().zip(&look.facts.builds[l.build].parts).filter(|(_, p)| p.shell) { *worn = worn.min(0.5); }
+    }
     for n in 0..w.lines.len() {
         if w.lines[n].cold.is_some() { continue; }
         let Some((due, bears)) = worth_mending(w, n, look) else { continue };
@@ -563,15 +578,51 @@ impl Works {
     /// Some of the small ones shut their doors, and what stood in them is sold for scrap.
     /// Tells whether that was the last of them.
     fn fewer(&mut self, id: WorksId, line: usize, share: f64, look: &Look, tray: &mut Tray) -> bool {
-        let w = &mut self.works[id];
-        let l = &mut w.lines[line];
+        let w = &self.works[id];
         // Whole shops close, never a quarter of one. Where a quarter would, one in four
         // years sees one go.
-        let some = l.count as f64 * share.clamp(0.0, 1.0);
+        let some = w.lines[line].count as f64 * share.clamp(0.0, 1.0);
         let odd = look.luck(w.key, "one more gives up").happens(some - some.floor());
-        let many = (some.floor() + if odd { 1.0 } else { 0.0 }).min(l.count as f64);
+        self.fewer_of(id, line, some.floor() as u32 + u32::from(odd), look, tray)
+    }
+
+    /// So many shops of a row whose masters nobody comes after, those first of a kind of which a run pays worst.
+    pub(crate) fn fewer_by(&mut self, id: WorksId, shops: u32, why: &Word, look: &Look, tray: &mut Tray) {
+        let w = &self.works[id];
+        let mut order: Vec<usize> = (0..w.lines.len()).filter(|n| w.lines[*n].cold.is_none() && w.lines[*n].count > 0).collect();
+        order.sort_by(|a, b| w.lines[*b].poor.cmp(&w.lines[*a].poor).then(a.cmp(b)));
+        let (mut left, mut gone) = (shops, Vec::new());
+        for line in order {
+            let many = left.min(self.works[id].lines[line].count);
+            if many == 0 { break; }
+            left -= many;
+            if self.fewer_of(id, line, many, look, tray) { gone.push(line); }
+        }
+        let last = self.works[id].lines.iter().all(|l| l.count == 0 || l.cold.is_some());
+        if left < shops { self.ended(look.day, true, why.clone(), u32::from(last), shops - left); }
+        gone.sort_unstable();
+        for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
+        let w = &mut self.works[id];
+        if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
+        // The last shutters are closed. What still lies there goes to whoever was the master.
+        if last && self.works[id].coming.is_empty() && !self.begun.iter().any(|b| b.works == id) { self.fold(id, None, look, tray); }
+    }
+
+    /// Shops that somebody means to open beside others of their kind, for the same count.
+    pub(crate) fn begun_beside(&mut self, day: Day, shops: u32) { self.ended(day, true, Word::new("works.joined"), 0, shops); }
+    /// Shops that were handed to somebody else, for whoever counts what becomes of them.
+    pub(crate) fn handed_on(&mut self, day: Day, shops: u32) { self.ended(day, true, Word::new("works.handed_on"), 0, shops); }
+
+    fn fewer_of(&mut self, id: WorksId, line: usize, many: u32, look: &Look, tray: &mut Tray) -> bool {
+        let w = &mut self.works[id];
+        let l = &mut w.lines[line];
+        let many = many.min(l.count) as f64;
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
+        // Those who had hired theirs are no likelier to go than those who own them.
+        let rooms = if w.rents > 0.0 { let all: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum(); w.rents * w.lines[line].size * w.lines[line].hired as f64 * part / all.max(1e-9) } else { 0.0 };
+        w.rents = (w.rents - rooms).max(0.0);
+        let l = &mut w.lines[line];
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };
         for (theirs, ours) in old.machines.iter_mut().zip(&mut l.machines) {
             theirs.count *= part;
@@ -616,7 +667,16 @@ impl Works {
         let asks = needs - own;
         if asks > 0.0 {
             // Nobody lays out a list where he sees nobody who could sign it. It is laid out
-            // where the firm is at home.
+            // where the firm is at home. A master asks nobody but himself.
+            let whose = w.richest(look).filter(|r| r.1 >= asks * look.given(&PROMISED));
+            if w.has_masters() && !apart {
+                let Some((by, _)) = whose else {
+                    self.firms[firm].saving = self.firms[firm].saving.max(needs);
+                    return;
+                };
+                let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks), whose: Some(by) };
+                return self.start(id, firm, p, None, means, false, change, look, tray);
+            }
             let (theirs, want) = town_puts_in(look, self.firms[firm].home);
             if theirs * joins(want, p.back) < asks {
                 self.firms[firm].saving = self.firms[firm].saving.max(needs);
@@ -624,7 +684,7 @@ impl Works {
             }
         }
         self.firms[firm].saving = 0.0;
-        let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks) };
+        let means = Means { own: Coin::from_f64(own), partner: None, asks: Coin::from_f64(asks), whose: None };
         if apart {
             let (key, mind) = (self.works[id].key.and(look.day.0 as i64 as u64), self.works[id].mind);
             let small = p.lode.is_some() && p.hands < look.given(&SEEN_FROM);

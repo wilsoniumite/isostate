@@ -1,0 +1,140 @@
+//! Where somebody has his work, and so where he would have his room.
+//!
+//! A clerk of the council, a merchant's carter and the hands of a mill by the bridge have their work in the town, and a
+//! farmhand, a miner and a ploughman theirs out on the land. A weaver, a widow and somebody who lives from rents can do what they do
+//! in one as well as in the other. On foot nobody goes twenty kilometres to work every morning, so the first look for a room
+//! in the streets, the second in the lanes, and the third where it is cheaper to live ([`Choice`]). Both have a rent of their own.
+//!
+//! That is what makes a town: work that is only there. If there is more of it, rooms in the streets are asked for and get dear, weavers move out
+//! to a village and landlords build; if a mill closes, its hands take a room elsewhere when they have found work there. Nobody
+//! changes house for a job of some weeks, so what counts is where the work has been for some months.
+//!
+//! Where one gets further in an hour than on foot, a part of the villages is as good as the town, and in the end all of them are
+//! (`TownLine::near`).
+
+use crate::given::*;
+use crate::group::Group;
+use crate::town::{Ctx, Town};
+use base::*;
+use board::{LivesOn, Look};
+use books::Terms;
+
+/// The streets of the town, and the lanes out on its land.
+pub(crate) const PLACES: [usize; 2] = [IN_TOWN, ON_THE_LAND];
+pub(crate) const IN_TOWN: usize = 0;
+pub(crate) const ON_THE_LAND: usize = 1;
+
+/// Is it a lane of a village, or a street of the town?
+pub(crate) fn place_of(look: &Look, street: StreetId) -> usize { if look.board.rooms_of(street) == facts::RoomKind::Lane { ON_THE_LAND } else { IN_TOWN } }
+
+/// What somebody who looks for a room goes by: the last market, and where nobody took one there, what was asked, or the mean of three years.
+pub(crate) fn asked(line: &board::WareLine) -> Option<Price> { line.price.or(line.next).or(line.slow) }
+
+/// The part of a group's people who have their work in the town, and the part who have it out on its land, by the promises in the books
+/// as they stand today.
+///
+/// A smith finds enough to do in one village and stays there. Of doctors, printers and clockmakers there are fewer than villages, since none of these
+/// keeps one by itself: they sit where the people of all of them come on market day.
+pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
+    if g.kind.lives == LivesOn::Land { return [0.0, 1.0]; }
+    let (look, books) = (&ctx.look, ctx.look.books);
+    // How much of whoever pays them is out there. None for a small workshop: that is where those live who work in it.
+    let works = |w: WorksId| look.board.works.get(w).filter(|w| w.site.is_some()).map(|_| look.board.out_there(Party::Works(w), look.land));
+    let place = |who: Party| match who {
+        Party::Works(w) => works(w),
+        Party::Firm(f) => {
+            let all: Vec<f64> = look.board.firms.get(f).map_or(Vec::new(), |f| f.works.iter().filter_map(|w| works(*w)).collect());
+            (!all.is_empty()).then(|| all.iter().sum::<f64>() / all.len() as f64)
+        }
+        _ => Some(look.board.out_there(who, look.land)),
+    };
+    let serves = g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves;
+    let (mut hours, mut owns, mut all_owned) = ([0.0f64; 2], [0.0f64; 2], 0.0);
+    for id in books.is_owed(g.party()) {
+        let d = books.deal(id);
+        if d.ended.is_some() { continue; }
+        match d.terms {
+            // Servants sleep where they serve. Whoever is at work in another town for some weeks has his home here all the same.
+            Terms::Job { .. } if serves && matches!(d.from, Party::Group(_)) => {}
+            Terms::Job { .. } if books.get_purse(d.from_purse).is_none_or(|p| p.home != g.kind.town) => {}
+            Terms::Job { hours_a_day, .. } => if let Some(out) = place(d.from) {
+                let n = hours_a_day.to_f64();
+                hours = [hours[0] + n * (1.0 - out), hours[1] + n * out];
+            },
+            // A master lives by his works, a merchant by his store, and whose the great farm is out on it. (By the parts as they are written, which
+            // are a thousand of a merchant's house and some hundreds of a farm.)
+            Terms::Owned { of: of @ (Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Bank(_) | Party::Farms(_)), parts } if g.kind.lives == LivesOn::Business => {
+                let n = parts as f64;
+                all_owned += n;
+                if let Some(out) = place(of) { owns = [owns[0] + n * (1.0 - out), owns[1] + n * out]; }
+            }
+            _ => {}
+        }
+    }
+    let on_ground: f64 = g.on_ground().iter().sum();
+    hours[1] += on_ground;
+    if all_owned > 0.0 { return owns.map(|n| n / all_owned); }
+    // The family goes with whoever has learnt its trade; where nobody has, by all that they do. Hours that he has at a bench of his own, or has no
+    // work for, hold him nowhere: a widow digs a garden, and could dig one elsewhere.
+    let theirs = if g.able.own > 0.0 { g.able.own } else { g.able.other } as f64;
+    let of = theirs.max(hours[0] + hours[1]).max(1e-9);
+    let [inside, outside] = hours.map(|h| h / of);
+    let villages = look.board.towns.get(town.id).map_or(0, |t| t.villages) as f64;
+    let rare = g.kind.trade.filter(|_| villages > 0.0 && !serves).and_then(|t| town.trades.get(t.index())).map_or(0.0, |t| (1.0 - t.hands / town.times.day_hours.max(1.0) / villages).max(0.0));
+    [inside + (1.0 - inside - outside).max(0.0) * rare, outside]
+}
+
+/// The part of a group's people who sleep in the streets of the town, if that is so large a part of its own rooms. Those who live in are where
+/// the houses are in which they serve.
+pub(crate) fn with_masters(ctx: &Ctx, g: &Group, rooms: f64) -> f64 {
+    let serves = crate::servants::live_in(ctx, g);
+    if serves <= 0.0 { return rooms; }
+    let (mut hours, mut inside) = (0.0, 0.0);
+    for d in ctx.look.books.is_owed(g.party()).into_iter().map(|d| ctx.look.books.deal(d)).filter(|d| d.ended.is_none()) {
+        let (Party::Group(of), Terms::Job { hours_a_day, .. }) = (d.from, &d.terms) else { continue };
+        let n = hours_a_day.to_f64();
+        (hours, inside) = (hours + n, inside + n * ctx.look.board.groups.get(of).map_or(0.0, |l| l.inside as f64));
+    }
+    maths::lerp(rooms, inside / hours.max(1e-9), serves)
+}
+
+/// Once a week: where the work of a group has been these last months.
+pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
+    let now = works_at(ctx, town, g);
+    // Those who have only just come here go by what they have found so far.
+    let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.since).max(0) as f64 / 7.0);
+    let part = (1.0 / weeks) as f32;
+    for (x, now) in g.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
+}
+
+/// What somebody who looks for a room can choose between: rooms in the streets and in the lanes; pounds a year that one in the lanes costs him
+/// in ways to market, and for the carrier who comes out from there; and the part of the lanes from which one gets to work in the town and home again in a day.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Choice { pub rooms: [f64; 2], pub walk: f64, pub near: f64 }
+
+impl Choice {
+    pub fn of(look: &Look, town: TownId) -> Choice {
+        look.board.towns.get(town).map_or(Choice { rooms: [0.0; 2], walk: 0.0, near: 0.0 }, |t| {
+            Choice { rooms: [t.rooms.saturating_sub(t.lane_rooms) as f64, t.lane_rooms as f64], walk: t.walk as f64, near: t.near.clamp(0.0, 1.0) as f64 }
+        })
+    }
+
+    /// The part of a group's rooms that it would have in the streets of the town, if a room costs so many pounds a year there and so many in
+    /// the lanes.
+    ///
+    /// Whoever is free to choose is offered a room in the streets as often as there are such among all rooms that
+    /// there are, and takes the cheaper ones sooner, by a rule by which families differ (a multinomial logit; D. McFadden 1978, "Modelling the choice of
+    /// residential location", weighs places by their number of homes in the same way). So where both cost the same as many live in the streets
+    /// as there are rooms.
+    pub fn in_town(&self, givens: &Givens, works_at: [f32; 2], rents: [f64; 2]) -> f64 {
+        let [streets, lanes] = self.rooms;
+        let costs = [rents[0], rents[1] + self.walk];
+        let usual = ((costs[0] + costs[1]) / 2.0).max(1e-9) * givens.get(&STREETS_OR_LANES);
+        // Of all who could live in either, where only so large a part of the lanes is any use to them.
+        let there = lanes * maths::exp(((costs[0] - costs[1]) / usual).clamp(-20.0, 20.0));
+        let of = |part: f64| if streets <= 0.0 { 0.0 } else { streets / (streets + there * part) };
+        let [town, land] = works_at.map(|n| n.clamp(0.0, 1.0) as f64);
+        // Whoever works out there lives in the town only if he could go to work from it.
+        (town * of(self.near) + land * self.near * of(1.0) + (1.0 - town - land).max(0.0) * of(1.0)).clamp(0.0, 1.0)
+    }
+}

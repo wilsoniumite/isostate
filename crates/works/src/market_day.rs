@@ -312,7 +312,9 @@ fn manned(w: &Workplace, look: &Look) -> f64 {
     let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
     if asks <= 0.0 { return 1.0; }
     let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / WEEKS_IN_MONTH;
-    ((w.wages() + more) / asks).min(1.0)
+    // What a master does himself is done, coin or no coin.
+    let own: f64 = w.posts.iter().map(|p| (p.own + p.boys) * p.usual).sum::<f64>() * DAYS;
+    ((w.wages() + own + more) / asks).min(1.0)
 }
 
 /// How many times its price everything that goes into a run could cost, goods and hands
@@ -457,19 +459,19 @@ pub fn let_go(id: WorksId, w: &mut Workplace, trade: TradeId, mut hours: f64, tr
             hours -= job.hours;
         } else {
             let fewer = job.hours - hours;
-            let terms = Terms::Job { trade, hours_a_day: Amount::from_f64(fewer), wage: Price::from_f64(job.wage) };
+            let terms = Terms::Job { trade, hours_a_day: Amount::from_f64(fewer), wage: Price::from_f64(job.wage - job.keep) };
             tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: Some(look.day + look.given(&HIRED_FOR) as i32) });
             w.jobs[n].hours = fewer;
             hours = 0.0;
         }
     }
-    if let Some(p) = w.post(trade) { w.posts[p].have = w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum(); }
+    if let Some(p) = w.post(trade) { w.posts[p].have = w.posts[p].own + w.posts[p].boys + w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>(); }
 }
 
 /// Everybody goes home.
 pub fn let_all_go(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
     for job in w.jobs.drain(..) { tray.book(Party::Works(id), 0, books::BookAct::End { deal: job.deal }); }
-    for p in &mut w.posts { p.have = 0.0; }
+    for p in &mut w.posts { p.have = p.own + p.boys; }
 }
 
 // ---------------------------------------------------------------- coin

@@ -27,6 +27,8 @@ somebody else, and when those who have one there take another in a village.
   --to DAY            stops before it (default 1751-01)
   --every N           months from one count to the next (default 1). The first are after a day and a week
   --towns             a line for every town
+  --makes N           at the end, for every town the N goods into which most hours go, those that are worth most of
+                      what is made, and those of which most leaves for other towns beyond what comes from them
   --trades N          the N trades by which most people in the streets live, and those from which most are missing
 ",
         setup_help!()
@@ -37,10 +39,12 @@ somebody else, and when those who have one there take another in a village.
         let every: u32 = args.number("every", 1)?;
         let towns = args.flag("towns");
         let trades: usize = args.number("trades", 0)?;
+        let makes: usize = args.number("makes", 0)?;
         args.done()?;
         let mut world = run::begin(&setup)?;
         let begun = world.today();
-        let first = Count::of(&world);
+        let since = (begun + 1).year();
+        let first = Count::of(&world, since);
         let mut last: Option<Count> = None;
         let mut turns = Turns::default();
         let mut months = 0;
@@ -51,12 +55,13 @@ somebody else, and when those who have one there take another in a village.
             let month = world.today().is_month_end();
             months += month as u32;
             if !(days == 1 || days == 8 || (month && months % every == 0)) { continue; }
-            let now = Count::of(&world);
+            let now = Count::of(&world, since);
             now.tell(&world, last.as_ref(), &turns, towns);
             turns.told = turns.days.len();
             if trades > 0 { now.trades(&world, &first, trades); }
             last = Some(now);
         }
+        if makes > 0 { made(&world, makes); }
         Ok(())
     },
 };
@@ -95,7 +100,7 @@ impl Turns {
 
 /// One group: where it lives.
 #[derive(Clone, Copy, Default)]
-struct Lives { town: Option<TownId>, lives: LivesOn, trade: Option<TradeId>, heads: f64, roofless: f64, street: f64, lane: f64, farm: f64, spare: f64, serves: f64, with: f64 }
+struct Lives { town: Option<TownId>, lives: LivesOn, trade: Option<TradeId>, heads: f64, roofless: f64, street: f64, lane: f64, farm: f64, spare: f64, serves: f64, with: f64, at: [f64; 2] }
 
 impl Lives {
     fn rooms(&self) -> f64 { self.street + self.lane + self.farm }
@@ -113,14 +118,16 @@ struct Count {
     work: BTreeMap<(TownId, &'static str), [f64; 3]>,
     /// Pounds a month and rooms, of streets and of lanes.
     rents: [[f64; 2]; 2],
+    /// The year in which the game began.
+    since: i32,
 }
 
 impl Count {
-    fn of(world: &World) -> Count {
+    fn of(world: &World, since: i32) -> Count {
         let (board, land, books, facts) = (world.board(), world.land(), world.books(), world.facts());
         let mut groups: BTreeMap<GroupId, Lives> = board
             .groups_alive()
-            .map(|(id, g)| (id, Lives { town: Some(g.town), lives: g.lives_on, trade: g.trade, heads: (g.women + g.men + g.children) as f64, roofless: g.roofless as f64, farm: g.farm_rooms as f64, spare: g.spare_hours as f64, serves: g.serves as f64, ..Lives::default() }))
+            .map(|(id, g)| (id, Lives { town: Some(g.town), lives: g.lives_on, trade: g.trade, heads: (g.women + g.men + g.children) as f64, roofless: g.roofless as f64, farm: g.farm_rooms as f64, spare: g.spare_hours as f64, serves: g.serves as f64, at: g.works_at.map(|n| n as f64), ..Lives::default() }))
             .collect();
         let is_lane = |s: StreetId| board.lane_of.get(s).copied().flatten().is_some();
         let (mut shops, mut rents) = (BTreeMap::new(), [[0.0; 2]; 2]);
@@ -175,7 +182,7 @@ impl Count {
             }
             if hours > 0.0 { l.with = inside / hours; }
         }
-        Count { groups, shops, work, rents }
+        Count { groups, shops, work, rents, since }
     }
 
     fn sum(&self, of: impl Fn(&Lives) -> bool, what: impl Fn(&Lives) -> f64) -> f64 { self.groups.values().filter(|l| of(l)).map(what).sum() }
@@ -218,6 +225,22 @@ impl Count {
         if towns { for (id, t) in board.towns_alive() { line(&t.name, Some(id)); } }
         let rent = |n: usize| self.rents[n][0] / self.rents[n][1].max(1.0);
         println!("  rent of a room for a month {:.3} in the streets, {:.3} in the lanes", rent(0), rent(1));
+        let (mut new, mut rising) = ([0.0f64; 2], [0.0f64; 2]);
+        for (id, x) in world.land().streets.iter().filter(|(_, x)| x.gone.is_none()) {
+            let lane = board.lane_of.get(id).copied().flatten().is_some() as usize;
+            for h in x.houses.iter().filter(|h| h.built >= self.since) { new[lane] += cost::rooms_in(world.facts(), h.build, h.storeys) * h.count as f64; }
+        }
+        for (_, p) in board.projects_alive().filter(|(_, p)| !p.is_over()) {
+            let board::ProjectWhat::Homes { build, street, count, storeys, .. } = p.what else { continue };
+            rising[street.and_then(|s| board.lane_of.get(s).copied().flatten()).is_some() as usize] += cost::rooms_in(world.facts(), build, storeys) * count as f64;
+        }
+        println!("  rooms in houses of this game: {:.0} in the streets and {:.0} in the lanes; rising or waiting: {:.0} and {:.0}", new[0], new[1], rising[0], rising[1]);
+        let year = |t: Option<TownId>| board.towns_alive().filter(|x| t.is_none_or(|t| t == x.0)).filter_map(|x| Some((board.living.get(x.0)?.in_streets, x.1.people as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let say = |[born, died, people]: [f64; 3]| format!("{:.0} born and {:.0} dead", 1000.0 * born / people.max(1.0), 1000.0 * died / people.max(1.0));
+        let whole = board.towns_alive().filter_map(|x| Some((board.living.get(x.0)?.in_a_year, x.1.everybody() as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let mine = year(None);
+        println!("  of a thousand in the streets in a year {}; out on the land {}", say(mine), say([whole[0] - mine[0], whole[1] - mine[1], whole[2] - mine[2]]));
+        if towns { println!("    {}", board.towns_alive().map(|(id, t)| format!("{}: {}", t.name, say(year(Some(id))))).collect::<Vec<_>>().join("; ")); }
         println!("  {:<9} {:>8} {:>8} {:>6} {:>7} {:>7} {:>8} {:>8} {:>8}", "lives by", "people", "inside", "in100", "rooms", "street", "lane", "farm", "idle h");
         for k in LIVINGS {
             let is = |l: &Lives| l.lives == k;
@@ -237,14 +260,14 @@ impl Count {
     fn trades(&self, world: &World, first: &Count, n: usize) {
         let facts = world.facts();
         let by = |c: &Count| {
-            let mut of: BTreeMap<(LivesOn, Option<TradeId>), [f64; 2]> = BTreeMap::new();
-            for l in c.groups.values() { let x = of.entry((l.lives, l.trade)).or_default(); *x = [x[0] + l.inside(), x[1] + l.heads]; }
+            let mut of: BTreeMap<(LivesOn, Option<TradeId>), [f64; 6]> = BTreeMap::new();
+            for l in c.groups.values() { let x = of.entry((l.lives, l.trade)).or_default(); for (x, n) in x.iter_mut().zip([l.inside(), l.heads, l.heads * l.at[0], l.heads * l.at[1], l.street, l.lane + l.farm]) { *x += n; } }
             of
         };
         let (was, is) = (by(first), by(self));
         let said = |k: &(LivesOn, Option<TradeId>)| k.1.map_or(format!("{:?}", k.0), |t| facts.trades[t].name.clone());
-        let mut list: Vec<_> = is.iter().map(|(k, x)| (*k, *x, was.get(k).copied().unwrap_or_default())).chain(was.iter().filter(|(k, _)| !is.contains_key(k)).map(|(k, x)| (*k, [0.0; 2], *x))).collect();
-        let tell = |x: &((LivesOn, Option<TradeId>), [f64; 2], [f64; 2])| println!("      {:<28} {:>7.0} in the streets of {:>7.0}; on the first evening {:>7.0} of {:>7.0}", said(&x.0), x.1[0], x.1[1], x.2[0], x.2[1]);
+        let mut list: Vec<_> = is.iter().map(|(k, x)| (*k, *x, was.get(k).copied().unwrap_or_default())).chain(was.iter().filter(|(k, _)| !is.contains_key(k)).map(|(k, x)| (*k, [0.0; 6], *x))).collect();
+        let tell = |x: &((LivesOn, Option<TradeId>), [f64; 6], [f64; 6])| println!("      {:<28} {:>7.0} in the streets of {:>7.0}, {:>3.0} in 100 work there and {:>3.0} out on the land, {:.2} rooms a head in the streets and {:.2} elsewhere; on the first evening {:>7.0} of {:>7.0}", said(&x.0), x.1[0], x.1[1], 100.0 * x.1[2] / x.1[1].max(1.0), 100.0 * x.1[3] / x.1[1].max(1.0), x.1[4] / x.1[1].max(1.0), x.1[5] / x.1[1].max(1.0), x.2[0], x.2[1]);
         list.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(&b.0)));
         println!("    most in the streets");
         list.iter().take(n).for_each(tell);
@@ -266,4 +289,28 @@ fn streets(world: &World, of: Option<TownId>) -> (f64, f64) {
         }
     }
     sum
+}
+
+/// What the people of each town do, by the hours, by what it is worth, and by what they live on: what leaves the town beyond
+/// what comes.
+fn made(world: &World, n: usize) {
+    let (board, facts) = (world.board(), world.facts());
+    let mut hours: BTreeMap<(TownId, GoodId), f64> = BTreeMap::new();
+    for s in world.seats() { if let Some(g) = s.makes { *hours.entry((s.town, g)).or_default() += s.worked / 7.0; } }
+    for (_, w) in board.works.iter().filter(|(_, w)| w.hands > 0.0) {
+        if let Some(o) = w.makes.first() { *hours.entry((w.town, facts.recipes[o.recipe].main())).or_default() += w.hands as f64 * w.busy as f64 * 9.0; }
+    }
+    println!("\n  What they do: hours a day; pounds a month that it is worth; pounds a month that leave beyond what comes");
+    for (id, t) in board.towns_alive() {
+        let line = |g: GoodId| &board.wares[(id, facts.find.good_ware[g])];
+        let price = |g: GoodId| line(g).going.or(line(g).price).map_or(0.0, |p| p.to_f64());
+        let best = |of: &dyn Fn(GoodId) -> f64| {
+            let mut all: Vec<(f64, GoodId)> = facts.goods.ids().map(|g| (of(g), g)).filter(|x| x.0 > 0.5).collect();
+            all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            all.into_iter().take(n).map(|(v, g)| format!("{} {v:.0}", facts.goods[g].name)).collect::<Vec<_>>().join(", ")
+        };
+        println!("  {:<16} hours: {}", t.name, best(&|g| hours.get(&(id, g)).copied().unwrap_or(0.0)));
+        println!("  {:<16} worth: {}", "", best(&|g| line(g).made.to_f64() * price(g)));
+        println!("  {:<16} sends: {}", "", best(&|g| (line(g).went - line(g).came).to_f64() * price(g)));
+    }
 }

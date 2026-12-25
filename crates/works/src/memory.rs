@@ -119,6 +119,19 @@ pub struct Workplace {
     pub old: Vec<(GoodId, f64)>,
     /// Pay days in a row on which the purse was too light.
     pub short: u16,
+    /// Of a small shop: those whose own it is, and how many hours they give to it ([`crate::masters`]).
+    pub sits: Vec<crate::masters::Sits>,
+    /// Boys who are bound to them, hours of a working day that each does of somebody who knows the trade, and pounds a year that one more at the table costs.
+    pub boys: f64,
+    pub boy_does: f64,
+    pub keep: f64,
+    /// And what the board tells them of it tonight.
+    pub told_own: board::OwnShop,
+    /// Rooms that its shops have hired or look for, and the agreements for them ([`crate::premises`]).
+    pub rents: f64,
+    pub leases: Vec<DealId>,
+    /// Who opened the last shops that joined this row, and when.
+    pub joined: Vec<(Day, Party, u32)>,
     /// The last day on which anything here changed that the board shows.
     pub touched: Day,
 }
@@ -174,6 +187,8 @@ pub struct Line {
     pub fed: f64,
     /// Begun and not yet ready: hides in the pit, malt on the floor.
     pub ripening: Vec<(Day, f64)>,
+    /// The part of it that stands in hired rooms, of which somebody else mends the roof.
+    pub hired: f32,
     /// Weeks in a row in which a run would not have paid.
     pub poor: u16,
     /// Machines that take work from hands here, bought one by one since the plant stood; and
@@ -243,6 +258,8 @@ pub struct RunSum {
     pub hands: Vec<(TradeId, f64)>,
     /// Pounds for all of it, before anything is sold.
     pub gross: f64,
+    /// Of that, what is not paid out of the purse of the shop: what the hours of its masters are worth to them, and what boys and journeymen eat at their table.
+    pub own: f64,
     /// Pounds for one measure of the main product, by-products and carting counted.
     pub each: f64,
     /// The same with a return on the plant.
@@ -303,6 +320,9 @@ pub struct Post {
     /// Hours a day it has work for, and has hired.
     pub want: f64,
     pub have: f64,
+    /// Of those it has, the hours that its masters do themselves, and those of their boys.
+    pub own: f64,
+    pub boys: f64,
     pub usual: f64,
     /// Weeks in a row with too many hands, and markets at which nobody came.
     pub over: u16,
@@ -315,7 +335,10 @@ pub struct Job {
     pub deal: DealId,
     pub trade: TradeId,
     pub hours: f64,
+    /// Pounds for one, with what he has in bed and board at his master's; that alone; and which part of those who hold it live there.
     pub wage: f64,
+    pub keep: f64,
+    pub lives_in: f64,
 }
 
 /// A plant that is being built for it.
@@ -329,6 +352,8 @@ pub struct Coming {
     /// The outline it should have when that is finished.
     pub edge: Option<Ring>,
     pub change: bool,
+    /// Rooms that are hired for it, once the builders have been called.
+    pub rooms: f64,
     /// Its owner has told the builders to stop.
     pub halted: bool,
 }
@@ -385,6 +410,13 @@ pub struct Flows {
     /// Interest and what was paid back. It is no cost of the works but the lenders' part of
     /// what it leaves over, so it is not taken off what the works earns.
     pub lenders: f64,
+    /// What the hours of masters were worth to them, which nobody has paid, and how many hours that was; and what they have taken home, less what they have brought
+    /// from there. That is their living.
+    pub own: f64,
+    pub gave: f64,
+    pub home: f64,
+    /// And what hands and boys who live with them cost them there.
+    pub table: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -526,6 +558,7 @@ impl Line {
             able: 1.0,
             fed: 1.0,
             ripening: Vec::new(),
+            hired: 0.0,
             poor: 0,
             machines: Vec::new(),
             fitting: None,
@@ -574,8 +607,8 @@ impl Workplace {
     /// No fire is lit anywhere in it.
     pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
     pub fn hours(&self) -> f64 { self.jobs.iter().map(|j| j.hours).sum() }
-    /// Pounds of wages in a week.
-    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * j.wage).sum::<f64>() * DAYS }
+    /// Pounds of wages in a week, in coin.
+    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * (j.wage - j.keep)).sum::<f64>() * DAYS }
 
     /// How much of what it could make it makes, each plant weighed by the work in it.
     pub fn busy(&self, facts: &Catalogue) -> f64 {
@@ -593,9 +626,9 @@ impl Workplace {
         self.lines.iter().map(|l| l.runs * of(&facts.recipes[l.recipe].makes, good)).sum()
     }
 
-    /// What it lays out in a week when it runs as it means to.
+    /// What it lays out in a week when it runs as it means to. Nobody is paid for the hours of its masters.
     pub fn outlay(&self) -> f64 {
-        self.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.gross).sum()
+        self.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * (l.sum.gross - l.sum.own)).sum()
     }
 
     /// Weeks of a good that are worth having on the shelf. What spoils is kept for less
@@ -674,9 +707,13 @@ impl Accounts {
         glide(&mut self.year.dues, &mut self.month.dues);
         glide(&mut self.year.mending, &mut self.month.mending);
         glide(&mut self.year.lenders, &mut self.month.lenders);
+        glide(&mut self.year.own, &mut self.month.own);
+        glide(&mut self.year.gave, &mut self.month.gave);
+        glide(&mut self.year.home, &mut self.month.home);
+        glide(&mut self.year.table, &mut self.month.table);
     }
-    /// Pounds a year left over, for lenders and owners together.
-    pub fn earns(&self) -> f64 { self.year.sales - self.year.goods - self.year.wages - self.year.dues - self.year.mending }
+    /// Pounds a year left over, for lenders and owners together, when the hours of those owners are paid who work there themselves.
+    pub fn earns(&self) -> f64 { self.year.sales - self.year.goods - self.year.wages - self.year.own - self.year.table - self.year.dues - self.year.mending }
 }
 
 // ---------------------------------------------------------------- short lists

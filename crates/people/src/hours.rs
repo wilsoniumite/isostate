@@ -80,7 +80,7 @@ pub(crate) fn how_busy(ctx: &Ctx, g: &mut Group) {
     // The hours between children and meals are hours like others. Whoever has all the others at work and those
     // to himself is not at work all the year.
     let able = (g.able.own + g.able.other + g.able.kitchen) as f64;
-    let between = (g.able.kitchen as f64 - g.on_ground()[0] - g.at_benches() / books::WORKING_DAYS as f64).max(0.0);
+    let between = (g.between_meals() as f64 - g.on_ground()[0] - g.at_benches() / books::WORKING_DAYS as f64).max(0.0);
     let busy = if able > 0.0 { (1.0 - (g.idle() + between) / able).clamp(0.0, 1.0) } else { 1.0 };
     Group::glide(&mut g.rests, maths::pow(busy, ctx.given(&REST_BENDS)), ctx.given(&RESTS_WEEKS));
 }
@@ -168,7 +168,9 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
             let done = own.map_or(1.0, |t| if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 });
             learning += full(own_asks) * grade(ctx, done);
         } else {
-            child += full(other);
+            // Whoever is bound to a master works there.
+            let gone = k.trade.filter(|t| crate::shop::is_bound(ctx, g, *t)).and_then(|t| town.bound.get(t.index())).map_or(0.0, |b| *b as f64);
+            child += full(other) * (1.0 - gone);
         }
     }
 

@@ -12,6 +12,7 @@ use crate::group::{Cell, Group, Kid, Kind, MEN, WOMEN, decade};
 use crate::kit::Kit;
 use crate::group::{RENTS, SALES, SHARES, WAGES};
 use crate::making;
+use crate::near::{IN_TOWN, ON_THE_LAND};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use crate::{People, Place, TAG_OPEN};
@@ -34,7 +35,7 @@ struct Way<'a> {
 
 pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let kit = Kit::new(look.facts, look.givens);
-    let mut me = People { sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
+    let mut me = People { laid_out: true, sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
     let ages = Ages::new(look.givens);
     {
         let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
@@ -215,7 +216,9 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
         }
         let Some(purse) = g.purse else { continue };
         let taken = bench(g) + ground(g);
-        let (own, other) = (g.able.own as f64, g.able.other as f64);
+        // Those who have a shop of their own are in it.
+        let shop = g.in_shops();
+        let (own, other) = ((g.able.own - shop[0]) as f64, (g.able.other - shop[1]) as f64);
         let stays = 1.0 - (taken / (own + other).max(1e-9)).min(1.0);
         for (trade, hours) in [(g.kind.trade, own * stays), (g.other, other * stays)] {
             let (Some(trade), amount) = (trade, Amount::from_f64(hours)) else { continue };
@@ -278,55 +281,60 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
 }
 
 /// The rooms that everybody in a town has lived in for years, on the evening on which the country is laid
-/// out: as many as the plan gives a household like theirs, as far as there are any. Those whose work is in
-/// the town stand first in line, and farm people last, who live out where their fields are. The streets
-/// were laid for so many people and the villages for the rest, and each lot shares what stands there:
-/// otherwise the large households at the head of the line had half of the town to themselves, and the other
-/// half of its people lived out in the fields.
-pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, tray: &mut Tray) {
-    let rent = Price::from_f64(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0);
-    let out = |g: &Group| match g.kind.lives { LivesOn::Property => 0, LivesOn::Business => 1, LivesOn::Office | LivesOn::Study => 2, LivesOn::Shopwork => 3, LivesOn::Savings => 4, LivesOn::Land => 5 };
-    let mut order: Vec<usize> = (0..town.groups.len()).collect();
-    order.sort_by_key(|n| (out(&town.groups[*n]), *n));
-    let mut there = [0.0f64; 2];
-    for (id, s) in ctx.look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
-        let lane = ctx.look.board.lane_of.get(id).copied().flatten().is_some();
-        there[lane as usize] += s.houses.iter().map(|h| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();
+/// out: as many as the plan gives a household like theirs, in the streets or in the lanes by where its work is, as it would look for them on any
+/// other day ([`crate::near`]). It is known by now who works for whom. The rents of the two lie so far apart that as large a part of the
+/// rooms is let in the one as in the other: if more people had their work in the town than its streets were laid for, rooms there have been
+/// dear for years, and who can live elsewhere does.
+///
+/// They were laid for so many people and the villages for the rest. When rooms were given out to whoever stood first in line, the town was full to
+/// the last one while three in ten stood empty in the villages, and in the largest region 168,000 people slept where 114,000 rooms had been built
+/// for 126,000; they had gone by June.
+pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray) {
+    let look = &ctx.look;
+    // Whoever has only just come ashore has no field yet, and sleeps where there is a roof.
+    let near: Vec<[f32; 2]> = town.groups.iter().map(|g| if year.new_land { [0.0; 2] } else { crate::near::works_at(ctx, town, g).map(|n| n as f32) }).collect();
+    for (g, near) in town.groups.iter_mut().zip(near) { g.near = near; }
+    let (mut rooms, mut by_foot) = ([0.0f64; 2], 0.0);
+    for (id, s) in look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
+        let n = s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();
+        let lane = look.board.lane_of.get(id).copied().flatten();
+        rooms[lane.is_some() as usize] += n;
+        let near = lane.and_then(|v| look.board.villages.get(v)).zip(look.board.towns.get(town.id)).is_some_and(|(v, t)| !t.is_out(v.at));
+        if near { by_foot += n; }
     }
-    // Who lives in the streets, as a part of each group, and what all of them and all the others would have.
-    let mut inside = first.people as f64 / (first.people + first.country_people).max(1) as f64 * town.groups.iter().map(|g| g.heads() as f64).sum::<f64>();
-    let mut wanted = [0.0f64; 2];
-    let mut line: Vec<(&Group, f64, f64)> = Vec::with_capacity(order.len());
-    // Servants sleep where they serve: as large a part of them as of their hours the households here take, by the rule by which
-    // it is asked every week (`servants::live_in`). Most of those who have learnt that trade sit at a bench and rent a room.
-    let kept: f64 = year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9) * heads_of(town) / cost::WORK_DAYS;
-    let serve: f64 = town.groups.iter().filter(|g| g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves).map(|g| g.able.own as f64).sum();
-    for g in order.into_iter().map(|n| &town.groups[n]) {
-        let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) else { continue };
-        let heads = g.heads() as f64;
-        let part = (inside / heads.max(1e-9)).clamp(0.0, 1.0);
-        inside -= heads * part;
-        let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { kept / serve.max(1e-9) } else { 0.0 };
-        // What is their own they need not rent.
-        let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0)) * crate::roofs::tenants(g);
-        wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
-        line.push((g, rooms, part));
+    let choice = crate::near::Choice { rooms, walk: 0.0, near: by_foot / rooms[ON_THE_LAND].max(1.0) };
+    // What each would have in all, less what is his own. Servants sleep where they serve.
+    let line: Vec<(&Group, f64)> = town.groups.iter().filter_map(|g| {
+        let folk = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade)?;
+        Some((g, folk.rooms * g.heads() as f64 * (1.0 - crate::servants::live_in(ctx, g)) * crate::roofs::tenants(g)))
+    }).collect();
+    let wanted = |rents: [f64; 2]| line.iter().fold([0.0f64; 2], |s, (g, n)| { let part = choice.in_town(look.givens, g.near, rents); [s[0] + n * part, s[1] + n * (1.0 - part)] });
+    // Pounds a year. Found by halving, between a tenth of the one and ten times.
+    let usual = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE);
+    let (mut low, mut high) = (maths::ln(0.1), maths::ln(10.0));
+    for _ in 0..30 {
+        let middle = (low + high) / 2.0;
+        let [a, b] = wanted([usual * maths::exp(middle), usual]);
+        if a * rooms[ON_THE_LAND].max(1.0) > b * rooms[IN_TOWN].max(1.0) { low = middle } else { high = middle }
     }
-    // What one of the two leaves empty the other has: a weaver walks in from the next village rather than have three
-    // in a room beside a dark house. Kept apart, a fifth of all rooms stood empty on the first morning, and too few
-    // were there for all.
-    let over = [0, 1].map(|n| (there[n] - wanted[n]).max(0.0));
-    let share = [0, 1].map(|n| ((there[n] + over[1 - n]) / wanted[n].max(1e-9)).min(1.0));
-    for (g, rooms, part) in line {
-        let (rooms, Some(purse)) = (Amount::from_f64(rooms * maths::lerp(share[1], share[0], part)), g.purse) else { continue };
-        if !rooms.is_some() { continue; }
-        let none = (Price::default(), Amount::NONE);
-        let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
-        tray.bid(town.id, ctx.kit.rooms, market::Bid { who: g.party(), purse, store: None, steps: [(rent, rooms), none, none, none], spend: Coin::NONE, days, pledge: None });
+    let beside = [usual * maths::exp((low + high) / 2.0), usual];
+    // On the mean they are what the plan of the first day reckoned with.
+    let [a, b] = wanted(beside);
+    let by = usual * (a + b) / (beside[0] * a + beside[1] * b).max(1e-9);
+    let rents = beside.map(|r| r * by);
+    town.shelf.rents = rents.map(|r| r / 12.0);
+    let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
+    for (g, n) in line {
+        let Some(purse) = g.purse else { continue };
+        let part = choice.in_town(look.givens, g.near, beside);
+        for (ware, rent, rooms) in [(ctx.kit.rooms, rents[IN_TOWN], n * part), (ctx.kit.lanes, rents[ON_THE_LAND], n * (1.0 - part))] {
+            let rooms = Amount::from_f64(rooms);
+            if !rooms.is_some() { continue; }
+            let none = (Price::default(), Amount::NONE);
+            tray.bid(town.id, ware, market::Bid { who: g.party(), purse, store: None, steps: [(Price::from_f64(rent / 12.0), rooms), none, none, none], spend: Coin::NONE, days, pledge: None });
+        }
     }
 }
-
-fn heads_of(town: &Town) -> f64 { town.groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0) }
 
 /// Work that the plan leaves to be done at home.
 struct AtHome {

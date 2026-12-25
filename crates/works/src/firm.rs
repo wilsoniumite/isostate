@@ -67,7 +67,7 @@ impl Works {
         if whole == 0 {
             // While its list lies open a new firm waits for those who will pay for their parts,
             // and nobody else is given any.
-            if self.begun.iter().any(|b| b.firm == id) { return; }
+            if self.begun.iter().any(|b| b.firm == id) || self.adrift.iter().any(|a| a.firm == id) { return; }
             return self.find_owners(id, look, tray);
         }
 
@@ -134,7 +134,8 @@ impl Works {
         for id in self.firms.ids().collect::<Vec<_>>() {
             let f = &self.firms[id];
             if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) { continue; }
-            let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small);
+            // Shops with masters in them are handed on at home (`people/shop.rs`).
+            let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small && !self.works[*w].has_masters());
             let Some(purse) = f.purse.filter(|_| small && f.sells.is_none() && f.worth > f.owes) else { continue };
             let who = Party::Firm(id);
             let owners = look.books.owners(who);
@@ -146,7 +147,7 @@ impl Works {
             if coin < Coin(ONE) { continue; }
             let until = look.day + look.given(&LIST_OPEN) as i32;
             let why = Said::new("works.stake.handed_on").with(Arg::Firm(id));
-            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why, gains: None });
+            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why, gains: None, whose: None });
             self.firms[id].sells = Some(Sells { deal, to, whole, until });
         }
     }

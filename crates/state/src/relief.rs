@@ -146,7 +146,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         } else if !hungry {
             // The collector passes by a door behind which people starve.
             let field = look.board.holds(*id).map_or(0.0, |h| h.ha.max(0.0) as f64);
-            out.pays.push(Pays { purse, worth: g.rooms.max(0.0) as f64 * there.room + field * there.hectare, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
+            out.pays.push(Pays { purse, worth: sums::worth_of(sums::rooms_at(g), there.rents) + field * there.hectare, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
         }
     }
     out

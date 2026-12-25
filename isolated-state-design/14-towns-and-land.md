@@ -32,6 +32,7 @@ To be near is worth money: near customers for a shop, near water or a siding for
 
 - **The middle grows upwards.** A storey is added when it costs less than more ground would. Stairs and brick walls stop it at five or six. Lifts and steel frames take it further.
 - **Works move out.** They "need more space to get big and lose out to works on the outside where land is cheaper" (Stella, 26 Nov). A works in the middle sits on a lease, and when the lease comes up it has to pay what the ground has become worth, or go.
+- **A room in the town and one in a village each have their rent.** Whoever has his work in the streets needs a room there, a farmhand one near his field, and a weaver or a widow lives where it costs less. So more work in a town makes its rooms dear before it makes the town larger.
 - **Homes spread as far as people can travel to work.** On foot a town is a few kilometres across. Trams and trains draw it out along their lines, and cars fill the gaps between.
 - **Dear ground is built over whole.** "dense towns shouldn't have patches if farmland, they can have parks" (Stella, 21 Nov). A town on cheap ground straggles along its roads among fields.
 - **Idle ground is cheap.** What a closed works leaves is built on first when the town grows again, and turns green when it does not.

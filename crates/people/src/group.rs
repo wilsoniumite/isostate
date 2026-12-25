@@ -282,6 +282,8 @@ pub(crate) struct Group {
     /// Tonnes that the carrier brought out to its people in the villages or took to town for
     /// them, and has not been paid for yet.
     pub carried_t: f32,
+    /// Pounds a year that it pays him, slowly.
+    pub freight: f32,
     pub week: Week,
     /// Pounds a year for the whole group, slowly, by where they came from.
     pub income: [f32; 5],
@@ -317,6 +319,12 @@ pub(crate) struct Group {
     /// All rooms it lives in, and those of them that it will still have in a month.
     pub rooms: f32,
     pub lasting: f32,
+    /// Of the lasting ones those that it rents, in the streets of the town and in the lanes of its villages; and the part of its people whose work is
+    /// in the town, and the part whose work is out there ([`crate::near`]).
+    pub leased: [f32; 2],
+    pub near: [f32; 2],
+    /// The part of its people who sleep in the streets of the town.
+    pub inside: f32,
     /// Houses of its own among them, and those of its people who have no roof ([`crate::roofs`]).
     pub roofs: crate::roofs::Roofs,
     /// Streets in which it lets rooms to others.
@@ -331,6 +339,8 @@ pub(crate) struct Group {
     /// The town to which some of them mean to go for work ([`crate::season`]).
     pub away: Option<crate::season::Away>,
     pub benches: Vec<Bench>,
+    /// Small shops of their own in the town ([`crate::shop`]).
+    pub shops: Vec<crate::shop::Shop>,
     /// How the benches stand with those who sell it stuff, and how much coin is due to them within the month.
     pub trust: board::TrustLine,
     pub bound: f32,
@@ -432,6 +442,7 @@ impl Group {
             unpacks: None,
             last_coin: Coin::NONE,
             carried_t: 0.0,
+            freight: 0.0,
             week: Week::default(),
             income: [0.0; 5],
             rent: 0.0,
@@ -453,6 +464,9 @@ impl Group {
             goes: 0.0,
             rooms: 0.0,
             lasting: 0.0,
+            leased: [0.0; 2],
+            near: [0.0; 2],
+            inside: 0.0,
             roofs: Default::default(),
             lets: Vec::new(),
             other: kit.common,
@@ -460,6 +474,7 @@ impl Group {
             idle_weeks: 0.0,
             away: None,
             benches: Vec::new(),
+            shops: Vec::new(),
             trust: Default::default(),
             bound: 0.0,
             turns: 0.0,
@@ -570,9 +585,10 @@ impl Group {
         }
         sums
     }
-    /// Hours a day still to be hired out, in its own trade and in others.
+    /// Hours a day still to be hired out, in its own trade and in others, when those in its own shops are given.
     pub fn free(&self) -> [f32; 2] {
-        let [own, other] = self.at_work();
+        let ([own, other], shop) = (self.at_work(), self.in_shops());
+        let (own, other) = (own + shop[0], other + shop[1]);
         // Whoever took other work than they were taught cannot do both.
         let over = (other - self.able.other).max(0.0);
         [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]

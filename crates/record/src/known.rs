@@ -6,7 +6,7 @@ use base::*;
 use board::{Happening, Thing, What};
 use facts::Catalogue;
 
-/// What a town is known for: the good of which it has sent most away to others in the last twelve months, by its worth
+/// What a town is known for: the good of which it has sent most away to others in the last five years, by its worth
 /// and without what came back of it. The firewood, bread and shirts that every town makes for itself are nobody's name; and
 /// what four towns send counts for each of them as much as its part of all that is sent, for nobody is known for what the next town has
 /// as well.
@@ -20,8 +20,10 @@ pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
     let meant = on_purpose(&s.facts);
     let goods = || s.facts.find.good_ware.iter().filter(|(g, _)| meant[g.index()]);
     let most = |of: &dyn Fn(WareId) -> f64| goods().map(|(g, w)| (of(*w), g)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1);
-    // One month in three says as much as all of them: what passes is counted by the year on each page.
-    let pages = || r.months.iter().rev().take(12).step_by(3);
+    // Five years, for a name lasts longer than a good harvest or a dear year: over twelve months alone each town was known for three or
+    // four things within three years. One month in five says as much as all of them, since what passes is counted by the year on
+    // each page, and every season has its turn.
+    let pages = || r.months.iter().rev().take(60).step_by(5);
     let mut sent = vec![0.0f64; s.facts.wares.len()];
     // What went from here, and from all towns together.
     let mut went = vec![[0.0f64; 2]; s.facts.wares.len()];
