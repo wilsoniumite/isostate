@@ -215,15 +215,11 @@ impl Bench {
         let runs = self.runs_a_week();
         self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * runs * (1.0 + l.weeks as f64))
     }
-    /// Pounds that a run brings over all the stuff in it. He reckons with what he asks for it himself, if that is more than it
-    /// fetched last: whoever strains oil for lamps adds an hour to twenty pounds of it, and by last week's price of lamp
-    /// oil he would have sat idle beside a full mill for every penny that the oil had gone up.
+    /// Pounds that a run brings over all the stuff in it, by what the things in it will fetch ([`fetches`]).
     fn earns(&self, ctx: &Ctx, town: &Town) -> f64 {
-        let brings: f64 = self.steps[0].gives.iter().map(|&(made, much)| {
-            let ask = self.outs.iter().find(|o| o.good == made).map_or(0.0, |o| o.ask.to_f64());
-            much * costs_here(ctx, town.id, made).map_or(ask, |p| p.max(ask))
-        }).sum();
-        brings - self.stuff(ctx, town)
+        let Some(first) = self.steps.first() else { return 0.0 };
+        let asks = |good: GoodId| self.outs.iter().find(|o| o.good == good).map(|o| o.ask.to_f64());
+        first.gives.iter().map(|&(good, much)| much * fetches(ctx, town.id, good, asks(good)).unwrap_or(0.0)).sum::<f64>() - self.stuff(ctx, town)
     }
     /// The same less what the hours in it are worth for rest: the last hour of a day.
     fn leaves_over(&self, town: &Town, g: &Group, earns: f64) -> f64 { earns - self.run_hours * rest(town.times.rest, g) }
@@ -288,12 +284,8 @@ impl Bench {
     }
     /// Pounds a week that it has brought.
     pub fn brings(&self) -> f64 { self.brought.max(0.0) }
-    /// Pounds that an hour at it leaves at the prices of the town, when the stuff is paid.
-    pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 {
-        let Some(first) = self.steps.first() else { return 0.0 };
-        let brings: f64 = first.gives.iter().map(|&(good, n)| n * costs_here(ctx, town.id, good).unwrap_or(0.0)).sum();
-        (brings - self.stuff(ctx, town)) / self.run_hours.max(1e-9)
-    }
+    /// Pounds that an hour at it leaves when the stuff is paid.
+    pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 { self.earns(ctx, town) / self.run_hours.max(1e-9) }
     /// Pounds a week that it takes for what it makes, before the stuff is paid.
     pub fn a_week(&self) -> f64 { self.outs.iter().map(|o| o.pace * o.ask.to_f64()).sum() }
     /// What it sold in the week before the first morning, of all goods but those whose market day is still
@@ -391,6 +383,15 @@ const STEPS_OF_ONE: u32 = 8;
 /// takes to be known.
 const NEW_BENCH: i32 = 120;
 
+/// Pounds that a measure of something will fetch for whoever makes it at home: what it fetched here last, or what he `asks` for it
+/// himself if that is more. By this one judgement he thinks of a bench, sits down to it on Monday and buys the stuff for it. A
+/// joiner knows on Monday what he will ask on Saturday: by last week's price alone he took up doors because they were wanted at
+/// three times their cost, found every Monday that they did not pay, and bought no boards; and whoever strains oil for
+/// lamps, with an hour's work in twenty pounds of it, sat idle beside a full mill for every penny that the oil had gone up.
+fn fetches(ctx: &Ctx, town: TownId, good: GoodId, asks: Option<f64>) -> Option<f64> {
+    match (costs_here(ctx, town, good), asks.filter(|a| *a > 0.0)) { (Some(last), Some(asks)) => Some(last.max(asks)), (last, asks) => last.or(asks) }
+}
+
 /// What those would give who go without ([`judging::would_pay`]), where more people go without the thing than get it. None where most who ask for it have it.
 fn asked_in_vain(line: &board::WareLine) -> Option<(f64, f64)> { if line.lacking() > line.sold { judging::would_pay(line.keenest(), line.was(None)) } else { None } }
 
@@ -483,7 +484,8 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             }
             continue;
         }
-        let (pays, part) = vain.unwrap_or((prices[good.index()].unwrap_or(0.0), 1.0));
+        // Where most go home without he would ask what they would have given ([`planned`]).
+        let (pays, part) = (fetches(ctx, town.id, good, vain.map(|v| v.0)).unwrap_or(0.0), vain.map_or(1.0, |v| v.1));
         let value = r.makes[0].1 * pays + beside;
         let an_hour = (value - stuff) / hours * had;
         if an_hour <= 0.0 {
@@ -655,11 +657,15 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         let sold = o.sold.to_f64();
         o.sold = Amount::NONE;
         o.pace += (sold - o.pace) / 4.0;
+        let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
         let weeks = if let Some(full) = full {
             full
         } else if served(ctx, o.good) {
             WEEKS_WANTED
-        } else if o.pace > 0.0 { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else { WEEKS_WANTED };
+        } else if o.pace > 0.0 { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else if line.lacking().is_some() {
+            // Those who came for it in vain tell him as much as an emptied shelf would. So it is in every shop (`had_none` of `works`).
+            0.0
+        } else { WEEKS_WANTED };
         // Every week it begins again from what the thing is worth here, and the shelf only
         // shades that. An ask that remembered itself would drift away from its cost.
         let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
@@ -673,7 +679,6 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         // in which people go home without, up to what those would have given. So does every workshop. Else a town
         // could stand before empty shelves for a year with coats at the old price, and nobody in it could
         // pay for the yarn.
-        let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)))];
         let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
         let most = if line.lacking().is_some() { line.turned_away.or(line.next) } else { line.next };
         if !seen.raw && weeks < WEEKS_WANTED && stood.0 > 0 && let Some(most) = most {
@@ -1050,7 +1055,7 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
             let floor = if n == 0 { floor } else { 0.0 };
             // Whoever is first with a thing asks what the hours in it would bring elsewhere; and where people
             // have asked for it in vain, what he took it up for.
-            let ask = asked(good).or(price(good)).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
+            let ask = fetches(ctx, town.id, good, asked(good)).unwrap_or(f64::max(floor, had(good).unwrap_or(0.0)));
             Made { good, stock: Amount::NONE, ready: Amount::NONE, ask: Price::from_f64(f64::max(ask, floor)), floor, pace: 0.0, sold: Amount::NONE }
         })
         .collect();
