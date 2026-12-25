@@ -62,7 +62,7 @@ pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
         _ => Some(look.board.out_there(who, look.land)),
     };
     let serves = g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves;
-    let (mut hours, mut owns) = ([0.0f64; 2], [0.0f64; 2]);
+    let (mut hours, mut owns, mut all_owned) = ([0.0f64; 2], [0.0f64; 2], 0.0);
     for id in books.is_owed(g.party()) {
         let d = books.deal(id);
         if d.ended.is_some() { continue; }
@@ -75,19 +75,21 @@ pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
                 hours = [hours[0] + n * (1.0 - out), hours[1] + n * out];
             },
             // A master lives by his works, and a merchant by his store.
-            Terms::Owned { of: of @ (Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Bank(_)), parts } if g.kind.lives == LivesOn::Business => if let Some(out) = place(of) {
+            Terms::Owned { of: of @ (Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Bank(_)), parts } if g.kind.lives == LivesOn::Business => {
                 let n = parts as f64;
-                owns = [owns[0] + n * (1.0 - out), owns[1] + n * out];
-            },
+                all_owned += n;
+                if let Some(out) = place(of) { owns = [owns[0] + n * (1.0 - out), owns[1] + n * out]; }
+            }
             _ => {}
         }
     }
     let on_ground: f64 = g.on_ground().iter().sum();
     hours[1] += on_ground;
-    let (all, owned) = (hours[0] + hours[1], owns[0] + owns[1]);
-    if owned > 0.0 { return owns.map(|n| n / owned); }
-    // The family goes with whoever has learnt its trade. Hours that he has at a bench of his own, or has no work for, hold him nowhere.
-    let of = (g.able.own as f64).max(all).max(1e-9);
+    if all_owned > 0.0 { return owns.map(|n| n / all_owned); }
+    // The family goes with whoever has learnt its trade; where nobody has, by all that they do. Hours that he has at a bench of his own, or has no
+    // work for, hold him nowhere: a widow digs a garden, and could dig one elsewhere.
+    let theirs = if g.able.own > 0.0 { g.able.own } else { g.able.other } as f64;
+    let of = theirs.max(hours[0] + hours[1]).max(1e-9);
     let [inside, outside] = hours.map(|h| h / of);
     let villages = look.board.towns.get(town.id).map_or(0, |t| t.villages) as f64;
     let rare = g.kind.trade.filter(|_| villages > 0.0 && !serves).and_then(|t| town.trades.get(t.index())).map_or(0.0, |t| (1.0 - t.hands / town.times.day_hours.max(1.0) / villages).max(0.0));

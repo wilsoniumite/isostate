@@ -43,7 +43,8 @@ somebody else, and when those who have one there take another in a village.
         args.done()?;
         let mut world = run::begin(&setup)?;
         let begun = world.today();
-        let first = Count::of(&world);
+        let since = (begun + 1).year();
+        let first = Count::of(&world, since);
         let mut last: Option<Count> = None;
         let mut turns = Turns::default();
         let mut months = 0;
@@ -54,7 +55,7 @@ somebody else, and when those who have one there take another in a village.
             let month = world.today().is_month_end();
             months += month as u32;
             if !(days == 1 || days == 8 || (month && months % every == 0)) { continue; }
-            let now = Count::of(&world);
+            let now = Count::of(&world, since);
             now.tell(&world, last.as_ref(), &turns, towns);
             turns.told = turns.days.len();
             if trades > 0 { now.trades(&world, &first, trades); }
@@ -117,10 +118,12 @@ struct Count {
     work: BTreeMap<(TownId, &'static str), [f64; 3]>,
     /// Pounds a month and rooms, of streets and of lanes.
     rents: [[f64; 2]; 2],
+    /// The year in which the game began.
+    since: i32,
 }
 
 impl Count {
-    fn of(world: &World) -> Count {
+    fn of(world: &World, since: i32) -> Count {
         let (board, land, books, facts) = (world.board(), world.land(), world.books(), world.facts());
         let mut groups: BTreeMap<GroupId, Lives> = board
             .groups_alive()
@@ -179,7 +182,7 @@ impl Count {
             }
             if hours > 0.0 { l.with = inside / hours; }
         }
-        Count { groups, shops, work, rents }
+        Count { groups, shops, work, rents, since }
     }
 
     fn sum(&self, of: impl Fn(&Lives) -> bool, what: impl Fn(&Lives) -> f64) -> f64 { self.groups.values().filter(|l| of(l)).map(what).sum() }
@@ -222,6 +225,16 @@ impl Count {
         if towns { for (id, t) in board.towns_alive() { line(&t.name, Some(id)); } }
         let rent = |n: usize| self.rents[n][0] / self.rents[n][1].max(1.0);
         println!("  rent of a room for a month {:.3} in the streets, {:.3} in the lanes", rent(0), rent(1));
+        let (mut new, mut rising) = ([0.0f64; 2], [0.0f64; 2]);
+        for (id, x) in world.land().streets.iter().filter(|(_, x)| x.gone.is_none()) {
+            let lane = board.lane_of.get(id).copied().flatten().is_some() as usize;
+            for h in x.houses.iter().filter(|h| h.built >= self.since) { new[lane] += cost::rooms_in(world.facts(), h.build, h.storeys) * h.count as f64; }
+        }
+        for (_, p) in board.projects_alive().filter(|(_, p)| !p.is_over()) {
+            let board::ProjectWhat::Homes { build, street, count, storeys, .. } = p.what else { continue };
+            rising[street.and_then(|s| board.lane_of.get(s).copied().flatten()).is_some() as usize] += cost::rooms_in(world.facts(), build, storeys) * count as f64;
+        }
+        println!("  rooms in houses of this game: {:.0} in the streets and {:.0} in the lanes; rising or waiting: {:.0} and {:.0}", new[0], new[1], rising[0], rising[1]);
         let year = |t: Option<TownId>| board.towns_alive().filter(|x| t.is_none_or(|t| t == x.0)).filter_map(|x| Some((board.living.get(x.0)?.in_streets, x.1.people as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
         let say = |[born, died, people]: [f64; 3]| format!("{:.0} born and {:.0} dead", 1000.0 * born / people.max(1.0), 1000.0 * died / people.max(1.0));
         let whole = board.towns_alive().filter_map(|x| Some((board.living.get(x.0)?.in_a_year, x.1.everybody() as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
