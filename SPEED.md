@@ -38,7 +38,7 @@ their number settles.
 
 **Who trusts whom** still goes by pair, but a pair is a few sums now and one look into a short list, and whoever owes more than he has is told no before that. It still grows with sellers times buyers.
 
-**What is left is flat.** After these cuts no single function takes much more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, most of it lists that are made anew every day) and what families buy (8). `ask.py` and `prof.py` in
+**What is left is flat.** After these cuts no single function takes much more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, before `quick_year` has kept with each what follows from its stages) and what families buy (8). `ask.py` and `prof.py` in
 `D:/WS/isostate-work/scratch/quick-shops` say of any function who calls it and where its time goes.
 
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds
