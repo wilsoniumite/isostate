@@ -77,6 +77,8 @@ struct Living {
     /// What a pound more is worth to them, pounds that an hour of rest is, and what they have for hire and for the bench by that.
     worth: f64,
     rest: f64,
+    /// How much likelier than in the best conditions they die.
+    dangers: [f64; 3],
     offers: HandHours,
     spent: SpentHours,
     income: [f64; 3],
@@ -201,7 +203,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), worth: 0.0, rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), worth: 0.0, rest: 0.0, dangers: [1.0; 3], offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -224,6 +226,8 @@ impl OldYear {
 
     /// Goes round the ring so many times more, at the prices that stand on the board now.
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
+        // How many hands there are to a head goes by the ages, and those are being looked for as well.
+        self.folk.par_iter_mut().enumerate().for_each(|(t, folk)| for w in folk { w.hours = asks.folk.hours(look, TownId::new(t), w.lives, w.trade, w.school); });
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
         let there = self.there(asks);
@@ -234,6 +238,19 @@ impl OldYear {
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
+
+    /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
+    pub fn dangers(&self, opening: &Opening) -> [f64; 3] {
+        let (mut sum, mut all) = ([0.0; 3], 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk {
+                let n = w.share * (first.people + first.country_people) as f64;
+                for (s, d) in sum.iter_mut().zip(w.dangers) { *s += n * d; }
+                all += n;
+            }
+        }
+        sum.map(|s| if all > 0.0 { s / all } else { 1.0 })
+    }
 
     /// What an hour of common work, paid so many pounds, is worth to those who live by their work: the middle one of them by ratio, for what
     /// people make of it goes by ratio too. None before anybody has bought anything.
@@ -499,7 +516,7 @@ impl<'a> Plan<'a> {
                     if w.trade.is_none() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
-                    (w.worth, w.rest) = (basket.worth, basket.rest);
+                    (w.worth, w.rest, w.dangers) = (basket.worth, basket.rest, basket.dangers);
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.trade.is_none() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {

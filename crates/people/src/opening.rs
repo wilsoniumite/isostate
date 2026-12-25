@@ -428,7 +428,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
 
 /// How many there are of each age: in a later year as births and deaths since have left them
 /// ([`crate::Cohorts`]), else as the calendar begins.
-pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> { if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens).ages() } else { opening.past.ages.clone() } }
+pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> { if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens, crate::cohorts::USUAL, opening.beginning.full).ages() } else { opening.past.ages.clone() } }
 
 /// By what the people of a town live, as the plan has it. `decades` are the grown people by when they
 /// were born, the youngest first.

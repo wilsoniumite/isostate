@@ -492,7 +492,7 @@ base::givens! { pub GIVENS:
     IN_SERVICE = 0.8, "share", Chosen, "a guess: girls left home before boys did, though they were paid half as much";
     /// How readily somebody of twenty leaves home to live by his own work, where that would just feed and house him: half as readily as where it would do so many times over.
     LEAVES_HOME = 0.5, "a year", WorkedOut, "with its curve of ages and those who leave to marry, people then leave at 19.1 on the mean; men did at 19.2 and women at 17.8 in England in 1851 (J. Day 2020, table 2)";
-    /// What somebody alone wants to live on, beside the least.
+    /// What somebody alone wants to live on, beside the least. How well a couple wants to live is no given: they go by the homes round them (`couples::ordinary`).
     PLAIN_LIVING = 1.3, "ratio", Chosen, "a guess";
     /// The part of its share of the family's coin that a child takes along.
     DOWRY = 0.5, "share", Chosen, "a guess";

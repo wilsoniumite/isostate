@@ -102,7 +102,7 @@ use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
-pub use cohorts::{Cohorts, Times};
+pub use cohorts::{Cohorts, Times, USUAL};
 pub use given::GIVENS;
 pub use hours::an_hour_was_worth;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
@@ -240,6 +240,15 @@ impl People {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         opening::open(look, opening, tray)
+    }
+
+    /// Bare livings of an ordinary home in this country, by what its couples have tonight ([`board::Measure::home`]). Asked once, on the evening on which
+    /// it is laid out.
+    pub fn ordinary_home(&self, look: &Look) -> f64 {
+        let (kit, ages) = (Kit::new(look.facts, look.givens), Ages::new(look.givens));
+        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+        let (sum, all) = self.towns.iter().filter(|t| !t.gone).map(|t| couples::ordinary(&ctx, t, &t.groups)).fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
+        if all > 0.0 { maths::exp(sum / all) } else { 0.0 }
     }
 
     /// Hours a week at the benches of a town by what they make: meant, worked, held up, and for want of what.

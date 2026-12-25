@@ -15,11 +15,8 @@ use base::*;
 
 /// How much more dangerous life is in a usual country as the calendar begins than in the best
 /// conditions of its time: for the young, for everybody and for the old. Thin food, crowded rooms and
-/// foul water.
-const USUAL: [f64; 3] = [1.35, 1.2, 1.3];
-
-/// By how much a country grows in a year as the calendar begins.
-const GROWS: f64 = 0.003;
+/// foul water. A guess, until the plan of a country says what they are there ([`board::Basket::dangers`]).
+pub const USUAL: [f64; 3] = [1.35, 1.2, 1.3];
 
 /// What changes from year to year for all of them, 1 being as it was when the calendar began.
 #[derive(Clone, Copy, Debug)]
@@ -44,8 +41,9 @@ pub struct Cohorts {
     /// The part of the children that parents expect to live, and of the couples those who plan.
     expect: f64,
     plans: f64,
-    /// How many couples there are beside an England of 1700, as the calendar begins.
-    homes: f64,
+    /// How dangerous life is as the calendar begins, and of the newborn, those who do not outlive their first week.
+    danger: [f64; 3],
+    newborn: f64,
     /// What people wish for, and how things bear on it: by the givens that `couples` goes by.
     wished: f64,
     weighs: f64,
@@ -59,21 +57,27 @@ pub struct Cohorts {
 }
 
 impl Cohorts {
-    /// As the calendar begins: as many of each age as the dangers of the time leave alive, and a few
-    /// more births than deaths.
-    pub fn begin(givens: &Givens) -> Cohorts {
+    /// As the calendar begins: the children of the same marriages that there will be tomorrow, as many of each age as the
+    /// dangers of the country leave alive. People there have always married as readily as they do, so each year has
+    /// had so many more children than the one before, and how many more follows from it.
+    ///
+    /// `danger` is how much likelier than in the best conditions the small, the grown and the old die, and `full` the part of those who could be fed there that is there.
+    /// People were laid out here as growing by 0.3 in 100 a year, and bore from the next day on like settlers: there were
+    /// a quarter too few children, so a tenth too many hands, and 25 years later twice as many of twenty as of twenty-five.
+    pub fn begin(givens: &Givens, danger: [f64; 3], full: f64) -> Cohorts {
         let ages = Ages::new(givens);
         let mut alive = 1.0;
-        let mut by_age = Vec::with_capacity(ages.young.len());
+        let mut left = Vec::with_capacity(ages.young.len());
         for age in 0..ages.young.len() {
-            by_age.push(alive * maths::exp(-GROWS * age as f64));
-            alive *= stays(risk(&ages, age, USUAL));
+            left.push(alive);
+            alive *= stays(risk(&ages, age, danger));
         }
         let mut c = Cohorts {
-            by_age,
+            by_age: left.clone(),
             expect: 0.0,
             plans: 0.0,
-            homes: 1.0,
+            danger,
+            newborn: givens.get(&NEWBORN_DIE),
             wished: givens.get(&CHILDREN_WISHED),
             weighs: givens.get(&CHILD_WEIGHS),
             land_calls: givens.get(&LAND_CALLS),
@@ -85,11 +89,24 @@ impl Cohorts {
             costs: givens.get(&COST_IN_1750),
             ages,
         };
-        c.expect = c.grow_up(USUAL);
-        // So many couples there are if there are to be just as many newborn next year.
-        c.homes = c.by_age[0] * maths::exp(GROWS) / c.born(0.0, 1.0);
+        c.expect = c.grow_up(danger);
+        // It grows by so much that next year's newborn are again so many more than this year's. Found by halving: the faster
+        // it has grown the fewer mothers there are to a child.
+        let land = c.land(full);
+        let (mut slow, mut fast) = (-0.1, 0.1);
+        for _ in 0..40 {
+            let grows = 0.5 * (slow + fast);
+            for (age, (n, left)) in c.by_age.iter_mut().zip(&left).enumerate() { *n = left * maths::exp(-grows * age as f64); }
+            if c.live(c.born(0.0, 1.0) * land, danger) > c.by_age[0] * maths::exp(grows) { slow = grows } else { fast = grows }
+        }
         c
     }
+
+    /// How much more readily people marry where there is land for them.
+    fn land(&self, full: f64) -> f64 { 1.0 + self.land_calls * (1.0 - full).clamp(0.0, 1.0) }
+
+    /// Of so many who are born, those who outlive their first week (`couples::births`).
+    fn live(&self, born: f64, danger: [f64; 3]) -> f64 { born / (1.0 + self.newborn * danger[0]) }
 
     /// Children of a year, if those who plan have such a part of what would come by itself in the years in
     /// which they have any (`couples::Bears`).
@@ -99,7 +116,7 @@ impl Cohorts {
             let planned = (natural * early(age as f64) * part).min(natural) * by_chance;
             0.5 * n * (wed * maths::lerp(natural, planned, self.plans) + (1.0 - wed) * natural * self.alone * maths::lerp(1.0, by_chance, self.plans))
         };
-        self.homes * self.by_age.iter().enumerate().map(of).sum::<f64>()
+        self.by_age.iter().enumerate().map(of).sum::<f64>()
     }
 
     fn grow_up(&self, danger: [f64; 3]) -> f64 { (0..15).map(|age| stays(risk(&self.ages, age, danger))).product() }
@@ -110,9 +127,9 @@ impl Cohorts {
 
     /// One year later.
     pub fn year(&mut self, t: &Times) {
-        let danger = [0, 1, 2].map(|k| (1.0 + (USUAL[k] - 1.0) * t.deaths[3]) * t.deaths[k]);
+        let danger = [0, 1, 2].map(|k| (1.0 + (self.danger[k] - 1.0) * t.deaths[3]) * t.deaths[k]);
         self.expect += (self.grow_up(danger) - self.expect) * self.slow;
-        let land = 1.0 + self.land_calls * (1.0 - t.full).clamp(0.0, 1.0);
+        let land = self.land(t.full);
         let mut part = 0.0;
         if t.planned {
             // A child that goes to school earns nothing for so long.
@@ -126,7 +143,7 @@ impl Cohorts {
         }
         // Where hardly anybody more can be fed there is no farm and no room to marry on.
         let room = (1.0 - maths::ease(0.8, 1.0, t.full)).max(0.0);
-        let mut born = self.born(part, t.births[1]) * land * t.births[0];
+        let mut born = self.live(self.born(part, t.births[1]) * land * t.births[0], danger);
         let mut next = Vec::with_capacity(self.by_age.len());
         next.push(0.0);
         for age in 0..self.by_age.len() - 1 { next.push(self.by_age[age] * stays(risk(&self.ages, age, danger))); }

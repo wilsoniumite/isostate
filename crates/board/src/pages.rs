@@ -20,8 +20,10 @@ pub struct Measure {
     /// What an hour's pay of common work is worth to those who live by their work, beside what it was worth in the year of the opening
     /// to those of whom rest and housework were read.
     pub hour: f64,
+    /// Bare livings that an ordinary home has: what couples have here on the first evening, the middle one of them by ratio. Nought until then.
+    pub home: f64,
 }
-impl Default for Measure { fn default() -> Measure { Measure { hour: 1.0 } } }
+impl Default for Measure { fn default() -> Measure { Measure { hour: 1.0, home: 0.0 } } }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Board {
