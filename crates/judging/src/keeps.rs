@@ -152,8 +152,6 @@ impl Short {
         self.day = self.day.max(other.day);
     }
 
-    /// Weeks of shortage beyond what he would have had in the same years who reckons with `heard`: what makes a tale worth telling.
-    pub fn beyond(&self, heard: &Lacks) -> f64 { self.weeks as f64 - self.years as f64 * heard.times * heard.weeks }
     /// Years for which there was an eye on it, how often it ran short, and for how many weeks in all.
     pub fn seen(&self) -> [f64; 3] { [self.years as f64, self.times as f64, self.weeks as f64] }
 
@@ -162,6 +160,10 @@ impl Short {
         let s = share as f32;
         Short { years: self.years * s, times: self.times * s, weeks: self.weeks * s, paid: self.paid * s, worst: self.worst * s, now: 0.0, well: 0.0, ..*self }
     }
+
+    /// Weeks of the longest shortage that he still thinks of, and the day on which it began; None if there never was one.
+    pub fn worst(&self) -> f64 { self.worst as f64 }
+    pub fn began(&self) -> Option<Day> { (self.worst > 0.0).then_some(self.since) }
 
     /// The day on which the longest shortage began that he still thinks of, if it is one to be spoken of: a month of it, at
     /// the least.

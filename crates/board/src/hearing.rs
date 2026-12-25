@@ -191,6 +191,20 @@ impl<T> Stood<T> {
     pub fn is_empty(&self) -> bool { self.0.is_empty() }
 }
 
+/// What one hears from a town of a thing running short.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tale {
+    pub town: TownId,
+    /// Of all that he hears, how much comes from there.
+    pub share: f64,
+    /// The mean for one of them: years for which they had an eye on it, weeks for which it was short, and weeks and beginning of the worst
+    /// of it.
+    pub years: f64,
+    pub weeks: f64,
+    pub worst: f64,
+    pub since: Day,
+}
+
 /// What the people of a town tell of what they have been through ([`judging::Told`]), once a week.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Telling {
@@ -400,24 +414,31 @@ impl Board {
         self.hearing.heard.get(here).map_or(say, |h| h.lives[lives as usize].lost(givens, self.day, on, say, mine))
     }
 
-    /// Of what somebody of this living has heard of a thing running short, whose tale counts for most, his own town among them: where, and since
-    /// when the longest shortage of theirs. None where nobody has told him of any month without.
-    pub fn whose_fear(&self, here: TownId, who: Option<LivesOn>, of: Of, say: &Lacks) -> Option<(TownId, Day)> {
-        let line = self.hearing.towns.get(here).filter(|_| self.hearing.talk != Talk::ToNobody)?;
+    /// What is told here of a thing running short to somebody of this living: by each town of which he hears, his own first, and as it was
+    /// when the news left. `who` as in [`Board::first_short`].
+    pub fn tales(&self, here: TownId, who: Option<LivesOn>, of: Of) -> Vec<Tale> {
+        let Some(line) = self.hearing.towns.get(here).filter(|_| self.hearing.talk != Talk::ToNobody) else { return Vec::new() };
         let (lives, began) = (who.unwrap_or(LivesOn::Business), self.hearing.began());
-        let mut best: Option<(f64, TownId, Day)> = None;
         let far = line.from.iter().filter(|_| self.hearing.talk == Talk::ToAll).filter_map(|e| Some((e.town, e.share[lives as usize] as f64, self.heard_until(here, lives, e.town)?)));
-        for (town, share, until) in std::iter::once((here, line.at_home(lives), self.day)).chain(far) {
-            let Some(told) = self.hearing.told.get(town).and_then(|t| t.on(until, began)) else { continue };
+        let tale = |(town, share, until): (TownId, f64, Day)| {
+            let told = self.hearing.told.get(town)?.on(until, began)?;
             let kinds = self.kinds_heard(town, lives);
-            let all = LIVINGS.iter().map(|l| (kinds[*l as usize], &told.lives[*l as usize])).filter(|_| who.is_some()).chain(who.is_none().then_some((1.0, &told.trade)));
-            for (part, told) in all {
-                let Some(short) = told.short_of(of) else { continue };
-                let (Some(since), much) = (short.since(), share * part * short.beyond(say)) else { continue };
-                if much > 0.0 && best.is_none_or(|b| much > b.0) { best = Some((much, town, since)); }
-            }
-        }
-        best.map(|b| (b.1, b.2))
+            let all: Vec<(f64, &Short)> = match who {
+                Some(_) => LIVINGS.iter().filter_map(|l| Some((kinds[*l as usize], told.lives[*l as usize].short_of(of)?))).filter(|t| t.0 > 0.0).collect(),
+                None => told.trade.short_of(of).map(|s| (1.0, s)).into_iter().collect(),
+            };
+            let of_all = |f: &dyn Fn(&Short) -> f64| all.iter().map(|(part, s)| part * f(s)).sum::<f64>();
+            let worst = all.iter().max_by(|a, b| (a.0 * a.1.worst()).total_cmp(&(b.0 * b.1.worst())))?.1;
+            Some(Tale { town, share, years: of_all(&|s| s.seen()[0]), weeks: of_all(&|s| s.seen()[2]), worst: worst.worst(), since: worst.began()? })
+        };
+        std::iter::once((here, line.at_home(lives), self.day)).chain(far).filter_map(tale).collect()
+    }
+
+    /// Whose tale makes somebody fear most for a thing, his own town among them: where, and since when it was short there for longest. Of those who
+    /// have had it worse than the old people say, and speak of a month without at the least. None where nobody does.
+    pub fn whose_fear(&self, here: TownId, who: Option<LivesOn>, of: Of, say: &Lacks) -> Option<(TownId, Day)> {
+        let more = |t: &Tale| t.share * (t.weeks - t.years * say.a_year());
+        self.tales(here, who, of).into_iter().filter(|t| more(t) > 0.0 && t.worst >= 4.0).max_by(|a, b| more(a).total_cmp(&more(b)).then(b.town.cmp(&a.town))).map(|t| (t.town, t.since))
     }
 
     /// Of what somebody hears from the people of a town, the part that comes from each way of living there: so much
