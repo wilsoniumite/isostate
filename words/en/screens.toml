@@ -480,6 +480,12 @@
 
 "date" = "Date"
 "tip.date" = "The day on show. Every year has 365 days and there are no leap years."
+"date.south" = "South of the equator"
+"date.south.summer" = "Summer here, in the south"
+"date.south.autumn" = "Autumn here, in the south"
+"date.south.winter" = "Winter here, in the south"
+"date.south.spring" = "Spring here, in the south"
+"tip.date.south" = "This region lies in the southern half of the planet, where the seasons are turned round: the cold comes in June and July, and corn is reaped from December on."
 "time.play" = "Play"
 "tip.time.play" = "Space does the same. In an earlier year the past runs on as it did. The arrow keys go a month on or back, and with Shift a year."
 "time.pause" = "Pause"

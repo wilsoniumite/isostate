@@ -740,7 +740,9 @@ impl State {
         let top = gap + find + 8.0;
         // A slider for the season and one for the hour open under the date while either is held.
         let held = self.run.as_ref().map_or(0, |r| u8::from(r.season.is_some()) + u8::from(r.hour.is_some()));
-        let date = (128.0 + 32.0 * f32::from(held)) * k;
+        // And a line of its own says so where the seasons are turned round.
+        let south = self.run.as_ref().and_then(|r| r.sight.as_ref()).is_some_and(|s| s.land.region.middle.lat < 0.0);
+        let date = (128.0 + 32.0 * f32::from(held) + if south { 22.0 } else { 0.0 }) * k;
         Room {
             find: Rect { x: gap, y: gap, w: (rail + 8.0 + 200.0 * k).min(w * 0.4), h: find },
             rail: Rect { x: gap, y: top, w: rail, h: over - top },
