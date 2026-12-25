@@ -8,7 +8,7 @@ use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use board::{ProjectState, ProjectWhat};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use world::World;
 
 pub(crate) const HOUSING: Command = Command {
@@ -42,7 +42,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
         args.done()?;
         let mut world = begin(&setup)?;
         let last = Day::of(to, Month(0), 1);
-        let mut was = Homes::of(&world);
+        let mut was = Homes::of(&world, &Homes::default());
         // Prices and leases are there from the first week on.
         let (mut months, mut days) = (0, 0);
         while world.today() + 1 < last {
@@ -59,13 +59,38 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
 
 /// Houses in streets by what has become of them, since the first day.
 #[derive(Clone, Default)]
-struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)> }
+struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)>, places: [Place; 2], over: BTreeSet<ProjectId> }
+
+/// The houses in the streets of the towns, or in the lanes of their villages: how many were ordered, finished and given up, and for how many days those
+/// were on the way that were finished, and those that stand open.
+#[derive(Clone, Default)]
+struct Place { begun: u32, finished: u32, given_up: u32, took: Vec<(i32, u32)>, open: Vec<(i32, u32)> }
+
+/// Months within which half of so many houses were ready, or for which half of them have stood open.
+fn half_of(days: &[(i32, u32)]) -> f64 {
+    let mut all = days.to_vec();
+    all.sort_unstable();
+    let (whole, mut sum) = (all.iter().map(|d| d.1).sum::<u32>(), 0);
+    all.iter().find(|d| { sum += d.1; sum * 2 >= whole }).map_or(0.0, |d| d.0 as f64 / 30.4)
+}
 
 impl Homes {
-    fn of(world: &World) -> Homes {
-        let mut h = Homes { day: Some(world.today()), ..Homes::default() };
-        for (_, p) in world.board().projects.iter() {
-            let ProjectWhat::Homes { build, count, .. } = p.what else { continue };
+    fn of(world: &World, was: &Homes) -> Homes {
+        let mut h = Homes { day: Some(world.today()), over: was.over.clone(), ..Homes::default() };
+        for (n, place) in h.places.iter_mut().enumerate() { place.took.clone_from(&was.places[n].took); }
+        for (id, p) in world.board().projects.iter() {
+            let ProjectWhat::Homes { build, count, street, .. } = p.what else { continue };
+            let place = &mut h.places[street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane) as usize];
+            place.begun += count;
+            match p.state {
+                ProjectState::Finished => {
+                    place.finished += count;
+                    // On which day is not written down, so it is as fine as the counts are.
+                    if h.over.insert(id) { place.took.push((world.today() - p.since, count)); }
+                }
+                ProjectState::GivenUp => place.given_up += count,
+                _ => place.open.push((world.today() - p.since, count)),
+            }
             let by = h.by.entry(build).or_default();
             (h.begun, by[0]) = (h.begun + count, by[0] + count);
             if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && !p.has_walls() { h.paper += count; }
@@ -104,7 +129,7 @@ fn oldest(world: &World, many: usize) {
 }
 
 fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
-    let (board, facts, now) = (world.board(), world.facts(), Homes::of(world));
+    let (board, facts, now) = (world.board(), world.facts(), Homes::of(world, was));
     let pays = world.rooms_pay();
     let all = |of: fn(&world::RoomsPay) -> f64| pays.iter().map(|x| of(&x.1)).sum::<f64>();
     let rooms = all(|x| x.rooms);
@@ -120,6 +145,9 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let (begun, finished, given_up) = (now.begun - was.begun, now.finished - was.finished, now.given_up - was.given_up);
     println!("  houses since the last count: {begun} begun, {finished} finished, {given_up} given up; in a year and for 100 of the {stand} that stand {:.1}, {:.1} and {:.1}", a_year(begun), a_year(finished), a_year(given_up));
     println!("  since the first day: {} begun, {} finished, {} given up, {} open, half of them for more than {:.0} months; {} of them never left the paper", now.begun, now.finished, now.given_up, now.stand_open(), now.half_open_for(), now.paper);
+    for (place, x) in ["in the streets", "in the lanes"].into_iter().zip(&now.places) {
+        println!("    {place:<15} {:>6} begun, {:>6} finished, half of them within {:.0} months; {:>6} given up; {:>6} open, half of them for more than {:.0}", x.begun, x.finished, half_of(&x.took), x.given_up, x.open.iter().map(|o| o.1).sum::<u32>(), half_of(&x.open));
+    }
     let (mut coin, mut sites, mut plans) = (0.0, 0.0, 0.0);
     for (_, p) in world.books().purses() {
         let has = p.coin.to_f64();
