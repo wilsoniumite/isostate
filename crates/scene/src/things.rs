@@ -262,7 +262,10 @@ fn streets_of(here: &Here, bounds: &Bounds, n: &mut Number) {
             if h.empty > 0 { n.share(h.worn[1] as f32 / 1000.0); }
         }
         for f in &s.fallen { n.put(f.build.0 as u64 | (f.count as u64) << 32); }
-        for p in here.ix.rising_in.get(&id).into_iter().flatten() { project(here, *p, n); }
+        for (p, count) in here.ix.rising_in.get(&id).into_iter().flatten() {
+            project(here, *p, n);
+            n.put(*count as u64);
+        }
         if let Some(f) = here.face(s.town) { n.put(f.shops.get(&id).copied().unwrap_or(0) as u64); }
     }
 }

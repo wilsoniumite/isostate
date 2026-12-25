@@ -208,9 +208,9 @@ fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
             let key = key(f.build, f.built, f.storeys).and(key_of("fallen").0).and(f.fell.0 as i64 as u64);
             out.push(Group { fell: Some(f.fell.year()), street, key, build: f.build, material: f.material, built: f.built, storeys: f.storeys, count: f.count, rising: None });
         }
-        for p in here.ix.rising_in.get(id).into_iter().flatten() {
+        for (p, count) in here.ix.rising_in.get(id).into_iter().flatten() {
             let line = &here.sight.board.projects[*p];
-            let ProjectWhat::Homes { build, count, storeys, .. } = &line.what else { continue };
+            let ProjectWhat::Homes { build, storeys, .. } = &line.what else { continue };
             if all.builds[*build].within { continue; }
             let built = line.ready.year();
             // The same material as its youngest neighbours, until the books say.
