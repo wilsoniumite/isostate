@@ -699,6 +699,8 @@ pub struct GroupLine {
     /// Those of its people who have no roof over them, and since when some of them have had none.
     pub roofless: u32,
     pub roofless_since: Option<Day>,
+    /// The part of its people who sleep in the house that they serve in: none of its rooms is theirs.
+    pub serves: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],

@@ -70,7 +70,7 @@ pub(crate) struct Town {
     pub out: [f32; board::LIVINGS.len()],
     pub counted: bool,
     pub inside: f32,
-    /// The most who ever belonged to it, and when.
+    /// The most who ever lived in the town itself, and when.
     pub most: (u32, Day),
     /// Since when the market has not been worth its keep, or those who kept it have gone.
     pub poor_since: Option<Day>,
