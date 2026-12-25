@@ -15,6 +15,21 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **At the bench** (25 December, `at_the_bench`; why nobody made what was wanted is in `.claude/reports/why_nobody_makes_it.md`, its parts 1 to 4 are built, 5 was tried and left out). Hours in which a bench stands still
+  are lent to other work of the same family, a thing is judged by one price, and where most go home without it whoever makes it works till dark. Lucks 1, 2, 5 and 6 on the main of half past five, with and without:
+  made without silver in 1751 and 1752 647 and 589 thousand pounds for 462 and 458 on planet 5, 391 and 366 for 288 and 278 on planet 7; homes used 1,181 and 1,155 for 1,037 and 1,065, 700 and 735 for 634 and 671;
+  without work at the end of 1752 9.6 and 9.2 in 100 for 14.8 and 14.2; people as many as before. It held to the end of 1756 (luck 5, a version some hours older: homes 1,365 for 1,245 and 773 for 655, 326,500 people for 324,900 and
+  208,900 for 206,100). Nearly all of it is the lending. By one price alone 0 to 8 in 100 more was made, with the first lot 0 to 17, and homes used no more than 2 in 100 more; that wear is a run of its own changed no total. What is open:
+  (a) **In a cool country more die in the dearth that comes there anyway.** On planet 5 at `--region 48,-20,120,160` 330, 369, 373 and 389 thousand are alive at the end of 1753 where it was 344, 382, 386 and 397 (lucks 2, 1, 6
+  and 5): 3 in 100 fewer. From the first summer on less land is meant for corn (149,000 hectares in December 1750 for 160,000) and more sheep are kept, while a farm hand's hour costs 6 in 100 more: hands and ground go
+  where they are paid better, in years in which corn is cheap, and then the harvest is short. That small people counted an hour at the bench at a day's wage when they weighed their fields was one cause and is mended
+  (`own::week`; it gave back 10,000 of 16,000). That they ask for less ground when fewer hours are idle (`held.rs`, the wish) was tried and brought nothing. The rest is the round of cheap and dear corn, which others have in hand.
+  Elsewhere as many or more are alive than before. (b) **Shops lose by it.** From 1754 on fewer works stand on planet 7 (311 at the end of 1756 for 425; 775 for 821 on planet 5): a street that makes its own stoves and doors for next
+  to nothing leaves a master less to do. (c) **Neighbours are not looked at.** What those who have sat at a bench for a season bring home for an hour that they meant to give it was tried in place of the sum on paper, over
+  eight pairs of runs: no more was made or used, and twice as many hours were meant for lamp oil and meat, of which a few turn over much with little work. So people still sit down to slaughter, to silk and to lamp oil in turn, 20,000 to 80,000
+  hours a week, see for months that nobody comes, and get up again. The hours are not lost, since they are lent, but the place among the eight benches is. (d) **A first lot is all or a quarter.** The part of those who come that goes without, in a straight line, was
+  counted in four pairs and did the same; the step stands since treaty 142 has it as well. (e) **A third of all hours at benches is sewing,** as before. (f) Looking for new work only, and never for more of what one makes already,
+  since that has been lent all it can use, brought nothing either way in four pairs. (g) Landlords and dealers sit idle still: a group of 300 on planet 7 used 200 of 4,500 hours a week, and tried antimony, rope and machines in turn.
 * **A country begun in 1900 on planet 3** (25 December). Since whoever builds pays as the work goes (`Project::takes_home`) fewer go hungry from 1900 on planet 7 (4,100 and 8,000 at the end of the first year where it
   was 23,200 and 22,000; 5,200 and 4,400 at the end of the second where it was 13,400 and 112,200), on the whole of planet 1 (91,800 for 146,900) and from 1960 on planet 5 (960 for 6,950). On planet 3 it
   is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`).
