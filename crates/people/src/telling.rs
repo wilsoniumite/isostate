@@ -786,6 +786,8 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("house.old".into(), work.old),
         ("house.small".into(), work.small),
         ("house.kept".into(), work.kept),
+        ("house.at_work".into(), crate::hours::where_there_is_work(&ctx, town, g)),
+        ("would_work".into(), if g.poor || g.body < 1.0 { 0.0 } else { crate::hours::would_work(&ctx, town, g).unwrap_or(0.0) }),
         ("wish".into(), g.wish as f64),
         ("child_costs".into(), g.child_costs as f64),
         ("plans".into(), g.plans as f64),

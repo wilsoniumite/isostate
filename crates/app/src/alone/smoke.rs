@@ -800,10 +800,29 @@ fn hearsay() -> Result<String, String> {
     Ok(format!("{told} prices were told elsewhere, and of those {other} were no longer true"))
 }
 
+/// Rest and a clean house are held against an hour's pay in this country and not in another: on the first evening people would like to work
+/// about as long a year, and give about as much of a day to a house where she finds work, as was read of the year in which it opens. Held
+/// against English prices they would have worked a fifth to a quarter less and swept for twice as long.
+fn by_their_own_measure(world: &World, year: f64, house: f64) -> Result<String, String> {
+    let mut sums = [0.0f64; 4];
+    for (id, g) in world.board().groups_alive() {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
+        let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
+        if of("would_work") > 0.0 { let hands = (g.women + g.men) as f64; sums[0] += of("would_work") * hands; sums[1] += hands; }
+        sums[2] += of("house.at_work") * of("hearths");
+        sums[3] += of("hearths");
+    }
+    let (would, sweeps) = (sums[0] / sums[1].max(1e-9), sums[2] / sums[3].max(1e-9));
+    if !(0.85..1.3).contains(&(would / year)) { return Err(format!("they would like to work {would:.0} hours a year where {year:.0} were read")); }
+    if !(0.6..1.6).contains(&(sweeps / house)) { return Err(format!("a house takes {sweeps:.1} hours a day where {house:.1} were read")); }
+    Ok(format!("they would work {would:.0} hours a year and give a house {sweeps:.1} a day"))
+}
+
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
 fn homes() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
+    let measure = by_their_own_measure(&world, 2668.0, 5.0)?;
     live(&mut world, DAYS, &setup)?;
     let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
     let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
@@ -817,7 +836,7 @@ fn homes() -> Result<String, String> {
     if (on_lines - in_groups).abs() > 0.01 * in_groups { return Err(format!("the towns count {on_lines:.0} people, and there are {in_groups:.0}")); }
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
     let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
-    Ok(format!("in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes"))
+    Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes"))
 }
 
 // ---------------------------------------------------------------- what they begin from
@@ -1004,6 +1023,7 @@ fn later() -> Result<String, String> {
     if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
+    let measure = by_their_own_measure(&world, 2650.0, 7.5)?;
     if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
     let ideas = known(&world);
@@ -1012,7 +1032,7 @@ fn later() -> Result<String, String> {
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;
     alike(&world, &again)?;
-    Ok(format!("{} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{measure}; {} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {

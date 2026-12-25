@@ -161,6 +161,13 @@ pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
     Housework { house: houses * home.hours, old: hearths * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
 }
 
+/// Hours a day that one of its houses would take beside children and the old if an hour of hers always found work at the pay of the
+/// day: what was read of people who had some, for whoever wants to hold the rule against it.
+pub(crate) fn where_there_is_work(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    house(ctx, maths::exp(g.ln_worth) * crate::working::common_hour(ctx, town) * effect(ctx, town, WOMEN, any), 1.0 - town.times.house).hours
+}
+
 /// Counts the hours a group has. Asked whenever its people are counted.
 ///
 /// Two days are meant here. A long one is all that somebody can do from morning to night, at
