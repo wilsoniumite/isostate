@@ -17,6 +17,9 @@ pub(crate) struct Area {
     pub edge: Ring,
     /// The ground whose middle lies in it, without open water, and the km² of each piece.
     tracts: Vec<(TractId, f64)>,
+    /// The towns that it takes in, and of each the part whose houses stand inside: a line may run
+    /// through the middle of one.
+    towns: BTreeMap<TownId, f64>,
 }
 
 /// What is added up, by the words for each, and what it is counted in.
@@ -43,11 +46,28 @@ impl Area {
         let bounds = edge.bounds();
         let tracts: Vec<(TractId, f64)> = present.land.in_use().filter(|(_, t)| !t.is_water() && bounds.holds(t.middle) && edge.holds(t.middle)).map(|(id, t)| (id, t.area_m2 as f64 / 1.0e6)).collect();
         if tracts.is_empty() { return None; }
+        // Street by street, each by its houses. The lanes of villages are part of the country.
+        let mut homes: BTreeMap<TownId, [f64; 2]> = BTreeMap::new();
+        for (id, s) in present.land.streets.iter().filter(|(id, s)| s.gone.is_none() && !s.houses.is_empty() && present.board.lane_of.get(*id).copied().flatten().is_none()) {
+            let Some((middle, _)) = s.line.at(s.line.length_m() / 2.0) else { continue };
+            let houses: f64 = s.houses.iter().map(|h| f64::from(h.count)).sum();
+            let of = homes.entry(s.town).or_default();
+            of[1] += houses;
+            if edge.holds(middle) { of[0] += houses; }
+        }
+        let part = |(id, t): (TownId, &board::TownLine)| {
+            let share = homes.get(&id).filter(|h| h[1] > 0.0).map_or(if edge.holds(t.middle) { 1.0 } else { 0.0 }, |h| h[0] / h[1]);
+            (share > 0.0).then_some((id, share))
+        };
+        let towns = present.board.towns_alive().filter_map(part).collect();
         let number = edge.0.iter().fold(key_of("area"), |k, s| k.and(s.x as u32 as u64).and(s.y as u32 as u64)).0;
-        Some(Area { number, edge, tracts })
+        Some(Area { number, edge, tracts, towns })
     }
 
     pub fn holds(&self, at: Spot) -> bool { self.edge.holds(at) }
+
+    /// The towns in it, each with the part of its houses that stands inside.
+    pub fn towns(&self) -> impl Iterator<Item = (TownId, f64)> + '_ { self.towns.iter().map(|t| (*t.0, *t.1)) }
 
     pub fn km2(&self) -> f64 { self.tracts.iter().map(|t| t.1).sum() }
 
@@ -64,17 +84,19 @@ impl Area {
             if weight > 0.0 { sum / weight } else { 0.0 }
         };
         let towns = every("people");
-        let in_towns: f64 = towns.iter().filter(|(at, _)| if let At::Town(t) = at { present.board.towns.get(*t).is_some_and(|l| self.holds(l.middle)) } else { false }).map(|t| t.1).sum();
+        let inside = |t: TownId| self.towns.get(&t).copied().unwrap_or(0.0);
+        let in_towns: f64 = towns.iter().map(|(at, n)| if let At::Town(t) = at { n * inside(*t) } else { 0.0 }).sum();
         let hands = every("hands");
         let works_hands: f64 = hands
             .iter()
-            .filter(|(at, _)| {
-                let At::Works(w) = at else { return false };
-                // The small ones without a gate of their own stand in their town.
-                let Some(w) = present.board.works.get(*w) else { return false };
-                w.site.and_then(|s| present.land.sites.get(s)).map(|s| s.gate).or(present.board.towns.get(w.town).map(|t| t.middle)).is_some_and(|at| self.holds(at))
+            .map(|(at, n)| {
+                let Some(w) = (if let At::Works(w) = at { present.board.works.get(*w) } else { None }) else { return 0.0 };
+                match w.site.and_then(|s| present.land.sites.get(s)) {
+                    Some(s) => if self.holds(s.gate) { *n } else { 0.0 },
+                    // The small ones without a gate of their own stand all over their town.
+                    None => n * inside(w.town),
+                }
             })
-            .map(|h| h.1)
             .sum();
         [add("country_people") + in_towns, in_towns, hectares("fields"), hectares("grass"), hectares("woods"), add("field_hands"), works_hands, add("herds"), mean("rent")]
     }
