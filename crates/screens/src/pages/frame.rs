@@ -347,8 +347,9 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             rect.x = rect.x.clamp(free.x, (free.x + free.w - wide).max(free.x));
             rect.y = rect.y.clamp(free.y, (free.y + free.h - high).max(free.y));
         }
-        if rect.x < 0.0 || rect.y < 0.0 || rect.x + wide > w || rect.y + high > h { continue; }
-        if panels.iter().any(|o| meet(&rect, o)) { continue; }
+        // One that is going may slip under a panel or over the edge meanwhile: the panels lie over it.
+        let out_of_room = rect.x < 0.0 || rect.y < 0.0 || rect.x + wide > w || rect.y + high > h || panels.iter().any(|o| meet(&rect, o));
+        if left.is_none() && out_of_room { continue; }
         let shown = match left {
             Some(left) => left,
             None => {
