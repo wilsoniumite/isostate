@@ -134,7 +134,9 @@ impl Course {
         let (tip, before) = if end == 0 { (self.spots[0].0, self.spots[1].0) } else { (self.spots[n - 1].0, self.spots[n - 2].0) };
         let turn = super::put::off(way, toward(before, tip)).abs();
         if turn < 0.02 { return; }
-        let long = (tightest_m.clamp(150.0, 420.0) * turn * 1.2).clamp(40.0, self.long * 0.42);
+        // A line of less than a hundred metres bends as far as it can. With a least of forty that was more than its most, and
+        // whoever laid the patch gave up: a railway of 30 metres took a quarter of the country out of the picture.
+        let long = (tightest_m.clamp(150.0, 420.0) * turn * 1.2).max(40.0).min(self.long * 0.42);
         // Where the bend begins, and how the line runs there, both as one goes toward the tip.
         let m = if end == 0 { long } else { self.long - long };
         let (from, runs) = self.at(m);
