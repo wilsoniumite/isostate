@@ -512,6 +512,9 @@ base::givens! { pub GIVENS:
     FEVER_KILLS = 2.5, "share", Chosen, "a guess: a bad year then has half as many deaths again";
     /// The part of a town that goes hungry before it is told as news.
     HUNGER_TOLD = 0.08, "share", Chosen, "a guess";
+    /// Weeks for which all the food in a town and on its land would last, below which it is told that there is none, and
+    /// not that it is dear.
+    STORES_BARE = 6.0, "weeks", Chosen, "a guess: about as long as it takes until carts come from further away, or until the first corn is ripe";
 
     // Moving
     /// What a man reckons to earn in a strange town at what anybody can do, beside its pay, where his trade has no place.
