@@ -94,7 +94,6 @@ impl House {
                 }
                 self.shelves[at].stirred = look.day;
                 self.desks[here.desk as usize].meant += freight.to_f64() as f32;
-                self.desks[here.desk as usize].pays += freight.to_f64() as f32;
                 // An order, a waybill and an answer.
                 self.desks[here.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
                 self.desks[p.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;

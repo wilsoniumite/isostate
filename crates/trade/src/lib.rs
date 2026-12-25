@@ -481,8 +481,6 @@ impl Trade {
                         match service {
                             Some(i) => self.houses[at as usize].served(t.town, i, good, t.amount, tray),
                             None => {
-                                let h = &mut self.houses[at as usize];
-                                if let Some(d) = h.desk_in(t.town) { h.desks[d].pays += (t.coin - t.later).at_least_none().to_f64() as f32; }
                                 let sum = bought.entry((at, t.town, good)).or_insert((Amount::NONE, Coin::NONE));
                                 sum.0 += t.amount;
                                 sum.1 += t.coin;
