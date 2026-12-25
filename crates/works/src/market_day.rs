@@ -112,11 +112,24 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
 
 /// Under this nobody sells: what a run costs in the dearest plant that is still wanted. A
 /// by-product, or what is left of something given up, goes for anything at all.
+///
+/// And what lies there is paid for already. With four times as much on the heap as he likes to have there he takes half of that, as a farmer
+/// does with a full barn, and does not wait for what the next tonne would cost him. An oil well of 1950 had 5,000 tonnes in its tanks and pumped
+/// no more, and sold none under 1.10 pounds, for that was what a tonne came to with the crew of the whole well on it; the town gave 0.65, and half
+/// of its works stood still for want of oil.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
     let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == good);
     let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(|l| l.sum.each).reduce(f64::max);
     // Where none of them is, the cheapest: what little it makes is only to be seen.
-    Price::from_f64(wanted.or_else(|| warm().map(|l| l.sum.each).reduce(f64::min)).unwrap_or(0.0))
+    let costs = wanted.or_else(|| warm().map(|l| l.sum.each).reduce(f64::min)).unwrap_or(0.0);
+    let glut = w.shelf(good).map(|s| &w.shelves[s]).map_or(1.0, |s| {
+        let lies = w.store.map_or(0.0, |store| look.books.has(store, good).to_f64()).max(s.offered - s.sold);
+        // As much as he sells and uses while he likes to have it there, and what stands in the window of whoever has sold nothing yet.
+        let window: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum::<f64>() * look.given(&SPARE);
+        let likes = ((s.flow + s.need).max(window) * (1.0 + w.cover_of(good, look)) + w.mending_of(good)).max(1e-9);
+        if lies > likes { maths::sqrt(likes / lies) } else { 1.0 }
+    });
+    Price::from_f64(costs * glut)
 }
 
 /// After the market: what the sales say about the usual week, and what to ask next time.
