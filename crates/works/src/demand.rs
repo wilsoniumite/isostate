@@ -472,14 +472,16 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
         if Some(*id) == but { continue; }
         let w = &all.works[*id];
         if w.founded > until { continue; }
-        let mut inside = w.shelf(good).map_or(0.0, |s| w.shelves[s].need) * WEEKS_IN_MONTH;
+        // What of it they need themselves. Looked up where somebody makes it: that is one works in fifty.
+        let mut inside: Option<f64> = None;
         for l in &w.lines {
             let amount = of(&facts.recipes[l.recipe].makes, good);
             if amount <= 0.0 { continue; }
             // Not its size, but what its inputs, its hands and its coin have let it do of late.
             let most = l.most(facts) * amount * WEEKS_IN_MONTH * use_ * l.able * lit_again(look, w, l, until);
+            let inside = inside.get_or_insert_with(|| w.shelf(good).map_or(0.0, |s| w.shelves[s].need) * WEEKS_IN_MONTH);
             let own = inside.min(most);
-            inside -= own;
+            *inside -= own;
             // Whoever makes it beside something else makes it whatever it fetches, but no
             // more of it than of the other.
             let main = l.main(facts) == good;
@@ -545,8 +547,10 @@ fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId
         .map(|id| &all.works[*id])
         .filter(|w| w.founded <= until)
         .map(|w| {
+            let makes = w.makes_a_week(good, look.facts);
+            if makes <= 0.0 { return 0.0; }
             let need = w.shelf(good).map_or(0.0, |s| w.shelves[s].need);
-            (w.makes_a_week(good, look.facts) - need).max(0.0)
+            (makes - need).max(0.0)
         })
         .sum::<f64>()
         * WEEKS_IN_MONTH
