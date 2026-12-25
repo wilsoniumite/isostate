@@ -60,15 +60,19 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 g.saved += owed;
                 // Whoever hears that the bank has lost much comes for what they have there, and
                 // stands in line with the others. If the till is empty they come again.
-                // So does whoever has seen or heard of so many that lost theirs with a bank that this one does not pay him for the fear
-                // ([`Group::keeps_at_bank`]).
                 if let Party::Bank(bank) = deal.from
                     && owed.is_some()
-                    && (ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank)) || !g.keeps_at_bank(&ctx.look, pays(ctx, bank), owed))
                 {
-                    // And no paper of that house, but coin.
-                    tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
-                    tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: owed });
+                    let all = ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank));
+                    // Of those who have seen or heard of so many that lost theirs with a bank that this one does not pay them for the
+                    // fear ([`Group::keeps_at_bank`]) as many come in a week as came in a run: few at a time, since each home makes up its own mind.
+                    let some = if all || g.keeps_at_bank(&ctx.look, pays(ctx, bank), owed) { Coin::NONE } else { owed.share(ctx.given(&cost::given::QUEUES)).max(owed.min(Coin(ONE))) };
+                    let fetches = if all { owed } else { some };
+                    if fetches.is_some() {
+                        // And no paper of that house, but coin.
+                        tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -fetches });
+                        tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: fetches });
+                    }
                 }
             }
             Terms::Lease { what, .. } => {

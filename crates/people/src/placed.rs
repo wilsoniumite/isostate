@@ -98,7 +98,6 @@ impl Group {
     /// Is so much coin better off with a bank that gives so much a year on it than in the drawer, where it brings nothing? What they fear to lose there
     /// beyond what the bank pays, until they reckon again, has to be worth an errand: an hour of the time in which they earn what they earn.
     /// So nobody walks to the bank for a word from two towns off who has ten pounds there, and whoever has some years' income there does.
-    /// (Of those who had savings in New York three to twelve in a hundred took part in the runs of 1854 and 1857: `comparison/reading/banks.md`.)
     pub fn keeps_at_bank(&self, look: &Look, pays: f64, coin: Coin) -> bool {
         let until_then = look.given(&RECKONS_DAYS) / calendar::DAYS_IN_YEAR as f64;
         let errand = self.yearly() / cost::year_hours(look, self.kind.town).max(1.0);
