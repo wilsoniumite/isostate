@@ -723,7 +723,7 @@ pub struct GroupLine {
     /// means to begin something can go by it.
     pub stakes: f32,
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
-    /// lent on a venture, put into shares, and let others have on trust ([`judging::On`]).
+    /// lent on a venture, put into shares, let others have on trust, and kept with a bank ([`judging::On`]).
     pub loses: [f32; judging::ON.len()],
 }
 
@@ -1147,6 +1147,8 @@ pub struct FirmLine {
     /// What it had in works and lost with them, as far as it still thinks of that, and all it owned before.
     pub lived: judging::Risked,
     pub had: f32,
+    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
+    pub came: Vec<(Key, judging::Outcome)>,
 }
 
 /// A sort of work whose bill nobody knows before it is done.
@@ -1419,12 +1421,14 @@ pub struct BankLine {
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
     pub gone: Option<Day>,
-    /// What it had lent, safely and on ventures, and lost of it, as far as it still thinks of that; and what its owners put in.
-    pub lived: [judging::Risked; 2],
+    /// What it had lent, safely and on ventures, and what it kept with other banks, and what it lost of each, as far as it still thinks of that
+    /// ([`BankLine::RISKS`]); and what its owners put in.
+    pub lived: [judging::Risked; 3],
     pub put_in: Coin,
 }
 
 impl BankLine {
+    pub const RISKS: [judging::On; 3] = [judging::On::Safe, judging::On::Venture, judging::On::Bank];
     /// Can somebody go there today with their savings, or for a loan?
     pub fn serves(&self) -> bool { self.gone.is_none() && self.door == Door::Open && !self.stopped }
 }

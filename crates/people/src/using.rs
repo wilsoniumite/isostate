@@ -207,9 +207,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // Each by itself. A run does as much as its scarcest thing allows, and when the milk was gone the whole
     // table was cleared with the bread still on it: families were full from what nobody had taken out of the
     // larder, two thirds of all their food, and so nobody bought it again.
+    let heads = g.heads().max(1) as f64;
+    g.table.week(ctx.day, |good| kit.place(good).and_then(|h| town.shelf.price(h)));
     for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         let much = Amount::from_f64(taken[h]);
         if much.is_none() { continue; }
+        if k.lasts <= 0.0 { g.table.takes(k.good, much.to_f64() / heads); }
         let why = if k.lasts <= 0.0 && k.serves.iter().any(|(w, _)| Some(*w) == kit.food) {
             Why::Eaten
         } else if k.burns {

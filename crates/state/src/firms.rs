@@ -10,9 +10,11 @@
 //! the chest, and what it does not earn is missing there. It is run as before.
 //!
 //! Each firm is looked at once a year on a day of its own, so a new law buys them one by one.
-//! A treasury that cannot pay all it has promised buys none.
+//! A treasury that cannot pay all it has promised buys none, and none whose stock would cost it more in a year than
+//! its taxes still could bring. And the law is about those on whom a country depends: a firm of a few hands that alone makes
+//! fiddles, or fishing nets, is left to its owner ([`LEAST_HANDS`]).
 
-use crate::{State, given::*, laws::InForce, slips::NO_ANSWER, sums::QUARTER};
+use crate::{State, build, given::*, laws::InForce, slips::NO_ANSWER, sums::{self, QUARTER}};
 use base::*;
 use board::{FirmLine, Happening, Look, Thing, Tray, What, WorksState};
 use books::{BookAct, Deal, Pledge, Terms};
@@ -21,9 +23,17 @@ use facts::{LoanKind, Travels, Ware};
 pub(crate) fn today(s: &State, look: &Look, tray: &mut Tray, force: &InForce) {
     if force.rival != 2 || !s.stands || s.able < 1.0 { return; }
     let (Some(chest), Some(seat)) = (s.hall.purse, s.hall.town) else { return };
+    // Pounds a year that its taxes could bring beside all that it has promised already.
+    let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
+    let mut free = sums::most(look, &laid) - crate::treasury::needs(s, look, force);
     for (id, f) in look.board.firms.iter() {
         if f.gone.is_some() || !look.turn(f.key, calendar::DAYS_IN_YEAR, "whether it has a rival") { continue; }
-        if alone(look, f) { buy(look, tray, chest, seat, id, f); }
+        let hands: f64 = f.works.iter().filter_map(|w| look.board.works.get(*w)).map(|w| w.hands as f64).sum();
+        if hands < look.given(&LEAST_HANDS) || !alone(look, f) { continue; }
+        let worth = (f.worth - f.owes).at_least_none().to_f64();
+        if build::by_the_year(look, worth) > free { continue; }
+        free -= build::by_the_year(look, worth);
+        buy(look, tray, chest, seat, id, f);
     }
 }
 
@@ -64,6 +74,7 @@ fn buy(look: &Look, tray: &mut Tray, chest: PurseId, seat: TownId, id: FirmId, f
     let worth = (f.worth - f.owes).at_least_none().to_f64();
     let safe = crate::ware(look, seat, look.facts.ware(Ware::Loan(LoanKind::Safe))).and_then(|w| w.price.or(w.slow));
     let rate = safe.unwrap_or(Price::from_f64(look.given(&cost::PUBLIC_WAITS)));
+    let rate = cost::interest_most(look).map_or(rate, |most| rate.min(Price::from_f64(most)));
     let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
     let key = f.key.and(look.day.0 as i64 as u64);
     let paper = |n: u64, [from, to]: [(Party, PurseId); 2], terms: Terms, until: Option<Day>| Deal {

@@ -27,10 +27,13 @@ fn to_light(c: vec3<f32>) -> vec3<f32> {
     return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c < vec3<f32>(0.04045));
 }
 
+// The flat map is drawn three times side by side, each once round the planet from the next, so
+// that whoever looks at its edge sees what lies beyond. The ball is drawn once.
 @vertex
-fn stand(in: In) -> Out {
+fn stand(in: In, @builtin(instance_index) copy: u32) -> Out {
     var out: Out;
-    let rel = in.at + globe.middle.xyz;
+    let round = select(0.0, (f32(copy) - 1.0) * 6.2831853 * globe.middle.w, globe.sun.w > 0.5);
+    let rel = in.at + globe.middle.xyz + vec3<f32>(round, 0.0, 0.0);
     out.spot = globe.to_window * vec4<f32>(rel, 1.0);
     out.rel = rel;
     out.up = in.face.xyz;

@@ -38,7 +38,13 @@ pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f
     } else {
         over_years(asked, view, ratio).or(here)
     };
-    Some((settle(found?, scale, middle(now), ratio), ratio))
+    let found = settle(found?, scale, middle(now), ratio);
+    let found = match scale {
+        _ if ratio => found,
+        Scale::Sides => { let far = found.1.max(told_apart(now.unit).unwrap_or(0.0)); (-far, far) }
+        _ => no_narrower(found, now.unit),
+    };
+    Some((found, ratio))
 }
 
 /// The ends for change: as far to the one side as to the other, from today alone.
@@ -46,9 +52,20 @@ pub(crate) fn of_change(change: &Numbers) -> (f32, f32) {
     let sizes = change.at.iter().map(|a| a.1.abs()).filter(|v| v.is_finite());
     let most = of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1);
     // A change too small to be told from none is not blown up into red and blue.
-    let least = if change.unit == Unit::Share || change.unit == Unit::ShareAYear { 0.01 } else { 1e-6 };
-    let most = most.max(least);
+    let most = most.max(told_apart(change.unit).unwrap_or(1e-6));
     (-most, most)
+}
+
+/// The least by which two figures of a unit have to differ for a map to paint the one pale and the other dark: of shares one in a hundred, since
+/// the labels are not much finer.
+fn told_apart(unit: Unit) -> Option<f32> { matches!(unit, Unit::Share | Unit::ShareAYear).then_some(0.01) }
+
+/// Where all places are nearly alike the map says so. Towns that feared to lose 1.0 and 1.1 in a hundred stood there in the palest and the darkest colour,
+/// and every label said the same.
+fn no_narrower((lo, hi): (f32, f32), unit: Unit) -> (f32, f32) {
+    let Some(least) = told_apart(unit).filter(|l| hi - lo < *l) else { return (lo, hi) };
+    let from = ((lo + hi - least) / 2.0).max(if lo >= 0.0 { 0.0 } else { f32::MIN });
+    (from, from + least)
 }
 
 /// What lies between the two sides: 1 for a number beside another, else nought.

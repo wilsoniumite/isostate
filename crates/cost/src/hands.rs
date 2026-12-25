@@ -52,6 +52,9 @@ fn machine(by: &Reckon, n: u16, work: f64, wheels: Option<&Wheels>) -> Option<Su
 
 fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>) -> Option<Sum> {
     let h = &by.town.facts().helpers[n as usize];
+    // Nor does anybody help himself with what he only means to make: a data hall whose own clerks waited for its
+    // programs never wrote any.
+    if by.makes == Some(h.good) { return None; }
     let price = by.town.had(h.good).each;
     if !price.is_finite() || does <= 0.0 || h.life_hours <= 0.0 {
         return None;

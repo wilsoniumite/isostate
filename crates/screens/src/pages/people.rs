@@ -364,15 +364,17 @@ pub(crate) struct Machine {
 /// The machine that is nearest to taking over some of a trade's work: the one whose hour
 /// costs least beside the wage. "For any piece of work there is a machine that could do it,
 /// at some cost, and the wage cannot stay above that" (design page 2). Reckoned from the
-/// prices on the board: the machine worn over its life, its upkeep, fuel, power and minding.
+/// prices on the board: the machine worn over its life, its upkeep, fuel, power and minding. One that people here
+/// know how to use goes before any that nobody does.
 pub(crate) fn nearest_machine(c: &Ctx, town: Option<TownId>, trade: Option<TradeId>) -> Option<Machine> {
     let town = town.or_else(|| c.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0))?;
-    machines_for(c, town, trade).into_iter().min_by(|a, b| (a.costs / a.wage).total_cmp(&(b.costs / b.wage)))
+    machines_for(c, town, trade).into_iter().min_by(|a, b| b.known.cmp(&a.known).then((a.costs / a.wage).total_cmp(&(b.costs / b.wage))))
 }
 
+/// For each trade the cheapest that people know, and the cheapest that nobody here knows yet.
 fn machines_for(c: &Ctx, town: TownId, only: Option<TradeId>) -> Vec<Machine> {
     let f = c.facts();
-    let mut best: BTreeMap<TradeId, Machine> = BTreeMap::new();
+    let mut best: BTreeMap<(TradeId, bool), Machine> = BTreeMap::new();
     let kwh = tool::power(c.sight, town, &tool::IN_A_WORKS);
     let novice = super::rules::given(c, "cost::given::NOVICE").unwrap_or(1.0).max(1.0);
     for (n, h) in f.helpers.iter().enumerate() {
@@ -387,8 +389,8 @@ fn machines_for(c: &Ctx, town: TownId, only: Option<TradeId>) -> Vec<Machine> {
             // What the law keeps for people no machine is near to taking.
             if (!named && !any) || c.board().effects.keeps(town, &trade.name, Some(h.task)) { continue; }
             let Some(wage) = tool::hour(c.sight, town, t) else { continue };
-            let better = best.get(&t).is_none_or(|b| costs / wage < b.costs / b.wage);
-            if better { best.insert(t, Machine { helper: n, trade: t, costs, wage, known, does }); }
+            let better = best.get(&(t, known)).is_none_or(|b| costs / wage < b.costs / b.wage);
+            if better { best.insert((t, known), Machine { helper: n, trade: t, costs, wage, known, does }); }
         }
     }
     best.into_values().collect()
@@ -434,7 +436,8 @@ pub(crate) fn machine_line(c: &Ctx, m: &Machine) -> El<Act> {
             cards::thing_link(c, Thing::Good(h.good)),
             wide(44.0, El::Text { text: c.num(near, Unit::Ratio), look: if near < 1.0 && m.known { TextLook::Bad } else { TextLook::Number } }),
         ]),
-        gauge(1.0 / near.max(1.0), if near < 1.0 { inks::falls() } else { inks::navy() }, 5.0),
+        // Red is for what owners will buy, and nobody buys what no one here can work.
+        if m.known { gauge(1.0 / near.max(1.0), if near < 1.0 { inks::falls() } else { inks::navy() }, 5.0) } else { faint(c.w("machine.unknown")) },
     ])
 }
 
@@ -442,10 +445,11 @@ fn machines(c: &Ctx) -> El<Act> {
     let Some(town) = c.town().or_else(|| c.board().towns_alive().max_by_key(|(_, t)| t.people).map(|t| t.0)) else { return El::Nothing };
     let mut list = machines_for(c, town, None);
     list.sort_by(|a, b| (a.costs / a.wage).total_cmp(&(b.costs / b.wage)).then(a.trade.cmp(&b.trade)));
+    let (known, unknown): (Vec<Machine>, Vec<Machine>) = list.into_iter().partition(|m| m.known);
+    let one = |m: &Machine| column(1.0, vec![cards::thing_link(c, Thing::Trade(m.trade)), machine_line(c, m)]);
     let mut out = vec![term(c.w("machine.nearest"), TextLook::Heading, tip("machine.nearest")), faint(c.say(&Said::new("machine.at_prices").with(Arg::Town(town))))];
-    if list.is_empty() { out.push(small(c.w("machine.none"))); }
-    for m in list.iter().take(20) {
-        out.push(column(1.0, vec![cards::thing_link(c, Thing::Trade(m.trade)), machine_line(c, m)]));
-    }
+    if known.is_empty() { out.push(small(c.w("machine.none"))); }
+    out.extend(known.iter().take(20).map(one));
+    if !unknown.is_empty() { out.push(fold("machines.unknown", term(c.w("machine.not_yet"), TextLook::Body, tip("machine.not_yet")), false, column(7.0, unknown.iter().take(20).map(one).collect()))); }
     column(7.0, out)
 }

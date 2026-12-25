@@ -27,6 +27,8 @@ base::givens! { pub GIVENS:
 
     /// Whoever makes more than this share of all there is of a good has no rival.
     ALONE = 0.6, "share", Chosen, "a guess, somewhat above half";
+    /// Hands from which on a firm without a rival is one that the state would buy.
+    LEAST_HANDS = 30.0, "hands", Unchecked, "from memory: when Britain took over its coal mines in 1947, those with no more than thirty men underground were left to their owners under a licence (Coal Industry Nationalisation Act 1946)";
 
     /// What whoever buys land pays to have it written in his name, of the price.
     DEED_COSTS = 0.015, "share", Unchecked, "from memory of conveyances of the 18th and 19th century: one to two in the hundred of a small estate, more of a smaller one";

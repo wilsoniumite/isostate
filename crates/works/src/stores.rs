@@ -47,7 +47,7 @@ fn hurts(w: &Workplace, lost: &[f64], good: GoodId, look: &Look) -> f64 {
         if only_drives(look, l.recipe, good) {
             // Hands go to the crank.
             let hour = l.sum.wages / l.sum.hands.iter().map(|h| h.1).sum::<f64>().max(1e-9);
-            each = each.min((by_hand(look, l, good, 1.0) * hour - amount * of(&l.sum.at, good)).max(0.0));
+            each = each.min((by_hand(look, w.town, l, good, 1.0) * hour - amount * of(&l.sum.at, good)).max(0.0));
         }
         stops += l.wished * each;
     }

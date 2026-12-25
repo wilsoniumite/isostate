@@ -30,7 +30,7 @@
 //! only what is unlike an earlier one, the first of its year or of its decade. `ask` and
 //! `lately` read them again, `family` knows which tract was cut from which, `told` keeps
 //! the happenings. `marks` notices what no single part of the economy could: that a price
-//! has run away, or that a town has passed ten thousand. `then` puts the figures of an earlier
+//! has run away, or that a town has passed ten thousand. `known` says what a town is known for. `then` puts the figures of an earlier
 //! month back into a board. `twins` finds a figure of one
 //! history in another, where the same town may have another number.
 
@@ -41,6 +41,7 @@ mod codes;
 mod family;
 mod fold;
 mod gather;
+mod known;
 mod lately;
 mod list;
 mod marks;
@@ -216,6 +217,9 @@ impl Record {
     /// What a town used less of in the last year because it had grown dear, out of all that serves one
     /// want, and what it took in its place. None where nothing gave way, or before two years are over.
     pub fn gave_up(&self, sight: &Sight, town: TownId, want: WantId) -> Option<GaveUp> { turned::turned(self, sight, town, want) }
+
+    /// What a town is known for in the country: the good of which it has sent most away in the last twelve months.
+    pub fn known_for(&self, sight: &Sight, town: TownId) -> Option<GoodId> { known::known_for(self, sight, town) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// What happened after one day and up to another.

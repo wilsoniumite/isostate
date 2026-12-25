@@ -1,5 +1,5 @@
 //! Which towns rise, and which fall? All of them with their people, what a wage buys, their
-//! growth and their main trade. A click chooses one, and the mark beside it goes there.
+//! growth and what they are known for. A click chooses one, and the mark beside it goes there.
 
 use super::goods::{head, spare};
 use super::timeline::change;
@@ -10,34 +10,17 @@ use crate::held::{self, Rank};
 use crate::parts::*;
 use base::*;
 use board::Thing;
-use record::{At, Sight};
+use record::At;
 use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
 pub(crate) struct TownRow {
     pub town: TownId,
     pub people: f64,
-    pub real_wage: f64,
+    /// None before its people have been to market for the first time.
+    pub real_wage: Option<f64>,
     pub was: Option<f64>,
     pub trade: Option<GoodId>,
-}
-
-/// What a town makes most of, by what it would fetch.
-pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
-    let b = &s.board;
-    if town.index() >= b.wares.rows() { return None; }
-    s.facts
-        .find
-        .good_ware
-        .iter()
-        .filter_map(|(g, w)| {
-            let l = &b.wares[(town, *w)];
-            // What leaves the town says more about it than the bread it bakes for itself.
-            let value = (l.went.to_f64() * 3.0 + l.made.to_f64()) * l.price?.to_f64();
-            (value > 0.0).then_some((value, g))
-        })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
-        .map(|x| x.1)
 }
 
 fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
@@ -55,9 +38,9 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
             .map(|(id, t)| TownRow {
                 town: id,
                 people: f64::from(t.people),
-                real_wage: b.living.get(id).map_or(0.0, |l| f64::from(l.real_wage)),
+                real_wage: b.living.get(id).map(|l| f64::from(l.real_wage)).filter(|w| *w > 0.0),
                 was: was.get(&id).copied(),
-                trade: main_trade(c.sight, id),
+                trade: c.so_far().known_for(c.sight, id),
             })
             .collect()
     })
@@ -81,7 +64,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .map(|r| {
             let n = match by.0 {
                 0 => place[&r.town],
-                2 => r.real_wage,
+                2 => r.real_wage.unwrap_or(f64::NAN),
                 3 => r.was.filter(|w| *w > 0.0).map_or(f64::NAN, |w| r.people / w),
                 4 => r.trade.map_or(f64::NAN, |g| trades[&g]),
                 _ => r.people,
@@ -107,7 +90,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                 cells: vec![
                     El::Term { text: c.thing(t), look: TextLook::Body, tip: tips::town(c, r.town), act: None },
                     term(c.num(r.people, Unit::Count), TextLook::Number, tip("term.people").title(Arg::Town(r.town)).figure(c.figure(figures::PEOPLE, At::Town(r.town)))),
-                    term(c.num(r.real_wage, Unit::Ratio), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
+                    term(r.real_wage.map_or_else(|| "–".to_string(), |w| c.num(w, Unit::Ratio)), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
                     change(c, Some(r.people), r.was),
                     r.trade.map_or(El::Nothing, |g| pictured::filled(c, Thing::Good(g), 17.0, El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) })),
                     mark(c.icon("goto"), 14.0, Act::GoTo(t), tip("card.go")),

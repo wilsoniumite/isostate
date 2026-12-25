@@ -43,7 +43,8 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("ideas_known", Unit::Count, Towns, Scale::Even, Last, Mean, |s, put| {
         let mut many = vec![0.0; s.board.towns.len()];
         known(s, |t, _, _| many[t.index()] += 1.0);
-        by_town(s, put, &many);
+        // The region's figure is the mean of its towns, and no sum.
+        super::towns(s, put, |t, _| many.get(t.index()).copied());
     }),
     Measure::new("ideas_anywhere", Unit::Count, Region, Scale::Even, Last, Last, |s, put| {
         let mut any = vec![false; s.facts.ideas.len()];

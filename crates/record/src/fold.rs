@@ -6,7 +6,7 @@
 use crate::gather::{Figures, Heap, gather};
 use crate::pack::{Kind, Packed, Sheet, Tile, bind, columns, is_kept, is_pairs, kind, pack};
 use crate::place::{self, Level};
-use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, marks, pairs};
+use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, known, marks, pairs};
 use base::*;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -28,7 +28,10 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
     let day = s.day;
     r.months.retain(|p| p.day < day && p.day.is_month_end());
     r.years.retain(|p| p.day < day);
-    if r.months.is_empty() && r.years.is_empty() { marks::of_old(r, s); }
+    if r.months.is_empty() && r.years.is_empty() {
+        marks::of_old(r, s);
+        known::begins(r, s);
+    }
     r.family.take(&s.land);
     let figures = gather(s);
     // The first month of a year is written whole, and the others beside it.

@@ -33,7 +33,7 @@ A file holds one [[edit]] for each, with the day it takes effect:
 
   what            and beside it
   rename          town, name
-  coin            pounds, and to = \"people\", \"council\", \"farms\", \"state\"; with town
+  coin            pounds, and to = \"people\", \"council\", \"farms\", \"state\", \"bank\"; with town. Below nought it is taken away
   goods           town, good, amount
   people          town, people (below nought sends them away)
   harvest         town, times
@@ -155,7 +155,12 @@ impl Written {
                     "council" => Party::Council(l.town("town")?),
                     "farms" => Party::Farms(l.town("town")?),
                     "state" => Party::State,
-                    other => return Err(Trouble::Wrong(format!("to = \"{other}\": there is people, council, farms and state"))),
+                    "bank" => {
+                        let town = l.town("town")?;
+                        let (board, _) = region.ok_or_else(|| Trouble::Later("whether there is a bank".to_string()))?;
+                        Party::Bank(board.banks.iter().find(|(_, b)| b.town == town && b.serves()).ok_or_else(|| Trouble::Wrong("there is no bank that is open".to_string()))?.0)
+                    }
+                    other => return Err(Trouble::Wrong(format!("to = \"{other}\": there is people, council, farms, state and bank"))),
                 };
                 EditWhat::GiveCoin { to, coin }
             }

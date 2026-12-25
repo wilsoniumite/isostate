@@ -28,18 +28,22 @@
 //! might absorb a bit of that", Stella, 24 December 2026.) And of what was lost at home only what others lost counts, for
 //! nobody frightens himself twice.
 
-use crate::{HEARD_FOR, Lacks, Lived, ON, Of, On, REMEMBERS, Risked, Short, expects_to_lose};
+use crate::{HEARD_FOR, Lacks, Lived, ON, Of, On, Outcome, REMEMBERS, Risked, Short, expects_to_lose, hope};
 use base::*;
 use serde::{Deserialize, Serialize};
 
 /// What people who live in one way in one town have been through, a mean for one of them. Of what they ran short of it is what
-/// each has had an eye on, by heads. Of what they lost it is so much for every pound owned by those who had any out in that way:
-/// whoever never lent has nothing to say about it.
+/// each has had an eye on, by heads. Of what they lost it is so much for every pound that all of them own, whether they
+/// had any out in that way or not. Whoever never lent has nothing to say about it, and nobody makes up for him: one who lent among a hundred
+/// is heard for a hundredth part of the time. (Until 25 December 2026 only those counted who had lent, and one lender's loss was told as if all had lost.)
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Told {
     lost: [Risked; ON.len()],
     /// Pounds that those own of whom that is the mean.
     had: [f64; ON.len()],
+    /// What came of what they began, by the kind of thing, for every pound that those own who could have begun something.
+    came: Vec<(Key, Outcome)>,
+    began: f64,
     short: Vec<(Of, Short)>,
 }
 
@@ -52,7 +56,8 @@ impl Tells {
     pub fn beside(told: &Told, heads: f64) -> Tells {
         let mut lost = told.lost;
         for (l, had) in lost.iter_mut().zip(told.had) { *l = l.part(had); }
-        Tells { heads: vec![heads; told.short.len()], told: Told { lost, had: told.had, short: told.short.clone() } }
+        let came = told.came.iter().map(|(k, o)| (*k, o.part(told.began))).collect();
+        Tells { heads: vec![heads; told.short.len()], told: Told { lost, had: told.had, came, began: told.began, short: told.short.clone() } }
     }
 
     /// One of them, or so many who have been through it together, and all that they owned before they lost any of it.
@@ -61,13 +66,19 @@ impl Tells {
         for (of, short) in who.shorts() { self.short(*of, short, heads); }
     }
 
-    /// What somebody had out in one way and lost of it, who writes that down elsewhere.
+    /// What somebody had out in one way and lost of it, who writes that down elsewhere. If he never had any his voice counts all the same.
     pub fn risked(&mut self, givens: &Givens, day: Day, on: On, what: Risked, had: f64) {
+        if had <= 0.0 { return; }
         let n = on as usize;
-        let now = what.on(day, givens.get(&REMEMBERS));
-        if now.is_none() || had <= 0.0 { return; }
-        self.told.lost[n] = self.told.lost[n].and(&now, givens.get(&REMEMBERS));
+        self.told.lost[n] = self.told.lost[n].and(&what.on(day, givens.get(&REMEMBERS)), givens.get(&REMEMBERS));
         self.told.had[n] += had;
+    }
+
+    /// What came of the things that a house of business began, if it ever began any, and what it is worth.
+    pub fn began(&mut self, givens: &Givens, came: &[(Key, Outcome)], had: f64) {
+        if had <= 0.0 { return; }
+        for (kind, what) in came { hope::adds(&mut self.told.came, givens, *kind, what); }
+        self.told.began += had;
     }
 
     pub fn short(&mut self, of: Of, short: &Short, heads: f64) {
@@ -78,8 +89,12 @@ impl Tells {
         list[n].1.hears(short, heads / self.heads[n]);
     }
 
+    /// What came of what they began, added up and not yet told.
+    pub fn sums(self) -> Vec<(Key, Outcome)> { self.told.came }
+
     pub fn told(mut self) -> Told {
         for (l, had) in self.told.lost.iter_mut().zip(self.told.had) { if had > 0.0 { *l = l.part(1.0 / had); } }
+        if self.told.began > 0.0 { let each = 1.0 / self.told.began; self.told.came.iter_mut().for_each(|c| c.1 = c.1.part(each)); }
         self.told
     }
 }
@@ -90,7 +105,7 @@ impl Told {
     pub fn in_one(givens: &Givens, day: Day, all: &[Told], parts: &[f64]) -> Told {
         let mut heard = Heard::default();
         for (told, part) in all.iter().zip(parts) { heard.hears(givens, day, told, *part, false); }
-        Told { had: heard.lost.map(|l| if l.is_none() { 0.0 } else { 1.0 }), lost: heard.lost, short: heard.far.into_iter().map(|(of, _, s)| (of, s)).collect() }
+        Told { had: heard.lost.map(|l| if l.is_none() { 0.0 } else { 1.0 }), lost: heard.lost, began: if heard.came.is_empty() { 0.0 } else { 1.0 }, came: heard.came, short: heard.far.into_iter().map(|(of, _, s)| (of, s)).collect() }
     }
 
     pub fn short_of(&self, of: Of) -> Option<&Short> { self.short.binary_search_by_key(&of, |s| s.0).ok().map(|n| &self.short[n].1) }
@@ -104,8 +119,10 @@ pub struct Heard {
     home: Vec<(Of, f64, Short)>,
     far: Vec<(Of, f64, Short)>,
     lost: [Risked; ON.len()],
-    /// Of a pound that he himself had out, the part that comes back to him in `lost`, told by his own town.
+    came: Vec<(Key, Outcome)>,
+    /// Of a pound that he himself had out, the part that comes back to him in `lost`, told by his own town; and of one in things that he began.
     own: [f64; ON.len()],
+    own_came: f64,
 }
 
 impl Heard {
@@ -117,13 +134,18 @@ impl Heard {
             if told.had[n] <= 0.0 { continue; }
             self.lost[n] = self.lost[n].and(&told.lost[n].on(day, givens.get(&REMEMBERS)).part(share), givens.get(&REMEMBERS));
         }
+        for (kind, what) in &told.came { hope::adds(&mut self.came, givens, *kind, &what.on(day, givens.get(&REMEMBERS)).part(share)); }
         self.hears_short(&told.short, share, at_home);
     }
 
     /// He is one of these himself, of whom he hears so much in all: what he has lost is in what they say.
     pub fn is_one_of(&mut self, told: &Told, share: f64) {
         for (own, had) in self.own.iter_mut().zip(told.had) { if had > 0.0 { *own += share / had; } }
+        if told.began > 0.0 { self.own_came += share / told.began; }
     }
+
+    /// As if nobody had said what came of anything that somebody began: for a history to be laid beside another.
+    pub fn forgets_works(&mut self) { (self.came, self.own_came) = (Vec::new(), 0.0); }
 
     pub fn hears_short(&mut self, told: &[(Of, Short)], share: f64, at_home: bool) {
         let list = if at_home { &mut self.home } else { &mut self.far };
@@ -171,4 +193,16 @@ impl Heard {
         let others = all.but(&mine);
         expects_to_lose(say, years, others.out(), others.gone())
     }
+
+    /// By how much more than its founder's sums say a thing of this kind will bring, as a part of its price, or by how much less: what came of
+    /// such things among those whom he hears, and of whatever else was begun. `mine` is what he began himself, and `had` all he owns,
+    /// for somebody who has begun something; the same life is not counted twice.
+    pub fn hopes(&self, givens: &Givens, day: Day, kind: Key, mine: &Lived, had: f64) -> f64 {
+        let (years, weight) = (givens.get(&REMEMBERS), had.max(1.0) * givens.get(&REMEMBERS));
+        let own = hope::of_all(mine.came(), givens, day, kind);
+        let others = hope::but(hope::of_all(&self.came, givens, day, kind), own.map(|o| o.part(self.own_came)));
+        // That sums are right is what everybody believes at first. What came of anything weighs beside that, and what came of this kind beside both.
+        (0..2).fold(0.0, |believed, n| hope::weighs(hope::weighs(believed, years, &others[n]), weight, &own[n]))
+    }
+    pub fn came(&self) -> &[(Key, Outcome)] { &self.came }
 }

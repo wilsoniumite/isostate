@@ -362,6 +362,17 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         put("  bills of all", bills);
         put("chest of the state", board.treasury.coin.to_f64());
         let living = board.living.iter().map(|(t, l)| (board.towns.get(t).map_or(0.0, |t| t.everybody() as f64), l.real_wage as f64, l.lives_to as f64, l.hungry as f64)).fold((0.0, 0.0, 0.0, 0.0), |s, l| (s.0 + l.0, s.1 + l.0 * l.1, s.2 + l.0 * l.2, s.3 + l.3));
+        let homes = board.groups_alive().fold((0.0, 0.0), |s, (_, g)| (s.0 + g.rooms as f64, s.1 + g.roofless as f64));
+        put("rooms a head", homes.0 / heads(&world).max(1.0));
+        put("without a roof", homes.1);
+        // Houses in streets and lanes, and how far gone they are for want of mending: 1000 is a roof that has come down.
+        let houses = world.land().streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| &s.houses).fold((0.0, 0.0), |s, h| (s.0 + h.count as f64, s.1 + h.count as f64 * h.worn[0] as f64));
+        put("houses in streets and lanes", houses.0);
+        put("  how far gone, of 1000", houses.1 / f64::max(houses.0, 1.0));
+        // Those that somebody has to mend: no river and no path.
+        let ways = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && l.water.is_none() && l.owner != Party::Nobody).fold((0.0, 0.0), |s, (_, l)| (s.0 + l.length_m as f64, s.1 + l.length_m as f64 * l.sound as f64));
+        put("roads and other ways, km", ways.0 / 1000.0);
+        put("  how sound, of 1000", 1000.0 * ways.1 / f64::max(ways.0, 1.0));
         put("real wage", living.1 / f64::max(living.0, 1.0));
         put("lives to", living.2 / f64::max(living.0, 1.0));
         put("hungry", living.3);
@@ -406,8 +417,26 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let thinks: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
         println!("  farms of {:<16}{}", l.name, ["rent", "left_a_year", "land_rent", "land_years", "farmed_ha", "outlay", "wage", "lacks_beasts", "backlog"].iter().map(|n| format!(" {n} {:.4}", thinks.get(*n).copied().unwrap_or(f64::NAN))).collect::<String>());
     }
-    println!("By town: hectares let, pounds a year for one, pounds behind, leases, coin of the farms");
-    for (t, x) in town { println!("  {:<18}{:>10.0}{:>12.4}{:>12.0}{:>8.0}{:>10.0}", world.board().towns.get(t).map_or("", |t| t.name.as_str()), x[0], x[1] / x[0].max(1e-9), x[2], x[3], world.books().purses_of(Party::Farms(t)).iter().map(|p| world.books().coin(*p).to_f64()).sum::<f64>()); }
+    println!("By town: hectares let, pounds a year for one, pounds behind, leases, coin of the farms, hectares farmed, and how many times those are let");
+    for (t, x) in town {
+        // More than once: the same field is let twice, or one that has gone to another market is still paid for.
+        let farmed = world.thinks(Party::Farms(t)).into_iter().find(|n| n.0 == "farmed_ha").map_or(0.0, |n| n.1);
+        println!("  {:<18}{:>10.0}{:>12.4}{:>12.0}{:>8.0}{:>10.0}{:>10.0}{:>7.2}", world.board().towns.get(t).map_or("", |t| t.name.as_str()), x[0], x[1] / x[0].max(1e-9), x[2], x[3], world.books().purses_of(Party::Farms(t)).iter().map(|p| world.books().coin(*p).to_f64()).sum::<f64>(), farmed, x[0] / farmed.max(1e-9));
+    }
+    let mut stands: BTreeMap<String, [f64; 3]> = BTreeMap::new();
+    for (_, p) in world.books().purses() {
+        let how = match p.owner {
+            Party::Works(w) => world.board().works.get(w).map_or("works that are no more".to_string(), |w| format!("works, {}", format!("{:?}", w.state).to_lowercase())),
+            Party::Firm(f) => world.board().firms.get(f).map_or("firms that are no more".to_string(), |f| if f.gone.is_some() { "firms that are gone".to_string() } else if f.works.is_empty() { "firms without a works".to_string() } else { "firms with works".to_string() }),
+            Party::Merchant(_) => "merchants".to_string(),
+            _ => continue,
+        };
+        let row = stands.entry(how).or_default();
+        let x = p.coin.to_f64();
+        for (sum, x) in row.iter_mut().zip([1.0, x, if x >= 100.0 { x } else { 0.0 }]) { *sum += x; }
+    }
+    println!("\nCoin of those in trade, by how they stand: purses, pounds in them, and in those that hold a hundred and more");
+    for (how, r) in &stands { println!("  {how:<28}{:>8.0}{:>10.0}{:>10.0}", r[0], r[1], r[2]); }
     println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
     for (town, purse, needs, a_year, waits) in world.yards_wait() {
         println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()));

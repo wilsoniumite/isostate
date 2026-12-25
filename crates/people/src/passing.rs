@@ -6,7 +6,7 @@
 //! open, which for a new group is the next day ([`Will`]).
 
 use crate::given::*;
-use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, SALES, SHARES, WAGES, WOMEN, WantNow, whole};
+use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, SALES, WAGES, WOMEN, WantNow, whole};
 use crate::kit::Kit;
 use crate::placed::PutIn;
 use crate::town::{Ctx, Out, Turn};
@@ -14,7 +14,7 @@ use crate::{People, Place, TAG_OPEN, TAG_PASS};
 use base::*;
 use board::{Call, Happening, LivesOn, Look, Thing, Tray, What};
 use books::{BookAct, Deal, Leased, Terms, Why};
-use judging::{On, Temper};
+use judging::Temper;
 use land::GroundAct;
 use serde::{Deserialize, Serialize};
 use ways::WayAct;
@@ -269,24 +269,17 @@ impl People {
     }
 
     /// What people are like who are the first of their kind in a town. Whoever has only left home begins a life of his own, with a
-    /// temper of his own, and hopes as somebody hopes who has done well before his eyes: he looks at those whom a share
-    /// in some works has brought most, and the more there are of them the likelier at one of those. Where there is nobody of
-    /// the kind he takes after his parents. All others are who they were.
-    fn like_whom(&self, look: &Look, p: &Pass, id: GroupId) -> Option<Temper> {
-        let new = self.group(id).filter(|g| g.heads() == 0)?;
-        let from = self.group(p.from)?.temper;
-        if p.why != PassWhy::LeftHome { return Some(from); }
-        let there = &self.towns[p.to.town.index()].groups;
-        let gains: Vec<f64> = there.iter().map(|g| (g.income[SHARES] as f64 - g.lived.lost(look.givens, look.day, On::Share) / look.given(&judging::REMEMBERS)).max(0.0)).collect();
-        let whom = look.chance.who(new.key).why("takes after").pick(&gains).map_or(from, |n| there[n].temper);
-        Some(new.temper.takes_after(&whom))
+    /// temper of his own: what others have made of their coin he hears like anybody (`Board::hopes`). All others are who they were.
+    fn like_whom(&self, p: &Pass, id: GroupId) -> Option<Temper> {
+        self.group(id).filter(|g| g.heads() == 0 && p.why != PassWhy::LeftHome)?;
+        self.group(p.from).map(|g| g.temper)
     }
 
     /// Lets people join a group. `like` is the group they came from, whose habits a new
     /// group begins with.
     pub(crate) fn join(&mut self, look: &Look, kit: &Kit, p: &Pass, tray: &mut Tray) -> GroupId {
         let id = self.find_or_open(look, kit, p.to, tray);
-        if let Some(temper) = self.like_whom(look, p, id)
+        if let Some(temper) = self.like_whom(p, id)
             && let Some(g) = self.group_mut(id)
         {
             g.temper = temper;
@@ -624,6 +617,7 @@ impl People {
                 blend(mean, new, part);
             }
             crate::cures::blend(&mut g.healed, &old.healed, part);
+            g.table.joins(&old.table, part);
             for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
             blend(&mut g.roofs.froze, old.roofs.froze, part);
             g.smokes += old.smokes;
@@ -659,6 +653,7 @@ impl People {
         g.drawer += old.drawer;
         g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
         g.put_in.extend(old.put_in);
+        g.at_bank.extend(old.at_bank);
         g.recount = true;
         g.touched = look.day;
         g.tidy();
