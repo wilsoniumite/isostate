@@ -45,6 +45,10 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);
             let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
             let mut town = Town::plain(&ctx, id, key, warmth);
+            // What a room is let for in the plan. Nobody has let one yet, and without it everybody would reckon on this evening
+            // as if he lived for nothing: in 1900 a fifth of the purse was spent twice.
+            let rent = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
+            (town.shelf.rent, town.shelf.rents) = (rent, [rent; 2]);
             if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
             if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &by_age, &mut town, &mut me.places, tray); }
             for g in &mut town.groups { g.plans = opening.past.plans as f32; }
