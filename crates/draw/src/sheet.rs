@@ -55,6 +55,31 @@ pub enum Shape {
     Unclip,
 }
 
+impl Shape {
+    /// The same, but so thin that this share of it is left, for what comes or goes by degrees. A picture
+    /// that was taken stays as it is.
+    pub fn thin(&mut self, share: f32) {
+        let less = |c: &mut Rgba| c[3] *= share;
+        match self {
+            Shape::Box { fill, edge, shadow, .. } => {
+                less(fill);
+                if let Some(e) = edge { less(&mut e.1); }
+                // Its shadow is as wide as it is dark.
+                *shadow *= share;
+            }
+            Shape::Disc { fill, edge, .. } => {
+                less(fill);
+                if let Some(e) = edge { less(&mut e.1); }
+            }
+            Shape::Line { colour, .. } | Shape::Letter { colour, .. } => less(colour),
+            Shape::Band { fill, .. } => less(fill),
+            Shape::Icon { tint, .. } => less(tint),
+            Shape::Painted { solid, .. } => *solid *= share,
+            Shape::Picture { .. } | Shape::Clip(_) | Shape::Unclip => {}
+        }
+    }
+}
+
 /// A picture in many colours that was taken and not drawn: a kept game as it was left, a planet.
 #[derive(Clone, Debug)]
 pub struct Picture { pub id: u32, pub wide: u32, pub high: u32, /** Red, green and blue of each dot. */ pub dots: Arc<Vec<u8>> }

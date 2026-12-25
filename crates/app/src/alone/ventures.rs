@@ -32,8 +32,8 @@ not pay: how old they were, what they owed and to whom, and what their works lac
   --failed         every firm that could not pay, one line each
   --gaps           what would pay at the end if it were made in earnest, and does not at the prices of the day, in every town
 
-To switch one of them off: --given works.MAKES_ITSELF=0, --given judging.HOPES_DIFFER=0, --given works.SEES_FAR=0;
-and the memory of what was lost: --given judging.REMEMBERS=0.1
+To switch one of them off: --given works::given::MAKES_ITSELF=0, --given judging::HOPES_DIFFER=0, --given works::given::SEES_FAR=0;
+and the memory of what was lost: --given judging::REMEMBERS=0.1
 ",
         setup_help!()
     ),

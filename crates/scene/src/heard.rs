@@ -22,7 +22,7 @@ const LOOKS: [i32; 2] = [9, 6];
 pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
     let (land, board) = (&sight.land, &sight.board);
     let hills = stage.inside.hills as f64;
-    let ground = land.height(Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills;
+    let ground = stage.stands_on(sight, eye) * hills;
     let aim = Aim::of(eye, ground);
     let far = eye.far.max(1.0);
     let season = stage.inside.season().unwrap_or(sight.day.of_year() as f32 / 365.0);

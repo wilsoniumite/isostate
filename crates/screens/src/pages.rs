@@ -254,6 +254,13 @@ impl Inside {
         painter.picture(&self.st.drawn(&sheet), wide, high)
     }
 
+    /// The next picture as the window would show it, for a film; or the land alone.
+    pub fn film(&mut self, painter: &mut Painter, seconds: f32, bare: bool, wide: u32, high: u32) -> draw::OfAFilm {
+        let (mut sheet, _) = self.go_on(1.0, seconds);
+        if bare { sheet.shapes.clear(); }
+        painter.film(&self.st.drawn(&sheet), wide, high)
+    }
+
     /// All of a picture but the painting. Gives what lies over the land, and whether anything
     /// has changed.
     fn go_on(&mut self, dots: f32, seconds: f32) -> (draw::Sheet, bool) {
@@ -416,6 +423,7 @@ impl State {
         let mut again = run.camera.step(seconds, moves);
         run.stage.hills(self.settings.hills);
         if let Some(sight) = run.sight.clone() {
+            run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
             again |= run.stage.waiting() > 0;
         }
@@ -752,7 +760,7 @@ impl State {
     }
 }
 
-pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el } }
+pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el, shown: 1.0 } }
 
 /// The pages of the rail, with the pictures beside their names.
 pub(crate) const RAIL: [(Page, &str); 7] = [

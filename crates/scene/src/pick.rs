@@ -63,7 +63,7 @@ fn comes_down(land: &Land, aim: &Aim, way: DVec3, hills: f64) -> Option<(f64, [f
 pub(crate) fn pick(stage: &Stage, sight: &Sight, eye: &Eye, screen: [f32; 2]) -> Option<(Thing, Spot)> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
-    let aim = Aim::of(eye, land.height(Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills);
+    let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
     let way = aim.toward(screen);
     let ground = comes_down(land, &aim, way, hills);
     let most = ground.map_or(2.0e6, |g| g.0);
@@ -91,7 +91,8 @@ fn whole(sight: &Sight, of: Thing, far: f64) -> Thing {
 /// The nearest piece the ray goes through, before it comes to the ground.
 fn stands_there(stage: &Stage, aim: &Aim, way: DVec3, hills: f64, most: f64) -> Option<(f64, Thing, Spot)> {
     let mut best: Option<(f64, Thing, Spot)> = None;
-    for p in &stage.patches {
+    for part in &stage.parts {
+        let p = &part.patch;
         // Nothing that is built reaches further from its own spot, and from afar all of it is
         // larger.
         let round_m = 60.0 * LARGER as f64 * crate::things::larger(p.key.size);
@@ -105,6 +106,7 @@ fn stands_there(stage: &Stage, aim: &Aim, way: DVec3, hills: f64, most: f64) -> 
         for o in &p.placed {
             if o.of == Thing::Region { continue; }
             let foot = dvec3(p.from[0] + o.at[0] as f64, o.at[1] as f64 * hills, p.from[1] - o.at[2] as f64);
+            if !part.holds([foot.x, foot.z]) { continue; }
             let to = foot - aim.stands;
             let along = to.dot(way);
             if along < -round_m || along - round_m > best.map_or(most, |b| b.0) { continue; }

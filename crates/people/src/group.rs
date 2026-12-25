@@ -539,15 +539,15 @@ impl Group {
     /// Hours a week that went into its benches lately.
     pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
     /// How much of a good in the store belongs to the benches and not to the kitchen.
-    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.worked.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
+    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.goods.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
     /// The same for whoever goes through a whole larder, and has asked once which goods any bench has to do with ([`Group::worked`]).
     pub fn benched_of(&self, worked: &Worked, good: GoodId, there: f64) -> f64 { if worked.has(good) { self.benched(good, there) } else { 0.0 } }
     /// Which goods its benches make or work up.
-    pub fn worked(&self) -> Worked { self.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.worked)) }
+    pub fn worked(&self) -> Worked { self.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.goods)) }
     /// Those with which more than one of its benches has to do: all stuff that two of them take is among them.
     pub fn shared(&self) -> Worked {
         let (mut once, mut twice) = (Worked::NONE, Worked::NONE);
-        for b in &self.benches { (once, twice) = (once.or(&b.worked), twice.or(&once.and(&b.worked))); }
+        for b in &self.benches { (once, twice) = (once.or(&b.goods), twice.or(&once.and(&b.goods))); }
         twice
     }
     /// Hours a day under promises, in its own trade and in others.

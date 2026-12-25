@@ -54,6 +54,19 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             if g.ln_worth == 0.0 {
                 continue;
             }
+            // Some of them buy it in another town ([`crate::journeys`]).
+            let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
+            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
+            let back = *back.get_or_insert_with(|| keeps_back(ctx, town, g));
+            // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
+            let starves = k.eaten && g.starves_for(kit) > 0.0;
+            let first = first || starves;
+            let keep = if first { 0.0 } else { back };
+            let can = (*left - keep).max(0.0);
+            // Whoever has nothing for it, and whom nobody would let have it on the slate, need not reckon how much he would like.
+            const SMALLEST: Coin = Coin(1);
+            let slate = first && g.trust.a_month.is_some();
+            if can < SMALLEST.to_f64() && !slate { continue; }
             let have = if k.fresh {
                 0.0
             } else {
@@ -61,10 +74,6 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
                 let there = lying.has(n, k.good);
                 if there > 0.0 { lying.at_home(n, g, k.good, there).max(0.0) } else { 0.0 }
             };
-            // Some of them buy it in another town ([`crate::journeys`]).
-            let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
-            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
-            let back = *back.get_or_insert_with(|| keeps_back(ctx, town, g));
             // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
             // as good as that.
             let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(back)).max(0.0);
@@ -76,11 +85,6 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             // Whoever lives in a village bids so much less in town as the way home costs.
             let far = offer.far * out[g.kind.lives as usize] as f64;
             let take: [f64; 4] = std::array::from_fn(|n| (take[n] + lays[n].min(over / steps.price[n].max(1e-12))) * stay * part);
-            // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
-            let starves = k.eaten && g.starves_for(kit) > 0.0;
-            let first = first || starves;
-            let keep = if first { 0.0 } else { back };
-            let can = (*left - keep).max(0.0);
             // At a dearer price a household spends more on what it needs, but not without end.
             let plan = take[2] * price;
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
@@ -89,10 +93,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             let dearest = (0..steps_to_pay).map(|n| take[n] * steps.price[n] * stair).fold(plan, f64::max);
             // A place that the law pays for costs its student less than the smallest coin there is.
             // Whoever has one can have it.
-            const SMALLEST: Coin = Coin(1);
             let spend = if can >= SMALLEST.to_f64() && dearest > 0.0 { Coin::from_f64(can.min(dearest)).max(SMALLEST) } else { Coin::NONE };
             // What nobody can do without, and the purse does not reach for, goes on the slate.
-            let how = if first && can < plan && g.trust.a_month.is_some() { market::COIN_FIRST } else { market::NO_TRUST };
+            let how = if slate && can < plan { market::COIN_FIRST } else { market::NO_TRUST };
             if !spend.is_some() && how == market::NO_TRUST {
                 continue;
             }

@@ -443,7 +443,7 @@ impl State {
         let sight = run.sight.as_ref()?;
         let eye = &run.camera.now;
         let hills = f64::from(self.settings.hills);
-        let looked = f64::from(sight.land.height(Spot::from_m(eye.at[0], eye.at[1])));
+        let looked = run.stage.stands_on(sight, eye);
         let (x, y) = at.m();
         let up = (f64::from(sight.land.height(at)) + up_m - looked) * hills;
         let (p, _) = on_window(eye, [x, y], up)?;

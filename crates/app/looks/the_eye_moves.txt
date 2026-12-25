@@ -1,0 +1,38 @@
+# What jumps while the eye moves? Out over the largest town to 60 km and in again by the wheel, once by degrees and once
+# in one go, and along the land with a key held down. Every picture of it is kept as the window would show it:
+#   iso-run view --game GAME --size 1280,720 --script crates/app/looks/the_eye_moves.txt --out FOLDER/
+# Lay each over the one before it, moved as the ground moved (FOLDER/out.txt has the eye of each), or leaf through them.
+at largest 2500
+hover 640,420
+shot still_near
+roll out bare
+wheel -4; wheel -4; wheel -4; wheel -4; wheel -4
+wait 1.5
+roll in bare
+wheel 4; wheel 4; wheel 4; wheel 4; wheel 4
+wait 2
+roll off
+shot still_back
+# one great turn of the wheel each way
+roll quick bare
+wheel -20
+wait 1.2
+wheel 20
+wait 2
+roll off
+# along the coast with a key held down, near by and from higher up
+at largest 1500
+shot coast_begins
+roll coast bare
+hold a 4
+hold s 4
+wait 1
+roll off
+at largest 10000
+wait 0.5
+shot high_begins
+roll high bare
+hold s 5
+wait 1
+roll off
+shot still_high
