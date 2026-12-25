@@ -377,7 +377,7 @@ impl Works {
             let onto = (!m.has_ground()).then_some(*id);
             let found = step.lode.and_then(|l| crate::mine::ground_for(look, step.town, step.build, step.size, step.recipe, l.bed, step.at, &self.dug, look.luck(m.key, "a pit of its own")));
             let (plot, lode) = found.map_or((None, step.lode), |(plot, lode)| (Some(plot), Some(lode)));
-            m.lode = lode;
+            if let Some(plot) = &plot { (m.at, m.lode, m.road) = (plot.gate, lode, road::look_up(look, plot.gate, step.town, step.good)); }
             let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: lode.map(|l| l.bed), deep_m: lode.map_or(0.0, |l| l.depth_m), onto, rooms: false };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             // The works that wants the ore pays for the pit, and adds to it when it comes out dearer.
