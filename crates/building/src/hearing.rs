@@ -93,6 +93,10 @@ impl Building {
                 if *which == tag::OWN {
                     if let BookDone::Paid(coin) = answer { p.paid_in += *coin; }
                 }
+                if let BookDone::Paid(coin) = answer {
+                    if *which == tag::HOME { p.at_home += *coin; }
+                    if *which == tag::AGAIN { p.at_home = (p.at_home - *coin).at_least_none(); }
+                }
             } else if let Some(i) = self.menders.iter().position(|m| m.id == *id) {
                 match answer {
                     BookDone::Ran(share) if *which == tag::USE => {
