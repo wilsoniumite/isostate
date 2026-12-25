@@ -264,6 +264,10 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             (Party::Firm(id), Why::Share | Why::WoundUp) => {
                 if let Some(f) = all.firms.get_mut(id) { f.quarter += r.coin.to_f64(); }
             }
+            // House and shop have one purse. What a family has put in for hides is no living that it had from the shop.
+            (Party::Works(id), Why::Moved) if matches!(r.from, Party::Group(_)) => {
+                if let Some(w) = all.works.get_mut(id) { w.accounts.month.home -= r.coin.to_f64(); }
+            }
             (Party::Project(_), Why::Founded) => {
                 if let Party::Works(id) = r.from
                     && let Some(w) = all.works.get_mut(id)

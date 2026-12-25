@@ -126,6 +126,8 @@
 "works.year.sales" = "Sales"
 "works.year.goods" = "Goods bought"
 "works.year.wages" = "Wages"
+"works.year.own" = "Hours of the masters, which nobody is paid for"
+"works.year.table" = "Bread for hands and boys at their table"
 "works.year.mending" = "Mending"
 "works.year.dues" = "Rent, tolls and dues"
 "works.year.left" = "Left over"

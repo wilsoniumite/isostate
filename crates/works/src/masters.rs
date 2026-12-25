@@ -84,10 +84,18 @@ pub fn spread(w: &mut Workplace) {
 pub fn sits(w: &mut Workplace, by: GroupId, hours: f64, worth: f64, look: &Look) {
     if !w.small { return; }
     let first = w.sits.is_empty();
+    // Those of a group that went over into another are counted with that one, which speaks for all of them now.
+    let mut due = 0.0;
+    w.sits.retain(|s| {
+        let gone = s.by != by && look.board.groups.get(s.by).is_none_or(|g| g.gone.is_some());
+        if gone { due += s.due; }
+        !gone
+    });
     match w.sits.iter_mut().find(|s| s.by == by) {
         Some(s) => (s.hours, s.worth, s.on) = (hours, worth, look.day),
         None => w.sits.push(Sits { by, hours, worth, on: look.day, due: 0.0 }),
     }
+    if let Some(s) = w.sits.iter_mut().find(|s| s.by == by) { s.due += due; }
     w.sits.sort_by_key(|s| s.by);
     week::count(w, look);
     w.touched = look.day;
@@ -187,6 +195,7 @@ impl Works {
             let week = s.hours * DAYS * s.worth;
             s.due += week + table;
             w.accounts.month.own += week;
+            w.accounts.month.gave += s.hours * DAYS;
             w.accounts.month.table += table;
         }
         let over = over(id, w, look);
@@ -239,12 +248,19 @@ impl Works {
     pub(crate) fn shops_pass(&mut self, id: WorksId, from: GroupId, to: Option<GroupId>, shops: u32, why: &Word, look: &Look, tray: &mut Tray) {
         let Some(w) = self.works.get_mut(id).filter(|w| w.state != board::WorksState::Gone) else { return };
         w.touched = look.day;
+        // Whoever has left a shop is in it no more. What he said last week was said of all that he had then, and whoever has taken it on will say his own.
+        let owners = look.books.owners(Party::Firm(w.firm));
+        let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
+        let stand: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum();
+        let left = owners.iter().filter(|o| o.1 == Party::Group(from)).map(|o| o.3 as f64).sum::<f64>() / whole * if to.is_some() { stand } else { (stand - shops as f64).max(0.0) };
+        if let Some(s) = w.sits.iter_mut().find(|s| s.by == from) { s.hours *= left / (left + shops as f64).max(1e-9); }
+        if left <= 0.0 { w.sits.retain(|s| s.by != from); }
+        week::count(w, look);
         if to.is_some() {
             // Whoever has it now is a new face to those who let the last one have goods, but the shop is the same.
             self.handed_on(look.day, shops);
             return;
         }
-        w.sits.retain(|s| s.by != from || s.hours > 0.0);
         self.fewer_by(id, shops, why, look, tray);
     }
 }
@@ -310,6 +326,8 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
         lacks: lacks as f32,
         fetches: (w.standing() * look.given(&PLANT_SEEN)) as f32,
         leaves: ((w.accounts.year.home + w.accounts.month.home - w.accounts.year.table - w.accounts.month.table) / of_a_year) as f32,
+        gave: ((w.accounts.year.gave + w.accounts.month.gave) / of_a_year) as f32,
+        elsewhere: ((w.accounts.year.own + w.accounts.month.own) / of_a_year) as f32,
     }
 }
 
@@ -341,7 +359,7 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
     if !parts.is_empty() { out.push(Block::Shares { term: Word::new("works.own.work"), parts }); }
     if own.boards > 0.05 { out.push(fact("works.own.boards", own.boards as f64, Unit::Count, Vec::new())); }
     if own.boys > 0.05 { out.push(fact("works.own.boys", own.boys as f64, Unit::Count, Vec::new())); }
-    out.push(fact("works.own.leaves", own.leaves as f64 / shops, Unit::PoundsAYear, vec![(Word::new("works.own.hours_worth"), own.sits as f64 * w.own_worth().min(own.saves as f64) * cost::WORK_DAYS / shops), (Word::new("works.own.table"), own.table as f64 / shops)]));
+    out.push(fact("works.own.leaves", own.leaves as f64 / shops, Unit::PoundsAYear, vec![(Word::new("works.own.hours_worth"), own.elsewhere as f64 / shops), (Word::new("works.own.table"), own.table as f64 / shops)]));
     out
 }
 

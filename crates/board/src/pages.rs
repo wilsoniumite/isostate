@@ -1147,8 +1147,11 @@ pub struct OwnShop {
     pub lacks: f32,
     /// Pounds that all of the benches and tools in them would fetch if they were sold.
     pub fetches: f32,
-    /// Pounds that their masters have taken home in the last year.
+    /// Pounds that it has left to its masters in the last year: what they have taken home, less what they have brought from there and what hands and boys have
+    /// eaten at their table. The hours that they gave for it, and pounds that these would have brought them elsewhere.
     pub leaves: f32,
+    pub gave: f32,
+    pub elsewhere: f32,
 }
 
 impl WorksLine {

@@ -608,6 +608,8 @@ impl People {
         let old = groups.remove(at);
         let home = self.places[into].town;
         self.places[id].into = Some(into);
+        // Whoever was about to open a shop of his own is asked under the name that they have now.
+        for a in self.towns[town.index()].askers.iter_mut().filter(|a| a.whose == Some(id)) { a.whose = Some(into); }
         self.gone.push((id, look.day));
         let Some(g) = self.group_mut(into) else { return };
         let (a, b) = (g.heads() as f32, old.heads() as f32);

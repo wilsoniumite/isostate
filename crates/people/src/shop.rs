@@ -338,8 +338,9 @@ impl crate::People {
             let gives = ((part as f64 * h.shops as f64 / (h.of as f64).max(1e-9)).round() as u32).clamp(1, part);
             let trade = line.makes.first().and_then(|m| whose(&look.facts.recipes[m.recipe]));
             let own = line.own;
-            // What an hour in it has left of late, for all who work there without a wage.
-            let an_hour = own.leaves as f64 / (own.sits as f64 * cost::WORK_DAYS).max(1e-9);
+            // What an hour in it has left in the last year to those who work there without a wage. Not beside the hours of this week: in one without leather nobody
+            // sits there, and the worst shop would look like a gold mine.
+            let an_hour = if own.gave > 0.0 { own.leaves as f64 / own.gave as f64 } else { 0.0 };
             let old = self.group(h.from).map_or(0, |g| g.kind.born);
             let price = own.fetches as f64 / own.shops.max(1.0) as f64 * h.shops as f64;
             let year = crate::town::year_of(look.day);

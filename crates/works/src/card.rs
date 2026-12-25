@@ -121,16 +121,14 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     }
     let a = &w.accounts.year;
     if a.sales > 0.0 {
+        let mut lines = vec![(Word::new("works.year.sales"), a.sales), (Word::new("works.year.goods"), -a.goods), (Word::new("works.year.wages"), -a.wages)];
+        // Of a shop with masters in it: what nobody was paid for, and what was eaten at their table.
+        if a.own > 0.0 { lines.push((Word::new("works.year.own"), -a.own)); }
+        if a.table > 0.0 { lines.push((Word::new("works.year.table"), -a.table)); }
+        lines.extend([(Word::new("works.year.mending"), -a.mending), (Word::new("works.year.dues"), -a.dues), (Word::new("works.year.left"), w.accounts.earns())]);
         out.push(Block::Sum {
             term: Word::new("works.year"),
-            lines: vec![
-                (Word::new("works.year.sales"), a.sales),
-                (Word::new("works.year.goods"), -a.goods),
-                (Word::new("works.year.wages"), -a.wages),
-                (Word::new("works.year.mending"), -a.mending),
-                (Word::new("works.year.dues"), -a.dues),
-                (Word::new("works.year.left"), w.accounts.earns()),
-            ],
+            lines,
             beside: None,
             unit: Unit::PoundsAYear,
         });

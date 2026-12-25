@@ -14,6 +14,9 @@
 //!   pounds of them as were in the plan are outlay here too, and what is bought beyond that is wear.
 //! * The sum on its card is that of the last thing that was built there. So what was promised at the beginning is kept here.
 //!
+//! * In a small shop nobody is paid for the hours of its masters, and what hands and boys eat at their table is paid at home. Its founder had reckoned a wage for every
+//!   hour. So both are taken off here as well, or every shop would do better than its sum by the hours of whoever sits in it, and people would hear of a success.
+//!
 //! **In what coin buys.** Where all prices rise every works takes more pounds than its founder thought, and nobody would be the richer for founding another. So the
 //! promise rises with them ([`cost::dearer`]).
 //!
@@ -108,7 +111,7 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
     p.joins = joins;
     for j in &come { p.and(j); }
     let m = &w.accounts.month;
-    let kept = m.sales - m.goods - m.wages - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
+    let kept = m.sales - m.goods - m.wages - m.own - m.table - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
     let years = (look.day - p.seen).max(0) as f64 / DAYS_IN_YEAR as f64;
     // What a thing brings in rises with all prices, and nobody has done better for that. So the promise is kept in what coin buys (treaty 209).
     let dearer = 1.0 + cost::dearer(look) * years;

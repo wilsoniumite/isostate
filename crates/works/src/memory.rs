@@ -410,8 +410,10 @@ pub struct Flows {
     /// Interest and what was paid back. It is no cost of the works but the lenders' part of
     /// what it leaves over, so it is not taken off what the works earns.
     pub lenders: f64,
-    /// What the hours of masters were worth to them, which nobody has paid; and what they have taken home. That is their living.
+    /// What the hours of masters were worth to them, which nobody has paid, and how many hours that was; and what they have taken home, less what they have brought
+    /// from there. That is their living.
     pub own: f64,
+    pub gave: f64,
     pub home: f64,
     /// And what hands and boys who live with them cost them there.
     pub table: f64,
@@ -706,6 +708,7 @@ impl Accounts {
         glide(&mut self.year.mending, &mut self.month.mending);
         glide(&mut self.year.lenders, &mut self.month.lenders);
         glide(&mut self.year.own, &mut self.month.own);
+        glide(&mut self.year.gave, &mut self.month.gave);
         glide(&mut self.year.home, &mut self.month.home);
         glide(&mut self.year.table, &mut self.month.table);
     }
