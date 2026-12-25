@@ -19,7 +19,7 @@ all of them would be some third less, and a single run lies up to a tenth beside
 
 Year by year on planet 7, 1750 to 1754: 39, 54, 68, 73, 76 before, and 38, 51, 60, 61, 62 after. From the third year to the fifth that is 4 in 100 more, for 3 in 100 more people. The aim, a fourth year that is a third quicker, is not reached.
 
-**Why it grew.** Two in three of the merchants' houses were dead and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
+**Why it grew.** Three in five of the merchants' houses did not earn half a living and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
 empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
 their number settles.
 
