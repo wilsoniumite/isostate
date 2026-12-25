@@ -369,8 +369,9 @@ impl Country<'_> {
         let mut stands = |of: usize, could: f64, run: f64, bill: f64, purse: f64| {
             let part = bill / whole;
             // Where he digs for himself the sum is that of the furnace and the pits together, and here each keeps books of its own.
+            // And what would lose by the plain sum could stand still ([`crate::came`]).
             let takes = plan.makes * plan.left / plan.hopes;
-            let promise = if of == plan.of && plan.own.is_empty() { Promise { outlay: plan.bill + plan.stock, earns: takes - plan.run * plan.makes, takes } } else { Promise::default() };
+            let promise = if of == plan.of && plan.own.is_empty() { Promise { outlay: plan.bill + plan.stock, earns: (takes - plan.run * plan.makes).max(0.0), takes } } else { Promise::default() };
             self.plants.push(Plant { of, could, run, opens: self.year + BUILT_IN, owners: owners.clone(), put_in: had * part, owes: (plan.bill - (had - plan.stock)).max(0.0) * part, purse, worked: 0.0, poor: 0, promise, from: self.year as f64 + BUILT_IN as f64 + plan.waits });
         };
         stands(plan.of, LEAST[plan.of] * plan.size * use_, plan.run, plan.bill - of_pits, plan.stock);

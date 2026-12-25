@@ -19,6 +19,9 @@
 //!
 //! **Against the plain sum.** He hoped for so many times what his sums said, and that is taken off again: what is told is how far sums can
 //! be believed.
+//! Where nothing would be left over without his hopes, the sum says that such a works had better stand still, and so that it will keep nothing. It does not
+//! say that it will lose so much every year. Or a works that stands cold would have done better than it promised, and people would hear of a
+//! success.
 //!
 //! **Whose sum counts.** Of whoever founded something new, put something else into old walls, bought an old works, or joined a row of
 //! small ones with one more. What a works adds by itself is weighed by what it saves and not by what it sells for, and nobody could read in its books whether that came
@@ -72,7 +75,7 @@ impl Promised {
             from: look.day + (p.months / 12.0 * DAYS_IN_YEAR as f64).ceil() as i32,
             plant,
             outlay: p.outlay(),
-            earns: p.earns - (p.price_left * p.makes - takes),
+            earns: (p.earns - (p.price_left * p.makes - takes)).max(0.0),
             takes,
             machines: (p.stock - first).max(0.0),
             seen: look.day,
