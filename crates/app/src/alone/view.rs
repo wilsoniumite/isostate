@@ -201,6 +201,8 @@ fn run(args: &mut Args) -> Result<(), String> {
         let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
         return with_pages(&mut painter, None, shelf, &cameras.iter().collect::<Vec<_>>(), size, &file_of);
     }
+    // A town for a look needs no more than a day. A kept game has one, and may have begun long after the first year.
+    let is_kept = kept.is_some();
     let player = match kept {
         Some(folder) => {
             args.done()?;
@@ -215,7 +217,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             Player::begin_in(setup.game("Trial"), &folder)
         }
     };
-    let date = date.or(a_town.is_some().then(|| Day::of(calendar::FIRST_YEAR, Month(2), 1)));
+    let date = date.or((a_town.is_some() && !is_kept).then(|| Day::of(calendar::FIRST_YEAR, Month(2), 1)));
     let mut sight = bring_to(&player, date, &edits)?;
     if let Some(a) = &a_town {
         let (with, at) = a_town::put(&sight, a)?;
