@@ -142,7 +142,8 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     let mut kinds: BTreeMap<BuildId, f64> = BTreeMap::new();
     let mut ages: BTreeMap<i32, f64> = BTreeMap::new();
     let mut lords: BTreeMap<Party, f64> = BTreeMap::new();
-    for s in t.streets.iter().filter_map(|s| look.land.streets.get(*s)).filter(|s| s.gone.is_none()) {
+    let of_the_town = |s: &&StreetId| me.streets.get(**s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
+    for s in t.streets.iter().filter(of_the_town).filter_map(|s| look.land.streets.get(*s)).filter(|s| s.gone.is_none()) {
         for h in &s.houses {
             let rooms = homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
             *kinds.entry(h.build).or_default() += rooms;

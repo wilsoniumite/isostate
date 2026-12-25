@@ -131,10 +131,27 @@ each in the code first: some were done by their owner in the same hour.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
-* **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
-  Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
-  evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
-  the small region of planet 7, 10 on all of it. The largest town of planet 7 still went from 16,126 to 10,094 or fewer in 1750.
+* **Towns lost people to the land, and do no more** (25 December, `towns_hold`; `iso-run streets` tells month by month who lives in the streets and who on the land, whether heads, streets or
+  rooms elsewhere made the difference, who came and went, who was born and died there, what each town makes; treaty **Where somebody has his room**). In Averil Taronmeet went from 26,645 people in its first week to 16,081 in June 1750, and its streets
+  had been laid for some 15,700: nobody had gone. (1) Servants were counted by the rooms of the few of their trade who rent, and on the first evening nearly all of them were taken to live in, so three stood in a room. (2) Every room of a
+  market was like any other, so a clerk whose lease ended got one in some village: of the clerks, doctors and officers of planet 5 86 in 100 lived in its towns in January and 35 in December, and twice as many farmhands. (3) On the first evening the streets were filled to the last room while three in ten stood empty in the villages. Now:
+
+  | in the streets, of 100 people | 1 January 1750 | end of June | end of December | end of 1751 |
+  |---|---|---|---|---|
+  | Averil, before | 21.6 | 12.4 | 12.8 | |
+  | Averil | 11.9 | 12.0 | 12.4 | 12.0 |
+  | planet 5, before | 14.1 | 11.4 | 11.0 | |
+  | planet 5 | 10.4 | 11.6 | 11.0 | 11.4 |
+  | planet 7, before | 13.6 | 10.9 | 11.5 | |
+  | planet 7 | 10.9 | 11.3 | 11.7 | 11.8 |
+
+  Left open: (a) **Nobody builds in the streets of a town.** There a room lets for a quarter to a third more than in a village and for two or three times what a new one costs a year, and in three years 14 to 16 rooms were built in the streets of five towns beside 1,600 (two years, planet 5) and 2,500 (planet 7) in the lanes. So a town holds and
+  does not grow: by 1757 the country has a tenth more people and its towns none, and of a hundred people 9.5 live there. In the lanes stand sod houses, quickly made; the houses of a town wait for glass, doors and sawn timber behind a queue that the villages began in the first weeks (`would_come`). Tried and taken back: whoever builds where rents are higher counts
+  only those in the line before him who build there too. A tenth of the town's rooms was begun, 4 to 9 in 100 of them were finished in two years, and more old houses made way for them than new ones stood. It begins with the joiner (see *houses_finished*). (b) What the plan of the first day gives a head in rooms is less than what
+  stands there (see *A roof of one's own*, a), so in Averil three rooms in ten are empty in the first week, in streets and lanes alike, and let by June. (c) `STREETS_OR_LANES` (how unlike families are in what the one or the other is worth to them) and `MOVES_FOR_WORK_WEEKS` are guesses that carry weight. (d) Merchants let two in three of their carters go
+  between January and April 1750 (59,900 hours a day in the streets of planet 5, 22,600 in April): that is most of the work that is only in a town, and the first day may give them too many (`trade`). (e) A family is one lot: a carter's wife who spins goes where he goes, and a farmer's daughter in service in the town
+  is of the town only while she lives in. (f) A town of 1750 bears 45 and buries 35 to 46 of a thousand in a year, the land 43 and 24 to 27, so it takes in a few and hardly lives by them yet. (g) Who comes from another market comes to its streets and villages alike; `moving.rs` looks at all empty rooms and not at those near his work.
+  England about 1750 had 15 to 21 in 100 in towns of over 5,000, a tenth of all in London; no region has such a town, so 12 in 100 is no fault by itself (`IN_TOWNS`).
 * **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
   (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
   asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) Founders elsewhere do not know of a mill that was begun since
