@@ -95,9 +95,6 @@ impl Told {
 
     pub fn short_of(&self, of: Of) -> Option<&Short> { self.short.binary_search_by_key(&of, |s| s.0).ok().map(|n| &self.short[n].1) }
     pub fn shorts(&self) -> &[(Of, Short)] { &self.short }
-    /// What was out in one way and lost, for each pound of those who had any out, and how many pounds those own.
-    pub fn lost(&self, on: On) -> (Risked, f64) { (self.lost[on as usize], self.had[on as usize]) }
-    pub fn is_empty(&self) -> bool { self.short.is_empty() && self.had.iter().all(|h| *h <= 0.0) }
 }
 
 /// What somebody has heard: of his own town, and of all others together. Each word weighs as far as he hears those who say it.

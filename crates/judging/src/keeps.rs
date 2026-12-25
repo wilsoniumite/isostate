@@ -144,11 +144,10 @@ impl Short {
     }
 
     /// Beside what stands here already what others have been through, as far as one hears them: every year of theirs is
-    /// that part of a year more. The worst that anybody tells of is remembered as it was, and by whom one hears the most of.
+    /// that part of a year more. Which of them had it worst is asked of what they tell and not of this sum.
     pub(crate) fn and(&mut self, other: &Short, part: f64) {
         let part = part.max(0.0) as f32;
         for (mine, theirs) in [(&mut self.years, other.years), (&mut self.times, other.times), (&mut self.weeks, other.weeks), (&mut self.paid, other.paid)] { *mine += theirs * part; }
-        if other.worst * part > self.worst { (self.worst, self.since) = (other.worst * part, other.since); }
         self.day = self.day.max(other.day);
     }
 
