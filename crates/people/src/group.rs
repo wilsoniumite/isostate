@@ -541,8 +541,15 @@ impl Group {
     /// Which goods its benches make or work up.
     pub fn worked(&self) -> Worked {
         let mut worked = Worked::default();
-        for b in &self.benches { b.touches(|good| worked.0[good.index() / 64 % GOODS_64] |= 1 << (good.index() % 64)); }
+        for b in &self.benches { b.touches(|good| worked.puts(good)); }
         worked
+    }
+    /// Stuff that more than one of its benches takes.
+    pub fn shared_stuff(&self) -> Worked {
+        let (mut once, mut twice) = (Worked::default(), Worked::default());
+        if self.benches.len() < 2 { return twice; }
+        for (good, _) in self.benches.iter().flat_map(|b| &b.needs) { if once.has(*good) { twice.puts(*good) } else { once.puts(*good) } }
+        twice
     }
     /// Hours a day under promises, in its own trade and in others.
     pub fn at_work(&self) -> [f32; 2] {
@@ -671,6 +678,7 @@ const GOODS_64: usize = 8;
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Worked([u64; GOODS_64]);
 impl Worked {
+    fn puts(&mut self, good: GoodId) { self.0[good.index() / 64 % GOODS_64] |= 1 << (good.index() % 64); }
     pub fn has(&self, good: GoodId) -> bool { self.0[good.index() / 64 % GOODS_64] >> (good.index() % 64) & 1 == 1 }
 }
 

@@ -189,24 +189,23 @@ pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
 }
 
 /// On the market day of each good: what the ground has borne beyond their own needs.
-pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
+pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[std::cell::OnceCell<Worked>], tray: &mut Tray) {
     let food = ctx.kit.food;
     // What is grown and meets today: three or four things, where sixty lie in a house. In the order in which they lie there.
     let today: Vec<GoodId> = ctx.look.facts.goods.ids().filter(|g| ctx.kit.grown.get(g.index()).copied().unwrap_or(false) && town.shelf.meets_today(ctx, ctx.look.facts.ware(facts::Ware::Good(*g)))).collect();
     if today.is_empty() { return; }
-    for g in groups {
+    for (g, worked) in groups.iter().zip(worked) {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
         if ctx.look.board.holds(g.id).is_none() && g.own.over <= 0.0 { continue; }
         // Whoever has less in his purse than a quarter's rent sells quicker.
         let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
-        let mut worked = None;
         // Each kind of corn in the measure in which it lies there. That takes a look at the whole larder, and is asked only when there is some of it.
         let mut part = None;
         for &good in &today {
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
             let there = ctx.look.books.has(store, good).to_f64();
             if there <= 0.0 { continue; }
-            let worked = &*worked.get_or_insert_with(|| g.worked());
+            let worked = worked.get_or_init(|| g.worked());
             let there = there - g.benched_of(worked, good, there);
             let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
