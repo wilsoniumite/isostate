@@ -43,6 +43,8 @@ pub(crate) struct Kit {
     pub digs: Vec<RecipeId>,
     /// What is made at home of food that would spoil, so that it keeps, and what it is made of ([`crate::putting_by`]).
     pub puts_by: Vec<(RecipeId, GoodId)>,
+    /// By [`GoodId`]: is it made so? Whoever has more of it than he eats sells it as he sells his corn.
+    pub put_up: Vec<bool>,
     /// The most of a want that what comes for nothing takes the place of ([`AT_MOST_FREE`]).
     pub most_free: f64,
     pub food: Option<usize>,
@@ -448,6 +450,7 @@ impl Kit {
         };
         let service = all.recipes.iter().filter_map(|(_, r)| done(r)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect::<Vec<_>>();
+        let puts_by = crate::putting_by::ways(all, &crafts, &grown);
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
         let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));
@@ -474,7 +477,8 @@ impl Kit {
             gates,
             slots,
             trades,
-            puts_by: crate::putting_by::ways(all, &crafts, &grown),
+            put_up: puts_by.iter().fold(vec![false; all.goods.len()], |mut is, (r, _)| { is[all.recipes[*r].main().index()] = true; is }),
+            puts_by,
             grown,
             crafts,
             digs,

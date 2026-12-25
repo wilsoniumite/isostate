@@ -202,7 +202,7 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         let over = food.map_or(0.0, |f| g.own.over as f64 * town.shelf.aisles[f].least);
         let pressed = if lacks <= 0.0 { 0.0 } else if over > 0.0 { (lacks / over).min(1.0) } else { 1.0 };
         for &(good, amount) in &ctx.look.books.store(store).goods {
-            if !ctx.kit.grown.get(good.index()).copied().unwrap_or(false) { continue; }
+            if ![&ctx.kit.grown, &ctx.kit.put_up].iter().any(|is| is.get(good.index()).copied().unwrap_or(false)) { continue; }
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
             if !town.shelf.meets_today(ctx, ware) { continue; }
             let there = amount.to_f64();

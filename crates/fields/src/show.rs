@@ -173,7 +173,7 @@ fn timber(f: &Fields, lay: &Lay, i: usize) -> f64 {
 pub(crate) fn card(f: &Fields, look: &Look, thing: Thing) -> Option<Card> {
     let blocks = match thing {
         Thing::Tract(t) => tract(f, f.lie(look), look, t.index())?,
-        Thing::Town(t) => town(f, t)?,
+        Thing::Town(t) => town(f, look, t)?,
         Thing::Plant(p) => plant(f, look, p)?,
         Thing::Animal(a) => animal(f, f.lie(look), look, a)?,
         _ => return None,
@@ -189,7 +189,7 @@ pub(crate) fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.
 
 /// Who holds the fields of a town: its families, on ground of their own or let to them, and the
 /// farm that hires.
-fn town(f: &Fields, id: TownId) -> Option<Vec<Block>> {
+fn town(f: &Fields, look: &Look, id: TownId) -> Option<Vec<Block>> {
     let tf = f.towns.get(id.index()).filter(|t| t.alive && t.farmed_ha > 0.05)?;
     let s = &tf.small;
     let common: f64 = (0..f.farms.len()).filter(|i| f.town_of[*i] == id.0).map(|i| f.ground[i][COMMON] as f64).sum();
@@ -206,7 +206,23 @@ fn town(f: &Fields, id: TownId) -> Option<Vec<Block>> {
         out.push(number("fields.holds.brings", brings, Unit::PoundsAYear));
         if clears > 100.0 { out.push(number("fields.holds.clears", clears, Unit::Hours)); }
     }
+    out.extend(barns(f.lie(look), look, id, tf));
     Some(out)
+}
+
+/// The corn that lies in a town and what it is worth to keep it, the kinds of which most lies there first.
+fn barns(lay: &Lay, look: &Look, id: TownId, tf: &TownFarm) -> Option<Block> {
+    let mut there: Vec<(f64, usize)> = lay.corn.iter().map(|(k, _)| *k as usize).filter_map(|k| {
+        let line = look.board.wares.row(id).get(look.facts.ware(facts::Ware::Good(lay.goods[k])).index())?;
+        let lies = tf.lies.get(k).filter(|l| l.every > 0.0 && l.weeks >= 1.0 && l.weeks.is_finite())?;
+        Some((lies.weeks * line.used.to_f64() * tf.keeps[k] as f64, k)).filter(|x| x.0 > 0.0)
+    }).collect();
+    there.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let to: Vec<(Thing, Option<Said>)> = there.into_iter().take(4).map(|(_, k)| {
+        let word = if tf.lies[k].over() > 0.1 { "fields.barns.over" } else { "fields.barns.lasts" };
+        (Thing::Good(lay.goods[k]), Some(Said::new(word).with(Arg::Number(tf.lies[k].weeks.round(), Unit::Weeks)).with(Arg::Price(Price::from_f64(tf.keeps[k] as f64)))))
+    }).collect();
+    (!to.is_empty()).then(|| Block::Links { term: "fields.barns".into(), to })
 }
 
 fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {

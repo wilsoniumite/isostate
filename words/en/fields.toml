@@ -196,3 +196,7 @@
 "tip.fields.holds.brings" = "What the families' ground and beasts have brought into their houses in a year, at the prices of the town."
 "fields.holds.clears" = "Still to be cleared"
 "tip.fields.holds.clears" = "Hours of felling, grubbing and breaking that families have before them on ground they took from the wild."
+"fields.barns" = "Corn in the barns"
+"tip.fields.barns" = "How long the corn would last that lies in all the barns, ricks and shops of the town. A farmer sells a tonne for no less than it is worth to him to keep it: what he thinks it will fetch later, less the wait, the rot and the room. So a cheap year fills the barns, and a dear one empties them."
+"fields.barns.lasts" = "for {0}; worth {1} to keep"
+"fields.barns.over" = "for {0}, more than goes before the harvest; worth {1} to keep"
