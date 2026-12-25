@@ -1,0 +1,62 @@
+//! What each merchant house lives on, for `iso-run shops` and whoever wants to know whether a town has too many of them.
+
+use crate::Trade;
+use crate::common::{WEEKS_IN_YEAR, wage};
+use crate::house::Founder;
+use base::*;
+use board::Look;
+
+/// One house as it stands today. Pounds a year where nothing else is said.
+#[derive(Clone, Debug)]
+pub struct Shop {
+    pub id: MerchantId,
+    pub town: TownId,
+    /// The families of goods that it deals in, by their names in the facts.
+    pub families: Vec<String>,
+    /// Who opened it on his own: `clerk`, `carrier` or `drover`. None for those of the first day and what came out of them.
+    pub set_up: Option<&'static str>,
+    pub since: Day,
+    /// It has not found its partners yet.
+    pub waits: bool,
+    /// What it sells, and what it adds to the price of that, which is what it goes by when it takes stock; what it really gained by its last
+    /// reckonings; and what feeds one family there.
+    pub sells: f64,
+    pub adds: f64,
+    pub gains: f64,
+    pub living: f64,
+    /// Pounds that lie in its purses and on its shelves, and all it has less what it owes.
+    pub coin: f64,
+    pub stock: f64,
+    pub worth: f64,
+    /// Desks, shelves, and those among them on which it sells.
+    pub desks: u32,
+    pub shelves: u32,
+    pub selling: u32,
+}
+
+impl Trade {
+    /// Every house that stands, in the order in which they began.
+    pub fn shops(&self, look: &Look) -> Vec<Shop> {
+        self.houses.iter().filter(|h| h.gone.is_none()).map(|h| {
+            let sells: f64 = h.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * WEEKS_IN_YEAR;
+            Shop {
+                id: h.id,
+                town: h.home(),
+                families: h.families.iter().filter_map(|f| self.common.families.get(*f as usize)).map(|f| f.name.clone()).collect(),
+                set_up: h.set_up.map(|f| match f { Founder::Clerk => "clerk", Founder::Carrier => "carrier", Founder::Drover => "drover" }),
+                since: h.since,
+                waits: h.venture.is_some(),
+                sells,
+                adds: sells * h.habit.margin.max(0.0),
+                gains: h.gains as f64,
+                living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()),
+                coin: h.coin(look).to_f64(),
+                stock: h.stock(look),
+                worth: h.worth as f64,
+                desks: h.desks.len() as u32,
+                shelves: h.shelves.len() as u32,
+                selling: h.shelves.iter().filter(|s| s.sells > 0.0).count() as u32,
+            }
+        }).collect()
+    }
+}

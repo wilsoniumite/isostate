@@ -40,6 +40,9 @@ pub(crate) struct Of {
     /// Of those owed to them, the savings books. A landlord has a thousand leases, and is asked before
     /// each payment what the bank keeps for him.
     pub saves: Vec<DealId>,
+    /// Of what they owe and of what is owed to them, goods had on trust. Before each market everybody is asked for these alone, and a mill
+    /// owes wages to a hundred hands beside.
+    pub on_trust: [Vec<DealId>; 2],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -95,6 +98,10 @@ impl Index {
             put_in(&mut self.savings, id);
             put_in(&mut self.of_mut(deal.to).saves, id);
         }
+        if matches!(deal.terms, Terms::Trust { .. }) {
+            put_in(&mut self.of_mut(deal.from).on_trust[0], id);
+            put_in(&mut self.of_mut(deal.to).on_trust[1], id);
+        }
     }
     pub fn unlink(&mut self, id: DealId, deal: &Deal) {
         take_out(&mut self.of_mut(deal.from).owes, id);
@@ -102,6 +109,10 @@ impl Index {
         if matches!(deal.terms, Terms::Savings { .. }) {
             take_out(&mut self.savings, id);
             take_out(&mut self.of_mut(deal.to).saves, id);
+        }
+        if matches!(deal.terms, Terms::Trust { .. }) {
+            take_out(&mut self.of_mut(deal.from).on_trust[0], id);
+            take_out(&mut self.of_mut(deal.to).on_trust[1], id);
         }
     }
 

@@ -16,7 +16,53 @@
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, UnsafeCell};
 use std::ptr::null_mut;
-use std::sync::{Mutex, PoisonError};
+#[cfg(target_os = "macos")]
+use lock::Mutex;
+#[cfg(not(target_os = "macos"))]
+use std::sync::Mutex;
+use std::sync::PoisonError;
+
+/// On a Mac the lock of the standard library asks for memory the first time it is taken, and whoever is asked for
+/// memory is us: the program called itself until its stack was full, before it had done anything at all
+/// (25 December 2026). This one is a flag and nothing else. It is held for two or three steps, so whoever
+/// finds it taken looks again, and after some looks lets others go first.
+#[cfg(target_os = "macos")]
+mod lock {
+    use std::cell::UnsafeCell;
+    use std::ops::{Deref, DerefMut};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    pub struct Mutex<T> { taken: AtomicBool, what: UnsafeCell<T> }
+    pub struct Held<'a, T>(&'a Mutex<T>);
+
+    // SAFETY: what lies in it is only reached through `Held`, and there is one of those at a time.
+    unsafe impl<T: Send> Sync for Mutex<T> {}
+
+    impl<T> Mutex<T> {
+        pub const fn new(what: T) -> Mutex<T> { Mutex { taken: AtomicBool::new(false), what: UnsafeCell::new(what) } }
+        /// It never fails, and is written as the other one so that whoever takes it need not know which it is.
+        pub fn lock(&self) -> Result<Held<'_, T>, std::sync::PoisonError<Held<'_, T>>> {
+            let mut looks = 0u32;
+            while self.taken.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+                looks += 1;
+                if looks % 64 == 0 { std::thread::yield_now() } else { std::hint::spin_loop() }
+            }
+            Ok(Held(self))
+        }
+    }
+    impl<T> Deref for Held<'_, T> {
+        type Target = T;
+        // SAFETY: whoever has this holds the lock.
+        fn deref(&self) -> &T { unsafe { &*self.0.what.get() } }
+    }
+    impl<T> DerefMut for Held<'_, T> {
+        // SAFETY: as above.
+        fn deref_mut(&mut self) -> &mut T { unsafe { &mut *self.0.what.get() } }
+    }
+    impl<T> Drop for Held<'_, T> {
+        fn drop(&mut self) { self.0.taken.store(false, Ordering::Release); }
+    }
+}
 
 /// The memory of a program: `#[global_allocator] static MEMORY: Memory = Memory;`
 pub struct Memory;
