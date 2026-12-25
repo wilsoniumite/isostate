@@ -33,6 +33,7 @@ builders and readers reported is in `.claude/reports/`.
 | `under_way.sh` | every copy, its branch, how far it is from `main`, when it was last touched: ask it and no page |
 | `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
 | `prove.sh NAME BEFORE` | builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
+| `weigh.py PLACE LUCKS BEFORE AFTER` | lays the runs of `lives.sh` side by side over several kinds of luck and says whether a difference is more than luck; hold a change against the program it goes into |
 | `alike.sh OLD NEW` | for what should change no history: six countries, the same to the last bit or not; two minutes |
 | `eyes.py`, `keep.py`, `number_treaties.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
 
@@ -81,4 +82,5 @@ before every merge that touches the first day or a purse: 0.12.0 passed every sm
 - Windows Defender once took a fresh build of ours for a trojan (a false alarm; Stella chose quarantine). Never restore what it put away, add exceptions or change its settings: that is hers. If a build vanishes or a run ends without a
   word, look for its log ids 1116 and 1117 first.
 - A figure measured on a branch does not hold for `main`: write figures in `ROADMAP.md` from the merged program, with the commit beside them.
-- One run is no proof. A country's hunger swings twofold with the luck: run two or three lucks of both programs before you believe a difference, or call it a fault.
+- One run is no proof. A country's hunger swings twofold with the luck: weigh six lucks of both programs (`weigh.py`) before you believe a difference, or call it a fault. The cool country (`c`) shows every small change most.
+- Two pieces that are right by themselves can make a fault together. After joining large ones walk through the first minutes (`first_minutes.txt`) and look at the pictures.

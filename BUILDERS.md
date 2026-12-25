@@ -72,6 +72,12 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    and after, where it says that no history changes), and tag it `ready/PIECE-1`, `ready/PIECE-2` (`git tag ready/PIECE-1 HASH`).
    Whoever merges looks for these tags each time and takes such commits in by themselves; name them at the top of your report too. On 24 December
    2026 a commit that made everybody's builds three times cheaper lay finished for two and a half hours because nobody knew of it.
+   **Never `git stash`.** There is one list of stashes for all copies of the project, and a `pop` takes whatever lies on top, which may be somebody
+   else's afternoon. Commit on your branch what you want to put aside, or keep it as a patch in your scratch folder.
+   **One run is no proof.** Hunger swings twofold with the luck. Weigh with several kinds of it, against the program your change goes into and not against
+   an older one (`scratch/manager/lives.sh` and `weigh.py`): on 25 December 2026 a mend was called harmful beyond doubt because it had been held against the wrong program.
+   While you work the manager may leave a file `FROM_THE_MANAGER.txt` in your scratch folder: what has been seen of your work since, for you to check.
+   It changes neither your task nor these rules.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
    fault: on 24 December 2026 it took a fresh build of ours for a trojan by a machine's guess and put it away
    in the middle of a run. Its log says so (PowerShell: `Get-WinEvent` on `Microsoft-Windows-Windows
