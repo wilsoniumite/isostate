@@ -45,9 +45,9 @@ that they work up.
     run,
 };
 
-const COLUMNS: [&str; 35] = [
+const COLUMNS: [&str; 38] = [
     "people", "hungry", "corn_dear", "lies", "would", "times", "weeks", "fear", "fear_poor", "fear_well_off", "heard", "coin_weeks", "loses_safe", "loses_venture", "loses_share", "asks_safe", "asks_venture", "stuff_would", "stuff_times", "stuff_weeks", "real_wage", "vain_to_keep", "for_hearsay", "said_safe", "said_venture", "said_share", "said_trust",
-    "loses_bank", "said_bank", "bank_pays", "saved", "notes", "came", "came_best", "came_worst",
+    "loses_bank", "said_bank", "bank_pays", "saved", "notes", "came", "came_best", "came_worst", "saved_banks", "till", "own",
 ];
 
 fn run(args: &mut Args) -> Result<(), String> {
@@ -153,6 +153,11 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
         let theirs = board.banks.iter().find(|b| b.1.town == t && b.1.serves()).map(|b| b.1);
         let bank = theirs.map(|b| b.asks);
         let of_house = |f: &dyn Fn(&board::BankLine) -> f64| theirs.filter(|b| b.door == board::Door::Open).map_or(f64::NAN, f);
+        // Of what lies there, the part that other banks keep there.
+        let of_banks = board.banks.iter().find(|b| b.1.town == t && b.1.serves()).map_or(f64::NAN, |(id, _)| {
+            let books = world.books();
+            books.owes(Party::Bank(id)).into_iter().map(|d| books.deal(d)).filter(|d| matches!(d.to, Party::Bank(_))).map(|d| if let books::Terms::Savings { owed } = d.terms { owed.to_f64() } else { 0.0 }).sum::<f64>()
+        });
         // What is heard of works: of all that was founded, and of the kind that did best and worst.
         let came = |kind: Key| board.hopes(world.givens(), t, LivesOn::Business, kind, &Default::default(), 0.0);
         let kinds = facts.goods.iter().map(|g| came(key_of(&g.1.family))).fold([f64::MIN, f64::MAX], |a, x| [a[0].max(x), a[1].min(x)]);
@@ -162,7 +167,7 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
             heads, living.hungry as f64, if usual > 0.0 { (now / usual).exp() } else { f64::NAN }, lies / heads.max(1.0) / (0.71 / 52.0), mean(house[0], house[3]), mean(house[1], house[3]), mean(house[2], house[3]),
             mean(fear, heads), mean(poor[0], poor[1]), mean(well[0], well[1]), living.larder.heard as f64, mean(purse[0], purse[1]), mean(loses[On::Safe as usize], has), mean(loses[On::Venture as usize], has), mean(loses[On::Share as usize], has),
             bank.map_or(f64::NAN, |b| b[0] as f64), bank.map_or(f64::NAN, |b| b[1] as f64), mean(stuff[0], stuff[3]), mean(stuff[1], stuff[3]), mean(stuff[2], stuff[3]), living.real_wage as f64, mean(vain[0], vain[1]), living.larder.for_hearsay as f64, said(On::Safe, &cost::LOSES_SAFE), said(On::Venture, &cost::LOSES_VENTURE), board.first_lost(world.givens(), t, LivesOn::Business, On::Share, 0.0, Default::default()), said(On::Trust, &cost::BAD_DEBTS),
-            mean(loses[On::Bank as usize], has), board.first_lost(world.givens(), t, LivesOn::Business, On::Bank, 0.0, Default::default()), of_house(&|b| b.pays as f64), of_house(&|b| b.owes_savers.to_f64()), of_house(&|b| b.notes.to_f64()), came(Key(0)), kinds[0], kinds[1],
+            mean(loses[On::Bank as usize], has), board.first_lost(world.givens(), t, LivesOn::Business, On::Bank, 0.0, Default::default()), of_house(&|b| b.pays as f64), of_house(&|b| b.owes_savers.to_f64()), of_house(&|b| b.notes.to_f64()), came(Key(0)), kinds[0], kinds[1], of_banks, of_house(&|b| b.till.to_f64()), of_house(&|b| b.own.to_f64()),
         ]));
     }
     out

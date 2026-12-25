@@ -14,6 +14,9 @@
 //!   pounds of them as were in the plan are outlay here too, and what is bought beyond that is wear.
 //! * The sum on its card is that of the last thing that was built there. So what was promised at the beginning is kept here.
 //!
+//! **In what coin buys.** Where all prices rise every works takes more pounds than its founder thought, and nobody would be the richer for founding another. So the
+//! promise rises with them ([`cost::dearer`]).
+//!
 //! **Against the plain sum.** He hoped for so many times what his sums said, and that is taken off again: what is told is how far sums can
 //! be believed.
 //!
@@ -104,6 +107,10 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
     let m = &w.accounts.month;
     let kept = m.sales - m.goods - m.wages - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
     let years = (look.day - p.seen).max(0) as f64 / DAYS_IN_YEAR as f64;
+    // What a thing brings in rises with all prices, and nobody has done better for that. So the promise is kept in what coin buys (treaty 209).
+    let dearer = 1.0 + cost::dearer(look) * years;
+    (p.earns, p.takes) = (p.earns * dearer, p.takes * dearer);
+    p.joins.iter_mut().for_each(|j| (j.earns, j.takes) = (j.earns * dearer, j.takes * dearer));
     // What was promised only from a day in the middle of the month on is held against that part of it.
     let held = if look.day <= p.from { 0.0 } else { ((look.day - p.from) as f64 / (look.day - p.seen).max(1) as f64).min(1.0) };
     (p.stock, p.seen) = (w.tab.stock, look.day);
