@@ -1313,39 +1313,33 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* The page of beginnings says since 25 December that a country from 1890 on and new land do not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`, `begin.new_land.yet`).
+* The page of beginnings says since 25 December that a country from 1890 on does not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`).
   **Whoever mends one of them takes its line away.**
 * **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
   were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
   field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is
   not looked into: the purses of a planned year are settled in six rounds, rent and the rest in turns (`people/usual.rs`, `buys`), and a few in a hundred still cost more than they have.
-* The world does not stop and the books balance, but its works do. Of 699,000 people of 1950 226,000 are at work on the
-  first day, 424,000 after a month and 393,000 after three. Works that do less than a tenth of what they could: about
-  one in ten on the first day and after a month, and after three months half in 1750, four in ten in 1800 and 1850,
-  three quarters in 1900 and nine tenths in 1950 and 1990. The later the year, the more a works needs from others, and
-  one that lacks one thing leaves the next without. By then some people go hungry and some take ship: of a thousand in 1990
-  nine are gone after the quarter.
-* The plan of a later year closes less well than that of 1750 since food is a matter of taste (`households`): of all that is
-  used it has 71 in 100 in 1900 and 82 in 1950 and 1990, and 92 in 1750. A head is meant to eat 170 to 240 kg of meat, the
-  beasts to be fed on 4 to 7 tonnes of sugar beet for each, and a third of that grows.
-* Whoever opens later begins with the year of work of 1750 (`cost::usual_year`), as far as the law of the day lets him: the
-  custom has not moved in the years between, though `hours::through_the_years` could say how.
-* Seen in 1950: five post offices with petrol, paper and hands did nothing for three months, because each wanted
-  five megawatt hours at 0.011 pounds and the power station asked 0.024. That is a tenth of a pound against 180 that
-  the post would have brought. A works offers for each thing by its weight in the bill (treaty 31), so it stands still for
-  the smallest of them. And the power station asks four times the price of the plan as long as it runs at a quarter.
-* Those that stand still from the first day (sulphuric acid, manganese, fluorite, pyrolusite, cement) are too large for what is
-  asked of them. The plan gives nearly every town a plant of its own, and the smallest there is could make fifty times what a
-  town of 1950 uses: 0.4 kg of acid a head and year. So each asks half as much again as the plan reckoned,
-  and sells nothing. Whether the plan does not think acid worth sending to the next town (`travels` in `works/usual.rs`) or
-  takes a bench at home for the smallest plant (`least`) nobody has looked. That the country uses so little acid and
-  cement is another question.
+* **The works of a later year still stop in the ninth week**, and why is half found (`late_works`, 25 December). On planet 7, 1950, a tenth of them do less than a tenth of what they could on the first day, one in seven after six weeks, and six in ten in the
+  middle of March (`iso-run morning --from 1950 --streams --days 0,14,42,70`). In a whole year it is better than it was: of works with ground of their own 63 to 78 in 100 stood still at the end of 1950 and now 63 to 71, those without goods to work up are half as
+  many (three kinds of luck on planet 7, two on planet 5; `iso-run run --works`). **What was tried and is not it:** ventures (with `INTO_ONE` at nought the same works stop on the same days), the price of coal, the fuel of the grates, the stock of the works. **What is seen:** families
+  have as much of every want as the plan gives them and buy a third of what it sells them, for they live on what lies in the house: sugar for 45 days on the first morning and for 11 in March, clothes 61 and 27, shoes 69 and 31. They begin with what they would keep at the usual price and by the
+  patience of everybody (`people/opening.rs`, `laid_in`), and as soon as a thing costs a little more than usual they would keep nothing of it (`judging::keeps_at`: a twentieth dearer counts as nine tenths of its price a year). The shops sell half, the works that made it send
+  half of their hands home, and those who made the yarn sell nothing. In 1750 the same happens, and less of it: 84 in 100 of the plan are used in the first two weeks and 66 in March. Whoever goes on should look there first.
+* **A family saves two thirds of what comes in through the first six weeks of 1950** and has as much as it wants; the plan has it spend all but a tenth. That is the same thing seen from the purse.
+* The plan of a later year closes as well as that of 1750 since 25 December: 96 to 99 in 100 of all that is used, 36 to 68 kg of meat a head, half a tonne to a tonne of sugar beet, in 1850, 1900, 1950 and 1990 on both small planets.
+  What was wrong in it is told in TREATIES.md (*A price of the plan can fall*, *Not every furnace burns the same*, *As deep as its years*). What it still has too much of is not known; nobody has held it against the tables of a real 1900 or 1950, but for coal:
+  1.2 tonnes a head in 1950 where Britain burned four.
+* Sixteen of the largest works of planet 5 in 1950 lack current at the end of the year for each that did not, and power stations lack coal while pits lack the coin to hire: a pit that has sold little for three months has nothing to pay a thousand hands with
+  when it is asked for ten times as much. A works offers for the smallest thing what stands still without it (`market_day::holds_up`), so that is no longer what stops them.
+* A works that has no wheel, and to which water would be cheapest, waits for a water wheel in a country where nobody makes any (four works of 1,897 in 1950): `cost::power` asks of the fuel whether it can be had, and not of the engine.
+* Those that stand still from the first day are telegraph offices, graphite, ethylene, candles and drainpipes, about 1 in 15 of all: the plan gives nearly every town a plant of its own, and the smallest there is could make many times what a town uses.
 * Owners live for 48 of 100 pounds of their income in rooms of their own houses in 1750, and for 17 to 31 in later years
   (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
   many hands idle.
-* No debts stand, and banks open by a sum a head that is meant for 1750. Companies that laid a railway in 1870 have
-  shares and no debts. The treasury and the councils have three months of what they pay in their chests; that of 1950 is
-  empty again after three months, since those who should pay taxes are out of work.
+* **No debts stand on the first day.** Companies that laid a railway in 1870 have shares and no debts, no farm has borrowed on its fields, no council on its waterworks, and all savings lie in drawers: in the first two weeks people carry
+  them to the bank. Banks there are as many as there were since 25 December, one in every town from 1812 on (`banks::LATER_BANKS`), but each begins with 10,000 pounds, which is meant for 1800. The treasury of 1950 holds since the year of work is that of 1950: 134,000 pounds on
+  the first day, never below 66,000 and 115,000 at the end of the year (planet 7, one kind of luck).
+* **No power line lies between two towns of a later first day**, for the plan has every town make its own current (`works/usual.rs`, `travels` leaves out what comes by wire). A company that opened the first line would find nobody who sells.
 * The years between are gone through for the country as one place. No town of it has shrunk, no pit has closed, no
   works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
   study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
@@ -1369,9 +1363,5 @@ the best patch there is shows in each square, and what the eye goes to is made f
   the sum took everybody who passes on the quietest stretch of the road between two towns. It takes those now who go from the one to
   the other (`Board::travels`, `traffic::case_by_air`), and between towns more than 100 km apart that is some 45 a month.
   Really people fly further than the ground reaches, and nobody here travels beyond its edge.
-* Pits are planned without asking whether the rope of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
   three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.
-* New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 158 works
-  for 4,000 people in 1950, among them a power station with a cooling tower, and 14 in 1750. Whoever lands then
-  would bring most of it by ship for years.
