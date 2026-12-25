@@ -489,7 +489,32 @@ serves = { food = 0.5, table = 3 }
 bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
-source = "500 kcal a kilogram; apples keep to spring, berries a day; dates and raisins are fruit that has dried"
+source = "500 kcal a kilogram; apples keep to spring, berries a day"
+
+[[good]]
+key = "dried_fruit"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.6
+half_spoiled_days = 500
+travels = "sacks"
+serves = { food = 2.5, table = 9 }
+bought_for = "table"
+wikipedia = "Dried fruit"
+mark = "unchecked"
+marks = { serves = "worked_out" }
+source = "raisins, prunes, dates, figs, apple rings and dried pears: what is in five tonnes of fresh fruit without the water of four. Of what people like in fresh fruit three fifths, a guess. From memory: it keeps from one autumn to the next in a dry loft, and mites and mould have some of it"
+
+[[recipe]]
+key = "dried_fruit.home"
+makes = { dried_fruit = 1.0 }
+takes = { fruit = 5.0 }
+hours = { tending = 220, hauling = 40 }
+craft = "cook"
+at_home = true
+days = 15
+mark = "unchecked"
+source = "grapes, plums and dates spread on straw in the sun and turned, apples and pears peeled, sliced and strung up over the hearth or put into the bread oven when the bread is out: some fifty hours to a tonne of fresh fruit, a guess between the two"
 
 [[recipe]]
 key = "vegetables.greenhouse"
@@ -1336,6 +1361,19 @@ wears = { barrels_boxes = 0.02 }
 days = 60
 mark = "unchecked"
 source = "a pig salted in a tub and hung in the chimney; a quarter of the weight drips and dries away"
+
+[[recipe]]
+key = "preserved_meat.smoke"
+makes = { preserved_meat = 1.0 }
+takes = { meat = 1.6 }
+hours = { tending = 95, hauling = 4 }
+craft = "servant"
+heat_mj = 7000
+heat_c = 60
+at_home = true
+days = 40
+mark = "unchecked"
+source = "for whoever has no salt: cut into strips and dried in the wind or over a smoky fire, as biltong, jerky and the hams of mountain farms are. More of it is lost than of what is salted. From memory, the hours a guess"
 
 [[recipe]]
 key = "preserved_meat.fish"

@@ -51,6 +51,8 @@
 
 # ------------------------------------------------------------------ goods: food that keeps, sugar, oil, drink
 
+"good.dried_fruit" = "Dried fruit"
+"tip.good.dried_fruit" = "Raisins, prunes, dates, apple rings. What a tree bears in a week lasts until the next year."
 "good.preserved_meat" = "Salted and smoked food"
 "tip.good.preserved_meat" = "Bacon, ham, salt beef, dried cod, herring. The meat of winter and of ships."
 "good.canned_food" = "Canned food"
@@ -273,7 +275,9 @@
 "recipe.salt.ground" = "Rock salt, ground"
 "recipe.pond_ice.cut" = "Cut from ponds"
 "recipe.pond_ice.machine" = "Made by machine"
+"recipe.dried_fruit.home" = "Dried at home"
 "recipe.preserved_meat.home" = "Salted and smoked at home"
+"recipe.preserved_meat.smoke" = "Dried in the smoke, without salt"
 "recipe.preserved_meat.fish" = "Fish, salted and dried"
 "recipe.preserved_meat.curing_house" = "In a curing house"
 "recipe.preserved_meat.pumped" = "Cured with needles, sealed in film"

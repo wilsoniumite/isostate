@@ -635,6 +635,7 @@ impl Town {
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
         making::week(ctx, self, g, &mut out.tray);
+        crate::putting_by::week(ctx, self, g, &mut out.tray);
         // Not before its first coin is there: it would take itself for poor.
         let there = g.coin_comes.is_none_or(|day| ctx.day > day);
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {

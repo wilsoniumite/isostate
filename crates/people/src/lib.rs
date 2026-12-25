@@ -23,6 +23,7 @@
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `putting_by` | what is dried, pressed and salted at home before it spoils |
 //! | `season` | hours for hire in another town, for some weeks |
 //! | `stakes` | coin for somebody who means to begin something |
 //! | `life`, `learning`, `moving` | what becomes of people |
@@ -68,6 +69,7 @@ mod own;
 mod passing;
 mod placed;
 mod purse;
+mod putting_by;
 mod roofs;
 mod rooms;
 mod season;
