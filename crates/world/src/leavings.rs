@@ -32,9 +32,14 @@ pub(crate) fn reckon(facts: &Catalogue, board: &mut Board) {
     board.leaves = std::sync::Arc::new(matter::leavings(facts, &|i| anywhere.get(i.index()).copied().unwrap_or(false)));
 }
 
+/// Is something worn out by this run? What is used up is, and what goes into work of which nothing comes by itself: the
+/// needle and the pot of whoever works at home.
+fn wears_away(why: Why, gives: &[(GoodId, Amount)]) -> bool { why == Why::UsedUp || why == Why::Made && gives.is_empty() }
+
 /// Adds to a run in which goods wear out what is left of them, and notes where it lies.
 pub(crate) fn left(board: &Board, books: &Books, act: &mut BookAct, heaps: &mut Heaps) {
-    let BookAct::Run { store, takes, gives, why: Why::UsedUp } = act else { return };
+    let BookAct::Run { store, takes, gives, why } = act else { return };
+    if !wears_away(*why, gives) { return; }
     let left = left_of(board, takes);
     if left.is_empty() { return; }
     note(books, *store, &left, heaps);
@@ -51,7 +56,7 @@ pub(crate) fn beside(board: &Board, id: StoreId, store: &books::Store, takes: &[
             note(gives);
             None
         }
-        Why::UsedUp => {
+        why if wears_away(why, gives) => {
             let left = left_of(board, takes);
             if left.is_empty() { return None; }
             note(&left);
