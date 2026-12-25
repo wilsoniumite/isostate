@@ -78,6 +78,7 @@ a key that stands twice.
 | a recipe | `spares` | trades whose work goes on without them: a car that drives itself, a mill with machine hands and no weaver. A law can keep that work for people, and then nobody may do it so. Say it wherever the same good is also made by the trade itself, by hand |
 | a recipe | `dug` | the richness and depth that a digging recipe was reckoned for, where it is not the ordinary one |
 | a build | `mine` | how a mine gets at its ore, `from_above`, by `shaft` or by `bore`, and how deep; and for one that is hands and little else its `hand_hours` in a year. Every way of digging that is written for homes (`at_home`) is then open to hired hands there as well |
+| a build | `bench_hours`, `fire_c` | whatever hands make at home can be made in it by hired hands, so many hours a year at size 1 and with a fire no hotter than that. One recipe more comes of each that is `at_home`; nobody writes it |
 | a build | `within` | it is put into walls that stand, and has none of its own: flats in an old mill |
 | a build | `own_hands` | a family can put it up by itself, out of what lies on its ground. What is raw in it is fetched there, and what is made (a door, nails) is bought or done without |
 | a build | `for_oneself` | nobody builds it for others to live in |
