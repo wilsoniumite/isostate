@@ -15,6 +15,10 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **A country begun in 1900 on planet 3** (25 December). Since whoever builds pays as the work goes (`Project::takes_home`) fewer go hungry from 1900 on planet 7 (4,100 and 8,000 at the end of the first year where it
+  was 23,200 and 22,000; 5,200 and 4,400 at the end of the second where it was 13,400 and 112,200), on the whole of planet 1 (91,800 for 146,900) and from 1960 on planet 5 (960 for 6,950). On planet 3 it
+  is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`).
+
 * **The same history on every system, but for its mark** (25 December). `pack.yml` has each system live 1750 on the small region of planet 7. Windows and Linux give the same mark; a Mac gives every
   printed figure the same (people, births, deaths, output, coin, to seven places) and another mark, in the smoke tests as well. Probably its processor writes nought with another sign: the larger of nought and
   minus nought is nought there and either of them here. Not proven. Whoever needs one mark for all writes floats down without the sign of a nought (`base::keep`).
