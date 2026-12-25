@@ -392,8 +392,14 @@ impl Running {
         // Looking back, nothing happens that has not happened before.
         if !live { return; }
         let from = self.told_to.replace(to);
-        let Some(from) = from.filter(|f| *f < to && self.standing.playing.is_some()) else { return };
-        for item in read.record.news(&read.sight, from, to) {
+        // On the first evening of a country the paper says who lives here, though the clock stands still.
+        let begins = from.is_none() && read.record.first() == Some(to);
+        let from = if begins { Some(to - 1) } else { from.filter(|f| *f < to && self.standing.playing.is_some()) };
+        let Some(from) = from else { return };
+        let mut fresh = read.record.news(&read.sight, from, to);
+        // The page begins with the newest, and here the first stands on top.
+        if begins { fresh.reverse(); }
+        for item in fresh {
             if item.slides && settings.news.iter().any(|k| k == pages::news::kind(item.what)) {
                 self.rings.extend(pages::news::rings(item.what));
                 self.slides.push(Slide { item, since: clock });
