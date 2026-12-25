@@ -259,13 +259,11 @@ impl Country {
     /// makes that enough: all that beasts give, living and killed, and what comes beside corn; hay, and
     /// what grows on trees. The more they fetch the more ground goes to them ([`choose::lies`]). Corn is
     /// not among them, for one rent holds for all of it, nor beasts themselves, which cost their keep or what
-    /// they are killed for ([`Country::killed_for`]). On new land there is ground for more of anything, but no more beasts than came with
-    /// the ships and what they have bred.
+    /// they are killed for ([`Country::killed_for`]).
     pub fn by_the_ground(&self) -> Vec<GoodId> {
         let lay = &self.f.lay;
-        let crops: &[crate::lay::CropLay] = if self.new_land { &[] } else { &lay.crops };
         let sown = |k: u16| lay.crops.iter().any(|c| c.cover == PLOUGH && c.gives.first().is_some_and(|g| g.0 == k)) || lay.herds.iter().any(|h| h.good == k);
-        let comes = crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
+        let comes = lay.crops.iter().flat_map(|c| &c.gives).chain(lay.herds.iter().flat_map(|h| h.gives.iter().chain(&h.killed).chain(&h.calf))).map(|g| g.0);
         let mut out: Vec<GoodId> = comes.filter(|k| !sown(*k)).map(|k| lay.goods[k as usize]).collect();
         out.sort_unstable();
         out.dedup();
@@ -317,9 +315,8 @@ impl Country {
     pub fn yields(&self) -> &[(CropId, f64)] { &self.yields }
 
     /// How many times the ploughland that there is at these prices would be wanted for what the country
-    /// sows, when it was last asked. Where most of it lies wild nobody pays for any, however little is broken yet.
-    pub fn crowded(&self) -> f64 { if self.new_land { 0.05 } else { self.wanted_over() } }
-    fn wanted_over(&self) -> f64 { (self.ground.fields / self.ground.may.max(1e-9)).clamp(0.05, 20.0) }
+    /// sows, when it was last asked.
+    pub fn crowded(&self) -> f64 { (self.ground.fields / self.ground.may.max(1e-9)).clamp(0.05, 20.0) }
 
     /// What a million kilocalories should fetch in each town, in hours, when it has fetched
     /// `worth` and so much was `grown` there, and so much was wanted (`eats`) by all who eat, brew
@@ -561,7 +558,7 @@ impl Country {
         for ((i, _), ground) in lies.iter().zip(before) { f.ground[*i] = ground; }
         self.ground = ground;
         self.yields = bears;
-        if new_land { self.broken = self.wants_broken(look) * maths::sqrt(self.wanted_over().clamp(0.25, 4.0)); }
+        if new_land { self.broken = self.wants_broken(look) * maths::sqrt(self.crowded().clamp(0.25, 4.0)); }
         let f = &mut self.f;
         told.into_iter()
             .map(|(i, holds, told)| {
