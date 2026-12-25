@@ -8,7 +8,6 @@ A game that was saved by an earlier version does not open in this one, and a pla
 
 - **Small shops have masters.** A works of fewer than twenty hands belongs to the families who sit in it. They pay themselves nothing on Saturday when there is no yarn, take a boy who learns the trade, let journeymen have a bed, and rent a front room where one is to be had. A shop is judged by its whole year and passes on when its master dies. Over ten years a quarter to a half fewer of them shut.
 - **Towns keep their people.** The largest town of the world called Averil lost a third of its people in half a year. Most of that was a matter of counting, and the rest were farmhands who had been given rooms by the market place. A room in the street and a room in a village now have a rent each, and everybody looks for one near his work.
-- **A field is worth what its harvest will fetch.** Farmers had taken for sold whatever somebody had asked for in vain, so in one trial the ground for a railway went from 559 pounds to 317,000 in three months, and its company gave up.
 - **What became of others is heard.** Whoever founds a works has listened to what became of the last ones, and savers remember what a bank lost them. A bank that kept its coin with one that broke may fall with it within the week.
 - **Nobody starves beside the flour on his own workbench any more,** or beside a rick that has not been threshed.
 - **The News no longer says what is not so.** It told of 839 houses lost to a river, and every one of them was standing in a hand's breadth of water. On the first evening it says who lives here. The chronicle keeps hunger, fevers and towns, and tells the price of vegetables once.
@@ -24,7 +23,7 @@ A game that was saved by an earlier version does not open in this one, and a pla
 - **A land without much sun** still has a bad dearth after five or six years. In the worst year rather more go hungry than in 0.13.0; as many are alive at the end.
 - **A house in town takes a year and a half,** for want of doors and window glass. Towns grow as fast as the country now, and no faster.
 - **Founders promise themselves the moon:** some twelve pounds a year for each pound laid out, where works that stand take less than one.
-- **Railways, canals and quays** are planned and hardly ever built.
+- **Railways, canals and quays** are planned and hardly ever built. One reason is found: farmers take for sold whatever somebody has asked for in vain, so the ground for a railway went from 559 pounds to 317,000 in three months. It is mended, and waits for its other half: in a country with little sun it was just that hope that made them sow enough.
 - **The later centuries** live, but within two years most of their works stand still for want of fuel and current. A country that begins in 1900 can have a terrible first year if it is large or has bad luck.
 - **Coin** is only what is struck from silver, with a few notes, so prices rise where there is a vein and fall where there is none.
 - **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
