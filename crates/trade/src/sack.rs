@@ -27,6 +27,7 @@ use crate::seasons::lasting;
 use base::*;
 use board::Look;
 use facts::{Travels, Ware};
+use judging::{Ahead, Costs, Lies};
 use market::{Ask, Bid, Habit};
 
 /// Somewhere that would take more of a good.
@@ -269,10 +270,10 @@ impl House {
         let flows = (s.sells as f64 + if ahead > 0.0 { goes_on } else { 0.0 }).max(coming / (2.0 * WEEKS_IN_YEAR));
         let own_weeks = if flows > 0.0 { coming / flows } else { 0.0 };
         let elsewhere = pulls.first().map_or(0.0, |p| p.top);
-        // What is stored from harvest to harvest is sold bit by bit through the year, and so
-        // fetches the mean of the year and not today's price.
-        let year = line.slow.map_or(worth, |p| p.to_f64().max(worth));
-        let fetches = maths::lerp(worth, year, by_season);
+        // What is stored from harvest to harvest is sold bit by bit through the year. So it fetches what he expects of the
+        // middle of that time and not today's price: more than today in a cheap autumn, and less in a dear one.
+        let years = Ahead { now: worth, usual: Ahead::of(&self.habit, &seen, paid).map_or(worth, |a| a.usual) };
+        let fetches = maths::lerp(worth, years.in_years(look.givens, 0.5 * ahead / WEEKS_IN_YEAR), by_season);
         let floor = (fetches / (1.0 + keeps * own_weeks)).max(elsewhere);
         // For what comes once a year it is the whole town's stock that counts, whoever has it:
         // all of it has to last until the same harvest.
@@ -284,9 +285,14 @@ impl House {
         // some way off. A sack of corn has the price of the day.
         let raw = look.facts.find.raw[s.good];
         let ask = if raw {
-            // With more in the barn than can go before the next harvest, waiting for a better price is no reason to
-            // ask one: what is kept beyond that day meets the new corn. Only what another town gives still holds.
-            let floor = if in_stock > wanted { elsewhere } else { floor };
+            // What comes off the land lies in the farmers' barns as well as in his, and goes for no less than it is worth to keep it
+            // ([`Ahead::to_keep`]). With more of it in the town than can go before the next harvest that is less by as much longer as the
+            // last sack has to wait; what another town gives still holds. In a usual year nobody keeps corn over for long, and after a cheap
+            // one he does: that is what a corn factor lives by.
+            let lies = look.board.off_land(town, s.good).map_or(Lies { weeks: in_stock, until: wanted }, |x| Lies { weeks: x.weeks as f64, until: x.until as f64 });
+            let waits = self.habit.patience.max(0.0);
+            let kept = years.to_keep(look.givens, Costs { waits, wastes: (keeps * WEEKS_IN_YEAR - waits).max(0.0) }, lies);
+            let floor = if by_season > 0.0 || in_stock > wanted { kept.max(elsewhere) } else { floor };
             self.habit.of_the_day(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)
         } else {
             self.habit.next_ask(Price::from_f64(worth.max(elsewhere)), Price::from_f64(floor), in_stock, wanted)

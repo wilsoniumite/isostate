@@ -389,7 +389,8 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
     for (k, w) in worth.iter_mut().enumerate() {
         let g = &look.facts.goods[lay.goods[k]];
         let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k)) };
-        *w = (prices::now(look, lay, town, tf, k as u16) - way).max(0.0);
+        // Corn that will be worth more next year is not given to a pig because nobody gives anything for it this week.
+        *w = (prices::now(look, lay, town, tf, k as u16).max(tf.keeps[k] as f64) - way).max(0.0);
     }
     for (n, c) in lay.churns.iter().enumerate() {
         let w = &mut worth[c.from as usize];
@@ -543,7 +544,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // The cheapest is fed first, so that is what is kept. It would be sold for what the
         // beasts are worth, and for no less than what is bid for more of it.
         let mut order = list.to_vec();
-        order.sort_by(|a, b| (tf.prices[a.0 as usize] / a.1).total_cmp(&(tf.prices[b.0 as usize] / b.1)).then(a.0.cmp(&b.0)));
+        order.sort_by(|a, b| (tf.worth(a.0) / a.1 as f64).total_cmp(&(tf.worth(b.0) / b.1 as f64)).then(a.0.cmp(&b.0)));
         for (k, dry) in &order {
             let there = has(lay.goods[*k as usize]);
             let keeps = there.min(wanted / dry);

@@ -181,7 +181,7 @@ impl Town {
     fn seen(&self, raw: bool) -> Seen {
         let last = self.prices.iter().rev().take(8).find_map(|p| *p);
         let year_ago = self.prices.len().checked_sub(YEAR).and_then(|w| self.prices[w]);
-        Seen { last, slow: self.slow.map(Price::from_f64), year_ago, raw }
+        Seen { last, slow: self.slow.map(Price::from_f64), year_ago, long: None, raw }
     }
 }
 

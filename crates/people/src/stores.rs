@@ -32,7 +32,7 @@ use crate::purse;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{Block, Fact, Look, Thing, Value};
-use judging::{Costs, Lacks, Need, Of, divides, keeps_at};
+use judging::{Ahead, Costs, Lacks, Lies, Need, Of, divides, keeps_at};
 
 const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
@@ -71,7 +71,7 @@ fn is_kept(ctx: &Ctx, w: usize) -> bool { Some(w) != ctx.kit.room && ctx.kit.wan
 
 /// What the market of a town gave this week for a want to whoever had his usual coin for it, as a part of what he
 /// needed, and how many times the usual it cost: all that people buy for it by now, beside what the
-/// same things cost on the mean of some years. Of what they need the least of, in its cheapest form. None
+/// same things have cost for as long as people remember. Of what they need the least of, in its cheapest form. None
 /// where nobody has ever sold anything for it that keeps.
 pub(crate) fn market(ctx: &Ctx, town: &Town, w: usize) -> Option<[f32; 2]> {
     if !is_kept(ctx, w) { return None; }
@@ -80,7 +80,8 @@ pub(crate) fn market(ctx: &Ctx, town: &Town, w: usize) -> Option<[f32; 2]> {
     for h in ctx.kit.wants[w].goods.iter().map(|h| *h as usize) {
         let (k, o) = (&ctx.kit.goods[h], &town.shelf.offers[h]);
         if k.lasts > 0.0 || town.shelf.main(ctx.kit, h).is_none_or(|m| m.0 != w) { continue; }
-        let Some(slow) = ctx.look.board.wares[(town.id, k.ware)].slow.map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
+        let line = &ctx.look.board.wares[(town.id, k.ware)];
+        let Some(slow) = line.long.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
         sold = true;
         if o.sure <= 0.0 || o.price <= 0.0 { continue; }
         let much = o.sure * if plain { crate::shelf::cube(o.pull) } else { o.pull } * o.unit;
@@ -107,7 +108,7 @@ pub(crate) fn lived(ctx: &Ctx, town: &Town, g: &mut Group) {
     stuff.dedup();
     for &good in &stuff {
         let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
-        let Some(usual) = line.slow.or(line.price).map(Price::to_f64) else { continue };
+        let Some(usual) = line.long.or(line.slow).or(line.price).map(Price::to_f64) else { continue };
         let (had, dear) = cost::runs_short(line, usual);
         g.lived.lives(givens, day, years, Of::Good(good), had, dear);
     }
@@ -194,10 +195,19 @@ pub(crate) fn beyond_the_harvest(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     in_the_house(ctx, town, g, food, corn, town.shelf.offers[corn].price).weeks(dear.max(1.0))
 }
 
-/// What it takes to be the usual price of something here, by its own way of reckoning.
+/// What it takes to be the usual price of something here: what it reckons that will cost in a year, by its own way of reckoning.
 pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<f64> {
     let line = &ctx.look.board.wares[(town, ctx.look.facts.ware(facts::Ware::Good(good)))];
-    g.temper.habit.expects(&line.seen(), None).map(Price::to_f64).filter(|p| *p > 0.0)
+    Ahead::of(&g.temper.habit, &line.seen(), None).map(|a| a.in_years(ctx.look.givens, 1.0)).filter(|p| *p > 0.0)
+}
+
+/// Pounds that a measure of its corn is worth to a family if it keeps it, and how much lies in the barns of the town ([`judging::Ahead`]).
+pub(crate) fn if_kept(ctx: &Ctx, town: &Town, g: &Group, good: GoodId, price: f64) -> (f64, Lies) {
+    let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
+    let lies = ctx.look.board.off_land(town.id, good).map_or(Lies::default(), |x| Lies { weeks: x.weeks as f64, until: x.until as f64 });
+    let Some(ahead) = Ahead::of(&g.temper.habit, &line.seen(), None) else { return (price, lies) };
+    let costs = Costs { waits: g.temper.patience().max(0.0) + g.tight as f64, wastes: cost::wastes(&ctx.look, town.id, good, ahead.usual) };
+    (ahead.to_keep(ctx.look.givens, costs, lies), lies)
 }
 
 /// What it keeps of everything, for `iso-run stores`: `keeps.KIND.NAME.` and then pounds that a week's use of it costs

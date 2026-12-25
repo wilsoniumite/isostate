@@ -53,6 +53,10 @@ pub struct TownFarm {
     pub wage: f32,
     pub harvest_wage: f32,
     pub prices: Vec<f32>,
+    /// What a measure of each is worth to them if they keep it, how many weeks' use of it lies in the town and how long that has to
+    /// last ([`judging::Ahead`]).
+    pub keeps: Vec<f32>,
+    pub lies: Vec<judging::Lies>,
     /// What a measure of each good would fetch beside its price, if all came to market that the
     /// fields and herds of the town are to bear in a year.
     pub crowd: Vec<f32>,
@@ -271,6 +275,8 @@ impl TownFarm {
             key,
             alive: true,
             prices: vec![0.0; lay.goods.len()],
+            keeps: vec![0.0; lay.goods.len()],
+            lies: vec![judging::Lies::default(); lay.goods.len()],
             crowd: vec![1.0; lay.goods.len()],
             hold: vec![0.0; lay.goods.len()],
             held_at: vec![0.0; lay.goods.len()],
@@ -329,6 +335,8 @@ impl TownFarm {
         if let Some(l) = self.went.get_mut(good) { (l[0], l[1]) = (l[0] + all, l[1] + here); }
     }
     pub fn price(&self, good: u16) -> f64 { self.prices.get(good as usize).copied().unwrap_or(0.0) as f64 }
+    /// Pounds that a measure is worth to whoever has it: what it brings this week, or what it is worth to keep it.
+    pub fn worth(&self, good: u16) -> f64 { self.price(good).max(self.keeps.get(good as usize).copied().unwrap_or(0.0) as f64) }
     /// How much of a good lies in the ricks, and how much stands ripe on the fields.
     pub fn to_come(&self, lay: &Lay, good: u16) -> [f64; 2] {
         let mut sum = [0.0f64; 2];
@@ -571,7 +579,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     // Feeding. The cheapest first, by what a dry tonne would fetch. Not of the seed.
     let serve = |tf: &TownFarm, list: &[(u16, f32)], wanted: f32, eaten: &mut Load| -> f32 {
         if wanted <= 1e-6 { return 1.0; }
-        let mut order: Vec<(f32, usize)> = list.iter().enumerate().map(|(n, (k, dry))| (tf.prices[*k as usize] / dry, n)).collect();
+        let mut order: Vec<(f32, usize)> = list.iter().enumerate().map(|(n, (k, dry))| (tf.worth(*k) as f32 / dry, n)).collect();
         order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut lacks = wanted;
         for (_, n) in order {

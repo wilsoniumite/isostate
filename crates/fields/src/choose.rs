@@ -15,7 +15,8 @@
 //! * No tract is alike all over. The best of it goes to the plough first, and each further
 //!   hectare is worse.
 //! * Only the fields whose course ends this year are free for something else.
-//! * One tract in 365 decides on any day, on prices of which three years are a part.
+//! * One tract in 365 decides on any day, and by what a crop is likely to fetch when it is sold ([`judging::Ahead`]).
+//!   For a wood or an orchard that is what it has always cost, more or less, whatever it goes for this spring.
 
 use crate::Fields;
 use crate::digs;
@@ -31,8 +32,9 @@ use crate::tools::*;
 use crate::town::TownFarm;
 use crate::winter;
 use base::*;
-use board::{Call, Look, Plan, ProjectWhat};
+use board::{Call, LivesOn, Look, Plan, ProjectWhat};
 use facts::Travels;
+use judging::Ahead;
 use market::Habit;
 use std::cell::Cell;
 
@@ -152,7 +154,7 @@ struct Eye<'a> {
     woods: Vec<(u16, f64, f64)>,
     /// Which of the new things on the land he reckons with ([`crate::taking`]).
     took: Cell<u32>,
-    /// Does he look at the prices of years just now, and not at those of this spring?
+    /// Does he think of what stands for years just now, and not of what he sows this year?
     years: Cell<bool>,
     /// Who holds the wood here.
     keeper: Keeper,
@@ -401,13 +403,18 @@ impl Eye<'_> {
             let g = &all.goods[*good];
             let ware = all.ware(facts::Ware::Good(*good));
             // Half what the town says, half what he makes of the prices himself, by ratio, so
-            // that one wild market does not turn a field over.
+            // that one wild market does not turn a field over. Of a town where he does not sell he knows what is told.
+            let home = self.f.town_of[self.i] == id.0;
+            let line = if home { prices::line(self.look, id, ware).copied().unwrap_or_default() } else { self.look.board.ware_heard(TownId(self.f.town_of[self.i]), LivesOn::Land, id, ware) };
             let town_says = tf.price(k as u16);
-            let own = self.habit.expects(&prices::seen(self.look, id, ware), None).map_or(town_says, Price::to_f64);
+            let own = Ahead::of(&self.habit, &line.seen(), None);
+            let now = maths::sqrt(town_says.max(0.0) * own.map_or(town_says, |a| a.now));
+            // But he sells none of it this week. What he sows now is reaped and sold in a year or so, and an orchard bears when his
+            // children are grown. So he asks himself whether it will still fetch that then ([`judging::Ahead`]).
+            let ahead = Ahead { now, usual: own.map_or(now, |a| a.usual) };
+            let price = if self.years.get() { ahead.from_then_on(self.look.givens, 0.0, self.patience) } else { ahead.in_years(self.look.givens, prices::sold_in(self.look, tf, k)) };
             // And a town does not pay more for all that its fields bear than it does now.
-            let price = maths::sqrt(town_says.max(0.0) * own) * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
-            // By what it has brought for years, where that is asked and anybody knows it.
-            let price = if self.years.get() { self.look.board.wares[(id, ware)].slow.map(Price::to_f64).filter(|p| *p > 0.0).unwrap_or(price) } else { price };
+            let price = price * tf.crowd.get(k).copied().unwrap_or(1.0) as f64;
             let (net, off) = match g.travels {
                 Travels::OnFoot => {
                     let days = (road.km / lay.walks[k]) as f64;
@@ -780,8 +787,8 @@ impl Eye<'_> {
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);
-        // What is sown is chosen by the prices of this spring. But who grubs up a wood or lays down a field to grass does it
-        // for ten years, and one dear summer does not pay for that. By the prices of the month a country broke up half
+        // What is sown is chosen by what it will fetch in a year. But who grubs up a wood or lays down a field to grass does it
+        // for ten years, and neither one dear summer nor two pay for that. By the prices of the month a country broke up half
         // as much ground again as it had under the plough, within eight months of its first dear bread, and had
         // no hands left to weed what stood there.
         self.years.set(true);

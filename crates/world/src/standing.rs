@@ -78,7 +78,7 @@ impl World {
                 let ware = self.facts.find.good_ware[GoodId::new(g)];
                 let line = &mut self.board.wares[(town, ware)];
                 line.raw = self.facts.find.raw[GoodId::new(g)];
-                self.figures.stands_good(line, town, ware, sold, [makes[g], used, came[g], went[g]], self.day);
+                self.figures.stands_good(line, town, ware, sold, [makes[g], used, came[g], went[g]], self.day, self.givens.get(&judging::REMEMBERS));
             }
         }
     }
@@ -107,7 +107,7 @@ impl World {
                 if let Some(done) = self.write_down_old(one, luck) { trades.push(done); }
             }
             let line = &mut self.board.wares[(s.town, s.ware)];
-            self.figures.stands(line, s.town, s.ware, &met, self.day);
+            self.figures.stands(line, s.town, s.ware, &met, self.day, self.givens.get(&judging::REMEMBERS));
         }
         let mut done = Done::default();
         done.calls.append(&mut self.calls);

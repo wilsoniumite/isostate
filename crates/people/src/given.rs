@@ -257,8 +257,6 @@ base::givens! { pub GIVENS:
     NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
     /// What a family eats that has enough of its own in the barn, beside the least.
     EATS_ITS_FILL = 1.3, "ratio", Chosen, "a guess: some 2,700 kilocalories a day, about what farm people of the time are said to have eaten";
-    /// Weeks over which it takes to market what is over.
-    SELLS_WEEKS = 8.0, "weeks", Chosen, "a guess: a cartload now and then through the winter";
     /// The most of a day's food that people care to have of one thing that will not keep.
     OF_ONE_THING = 0.4, "share", Chosen, "a guess: milk in the porridge and a bowl beside it";
 

@@ -9,7 +9,8 @@
 //!
 //! What the ground bears lies in the larder one morning. It is eaten first, and only what it
 //! lacks is bought ([`Own::food`]). What is more than the family needs until there is new corn
-//! goes to market, a part of it each week.
+//! is for sale, to whoever gives what it is worth to keep it ([`crate::stores::if_kept`]). Whoever has no coin for the rent
+//! sells some of it for what it brings.
 //!
 //! Whoever has hands to spare and too little ground asks for some of what nobody uses
 //! ([`board::Call::Claim`]).
@@ -22,6 +23,7 @@ use crate::{TAG_USE, enjoy};
 use base::*;
 use board::{Call, HoldLine, LivesOn, Tray};
 use books::{BookAct, Why};
+use judging::Store;
 use market::Ask;
 use serde::{Deserialize, Serialize};
 
@@ -193,10 +195,12 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     for g in groups {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
         if ctx.look.board.holds(g.id).is_none() && g.own.over <= 0.0 { continue; }
-        // Whoever has less in his purse than a quarter's rent sells quicker.
-        let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
         // Each kind of corn in the measure in which it lies there.
-        let part = if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, store).max(1e-9)).min(1.0) / weeks } else { 0.0 };
+        let part = if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, store).max(1e-9)).min(1.0) } else { 0.0 };
+        // Whoever has less in his purse than a quarter's rent has to sell for that.
+        let lacks = (g.rent as f64 / 4.0 - g.last_coin.to_f64()).max(0.0);
+        let over = food.map_or(0.0, |f| g.own.over as f64 * town.shelf.aisles[f].least);
+        let pressed = if lacks <= 0.0 { 0.0 } else if over > 0.0 { (lacks / over).min(1.0) } else { 1.0 };
         for &(good, amount) in &ctx.look.books.store(store).goods {
             if !ctx.kit.grown.get(good.index()).copied().unwrap_or(false) { continue; }
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
@@ -218,6 +222,15 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let Some(price) = crate::shelf::price_of(ctx, town.id, good).filter(|_| sells.is_some()) else { continue };
             // Nobody threshes and carts it for less than the work.
             let floor = ctx.look.board.least(town.id, good);
+            // What keeps he sells for no less than it is worth to keep it, and all of it is there for whoever gives that.
+            if of_food > 0.0 && k.is_some_and(|k| !k.fresh) {
+                let (kept, lies) = crate::stores::if_kept(ctx, town, g, good, price);
+                let asks = Store { spare: sells, all: sells.to_f64(), a_week: market::pace(sells, lies.until * 7.0, 7.0), over: lies.over(), kept, going: price, least: floor, pressed };
+                for (amount, least) in asks.asks(ctx.look.givens) {
+                    if amount.is_some() { tray.ask(town.id, ware, Ask { who: g.party(), purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None }); }
+                }
+                continue;
+            }
             let mut left = sells;
             for (n, (share, least)) in STAIR.iter().enumerate() {
                 let amount = if n + 1 == STAIR.len() { left } else { sells.share(*share).min(left) };

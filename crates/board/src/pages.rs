@@ -77,10 +77,8 @@ pub struct Board {
     /// Hands on the farms who have a part of their wage in corn, by [`DealId`]: pounds an hour that
     /// come on top of what the promise says.
     pub board_wages: Vec<(DealId, f32)>,
-    /// By town, pounds for the work without which a measure of what comes off the land would not be at
-    /// the market: the flail, the pail, the knife and the cart. Nobody sells it for less: he leaves it
-    /// in the rick, or feeds it. By `fields`, sorted by good.
-    pub brought_for: Table<TownId, Vec<(GoodId, f32)>>,
+    /// By town, what everybody there knows of a thing that comes off the land. By `fields`, sorted by good.
+    pub off_land: Table<TownId, Vec<OffLand>>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -402,6 +400,9 @@ pub struct WareLine {
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
+    /// What it has cost for as long as people remember: the mean by ratio of all the years, each of which fades
+    /// (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
+    pub long: Option<Price>,
     pub sold: Amount,
     /// Wanted at that price or more, and not to be had.
     pub unmet: Amount,
@@ -432,7 +433,7 @@ pub struct WareLine {
 
 impl WareLine {
     /// What can be seen of its price here, by whoever has to guess at the next one.
-    pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, raw: self.raw } }
+    pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
     /// all that was asked for where nobody did. Whoever asks whether more is wanted here
     /// asks this.
@@ -780,12 +781,27 @@ pub struct HoldLine {
     pub due: f32,
 }
 
+/// What everybody in a town knows of a thing that comes off the land: what it takes to bring it, how full the barns are, and when
+/// there is more.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OffLand {
+    pub good: GoodId,
+    /// Pounds for the work without which a measure of it would not be at the market: the flail, the pail, the knife and
+    /// the cart. Nobody sells it for less: he leaves it in the rick, or feeds it.
+    pub least: f32,
+    /// How many weeks' use lies there, in all the stores of the town and in the ricks, and how many weeks it is until new corn is threshed. For what comes
+    /// in all the year round so many as a stock of it should last.
+    pub weeks: f32,
+    pub until: f32,
+}
+
 impl Board {
-    /// What a measure of something off the land has to fetch in a town before anybody brings it.
-    pub fn least(&self, town: TownId, good: GoodId) -> f64 {
-        let list = self.brought_for.get(town).map_or(&[][..], |l| l);
-        list.binary_search_by_key(&good, |x| x.0).map_or(0.0, |n| list[n].1 as f64)
+    pub fn off_land(&self, town: TownId, good: GoodId) -> Option<&OffLand> {
+        let list = self.off_land.get(town)?;
+        list.binary_search_by_key(&good, |x| x.good).ok().map(|n| &list[n])
     }
+    /// What a measure of something off the land has to fetch in a town before anybody brings it.
+    pub fn least(&self, town: TownId, good: GoodId) -> f64 { self.off_land(town, good).map_or(0.0, |x| x.least as f64) }
 }
 
 impl HoldLine {

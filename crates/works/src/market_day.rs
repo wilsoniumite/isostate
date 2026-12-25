@@ -222,13 +222,14 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let need = (shelf.need - own).max(0.0);
     let usual = expects(look, &w.mind, w.town, good, None).unwrap_or(if shelf.usual > 0.0 { shelf.usual } else { cost::to_have(look, w.town, good).unwrap_or(0.0) });
     if usual <= 0.0 { return; }
-    // For the week that comes, and beyond that at each of four prices beside the usual.
+    let later = expects_in_a_year(look, &w.mind, w.town, good).unwrap_or(usual);
+    // For the week that comes, and beyond that at each of four prices beside what it will cost later.
     let (now, store) = if fleeting(&facts.goods[good]) {
         // It has to serve for the one week that comes.
         ((need * (1.0 + look.given(&SPARE)) - shelf.drawn).max(0.0), [0.0; 4])
     } else {
         let keeps = !quick(&facts.goods[good]);
-        let how = stands(w, s, usual, look);
+        let how = stands(w, s, later, look);
         // Something small is bought seldom and much at a time: going to market costs an
         // hour, and what lies on the shelf costs the waiting. This is where the two meet.
         let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
@@ -280,13 +281,13 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let steps = std::array::from_fn(|n| {
         let more = (store[n] * part - before).max(0.0);
         before = f64::max(before, store[n] * part);
-        (Price::from_f64((usual * RUNGS[n] * UP_TO).min(bears)), Amount::from_f64(more))
+        (Price::from_f64((later * RUNGS[n] * UP_TO).min(bears)), Amount::from_f64(more))
     });
     let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
     bid(steps, Coin::from_f64(left * share));
 }
 
-/// Prices beside the usual at which a works asks itself how much ought to lie there, and up to where the answer to each
+/// Prices beside what it reckons with for later at which a works asks itself how much ought to lie there, and up to where the answer to each
 /// holds: half way to the next, by ratio.
 const RUNGS: [f64; 4] = [2.0, 1.41, 1.0, 0.71];
 const UP_TO: f64 = 1.19;

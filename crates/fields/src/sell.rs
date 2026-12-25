@@ -2,16 +2,15 @@
 //! would give for hands, tools and loans.
 //!
 //! Hundreds of farmers stand behind this one purse, and no single one of them can move a
-//! price. So they do not hold out for one: they bring as much as will let barn and ricks last
-//! until there is new corn (`market::pace`) and take what that brings, down to what the corn
-//! is worth if it is kept. Some would sooner keep it than others, so the ask is a stair and
-//! not a wall.
+//! price. Each asks himself what a sack will fetch if he keeps it: what it has always cost, what it goes for now, how
+//! much lies in the barns of the whole town and how long it lies there ([`judging::Ahead`], reckoned once a week in
+//! [`crate::prices`]). Whoever gives that has it. So a cheap autumn fills the barns, and a dear spring opens
+//! them, and no farmer goes by the calendar. The rest is there too, for whoever gives more ([`judging::Store::asks`]). The beasts'
+//! own corn stands above it on the same stair, at what the beasts are worth.
 //!
-//! The stair goes on. What should last longer is there too, for whoever gives more. A sack
-//! that goes today is missing in the weeks to come and makes those dearer, by what people are
-//! known to pay when there is less, and that is what is asked for it. So in a hungry month a
-//! barn opens by degrees. The beasts' own corn stands above it on the same stair, at what the
-//! beasts are worth.
+//! **Whoever has to pay his hands next week cannot wait for a better year.** Where the purse does not hold what goes out until the
+//! next coin comes in, so much of the barn as would fill it goes for what it brings; and beside that the farms ask for a
+//! loan on the corn in their store ([`borrows`]).
 
 use crate::Fields;
 use crate::given::*;
@@ -26,12 +25,6 @@ use board::{Look, Tray};
 use facts::{LoanKind, Ware};
 use market::{Ask, Bid};
 use rayon::prelude::*;
-
-/// How farmers differ: shares of what is brought, and how much of its worth when kept each
-/// of them asks at least.
-const STAIR: [(f64, f64); 4] = [(0.4, 0.6), (0.3, 0.85), (0.2, 1.0), (0.1, 1.2)];
-/// Shares of what would be kept back, each dearer than the one before.
-const KEPT: [f64; 4] = [0.15, 0.25, 0.3, 0.3];
 
 pub(crate) fn markets(f: &Fields, look: &Look, tray: &mut Tray) {
     let weekday = look.day.of_week() as u8;
@@ -96,6 +89,9 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
 fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
+    // What lacks in the purse to come through the next weeks, beside all that lies in the barn.
+    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * owners::SHORT - look.books.coin(purse).to_f64();
+    let pressed = if lacks > 0.0 { (lacks / (tf.barn_worth as f64).max(1e-9)).min(1.0) } else { 0.0 };
     for (good, there) in &look.books.store(store).goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
         if tf.meets.get(k) != Some(&weekday) { continue; }
@@ -113,35 +109,23 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let spare = if buys.is_some() { Amount::NONE } else { *there - held };
         if spare.is_some() {
             let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
-            let brings = market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare);
-            // Kept until half of the wait is over: less for what spoils and for the wait.
-            let kept = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
-            // And less for the chance that everybody else has kept theirs too.
-            let worth = kept * look.given(&KEPT_WORTH);
+            // What this week's market brings: less for what spoils and for the wait of those who come late.
+            let going = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
             // And never less than the work that brings it here, nor than it is worth at home, in the churn
             // or in the trough. Each farmer asks a part of what he expects, so where there was more of
             // something than anybody wanted it went for less each week than the week before, without an
             // end: milk for some pence a tonne, and a tonne of maize for what a man earned in a day.
-            let at_home = tf.least.get(k).map_or(0.0, |x| *x as f64);
-            let mut left = brings;
-            for (n, (share, least)) in STAIR.iter().enumerate() {
-                let amount = if n + 1 == STAIR.len() { left } else { brings.share(*share).min(left) };
-                left -= amount;
-                offer(amount, (worth * least).max(at_home));
-            }
-
-            // The rest of the barn. With so much of it gone each week to come has as much
-            // less, and corn is dearer by that.
-            let rest = spare - brings;
-            let bends = 1.0 / look.given(&DO_WITHOUT).max(0.05);
-            let (mut left, mut gone) = (rest, 0.0);
-            for (n, share) in KEPT.iter().enumerate() {
-                let amount = if n + 1 == KEPT.len() { left } else { rest.share(*share).min(left) };
-                left -= amount;
-                let missing = (gone + 0.5 * amount.to_f64()) / lasts.all.max(1e-9);
-                gone += amount.to_f64();
-                offer(amount, kept * maths::pow((1.0 - missing).max(1e-3), -bends));
-            }
+            let asks = judging::Store {
+                spare,
+                all: lasts.all,
+                a_week: market::pace(Amount::from_f64(lasts.all), lasts.days, 7.0).min(spare),
+                over: tf.lies[k].over(),
+                kept: tf.keeps[k] as f64,
+                going,
+                least: tf.least.get(k).map_or(0.0, |x| *x as f64),
+                pressed,
+            };
+            for (amount, least) in asks.asks(look.givens) { offer(amount, least); }
         }
         // And that not for less than they would give for more of it.
         if buys.is_none_or(|w| w < tf.held_at[k]) { offer(held, tf.held_at[k] as f64); }

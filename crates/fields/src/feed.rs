@@ -22,7 +22,7 @@ pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     let years = look.given(&REMEMBERS);
     for good in goods {
         let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { continue };
-        let Some(usual) = line.slow.map(Price::to_f64) else { continue };
+        let Some(usual) = line.long.or(line.slow).map(Price::to_f64) else { continue };
         let (had, dear) = cost::runs_short(line, usual);
         tf.lived.lives(look.givens, look.day, years, Of::Good(good), had, dear);
     }
@@ -33,7 +33,7 @@ pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
 pub(crate) fn weeks(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, hurt: f64) -> f64 {
     let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { return 1.0 };
     let Some(now) = line.price.or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { return 1.0 };
-    let usual = line.slow.map_or(now, Price::to_f64).max(1e-12);
+    let usual = line.long.or(line.slow).map_or(now, Price::to_f64).max(1e-12);
     let lacks = tf.lived.reckons(look.givens, Of::Good(good), &Lacks::of_anything(look.givens));
     let costs = Costs { waits: prices::patience(look, tf.key), wastes: cost::wastes(look, town, good, usual) };
     1.0 + keeps_at(&lacks, hurt * now / usual, costs, now / usual)
@@ -41,7 +41,7 @@ pub(crate) fn weeks(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, hurt
 
 /// The same for the corn of the beasts, of which the cheapest is fed first; `bears` is what a dry tonne is worth in them.
 pub(crate) fn for_beasts(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, bears: f64) -> f64 {
-    let each = |k: u16, dry: f32| tf.prices[k as usize] as f64 / dry as f64;
-    let Some(&(k, dry)) = lay.corn.iter().filter(|(k, _)| tf.prices[*k as usize] > 0.0).min_by(|a, b| each(a.0, a.1).total_cmp(&each(b.0, b.1)).then(a.0.cmp(&b.0))) else { return 1.0 };
+    let each = |k: u16, dry: f32| tf.worth(k) / dry as f64;
+    let Some(&(k, dry)) = lay.corn.iter().filter(|(k, _)| tf.worth(*k) > 0.0).min_by(|a, b| each(a.0, a.1).total_cmp(&each(b.0, b.1)).then(a.0.cmp(&b.0))) else { return 1.0 };
     weeks(look, town, tf, lay.goods[k as usize], bears / each(k, dry))
 }

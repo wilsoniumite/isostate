@@ -376,6 +376,9 @@ pub struct Seen {
     pub last: Option<Price>,
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
+    /// What it has cost for as long as people remember. Nobody goes by it for the next market; for a later year they do
+    /// (`judging::Ahead`).
+    pub long: Option<Price>,
     /// Is it raw: from a field, a herd, a wood, the water or a pit (`facts::Find::raw`)?
     pub raw: bool,
 }

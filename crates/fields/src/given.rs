@@ -368,11 +368,6 @@ base::givens! { pub GIVENS:
     HABIT_SPREAD = 0.3, "ratio", Chosen, "a guess";
     /// Days that a stock should last of what comes in all the year round.
     STOCK_DAYS = 35.0, "days", Chosen, "";
-    /// What a farmer reckons a kept sack at, beside what he expects for it.
-    KEPT_WORTH = 0.8, "share", Chosen, "others have kept theirs too";
-    /// How little people do without corn when it gets dearer: the share they buy less, beside
-    /// the share it costs more.
-    DO_WITHOUT = 0.4, "ratio", ReadBefore, "0.42 for rye in Saxony, 1789 to 1830, from real harvests, stores and prices (Uebele, Gruenebaum and Kopsidis 2013, table 4; comparison/reading/weather.md, point 6). Davenant 1699: a tenth less corn and it is three tenths dearer, half of it and it is some five times as dear";
     /// Share of the purse that goes to one purchase at the most.
     SPEND_SHARE = 0.12, "share", Chosen, "";
     /// Working days of wages that must lie in the purse for each hand that is hired.
