@@ -58,7 +58,7 @@ pub(crate) struct Names {
     names: BTreeMap<Party, Name>,
     /// By seller, then buyer; and the same pairs by buyer, then seller, so that whoever is no more is forgotten without going through
     /// everybody. The second follows from the first and is made again when a game is read.
-    pairs: BTreeMap<(Party, Party), Known>,
+    pairs: Pairs,
     #[serde(skip)]
     sellers: BTreeSet<(Party, Party)>,
     /// What each seller let buyers of a kind have (families, works, merchants), and never saw again. Families may pay worse than shops, and
@@ -68,6 +68,38 @@ pub(crate) struct Names {
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 struct Sold { gave: Coin, lost: Coin, on: Day }
+
+/// What each seller has seen of his buyers. Before each market every seller is asked of everybody who has come, so all that one
+/// of them knows lies side by side, in the order of the buyers. It is written down as one list of pairs.
+#[derive(Clone, Debug, Default)]
+struct Pairs(BTreeMap<Party, Vec<(Party, Known)>>);
+
+impl Pairs {
+    fn of(&self, seller: Party) -> &[(Party, Known)] { self.0.get(&seller).map_or(&[], |l| l.as_slice()) }
+    fn all(&self) -> impl Iterator<Item = ((Party, Party), &Known)> + '_ { self.0.iter().flat_map(|(seller, l)| l.iter().map(|(buyer, k)| ((*seller, *buyer), k))) }
+    fn remove(&mut self, seller: Party, buyer: Party) {
+        let Some(l) = self.0.get_mut(&seller) else { return };
+        if let Ok(at) = l.binary_search_by_key(&buyer, |x| x.0) { l.remove(at); }
+        if l.is_empty() { self.0.remove(&seller); }
+    }
+}
+
+impl Serialize for Pairs {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = to.serialize_map(Some(self.0.values().map(Vec::len).sum()))?;
+        for (pair, known) in self.all() { map.serialize_entry(&pair, known)?; }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for Pairs {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let mut all = Pairs::default();
+        for ((seller, buyer), known) in BTreeMap::<(Party, Party), Known>::deserialize(from)? { all.0.entry(seller).or_default().push((buyer, known)); }
+        Ok(all)
+    }
+}
 
 impl Name {
     /// Old stories fade before a new one is told.
@@ -88,17 +120,21 @@ impl Names {
     }
     pub fn all(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.names.iter().map(|(who, n)| (*who, n)) }
     pub fn name(&self, who: Party) -> Option<&Name> { self.names.get(&who) }
-    pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.pairs.get(&(seller, buyer)) }
+    pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { let l = self.pairs.of(seller); l.binary_search_by_key(&buyer, |x| x.0).ok().map(|at| &l[at].1) }
+    pub fn knows(&self, seller: Party) -> &[(Party, Known)] { self.pairs.of(seller) }
 
     /// What these two know of each other, as strangers if they never met.
     fn pair(&mut self, seller: Party, buyer: Party, since: Day) -> &mut Known {
-        self.pairs.entry((seller, buyer)).or_insert_with(|| {
+        let his = self.pairs.0.entry(seller).or_default();
+        let at = his.binary_search_by_key(&buyer, |x| x.0).unwrap_or_else(|at| {
             self.sellers.insert((buyer, seller));
-            Known { since, ..Known::default() }
-        })
+            his.insert(at, (buyer, Known { since, ..Known::default() }));
+            at
+        });
+        &mut his[at].1
     }
     /// A game was read, and holds only the first of the two lists.
-    pub fn find_sellers(&mut self) { self.sellers = self.pairs.keys().map(|(seller, buyer)| (*buyer, *seller)).collect(); }
+    pub fn find_sellers(&mut self) { self.sellers = self.pairs.all().map(|((seller, buyer), _)| (buyer, seller)).collect(); }
 
     /// Somebody let somebody else have so much.
     pub fn gives(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
@@ -142,7 +178,7 @@ impl Names {
         self.names.remove(&who);
         for seller in others(self.sellers.range((who, Party::Nobody)..), who) {
             self.sellers.remove(&(who, seller));
-            self.pairs.remove(&(seller, who));
+            self.pairs.remove(seller, who);
         }
     }
 
@@ -155,10 +191,7 @@ impl Names {
     /// Whoever is no more is forgotten.
     pub fn forget(&mut self, who: Party) {
         self.anew(who);
-        for buyer in others(self.pairs.range((who, Party::Nobody)..).map(|p| p.0), who) {
-            self.pairs.remove(&(who, buyer));
-            self.sellers.remove(&(buyer, who));
-        }
+        for (buyer, _) in self.pairs.0.remove(&who).into_iter().flatten() { self.sellers.remove(&(buyer, who)); }
         let kinds: Vec<u8> = self.kinds.range((who, 0)..).map(|k| k.0).take_while(|k| k.0 == who).map(|k| k.1).collect();
         for kind in kinds { self.kinds.remove(&(who, kind)); }
     }

@@ -423,6 +423,8 @@ impl Books {
     pub fn names(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.trust.all() }
     /// What a seller has seen of a buyer himself.
     pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.trust.known(seller, buyer) }
+    /// The same of every buyer whom he has ever let have anything, in the order of their names: for whoever asks it of a whole market.
+    pub fn knows(&self, seller: Party) -> &[(Party, Known)] { self.trust.knows(seller) }
     /// For an id out of the books themselves, as with [`Books::purse`].
     pub fn deal(&self, id: DealId) -> &Deal { &self.deals[id] }
     pub fn get_deal(&self, id: DealId) -> Option<&Deal> { self.deals.get(id) }
