@@ -114,7 +114,12 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
     let crowd = town.crowd / (town.crowd + ctx.given(&CROWDED));
     let had = cures::reach_in(ctx, groups);
     let all = &ctx.look.facts.sicknesses;
-    if town.fevers.is_empty() { town.fevers = lived_through(ctx, town, people, crowd, &had); }
+    if town.fevers.is_empty() {
+        // On the evening on which a country is laid out nobody has measured its streets yet, and where nobody lives close together no fever
+        // begins: reckoned on that evening nobody in any town had ever had one.
+        if town.crowd <= 0.0 { return; }
+        town.fevers = lived_through(ctx, town, people, crowd, &had);
+    }
     town.fevers.resize(all.len(), Fever::default());
     for (n, s) in all.iter().enumerate() {
         let luck = luck.nth(n as i64);
