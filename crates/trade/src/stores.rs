@@ -14,7 +14,7 @@ use crate::house::{House, Shelf};
 use crate::sack::keeping;
 use base::*;
 use board::{Look, WareLine};
-use judging::{Costs, Lacks, Need, REMEMBERS, Short, divides, keeps_at};
+use judging::{Costs, Lacks, Need, Of, REMEMBERS, Short, divides, keeps_at};
 use market::Habit;
 
 /// How he thinks of a good that he sells for `fetches` and that costs him `costs`.
@@ -33,7 +33,8 @@ impl Stands {
 
 /// Of what anybody of this mind would sell in a town who has only heard of what may happen to it, for whoever adds up a gap in prices.
 pub(crate) fn usual(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, fetches: f64, costs: f64) -> f64 {
-    Stands::of(look, common, habit, town, good, Lacks::of_anything(look.givens), [fetches, costs]).map_or(0.0, |how| how.weeks(1.0))
+    let lacks = look.board.reckons_in_trade(look.givens, town, Of::Good(good), &Short::default());
+    Stands::of(look, common, habit, town, good, lacks, [fetches, costs]).map_or(0.0, |how| how.weeks(1.0))
 }
 
 impl House {
@@ -46,7 +47,7 @@ impl House {
         let usual = line.slow.map_or(s.worth as f64, Price::to_f64);
         let price = line.price.map_or(1.0, |p| p.to_f64() / usual.max(1e-12));
         let paid = if s.paid > 0.0 { s.paid as f64 } else { usual };
-        let lacks = s.short.expects(look.givens, &Lacks::of_anything(look.givens));
+        let lacks = look.board.reckons_in_trade(look.givens, town, Of::Good(s.good), &s.short);
         (Stands::of(look, common, &self.habit, town, s.good, lacks, [usual, paid.min(usual)]), usual, price)
     }
     pub(crate) fn safe_on(&self, look: &Look, common: &Common, town: TownId, s: &Shelf, line: &WareLine) -> f64 {
@@ -71,8 +72,8 @@ pub(crate) fn lived(look: &Look, s: &mut Shelf, line: &WareLine) {
 
 /// Weeks of outlay that stay in the purse: those of the week that comes, and what he has learnt to keep for a week in
 /// which nothing comes in. A week without coin costs him what a pound laid out `brings` him.
-pub(crate) fn coin(look: &Look, broke: &Short, patience: f64, brings: f64) -> f64 {
-    let lacks = Lacks { dear: 1.0, ..broke.expects(look.givens, &Lacks { dear: 1.0, ..Lacks::of_anything(look.givens) }) };
+pub(crate) fn coin(look: &Look, town: TownId, broke: &Short, patience: f64, brings: f64) -> f64 {
+    let lacks = Lacks { dear: 1.0, ..look.board.reckons_in_trade(look.givens, town, Of::Coin, broke) };
     let need = Need { lacks, hurt: 1.0 + brings.max(0.0), wastes: 0.0, a_week: 1.0 };
     1.0 + divides(look.givens, &[need], patience.max(0.0), f64::INFINITY, 0.0).1
 }

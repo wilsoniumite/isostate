@@ -62,19 +62,19 @@ mod whole;
 mod worth;
 mod year;
 
-pub use ahead::{holds_until, lays_in, runs_short, wastes};
+pub use ahead::{holds_until, lays_in, part_had, runs_short, wastes};
 pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::{eaten_at_home, food_in, ground_at_home};
-pub use given::{BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
-pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
+pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, let_have, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
 
 use base::*;
 use board::{CostLine, CostParts, Look};

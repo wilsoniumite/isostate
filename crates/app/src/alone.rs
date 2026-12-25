@@ -12,6 +12,7 @@ mod compare;
 mod counts;
 mod earlier;
 mod edits;
+mod fears;
 mod figures;
 mod follow;
 mod food;
@@ -100,6 +101,7 @@ static COMMANDS: &[Command] = &[
     upheld::UPHELD,
     loans::LOANS,
     stores::STORES,
+    fears::FEARS,
     ventures::VENTURES,
     together::TOGETHER,
     mine::MINE,
