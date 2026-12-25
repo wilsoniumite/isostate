@@ -1335,8 +1335,11 @@ the best patch there is shows in each square, and what the eye goes to is made f
   takes a bench at home for the smallest plant (`least`) nobody has looked. That the country uses so little acid and
   cement is another question.
 * Owners live for 48 of 100 pounds of their income in rooms of their own houses in 1750, and for 17 to 31 in later years
-  (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
-  many hands idle.
+  (`people/usual.rs`, the rent of owners). That calls for no work, and what they put by is spent on nothing in the plan, so the plan of a rich country leaves
+  many hands idle: of 1990 (planet 7, luck 1) 423 hours a head were left over and two in five who work were labourers. *Tried on 25 December (`first_people`) and left out:* the plan builds each year with what people put by, of what houses and halls are mended with. Then 145 hours are
+  left over and 18 in 100 are labourers, and after two years 2,456 works stand where it was 1,574 (one kind of luck; as many alive). But in 1750 rents fall to a third and a third more land is ploughed, and nothing has been looked at that would say which is right. The first evening does not begin those houses either.
+* Whoever is at rest, the hours that people of that year work, and horses and machines on the farms are in the plan since 25 December (treaties: *The year of work of a later start*, *The machines of a later start*, *Who is at rest in the plan*).
+* **Nobody is safe from any fever on the first day** (`people/sickness.rs`: `Fever::immune` begins at nought), in a country that has stood for centuries. So the first years have more to fear from an epidemic than those after them. What share of a town should have lived through each of them follows from how often it comes and for how long one is safe; nobody has worked it out.
 * No debts stand, and banks open by a sum a head that is meant for 1750. Companies that laid a railway in 1870 have
   shares and no debts. The treasury and the councils have three months of what they pay in their chests; that of 1950 is
   empty again after three months, since those who should pay taxes are out of work.
