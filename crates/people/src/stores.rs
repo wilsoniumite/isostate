@@ -303,7 +303,12 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
     let weeks_of = |x: f64| Arg::Number(x.round(), Unit::Weeks);
     let mut told: Vec<(f64, GoodId, Said)> = Vec::new();
     let mut tell = |pounds: f64, good: GoodId, weeks: f64, of: Of, hunger: bool| {
-        if weeks < 1.0 || told.iter().any(|t| t.1 == good) { return; }
+        if weeks < 1.0 && !hunger || told.iter().any(|t| t.1 == good) { return; }
+        // Of bread it is worth saying too that nobody here can keep any.
+        if weeks < 1.0 {
+            told.push((pounds, good, Said::new("people.keeps.little")));
+            return;
+        }
         // Since when, and whose fear is it: what they went through themselves, or what somebody told them of.
         let who = if matches!(of, Of::Good(_)) { None } else { Some(g.kind.lives) };
         let said = match (g.lived.short_of(of).and_then(|s| s.since()), ctx.look.board.whose_fear(town.id, who, of, &heard(ctx.look.givens, ctx.kit, of))) {

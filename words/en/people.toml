@@ -388,6 +388,7 @@
 "people.keeps.hunger" = "for {0}, since the hunger of {1}"
 "people.keeps.since" = "for {0}, since it ran short in {1}"
 "people.keeps.heard" = "for {0}"
+"people.keeps.little" = "for less than a week"
 "people.keeps.told_hunger" = "for {0}, since they heard of the hunger of {2} in {1}"
 "people.keeps.told" = "for {0}, since they heard that it ran short in {1} in {2}"
 "people.keeps.coin" = "for {0}"
