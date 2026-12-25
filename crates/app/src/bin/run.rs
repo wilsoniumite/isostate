@@ -2,7 +2,6 @@
 
 use std::process::ExitCode;
 
-#[cfg(not(plain_memory))]
 #[global_allocator]
 static MEMORY: app::memory::Memory = app::memory::Memory;
 

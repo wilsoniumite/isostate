@@ -11,14 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal
-      - run: rustc -vV; sysctl hw.memsize hw.ncpu
+      - run: cargo test --profile shipped --locked -p app --lib memory
       - run: cargo build --profile shipped --locked -p app --bin iso-run
-      - run: target/shipped/iso-run --help | head -3
-      - name: where it falls
-        run: lldb -b -o run -o "bt 40" -o "thread backtrace all -c 12" -o "register read" -o "disassemble --pc" -- target/shipped/iso-run planet --quick --number 7 --shelf target/shelf || true
-      - name: where the tests fall
-        run: lldb -b -o run -o "bt 60" -o "register read" -o "disassemble --pc" -- target/shipped/iso-run check --part 1,4 || true
-      - name: the same with the plain memory of the system
-        run: |
-          RUSTFLAGS="--cfg plain_memory" CARGO_TARGET_DIR=target/plain cargo build --profile shipped --locked -p app --bin iso-run
-          target/plain/shipped/iso-run check --all || echo "falls too"
+      - run: target/shipped/iso-run check --all
+      - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
+      - run: cat target/year.csv

@@ -16,7 +16,6 @@ use std::process::ExitCode;
 use ui::Words;
 use winit::event_loop::EventLoop;
 
-#[cfg(not(plain_memory))]
 #[global_allocator]
 static MEMORY: app::memory::Memory = app::memory::Memory;
 
