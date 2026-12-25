@@ -6,6 +6,7 @@
 
 use super::{Ctx, place};
 use crate::act::Act;
+use crate::area::SUMS;
 use crate::doing::year_of;
 use crate::figures::{self, Points};
 use crate::inks::{self, Ink};
@@ -135,6 +136,15 @@ fn measures(c: &Ctx) -> Vec<(&'static str, &'static [&'static str])> {
 /// under the pointer, and the region faint behind them.
 pub(crate) fn grown(c: &Ctx, at: Rect) -> Place<Act> {
     let run = c.run;
+    // While a piece of country that was drawn on the map is looked at, it is the place.
+    if run.side == Some(crate::act::Side::Area) && let Some(area) = &run.area {
+        let which = super::area::which(c);
+        let mut g = graph(c, Vec::new(), run.span, run.by_ratio);
+        g.unit = Some(SUMS[which].1);
+        if let Some(lines) = run.worked.area_lines.get(c, area) { g.lines = vec![GraphLine { name: c.w("area"), points: lines[which].clone(), colour: inks::navy(), dashed: false, faint: false, wide: 2.4 }]; }
+        let list = SUMS.iter().enumerate().map(|(n, s)| (c.w(s.0), Act::Put("area.sum".to_string(), s.0.to_string()), n == which)).collect();
+        return big(c, at, c.w(SUMS[which].0), SUMS[which].0, list, g);
+    }
     let all = measures(c);
     let put = c.st.put("graph.measure");
     let (word, names) = all.iter().find(|m| m.0 == put).copied().unwrap_or(all[0]);
@@ -168,18 +178,25 @@ pub(crate) fn grown(c: &Ctx, at: Rect) -> Place<Act> {
         used.push(w.ink);
     }
 
-    let spans = [(None, "span.all"), (Some(50), "span.50"), (Some(10), "span.10")];
     let head = match good { Some(g) => format!("{} · {}", c.thing(Thing::Good(g)), c.w(word)), None => c.w(word) };
+    let list = all.iter().map(|m| (c.w(m.0), Act::Put("graph.measure".to_string(), m.0.to_string()), m.0 == word)).collect();
+    big(c, at, head, word, list, graph(c, wanted, run.span, run.by_ratio))
+}
+
+/// What is drawn and all that could be, how many years of it, and the graph under them.
+fn big(c: &Ctx, at: Rect, head: String, word: &'static str, list: Vec<(String, Act, bool)>, g: Graph) -> Place<Act> {
+    let run = c.run;
+    let spans = [(None, "span.all"), (Some(50), "span.50"), (Some(10), "span.10")];
     let el = column(4.0, vec![
         row(10.0, vec![
             term(head, TextLook::Heading, tip(word)),
-            hanging("graph.measures", all.iter().map(|m| (c.w(m.0), Act::Put("graph.measure".to_string(), m.0.to_string()), m.0 == word)).collect()),
+            hanging("graph.measures", list),
             spring(),
             choices("graph.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), run.span == s.0)).collect()),
             toggle(c.w("graph.by_ratio"), run.by_ratio, Act::ByRatio(!run.by_ratio), Some(tip("graph.by_ratio"))),
             tipped(c.w("graphs.more"), Act::Show(crate::act::Side::Graphs), tip("graphs")),
         ]),
-        fill(El::Graph { graph: graph(c, wanted, run.span, run.by_ratio), high: (at.h / c.st.settings.text.max(1.0) - 62.0).max(40.0), pick: Some(|d| Act::ChooseDay(Some(d))) }),
+        fill(El::Graph { graph: g, high: (at.h / c.st.settings.text.max(1.0) - 62.0).max(40.0), pick: Some(|d| Act::ChooseDay(Some(d))) }),
     ]);
     place(at, El::Panel { pad: 10.0, kid: Box::new(el) })
 }
