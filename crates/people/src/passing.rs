@@ -617,6 +617,7 @@ impl People {
                 blend(mean, new, part);
             }
             crate::cures::blend(&mut g.healed, &old.healed, part);
+            g.table.joins(&old.table, part);
             for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
             blend(&mut g.roofs.froze, old.roofs.froze, part);
             g.smokes += old.smokes;

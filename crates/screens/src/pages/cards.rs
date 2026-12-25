@@ -274,10 +274,14 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
         column(1.0, kids)
     };
     let mut out = vec![El::Rule, row(8.0, vec![fill(term(c.w("card.story"), TextLook::Heading, tip("card.story"))), tipped(c.w("story.read"), Act::Show(Side::Story(of)), tip("story.read"))])];
-    out.extend(all.iter().rev().take(many).map(|h| line(h)));
-    if all.len() > many {
-        let rest = all.iter().rev().skip(many).take(80).map(|h| line(h)).collect();
-        out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - many) as f64, Unit::Count)))), false, column(3.0, rest)));
+    // A seaman who buys a hundred square metres of a field is written down as well, and forty such in a row hid
+    // the flood of the same spring. They stand with the older ones, folded away.
+    const TRIFLE: f32 = 0.1;
+    let on_top: Vec<usize> = (0..all.len()).rev().filter(|n| all[*n].weight >= TRIFLE || all[*n].what == board::What::ByHand).take(many).collect();
+    out.extend(on_top.iter().map(|n| line(all[*n])));
+    if all.len() > on_top.len() {
+        let rest = (0..all.len()).rev().filter(|n| !on_top.contains(n)).take(80).map(|n| line(all[n])).collect();
+        out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - on_top.len()) as f64, Unit::Count)))), false, column(3.0, rest)));
     }
     if !later.is_empty() {
         let rest = later.iter().take(80).map(|h| line(h)).collect();

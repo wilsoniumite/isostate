@@ -81,6 +81,7 @@ mod stakes;
 mod stands;
 mod stores;
 mod studies;
+mod table;
 mod taking;
 mod telling;
 mod town;
@@ -459,6 +460,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
 /// little more than a walk.
 fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
     let k = &kit.goods[h];
+    let heads = g.heads().max(1) as f64;
+    g.table.takes(k.good, much / heads);
     let used = k.slot.map_or(0.0, |s| {
         // What runs a lamp or a set serves through it. Only the rest serves by itself.
         let slot = &mut g.slots[s as usize];

@@ -40,8 +40,11 @@ fn towns(s: &Sight, put: Put, of: impl Fn(TownId, &TownLine) -> Option<f64>) {
     }
 }
 
-/// So much for each town that stands, from a list with a place for every town.
+/// So much for each town that stands, from a list with a place for every town; and all of it for the region. Where a
+/// market is given up it is two evenings until its people and works are another's, and a country of 350,000 does not
+/// lose 23,000 of them for that time.
 fn by_town(s: &Sight, put: Put, sums: &[f64]) {
+    put(At::Region, sums.iter().sum::<f64>() as f32);
     towns(s, put, |t, _| sums.get(t.index()).copied());
 }
 
