@@ -28,4 +28,44 @@ about half as much again in 1799 as in 1750, and a head no more, or a little les
 
 Ideas come at about their year in history: the spinning jenny is known in three of six towns, the spinning mill in three, the mule in one, rotary engines in five, smallpox vaccine in two. Few go by them.
 In 1799: 836 works have bought something in the year, most stand slack; 2,141 are counted. Of 938,000 hectares 574,000 are pasture, 228,000 common, 105,000 plough, and 1,300 are left of the old woods beside 13,900 planted.
+
+## Planet 5, the sensible ground, over the same fifty years
+
+296,900 people in 1750 and 465,700 in 1799. Here the money goes the other way: there is silver in the ground, the mint strikes it, and 8.7 million pounds of coin lie in all purses at the end (planet 7: 0.5). Prices rose to about four to six times
+what they were by 1770 and stood or fell a little after that: maize 5.0, 22, 41, 40 and 29 pounds in the five decades, vegetables 1.8, 3.4, 7.6, 6.7 and 6.3, a lesson 0.23, 0.52, 0.72, 0.61 and 0.53. So `output`, eight times as many pounds,
+is again perhaps half as much more in goods, and a head makes no more than at the beginning, as on planet 7. One country had too little coin and one far too much, and it came to the same: coin alone is not the reason. Lending dried up here (36,400 pounds out in
+1750 and 6,800 in 1774), since the law caps interest at five in a hundred while prices rise.
+
+| Year | all_people | hungry | lives_to | real_wage | without_work_share | output | works_count | ideas_anywhere | schooled | lent |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1750 | 296,861 | 1,400 | 40.6 | 1.41 | 0.181 | 2,236,351 | 523 | 5 | 0.167 | 36,439 |
+| 1755 | 319,473 | 1,114 | 41.3 | 1.12 | 0.152 | 9,052,039 | 894 | 7 | 0.181 | 32,602 |
+| 1760 | 345,153 | 221 | 43.1 | 0.754 | 0.147 | 11,208,233 | 1,509 | 7 | 0.23 | 13,411 |
+| 1765 | 367,869 | 1,399 | 42.3 | 0.989 | 0.174 | 16,207,339 | 2,061 | 9 | 0.297 | 8,227 |
+| 1770 | 382,228 | 7,029 | 39.3 | 0.978 | 0.16 | 21,273,608 | 2,507 | 13 | 0.377 | 7,108 |
+| 1775 | 396,739 | 4,665 | 38.7 | 1.11 | 0.203 | 20,721,340 | 2,885 | 14 | 0.474 | 6,837 |
+| 1780 | 398,378 | 16,778 | 24.8 | 1.04 | 0.147 | 22,724,954 | 3,414 | 15 | 0.533 | 6,839 |
+| 1785 | 405,972 | 12,842 | 31.3 | 1.02 | 0.13 | 24,517,884 | 3,536 | 17 | 0.567 | 6,861 |
+| 1790 | 423,629 | 3,276 | 35.4 | 0.8 | 0.127 | 20,287,982 | 3,985 | 20 | 0.597 | 7,077 |
+| 1795 | 446,642 | 12,344 | 34.4 | 0.899 | 0.151 | 17,437,232 | 3,995 | 24 | 0.623 | 13,471 |
+| 1799 | 465,687 | 16,050 | 32.1 | 1.13 | 0.126 | 17,921,480 | 4,481 | 29 | 0.638 | 17,571 |
+
+## Bold founders over fifty years
+
+Planet 5, luck 1, `iso-run ventures --years 50`, with the three rules and with all of them off. One kind of luck, so two different histories and no proof.
+
+| | With | Without |
+|---|---|---|
+| Works founded that are new | 4,775 | 3,681 |
+| of them at work in 1799 | 1,457 | 958 |
+| pounds laid out | 18.1 million | 16.6 million |
+| pounds a year they earn now | 146,000 | 131,000 |
+| founders ruined | 1,088 | 730 |
+| plants added to rows of small works | 8,342 | 3,600 |
+| firms that could not pay at least once | 1,416 | 848 |
+
+Over ten years they cost coin and brought nothing (`bold_founders.md`). Over fifty half as many works again are at work, and more people were ruined for it. Of 292 founded against all sums 76 stand and earn 14,500 pounds a year.
+The papers told of a folly that others live on seven times on planet 5 and three times on planet 7, the first in December 1778 and November 1783, by the rule that the second reader had made strict: Winfield, a glassworks into which a family put 10,497 pounds in
+March 1780 and lost them, sells glass so cheaply in July 1792 that Tarnstock in Eelbridge does well by it.
+
 An investigation is under way (`investigate.js`, name `fifty`): why does a head make no more after fifty years?
