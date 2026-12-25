@@ -774,6 +774,8 @@ pub struct GroupLine {
     pub met: Vec<f32>,
     /// For how many months they have eaten clearly less than a body needs.
     pub hungry_months: f32,
+    /// Million kilocalories in its house that lie there for its benches and not for the table: tallow for candles, barley for the malt.
+    pub at_bench: f32,
     /// Hours a working day that it gives to ground of its own, those that nobody has a use for,
     /// and pounds that one more of them would bring it.
     pub own_hours: f32,

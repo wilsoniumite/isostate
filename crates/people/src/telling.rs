@@ -46,6 +46,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             coin: Coin::NONE,
             met: Vec::new(),
             hungry_months: 0.0,
+            at_bench: 0.0,
             own_hours: 0.0,
             spare_hours: 0.0,
             hour: 0.0,
@@ -63,12 +64,14 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     let (seen, effects) = (&board.groups, &board.effects);
     let least = |town: TownId| effects.to(Some(town), "share.least", None).unwrap_or(night.givens.get(&SHARE_LEAST));
     let serves = me.kit.as_ref().and_then(|k| k.serves);
+    let fills = cost::eaten_at_home(night.facts);
+    let fills = &fills;
     let lines: Vec<(GroupId, GroupLine)> = me
         .towns
         .par_iter()
         .flat_map_iter(|t| {
             let (enough, least) = (&enough, least(t.id));
-            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves)))
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves, fills)))
         })
         .collect();
     for (id, line) in lines {
@@ -95,7 +98,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
 }
 
-fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>, fills: &[f64]) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
@@ -132,6 +135,10 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
         hungry_months: g.hungry_months,
+        at_bench: g.store.filter(|_| !g.benches.is_empty()).map_or(0.0, |s| {
+            let worked = g.worked();
+            night.books.store(s).goods.iter().filter(|x| fills[x.0.index()] > 0.0).map(|(good, n)| g.benched_of(&worked, *good, n.to_f64()) * fills[good.index()]).sum::<f64>() as f32
+        }),
         own_hours: g.on_ground().iter().sum::<f64>() as f32,
         spare_hours: idle,
         hour: g.own.hour,
