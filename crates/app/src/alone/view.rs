@@ -239,6 +239,8 @@ fn run(args: &mut Args) -> Result<(), String> {
         save(&file, &photograph(&mut painter, &mut stage, &player.record(), &sight, camera, size)?)?;
         if camera.sound { super::sounds::at_a_view(&stage.heard(&sight, &eye_of(&sight, camera, size)?), &sight.facts, &file.with_extension("wav"))?; }
     }
+    let holes = stage.given_up();
+    if holes > 0 { return Err(format!("{holes} patches of the land could not be laid for the fault that is told above, and are missing in the pictures")); }
     if of_pages.is_empty() { player.end(); return Ok(()); }
     // A shelf with nothing on it. Behind the start page the last game of a shelf is opened, and
     // that might be this very one.

@@ -336,6 +336,9 @@ impl Stage {
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// Patches that could not be laid because of a fault in this program: where they belong there is a hole in the land. For
+    /// pictures and checks that are taken by command.
+    pub fn given_up(&self) -> usize { stage::given_up(self) }
     /// All patches of which anything is seen, each once.
     pub fn patches(&self) -> &[Arc<Patch>] { &self.patches }
     /// Which of them is seen where. No two of these squares lie over one another.
