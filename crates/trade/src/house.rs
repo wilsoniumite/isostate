@@ -143,6 +143,9 @@ pub(crate) struct Shelf {
     /// the town it comes from, where the way has such weeks.
     pub laid: f32,
     pub comes: Option<TownId>,
+    /// And of it, what is bought here after the harvest to last until the next. That lies where it was reaped: nobody sends it to another town before
+    /// somebody there wants to eat it.
+    pub season: f32,
     /// The last day on which anything came or went.
     pub stirred: Day,
     /// How often the town ran short of it.
@@ -157,7 +160,7 @@ pub(crate) struct Shelf {
 /// What the man at a desk writes home on a market day of one good: what a sack fetches there, how much there ought to be,
 /// what lies there or is on its way, and how much had been sent when he wrote. It is read when it has come.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Letter { pub day: Option<Day>, pub worth: f32, pub want: f32, pub laid: f32, pub sells: f32, pub lot: f32, pub has: f32, pub sent: f64, pub asked: f64 }
+pub(crate) struct Letter { pub day: Option<Day>, pub worth: f32, pub want: f32, pub laid: f32, pub season: f32, pub sells: f32, pub lot: f32, pub has: f32, pub sent: f64, pub asked: f64 }
 
 /// The shelves of a house, in the order of the goods, then of the desks. Beside them lie the good, the desk and the weekday of each by
 /// themselves, close together: a house with a hundred shelves asks twice a day whose market day it is, and some thousand times where one of
@@ -216,7 +219,7 @@ impl Shelf {
         let first = || self.letters.iter().filter(|l| l.day.is_some()).min_by_key(|l| l.day);
         come.or_else(first).copied().unwrap_or(Letter { has: 0.0, sent: 0.0, ..self.letter(today, 0.0) })
     }
-    fn letter(&self, on: Day, has: f64) -> Letter { Letter { day: Some(on), worth: self.worth, want: self.want, laid: self.laid, sells: self.sells, lot: self.lot, has: has as f32, sent: self.sent, asked: self.asked } }
+    fn letter(&self, on: Day, has: f64) -> Letter { Letter { day: Some(on), worth: self.worth, want: self.want, laid: self.laid, season: self.season, sells: self.sells, lot: self.lot, has: has as f32, sent: self.sent, asked: self.asked } }
     /// Whoever begins something at a desk far from home knows what he meant it to be, and waits for no letter.
     pub fn is_meant(&mut self, today: Day) {
         if self.letters.iter().all(|l| l.day.is_none()) { self.letters[0] = self.letter(today - calendar::DAYS_IN_YEAR, 0.0); }
@@ -256,7 +259,7 @@ pub(crate) struct Out {
 
 pub(crate) enum Event {
     /// Handed to the carriers of one of the two towns, for this place on the cart.
-    Sent { from: TownId, to: TownId, way: crate::legs::Way, good: GoodId, tonnes: f64 },
+    Sent { load: crate::common::Load, way: crate::legs::Way, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
     /// A merchant means to buy so much there today, at the price of last week.
     Bids { town: TownId, good: GoodId, much: f64 },
@@ -318,6 +321,7 @@ impl Shelf {
             lead: 1.0,
             laid: 0.0,
             comes: None,
+            season: 0.0,
             stirred: look.day,
             short: Default::default(),
             sent: 0.0,
