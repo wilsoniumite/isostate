@@ -382,8 +382,7 @@ impl Towns {
         let ProjectWhat::Homes { build, count, .. } = what else { return };
         let Some(p) = look.board.projects.get(project) else { return };
         // Of a plan that never left the paper nobody learns anything.
-        const A_WALL: f32 = 0.02;
-        if !done && p.share_done < A_WALL { return; }
+        if !done && !p.has_walls() { return; }
         self.stood.push(Stood { day: look.day, town, build: *build, count: *count, months: today::months(look.day - p.since) as f32, done });
     }
 

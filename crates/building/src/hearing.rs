@@ -381,7 +381,7 @@ impl Building {
         self.talked_of(look, &p, false);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));
         // A plan that never left the paper is nobody's news.
-        if p.share_done() > 0.02 {
+        if p.has_walls() {
             tray.tell(Happening {
                 day: look.day,
                 what: What::ProjectStopped,

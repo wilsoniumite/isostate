@@ -250,6 +250,9 @@ impl Project {
         if all <= 0.0 { 1.0 } else { 1.0 - rest / all }
     }
 
+    /// Would anybody see that something was begun there?
+    pub fn has_walls(&self) -> bool { self.share_done() > board::A_WALL as f64 }
+
     /// Pounds that the work of the next so many weeks will take, beyond what lies in the
     /// yard. A good that nobody can price is left out: it cannot be paid for either.
     pub fn takes(&self, look: &Look, weeks: f64) -> f64 {
