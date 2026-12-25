@@ -44,7 +44,7 @@ impl Project {
             (Phase::Rising, false) => {
                 self.halted = true;
                 self.stop(look, tray, Said::new("building.stopped.not_worth_the_rest").with(Arg::Coin(Coin::from_f64(rest))));
-                self.sends_home(look, tray, &[]);
+                self.sends_home(look, tray, false);
             }
             (Phase::Stopped, true) if self.halted && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.not_worth_the_rest")) => {
                 // What stopped it was the price of the rest, and that has come down.

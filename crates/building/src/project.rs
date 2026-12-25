@@ -407,7 +407,7 @@ impl Project {
 
     /// What a week of standing still costs: a week of what it would bring, and a week's
     /// waiting on what has been laid out.
-    fn week_lost(&self, look: &Look) -> f64 {
+    pub(crate) fn week_lost(&self, look: &Look) -> f64 {
         let brings = if self.plan.a_year.is_some() { self.brings() } else { self.bill * self.patience() };
         (brings + self.spent.to_f64() * self.patience()) / 52.0
     }
@@ -480,8 +480,11 @@ impl Project {
             }
             self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
             let coin = look.books.can_pay(purse).to_f64();
-            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
-            if self.is_weekday(look.day) { self.sends_home(look, tray, &nowhere); }
+            // The longer he has waited the more he gives, shared among all that he waits for.
+            let over = self.offers_over(look) / nowhere.len() as f64;
+            let asks: Vec<(GoodId, f64, f64)> = nowhere.iter().map(|(g, n, each)| (*g, *n, each + over / n)).collect();
+            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &asks, coin); }
+            if self.is_weekday(look.day) { self.sends_home(look, tray, true); }
             return;
         }
         self.why = None;
@@ -712,7 +715,7 @@ impl Project {
         let waits = if self.phase == Phase::Stopped && !self.is_ordered(look) && (borrows || self.is_weekday(look.day)) { self.nowhere(look, today) } else { Vec::new() };
         if !waits.is_empty() {
             // Nobody asks for coin that would only lie there.
-            if self.is_weekday(look.day) { self.sends_home(look, tray, &waits); }
+            if self.is_weekday(look.day) { self.sends_home(look, tray, true); }
         } else if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
             let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
             if short <= 0.0 { self.low_since = None; }

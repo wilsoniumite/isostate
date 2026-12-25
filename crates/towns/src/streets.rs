@@ -325,7 +325,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         while n >= 1.0 {
             let hope = hope(after(n * h.rooms as f64));
             let worth = hope.worth();
-            if worth > outlay && is_to_be_had(look, today, town, h, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
+            if worth > outlay && would_come(look, today, town, t, h, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
                 let gains = worth / outlay.max(1e-9);
                 if found.as_ref().is_none_or(|f| gains > f.0) {
                     found = Some((gains, Pick { home: *h, count: n as u32, outlay: outlay * n, a_year: hope.a_year * n, worth: worth * n }));
@@ -338,12 +338,23 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
     found.map(|f| f.1)
 }
 
-/// Could somebody who begins so many houses today have all that goes into them in time? Those who build here already will
+/// Could somebody who orders so many houses today have all that goes into them in time? Those who build here already will
 /// want theirs before him, also what they have not asked for yet. He is content if it comes within a season, or
 /// while the walls go up.
-pub(crate) fn is_to_be_had(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
+///
+/// In a town where nobody has made a door for months he orders all the same, as long as few have done so before him:
+/// so many that a joiner could live from it who does nothing but replace what falls. For one house falls each year for as
+/// many as the years that walls last, and a town that is to stand has hands for those. If he did not ask,
+/// nobody would ever begin to make them. The order stands at the market, and no ground is broken
+/// before it is filled (`building`).
+pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, t: &Town, h: &Home, houses: f64) -> bool {
     let waits = cost::SEASON_MONTHS.max(h.months as f64);
-    homes::takes(look, town, h.build, h.storeys).into_iter().all(|(g, each)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= waits)
+    let rooms = (t.rooms as f64).max(t.people as f64 * look.given(&ROOMS_A_HEAD));
+    let falls = rooms / (h.rooms as f64).max(0.1) / (h.years as f64).max(1.0) / 12.0;
+    homes::takes(look, town, h.build, h.storeys).into_iter().all(|(g, each)| {
+        let order = cost::Order { much: each * houses, ahead: today.still_take(look, town, g), pace: each * falls };
+        cost::months_to_have(look, town, g, order) <= waits
+    })
 }
 
 /// Pays whoever holds the plots along a street for so many square metres, unless they are
