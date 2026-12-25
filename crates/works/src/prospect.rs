@@ -540,7 +540,7 @@ pub fn ore_near(look: &Look, lode: &Working) -> f64 {
     l.left.iter().map(|a| a.to_f64()).sum::<f64>() * near
 }
 
-/// What nobody sells here and no merchant could fetch, the founder has to make too, down
+/// What nobody sells here and no merchant could fetch, or not as much of it as he wants, the founder has to make too, down
 /// to the ground if need be (design page 10: the first small works does most steps itself,
 /// since there is nobody to buy from). None when even that is not possible.
 ///
@@ -569,10 +569,14 @@ fn steps_beside(eye: &Eye, place: &Place, p: &mut Prospect, with: Option<(GoodId
         let near;
         let towns = if here { &place.towns } else { near = reach(look, town); &near };
         for (good, amount) in &run.takes {
-            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || to_be_had(look, towns, *good) { continue; }
+            if *amount * runs * (ONE as f64) < 1.0 || !needed(look, recipe, *good) || is_feed(look, recipe, *good) || p.before.iter().any(|b| b.good == *good) { continue; }
+            let sold = to_be_had(look, towns, *good);
+            // Whoever wants more of it than all that is sold round about cannot count on having it at that price. He makes it too, if
+            // there is a way for a works to make it. Or he counts on others, and then he does that here as well.
+            let counts_on = || made.iter().any(|m| m.good == *good && m.way.is_none());
+            if sold && (is_enough(look, towns, *good, amount * runs) || counts_on() || !here || ways_to(eye, place, *good).is_empty()) { continue; }
             // Kitchens make it, or could: it will come when somebody asks for it.
             if look.facts.find.made_by[*good].iter().any(|r| look.facts.recipes[*r].at_home && look.facts.recipes[*r].digs.is_none() && known(look, town, &look.facts.recipes[*r].knows)) { continue; }
-            if p.before.iter().any(|b| b.good == *good) { continue; }
             // Nobody thinks a chain through from its end, and nobody builds in a third place for the
             // sake of a pit in the second.
             if deep >= 3 || !here { return None; }
@@ -600,7 +604,8 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     let here = step.town == place.town;
     let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true)?;
     let way = cost::carriage(look, step.town, place.town, good)?;
-    p.earns += ((had - one.each - way) * a_year).max(0.0);
+    // What is sold here, though not enough of it, may have been cheaper than he can make it.
+    p.earns += (had - one.each - way) * a_year;
     let step = Before { stock: if step.lode.is_some() { one.each * a_year / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step };
     let next = Step { town: step.town, recipe: step.recipe, size: step.size, runs, deep };
     p.before.push(step);

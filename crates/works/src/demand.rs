@@ -607,6 +607,12 @@ pub fn to_be_had(look: &Look, towns: &[TownId], good: GoodId) -> bool {
     })
 }
 
+/// Is as much of a good sold in a year in one of these towns, or in all of them together, as somebody would want who works in the first? What
+/// is only to be had by the cartload has a price for a cartload.
+pub fn is_enough(look: &Look, towns: &[TownId], good: GoodId, a_year: f64) -> bool {
+    hears(look, towns, good).iter().map(|t| heard_line(look, towns[0], *t, good).sold.to_f64()).sum::<f64>() * 12.0 >= a_year
+}
+
 /// What a good that nobody sells yet might fetch as something that goes into other things, and how
 /// much of it in a month: what a run could pay for it that would use it.
 ///
