@@ -450,7 +450,7 @@ impl Kit {
         };
         let service = all.recipes.iter().filter_map(|(_, r)| done(r)).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
         let crafts = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_none()).map(|(id, _)| id).collect::<Vec<_>>();
-        let puts_by = crate::putting_by::ways(all, &crafts, &grown);
+        let puts_by = crate::putting_by::ways(all, givens, &crafts, &grown);
         let digs = all.recipes.iter().filter(|(_, r)| by_hand(r) && r.digs.is_some()).map(|(id, _)| id).collect();
         let want = |name: &str| all.want(name).map(|w| w.index());
         let eaten = |k: &HomeGood| k.serves.iter().any(|s| Some(s.0) == want("food"));

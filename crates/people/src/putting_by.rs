@@ -19,21 +19,14 @@ use base::*;
 use board::Tray;
 use books::{BookAct, Why};
 
-/// Something that keeps so many times as long as what it is made of is worth the trouble.
-const KEEPS_LONGER: f64 = 4.0;
-/// Of what goes into it nobody weighs in a kitchen what is less than this part of the whole. Cheese is made with less salt than it ought to
-/// have where there is none in the house, and so much of it is left that does not go bad (as on the farms, `fields::dairy`).
-const A_PINCH: f64 = 0.05;
-const UNSALTED: f64 = 0.85;
-
 /// The recipes by which something that comes off the land and does not keep becomes food that does, and what each is made of.
-pub(crate) fn ways(all: &facts::Catalogue, crafts: &[RecipeId], grown: &[bool]) -> Vec<(RecipeId, GoodId)> {
+pub(crate) fn ways(all: &facts::Catalogue, givens: &Givens, crafts: &[RecipeId], grown: &[bool]) -> Vec<(RecipeId, GoodId)> {
     crafts.iter().filter_map(|id| {
         let r = &all.recipes[*id];
         let weight = |t: &(GoodId, f64)| all.goods[t.0].weight_t * t.1;
         let main = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0)))?.0;
         let (from, to) = (&all.goods[main], &all.goods[r.makes.first()?.0]);
-        (grown[main.index()] && from.travels != facts::Travels::OnFoot && !to.serves.is_empty() && to.lasts_years <= 0.0 && from.spoils_a_day > to.spoils_a_day * KEEPS_LONGER).then_some((*id, main))
+        (grown[main.index()] && from.travels != facts::Travels::OnFoot && !to.serves.is_empty() && to.lasts_years <= 0.0 && from.spoils_a_day > to.spoils_a_day * givens.get(&KEEPS_LONGER)).then_some((*id, main))
     }).collect()
 }
 
@@ -62,7 +55,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
         let per = r.takes.iter().find(|t| t.0 == main).map_or(0.0, |t| t.1);
         if per <= 0.0 { continue; }
         let stuff: f64 = takes.iter().filter(|t| t.0 != main).map(|(good, much)| much * costs_here(ctx, town.id, *good).unwrap_or(0.0)).sum();
-        let left = if takes.len() < r.takes.len() { UNSALTED } else { 1.0 };
+        let left = if takes.len() < r.takes.len() { ctx.given(&UNSALTED) } else { 1.0 };
         let kept: f64 = left * r.makes.iter().map(|(good, much)| much * worth(*good)).sum::<f64>() - stuff - run * hour;
         if kept <= 0.0 { continue; }
         // As long as fresh is worth more than kept it lies there, and what the table takes until then is not touched.
@@ -89,7 +82,7 @@ fn takes(ctx: &Ctx, books: &books::Books, store: StoreId, id: RecipeId) -> Vec<(
     let r = &ctx.look.facts.recipes[id];
     let weight = |t: &(GoodId, f64)| ctx.look.facts.goods[t.0].weight_t * t.1;
     let whole: f64 = r.takes.iter().map(weight).sum();
-    let mut takes: Vec<(GoodId, f64)> = r.takes.iter().copied().filter(|t| books.has(store, t.0).is_some() || weight(t) >= A_PINCH * whole).collect();
+    let mut takes: Vec<(GoodId, f64)> = r.takes.iter().copied().filter(|t| books.has(store, t.0).is_some() || weight(t) >= ctx.given(&A_PINCH) * whole).collect();
     if r.heat_mj > 0.0 {
         let burns = |f: &GoodId| ctx.look.facts.goods[*f].burns.as_ref().map(|b| (*f, r.heat_mj / b.mj.max(1e-9)));
         let there = |f: &(GoodId, f64)| books.has(store, f.0).to_f64() / f.1;

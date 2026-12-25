@@ -90,7 +90,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
     // What lacks in the purse to come through the next weeks, beside all that lies in the barn.
-    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * owners::SHORT - look.books.coin(purse).to_f64();
+    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * look.given(&SHORT_OF_COIN) - look.books.coin(purse).to_f64();
     let pressed = if lacks > 0.0 { (lacks / (tf.barn_worth as f64).max(1e-9)).min(1.0) } else { 0.0 };
     for (good, there) in &look.books.store(store).goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };

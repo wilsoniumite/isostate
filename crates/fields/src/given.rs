@@ -383,6 +383,8 @@ base::givens! { pub GIVENS:
     SEASON_JOB_DAYS = 35.0, "days", Unchecked, "a month of harvest and the days about it";
     /// Weeks of outlay that stay in the purse.
     KEEP_WEEKS = 14.0, "weeks", Chosen, "about from the last corn sold to the first new corn";
+    /// With less than this part of that in their purse the farms look round for coin: they borrow on their corn, and sell some of it for what it brings.
+    SHORT_OF_COIN = 0.35, "share", Chosen, "a guess: some five weeks";
     /// Share of what is over that is shared out each month.
     SHARED_A_MONTH = 0.3, "share", Chosen, "a harvest is then spent over most of a year";
     /// Years for which farmland is let.
