@@ -93,6 +93,7 @@ mod market_day;
 mod paid;
 mod parts;
 mod old_debts;
+pub mod purses;
 mod standing;
 pub mod unmet;
 mod wares;

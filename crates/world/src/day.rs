@@ -119,6 +119,7 @@ impl World {
         // 3. It is carried out, and then today's markets meet.
         done.calls.append(&mut self.calls);
         trays.push(crate::leavings::pulled_down(self, &trays));
+        trays.push(crate::purses::of_the_dead(self));
         {
             let _step = watch!("carrying out");
             self.carry_out(&mut trays, &mut done);
@@ -259,6 +260,7 @@ impl World {
             self.parts.post(&night, &mut self.board);
         }
         crate::leavings::reckon(&self.facts, &mut self.board);
+        crate::purses::count(&self.books, &mut self.board, day);
 
         // Rows for the towns that were founded today. They have a market from tomorrow, and
         // begin with the prices of the town their land came from, the older town first.

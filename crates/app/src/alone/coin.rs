@@ -294,6 +294,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let menders: Vec<PurseId> = yards.iter().filter_map(|y| y.1).collect();
         for (id, p) in books.purses() { lies[whose(&world, &menders, id, p.owner)] += p.coin.to_f64(); }
         for (n, name) in WHOSE.iter().enumerate() { put(&format!("coin of {name}"), lies[n]); }
+        // What of it nobody has touched for a year, and what lies at banks beside it, by the count that the page of money shows.
+        for w in board::Whose::ALL { put(&format!("not gone out for a year: {}", w.name()), board.lies[w].still.to_f64()); }
+        put("  that lies stuck, % of all coin", 100.0 * board.lies.stuck() / board.lies.all().max(1e-9));
+        for w in board::Whose::ALL { if !matches!(w, board::Whose::Banks | board::Whose::Nobody) { put(&format!("at a bank: {}", w.name()), board.lies[w].at_bank.to_f64()); } }
         put("menders: stuff still to buy for orders", yards.iter().map(|y| y.2).sum());
         put("  paid to them in a year", yards.iter().map(|y| y.3).sum());
         let (mut stakes, mut bare, mut over) = (0.0, 0.0, 0.0);
@@ -437,11 +441,37 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     }
     println!("\nCoin of those in trade, by how they stand: purses, pounds in them, and in those that hold a hundred and more");
     for (how, r) in &stands { println!("  {how:<28}{:>8.0}{:>10.0}{:>10.0}", r[0], r[1], r[2]); }
+    let lies = &world.board().lies;
+    println!("\nWhose all the coin is, by the count of the last week: pounds, in 100 of all, in how many purses, what of it has not gone out for a year, and what they have at banks beside it");
+    for w in board::Whose::ALL {
+        let l = lies[w];
+        println!("  {:<62}{:>10.0}{:>6.1}{:>8}{:>10.0}{:>10.0}{}", in_words(w), l.coin.to_f64(), 100.0 * l.coin.to_f64() / lies.all().max(1e-9), l.purses, l.still.to_f64(), l.at_bank.to_f64(), if w.may_lie() { "   (may lie there)" } else { "" });
+    }
+    println!("  stuck: {:.0} pounds, {:.1} in 100 of all coin", lies.stuck(), 100.0 * lies.stuck() / lies.all().max(1e-9));
     println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
     for (town, purse, needs, a_year, waits) in world.yards_wait() {
         println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()));
     }
     Ok(())
+}
+
+/// Whose a purse is, for somebody who has never seen the code.
+pub(crate) fn in_words(w: board::Whose) -> &'static str {
+    use board::Whose::*;
+    match w {
+        Families => "families, in a drawer at home",
+        Shops => "small shops, whose masters work in them",
+        Works => "works with hired hands, and the firms that own them",
+        Merchants => "merchants and carriers",
+        Farms => "the great farms of each town",
+        Banks => "banks, in the till",
+        Sites => "building sites: houses, works and ways that are not finished",
+        Menders => "masons and carpenters who mend roofs, halls and bridges",
+        Lines => "companies that own railways, canals and turnpikes",
+        Councils => "councils of the towns",
+        State => "the government",
+        Nobody => "nobody: families that died out, houses that were wound up",
+    }
 }
 
 /// By whom, and off what: the ground, a pit, a bench at home, a works.
