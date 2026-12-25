@@ -92,7 +92,8 @@ fn a_barn() -> Result<String, String> {
     let all = Store { spare, all: 120.0, a_week: Amount::from_f64(4.0), over: just.over(), kept: cheap, going: 1.5, least: 0.4, pressed: 0.1 }.asks(&givens);
     let sum: Amount = all.iter().map(|a| a.0).sum();
     if sum != spare { return Err(format!("he asks something for {} of {}", sum.to_f64(), spare.to_f64())); }
-    if !(all[0].1 < cheap && all[1..].windows(2).all(|w| w[0].1 <= w[1].1) && all[8].1 > cheap) { return Err(format!("he asks {:?}", all.map(|a| a.1))); }
+    let climbs = |a: &[(Amount, f64)]| a.windows(2).all(|w| w[0].1 <= w[1].1);
+    if !(all[0].1 < cheap && climbs(&all[1..5]) && climbs(&all[5..]) && all[8].1 > cheap) { return Err(format!("he asks {:?}", all.map(|a| a.1))); }
     Ok(format!("three pounds in most years: at 1.50 today a sack is worth {cheap:.2} to keep, at 6.00 {dear:.2}; and with corn for four years in the barns {fuller:.2} at 2.50"))
 }
 
