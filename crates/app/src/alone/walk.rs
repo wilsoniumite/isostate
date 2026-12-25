@@ -43,6 +43,7 @@ macro_rules! steps_help {
     draw X,Y X,Y X,Y ...  with the left button held, from one to the next
     wheel NOTCHES       where the pointer is
     key KEY             space, escape, up, shift+right, ctrl+f, m
+    hold KEY SECONDS    keeps it down for so long: a, d, w and s move the eye
     type \"TEXT\"         where the pointer was last put to type
     wait SECONDS        of the screen's own time
     live DATE           the game goes on to that day
@@ -311,6 +312,13 @@ impl<'a> Walk<'a> {
                 self.pass(0.1);
                 self.screens.hear(Doing::Key { key, down: false, shift, ctrl });
                 self.settle_soon()?;
+            }
+            "hold" => {
+                let ((key, shift, ctrl), seconds) = (key(want(1, "a key")?)?, number(2, "seconds")?);
+                self.screens.hear(Doing::Key { key, down: true, shift, ctrl });
+                self.pass(seconds);
+                self.screens.hear(Doing::Key { key, down: false, shift, ctrl });
+                self.pass(0.1);
             }
             "type" => {
                 for c in want(1, "a text")?.chars() { self.screens.hear(Doing::Typed(c.to_string())); }

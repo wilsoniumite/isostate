@@ -122,26 +122,32 @@ pub(crate) fn seen(roots: &[PatchKey], watch: &Watch, ready: &dyn Fn(PatchKey) -
 }
 
 fn fill(k: PatchKey, above: Option<PatchKey>, watch: &Watch, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<(PatchKey, PatchKey)>) {
-    if !watch.parts(k) { return stand_in(k, above, HALVINGS, ready, out); }
+    if !watch.parts(k) { return stand_in(k, above, HALVINGS, watch, ready, out); }
     let first = out.len();
     let above = if ready(k) { Some(k) } else { above };
     for c in children(k) { fill(c, above, watch, ready, out); }
-    join(k, first, out);
+    join(k, first, watch, out);
 }
 
-fn stand_in(k: PatchKey, above: Option<PatchKey>, deep: u8, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<(PatchKey, PatchKey)>) {
+fn stand_in(k: PatchKey, above: Option<PatchKey>, deep: u8, watch: &Watch, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<(PatchKey, PatchKey)>) {
     if ready(k) { return out.push((k, k)); }
     if deep == 0 || k.size == 0 { return out.extend(above.map(|a| (a, k))); }
     let first = out.len();
-    for c in children(k) { stand_in(c, above, deep - 1, ready, out); }
-    join(k, first, out);
+    for c in children(k) { stand_in(c, above, deep - 1, watch, ready, out); }
+    join(k, first, watch, out);
 }
 
 /// Makes one square of what was found for the quarters of one, where they show the same larger patch, or
-/// where the parts of it would be smaller than it can be told by.
-fn join(k: PatchKey, first: usize, out: &mut Vec<(PatchKey, PatchKey)>) {
+/// where the parts of it would be smaller than it can be told by. Such a part that is out of view is left
+/// empty instead: what is in view round it stays as fine as it is.
+fn join(k: PatchKey, first: usize, watch: &Watch, out: &mut Vec<(PatchKey, PatchKey)>) {
+    let too_small = |(of, at): &(PatchKey, PatchKey)| of.size > at.size + HALVINGS;
+    if out[first..].iter().any(too_small) {
+        let rest = out.split_off(first);
+        out.extend(rest.into_iter().filter(|p| !too_small(p) || watch.sees(p.1)));
+    }
     let own = &out[first..];
-    let small = own.iter().find(|(of, at)| of.size > at.size + HALVINGS).map(|p| p.0);
+    let small = own.iter().find(|p| too_small(p)).map(|p| p.0);
     let alike = own.first().map(|p| p.0).filter(|of| own.len() == 4 && own.iter().all(|(o, at)| o == of && at != of && at.size + 1 == k.size));
     if let Some(of) = small.or(alike) {
         out.truncate(first);

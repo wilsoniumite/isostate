@@ -319,10 +319,15 @@ impl Patches {
     /// equally closely. While they change places it is between the two, or the whole picture would leap: the
     /// eye stands on it.
     pub fn height(&self, east: f64, north: f64) -> Option<f32> {
+        let there: Vec<(&OnCard, f32, f32)> = self
+            .shown()
+            .map(|o| { let (u, v) = o.share(east, north); (o, u, v) })
+            .filter(|(_, u, v)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(v))
+            .collect();
+        // Just on an edge the finest of those that meet there tells it.
+        if !there.iter().any(|o| o.0.is_in_part()) { return there.iter().min_by(|a, b| a.0.patch.wide_m.total_cmp(&b.0.patch.wide_m)).map(|(o, u, v)| o.tall.at(*u, *v)); }
         let (mut sum, mut all) = (0.0, 0.0);
-        for o in self.shown() {
-            let (u, v) = o.share(east, north);
-            if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v) { continue; }
+        for (o, u, v) in there {
             let much = o.much_at(u, v);
             sum += o.tall.at(u, v) * much;
             all += much;
