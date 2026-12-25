@@ -67,7 +67,7 @@ impl Works {
         if whole == 0 {
             // While its list lies open a new firm waits for those who will pay for their parts,
             // and nobody else is given any.
-            if self.begun.iter().any(|b| b.firm == id) { return; }
+            if self.begun.iter().any(|b| b.firm == id) || self.adrift.iter().any(|a| a.firm == id) { return; }
             return self.find_owners(id, look, tray);
         }
 

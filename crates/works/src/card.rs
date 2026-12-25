@@ -41,6 +41,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     let mut out = vec![Block::Heading(Word::new("works.now"))];
     out.push(number("works.hands", hands(w, look), Unit::Count));
     out.push(number("works.busy", w.busy(facts), Unit::Share));
+    out.extend(crate::masters::card(w, look));
     if w.shut { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
     if let Some(good) = w.lacks { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
     for p in w.posts.iter().filter(|p| p.want > p.have * 1.1 + 1.0) {

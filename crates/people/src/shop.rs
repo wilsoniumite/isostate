@@ -26,7 +26,7 @@ use crate::making::{evenings, whose};
 use crate::town::{Ctx, Out, Town};
 use crate::working::rest;
 use base::*;
-use board::{Call, LivesOn, OwnShop, Tray, WorksLine};
+use board::{Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
 use books::{BookAct, Terms, Why};
 use serde::{Deserialize, Serialize};
 
@@ -274,6 +274,26 @@ pub(crate) fn left_behind(ctx: &Ctx, g: &Group, part: f64, why: &'static str, ou
         let many = whole(s.masters as f64 * part.clamp(0.0, 1.0), luck.nth(n as i64)).min(s.masters.ceil() as u32);
         if many > 0 { out.shops.push(Handed { from: g.id, works: s.works, deal: s.deal, shops: many, of: s.masters, heirs: true, why: Word::new("works.closed.no_heir") }); }
     }
+}
+
+/// What the card of a group says: how many of it are masters, of what, and whether that is worth their while.
+pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
+    let mut shops: Vec<&Shop> = g.shops.iter().filter(|s| s.masters > 0.05).collect();
+    if shops.is_empty() { return Vec::new(); }
+    shops.sort_by(|a, b| b.masters.total_cmp(&a.masters).then(a.works.cmp(&b.works)));
+    let mut out = vec![Block::Fact(Fact { term: Word::new("people.card.masters"), value: Value::Number(g.masters(), Unit::Count), parts: vec![(Word::new("people.shop.homes"), g.homes().round())], measure: None })];
+    for s in shops {
+        let Some(good) = ctx.look.board.works.get(s.works).and_then(|w| w.makes.first()).map(|m| ctx.look.facts.recipes[m.recipe].main()) else { continue };
+        // Pounds a year for each of them.
+        let each = |a_week: f32| a_week as f64 * WEEKS / (s.masters as f64).max(0.1);
+        out.push(Block::Fact(Fact {
+            term: Word::new("people.card.shop"),
+            value: Value::Said(Said::new("people.shop.of").with(Arg::Number((s.masters as f64).max(0.1), Unit::Count)).with(Arg::Good(good))),
+            parts: vec![(Word::new("people.shop.brings"), each(s.brings)), (Word::new("people.shop.instead"), each(s.instead))],
+            measure: None,
+        }));
+    }
+    out
 }
 
 /// Shops that their masters leave: to whoever would have them, or to nobody.

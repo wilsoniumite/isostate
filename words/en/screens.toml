@@ -1462,6 +1462,8 @@
 "tip.why.called" = "Paid by those who owned something that failed, for what it could not pay."
 "why.on_trust" = "Bills for goods"
 "tip.why.on_trust" = "Goods that were let go on trust some months ago and are paid for now."
+"why.own_shop" = "From their own shop"
+"tip.why.own_shop" = "What masters take home out of the shops in which they work themselves."
 "why.wound_up" = "From something that ended"
 "tip.why.wound_up" = "What was left when all debts were paid."
 "why.by_hand" = "By your hand"

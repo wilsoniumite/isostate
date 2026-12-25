@@ -3,6 +3,7 @@
 use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
+use crate::memory::WEEKS_IN_YEAR;
 use crate::sums::day_hours;
 use crate::{road, water, week};
 use base::*;
@@ -10,6 +11,17 @@ use board::{Happening, Look, Thing, Tray, What, WorksState};
 use books::{BookAct, Terms, Why};
 use land::{GroundAct, Use};
 use market::Ask;
+use serde::{Deserialize, Serialize};
+
+/// A firm that has failed and looks for somebody who brings coin to go on with.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Adrift {
+    pub firm: FirmId,
+    /// Who has what is left of it if nobody comes.
+    pub to: Party,
+    pub needs: f64,
+    pub until: Day,
+}
 
 impl Works {
     /// The end of a works: whoever builds for it is called off, the ground is given back, what
@@ -154,8 +166,8 @@ impl Works {
         for (deal, owner, ..) in look.books.owners(of) {
             if owner != to { tray.book(of, 0, BookAct::End { deal }); }
         }
-        self.owned_by.push((id, to));
         let ids = self.firms[id].works.clone();
+        self.ask_for_owners(id, to, look, tray);
         for w in &ids {
             // Whoever has it now is a new face to those who let the last one have goods.
             tray.book(Party::Works(*w), 0, BookAct::Anew { who: Party::Works(*w) });
@@ -181,6 +193,58 @@ impl Works {
             because: Some(Said::new("works.why.could_not_pay")),
             weight: weight(hands),
         });
+    }
+
+    /// What has failed is empty: its purse, and often its shelves. Whoever takes it over without a penny fails with it again next month, and so did one
+    /// works fourteen times in five years. So somebody is looked for who thinks that it pays and brings what its first weeks take: for a shop, a family that knows
+    /// the trade; for a works, whoever in the town would come in on it, as when it was founded. If nobody does by the day the list closes, the fires go out, and the walls are
+    /// for whoever has them now (`to`) to sell.
+    fn ask_for_owners(&mut self, id: FirmId, to: Party, look: &Look, tray: &mut Tray) {
+        let f = &self.firms[id];
+        let runs = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.stands() && !w.is_cold() && !w.shut).flat_map(|w| w.lines.iter().filter(|l| l.cold.is_none()).map(move |l| (w, l)));
+        // What it lays out in its first weeks, as a founder reckons it, and what it would leave in a year.
+        let needs: f64 = runs().map(|(w, l)| (l.sum.gross - l.sum.own) * l.most(look.facts) * look.given(&FIRST_SALES) * w.purse_weeks.max(look.given(&FIRST_STOCK))).sum();
+        let earns: f64 = runs().map(|(w, l)| (crate::sums::brings(l, w, look) - l.sum.gross) * l.most(look.facts) * look.given(&FIRST_SALES) * WEEKS_IN_YEAR).sum();
+        let until = look.day + look.given(&LIST_OPEN) as i32;
+        let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small);
+        let whose = if small { self.who_would_sit(id, needs, look) } else { None };
+        let asks = f.purse.filter(|_| needs >= 1.0 && earns > 0.0 && (!small || whose.is_some()));
+        if let Some(purse) = asks {
+            let why = Said::new("works.stake.taken_over").with(Arg::Firm(id));
+            tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: f.home, coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
+        }
+        self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day } });
+    }
+
+    /// Who would have a small shop that has lost its master: a family that lives by the trade and has as much put by as it takes, the likelier the more there are of them.
+    fn who_would_sit(&self, id: FirmId, needs: f64, look: &Look) -> Option<GroupId> {
+        let f = &self.firms[id];
+        let craft = crate::masters::craft_of(&self.works[*f.works.first()?], look)?;
+        let had: Vec<Party> = f.owners.iter().map(|o| o.0).collect();
+        let some: Vec<(GroupId, f64)> = look.board.groups_alive().filter(|(id, g)| g.town == f.home && g.gone.is_none() && g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
+        look.luck(f.key, "who takes the shop over").pick(&some.iter().map(|s| s.1).collect::<Vec<_>>()).map(|n| some[n].0)
+    }
+
+    /// The lists for what has failed close. With enough coin it goes on under those who brought it.
+    pub(crate) fn settle_adrift(&mut self, look: &Look, tray: &mut Tray) {
+        let due: Vec<Adrift> = self.adrift.extract_if(.., |a| look.day >= a.until).collect();
+        for a in due {
+            let Some(f) = self.firms.get(a.firm).filter(|f| f.gone.is_none()) else { continue };
+            let who = Party::Firm(a.firm);
+            let (ids, has) = (f.works.clone(), f.purse.map_or(0.0, |p| look.books.coin(p).to_f64()));
+            let came = !look.books.owners(who).is_empty();
+            if came && has >= a.needs * look.given(&PROMISED) * 0.5 {
+                let to: Vec<PurseId> = ids.iter().filter_map(|w| self.works[*w].purse).collect();
+                if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(has / to.len() as f64), why: Why::Moved }); } }
+                // Whoever has it now begins with a clear head.
+                for w in &ids { for l in &mut self.works[*w].lines { (l.poor, l.fed, l.able) = (0, 1.0, 1.0); } }
+                continue;
+            }
+            if !came { self.owned_by.push((a.firm, a.to)); }
+            for w in ids {
+                if self.works[w].stands() && !self.works[w].is_cold() { self.close(w, Said::new("works.closed.nobody_takes_it"), look, tray); }
+            }
+        }
     }
 
     /// Whoever took something over gets all of it, as soon as there is a purse to pay from.

@@ -23,7 +23,7 @@ use crate::market_day::{owed, unpaid};
 use crate::memory::*;
 use crate::{machine, week};
 use base::*;
-use board::{Look, OwnShop, Tray};
+use board::{Block, Fact, Look, OwnShop, Thing, Tray, Value};
 use books::{BookAct, Terms, Why};
 use serde::{Deserialize, Serialize};
 
@@ -314,6 +314,33 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
     }
 }
 
+/// What the card of a small shop says of those who live from it: whose it is, who sits at the bench, who learns, and what is left to the family.
+pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
+    if !w.has_masters() { return Vec::new(); }
+    let own = &w.told_own;
+    let shops = (own.shops as f64).max(1.0);
+    let fact = |term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)>| Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts, measure: None });
+    let mut out = Vec::new();
+    // Of a row of shops, how many belong to families of each group.
+    let owners = look.books.owners(Party::Firm(w.firm));
+    let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
+    let mut whose: Vec<(Thing, Option<Said>, f64)> = owners.iter().filter_map(|(_, who, _, parts)| if let Party::Group(g) = who { Some((*g, *parts as f64 / whole * shops)) } else { None }).map(|(g, n)| {
+        let sits = w.sits.iter().any(|s| s.by == g && s.hours > 0.05);
+        (Thing::Group(g), Some(Said::new(if sits { "works.own.sits" } else { "works.own.owns" }).with(Arg::Number(n.max(0.1), Unit::Count))), n)
+    }).collect();
+    whose.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+    out.push(Block::Links { term: Word::new("works.own"), to: whose.into_iter().map(|x| (x.0, x.1)).collect() });
+    // Whose hours are in what is made there.
+    let (his, boys): (f64, f64) = w.posts.iter().fold((0.0, 0.0), |s, p| (s.0 + p.own, s.1 + p.boys));
+    let in_house: f64 = w.jobs.iter().map(|j| j.hours * j.lives_in).sum();
+    let parts: Vec<(Said, f64)> = [("works.own.his", his), ("works.own.boys_do", boys), ("works.own.lives_in", in_house), ("works.own.comes_in", w.hours() - in_house)].into_iter().filter(|p| p.1 > 0.05).map(|(k, n)| (Said::new(k), n)).collect();
+    if !parts.is_empty() { out.push(Block::Shares { term: Word::new("works.own.work"), parts }); }
+    if own.boards > 0.05 { out.push(fact("works.own.boards", own.boards as f64, Unit::Count, Vec::new())); }
+    if own.boys > 0.05 { out.push(fact("works.own.boys", own.boys as f64, Unit::Count, Vec::new())); }
+    out.push(fact("works.own.leaves", own.leaves as f64 / shops, Unit::PoundsAYear, vec![(Word::new("works.own.hours_worth"), own.sits as f64 * w.own_worth().min(own.saves as f64) * cost::WORK_DAYS / shops), (Word::new("works.own.table"), own.table as f64 / shops)]));
+    out
+}
+
 /// How the masters of small shops do beside those they hire, in plain lines: for `iso-run run --works`.
 pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     let mut out = Vec::new();
@@ -330,6 +357,7 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     ));
     let year = |f: &dyn Fn(&OwnShop) -> f32| sum(&|w| f(&w.told_own) as f64);
     out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
+    out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.keep).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
     // Of the shops, those whose masters live by the trade, and what the owners live on.
     let mut lives: Vec<(String, f64)> = Vec::new();
     for w in &with {

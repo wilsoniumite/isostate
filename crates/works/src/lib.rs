@@ -149,6 +149,8 @@ pub struct Works {
     pub(crate) leaving: Vec<(Day, WorksId)>,
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
+    /// Firms that failed and look for whoever would go on with them.
+    pub(crate) adrift: Vec<ending::Adrift>,
     /// How far the list of projects has been read, plants on it that are not ours and still
     /// rising, and the same by town and recipe.
     pub(crate) read_to: u32,
@@ -503,6 +505,7 @@ impl Part for Works {
         }
 
         self.go_on(look, tray);
+        self.settle_adrift(look, tray);
         self.settle_owners(look, tray);
         self.have_papers_written(look, tray);
         self.fence_commons(look, tray);
