@@ -63,7 +63,9 @@ impl Ui {
             if w.cut { wrong("cut short", w); }
             if w.broken { wrong("a word broken in two", w); }
             if is_key(&w.text) { wrong("a key and no word", w); }
-            if ["{0}", "{1}", "{2}", "NaN", "inf", "None", "Some("].iter().any(|x| w.text.contains(x)) { wrong("not a thing to say", w); }
+            // A word by itself, for Rainford has an "inf" in it.
+            let says = |x: &str| w.text.split(|c: char| !c.is_alphanumeric()).any(|word| word == x);
+            if ["{0}", "{1}", "{2}", "Some("].iter().any(|x| w.text.contains(x)) || ["NaN", "inf", "None"].iter().any(|x| says(x)) { wrong("not a thing to say", w); }
             let p = w.paper;
             let on_paper = p.w > 0.0 && p.h > 0.0;
             if on_paper && (w.at.x < p.x - 2.0 || w.at.x + w.at.w > p.x + p.w + 2.0) { wrong("wider than its panel", w); }
