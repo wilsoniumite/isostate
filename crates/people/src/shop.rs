@@ -119,7 +119,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         let Some(line) = line_of(ctx, s.works).map(|l| l.own) else { continue };
         weigh(ctx, g, s, &line);
         sits(ctx, town, g, s, &line);
-        tray.call(Call::Sits { by: g.id, works: s.works, hours: s.hours, worth: worth(ctx, town, g, s) as f32 });
+        // He is there only for hours that save him a wage, so none of them is worth more to him than that.
+        let worth = match line.saves { saves if saves > 0.0 => (worth(ctx, town, g, s) as f32).min(saves), _ => worth(ctx, town, g, s) as f32 };
+        tray.call(Call::Sits { by: g.id, works: s.works, hours: s.hours, worth });
         puts_in(ctx, g, s, &line, tray);
     }
     g.shops = shops;
@@ -157,6 +159,7 @@ pub(crate) fn who_is_bound(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<(Tra
     all.sort_by_key(|a| a.0);
     all.into_iter().filter(|a| a.1 > 0.0).map(|(t, n, does)| (t, n as f32, (does / n) as f32)).collect()
 }
+
 /// Pounds a year that one more at the table costs a master: bread, what goes with it, and a warm room, as those have them who live by a trade here.
 pub(crate) fn keep(ctx: &Ctx, town: &Town, groups: &[Group]) -> f64 {
     let (mut coin, mut heads) = (0.0, 0.0);
