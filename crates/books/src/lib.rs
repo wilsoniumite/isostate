@@ -432,6 +432,8 @@ impl Books {
     /// Deals still standing in which somebody pays, and those in which they are paid.
     pub fn owes(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owes.clone()).unwrap_or_default() }
     pub fn is_owed(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owed.clone()).unwrap_or_default() }
+    /// Of these, goods had on trust: what somebody owes for such, and what others owe him.
+    pub fn on_trust(&self, who: Party) -> [&[DealId]; 2] { self.index.of(who).map_or([&[], &[]], |o| [&o.on_trust[0], &o.on_trust[1]]) }
     /// Hours a day of a trade that somebody has hired. Makes no list, so it can be asked often.
     pub fn hired(&self, who: Party, trade: TradeId) -> Amount {
         let Some(list) = self.index.of(who) else { return Amount::NONE };

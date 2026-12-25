@@ -55,8 +55,8 @@ pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
     let a_month = line.a_month.to_f64();
     if a_month <= 0.0 { return None; }
     let (mut owes, mut all): (Vec<(Party, f64)>, f64) = (Vec::new(), 0.0);
-    for id in look.books.owes(who) {
-        let deal = look.books.deal(id);
+    for id in look.books.on_trust(who)[0] {
+        let deal = look.books.deal(*id);
         let Terms::Trust { owed, .. } = deal.terms else { continue };
         // Word of that gets round, also when he was given time.
         if deal.missed > 0 { return None; }
@@ -190,8 +190,9 @@ const SOON: i32 = 30;
 pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
     let mut sums = [0.0; 4];
     let soon = |d: &books::Deal| d.behind.is_some() || d.until.is_some_and(|u| u - look.day <= SOON);
-    for id in look.books.owes(who) {
-        let d = look.books.deal(id);
+    let [his, theirs] = look.books.on_trust(who);
+    for id in his {
+        let d = look.books.deal(*id);
         if let Terms::Trust { owed, .. } = d.terms
             && purse.is_none_or(|p| p == d.from_purse)
         {
@@ -199,8 +200,8 @@ pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
             if soon(d) { sums[2] += owed.to_f64(); }
         }
     }
-    for id in look.books.is_owed(who) {
-        let d = look.books.deal(id);
+    for id in theirs {
+        let d = look.books.deal(*id);
         if let Terms::Trust { owed, .. } = d.terms
             && d.behind.is_none()
             && purse.is_none_or(|p| p == d.to_purse)
@@ -283,7 +284,7 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
 /// that he can spare, first what has been waited for longest. And what falls due in the next two weeks and is not in his purse he pays
 /// with what others have promised him, if whoever is to take that believes them.
 pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct> {
-    let mut due: Vec<(bool, Day, DealId, f64)> = look.books.owes(who).into_iter().filter_map(|id| {
+    let mut due: Vec<(bool, Day, DealId, f64)> = look.books.on_trust(who)[0].iter().filter_map(|&id| {
         let d = look.books.deal(id);
         match d.terms {
             Terms::Trust { owed, .. } if owed.is_some() && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= 14)) => Some((d.missed == 0, d.since, id, owed.to_f64())),
@@ -303,7 +304,7 @@ pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct
         if lacks < 0.01 { continue; }
         let to = look.books.deal(deal).to;
         let has = has.get_or_insert_with(|| {
-            let mut all: Vec<(Day, DealId, f64)> = look.books.is_owed(who).into_iter().filter_map(|id| {
+            let mut all: Vec<(Day, DealId, f64)> = look.books.on_trust(who)[1].iter().filter_map(|&id| {
                 let d = look.books.deal(id);
                 match d.terms {
                     Terms::Trust { owed, .. } if d.behind.is_none() && owed.is_some() => Some((d.until?, id, owed.to_f64())),
@@ -334,10 +335,9 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
     let asks = bank.map_or(look.given(&WAITING), |(_, b)| b.asks[0] as f64);
     if bank.is_some() && asks <= 0.0 { return None; }
     let least = crate::least_loan(look, town, facts::LoanKind::Safe);
-    look.books
-        .is_owed(who)
-        .into_iter()
-        .filter_map(|id| {
+    look.books.on_trust(who)[1]
+        .iter()
+        .filter_map(|&id| {
             let d = look.books.deal(id);
             let (Terms::Trust { owed, .. }, Some(until)) = (&d.terms, d.until) else { return None };
             // What is paid next week is not worth the walk.

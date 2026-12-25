@@ -204,7 +204,7 @@ fn others<'a>(from_him: impl Iterator<Item = &'a (Party, Party)>, who: Party) ->
 /// month, and not passed on to anybody.
 pub(crate) fn open_bill(b: &Books, deal: &Deal, day: Day) -> Option<DealId> {
     let Terms::Trust { .. } = deal.terms else { return None };
-    b.index.of(deal.from)?.owes.iter().copied().find(|id| {
+    b.index.of(deal.from)?.on_trust[0].iter().copied().find(|id| {
         let d = &b.deals[*id];
         let plain = matches!(&d.terms, Terms::Trust { backs, .. } if backs.is_empty());
         plain && d.to == deal.to && d.from_purse == deal.from_purse && d.to_purse == deal.to_purse && (deal.since - d.since).abs() < ONE_BILL && d.until.is_some_and(|u| u > day + ONE_BILL / 2) && d.behind.is_none()
