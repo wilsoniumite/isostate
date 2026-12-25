@@ -48,7 +48,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
         for (((n, g), left), back) in groups.iter().enumerate().zip(&mut purses).zip(&mut backs) {
             if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
             // Of a street some come this week and some another. A house or two come all together, once in so many weeks.
-            let part = if offer.every > 1 && homes[n] >= 2.0 * offer.every as f64 { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
+            let some = offer.every > 1 && homes[n] >= 2.0 * offer.every as f64;
+            let part = if some { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
             let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
             // It has not sat down over its purse yet.
             if g.ln_worth == 0.0 {
@@ -77,7 +78,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
             // as good as that.
             let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(back)).max(0.0);
-            let (take, lays) = wanted(ctx, town, (g, homes[n]), h, &steps, have, round, over > 0.0);
+            let (take, lays) = wanted(ctx, town, (g, homes[n]), h, &steps, have, round, over > 0.0, some);
             if take[3] <= 0.0 && lays[3] <= 0.0 {
                 continue;
             }
@@ -132,10 +133,10 @@ pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 }
 
 /// How much a group would carry home of one good at each of the four prices, in measures; and how much more of it to have
-/// it lying in the house ([`crate::stores`]). `round` is the part of what it lacks that it comes round to buying this
+/// it lying in the house ([`crate::stores`]). `some` says that only those of the group come today whose week it is, and `round` is the part of what it lacks that it comes round to buying this
 /// time, of what lasts, and `lays_in` says that there is coin for more than it eats until the next journey.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize, steps: &Steps, have: f64, round: f64, lays_in: bool) -> ([f64; 4], [f64; 4]) {
+pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize, steps: &Steps, have: f64, round: f64, lays_in: bool, some: bool) -> ([f64; 4], [f64; 4]) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
     let every = offer.every as f64 * WEEK;
@@ -170,6 +171,10 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
                 // What is used up: until the next trip, and half of what the larder lacks at this price. Whoever has
                 // more there than he would keep at it eats from that first.
                 let rate = a_year * aisle.season;
+                // Of a street those come this week whose shelf is as low as it gets, and not those who came last week: with the mean of all of them before
+                // its eyes a group bought half of what it used up, until it had none left for the way to the next market. All of 1950 ate up its sugar in ten
+                // weeks and wore out its shirts, and the works that had made both stood still.
+                let have = if some { (have - rate * WEEK * 0.5 * (offer.every as f64 - 1.0)).max(0.0) } else { have };
                 let gap = rate * WEEK * how.as_ref().map_or(0.0, |(how, usual)| how.weeks(steps.price[n] / usual)) - have;
                 lays[n] = gap.max(0.0) * 0.5 * steps.memory;
                 (rate * every + gap.min(0.0)).max(0.0)

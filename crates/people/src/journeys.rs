@@ -204,7 +204,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// home in them.
 fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, stall: &Stall, lies: f64) -> Option<([f64; 4], [f64; 4])> {
     // Only what lasts is worth the journey, and nobody goes that far to fill his larder.
-    let take = wanted(ctx, town, (g, g.homes()), f.h as usize, &stall.steps, lies, stall.round, false).0.map(|t| t * g.goes as f64);
+    let every = town.shelf.offers[f.h as usize].every;
+    let some = every > 1 && g.homes() >= 2.0 * every as f64;
+    let take = wanted(ctx, town, (g, g.homes()), f.h as usize, &stall.steps, lies, stall.round, false, some).0.map(|t| t * g.goes as f64);
     (take[3] > 0.0).then_some((stall.steps.price, take))
 }
 
