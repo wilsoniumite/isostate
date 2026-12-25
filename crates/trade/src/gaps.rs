@@ -194,6 +194,9 @@ impl Trade {
         out
     }
 
+    /// How many measures of a good are on their way to a town today: as many as merchants who are at home in another have heard of, and all.
+    pub fn heard_of(&self, look: &Look, home: TownId, to: TownId, good: GoodId) -> [f64; 2] { self.common.heard_of(look, home, to, good) }
+
     /// The same for one good and two towns, whether anything is left over or not.
     pub fn gap_between(&self, look: &Look, good: GoodId, from: TownId, to: TownId) -> Option<Between> {
         let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
@@ -245,7 +248,10 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let shop = counter(look, common, to, good);
     let had = h.offered.to_f64() / WEEKS_IN_MONTH;
     let before = there - laid_out * (1.0 + keeps) - shop;
-    let taken = if before > 0.0 { closes(look, before, there, common.wanted(&t, there - before), here, common.wanted(&h, here), h.offered) } else { 0.0 };
+    let taken = if before > 0.0 {
+        let (wants, uses) = (common.wanted(&t, there - before), common.wanted(&h, here));
+        closes(before, there, wants, here, uses, h.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])])
+    } else { 0.0 };
     // Each load has its waybill, and goes when there is some weeks' worth of it.
     let a_load = had.min(taken) * (2.0 + safe);
     let papers = if a_load > 0.0 { look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load } else { 0.0 };
@@ -383,7 +389,9 @@ impl Trade {
         let says = |of: &[Says]| b.says.iter().any(|s| of.contains(&s.2));
         let a_month = Arg::Amount(b.good, Amount::from_f64(b.says.iter().map(|s| s.3).sum::<f64>() * WEEKS_IN_MONTH));
         if says(&[Says::Sends, Says::Grows, Says::OthersAtIt]) {
-            costs("merchant.why.sends").with(a_month)
+            // What really came in the last month, from anywhere. What all of them mean to sell there is a good deal more: some have not the coin for it.
+            let came: Amount = look.board.flows.iter().filter(|f| f.good == b.good && f.to == b.to).map(|f| f.a_month).sum();
+            costs("merchant.why.sends").with(Arg::Amount(b.good, came))
         } else if says(&[Says::ShelfFull]) {
             costs("merchant.why.asks").with(a_month)
         } else if says(&[Says::WaitsForCarter, Says::FewCarts]) {

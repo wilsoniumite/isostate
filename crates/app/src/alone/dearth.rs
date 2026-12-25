@@ -1,8 +1,9 @@
 //! Hunger beside corn: month by month, in which towns people go hungry, what the cheapest food costs there and what it
 //! would cost if somebody brought it from the town in reach where it lies cheapest, and how much was brought.
 //!
-//! Whoever is hungry where corn costs no more than bringing it would has no coin for it, and no merchant can help him. Whoever is
-//! hungry where it costs more is hungry because nobody brought it. The two are told apart here.
+//! Whoever is hungry where corn costs no more than bringing it would has no coin for it, and no merchant can help him. Where it
+//! costs more somebody could have brought it, and that would feed those who have the coin for it at the lower price. Many have not, so
+//! the hungry are counted by their purses too: half of those who starved beside dear corn in 1750 to 1752 had not a week's bread in it at either price.
 
 use super::Command;
 use super::args::Args;
@@ -23,7 +24,8 @@ pub(crate) const DEARTH: Command = Command {
 iso-run dearth: lives a region and says once a month in which towns people go hungry, what a million kilocalories
 of the cheapest food cost there, and what they would cost if they were bought where they are cheapest in reach and
 brought there, freight, waste, waiting and the merchant's work paid. Whoever is hungry at a price that bringing it
-would not lower is short of coin and not of a merchant. Food that comes and goes is that of merchants, in days' food of the
+would not lower is short of coin and not of a merchant; and so is whoever has less than a week of bread in the purse
+even at the lower price, wherever he lives: of those a line of its own tells at the end of the year. Food that comes and goes is that of merchants, in days' food of the
 whole town. At the end of a year it adds up the hungry months of both kinds, and says how many merchants gave up, and why.
 
   iso-run dearth --quick --number 5 --cut 120,160 --before 0 --luck 2 --to 1754
@@ -97,14 +99,21 @@ fn folk(world: &World) -> BTreeMap<TownId, Folk> {
     out
 }
 
+/// How many of the hungry in a town have not a week of bread in the purse, at so many pounds for a million kilocalories.
+fn penniless(world: &World, town: TownId, price: f64) -> f64 {
+    let hungry = world.board().groups_alive().filter(|(_, g)| g.town == town && g.hungry_months > 0.0);
+    hungry.map(|(_, g)| (f64::from(g.women + g.men + g.children), g.coin.to_f64())).filter(|(n, coin)| *coin < n * 0.6 * 7.0 / 365.0 * price).map(|x| x.0).sum()
+}
+
 /// Days of food for the town that merchants brought in the last month, and carried off; that lies in all stores, with merchants and with
-/// families; and of what was sold in a month, how many in 100 were only to lie in a house or on a shelf.
+/// families; and of what was sold there in a month to others than merchants, how many in 100 were only to lie in a house.
 fn moves(world: &World, food: &[f64], town: TownId, needs: f64) -> [f64; 6] {
     let mut out = [0.0; 6];
     let (mut sold, mut kept) = (0.0, 0.0);
     for (g, _) in world.facts().goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01) {
         let l = &world.board().wares[(town, world.facts().ware(Ware::Good(g)))];
-        (sold, kept) = (sold + l.sold.to_f64() * food[g.index()], kept + l.kept.to_f64() * food[g.index()]);
+        // Without what merchants bought: that is on its way to somebody.
+        (sold, kept) = (sold + (l.sold - l.carried).at_least_none().to_f64() * food[g.index()], kept + (l.kept - l.carried).at_least_none().to_f64() * food[g.index()]);
     }
     out[5] = 100.0 * kept / f64::max(sold, 1e-9);
     for f in &world.board().flows {
@@ -131,7 +140,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let town = follow.map(|n| figures::town(world.board(), &n).ok_or_else(|| format!("there is no town \"{n}\""))).transpose()?;
     let last = names::day(&to.to_string()).unwrap_or(Day(0));
     // Hungry months of the year: where bread would be cheaper if it were brought, where it would not, and where there is none in reach.
-    let (mut sums, mut worst, mut ended, mut sent) = ([0.0f64; 3], (0.0f64, Day(0)), BTreeMap::<String, u32>::new(), 0.0f64);
+    let mut poor = 0.0f64;
+    let (mut sums, mut worst, mut ended, mut sent, mut all, mut both) = ([0.0f64; 3], (0.0f64, Day(0)), BTreeMap::<String, u32>::new(), 0.0f64, [0.0f64; 4], 0.0f64);
     println!("\npounds for a million kilocalories of the cheapest food that lasts; what comes, goes and lies is in days' food of the whole town\n{:<12}{:<14}{:>8}{:>8}{:>8}{:>7} |{:>7} {:<14}|{:>7}{:>7} {:<30}{:>6} |{:>6}{:>6}{:>6}{:>6}{:>6}{:>6}", "", "town", "people", "hungry", "body.8", "coin", "costs", "", "lands", "there", "", "takes", "came", "went", "lies", "shops", "homes", "to lie");
     while world.today() + 1 < last {
         let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
@@ -139,18 +149,30 @@ fn run(args: &mut Args) -> Result<(), String> {
         for h in &paper.happenings {
             if let Some(b) = h.because.as_ref().filter(|b| b.word.0.starts_with("merchant.house.ended")) { *ended.entry(b.word.0.trim_start_matches("merchant.house.ended.").to_string()).or_default() += 1; }
         }
-        if let Some(town) = town.filter(|_| today >= since) { one_day(&world, &food, town); }
+        if let Some(town) = town.filter(|_| today >= since) {
+            one_day(&world, &food, town);
+            if (today + 1).date().day == 1 { carts(&world, &food, town); }
+        }
         if (today + 1).date().day != 1 { continue; }
         let folk = folk(&world);
         let hungry: f64 = folk.values().map(|f| f.hungry).sum();
         if hungry > worst.0 { worst = (hungry, today); }
         sent += world.board().flows.iter().map(|f| f.a_month.to_f64() * food[f.good.index()]).sum::<f64>();
+        // How dear bread is for everybody, and by how much dearer than if somebody brought it.
+        for (t, f) in &folk {
+            let b = bread(&world, &food, f.needs, *t);
+            let Some((_, here)) = b.here else { continue };
+            let over = b.brought.map_or(0.0, |b| (here / b.3 - 1.0).max(0.0));
+            for (sum, x) in all.iter_mut().zip([f.heads, f.heads * here, f.heads * over, if over > OPEN - 1.0 { f.heads } else { 0.0 }]) { *sum += x; }
+        }
         let mut rows: Vec<_> = folk.iter().filter(|(_, f)| f.hungry >= least).collect();
         rows.sort_by(|a, b| b.1.hungry.total_cmp(&a.1.hungry));
         for (n, (t, f)) in rows.iter().enumerate() {
             let b = bread(&world, &food, f.needs, **t);
             let kind = match (&b.here, &b.brought) { (_, None) => 2, (None, Some(_)) => 0, (Some(h), Some(b)) => usize::from(h.1 <= b.3 * OPEN) };
             sums[kind] += f.hungry;
+            let lowest = b.here.iter().map(|h| h.1).chain(b.brought.iter().map(|b| b.3)).fold(f64::INFINITY, f64::min);
+            poor += if lowest.is_finite() { penniless(&world, **t, lowest) } else { 0.0 };
             if n >= 6 { continue; }
             let name = |g: GoodId| world.facts().goods[g].name.as_str();
             let m = moves(&world, &food, **t, f.needs);
@@ -158,13 +180,51 @@ fn run(args: &mut Args) -> Result<(), String> {
             let (lands, there, from, takes) = b.brought.map_or((String::new(), String::new(), String::from("none in reach"), String::new()), |(g, t, there, lands, takes)| (format!("{lands:.2}"), format!("{there:.2}"), format!("{} from {}", name(g), world.board().towns[t].name), format!("{takes:.1}")));
             println!("{:<12}{:<14}{:>8.0}{:>8.0}{:>8.0}{:>7.2} |{:>7} {:<14}|{:>7}{:>7} {:<30}{:>6} |{:>6.1}{:>6.1}{:>6.0}{:>6.1}{:>6.1}{:>6.0}  {}", if n == 0 { written(today) } else { String::new() }, world.board().towns[**t].name, f.heads, f.hungry, f.starving, f.coin / f.hungry.max(1.0), here.0, here.1, lands, there, from, takes, m[0], m[1], m[2], m[3], m[4], m[5], ["nobody brings it", "no coin", "none"][kind]);
         }
+        // A thing that goes both ways between two towns in one month was carried for nothing.
+        let flows = &world.board().flows;
+        both += flows.iter().filter(|f| f.from < f.to).filter_map(|f| { let back = flows.iter().find(|b| (b.good, b.from, b.to) == (f.good, f.to, f.from))?; Some(2.0 * f.a_month.to_f64().min(back.a_month.to_f64()) * food[f.good.index()]) }).sum::<f64>();
         if today.is_year_end() {
-            println!("{}: {:.0} alive. Months of hunger, thousands: {:.1} where bread would cost less if somebody brought it, {:.1} where it would not, {:.1} with none in reach. Most hungry {:.0} at {}. Food sent from town to town {:.0} Mkcal. Merchants that gave up: {}", today.date().year, folk.values().map(|f| f.heads).sum::<f64>(), sums[0] / 1000.0, sums[1] / 1000.0, sums[2] / 1000.0, worst.0, written(worst.1), sent, ended.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
-            (sums, worst, sent) = ([0.0; 3], (0.0, Day(0)), 0.0);
+            // How much coin lies with merchants, and with such as leave alone whatever would bring them less than a quarter on it.
+            let mut lies = [0.0f64; 2];
+            // And how much of the food on their shelves fetches less where it lies than it cost them: that is what too many carts leave behind.
+            let mut shelves = [0.0f64; 2];
+            let foods: Vec<_> = world.facts().goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).map(|(g, x)| (food[g.index()], format!("{}@", x.name))).collect();
+            for id in world.shops().iter().map(|s| s.id) {
+                let of: BTreeMap<String, f64> = world.thinks(Party::Merchant(id)).into_iter().collect();
+                let coin: f64 = of.iter().filter(|(k, _)| k.starts_with("desk@") && k.ends_with(".coin")).map(|x| x.1).sum();
+                lies[0] += coin;
+                for (worth, first) in &foods {
+                    for (k, has) in of.iter().filter(|(k, has)| k.starts_with(first.as_str()) && k.ends_with(".has") && **has > 0.0) {
+                        let says = |what: &str| of.get(&format!("{}{what}", k.trim_end_matches("has"))).copied().unwrap_or(0.0);
+                        if says("paid") <= 0.0 { continue; }
+                        shelves[0] += has * worth;
+                        if says("worth") < says("paid") { shelves[1] += has * worth; }
+                    }
+                }
+                if of.get("house.pinch").is_some_and(|p| *p > 0.25) { lies[1] += coin; }
+            }
+            println!("      merchants have {:.0} pounds of coin, {:.0} in 100 of it such as take themselves to be short of it; {:.1} in 100 of the food on their shelves is worth less there than they paid for it", lies[0], 100.0 * lies[1] / lies[0].max(1.0), 100.0 * shelves[1] / shelves[0].max(1e-9));
+            println!("      {:.1} thousand of the {:.1} thousand months of hunger were those of people who had not a week's bread in the purse, not even at what bringing it would make it cost", poor / 1000.0, sums.iter().sum::<f64>() / 1000.0);
+            poor = 0.0;
+            println!("{}: {:.0} alive. Months of hunger, thousands: {:.1} where bread would cost less if somebody brought it, {:.1} where it would not, {:.1} with none in reach. Most hungry {:.0} at {}. Food sent from town to town {:.0} Mkcal, {:.0} in 100 of it to and fro. Bread cost {:.2} pounds on the mean of all people, {:.1} in 100 more than bringing it would, and {:.0} in 100 of them lived where it was {:.0} in 100 more. Merchants that gave up: {}", today.date().year, folk.values().map(|f| f.heads).sum::<f64>(), sums[0] / 1000.0, sums[1] / 1000.0, sums[2] / 1000.0, worst.0, written(worst.1), sent, 100.0 * both / sent.max(1.0), all[1] / all[0].max(1.0), 100.0 * all[2] / all[0].max(1.0), 100.0 * all[3] / all[0].max(1.0), 100.0 * (OPEN - 1.0), ended.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
+            (sums, worst, sent, all, both) = ([0.0; 3], (0.0, Day(0)), 0.0, [0.0; 4], 0.0);
             ended.clear();
         }
     }
     Ok(())
+}
+
+/// What food merchants brought to a town in the last month and what they carried off, from where and to where, the most first.
+fn carts(world: &World, food: &[f64], town: TownId) {
+    let needs = folk(world).get(&town).map_or(1.0, |f| f.needs).max(1e-9);
+    for (what, there) in [("came", true), ("went", false)] {
+        let mut rows: Vec<(f64, String)> = world.board().flows.iter().filter(|f| food[f.good.index()] > 0.0 && if there { f.to == town } else { f.from == town }).map(|f| {
+            let much = f.a_month.to_f64() * food[f.good.index()] / needs;
+            (much, format!("{} {much:.1} {} {} at {:.2}", world.facts().goods[f.good].name, if there { "from" } else { "to" }, world.board().towns[if there { f.from } else { f.to }].name, f.coin.to_f64() / (f.a_month.to_f64() * food[f.good.index()]).max(1e-9)))
+        }).collect();
+        rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!("      {what} in the month, days' food of the town, and pounds a Mkcal that it had cost: {}", rows.iter().take(8).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
+    }
 }
 
 /// One day of a town: its hungry, the three cheapest foods, and on the market day of the one that it would pay best to bring what

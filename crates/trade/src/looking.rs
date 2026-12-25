@@ -4,14 +4,16 @@
 //! Of the other town he knows what the last letter told, and that is days or weeks old (design page 22). So a gap between two
 //! towns stays open longer where news is slow, and a cart may come too late.
 //!
-//! A gap in prices is seen by everybody. So each reckons how much more would close it, takes
-//! off what is on the road already, and goes for a share: one of all who deal in it there,
-//! themselves included. Those who look a week later see the shelves of those who looked first.
+//! A gap in prices is seen by everybody who has a letter from there. So each reckons how much more would close it, takes off what is on
+//! the road beyond what usually comes, and goes for a share: one of all who send there, himself included. Of the road he knows what he has heard
+//! ([`Common::coming`]): the carts that left his own town this morning, and those of the next town when the news comes from there. So two who see one gap from two
+//! sides both send, for some weeks too much comes, and they lose by it. That is how a gap closes; while all knew of every cart on the day it left, each held back for the
+//! others, and a town that lived by carts had so many on the road at any time that nobody ever thought of one more.
 //!
 //! Whoever sells a thing somewhere already looks at it no less than he who does not. A shelf that is
 //! filled for the custom it has never finds out that ten times as much would sell there, nor that the
-//! same thing lies cheaper in the next town but one. So he means to sell his share of what is missing
-//! as well, a quarter of it each week ([`House::hears`]), and buys where it is cheap beside where he has always bought.
+//! same thing lies cheaper in the next town but one. So on every market day he means to sell his share of what is missing
+//! as well ([`House::hears`]), and buys where it is cheap beside where he has always bought.
 //!
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
@@ -44,11 +46,12 @@ pub(crate) struct Gap {
 /// here. So much makes a sack worth the same in both.
 ///
 /// `there` and `here` are what is used and what is lacking in a month ([`Common::wanted`]), `offered` what is for sale here.
-pub(crate) fn closes(look: &Look, gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount) -> f64 {
+///
+/// `bends` says for both towns how much more is bought there when it grows cheaper ([`Common::bends`]).
+pub(crate) fn closes(gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount, bends: [f64; 2]) -> f64 {
     let use_of = |l: [f64; 2]| (l[0] + l[1]) / WEEKS_IN_MONTH;
-    let bend = look.given(&BEND);
-    let slope = |price: f64, uses: f64| price / (bend * uses.max(1e-9));
-    let closes = gap / (slope(fetches, use_of(there)) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH)));
+    let slope = |price: f64, uses: f64, bend: f64| price / (bend * uses.max(1e-9));
+    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH), bends[1]));
     // And what was lacking there before the price climbed is missing beside that.
     closes + there[1] / WEEKS_IN_MONTH
 }
@@ -82,10 +85,12 @@ impl House {
 
     /// On the day on which a good meets where it sells it. With every cart that comes home a merchant hears what the other
     /// market paid last week. So where he brings a thing already he need not wait until he looks round again: he
-    /// means to sell a week's part more of it, or leaves it.
+    /// means to sell his share more of it, or leaves it. What he sent last week is on the road or in the price by now, so he need not hold back for that.
     pub fn hears(&mut self, at: usize, look: &Look, common: &Common) {
         let s = self.shelves[at];
         if s.sells <= 0.0 { return; }
+        // Whoever has not half of what he means to have there gets nothing for meaning to have more: it is coin, carts or the thing itself that he lacks.
+        if self.lies(look, at) + s.road < look.given(&HALF_THERE) * (s.want - s.season).max(0.0) as f64 { return; }
         let to = self.desks[s.desk as usize].town;
         let home = self.home();
         let price = |t: TownId| heard(look, home, t, look.facts.ware(Ware::Good(s.good)));
@@ -95,7 +100,10 @@ impl House {
         let Some(g) = best else { return };
         let (papers, coin) = self.first_weeks(&g, self.lays_out(look) / look.given(&STARTS).max(1.0), look, common);
         if papers * coin < 1.0 { return; }
-        self.shelves[at].sells += (g.a_week * coin * 7.0 / look.given(&LOOKS_DAYS).max(7.0)) as f32;
+        let more = g.a_week * coin;
+        self.shelves[at].sells += more as f32;
+        // The desk that buys has to have the coin for it.
+        if let Some(d) = self.desk_in(g.from) { self.desks[d].outlay += (more * g.lands_at) as f32; }
     }
 
     /// Every gap between home and one of the towns near by that would pay it to begin something new, the best first.
@@ -142,15 +150,14 @@ impl House {
             return Err(Says::WontLast);
         }
         // Those who go without over there would buy at what he will ask.
-        let closes = closes(look, gap, fetches, common.wanted(there, asks), costs, common.wanted(here, costs), here.offered);
+        let (wants, uses) = (common.wanted(there, asks), common.wanted(here, costs));
+        let closes = closes(gap, fetches, wants, costs, uses, here.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])]);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
         let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
-        let crowd = common.crowd(to, good);
-        let missing = closes - crowd.road / (way.weeks + 1.0);
-        // One of the shelves may be his own.
-        let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
-        let a_week = look.given(&ENTRY) * missing / (crowd.shelves as f64 + if own { 0.0 } else { 1.0 }).max(1.0);
+        // What is on its way there beyond the usual, as far as he has heard, fills it already; and he shares the rest with those of whom he has heard.
+        let coming = common.coming(look, self.home(), self.id, to, good, way.weeks);
+        let a_week = look.given(&ENTRY) * (closes - coming.more) * coming.part;
         if a_week <= 0.0 { return Err(Says::OthersAtIt); }
         Ok(Gap { good, from, to, a_week, gains: gap * a_week, lands_at, fetches, weeks: way.weeks })
     }
