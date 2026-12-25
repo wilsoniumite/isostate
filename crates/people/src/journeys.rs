@@ -18,7 +18,7 @@ use crate::buying::wanted;
 use crate::given::*;
 use crate::group::Group;
 use crate::kit::{comes, haggles};
-use crate::shelf::{RUNGS, UP_TO, cube};
+use crate::shelf::{RUNGS, Steps, UP_TO, cube};
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Tray};
@@ -121,6 +121,29 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
     (best.saves * 4.0 > best.journey).then_some(best)
 }
 
+/// One of the things for which they go, as it looks today to everybody here who does.
+#[derive(Clone, Debug)]
+pub(crate) struct Stall {
+    steps: Steps,
+    /// The part of what they lack that they come round to buying before the next trip.
+    round: f64,
+    /// The weekday on which it meets there.
+    day: i32,
+}
+
+/// All of [`Fair::goods`], once in the morning: each family that goes would otherwise add up the same prices, for every day of the week that
+/// comes.
+pub(crate) fn stalls(ctx: &Ctx, town: &Town) -> Vec<Stall> {
+    let Some(fair) = town.fair.as_ref().filter(|f| f.town.index() < ctx.look.board.towns.len()) else { return Vec::new() };
+    let one = |f: &Far| {
+        let h = f.h as usize;
+        let every = town.shelf.offers[h].every as f64 * WEEK;
+        let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
+        Stall { steps: town.shelf.steps_at(ctx, h, f.price + f.way, RUNGS), round, day: ctx.look.market_day(fair.town, ctx.kit.goods[h].ware) }
+    };
+    fair.goods.iter().map(one).collect()
+}
+
 /// The part of a group's homes from which somebody goes, by what they would save.
 fn goes(fair: &Fair, g: &Group) -> f64 {
     let spends = g.spends as f64 / g.homes().max(1e-9) / fair.usual.max(1e-9);
@@ -156,11 +179,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let mut takes = 0.0;
     for ahead in 1..=7 {
         let day = ctx.day + ahead;
-        for f in &fair.goods {
+        for (f, stall) in fair.goods.iter().zip(&town.stalls) {
             let k = &ctx.kit.goods[f.h as usize];
-            if !(board::Look { day, ..ctx.look }).meets(fair.town, k.ware) || !comes(g.phase, k.phase, day.0.div_euclid(7), town.shelf.offers[f.h as usize].every) { continue; }
+            if stall.day != day.of_week() || !comes(g.phase, k.phase, day.0.div_euclid(7), town.shelf.offers[f.h as usize].every) { continue; }
             let lies = books.has(store, k.good).to_f64();
-            if let Some(take) = asks(ctx, town, g, f, lies) { takes += (0..3).map(|n| take.1[n] * take.0[n]).fold(0.0, f64::max) * UP_TO; }
+            if let Some(take) = asks(ctx, town, g, f, stall, lies) { takes += (0..3).map(|n| take.1[n] * take.0[n]).fold(0.0, f64::max) * UP_TO; }
         }
     }
     // Some weeks of bread and rent stay at home.
@@ -179,14 +202,10 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
 /// How much those of a group who go would take of one thing, at each of four prices with the way
 /// home in them.
-fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, lies: f64) -> Option<([f64; 4], [f64; 4])> {
-    let h = f.h as usize;
-    let steps = town.shelf.steps_at(ctx, h, f.price + f.way, RUNGS);
-    let every = town.shelf.offers[h].every as f64 * WEEK;
-    let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
+fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, stall: &Stall, lies: f64) -> Option<([f64; 4], [f64; 4])> {
     // Only what lasts is worth the journey, and nobody goes that far to fill his larder.
-    let take = wanted(ctx, town, g, h, &steps, lies, round, false).0.map(|t| t * g.goes as f64);
-    (take[3] > 0.0).then_some((steps.price, take))
+    let take = wanted(ctx, town, (g, g.homes()), f.h as usize, &stall.steps, lies, stall.round, false).0.map(|t| t * g.goes as f64);
+    (take[3] > 0.0).then_some((stall.steps.price, take))
 }
 
 /// On the market day of each such thing in the town where they go, they stand at the stall.
@@ -196,9 +215,9 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
-    for f in &fair.goods {
+    for (f, stall) in fair.goods.iter().zip(&town.stalls) {
         let k = &ctx.kit.goods[f.h as usize];
-        if !ctx.look.meets(fair.town, k.ware) { continue; }
+        if stall.day != ctx.day.of_week() { continue; }
         let every = town.shelf.offers[f.h as usize].every;
         for (g, left) in groups.iter().zip(&mut purses) {
             if g.goes <= SOME || g.ln_worth == 0.0 || !comes(g.phase, k.phase, week, every) { continue; }
@@ -206,7 +225,7 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let (Some(purse), Some(store), Some(home)) = (books.purse_at(who, fair.town), books.store_at(who, fair.town), g.store) else { continue };
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
             if *left <= 0.0 { continue; }
-            let Some((prices, take)) = asks(ctx, town, g, f, books.has(home, k.good).to_f64() + books.has(store, k.good).to_f64()) else { continue };
+            let Some((prices, take)) = asks(ctx, town, g, f, stall, books.has(home, k.good).to_f64() + books.has(store, k.good).to_f64()) else { continue };
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
             let mut rungs = [(Price::default(), Amount::NONE); 4];
             let (mut asked, mut dearest) = (0.0, 0.0f64);
