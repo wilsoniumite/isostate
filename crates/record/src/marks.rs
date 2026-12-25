@@ -411,7 +411,8 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let because = |t: TownId, what: What| {
         let about = r.told.about(Thing::Town(t));
         let begun = about.iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).filter(|h| h.what == what && !h.said.word.0.starts_with("record.died"));
-        if what == What::Hunger { return begun.max_by(|a, b| a.weight.total_cmp(&b.weight)).and_then(|h| h.because.clone()); }
+        // Who feeds the hungry, and why nobody does, is told by `state` and is not what they went hungry of.
+        if what == What::Hunger { return begun.filter(|h| !h.said.word.0.starts_with("state.")).max_by(|a, b| a.weight.total_cmp(&b.weight)).and_then(|h| h.because.clone()); }
         let mut names: Vec<(&Arg, f32)> = Vec::new();
         for h in begun.filter(|h| s.day - h.day < DAYS_IN_YEAR + 60) {
             let Some(name) = h.said.args.iter().find(|a| matches!(a, Arg::Phrase(_))) else { continue };
