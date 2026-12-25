@@ -9,7 +9,7 @@
 //!   hires a hand more and is at the bench an hour less, and in the end he is an owner who looks in; and one who does badly comes back to it.
 //! * **What an hour is worth to him** he says along with it: what else it would bring. For so much the shop reckons it ([`board::Call::Sits`]).
 //! * **One purse.** What the shop leaves over comes home every week. What it lacks for hides goes there from the house, as far as the family can go without it.
-//! * **Whether to go on.** What it has brought home over some months is held against what the same hours would have brought elsewhere, and what
+//! * **Whether to go on.** What it has brought home over a year is held against what the same hours would have brought elsewhere, and what
 //!   the benches would fetch. A shop that stands still costs no hours: the family has them for other things ([`crate::making`]). So a bad month shuts nothing, and
 //!   a bad year does.
 //! * **Who comes after.** When a master dies or can work no more the shop goes to a child who has learnt it, or to a journeyman, if either would live better by
@@ -55,7 +55,7 @@ pub(crate) struct Shop {
     /// Pounds that came home and that went there since the last week was added up.
     pub came: Coin,
     pub put: Coin,
-    /// Pounds a week, slowly: what it has brought, and what its hours would have brought elsewhere, with what the outfit would earn if it were sold.
+    /// Pounds a week, over a year: what it has brought, and what its hours would have brought elsewhere, with what the outfit would earn if it were sold.
     pub brings: f32,
     pub instead: f32,
     pub since: Day,
@@ -259,13 +259,13 @@ fn weigh(ctx: &Ctx, g: &Group, s: &mut Shop, line: &OwnShop) {
     let (came, put) = (std::mem::take(&mut s.came), std::mem::take(&mut s.put));
     let hours = (s.own + s.other + s.kitchen) as f64 * DAYS;
     let instead = hours * g.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
-    let weeks = ctx.given(&BENCH_WEEKS);
-    // Bread for the journeyman and the boy is none for the family.
-    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table as f64 * s.part as f64 / WEEKS, weeks);
-    Group::glide(&mut s.instead, instead, weeks);
+    // Over a year, and not over some months as at a bench: flax is laid in after the harvest and pigs are killed in November, and whoever judged his shop by the
+    // last quarter gave it up in the very weeks in which he had paid for his stuff. Bread for the journeyman and the boy is none for the family.
+    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table as f64 * s.part as f64 / WEEKS, WEEKS);
+    Group::glide(&mut s.instead, instead, WEEKS);
 }
 
-/// A few times a year, each on a day of his own, a master asks himself whether he would not live better without the shop, by what the last months have brought. Those give up first
+/// A few times a year, each on a day of his own, a master asks himself whether he would not live better without the shop, by what the last year has brought. Those give up first
 /// for whom it was worst, and a shop that has only just been opened is given its year.
 pub(crate) fn whether_to_go_on(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     for n in 0..g.shops.len() {
