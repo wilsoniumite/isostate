@@ -178,6 +178,8 @@ struct Plan<'a> {
     at: Vec<Spot>,
     /// By town, then by good: those that cost about as little as the cheapest.
     ways: Vec<Vec<Vec<Way>>>,
+    /// By town, then by good: the part of it that comes by those ways. 1 but on new land, where the works are left out.
+    here: Vec<Vec<f64>>,
     /// By good.
     pits: Vec<Vec<Pit>>,
     /// By good: does it come only beside something else that is made here, so that nobody can have more of it by
@@ -370,10 +372,14 @@ impl<'a> Plan<'a> {
     fn draw(look: &'a Look<'a>, opening: &Opening, asks: &'a YearAsks<'a>, y: &'a mut OldYear) -> Plan<'a> {
         let facts = look.facts;
         let towns = opening.towns.len();
-        // Whoever has only just landed has no works yet and no pit. What it takes one for he has brought, enough for a year ([`Plan::brought`]).
+        // Whoever has only just landed has no works yet and no pit. What it takes one for he has brought, enough for a year ([`Plan::brings`]).
+        // How things are made he knows from home, and there he has seen what is worth an hour: so the ways are weighed with the works among
+        // them, and of what these make at home nobody here makes more at a bench than is made at one there. Weighed without them, copying by
+        // hand was the only way to a book, and on Averil 1,380 of 4,000 settlers sat and copied. Food he makes here whatever it takes.
         let new_land = opening.beginning.start == board::Start::NewLand;
         let stands = |w: &Way| !new_land || !matches!(w.place, Place::Plant(_));
-        let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| { let mut all = ways_of(look, asks, TownId::new(t), g, &y.taken, &y.harvests); all.retain(stands); all }).collect()).collect();
+        let from_home = |g: GoodId| new_land && facts.goods[g].family != "food" && !fleeting(&facts.goods[g]);
+        let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| { let mut all = ways_of(look, asks, TownId::new(t), g, &y.taken, &y.harvests); if !from_home(g) { all.retain(stands); } all }).collect()).collect();
         let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| if new_land { Vec::new() } else { pits_of(look, g, &y.shows) }).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
@@ -381,11 +387,11 @@ impl<'a> Plan<'a> {
         for r in facts.recipes.rows().iter().filter(|r| !r.forbidden) { for (g, _) in r.makes.iter().skip(1) { falls_off[g.index()] = true; } }
         let mut off_the_land = vec![false; facts.goods.len()];
         for (g, _) in facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))) { (falls_off[g.index()], off_the_land[g.index()]) = (false, true); }
-        for (g, falls) in falls_off.iter_mut().enumerate() { *falls &= felled[g] <= 0.0 && Vec::is_empty(&pits[g]) && ways.iter().all(|t| t[g].is_empty()); }
+        for (g, falls) in falls_off.iter_mut().enumerate() { *falls &= felled[g] <= 0.0 && Vec::is_empty(&pits[g]) && ways.iter().all(|t| !t[g].iter().any(stands)); }
         // What costs far more than the cheapest is no way of the country. But where the cheapest hangs on what falls off beside
         // something else, the others are held against one another alone, for most of the good will have to come by them.
         let (hardly, sharply) = (look.given(&HARDLY), look.given(&SHARPLY));
-        ways.par_iter_mut().enumerate().for_each(|(t, town)| {
+        let here: Vec<Vec<f64>> = ways.par_iter_mut().enumerate().map(|(t, town)| {
             let common = |list: &mut Vec<Way>| {
                 let Some(least) = list.first().map(|w| w.each) else { return };
                 for w in list.iter_mut() { w.share = maths::pow(least / w.each, sharply); }
@@ -405,8 +411,14 @@ impl<'a> Plan<'a> {
                 list.extend(firm.into_iter().filter(|w| w.share >= of_firm));
                 list.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
             }
+            let here = town.iter_mut().map(|list| {
+                let all: f64 = list.iter().map(|w| w.share).sum();
+                list.retain(stands);
+                if all > 0.0 { list.iter().map(|w| w.share).sum::<f64>() / all } else { 1.0 }
+            }).collect();
             leave_out_rings(facts, town);
-        });
+            here
+        }).collect();
         let kept = (0..towns).into_par_iter().map(|t| facts.builds.ids().map(|b| wears(look, TownId::new(t), b)).collect()).collect();
         let at: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
         // To the next town, on the middle.
@@ -429,6 +441,7 @@ impl<'a> Plan<'a> {
             people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).collect(),
             at,
             ways,
+            here,
             pits,
             falls_off,
             felled,
@@ -626,7 +639,7 @@ impl<'a> Plan<'a> {
     fn made_of(&self, good: GoodId) -> (Vec<f64>, Vec<f64>) {
         let g = good.index();
         let towns = self.towns();
-        let lacks: Vec<f64> = (0..towns).map(|t| self.y.need[t][g] - self.comes(t, g)).collect();
+        let lacks: Vec<f64> = (0..towns).map(|t| (self.y.need[t][g] - self.comes(t, g)) * self.here[t][g]).collect();
         let mut out = vec![0.0; towns];
         let mut digs = vec![0.0; self.pits[g].len()];
         if self.felled[g] > 0.0 {
