@@ -410,7 +410,7 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
     let w = good_line(look, town, good);
     let today = c.cost?.to_f64();
     // Where nobody sells it, what those would give who asked for it in vain.
-    let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
+    let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(today))));
     let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
     if today <= price || earnest >= price { return None; }
     plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
