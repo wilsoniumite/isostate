@@ -10,6 +10,7 @@ mod args;
 mod chains;
 mod compare;
 mod counts;
+mod dearth;
 mod earlier;
 mod edits;
 mod fears;
@@ -85,6 +86,7 @@ static COMMANDS: &[Command] = &[
     food::FOOD,
     founding::FOUNDING,
     gaps::GAPS,
+    dearth::DEARTH,
     shops::SHOPS,
     chains::CHAINS,
     roofs::ROOFS,
