@@ -306,10 +306,15 @@ impl Towns {
 
 // ---------------------------------------------------------------- the first day
 
+/// What stands on the farms of a town on the first day: the two houses of an old country, or what those have put up with their own hands
+/// who landed in the summer.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Farmhouses { None, Old([Home; 2]), Cabins }
+
 /// The part of the country people of each town of the plan who live in houses on their own farms, and
-/// not in the lanes of a village. On new land everybody has only just come ashore.
+/// not in the lanes of a village.
 pub(crate) fn on_farms(opening: &Opening, town: usize) -> f64 {
-    let Some(year) = opening.year.get(town).filter(|_| opening.beginning.start != board::Start::NewLand) else { return 0.0 };
+    let Some(year) = opening.year.get(town) else { return 0.0 };
     let f = &opening.towns[town];
     let farmers: f64 = year.folk.iter().filter(|f| f.lives == board::LivesOn::Land && f.trade.is_none()).map(|f| f.share).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
     let all = (f.people + f.country_people) as f64;
@@ -338,7 +343,14 @@ pub(crate) fn first_farms(me: &mut Towns, look: &Look, today: &Today, tray: &mut
     let large = look.given(&LARGE_FARMHOUSES);
     let old = look.given(&FARMHOUSE_YEARS);
     for (n, two) in kinds.into_iter().enumerate() {
-        let (id, Some(two)) = (TownId::new(n), two) else { continue };
+        let id = TownId::new(n);
+        let new = matches!(two, Farmhouses::Cabins);
+        let two = match two {
+            Farmhouses::None => continue,
+            Farmhouses::Old(two) => two.map(|h| (h.build, h.wall, h.storeys)),
+            // The best to live in of what lies there, as whoever clears a field on any other day has it to choose from.
+            Farmhouses::Cabins => match could_build(me, look, today, id).into_iter().find(|c| c.coin <= 0.0) { Some(c) => [(c.build, c.material, c.storeys); 2], None => continue },
+        };
         // Those who live from a farm; whoever hires himself out has his cottage in the village.
         let homes: f64 = today.groups_of(id).map(|g| &look.board.groups[g]).filter(|g| g.lives_on == board::LivesOn::Land && g.trade.is_none()).map(|g| g.hearths as f64).sum();
         let own = |t: &TractId| look.board.tracts.get(*t).map_or(0.0, |l| l.own as f64) * look.land.tracts[*t].farmed_m2() as f64;
@@ -349,10 +361,10 @@ pub(crate) fn first_farms(me: &mut Towns, look: &Look, today: &Today, tray: &mut
             if count <= 0 { continue; }
             let luck = look.chance.who(look.land.tracts[*t].key).why("farmhouses of the old country");
             let of_the_large = ((count as f64 * large + luck.why("a large one").unit()).floor() as u32).min(count as u32);
-            for (k, (home, many)) in two.iter().zip([count as u32 - of_the_large, of_the_large]).enumerate() {
+            for (k, ((build, material, storeys), many)) in two.iter().zip([count as u32 - of_the_large, of_the_large]).enumerate() {
                 if many == 0 { continue; }
-                let built = look.day.year() - luck.why("how old").nth(k as i64).between(3.0, old) as i32;
-                let houses = Houses { build: home.build, material: home.wall, built, storeys: home.storeys, count: many, empty: 0, own: 0, owner: Party::Farms(id), worn: [0; 2] };
+                let built = look.day.year() - if new { 0 } else { luck.why("how old").nth(k as i64).between(3.0, old) as i32 };
+                let houses = Houses { build: *build, material: *material, built, storeys: *storeys, count: many, empty: 0, own: 0, owner: Party::Farms(id), worn: [0; 2] };
                 tray.ground(houses.owner, NO_ANSWER, GroundAct::OnFarm { tract: *t, what: OnFarm::Put(houses) });
             }
         }

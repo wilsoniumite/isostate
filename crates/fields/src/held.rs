@@ -42,6 +42,11 @@ pub struct Small {
     pub held: Vec<Held>,
     /// The first sharing out is done: until then neighbours do all the work between them.
     pub shared: bool,
+    /// They have only just broken all this ground, each family its own, and nobody has inherited any.
+    pub broken: bool,
+    /// Pounds that a usual year brings all of them, for the first day: what comes of a field shows in the first purse only when it has
+    /// been reaped, and until then a farmer's children thought that nobody could live from one.
+    pub usual: f32,
     /// Hectares of theirs that nobody holds just now, and how many of them come free of rent.
     pub open: [f32; 2],
     /// What families hold on land that has come from another market, and since when: by the group
@@ -622,6 +627,7 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
         .map(|(id, g)| {
             let has = s.held.binary_search_by_key(id, |h| h.group).ok().map_or(0.0, |n| s.held[n].ha);
             if g.lives_on == LivesOn::Land {
+                if !s.shared && s.broken { return (g.women + g.men) as f32; }
                 if !s.shared {
                     // It came to them when they married and when their parents died, and they keep
                     // it as long as they can hold a plough.
@@ -642,10 +648,11 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
         let rest = s.open[0] - small * by;
         let hands: f32 = here.iter().zip(&wishes).filter(|(x, _)| !gardens(x.1)).map(|(_, w)| w).sum();
         let own = if s.open[0] > 0.0 { s.open[1] / s.open[0] } else { 0.0 };
+        let brings = s.usual / s.open[0].max(1e-6);
         for ((id, g), w) in here.iter().zip(&wishes).filter(|x| *x.1 > 0.0) {
             let ha = if gardens(g) { w * by } else { rest * w / hands.max(1e-6) };
             let h = s.row(*id);
-            (h.ha, h.owned) = (h.ha + ha, h.owned + ha * own);
+            (h.ha, h.owned, h.brings) = (h.ha + ha, h.owned + ha * own, h.brings + ha * brings);
         }
         if s.holds() > 0.0 { (s.open, s.shared) = ([0.0; 2], true); }
     } else {
@@ -707,8 +714,12 @@ pub fn would_hold(look: &Look, work: f64, machines: f64, wage: f64, hour: f64) -
 const WELL_KEPT: f32 = 0.8;
 
 /// The families' part of a tract after its yearly day.
+///
+/// Only leases run out. What is a family's own stays its own until it sells it or can no longer keep it: when every field was counted as
+/// let, a sixth of what settlers had cleared for themselves went to a farm that hires each year, on land where nobody is for hire.
 pub fn drifts(look: &Look, tf: &TownFarm, own: f32, would: f64) -> f32 {
     let s = &tf.small;
+    let let_part = 1.0 - (s.owned() / s.holds().max(1e-6)).clamp(0.0, 1.0);
     let asked = s.wish > s.open[0];
     let pace = look.given(&LEASES_END) as f32;
     let would = would as f32;
@@ -716,7 +727,7 @@ pub fn drifts(look: &Look, tf: &TownFarm, own: f32, would: f64) -> f32 {
         // Only as far as there are families who ask for it.
         if asked { own + (would - own) * pace } else { own }
     } else {
-        own + (would - own) * pace
+        own - (own - would).min(own * let_part) * pace
     };
     // A farm that finds no hands for its fields lets them go to those who ask, at the pace at which
     // a family lets go of what it cannot keep. It does not wait for the leases to run out while
@@ -902,13 +913,12 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let Some(tf) = f.towns.get(town.index()).filter(|t| t.alive && t.small.shared) else { return };
     // As much as those hours would keep, and no more than they can clear in the first year beside
     // it: nobody is fed for longer. Primack's settlers never cleared more than two hectares.
-    let mut wants = hours / tf.small.a_hectare.clamp(60.0, 600.0);
-    let mut left = hours;
-    let near = look.given(&HEARD_OF_KM) as f32;
+    let a_hectare = tf.small.a_hectare.clamp(60.0, 600.0);
     let least = look.given(&A_CLAIM_HA) as f32;
-    if wants < least { return; }
-    // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell.
-    if crate::range::take_up(f, look, by, town, hours, tray) { return; }
+    if hours / a_hectare < least { return; }
+    // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell, for as many hours as those take.
+    let mut left = hours - crate::range::take_up(f, look, by, town, hours, tray);
+    let mut wants = left / a_hectare;
     let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
     for i in 0..f.farms.len() {
@@ -916,10 +926,9 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
         if farm.gone || p.water || f.ground[i][WILD] < least || !(f.town_of[i] == town.0 || f.town_of[i] == NOWHERE) { continue; }
         let reach = crate::choose::reach(look, TractId(i as u32));
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
-        let feeds = f.lay.food_hours[i];
         // A day's walk to the next house is worth much corn.
         let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
-        let worth = feeds * alone * maths::exp(-(km / near) as f64) as f32;
+        let worth = draws(look, f, i, km) * alone;
         if worth > 0.0 { found.push((worth, i as u32)); }
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -934,11 +943,30 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
         let (_, i) = found.swap_remove(at);
         let i = i as usize;
         let each = clears(look, thick(f, i))[0];
-        let ha = (f.ground[i][WILD] * 0.4).min(wants).min(left / each);
+        let ha = (f.ground[i][WILD] * OF_A_TRACT).min(wants).min(left / each);
         if ha < least { continue; }
         (wants, left) = (wants - ha, left - ha * each);
         settle(f, look, i, by, town, ha, tray);
     }
+}
+
+/// The most of the wild ground of a tract that is claimed at one time.
+pub(crate) const OF_A_TRACT: f32 = 0.4;
+
+/// How a tract so far from its market draws whoever means to live from it: what an hour of work there feeds, and less the farther
+/// it is from everybody.
+pub(crate) fn draws(look: &Look, f: &Fields, i: usize, km: f32) -> f32 { f.lay.food_hours[i] * maths::exp(-(km as f64 / look.given(&HEARD_OF_KM))) as f32 }
+
+/// The part of a claim that is left in grass for a cow.
+pub(crate) fn grass_of_a_claim(lay: &Lay, i: usize) -> f32 { if lay.place[i].grass > 1.0 { 0.3 } else { 0.0 } }
+
+/// The trees on so many hectares are burnt where they fall, but for the logs of the cabin, and their stumps rot in the ground for some years.
+pub(crate) fn burns(f: &mut Fields, look: &Look, i: usize, wooded_ha: f32) {
+    let trees: f32 = f.woods[i].ages.iter().sum::<f32>();
+    let left = 1.0 - (wooded_ha / trees.max(1e-3)).clamp(0.0, 1.0);
+    for a in &mut f.woods[i].ages { *a *= left; }
+    crate::afield::cleared(f, i, wooded_ha);
+    f.farms[i].stumps += wooded_ha * clears(look, 1.0)[1];
 }
 
 /// Million kilocalories that an hour on the best food crop of each tract brings in. It follows from
@@ -961,7 +989,7 @@ pub(crate) fn best_food(lay: &Lay, i: usize) -> Vec<(f32, u16)> {
 }
 
 /// How much of a tract's free ground lies under trees.
-fn thick(f: &Fields, i: usize) -> f32 {
+pub(crate) fn thick(f: &Fields, i: usize) -> f32 {
     let g = &f.ground[i];
     (f.woods[i].ages.iter().sum::<f32>() / (g[WILD] + g[IDLE] + g[WOOD]).max(0.1)).min(1.0)
 }
@@ -999,21 +1027,15 @@ pub(crate) fn sells_here(f: &mut Fields, look: &Look, i: usize, town: TownId, tr
 fn settle(f: &mut Fields, look: &Look, i: usize, by: GroupId, town: TownId, ha: f32, tray: &mut Tray) {
     let before = fields_of(&f.ground[i]);
     let own = f.farms[i].own;
-    let trees: f32 = f.woods[i].ages.iter().sum::<f32>();
     let thick = thick(f, i);
     sells_here(f, look, i, town, tray);
-    let grass = if f.lay.place[i].grass > 1.0 { 0.3 } else { 0.0 };
+    let grass = grass_of_a_claim(&f.lay, i);
     crate::ground::turn(f, look, i, WILD, PLOUGH, ha * (1.0 - grass), town, tray);
     crate::ground::turn(f, look, i, WILD, PASTURE, ha * grass, town, tray);
     let turned = fields_of(&f.ground[i]) - before;
     if turned <= 0.0 { return; }
-    // The trees are burnt where they fall, but for the logs of the cabin.
-    let left = 1.0 - (turned * thick / trees.max(1e-3)).clamp(0.0, 1.0);
-    for a in &mut f.woods[i].ages { *a *= left; }
-    crate::afield::cleared(f, i, turned * thick);
-    let [now, later] = clears(look, thick);
-    let hours = turned * now;
-    f.farms[i].stumps += turned * later;
+    burns(f, look, i, turned * thick);
+    let hours = turned * clears(look, thick)[0];
     f.farms[i].own = (own * before + turned) / (before + turned);
     if f.farms[i].plan.iter().all(|p| p.0 == NONE) { f.farms[i].plan = eats_first(f, i); }
     let s = &mut f.towns[town.index()].small;
@@ -1049,16 +1071,26 @@ pub(crate) fn sows_the_rest(f: &Fields, i: usize, plan: &mut [(u16, f32); FIELDS
     if left > 0.01 && let Some(p) = plan.iter_mut().filter(|p| is_food(p.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { p.1 += left; }
 }
 
+/// The part of all the ploughland of a tract that the families who hold so much of it have to sow for their own table, when theirs has to feed
+/// so many million kilocalories a hectare.
+fn bread(f: &Fields, i: usize, own: f32, eats: f32, list: &[(f32, u16)]) -> f32 {
+    let Some(&(_, best)) = list.first().filter(|_| own > 0.02 && eats > 0.0) else { return 0.0 };
+    let crop = &f.lay.crops[best as usize];
+    let bears = f.lay.crop_at(i, best as usize).0[0] as f32 / 255.0 * f.lay.feeds[best as usize] * crop.yields * (0.35 + 1.1 * f.lay.place[i].good) * 0.7;
+    own * (eats / bears.max(0.05)).min(FED_FROM)
+}
+
+/// The part of the ploughland of a tract that can go over to something else without anybody going short of his bread. With all of it at the
+/// plough's disposal settlers laid down a sixth of their corn to tea and to grass in the winter before the dearth.
+pub(crate) fn to_spare(f: &Fields, i: usize, own: f32, eats: f32) -> f64 { (1.0 - bread(f, i, own, eats, &best_food(&f.lay, i)) / FED_FROM).clamp(0.0, 1.0) as f64 }
+
 /// Sees to it that so much of a tract's plan is food as the families on it eat. Whoever lives from
 /// a field sows his bread first and tobacco on what is left: he cannot wait to see what the market
 /// will have for him in March.
 pub(crate) fn bread_first(f: &Fields, i: usize, own: f32, eats: f32, plan: &mut [(u16, f32); FIELDS_KEPT]) {
-    if own <= 0.02 || eats <= 0.0 { return; }
     let list = best_food(&f.lay, i);
-    let Some(&(_, best)) = list.first() else { return };
-    let crop = &f.lay.crops[best as usize];
-    let bears = f.lay.crop_at(i, best as usize).0[0] as f32 / 255.0 * f.lay.feeds[best as usize] * crop.yields * (0.35 + 1.1 * f.lay.place[i].good) * 0.7;
-    let wants = own * (eats / bears.max(0.05)).min(FED_FROM);
+    let wants = bread(f, i, own, eats, &list);
+    if wants <= 0.0 { return; }
     let is_food = |c: u16| c != NONE && f.lay.feeds.get(c as usize).is_some_and(|x| *x > 0.0);
     let has: f32 = plan.iter().filter(|p| is_food(p.0)).map(|p| p.1).sum();
     let sown: f32 = plan.iter().filter(|p| p.0 != NONE).map(|p| p.1).sum();
@@ -1089,7 +1121,7 @@ pub(crate) const FED_FROM: f32 = 0.7;
 /// Million kilocalories in a tonne of each crop, as it can be eaten by whoever grows it: what a kitchen makes of it, and
 /// nothing that has to go to a press first.
 pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
-    let food = cost::eaten_at_home(look.facts);
+    let food = cost::fills_at_home(look.facts);
     lay.crops
         .iter()
         .map(|c| {

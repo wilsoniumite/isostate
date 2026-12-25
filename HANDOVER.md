@@ -58,6 +58,11 @@ a workflow of its own: a builder, then a second pair of eyes that tries to refut
 before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
 their branches are not merged, their brief is.
 
+**State of 25 December, half past four in the afternoon.** The week's usage stood at 87 in 100 (renewed on 31 December, two in the morning), so nothing new is begun and four builders were told to hand in earlier (notes in
+`D:/WS/isostate-work/scratch/NAME/FROM_THE_MANAGER.txt`): `late_works` and `great_works` at 18:00, `first_people` at 19:00, `own_measure` by 23:00, the one that matters most (row 0f). Each still wants a second pair of eyes, then the merge as above. If a
+builder was cut off, its branch holds all that was committed: go on from there with `resume` (see `missing-pieces.js`), or read its last commits and finish by hand. After that, in this order: `true_sums`, the investigation of row 0g (why an hour makes no more in
+1799 than in 1750), `pages_sorted`.
+
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
 
 ## The order

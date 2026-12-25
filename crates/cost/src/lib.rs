@@ -68,7 +68,7 @@ pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
-pub use food::{eaten_at_home, food_in, ground_at_home};
+pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, helps, needed};

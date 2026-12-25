@@ -305,7 +305,7 @@ fn on_foot(ctx: &Ctx, route: &ways::Route) -> bool {
 
 /// How readily somebody goes at an age. Most who move are between fifteen and thirty-five
 /// (design page 9); `late` is how many of the others do beside them.
-fn leaves(late: f64, age: f64) -> f64 {
+pub(crate) fn leaves(late: f64, age: f64) -> f64 {
     late + (1.0 - late) * maths::ease(14.0, 20.0, age) * (1.0 - maths::ease(28.0, 45.0, age))
 }
 

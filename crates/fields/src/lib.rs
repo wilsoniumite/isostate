@@ -239,7 +239,7 @@ impl Fields {
         if let Some(old) = old.map(|id| &self.towns[id.index()]) {
             (tf.wage, tf.harvest_wage) = (old.wage, old.harvest_wage);
             tf.prices = old.prices.clone();
-            (tf.keeps, tf.lies, tf.crowd, tf.made_too) = (old.keeps.clone(), old.lies.clone(), old.crowd.clone(), old.made_too.clone());
+            (tf.keeps, tf.lies, tf.crowd, tf.fetches, tf.made_too) = (old.keeps.clone(), old.lies.clone(), old.crowd.clone(), old.fetches.clone(), old.made_too.clone());
             tf.comes = old.comes.clone();
             tf.pays = old.pays.clone();
             tf.on_foot = old.on_foot.clone();

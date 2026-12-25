@@ -772,11 +772,10 @@ impl People {
         }
         let fed = std::mem::take(&mut g.fed_first);
         if fed || !g.given.is_empty() {
-            // On new land everybody brings food for the first winter. No two larders are equally full, or
-            // everybody would be back at the market in the same week.
-            let differ = look.given(&given::LARDERS_DIFFER);
-            let weeks = look.given(&given::FIRST_FOOD_WEEKS) * look.chance.who(g.key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
-            let mut gives = if fed { opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), weeks) } else { Vec::new() };
+            // On new land everybody has brought food until his first corn is in. No two larders are equally full, or
+            // everybody would be back at the market in the same week; but nobody has less than that.
+            let full = look.chance.who(g.key).why("how full the larder is").between(1.0, 1.0 + look.given(&given::LARDERS_DIFFER));
+            let mut gives = if fed { opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), full) } else { Vec::new() };
             for (good, n) in std::mem::take(&mut g.given) {
                 match gives.iter_mut().find(|x| x.0 == good) {
                     Some(x) => x.1 += n,

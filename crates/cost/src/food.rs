@@ -47,6 +47,18 @@ pub fn eaten_at_home(all: &Catalogue) -> Vec<f64> {
     food
 }
 
+/// The same of what a family can live from. Fat and sweet things are fried in and stirred in, and nobody dines on them: rape and
+/// sunflowers are no bread, though a wedge press stands in many a barn.
+pub fn fills_at_home(all: &Catalogue) -> Vec<f64> {
+    let mut food = as_it_is(all);
+    for (g, good) in all.goods.iter() { if good.stirred_in.is_some() { food[g.index()] = 0.0; } }
+    for (g, by) in ground_at_home(all).into_iter().enumerate().filter_map(|(g, by)| Some((g, by?.0))) {
+        let r = &all.recipes[by];
+        food[g] = food[r.makes[0].0.index()] * r.makes[0].1 / r.takes[0].1;
+    }
+    food
+}
+
 /// Corn off a field that nobody can eat before it is ground, and that a family can grind with a quern and an
 /// evening: by which recipe, and in how many hours a measure of it. It is seldom worth them while a mill grinds
 /// near by, and it is all there is when none does.

@@ -715,6 +715,7 @@ impl Town {
         }
         let step = watch!("act/people/a week of a household/shares, births and what is ahead");
         crate::learning::called(ctx, self, g, out);
+        crate::learning::onto_the_land(ctx, self, g, out);
         stakes::week(ctx, self, g, &mut out.tray);
         if ctx.due(g.key, g.counted, ctx.given(&COUNTS_DAYS), "count") {
             life::count(ctx, self, g, out);

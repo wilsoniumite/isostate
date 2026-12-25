@@ -26,8 +26,9 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
             let (town, mut out) = (TownId::new(n), Takes::default());
             // Some kinds of houses in hundreds of streets.
             let mut wears = BTreeMap::new();
-            // The houses of its villages are not drawn yet. They have as many rooms a head.
-            let times = (first.people + first.country_people) as f64 / (first.people as f64).max(1.0);
+            // The houses of its villages are not drawn yet. They have as many rooms a head. On new land those who farm have put up
+            // cabins on their ground, and keep those up with their own hands.
+            let times = if opening.beginning.start == board::Start::NewLand { 1.0 } else { (first.people + first.country_people) as f64 / (first.people as f64).max(1.0) };
             for s in &first.streets {
                 for h in &s.houses { houses(h.build, h.count as f64, h.storeys, &mut wears, town, &mut out, times); }
             }
