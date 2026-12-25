@@ -3,7 +3,8 @@
 //! It asks as everybody does ([`judging::keeps`]): how often does it run short, for how long, what does a week
 //! without it cost, and what does it cost to have it lying? The first two it has lived through at its own
 //! stall ([`judging::Short`], one for each shelf and one for the purse), and it fades over the years
-//! ([`judging::REMEMBERS`]). The third
+//! ([`judging::REMEMBERS`]). Before it has seen much it goes by what the market of its town has lacked, and those of the towns of which
+//! it hears ([`board::Board::reckons_in_trade`]). The third
 //! is what the runs that stand still would have added to the stuff in them, wages and all, beside what the
 //! thing itself costs. So thread lies there for months and leather for some weeks. Coin
 //! stands on the same list: a week without it stops everything.
@@ -18,7 +19,7 @@ use crate::memory::Line;
 use crate::sums::*;
 use base::*;
 use board::{Block, Fact, Look, Thing, Value};
-use judging::{Costs, Lacks, Need, REMEMBERS, divides, keeps_at};
+use judging::{Costs, Lacks, Need, Of, REMEMBERS, divides, keeps_at};
 
 /// How a works thinks of one thing that it keeps.
 pub struct Stands { pub lacks: Lacks, pub hurt: f64, pub costs: Costs, by_plan: f64 }
@@ -57,7 +58,7 @@ fn hurts(w: &Workplace, lost: &[f64], good: GoodId, look: &Look) -> f64 {
 pub fn stands(w: &Workplace, s: usize, usual: f64, look: &Look) -> Stands {
     let shelf = &w.shelves[s];
     Stands {
-        lacks: shelf.short.expects(look.givens, &Lacks::of_anything(look.givens)),
+        lacks: look.board.reckons_in_trade(look.givens, w.town, Of::Good(shelf.good), &shelf.short),
         hurt: shelf.hurt,
         costs: Costs { waits: w.mind.patience.max(0.0) + w.tight, wastes: cost::wastes(look, w.town, shelf.good, usual) },
         by_plan: w.by_plan,
@@ -81,8 +82,7 @@ pub fn reckon(w: &mut Workplace, look: &Look) {
     let outlay = w.outlay().max(w.wages());
     if outlay <= 0.0 { (w.tight, w.purse_weeks) = (0.0, 0.0); return; }
     // Without coin all of it stands still. What is to be had for coin is not dearer for that.
-    let heard = Lacks { dear: 1.0, ..Lacks::of_anything(look.givens) };
-    let mut needs = vec![Need { lacks: w.broke.expects(look.givens, &heard), hurt: all_stops(w, &loses, outlay), wastes: 0.0, a_week: outlay }];
+    let mut needs = vec![Need { lacks: look.board.reckons_in_trade(look.givens, w.town, Of::Coin, &w.broke), hurt: all_stops(w, &loses, outlay), wastes: 0.0, a_week: outlay }];
     let mut lies = 0.0;
     for (n, s) in w.shelves.iter().enumerate() {
         let need = s.need - w.makes_a_week(s.good, look.facts);
@@ -123,7 +123,7 @@ pub fn thinks(w: &Workplace, look: &Look) -> Vec<(String, f64)> {
     let mut out = vec![("keeps.tight".to_string(), w.tight)];
     if outlay <= 0.0 || !w.stands() { return out; }
     let waits = Costs { waits: w.mind.patience.max(0.0) + w.tight, wastes: 0.0 };
-    let coin = w.broke.expects(look.givens, &Lacks { dear: 1.0, ..Lacks::of_anything(look.givens) });
+    let coin = look.board.reckons_in_trade(look.givens, w.town, Of::Coin, &w.broke);
     let loses: Vec<f64> = w.lines.iter().map(|l| if l.cold.is_none() { lost(w, l, look) } else { 0.0 }).collect();
     out.extend(coin.told("keeps.purse.coin", outlay, w.spare(look) / outlay, w.purse_weeks, all_stops(w, &loses, outlay), waits));
     for (n, s) in w.shelves.iter().enumerate() {

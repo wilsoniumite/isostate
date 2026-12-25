@@ -25,7 +25,7 @@ impl House {
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
         // What a pound laid out in a week brings him: what he adds to the price.
-        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, self.habit.margin) as f32;
+        self.purse_weeks = crate::stores::coin(look, self.home(), &self.broke, self.habit.patience, self.habit.margin) as f32;
         let weeks = self.purse_weeks as f64;
         let party = self.party();
         let [mut owes_for_goods, mut owed, mut bound] = [0.0; 3];

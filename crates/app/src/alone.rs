@@ -12,6 +12,7 @@ mod compare;
 mod counts;
 mod earlier;
 mod edits;
+mod fears;
 mod figures;
 mod follow;
 mod food;
@@ -86,6 +87,7 @@ static COMMANDS: &[Command] = &[
     schooling::SCHOOLING,
     loans::LOANS,
     stores::STORES,
+    fears::FEARS,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

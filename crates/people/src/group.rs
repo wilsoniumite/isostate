@@ -219,6 +219,9 @@ pub(crate) struct Group {
     pub temper: Temper,
     /// What they have lost of coin that was out with others, and what is out now ([`crate::placed`]).
     pub lived: Lived,
+    /// Of a pound that is out for a year, what it believes to be lost before it has lost any itself, by [`judging::On`]; None until it
+    /// first asks ([`crate::placed`]).
+    pub believes: Option<[f32; judging::ON.len()]>,
     pub placed: Vec<Placed>,
     pub put_in: Vec<PutIn>,
     /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
@@ -389,6 +392,7 @@ impl Group {
             phase: who.why("days of its own").draw() as u32,
             temper: Temper::draw(givens, who, givens.get(&cost::WAITING)),
             lived: Lived::default(),
+            believes: None,
             placed: Vec::new(),
             put_in: Vec::new(),
             tight: 0.0,

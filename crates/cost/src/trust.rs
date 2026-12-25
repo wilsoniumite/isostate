@@ -17,6 +17,7 @@ use crate::given::*;
 use base::*;
 use board::{Block, Fact, Look, Thing, TrustLine, Value};
 use books::Terms;
+use judging::{On, Risked};
 
 /// Somebody who would have goods on trust, as others see him.
 #[derive(Clone, Debug)]
@@ -121,12 +122,26 @@ fn keeps(look: &Look, good: GoodId) -> i32 {
     spoils.min(eats).clamp(7.0, 3650.0) as i32
 }
 
-/// Of a pound that somebody lets others have, what he reckons never to see again. He begins with what everybody says,
-/// and every pound that he gave to such people himself weighs beside that: to families, to shops, to merchants.
+/// Of a pound that somebody lets others have, what he reckons never to see again. He begins with what those say who do the same, in his
+/// town and in those of which he hears, and every pound that he gave to such people himself weighs beside that: to families, to shops, to
+/// merchants.
 fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
     let [gave, lost] = look.books.with_such(seller, buyer);
-    let told = line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN);
-    judging::expects_to_lose(look.given(&BAD_DEBTS), told, gave.to_f64(), lost.to_f64()).min(1.0)
+    let mine = let_have(look, seller).map_or_else(Default::default, |l| l.0);
+    let first = look.board.first_lost(look.givens, line.town, board::LivesOn::Business, On::Trust, look.given(&BAD_DEBTS), mine);
+    judging::expects_to_lose(first, a_years_trade(look, line), gave.to_f64(), lost.to_f64()).min(1.0)
+}
+
+/// What weighs as much as all that others say: so many pounds of his own trade.
+fn a_years_trade(look: &Look, line: &TrustLine) -> f64 { line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN) }
+
+/// What somebody has let others have on trust in the last years and has not seen again, for whoever hears him; and by how many
+/// pounds it is to be measured, in the way in which other losses are measured by what somebody owns ([`judging::Told`]).
+pub fn let_have(look: &Look, seller: Party) -> Option<(Risked, f64)> {
+    let line = in_trade(look, seller)?;
+    let [gave, lost] = look.books.let_have(seller);
+    let had = a_years_trade(look, line) / look.given(&judging::REMEMBERS);
+    (gave.is_some() || lost.is_some()).then_some((Risked::of(look.day, gave.to_f64(), lost.to_f64()), had))
 }
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he

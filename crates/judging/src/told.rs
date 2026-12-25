@@ -1,0 +1,146 @@
+//! What people tell of what they have been through, and what whoever hears it reckons with.
+//!
+//! What one hears is no memory, and is written into none. It takes the place of the first belief. Everybody used to
+//! begin with the same few figures, what the attorneys and the old people say: that on a hundred pounds eight shillings are
+//! lost in a year, that there is a hunger every six years. Now those who are heard weigh beside that as
+//! one's own life does, by the same sum, each year of theirs as far as one hears them:
+//!
+//! ```text
+//! first belief = (what the old people say x its weight + what those have been through whom he hears) / (its weight + their years)
+//! he expects   = (first belief x its weight + what he has been through) / (its weight + his years)
+//! ```
+//!
+//! So whoever is young, or begins something, goes by what is said around him, and whoever has seen much goes by
+//! that. Not one new figure had to be guessed for it.
+//!
+//! **Told is what was lived through, and not what is feared.** The other way was tried on paper and in towns in a row
+//! (`comparison/toys/fear-told.py`). When people tell what they expect, with what they were told in it, every word
+//! comes back to them after some weeks and is counted again: a valley where all is well for half a year fears nothing at
+//! all any more, and after one bad week a new town reckons with five times as many hungers as the old people do. What was believed at
+//! first, which holds a judgement steady, is talked away. It takes a further figure to stop that, and this takes
+//! none. A fright then goes to those who hear the ones who lived through it, and no further.
+//!
+//! **Nobody has to be told what he was there for himself.** At home most of the talk is of weeks that he has lived through too, at the same
+//! market. Counted again as news they would weigh twice. So of what is told in his own town only the years count
+//! that he has not seen himself ([`Heard::short`]), and of what was lost there only what others lost ([`Heard::lost`]).
+
+use crate::{Lacks, Lived, ON, Of, On, REMEMBERS, Risked, Short, expects_to_lose};
+use base::*;
+use serde::{Deserialize, Serialize};
+
+/// What people who live in one way in one town have been through, a mean for one of them. Of what they ran short of it is what
+/// each has had an eye on, by heads. Of what they lost it is so much for every pound owned by those who had any out in that way:
+/// whoever never lent has nothing to say about it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Told {
+    lost: [Risked; ON.len()],
+    /// Pounds that those own of whom that is the mean.
+    had: [f64; ON.len()],
+    short: Vec<(Of, Short)>,
+}
+
+/// Adds up what each of them has been through.
+#[derive(Clone, Debug, Default)]
+pub struct Tells { told: Told, heads: Vec<f64> }
+
+impl Tells {
+    /// Those who have added it up already, and others who live as they do beside them.
+    pub fn beside(told: &Told, heads: f64) -> Tells {
+        let mut lost = told.lost;
+        for (l, had) in lost.iter_mut().zip(told.had) { *l = l.part(had); }
+        Tells { heads: vec![heads; told.short.len()], told: Told { lost, had: told.had, short: told.short.clone() } }
+    }
+
+    /// One of them, or so many who have been through it together, and all that they owned before they lost any of it.
+    pub fn adds(&mut self, givens: &Givens, day: Day, who: &Lived, heads: f64, had: f64) {
+        for on in ON { self.risked(givens, day, on, who.risked(on), had); }
+        for (of, short) in who.shorts() { self.short(*of, short, heads); }
+    }
+
+    /// What somebody had out in one way and lost of it, who writes that down elsewhere.
+    pub fn risked(&mut self, givens: &Givens, day: Day, on: On, what: Risked, had: f64) {
+        let n = on as usize;
+        let now = what.on(day, givens.get(&REMEMBERS));
+        if now.is_none() || had <= 0.0 { return; }
+        self.told.lost[n] = self.told.lost[n].and(&now, givens.get(&REMEMBERS));
+        self.told.had[n] += had;
+    }
+
+    pub fn short(&mut self, of: Of, short: &Short, heads: f64) {
+        if heads <= 0.0 { return; }
+        let list = &mut self.told.short;
+        let n = match list.binary_search_by_key(&of, |s| s.0) { Ok(n) => n, Err(n) => { list.insert(n, (of, Short::default())); self.heads.insert(n, 0.0); n } };
+        self.heads[n] += heads;
+        list[n].1.hears(short, heads / self.heads[n]);
+    }
+
+    pub fn told(mut self) -> Told {
+        for (l, had) in self.told.lost.iter_mut().zip(self.told.had) { if had > 0.0 { *l = l.part(1.0 / had); } }
+        self.told
+    }
+}
+
+impl Told {
+    pub fn short_of(&self, of: Of) -> Option<&Short> { self.short.binary_search_by_key(&of, |s| s.0).ok().map(|n| &self.short[n].1) }
+    pub fn shorts(&self) -> &[(Of, Short)] { &self.short }
+    /// What was out in one way and lost, for each pound of those who had any out, and how many pounds those own.
+    pub fn lost(&self, on: On) -> (Risked, f64) { (self.lost[on as usize], self.had[on as usize]) }
+    pub fn is_empty(&self) -> bool { self.short.is_empty() && self.had.iter().all(|h| *h <= 0.0) }
+}
+
+/// What somebody has heard: of his own town, and of all others together. Each word weighs as far as he hears those who say it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Heard {
+    home: Vec<(Of, Short)>,
+    far: Vec<(Of, Short)>,
+    lost: [Risked; ON.len()],
+    /// Of a pound that he himself had out, the part that comes back to him in `lost`, told by his own town.
+    own: [f64; ON.len()],
+}
+
+impl Heard {
+    /// He hears so much of those people. `at_home`: they live in his town; and `kin`: they live as he does too, so he is one of them.
+    pub fn hears(&mut self, givens: &Givens, day: Day, told: &Told, share: f64, at_home: bool, kin: bool) {
+        if share <= 0.0 { return; }
+        for on in ON {
+            let n = on as usize;
+            if told.had[n] <= 0.0 { continue; }
+            self.lost[n] = self.lost[n].and(&told.lost[n].on(day, givens.get(&REMEMBERS)).part(share), givens.get(&REMEMBERS));
+            if at_home && kin { self.own[n] += share / told.had[n]; }
+        }
+        self.hears_short(&told.short, share, at_home);
+    }
+
+    pub fn hears_short(&mut self, told: &[(Of, Short)], share: f64, at_home: bool) {
+        let list = if at_home { &mut self.home } else { &mut self.far };
+        // Both stand in the same order.
+        let mut n = 0;
+        for (of, theirs) in told {
+            while n < list.len() && list[n].0 < *of { n += 1; }
+            if n == list.len() || list[n].0 != *of { list.insert(n, (*of, Short::default())); }
+            list[n].1.and(theirs, share);
+        }
+    }
+
+    /// What he reckons with before he has seen anything of it himself, or beside the little that he has seen (`own`). `say` is what the
+    /// old people say.
+    pub fn short(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { self.said(of, own, true).expects(givens, say) }
+    /// The same if nobody had told him of any town but his own.
+    pub fn short_at_home(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { self.said(of, own, false).expects(givens, say) }
+
+    fn said(&self, of: Of, own: Option<&Short>, far: bool) -> Short {
+        let find = |list: &[(Of, Short)]| list.binary_search_by_key(&of, |s| s.0).ok().map(|n| list[n].1);
+        let mut all = if far { find(&self.far) } else { None }.unwrap_or_default();
+        if let Some(home) = find(&self.home) { all.and(&home, home.unseen_by(own)); }
+        all
+    }
+
+    /// Of a pound that is out for a year, what he reckons to lose before he has lost any himself. `mine` is what he has been through:
+    /// nobody frightens himself twice.
+    pub fn lost(&self, givens: &Givens, day: Day, on: On, say: f64, mine: Risked) -> f64 {
+        let (n, years) = (on as usize, givens.get(&REMEMBERS));
+        let (all, mine) = (self.lost[n].on(day, years), mine.on(day, years).part(self.own[n]));
+        let others = all.but(&mine);
+        expects_to_lose(say, years, others.out(), others.gone())
+    }
+}

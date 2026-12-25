@@ -54,6 +54,9 @@ impl Lacks {
     /// What everybody has heard of anything that is sold, before he has lived through it himself.
     pub fn of_anything(givens: &Givens) -> Lacks { Lacks { times: givens.get(&SHORT_TIMES), weeks: givens.get(&SHORT_WEEKS), dear: givens.get(&SHORT_DEAR) } }
 
+    /// Weeks in a year for which it is short.
+    pub fn a_year(&self) -> f64 { self.times * self.weeks }
+
     /// All that stands behind one store, for whoever holds what people have against what the sum gives (`iso-run stores`):
     /// pounds of it in a week, weeks that lie there and that they would have, and why.
     pub fn told(&self, what: &str, a_week: f64, has: f64, would: f64, hurt: f64, costs: Costs) -> Vec<(String, f64)> {
@@ -137,6 +140,23 @@ impl Short {
         self.worst += (other.worst - self.worst) * part;
         self.day = day;
     }
+
+    /// Beside what stands here already what others have been through, as far as one hears them: every year of theirs is
+    /// that part of a year more. The worst that anybody tells of is remembered as it was, and by whom one hears the most of.
+    pub(crate) fn and(&mut self, other: &Short, part: f64) {
+        let part = part.max(0.0) as f32;
+        for (mine, theirs) in [(&mut self.years, other.years), (&mut self.times, other.times), (&mut self.weeks, other.weeks), (&mut self.paid, other.paid)] { *mine += theirs * part; }
+        if other.worst * part > self.worst { (self.worst, self.since) = (other.worst * part, other.since); }
+        self.day = self.day.max(other.day);
+    }
+
+    /// The part of these years for which somebody was not there himself. Nobody has to be told what he has seen.
+    pub(crate) fn unseen_by(&self, own: Option<&Short>) -> f64 { if self.years <= 0.0 { 0.0 } else { (1.0 - own.map_or(0.0, |o| o.years) as f64 / self.years as f64).clamp(0.0, 1.0) } }
+
+    /// Weeks of shortage beyond what he would have had in the same years who reckons with `heard`: what makes a tale worth telling.
+    pub fn beyond(&self, heard: &Lacks) -> f64 { self.weeks as f64 - self.years as f64 * heard.times * heard.weeks }
+    /// Years for which there was an eye on it, how often it ran short, and for how many weeks in all.
+    pub fn seen(&self) -> [f64; 3] { [self.years as f64, self.times as f64, self.weeks as f64] }
 
     /// So much of it is told to those who have not lived through it.
     pub fn part(&self, share: f64) -> Short {

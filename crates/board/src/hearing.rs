@@ -17,6 +17,10 @@
 //!   goes through everybody they hear, their own town and their own kind most, and weighs what each of them
 //!   says. It is a mean and not a sum, so what goes from town to town gets fainter by itself.
 //!
+//! * For what somebody expects of a thing that he has not lived through himself, how often bread is short or how much of a pound is
+//!   lost on a loan, ask [`Board::first_short`] and [`Board::first_lost`]. They answer with what those have been through whom he
+//!   hears ([`Telling`]), weighed against what the old people say; his own life he weighs beside that himself.
+//!
 //! **Nobody forgets what he has heard.** When a way is cut or the ice comes news takes longer from that day, or does not come
 //! at all, and what was heard before stays known: it only grows older ([`HearLine::knew`]).
 //!
@@ -25,6 +29,7 @@
 
 use crate::pages::{Board, LIVINGS, LivesOn, WareLine};
 use base::*;
+use judging::{Heard, Lacks, Of, On, Risked, Short, Told};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -186,6 +191,26 @@ impl<T> Stood<T> {
     pub fn is_empty(&self) -> bool { self.0.is_empty() }
 }
 
+/// What the people of a town tell of what they have been through ([`judging::Told`]), once a week.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Telling {
+    /// By way of living, a mean for one of them: what ran short at home, and what they lost of what they had out. What banks,
+    /// firms and whoever sells on trust have lost those tell who live on business.
+    pub lives: [Told; LIVINGS.len()],
+    /// What the town's market lacked, good by good, and how often a works here had no coin. Everybody in trade tells it to
+    /// everybody who asks.
+    pub trade: Told,
+}
+
+/// What people have heard in a town, of their own and of the others, by the same two.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct HasHeard { pub lives: [Heard; LIVINGS.len()], pub trade: Heard }
+
+/// Who tells others what he has been through. Everybody does. The other two are for a history to be laid beside that one, and
+/// nobody sets them in a game.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Talk { #[default] ToAll, AtHome, ToNobody }
+
 /// The page itself.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Hearing {
@@ -198,6 +223,11 @@ pub struct Hearing {
     /// What each market said on each of the last days, the newest last, for as long as somebody somewhere may
     /// still be told of it. By the world.
     pub sheets: Table<TownId, Vec<Arc<Sheet>>>,
+    /// What the people of each town tell, as it stood on each of the last weeks, and what has been heard there. By `knowing`, each
+    /// town on a day of its own every week.
+    pub told: Table<TownId, Stood<Telling>>,
+    pub heard: Table<TownId, HasHeard>,
+    pub talk: Talk,
 }
 
 impl Hearing {
@@ -318,6 +348,76 @@ impl Board {
             if let Some(until) = self.heard_until(here, lives, e.town) { hear(e.town, e.share[lives as usize] as f64, until); }
         }
         (all > 0.0).then(|| sum / all)
+    }
+
+    /// What those have been through whom people here hear, each as it was when the news left. As far as somebody is heard his years
+    /// count. Where somebody has nothing to say of a thing nobody else counts for more for that: a word of a crash two towns
+    /// off is no louder because nobody here has ever lent a pound.
+    pub fn hears_today(&self, givens: &Givens, here: TownId) -> HasHeard {
+        let mut out = HasHeard::default();
+        let Some(line) = self.hearing.towns.get(here).filter(|_| self.hearing.talk != Talk::ToNobody) else { return out };
+        let began = self.hearing.began();
+        let mut of_town = |town: TownId, lives: LivesOn, share: f64, until: Day| {
+            let Some(told) = self.hearing.told.get(town).and_then(|t| t.on(until, began)) else { return };
+            let home = town == here;
+            for (n, part) in self.kinds_heard(town, lives).into_iter().enumerate() { out.lives[lives as usize].hears(givens, self.day, &told.lives[n], share * part, home, n == lives as usize); }
+            if lives == LivesOn::Business { out.trade.hears_short(told.trade.shorts(), share, home); }
+        };
+        for lives in LIVINGS {
+            of_town(here, lives, line.at_home(lives), self.day);
+            if self.hearing.talk == Talk::AtHome { continue; }
+            for e in &line.from {
+                if let Some(until) = self.heard_until(here, lives, e.town) { of_town(e.town, lives, e.share[lives as usize] as f64, until); }
+            }
+        }
+        out
+    }
+
+    /// How often a thing runs short, for how long and at what price, as somebody here believes it who has seen of it only what stands
+    /// in `own`. `who` is how he lives, for whatever is short at home; None for a works, a merchant or a farm, and for any stuff that is worked
+    /// up. `say` is what the old people say. His own life is not in the answer: that he weighs beside it ([`judging::Short::expects`]).
+    pub fn first_short(&self, givens: &Givens, here: TownId, who: Option<LivesOn>, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks {
+        let Some(heard) = self.hearing.heard.get(here) else { return *say };
+        match who { Some(lives) => &heard.lives[lives as usize], None => &heard.trade }.short(givens, of, say, own)
+    }
+
+    /// The same if nobody had told him of any town but his own: what is over that he has from elsewhere.
+    pub fn first_short_at_home(&self, givens: &Givens, here: TownId, lives: LivesOn, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks {
+        self.hearing.heard.get(here).map_or(*say, |heard| heard.lives[lives as usize].short_at_home(givens, of, say, own))
+    }
+
+    /// The same with his own life in it, for a works, a merchant or a farm: how often they reckon to run short of some stuff, or of coin.
+    pub fn reckons_in_trade(&self, givens: &Givens, here: TownId, of: Of, own: &Short) -> Lacks {
+        let any = Lacks::of_anything(givens);
+        // What is to be had for coin is not dearer because there is none in the purse.
+        let say = if of == Of::Coin { Lacks { dear: 1.0, ..any } } else { any };
+        own.expects(givens, &self.first_short(givens, here, None, of, &say, Some(own)))
+    }
+
+    /// Of a pound that is out for a year in this way, what somebody of this living believes here to be lost, before he has lost any himself;
+    /// `mine` is what he has been through, so that nobody frightens himself twice.
+    pub fn first_lost(&self, givens: &Givens, here: TownId, lives: LivesOn, on: On, say: f64, mine: Risked) -> f64 {
+        self.hearing.heard.get(here).map_or(say, |h| h.lives[lives as usize].lost(givens, self.day, on, say, mine))
+    }
+
+    /// Of what somebody of this living has heard of a thing running short, whose tale counts for most, his own town among them: where, and since
+    /// when the longest shortage of theirs. None where nobody has told him of any month without.
+    pub fn whose_fear(&self, here: TownId, who: Option<LivesOn>, of: Of, say: &Lacks) -> Option<(TownId, Day)> {
+        let line = self.hearing.towns.get(here).filter(|_| self.hearing.talk != Talk::ToNobody)?;
+        let (lives, began) = (who.unwrap_or(LivesOn::Business), self.hearing.began());
+        let mut best: Option<(f64, TownId, Day)> = None;
+        let far = line.from.iter().filter(|_| self.hearing.talk == Talk::ToAll).filter_map(|e| Some((e.town, e.share[lives as usize] as f64, self.heard_until(here, lives, e.town)?)));
+        for (town, share, until) in std::iter::once((here, line.at_home(lives), self.day)).chain(far) {
+            let Some(told) = self.hearing.told.get(town).and_then(|t| t.on(until, began)) else { continue };
+            let kinds = self.kinds_heard(town, lives);
+            let all = LIVINGS.iter().map(|l| (kinds[*l as usize], &told.lives[*l as usize])).filter(|_| who.is_some()).chain(who.is_none().then_some((1.0, &told.trade)));
+            for (part, told) in all {
+                let Some(short) = told.short_of(of) else { continue };
+                let (Some(since), much) = (short.since(), share * part * short.beyond(say)) else { continue };
+                if much > 0.0 && best.is_none_or(|b| much > b.0) { best = Some((much, town, since)); }
+            }
+        }
+        best.map(|b| (b.1, b.2))
     }
 
     /// Of what somebody hears from the people of a town, the part that comes from each way of living there: so much

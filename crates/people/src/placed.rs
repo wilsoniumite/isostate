@@ -55,6 +55,7 @@ fn hears(givens: &Givens, on: On) -> f64 {
         On::Safe => givens.get(&cost::LOSES_SAFE),
         On::Venture => givens.get(&cost::LOSES_VENTURE),
         On::Share => 0.0,
+        On::Trust => givens.get(&cost::BAD_DEBTS),
     }
 }
 
@@ -65,9 +66,11 @@ impl Group {
     /// Of every pound that is out for a year, what it reckons to lose. A loss is measured by all it owned before, or, by whoever
     /// has put by nothing, by what comes in in a year: twenty pounds are no fright to people who earn five thousand.
     pub fn fears(&self, givens: &Givens, day: Day, on: On) -> f64 {
-        let had = self.owns_in_all() + self.lived.lost_in_all(givens, day);
-        self.lived.loses(givens, day, on, hears(givens, on), had.max(self.yearly()))
+        self.lived.loses(givens, day, on, self.believes.map_or_else(|| hears(givens, on), |b| b[on as usize] as f64), self.had(givens, day))
     }
+
+    /// All it owned before it lost any of it; or, of whoever has put by nothing, what comes in in a year.
+    pub fn had(&self, givens: &Givens, day: Day) -> f64 { (self.owns_in_all() + self.lived.lost_in_all(givens, day)).max(self.yearly()) }
 
     /// Somebody has given back coin that was put into something of his: he had too little together, or somebody else
     /// bought the share.
@@ -139,6 +142,9 @@ pub(crate) fn comes_back(from: Party, why: Why) -> bool { matches!(why, Why::Fou
 /// back or is lost.
 pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     let (look, who) = (&ctx.look, g.party());
+    // What it believes of such things without having been through them: what the attorney says, and by now what others have lost
+    // of whom it hears.
+    g.believes = Some(judging::ON.map(|on| look.board.first_lost(look.givens, g.kind.town, g.kind.lives, on, hears(look.givens, on), g.lived.risked(on)) as f32));
     let was = std::mem::take(&mut g.placed);
     let mut now: Vec<Placed> = Vec::with_capacity(was.len());
     for id in look.books.is_owed(who) {

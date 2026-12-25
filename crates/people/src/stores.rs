@@ -31,8 +31,8 @@ use crate::kit::Kit;
 use crate::purse;
 use crate::town::{Ctx, Town};
 use base::*;
-use board::{Block, Fact, Look, Thing, Value};
-use judging::{Costs, Lacks, Need, Of, divides, keeps_at};
+use board::{Block, Fact, LIVINGS, Larder, Look, Thing, Value};
+use judging::{Costs, Lacks, Need, Of, Tells, Told, divides, keeps_at};
 
 const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
@@ -53,7 +53,28 @@ fn heard(givens: &Givens, kit: &Kit, of: Of) -> Lacks {
     }
 }
 
-pub(crate) fn lacks(ctx: &Ctx, g: &Group, of: Of) -> Lacks { g.lived.reckons(ctx.look.givens, of, &heard(ctx.look.givens, ctx.kit, of)) }
+/// How often a family reckons to run short: by what it has lived through, and before that by what those have been through whom it hears
+/// ([`board::Board::first_short`]). Of stuff for a bench it hears as everybody in trade does.
+pub(crate) fn lacks(ctx: &Ctx, g: &Group, of: Of) -> Lacks {
+    let (givens, own) = (ctx.look.givens, g.lived.short_of(of));
+    let who = if matches!(of, Of::Good(_)) { None } else { Some(g.kind.lives) };
+    let first = ctx.look.board.first_short(givens, g.kind.town, who, of, &heard(givens, ctx.kit, of), own);
+    own.map_or(first, |s| s.expects(givens, &first))
+}
+
+/// What the homes of a town have been through, by way of living, a mean for one of them: what ran short, and what they had out and
+/// lost. Once a week, for whoever hears them. What stuff the market lacked for the benches it says itself (`knowing`).
+pub(crate) fn tell(ctx: &Ctx, groups: &[Group]) -> [Told; LIVINGS.len()] {
+    let (givens, day) = (ctx.look.givens, ctx.day);
+    let mut all: [Tells; LIVINGS.len()] = Default::default();
+    for g in groups.iter().filter(|g| g.heads() > 0) {
+        let tells = &mut all[g.kind.lives as usize];
+        for (of, short) in g.lived.shorts().iter().filter(|s| !matches!(s.0, Of::Good(_))) { tells.short(*of, short, g.heads() as f64); }
+        let had = g.had(givens, day);
+        for on in judging::ON { tells.risked(givens, day, on, g.lived.risked(on), had); }
+    }
+    all.map(Tells::told)
+}
 
 /// What a week's use of a want is worth to somebody for whom it takes so large a `part` of the purse, when it costs so many
 /// times the usual.
@@ -194,6 +215,37 @@ pub(crate) fn beyond_the_harvest(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     in_the_house(ctx, town, g, food, corn, town.shelf.offers[corn].price).weeks(dear.max(1.0))
 }
 
+/// What a family mostly buys for a want of all that keeps, or grows on its own field.
+fn mostly(ctx: &Ctx, town: &Town, g: &Group, w: usize) -> Option<(usize, bool)> {
+    let own = Some(w) == ctx.kit.food && g.own.food > 0.5;
+    let keeps = |h: &usize| { let k = &ctx.kit.goods[*h]; k.lasts <= 0.0 && !k.fresh && (!own || k.grown) && town.shelf.main(ctx.kit, *h).is_some_and(|m| m.0 == w) };
+    ctx.kit.wants[w].goods.iter().map(|h| *h as usize).filter(keeps).max_by(|a, b| town.shelf.offers[*a].pull.total_cmp(&town.shelf.offers[*b].pull).then(b.cmp(a))).map(|h| (h, own))
+}
+
+/// What lies in the larders of a town, and what its people fear for it. Once a week, for the board.
+pub(crate) fn larder(ctx: &Ctx, town: &Town, groups: &[Group]) -> Larder {
+    let Some(food) = ctx.kit.food else { return Larder::default() };
+    let (givens, of) = (ctx.look.givens, Of::Want(WantId::new(food)));
+    let said = heard(givens, ctx.kit, of);
+    let (mut heads, mut sums) = (0.0, [0.0; 4]);
+    for g in groups.iter().filter(|g| g.heads() > 0) {
+        let n = g.heads() as f64;
+        // Whatever of it keeps, beside what the family needs at the least in a week.
+        let fills = |good: GoodId| ctx.kit.place(good).map(|h| &ctx.kit.goods[h]).filter(|k| k.lasts <= 0.0 && !k.fresh).and_then(|k| k.serves.iter().find(|s| s.0 == food)).map_or(0.0, |s| s.1);
+        let has: f64 = g.store.map_or(0.0, |s| ctx.look.books.store(s).goods.iter().map(|(good, a)| a.to_f64() * fills(*good)).sum());
+        let has = has * WEEKS / (g.wants[food].least as f64).max(1e-9);
+        let would = mostly(ctx, town, g, food).and_then(|(h, _)| Some((h, usual(ctx, town.id, g, ctx.kit.goods[h].good)?))).map_or(0.0, |(h, usual)| in_the_house(ctx, town, g, food, h, usual).weeks(1.0));
+        let own = g.lived.short_of(of);
+        let fears = |first: Lacks| own.map_or(first, |s| s.expects(givens, &first)).a_year();
+        let (all, alone) = (fears(ctx.look.board.first_short(givens, town.id, Some(g.kind.lives), of, &said, own)), fears(ctx.look.board.first_short_at_home(givens, town.id, g.kind.lives, of, &said, own)));
+        for (sum, x) in sums.iter_mut().zip([has * n, would * n, all * n, (all - alone) * n]) { *sum += x; }
+        heads += n;
+    }
+    if heads <= 0.0 { return Larder { said, ..Larder::default() }; }
+    let [has, would, fears, heard] = sums.map(|x| (x / heads) as f32);
+    Larder { has, would, fears, heard, said }
+}
+
 /// What it takes to be the usual price of something here, by its own way of reckoning.
 pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<f64> {
     let line = &ctx.look.board.wares[(town, ctx.look.facts.ware(facts::Ware::Good(good)))];
@@ -205,6 +257,8 @@ pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<
 /// behind that ([`judging::Lacks::told`]).
 pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
     let mut out = vec![("keeps.tight".to_string(), g.tight as f64)];
+    // Weeks of a year for which it reckons to go short of bread.
+    if let Some(food) = ctx.kit.food { out.push(("fears.hunger".to_string(), lacks(ctx, g, Of::Want(WantId::new(food))).a_year())); }
     let costs = Costs { waits: g.temper.patience().max(0.0) + g.tight as f64, wastes: 0.0 };
     let mut tell = |kind: &str, name: &str, a_week: f64, has: f64, price: f64, how: Stands| out.extend(how.lacks.told(&format!("keeps.{kind}.{name}"), a_week, has, how.weeks(price), how.hurt, how.costs));
     let a_week = purse::bill(ctx, town, g).iter().sum::<f64>().max(1e-9) / WEEKS;
@@ -246,10 +300,7 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
     };
     let bills = purse::bill(ctx, town, g);
     for w in (0..ctx.kit.wants.len()).filter(|w| is_kept(ctx, *w)) {
-        // By what is mostly bought for it of all that keeps, or grows on their own field.
-        let own = Some(w) == ctx.kit.food && g.own.food > 0.5;
-        let best = ctx.kit.wants[w].goods.iter().map(|h| *h as usize).filter(|h| { let k = &ctx.kit.goods[*h]; k.lasts <= 0.0 && !k.fresh && (!own || k.grown) && town.shelf.main(ctx.kit, *h).is_some_and(|m| m.0 == w) }).max_by(|a, b| town.shelf.offers[*a].pull.total_cmp(&town.shelf.offers[*b].pull).then(b.cmp(a)));
-        let Some(h) = best else { continue };
+        let Some((h, own)) = mostly(ctx, town, g, w) else { continue };
         let good = ctx.kit.goods[h].good;
         let Some(usual) = usual(ctx, town.id, g, good) else { continue };
         tell(if own { f64::INFINITY } else { bills[w] }, good, in_the_house(ctx, town, g, w, h, usual).weeks(1.0), Of::Want(WantId::new(w)), Some(w) == ctx.kit.food);

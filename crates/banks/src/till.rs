@@ -228,7 +228,9 @@ impl Bank {
             let lost = std::mem::take(&mut self.lost[k]);
             let had = (self.counted.lent[k] - self.counted.doubt[k]).to_f64() + lost.max(0.0);
             self.lived.risks(look.givens, look.day, on(kind), had.max(0.0) * days / 365.0, lost);
-            self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), told(look, kind), self.put_in.to_f64());
+            // And what other bankers say is what they and their like have been through, there and in the towns of which one hears.
+            let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind)));
+            self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), said, self.put_in.to_f64());
         }
 
         self.pay_owners(look, me, purse, part, tray);

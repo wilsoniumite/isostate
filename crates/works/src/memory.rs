@@ -605,8 +605,14 @@ impl Firm {
     /// Of every pound that it puts into works for a year, what it reckons to lose. At first it believes its own sums. A loss is
     /// measured by all it was worth before: when its only works goes cold a firm is worth next to nothing.
     pub fn fears(&self, look: &Look) -> f64 {
-        let had = self.worth.max(self.free(look)) + self.lived.lost_in_all(look.givens, look.day);
-        self.lived.loses(look.givens, look.day, On::Share, 0.0, had)
+        let heard = look.board.first_lost(look.givens, self.home, board::LivesOn::Business, On::Share, 0.0, self.lived.risked(On::Share));
+        self.lived.loses(look.givens, look.day, On::Share, heard, self.had(look.givens, look.day, look.books))
+    }
+
+    /// All it was worth before it lost any of it.
+    pub(crate) fn had(&self, givens: &Givens, day: Day, books: &books::Books) -> f64 {
+        let free = self.purse.map_or(0.0, |p| (books.coin(p) - self.pledged).to_f64().max(0.0));
+        self.worth.max(free) + self.lived.lost_in_all(givens, day)
     }
 
     /// Coin that is not promised to a plan.

@@ -847,6 +847,8 @@ impl Town {
             goes_to: crate::journeys::told(self, groups),
             about: about::of(ctx, self, groups, &ages),
             joined: joined(ctx, groups),
+            lived: crate::stores::tell(ctx, groups),
+            larder: crate::stores::larder(ctx, self, groups),
         };
         self.kin.retain(|(_, n)| *n >= 1.0);
         self.roots.retain(|(_, n)| *n >= 1.0);

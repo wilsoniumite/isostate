@@ -480,6 +480,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
         hole_m3: 0.0,
         tip_m3: 0.0,
         earns: 0.0,
+        broke: Default::default(),
     }
 }
 

@@ -416,6 +416,8 @@ impl Books {
     pub fn name(&self, who: Party) -> Option<&Name> { self.trust.name(who) }
     /// What a seller let buyers of the same kind as this one have in the last years, and what of that he never saw again.
     pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.trust.with_such(seller, buyer) }
+    /// The same for all his buyers together.
+    pub fn let_have(&self, seller: Party) -> [Coin; 2] { self.trust.let_have(seller) }
     /// On the first day of an old country: these two have done business for years. So many promises were kept, each as large as this one,
     /// that was given on that day.
     pub fn old_custom(&mut self, seller: Party, buyer: Party, kept: u16, much: Coin, since: Day) { self.trust.old_custom(seller, buyer, kept, much, since); }
