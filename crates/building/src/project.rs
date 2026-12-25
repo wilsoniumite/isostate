@@ -188,19 +188,40 @@ pub struct Project {
 
 /// What is the same today for all projects, of which there are tens of thousands: on whom it falls to
 /// look at what they owe and to read their plan again, and which goods are to be had in a town.
-pub struct Today { owes: Turns, reads: Turns, had: Vec<OnceLock<Vec<bool>>> }
+pub struct Today { owes: Turns, reads: Turns, had: Vec<OnceLock<bool>>, goods: usize }
 
 impl Today {
     pub fn of(look: &Look) -> Today {
-        let had = look.board.towns.ids().map(|_| OnceLock::new()).collect();
-        Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had }
+        let goods = look.facts.goods.len();
+        Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had: vec![OnceLock::new(); look.board.towns.len() * goods], goods }
     }
     /// The answer of [`cost::is_to_be_had`].
     fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
-        match self.had.get(town.index()) {
-            Some(had) => had.get_or_init(|| look.facts.goods.ids().map(|g| cost::is_to_be_had(look, town, g)).collect())[good.index()],
-            None => cost::is_to_be_had(look, town, good),
-        }
+        let ask = || cost::is_to_be_had(look, town, good);
+        self.had.get(town.index() * self.goods + good.index()).map_or_else(ask, |had| *had.get_or_init(ask))
+    }
+}
+
+/// What has to be looked at to see that a plan has nothing to do today, side by side for all of them. Each plan lies in a box of its own, and most
+/// of those that wait for a lender, or stand still without a penny, do something on their weekday and on the day on which loans are made and
+/// on no other. To open six thousand boxes for that and shut them again took as long as all that was done with what lay in them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Nap {
+    sleeps: bool,
+    weekday: u8,
+    lends: u8,
+    key: Key,
+    /// For whoever would go to market if there were more in his purse than what is spoken for.
+    purse: Option<PurseId>,
+    spoken: f64,
+}
+
+impl Nap {
+    pub fn sleeps(&self) -> bool { self.sleeps }
+    /// Is there nothing for it to do today either?
+    pub fn goes_on(&self, look: &Look, today: &Today) -> bool {
+        let day = look.day.of_week() as u8;
+        self.sleeps && day != self.weekday && day != self.lends && !today.owes.is(self.key) && !today.reads.is(self.key) && self.purse.is_none_or(|p| look.books.can_pay(p).to_f64() <= self.spoken)
     }
 }
 
@@ -240,7 +261,7 @@ impl Project {
                     if short > 0.0 { prices::good(look, self.town, *g).unwrap_or(0.0) * short } else { 0.0 }
                 })
                 .sum();
-            let paid: f64 = takes.hours.iter().map(|(t, h)| prices::wage(look, self.town, *t) * h).sum();
+            let paid: f64 = cost::wages(look, self.town, |of| takes.hours.iter().map(|(t, h)| of(*t) * h).sum());
             bought + paid + self.debts * weeks.min(self.weeks_left())
         })
     }
@@ -361,6 +382,19 @@ impl Project {
             }
             Phase::Ending(step) => self.end_step(look, tray, step),
         }
+    }
+
+    /// Whether it can sleep from tonight, by what it does on its days ([`Project::gather`], [`Project::go_on`]). Not while somebody
+    /// has still to be told of it.
+    pub fn nap(&self, look: &Look) -> Nap {
+        let purse = match self.phase {
+            Phase::Gathering if self.ground.elsewhere.is_none() => None,
+            Phase::Rising | Phase::Stopped => self.purse.filter(|_| !self.halted),
+            _ => return Nap::default(),
+        };
+        if self.over.is_some() || self.fresh { return Nap::default(); }
+        let lends = look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0))) as u8;
+        Nap { sleeps: true, weekday: (self.key.0 % 7) as u8, lends, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
     }
 
     /// For the lines of old, which are laid on one evening: what was asked for was asked for a day sooner,

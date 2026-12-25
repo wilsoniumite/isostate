@@ -107,7 +107,7 @@ use joins::Join;
 use links::Tolling;
 use menders::{Menders, Minded};
 use nets::Net;
-use project::{Over, Project, tag};
+use project::{Nap, Over, Project, tag};
 use promote::{Beside, Looked, Looking, Payer};
 use rayon::prelude::*;
 use ruins::Ruin;
@@ -131,6 +131,10 @@ pub struct Building {
     /// Made again each morning if a game was read back.
     #[serde(skip)]
     ids: Vec<ProjectId>,
+    /// And which of them have nothing to do until some day comes, or some coin ([`project::Nap`]). Whoever changes a plan from outside
+    /// wakes it: [`Building::project_mut`] and [`Building::wake`].
+    #[serde(skip)]
+    naps: Vec<Nap>,
     companies: Vec<Company>,
     menders: Vec<Menders>,
     /// What is over, for cards and for whoever keeps it up.
@@ -245,10 +249,16 @@ impl Building {
         if self.ids.len() == self.live.len() { self.ids.binary_search(&id).ok() } else { self.live.binary_search_by_key(&id, |p| p.id).ok() }
     }
     pub(crate) fn project(&self, id: ProjectId) -> Option<&Project> { self.place_of(id).map(|i| &*self.live[i]) }
-    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.place_of(id).map(|i| &mut *self.live[i]) }
+    pub(crate) fn project_mut(&mut self, id: ProjectId) -> Option<&mut Project> { self.place_of(id).map(|i| self.wake(i)) }
+    /// The plan at this place of the row, for whoever changes something of it: it has to look again tomorrow whether there is anything to do.
+    pub(crate) fn wake(&mut self, at: usize) -> &mut Project {
+        if let Some(nap) = self.naps.get_mut(at) { *nap = Nap::default(); }
+        &mut self.live[at]
+    }
     /// The numbers go up, so a new one stands behind all others.
     pub(crate) fn add_project(&mut self, p: Project) {
         if self.ids.len() == self.live.len() { self.ids.push(p.id); }
+        if self.naps.len() == self.live.len() { self.naps.push(Nap::default()); }
         self.live.push(Box::new(p));
     }
 
@@ -294,11 +304,13 @@ impl Building {
     fn close_ended(&mut self, look: &Look, tray: &mut Tray) {
         let mut i = 0;
         while i < self.live.len() {
-            if self.live[i].over.is_none() {
+            // Whoever sleeps is not over, and need not be looked at.
+            if self.naps.get(i).is_some_and(|n| n.sleeps()) || self.live[i].over.is_none() {
                 i += 1;
                 continue;
             }
             if self.ids.len() == self.live.len() { self.ids.remove(i); }
+            if self.naps.len() == self.live.len() { self.naps.remove(i); }
             let p = self.live.remove(i);
             match p.over.clone() {
                 Some(Over::Built) => self.finished(look, *p, tray),
@@ -320,13 +332,14 @@ impl Part for Building {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh.clear();
         if self.ids.len() != self.live.len() { self.ids = self.live.iter().map(|p| p.id).collect(); }
-        self.live.iter_mut().for_each(|p| p.fresh = false);
+        if self.naps.len() != self.live.len() { self.naps = vec![Nap::default(); self.live.len()]; }
+        for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
         let lanes = self.village_lanes(look);
         if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
         // Each project looks only at the board and at itself.
         let today = project::Today::of(look);
-        let live = &mut self.live;
+        let (live, naps) = (&mut self.live, &mut self.naps);
         let (lanes, trays) = rayon::join(
             || {
                 let _step = watch!("act/building/lanes to the villages");
@@ -334,10 +347,15 @@ impl Part for Building {
             },
             || {
                 live.par_chunks_mut(32)
-                    .map(|some| {
+                    .zip(naps.par_chunks_mut(32))
+                    .map(|(some, naps)| {
                         let _step = watch!("act/building/every plan by itself");
                         let mut t = Tray::new();
-                        some.iter_mut().for_each(|p| p.act(look, &today, &mut t));
+                        for (p, nap) in some.iter_mut().zip(naps) {
+                            if nap.goes_on(look, &today) { continue; }
+                            p.act(look, &today, &mut t);
+                            *nap = p.nap(look);
+                        }
                         t
                     })
                     .collect::<Vec<Tray>>()

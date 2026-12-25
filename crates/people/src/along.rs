@@ -221,6 +221,7 @@ impl Bench {
     fn takes_in(&mut self, theirs: Bench) {
         let same = matches!((self.steps.first(), theirs.steps.first()), (Some(a), Some(b)) if a.recipe == b.recipe);
         if same { self.adds(&theirs); }
+        self.worked = self.worked.or(&theirs.worked);
         for o in theirs.outs {
             match self.outs.iter_mut().find(|x| x.good == o.good) {
                 Some(x) => (x.stock, x.pace) = (x.stock + o.stock, x.pace + if same { o.pace } else { 0.0 }),

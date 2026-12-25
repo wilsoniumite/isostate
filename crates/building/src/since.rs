@@ -119,13 +119,14 @@ impl Building {
         // has: a line that finds the ground taken looks for another place on the day after.
         if self.is_at_it() {
             let today = Today::of(look);
+            self.naps.clear();
             for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) {
                 p.time_goes_by(look.day);
                 p.act(look, &today, tray);
             }
             since.waited += 1;
             // Whatever does not come to an end gives back its ground, and never was.
-            if since.waited > PATIENT { for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) { p.over = Some(Over::GivenUp(Said::new("building.why.no_ground"))); } }
+            if since.waited > PATIENT { self.naps.clear(); for p in self.live.iter_mut().filter(|p| self.leg_towns.contains_key(&p.id)) { p.over = Some(Over::GivenUp(Said::new("building.why.no_ground"))); } }
             self.close_ended(look, tray);
             return true;
         }
