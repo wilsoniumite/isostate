@@ -490,21 +490,27 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         } else if own >= goes {
             goes / own
         } else if lies.every > 0.0 && !tf.made_too[k] {
-            // The town spends as much on the little there is. But what was lacking at a penny is not lacking at a pound: whoever goes without
-            // buys of it only as far as he has offered, and nobody pays more than the keenest of them. As long as all that was asked for
-            // in vain counted as sold, cotton at eight pounds a tonne was reckoned at sixty thousand where one rich buyer would have taken
-            // any amount at eight, and the field was let for what a town is worth.
-            let (sold, now) = ((goes - in_vain).max(0.0), line.and_then(|l| l.price.or(l.slow)).map_or(0.0, Price::to_f64));
-            let buys = |dearer: f64| sold / dearer + line.map_or(0.0, |l| l.lacking_at(Amount::from_f64(in_vain), now * dearer, None));
-            let stands = (own + carts.max(0.0)).min(goes);
-            let (mut lo, mut hi) = (1.0, goes / stands);
-            for _ in 0..24 { let mid = maths::sqrt(lo * hi); if buys(mid) > stands { lo = mid } else { hi = mid } }
-            hi
+            goes / (own + carts.max(0.0)).min(goes)
         } else {
             // Of wood, milk and fish more comes from elsewhere than from these fields, and of oil and cake from the mills.
             1.0
         };
+        // The town spends as much on the little there is as on plenty. But what was lacking at a penny is not lacking at a pound: whoever goes without
+        // buys of it only as far as he has offered, and nobody pays more than the keenest of them. As long as all that was asked for
+        // in vain counted as sold, cotton at eight pounds a tonne was reckoned at sixty thousand where one rich buyer would have taken
+        // any amount at eight, and the field was let for what a town is worth. How long the barns last is another question, and there
+        // those who go without count with all that they want: whoever put this figure in the place of that one kept too little corn.
+        let fetches = if share <= 1.0 {
+            share
+        } else {
+            let (sold, now) = ((goes - in_vain).max(0.0), line.and_then(|l| l.price.or(l.slow)).map_or(0.0, Price::to_f64));
+            let buys = |dearer: f64| sold / dearer + line.map_or(0.0, |l| l.lacking_at(Amount::from_f64(in_vain), now * dearer, None));
+            let (mut lo, mut hi) = (1.0, share);
+            for _ in 0..24 { let mid = maths::sqrt(lo * hi); if buys(mid) > goes / share { lo = mid } else { hi = mid } }
+            hi
+        };
         tf.crowd[k] += (share as f32 - tf.crowd[k]) * prices::A_WEEK;
+        tf.fetches[k] += (fetches as f32 - tf.fetches[k]) * prices::A_WEEK;
     }
 }
 
