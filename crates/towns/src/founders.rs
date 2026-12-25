@@ -49,6 +49,21 @@ pub(crate) struct Ready {
 /// Ways of living by which somebody can be among the hands that keep a market.
 pub(crate) const KEEPERS: [LivesOn; 3] = [LivesOn::Shopwork, LivesOn::Office, LivesOn::Business];
 
+/// Those of them who go after their customers when these have a market of their own (`people`, along.rs, `COME_ALONG`). A master stays with his
+/// shop, and whoever counted him as well opened a market for hands that never came.
+const GO_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
+
+/// Hands in the streets of a town who live in one of these ways.
+fn in_its_streets(look: &Look, today: &Today, id: TownId, ways: &[LivesOn]) -> f64 {
+    let heads: f64 = today
+        .groups_of(id)
+        .map(|g| &look.board.groups[g])
+        .filter(|g| ways.contains(&g.lives_on))
+        .map(|g| (g.women + g.men + g.children) as f64 * (g.inside as f64).clamp(0.0, 1.0))
+        .sum();
+    heads / look.given(&HEADS_A_HAND)
+}
+
 impl Towns {
     /// Hands near a place that do not work on the land. Of those who live among the fields the board says
     /// only how many they are; as many of them as usual in the villages of the town stand at an anvil or a loom.
@@ -70,14 +85,8 @@ impl Towns {
     /// village. A post is so small that whoever lives at its door may see to it as well.
     pub(crate) fn keepers(&self, look: &Look, today: &Today, id: TownId, what: Market) -> f64 {
         let t = &self.towns[id];
-        let own: f64 = today
-            .groups_of(id)
-            .map(|g| &look.board.groups[g])
-            .filter(|g| KEEPERS.contains(&g.lives_on))
-            .map(|g| (g.women + g.men + g.children) as f64 * (g.inside as f64).clamp(0.0, 1.0))
-            .sum();
         let near = if what == Market::Post { look.land.tract_at(t.at).map_or(0.0, |tract| self.hands_near(look, today, tract)) } else { 0.0 };
-        own / look.given(&HEADS_A_HAND) + near
+        in_its_streets(look, today, id, &KEEPERS) + near
     }
 
     /// The hands that could keep a market in a village on its first day: those who live near it and do not farm, and of the smiths and bakers of
@@ -88,7 +97,7 @@ impl Towns {
         let Some(town) = self.sells.get(tract).copied().flatten().filter(|t| self.towns[*t].stands()) else { return near };
         let people: f64 = comes.iter().filter(|t| self.sells[**t] == Some(town)).filter_map(|t| today.live.get(*t)).map(|l| (l[0] + l[1]) as f64).sum();
         let all = look.board.towns.get(town).map_or(0.0, |t| t.everybody() as f64).max(1.0);
-        near + self.keepers(look, today, town, Market::Town) * (people / all).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM)
+        near + in_its_streets(look, today, town, &GO_ALONG) * (people / all).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM)
     }
 
     /// Merchants with something to sell in a town, its carriers not counted among them. An empty store says
