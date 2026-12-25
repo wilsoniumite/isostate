@@ -74,6 +74,7 @@ fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>
         // What runs on current does nothing where none is sold. Whoever counted on it would wait
         // for a wire with the hands standing by (the same rule as for a motor, `power`).
         let by_wire = by.town.facts().goods[*good].travels == facts::Travels::Wire;
+        if by.makes == Some(*good) { return None; }
         let each = if by_wire { by.town.price(*good)? } else { by.town.had(*good).each };
         cost.fuel += amount * each / does;
     }
