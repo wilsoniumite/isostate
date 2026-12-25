@@ -16,9 +16,11 @@ pub(crate) const SHOPS: Command = Command {
         "
 iso-run shops: lives a region and counts its merchant houses at the end of every year: how many
 stand and for how many people each, how many began and ended in it and why, and what they live on.
-What a house adds to the price of what it sells in a year is held against what feeds one family there
-by common work, and so is what it really gained. A house that adds less than half of that for two
-years gives up when it takes stock, where others deal in the same.
+What a house means to add in a year to the price of what it sells is held against what feeds one family there
+by common work, and so is what it really gained by its books. A house that has stood for two years and
+gained less than half of that in the last gives up, where others deal in the same. At the very end, for those that
+began in each year: what they thought they would earn, what they had gained when they were a year old, and
+how many still stood after one year, two, three and so on.
 
   iso-run shops --quick --number 7 --cut 120,160 --before 0 --to 1765
   iso-run shops --quick --number 5 --cut 120,160 --before 0 --to 1755 --goods
@@ -42,12 +44,21 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     println!("\n{:>5} {:>8} {:>6} {:>7} {:>6} {:>6} {:>6} {:>6} {:>6}  {:>17}  {:>17} {:>6} {:>6} {:>7} {:>6}   why they ended", "year", "people", "houses", "to each", "second", "waits", "began", "ended", "old", "adds, of a living", "gains, the same", "little", "shares", "shelves", "a week");
     let mut before: Vec<Shop> = world.shops();
     let mut why: BTreeMap<String, u32> = BTreeMap::new();
+    let mut begun: BTreeMap<MerchantId, Begun> = BTreeMap::new();
     while world.today() + 1 < last {
         let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         for h in &paper.happenings {
             if let Some(b) = h.because.as_ref().filter(|b| b.word.0.starts_with("merchant.house.ended")) { *why.entry(b.word.0.trim_start_matches("merchant.house.ended.").to_string()).or_default() += 1; }
         }
         let today = world.today();
+        if today.of_week() == 0 {
+            for s in world.shops().into_iter().filter(|s| s.set_up.is_some()) {
+                let b = begun.entry(s.id).or_insert(Begun { since: s.since, ..Begun::default() });
+                if let Some([_, earns]) = s.asks { b.hopes = earns / s.living.max(1e-9); }
+                if b.gained.is_none() && today - s.since >= 365 { b.gained = Some(s.gains / s.living.max(1e-9)); }
+                b.seen = today;
+            }
+        }
         if today.date().year != (today + 1).date().year || today + 1 >= last {
             let now = world.shops();
             tell(&world, &before, &now, &why);
@@ -56,7 +67,29 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         }
     }
     if each { for s in &before { one(&world, s); } }
+    came_of_them(&begun, world.today());
     Ok(())
+}
+
+/// One that somebody opened: what he thought it would earn in a year and what it had gained when it was a year old, both of a
+/// common living, and the last day on which it stood.
+#[derive(Default)]
+struct Begun { since: Day, hopes: f64, gained: Option<f64>, seen: Day }
+
+fn came_of_them(begun: &BTreeMap<MerchantId, Begun>, today: Day) {
+    println!("\n  second houses by the year in which they began: the middle one's hopes and its gain a year later, of a living, and how many in 100 still stood after so many years");
+    println!("  {:>5} {:>6} {:>8} {:>8}   {}", "began", "houses", "hoped", "gained", (1..=10).map(|y| format!("{y:>4}")).collect::<String>());
+    let years: std::collections::BTreeSet<i32> = begun.values().map(|b| b.since.date().year).collect();
+    for year in years {
+        let of: Vec<&Begun> = begun.values().filter(|b| b.since.date().year == year).collect();
+        let middle = |mut x: Vec<f64>| { x.sort_by(f64::total_cmp); at(&x, 0.5) };
+        let stood = |y: i32| {
+            let old: Vec<&&Begun> = of.iter().filter(|b| today - b.since >= y * 365 + 7).collect();
+            if old.len() < of.len() { return "    ".to_string(); }
+            format!("{:>4.0}", 100.0 * old.iter().filter(|b| b.seen - b.since >= y * 365).count() as f64 / of.len() as f64)
+        };
+        println!("  {:>5} {:>6} {:>8.1} {:>8.1}   {}", year, of.len(), middle(of.iter().map(|b| b.hopes).collect()), middle(of.iter().filter_map(|b| b.gained).collect()), (1..=10).map(stood).collect::<String>());
+    }
 }
 
 /// The one of so many below which so large a part of them lies.
@@ -81,7 +114,7 @@ fn tell(world: &World, before: &[Shop], now: &[Shop], why: &BTreeMap<String, u32
     println!(
         "{:>5} {:>8.0} {:>6} {:>7.0} {:>6} {:>6} {:>6} {:>6} {:>6}  {}  {} {:>6} {:>6.2} {:>7} {:>6}   {}",
         today.date().year, people, now.len(), people / now.len().max(1) as f64,
-        now.iter().filter(|s| s.set_up.is_some()).count(), now.iter().filter(|s| s.waits).count(), began, ended, old.len(),
+        now.iter().filter(|s| s.set_up.is_some()).count(), now.iter().filter(|s| s.asks.is_some()).count(), began, ended, old.len(),
         three(&adds), three(&gains), little, tenth, shelves, now.iter().map(|s| s.selling).sum::<u32>(),
         why.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "),
     );
