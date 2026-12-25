@@ -218,7 +218,7 @@ impl Record {
     /// want, and what it took in its place. None where nothing gave way, or before two years are over.
     pub fn gave_up(&self, sight: &Sight, town: TownId, want: WantId) -> Option<GaveUp> { turned::turned(self, sight, town, want) }
 
-    /// What a town is known for in the country: the good of which it has sent most away in the last twelve months.
+    /// What a town is known for in the country: the good of which it has sent most away in the last five years.
     pub fn known_for(&self, sight: &Sight, town: TownId) -> Option<GoodId> { known::known_for(self, sight, town) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }

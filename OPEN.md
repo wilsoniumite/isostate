@@ -753,7 +753,7 @@ What each mender said of their own work, before anything had been run. Check in 
 * **What a town is known for** (`record/known.rs`) is what it sends to other towns of the region, by worth at prices of three years. Nothing here goes overseas, and
   a town that lives by its court, its garrison or its scholars is known for some good all the same. In a country with a horse at a mad price for years three towns of six
   are known for horses. On the first evening it is what the plan lets go to and fro, on planet 5 clothes, groundnuts and sugar beet.
-  And it does not stay: looked at five times in three years (planet 7, 1750 to 1753) each of five towns had been known for three or four goods, Torhaven for sugar beet, horses,
+  (Since the afternoon of 25 December it goes by five years and not by one: 11 changes of name in place of 17, five towns looked at five times from 1750 to 1754.) Before, it did not stay: looked at five times in three years (planet 7, 1750 to 1753) each of five towns had been known for three or four goods, Torhaven for sugar beet, horses,
   books and water buffaloes. Twelve months are a short memory for a name, and what goes to and fro really does change that fast.
 * **How large a run of a price is** (`marks::price_matters`) hangs on one guess: that it is as hard as hunger where half of a living is gone, and less by the root of it. Nothing was fitted.
 * Fevers are told together, with the names of those that went about, since nobody counts which of them killed whom (`board::DIES_OF`).

@@ -34,7 +34,7 @@ builders and readers reported is in `.claude/reports/`.
 | `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
 | `prove.sh NAME BEFORE` | builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
 | `alike.sh OLD NEW` | for what should change no history: six countries, the same to the last bit or not; two minutes |
-| `eyes.py`, `keep.py`, `numbers.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
+| `eyes.py`, `keep.py`, `number_treaties.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
 
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
