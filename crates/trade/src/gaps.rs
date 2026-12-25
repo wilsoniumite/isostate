@@ -389,7 +389,9 @@ impl Trade {
         let says = |of: &[Says]| b.says.iter().any(|s| of.contains(&s.2));
         let a_month = Arg::Amount(b.good, Amount::from_f64(b.says.iter().map(|s| s.3).sum::<f64>() * WEEKS_IN_MONTH));
         if says(&[Says::Sends, Says::Grows, Says::OthersAtIt]) {
-            costs("merchant.why.sends").with(a_month)
+            // What really came in the last month, from anywhere. What all of them mean to sell there is a good deal more: some have not the coin for it.
+            let came: Amount = look.board.flows.iter().filter(|f| f.good == b.good && f.to == b.to).map(|f| f.a_month).sum();
+            costs("merchant.why.sends").with(Arg::Amount(b.good, came))
         } else if says(&[Says::ShelfFull]) {
             costs("merchant.why.asks").with(a_month)
         } else if says(&[Says::WaitsForCarter, Says::FewCarts]) {
