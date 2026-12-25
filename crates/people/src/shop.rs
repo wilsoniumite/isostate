@@ -68,6 +68,8 @@ impl Group {
     pub fn between_meals(&self) -> f32 { (self.able.kitchen - self.in_shops()[2]).max(0.0) }
     /// Of its homes, those that live by a shop of their own.
     pub fn masters(&self) -> f64 { self.shops.iter().map(|s| s.masters as f64).sum() }
+    /// Pounds a year that these have brought home of late.
+    pub fn from_shops(&self) -> f64 { self.shops.iter().map(|s| s.brings as f64).sum::<f64>().max(0.0) * WEEKS }
 }
 
 impl Shop {

@@ -142,7 +142,7 @@ fn month(world: &World, facts: &Catalogue, y: &mut Year) {
     for (id, d) in books.deals().filter(|(_, d)| d.ended.is_none()) {
         let Terms::Job { trade, hours_a_day, wage } = d.terms else { continue };
         let h = hours_a_day.to_f64();
-        let w = h * (wage.to_f64() + board.in_corn(id));
+        let w = h * (wage.to_f64() + board.in_corn(id) + board.at_table(id).0);
         for s in [&mut y.wages, &mut y.trades[trade.index()]] { s[0] += w; s[1] += h; }
         *y.hours.entry(match d.from { Party::Farms(_) => "hired on farms", Party::Works(_) | Party::Firm(_) => "hired in works", Party::Project(_) => "hired in building", Party::Council(_) | Party::State => "hired by councils, state", _ => "hired by others" }).or_default() += h;
     }
