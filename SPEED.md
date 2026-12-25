@@ -2,6 +2,31 @@
 
 Measured again on 24 December 2026, with ground of their own, one plan for the first day, water and wires, money and true bills in; and once more by a second pair of eyes that morning, with lives, harvests and households in as well. The first two parts are for Stella, the rest is for builders.
 
+## The night of 25 December 2026: second shops, and why each year took longer than the last
+
+@@TABLE@@
+
+**Why it grew.** Two in three of the merchants' houses were dead and nobody had told them. Once a year each asked whether it fed a family, and answered by what its shelves *meant* to sell; but an
+empty shelf goes on meaning to sell what it cannot get. So hardly one ever gave up, and each of them looked at a hundred shelves every week (`iso-run shops`; `OPEN.md`, *Second houses*). They are judged by what the books say they earned now, and
+their number settles.
+
+**What was cut,** each a commit that changes no history. The largest first.
+
+| What was done in vain | |
+|---|---|
+| Of every good, every family asked each of its eight benches what of it is theirs, also where none lay in the house, and where no bench has a use for it | `Group::worked`, `Group::benched_of` |
+| Whenever a field changed its market every group of the town was copied whole, before it was known whether anybody goes along | `people/along.rs`, `cut` |
+| At every stall for every buyer all his promises were gone through, and for each two a tree of all pairs of the country was searched. Now each seller and each buyer is looked up once for the day, and what a seller knows of his buyers lies side by side | `world/market_day.rs`, `who_trusts_whom`; `cost::seller` |
+| Every house asked some thousand times a day what the carriers of two towns want for a tonne, by place on the cart, and got the same few numbers | `trade/legs.rs`, `ask_at_inns` |
+| Each day the whole larder was gone through to see whether something of it was grown and met that day | `people/own.rs`, `sell` |
+| A purse was found at the desk of its town by halving a list of ten thousand | `books/desk.rs`, `places` |
+| The three tanners whom a mill owes for hides were looked for among the wages of its hundred hands | `Books::on_trust` |
+
+**Who trusts whom** still goes by pair, but a pair is four sums now and no search, and most are answered by the first of them: whoever owes more than he has gets nothing from anybody.
+
+**What is left is flat.** After these cuts no function of ours takes more than 3 in 100 of a year. The largest parts are builders' plans (16 in 100, most of it lists that are made anew every day) and what families buy (8). `ask.py` and `prof.py` in
+`D:/WS/isostate-work/scratch/quick-shops` say of any function who calls it and where its time goes.
+
 ## The evening of 24 December 2026: lanes, the plan of the first day, and builds
 
 Small regions (`--quick --cut 120,160 --before 0`), seconds of work on one thread (`--stopwatch --work`), main of 22:46 that evening
