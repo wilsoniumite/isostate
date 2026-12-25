@@ -470,9 +470,9 @@ pub(crate) fn called(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
 }
 
 /// Whoever has no work beside free land goes and clears a field, within weeks and not at the yearly look at other trades: a joiner whom
-/// nobody has given a day's work since autumn has an axe. As many of a group go in a week as find nothing to do, over so many weeks as
-/// anybody looks for ground, if a farm of their own would keep them clearly better than they live now; and nobody so late in the year that
-/// no roof would stand there by the frost. Of the 1,004 men who landed in Algoa Bay in 1820 with land for each of them 438 were on it three
+/// nobody has given a day's work since autumn has an axe. As many of a group go in a week as find nothing to do or go hungry, over so many
+/// weeks as anybody looks for ground. Those who are at work look round as often as they look at other towns, and go if a farm of their own
+/// would keep them clearly better than they live now; and nobody so late in the year that no roof would stand there by the frost. Of the 1,004 men who landed in Algoa Bay in 1820 with land for each of them 438 were on it three
 /// years later: it goes both ways, and those who left the land for a town did so when three harvests had failed.
 pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
     if g.kind.trade.is_none() || !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) || !g.shops.is_empty() || g.body <= 0.7 { return; }
@@ -482,10 +482,13 @@ pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out
     let able = (g.able.own + g.able.other) as f64;
     let idle = if able > 0.0 { (g.idle() / able).clamp(0.0, 1.0) } else { 0.0 };
     let has = g.yearly() / homes;
-    let farm = town.land.hour * town.land.place * crate::working::year(town);
+    // By what those have who farm already.
+    let farm = ctx.kit.field.map_or(0.0, |t| couple(ctx, town, t.index()));
     let hungry = g.hungry_months > 0.5;
-    if !hungry && (idle < 0.1 || farm < has * (1.0 + ctx.given(&CHANGE_COSTS))) || !crate::roofs::in_time(ctx, town, g) { return; }
-    let part = if hungry { 1.0 } else { idle } / ctx.given(&LOOKS_FOR_GROUND);
+    let gain = farm / has.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
+    if !hungry && gain <= 0.0 || !crate::roofs::in_time(ctx, town, g) { return; }
+    let gain = gain.max(0.0);
+    let part = f64::max(if hungry { 1.0 } else { idle } / ctx.given(&LOOKS_FOR_GROUND), gain / (1.0 + gain) * 7.0 / ctx.given(&LOOKS_ROUND_DAYS));
     let (grown, kids) = g.take(ctx.now, |_| part, true, ctx.luck(g.key, "onto the land"));
     if !grown.is_empty() { goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, out); }
 }

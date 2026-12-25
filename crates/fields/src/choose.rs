@@ -924,6 +924,9 @@ impl Eye<'_> {
         let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
         let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
 
+        // Families keep the fields that they have their bread from, whatever tea would bring.
+        let bread = g[PLOUGH] as f64 * (1.0 - held::to_spare(self.f, self.i, self.farm.own, gate.tf.small.eats));
+
         let mut done: Vec<(usize, usize)> = Vec::new();
         for _ in 0..6 {
             let mut best: Option<(f64, usize, usize, f64)> = None;
@@ -954,10 +957,11 @@ impl Eye<'_> {
             let bend = 2.0 * spread * (r.uses[from].gross.max(0.0) + r.uses[to].gross).max(1e-6);
             let settled = !matches!(from, WILD | IDLE | COMMON | WOOD);
             let free = g[from] as f64 * if settled { pace } else { 1.0 };
+            let free = if from == PLOUGH { free.min(g[PLOUGH] as f64 - bread) } else { free };
             let ha = (gain / bend * area * pace).min(free);
             if ha < 0.1 { continue; }
             // The last corner goes with the rest.
-            let ha = if g[from] as f64 - ha < 0.3 { g[from] as f64 } else { ha };
+            let ha = if g[from] as f64 - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { g[from] as f64 } else { ha };
             g[from] -= ha as f32;
             g[to] += ha as f32;
             v.hours += (ha * hours) as f32;

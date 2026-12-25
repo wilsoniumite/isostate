@@ -56,6 +56,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         let eats = eats_a_hectare(&f, look, &thoughts, &mouths, 1.0);
         for v in &mut thoughts { crate::held::bread_first(&f, v.tract, v.would, eats[v.town] as f32, &mut v.plan); }
     }
+    if new_land { for v in &mut thoughts { v.plan = crate::held::eats_first(&f, v.tract); } }
     for v in thoughts { plant(&mut f, look, v.tract, v); }
     // Let for what has been paid for it, and not for what each farmer thinks he could make of it. In 1900 that was
     // twelve times all that anybody earned, and the farms opened with seven million pounds to pay it.
@@ -551,6 +552,8 @@ impl Country {
             let mut minds: Vec<choose::Verdict> = lies.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).map(|v| if new_land { choose::Verdict { would: 1.0, own: 1.0, ..v } } else { v }).collect();
             // The tables of the plan buy all that they eat, so nobody has sown bread of his own in it.
             let (ground, bears) = as_wanted(f, look, &rules, &mut minds, (&[], 0.0), wanted, every as f64);
+            // Whoever has just broken his ground sows what feeds him, as on every claim, and thinks of tobacco when he has bread.
+            if new_land { for v in &mut minds { v.plan = crate::held::eats_first(f, v.tract); } }
             // New ground holds what it has always held.
             let holds = |v: &choose::Verdict| if new_land { f.soils[v.tract].clone() } else { old_ground(f, look, &rules, v) };
             (minds.par_iter().map(|v| (v.tract, holds(v), tells(f, v))).collect(), ground, bears)
@@ -1176,6 +1179,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
             // What this ground gave, as the plan has it.
             let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
             let gave = s.ha * soil::bears(&rules, lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[town].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - again * part);
+            small.usual += crop.leaves(gave as f64, s.ha as f64).map(|(k, n)| n * f.towns[town].price(k)).sum::<f64>() as f32 * f.farms[i].own;
             for (k, n) in crop.leaves(gave as f64, s.ha as f64).filter(|_| !new_land || crop.cover == MEADOW) {
                 // Nor has it gone bad since.
                 let good = lay.goods[k as usize];
@@ -1314,6 +1318,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
     // cattle graze on wide land, more than half of all coin, and by March it lay with the landlords.
     let hired: f64 = year.into_iter().flat_map(|y| &y.folk).filter(|w| w.lives == board::LivesOn::Land && w.trade.is_some()).map(|w| w.hours.land * w.share).sum::<f64>() * people as f64;
     let wages = hired * tf.wage as f64 * look.given(&FIRST_COIN);
-    let rents = year.map_or(0.0, |y| y.rent) / 4.0;
+    // Where nobody holds of a landlord there is no quarter day.
+    let rents = if new_land { 0.0 } else { year.map_or(0.0, |y| y.rent) / 4.0 };
     tf.first = Some(First { coin: (wages + rents) as f32, stores: stores.0 });
 }
