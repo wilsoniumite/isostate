@@ -225,7 +225,10 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     let own = luck(p.key, "a house");
     let [wall, roof] = stuff_of(here, face, p);
     let empty = today.is_empty(p);
-    let state = if empty { state_of(today.worn(p, own)) } else { State::InUse };
+    let line = p.rising.map(|id| &here.sight.board.projects[id]);
+    // Walls that somebody left before there was a roof on them.
+    let left = line.is_some_and(|l| l.state == ProjectState::GivenUp);
+    let state = if left { State::Roofless } else if empty { state_of(today.worn(p, own)) } else { State::InUse };
     if let Some(fell) = p.fell {
         // Two walls and a chimney at first, and in the end a rim under the nettles.
         let left = 1.0 - ((here.year - fell) as f64 / 60.0).clamp(0.0, 1.0);
@@ -253,14 +256,13 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
     let faces = if p.body.endways { to_street + QUARTER } else { to_street };
     let level = floor_level(b, p);
     let of = Thing::Street(p.street);
-    let line = p.rising.map(|id| &here.sight.board.projects[id]);
     let risen = line.map(|l| seen::done(l.share_done));
     let item = Item::new(what, at, faces, of).turn(turn_of(own)).risen(risen.unwrap_or(1.0));
     item.level(level).put(b);
     plinth(b, p, level);
     if let Some(done) = risen {
         // Whoever gave it up took his poles along. The walls he left.
-        if line.is_some_and(|l| l.state != ProjectState::GivenUp) { super::scaffolds::round(b, at, faces, [p.body.wide, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of); }
+        if !left { super::scaffolds::round(b, at, faces, [p.body.wide, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of); }
         return;
     }
     if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own); }
