@@ -692,6 +692,13 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
     }
 }
 
+/// The part of the hours that goes into a first lot: how sure it is that the thing will sell. A quarter goes into what nobody here
+/// asks for, for that may be left on the shelf. Where most who come for it go home without, whoever sits there works till dark.
+fn first_lot(ctx: &Ctx, town: &Town, good: GoodId) -> f64 {
+    let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
+    if line.lacking() > line.sold { 1.0 } else { ctx.given(&FIRST_LOT) }
+}
+
 /// A week's work at one bench of those who have so many `hours` for it.
 #[allow(clippy::too_many_arguments)]
 fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, hours: f64, tag: u32, tray: &mut Tray) {
@@ -701,7 +708,7 @@ fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, hours:
     // ([`crate::hours::rest_worth`]).
     let (pays, asks) = (b.pays(ctx, town), rest(town.times.rest, g));
     let hours = if pays < asks { hours * maths::pow((pays / asks).max(0.0), 1.0 / ctx.given(&REST_BENDS)) } else { hours };
-    b.lot = hours * ctx.given(&FIRST_LOT);
+    b.lot = hours * b.steps.first().map_or(1.0, |s| first_lot(ctx, town, s.gives[0].0));
     if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) {
         return;
     }
@@ -1091,7 +1098,7 @@ fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (Purs
             let gives = b.steps[0].gives[0].1;
             let most = hours / b.run_hours * gives;
             // As many as came last week and a few more. Hours nobody buys are lost.
-            let much = (o.pace * 1.25).max(most * ctx.given(&FIRST_LOT)).min(most);
+            let much = (o.pace * 1.25).max(most * first_lot(ctx, town, o.good)).min(most);
             let s = &mut b.steps[0];
             let there = s.takes.iter().map(|&(good, m)| if m > 0.0 { ctx.look.books.has(store, good).to_f64() * 0.98 / m } else { f64::MAX }).fold(f64::MAX, f64::min);
             let runs = (much / gives).min(there);
