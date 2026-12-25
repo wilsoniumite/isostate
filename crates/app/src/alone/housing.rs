@@ -27,7 +27,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
   --to YEAR           lives until the end of the year before it (default 1753)
   --every N           months from one count to the next (default 6)
   --towns             a line for every town
-  --kinds             a line for every kind of house: begun, finished, given up and open since the first day
+  --kinds             a line for every kind of house in the streets and in the lanes: begun, finished, given up and open since the first day
   --rows N            the N rows that have stood open longest: how far they are, what they wait for and what is in the purse
   --edits FILE        changes made on the way
 ",
@@ -59,7 +59,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
 
 /// Houses in streets by what has become of them, since the first day.
 #[derive(Clone, Default)]
-struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)>, places: [Place; 2], over: BTreeSet<ProjectId> }
+struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<(bool, BuildId), [u32; 4]>, open: Vec<(i32, u32)>, places: [Place; 2], over: BTreeSet<ProjectId> }
 
 /// The houses in the streets of the towns, or in the lanes of their villages: how many were ordered, finished and given up, and for how many days those
 /// were on the way that were finished, and those that stand open.
@@ -80,7 +80,8 @@ impl Homes {
         for (n, place) in h.places.iter_mut().enumerate() { place.took.clone_from(&was.places[n].took); }
         for (id, p) in world.board().projects.iter() {
             let ProjectWhat::Homes { build, count, street, .. } = p.what else { continue };
-            let place = &mut h.places[street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane) as usize];
+            let lane = street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane);
+            let place = &mut h.places[lane as usize];
             place.begun += count;
             match p.state {
                 ProjectState::Finished => {
@@ -91,7 +92,7 @@ impl Homes {
                 ProjectState::GivenUp => place.given_up += count,
                 _ => place.open.push((world.today() - p.since, count)),
             }
-            let by = h.by.entry(build).or_default();
+            let by = h.by.entry((lane, build)).or_default();
             (h.begun, by[0]) = (h.begun + count, by[0] + count);
             if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && !p.has_walls() { h.paper += count; }
             match p.state {
@@ -158,7 +159,7 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     }
     println!("  coin: {coin:.0} pounds in all purses, {sites:.0} ({:.1} in 100) at houses that were begun and {plans:.0} ({:.1}) in plans for houses", 100.0 * sites / coin.max(1.0), 100.0 * plans / coin.max(1.0));
     if kinds {
-        for (b, [begun, done, left, open]) in &now.by { println!("    {:<28} {begun:>7} begun {done:>7} finished {left:>7} given up {open:>7} open", facts.builds[*b].name); }
+        for ((lane, b), [begun, done, left, open]) in &now.by { println!("    {} {:<28} {begun:>7} begun {done:>7} finished {left:>7} given up {open:>7} open", if *lane { "lanes  " } else { "streets" }, facts.builds[*b].name); }
     }
     if towns {
         println!("    town                 rooms  empty lacking |   rent  slow  pays from | costs  keep better months worth | rising  still planned given up counted | best, and what one would wait for");
