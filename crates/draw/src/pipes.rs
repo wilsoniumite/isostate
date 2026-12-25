@@ -12,7 +12,7 @@ pub(crate) struct Layouts {
     pub told: wgpu::BindGroupLayout,
     /// Shadows and the maps laid over the land.
     pub maps: wgpu::BindGroupLayout,
-    /// Patches, things, smoke, and a row for each tract.
+    /// Patches, things, smoke, a row for each tract, and what is seen of a patch in part.
     pub things: wgpu::BindGroupLayout,
     pub overlay: wgpu::BindGroupLayout,
     pub fall: wgpu::BindGroupLayout,
@@ -59,7 +59,7 @@ impl Layouts {
                 (Stage::FRAGMENT, texture(true, true)),
                 (both, texture(true, false)),
             ]),
-            things: layout("things", &[(Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list())]),
+            things: layout("things", &[(Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (both, list())]),
             overlay: layout("overlay", &[(Stage::VERTEX, list()), (Stage::VERTEX, list())]),
             fall: layout("fall", &[(both, numbers(Kind::Uniform, false))]),
             pools: layout("pools", &[(Stage::VERTEX, list())]),
@@ -197,7 +197,7 @@ pub(crate) struct Pipes {
     pub hollow: wgpu::RenderPipeline,
     pub water: wgpu::RenderPipeline,
     pub pieces: wgpu::RenderPipeline,
-    /// The same three, and further down their shadows, for patches that come or go.
+    /// The same three, and further down their shadows, for patches that come or go or are seen in part.
     pub ground_passing: wgpu::RenderPipeline,
     pub water_passing: wgpu::RenderPipeline,
     pub pieces_passing: wgpu::RenderPipeline,

@@ -91,10 +91,15 @@ fn swell(p: vec2<f32>, round: f32) -> f32 {
 
 // ---------------------------------------------------------------- patches that come and go
 
-// Which numbers from 0 to 1 a patch has while it changes places with another (`patches.rs`).
-fn between(slot: vec4<f32>) -> vec2<f32> {
-    let low = floor(slot.w / 256.0);
-    return vec2<f32>(low, slot.w - low * 256.0) / 255.0;
+// Which numbers from 0 to 1 a patch has in each cell of it while it changes places with others (`patches.rs`).
+@group(2) @binding(4) var<storage, read> cells: array<u32>;
+const CELLS: f32 = 8.0;
+
+// `at` is a place in the patch, in cells from its north-west corner.
+fn between(slot: u32, at: vec2<f32>) -> vec2<f32> {
+    let k = vec2<u32>(clamp(floor(at), vec2<f32>(0.0), vec2<f32>(CELLS - 1.0)));
+    let own = cells[slot * 64u + k.y * 8u + k.x];
+    return vec2<f32>(f32(own >> 8u), f32(own & 0xFFu)) / 255.0;
 }
 
 // A number for each dot, strewn so evenly that neighbours are never alike.

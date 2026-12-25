@@ -128,7 +128,7 @@ fn stand_piece(in: PieceIn) -> Stood {
 @vertex
 fn stand(in: PieceIn) -> PieceOut { return stood(in); }
 
-// The same of a patch that comes or goes, with the numbers it has.
+// The same of a patch that comes or goes or is seen in part, with the numbers it has where this thing stands.
 struct PassingOut {
     @builtin(position) spot: vec4<f32>,
     @location(0) rel: vec3<f32>,
@@ -142,10 +142,19 @@ struct PassingOut {
     @location(8) @interpolate(flat) between: vec2<f32>,
 }
 
+// By the cell in which it stands, for all of it: no house is cut in two.
+fn between_of(which: u32) -> vec2<f32> {
+    let t = things[which];
+    return between(t.slot, t.at.xz / slots[t.slot].w * CELLS);
+}
+
 @vertex
 fn stand_passing(in: PieceIn) -> PassingOut {
     let p = stood(in);
-    return PassingOut(p.spot, p.rel, p.up, p.own, p.weather, p.ink, p.more, p.dye, p.how, between(slots[things[in.which].slot]));
+    let own = between_of(in.which);
+    var spot = p.spot;
+    if (own.y <= own.x) { spot = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    return PassingOut(spot, p.rel, p.up, p.own, p.weather, p.ink, p.more, p.dye, p.how, own);
 }
 
 fn stood(in: PieceIn) -> PieceOut {
@@ -186,7 +195,9 @@ struct ShadePassingOut { @builtin(position) spot: vec4<f32>, @location(0) @inter
 
 @vertex
 fn stand_in_sun_passing(in: PieceIn) -> ShadePassingOut {
-    return ShadePassingOut(in_the_sun(in), between(slots[things[in.which].slot]));
+    let own = between_of(in.which);
+    if (own.y <= own.x) { return ShadePassingOut(vec4<f32>(0.0, 0.0, -1.0, 1.0), own); }
+    return ShadePassingOut(in_the_sun(in), own);
 }
 
 @fragment

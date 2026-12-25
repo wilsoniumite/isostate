@@ -123,8 +123,9 @@ pub struct OfAFilm {
     pub level: f32,
     /// From a place measured from the eye to the window, column by column.
     pub to_window: [f32; 16],
-    /// The patches in it: east, south and side in metres, and a number that belongs to this one alone.
-    pub patches: Vec<[f64; 4]>,
+    /// What is seen where: east, south and side of a square in metres, a number that belongs to its patch
+    /// alone, and the side of that patch.
+    pub patches: Vec<[f64; 5]>,
 }
 
 /// What a corner of a piece looks like on level ground in the full sun of summer, as it is

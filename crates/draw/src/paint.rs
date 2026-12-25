@@ -285,7 +285,7 @@ impl Inside {
             for o in r.orders.shade_pieces[i].iter().chain(&r.orders.shade_passing[i]) { d.add((o.from as u64) << 32 | o.to as u64); }
             for n in &r.orders.shade_ground[i] {
                 let o = &self.patches.on_card[*n];
-                if o.is_passing() { d.numbers(&o.between); }
+                if o.is_in_part() { for c in o.cells() { d.add(c as u64); } }
             }
             let done = d.done();
             if i >= 2 && !whole && self.shades_done[i] == done && self.last.is_some() { continue; }
@@ -419,10 +419,10 @@ impl Inside {
         }
     }
 
-    /// The ground of patches, or their water: first of those that are there, and then of those that come or go.
+    /// The ground of patches, or their water: first of those that are there, and then of those in part.
     fn put_ground(&self, run: &mut wgpu::RenderPass, which: &[usize], water: bool, pipes: [&wgpu::RenderPipeline; 2]) {
         for (passing, pipe) in [false, true].into_iter().zip(pipes) {
-            let mut all = which.iter().map(|n| &self.patches.on_card[*n]).filter(|o| o.is_passing() == passing).peekable();
+            let mut all = which.iter().map(|n| &self.patches.on_card[*n]).filter(|o| o.is_in_part() == passing).peekable();
             if all.peek().is_none() { continue; }
             run.set_pipeline(pipe);
             for o in all { self.patch(run, o, water); }

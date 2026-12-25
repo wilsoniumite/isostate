@@ -19,7 +19,7 @@ use scene::LARGER;
 pub(crate) struct Order { pub shape: Shape, pub from: u32, pub to: u32 }
 
 /// A stretch of equal things that lie next to one another in the long list of things.
-/// `passing`: they belong to a patch that comes or goes just now.
+/// `passing`: they belong to a patch that comes or goes just now, or of which only a part is seen.
 struct Run { row: u32, detail: u8, first: u32, many: u32, passing: bool }
 
 struct OnTheMove { row: u32, detail: u8, at: Vec3, round: f32, passing: bool }
@@ -39,8 +39,8 @@ pub(crate) struct Lists {
 pub(crate) struct Orders {
     /// Patches whose ground is in view.
     pub ground: Vec<usize>,
-    /// What stands and what moves; and the same of patches that come or go just now, which are drawn in a part
-    /// of the places of each dot only. That costs more, and nearly always there are none.
+    /// What stands and what moves; and the same of patches that come or go just now, or of which only a part
+    /// is seen: for each thing the card asks where it stands. That costs more, and nearly always there are none.
     pub pieces: Vec<Order>,
     pub passing: Vec<Order>,
     pub shade_ground: [Vec<usize>; 4],
@@ -151,14 +151,14 @@ impl Lists {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
-            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) { continue; }
+            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !o.sees_quarter(g.quarter) { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
             let round = g.round * tall;
             if !view.sees(middle, round) { continue; }
             // By how large it looks where it is nearest.
             let nearest = (middle.length() - round).max(view.near);
             if let Some(d) = detail(2.0 * g.own * view.dots_a_metre(nearest)) {
-                self.runs.push(Run { row: g.row, detail: d as u8, first: o.things_at + g.first, many: g.many, passing: o.is_passing() });
+                self.runs.push(Run { row: g.row, detail: d as u8, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() });
             }
         }
     }
@@ -167,14 +167,14 @@ impl Lists {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
-            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) { continue; }
+            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !o.sees_quarter(g.quarter) { continue; }
             // A shadow of less than two dots of the map is not worth drawing, and its outline
             // needs no more corners than a middling detail has.
             let dots = 2.0 * g.own / shade.dot;
             if dots < 2.0 { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
             if !shade.wants(view, smaller, middle, g.round * tall) { continue; }
-            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_passing() });
+            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() });
         }
     }
 
@@ -190,6 +190,7 @@ impl Lists {
             let (moving, movers) = (&mut self.moving, &mut self.movers);
             m.now(seconds, view.hills, o.slot, |_, row, mut thing| {
                 if row == u32::MAX || moving.len() as u32 >= MOVING { return; }
+                if o.much_at(thing.at[0] / o.patch.wide_m, thing.at[2] / o.patch.wide_m) <= 0.0 { return; }
                 let at = corner + Vec3::new(thing.at[0], thing.at[1] * view.hills, thing.at[2]);
                 let own = 9.0 * thing.size[0];
                 let dots = own * view.dots_a_metre(at.length());
@@ -197,7 +198,7 @@ impl Lists {
                 if !view.sees(at, own * 4.0) && view.far > 1500.0 { return; }
                 thing.spare = mark;
                 moving.push(thing);
-                movers.push(OnTheMove { row, detail: d as u8, at, round: own, passing: o.is_passing() });
+                movers.push(OnTheMove { row, detail: d as u8, at, round: own, passing: o.is_in_part() });
             });
         }
     }

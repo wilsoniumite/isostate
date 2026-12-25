@@ -10,7 +10,7 @@ use crate::letters::{Dots, Letters};
 use crate::lists::Lists;
 use crate::marks::Mark;
 use crate::names::Names;
-use crate::patches::{Patches, SLOTS};
+use crate::patches::{CELLS, Patches, SLOTS};
 use crate::pieces::Pieces;
 use crate::pipes::{Finals, LUMP_BYTES, Layouts, Pipes, bound};
 use crate::sun::SHADES;
@@ -24,6 +24,8 @@ use winit::window::Window;
 
 /// Rows that are chosen by where they begin have to begin at such steps.
 pub(crate) const STEP: u64 = 256;
+/// A word for each cell of a patch.
+pub(crate) const CELLS_BYTES: u64 = (CELLS * CELLS * 4) as u64;
 
 /// What a picture is painted on before it is finished. It follows the size of the window.
 pub(crate) struct Targets {
@@ -66,6 +68,8 @@ pub(crate) struct Inside {
     pub looks: wgpu::Buffer,
     pub look: wgpu::BindGroup,
     pub slots: wgpu::Buffer,
+    /// For each cell of each patch in which of the places of a dot it is seen. Asked only for a patch in part.
+    pub cells: wgpu::Buffer,
 
     pub shades: ShadeMaps,
     /// Of the wide shadow maps: what they were last drawn from.
@@ -133,6 +137,8 @@ impl Inside {
         let look = bound(&card, "look", &layouts.look, &[look_row]);
         let slots = card.room("slots", (SLOTS as u64 + 1) * 16, storage | wgpu::BufferUsages::COPY_DST);
 
+        let cells = card.room("cells of patches", SLOTS as u64 * CELLS_BYTES, storage | wgpu::BufferUsages::COPY_DST);
+
         let shades = ShadeMaps::new(&card, shade_dots(&quality));
         let above = Above::new(&card);
         let maps = (maps_group(&card, &layouts, &shades, &beyond, &even, &above), 0);
@@ -143,7 +149,7 @@ impl Inside {
         let layers = Layers::new(&card);
         let plumes = Growing::new(&card, "smoke", 256, storage);
         let pools = Growing::new(&card, "lamps", 256, storage);
-        let things = (things_group(&card, &layouts, &slots, &patches, &plumes, &layers), [0; 4]);
+        let things = (things_group(&card, &layouts, &slots, &cells, &patches, &plumes, &layers), [0; 4]);
         let overlay = (overlay_group(&card, &layouts, &layers), [0; 2]);
         let pooling = (bound(&card, "pools", &layouts.pools, &[pools.buffer.as_entire_binding()]), 0);
         let fall = card.room("fall", size_of::<FallRow>() as u64, uniform);
@@ -164,6 +170,7 @@ impl Inside {
             looks,
             look,
             slots,
+            cells,
             shades,
             shades_done: [0; SHADES],
             above,
@@ -271,12 +278,13 @@ pub(crate) fn maps_group(card: &Card, layouts: &Layouts, shades: &ShadeMaps, bey
     ])
 }
 
-pub(crate) fn things_group(card: &Card, layouts: &Layouts, slots: &wgpu::Buffer, patches: &Patches, plumes: &Growing, layers: &Layers) -> wgpu::BindGroup {
+pub(crate) fn things_group(card: &Card, layouts: &Layouts, slots: &wgpu::Buffer, cells: &wgpu::Buffer, patches: &Patches, plumes: &Growing, layers: &Layers) -> wgpu::BindGroup {
     bound(card, "things", &layouts.things, &[
         slots.as_entire_binding(),
         patches.things.buffer.as_entire_binding(),
         plumes.buffer.as_entire_binding(),
         layers.tracts.buffer.as_entire_binding(),
+        cells.as_entire_binding(),
     ])
 }
 
