@@ -1273,6 +1273,7 @@
 "tip.gave_up" = "The last twelve months beside the twelve before: a good that people use less of while its price rose, and what they have more of in its place. It is known of the town as a whole. Who turned first nobody has written down."
 "gave_up.less" = "{0} a year, now {1}"
 "gave_up.dear" = "It costs {0} times as much. Less of it since {1}"
+"gave_up.town" = "What all of {0} gave up"
 "gave_up.for" = "In its place"
 "gave_up.nothing" = "Nothing came in its place"
 "trade.does" = "Does"

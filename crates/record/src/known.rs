@@ -4,6 +4,7 @@
 use crate::{At, MeasureId, Record, Sight, ask, papers};
 use base::*;
 use board::{Happening, Thing, What};
+use facts::Catalogue;
 
 /// What a town is known for: the good of which it has sent most away to others in the last twelve months, by its worth
 /// and without what came back of it. The firewood, bread and shirts that every town makes for itself are nobody's name; and
@@ -16,7 +17,8 @@ pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
     if town.index() >= b.wares.rows() { return None; }
     // At the price people are used to: a crumb at a mad price is no trade.
     let worth = |t: TownId, w: WareId, much: f64| { let l = &b.wares[(t, w)]; l.slow.or(l.price).map_or(0.0, |p| p.to_f64() * much) };
-    let goods = || s.facts.find.good_ware.iter();
+    let meant = on_purpose(&s.facts);
+    let goods = || s.facts.find.good_ware.iter().filter(|(g, _)| meant[g.index()]);
     let most = |of: &dyn Fn(WareId) -> f64| goods().map(|(g, w)| (of(*w), g)).filter(|x| x.0 > 0.0).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map(|x| x.1);
     // One month in three says as much as all of them: what passes is counted by the year on each page.
     let pages = || r.months.iter().rev().take(12).step_by(3);
@@ -48,6 +50,18 @@ pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
     let all = |w: WareId| b.towns_alive().map(|(t, _)| made(t, w)).sum::<f64>();
     let (here, everywhere) = goods().fold((0.0, 0.0), |n, (_, w)| (n.0 + made(town, *w), n.1 + all(*w)));
     most(&|w| made(town, w) - here * all(w) / everywhere.max(1e-9))
+}
+
+/// Which goods somebody makes, sows or keeps beasts for. The others come along with them, and a town that carts its dung
+/// away is not known for that. What is made first stands first in the facts, and beasts of which nothing but one thing comes while they
+/// live are kept for their work and their meat.
+fn on_purpose(all: &Catalogue) -> Vec<bool> {
+    let mut out = vec![false; all.goods.len()];
+    let recipes = all.recipes.iter().map(|r| r.1.main());
+    let crops = all.crops.iter().filter_map(|c| c.1.gives.first());
+    let herds = all.herds.iter().flat_map(|h| std::iter::once(h.1.good).chain(h.1.gives.first().filter(|_| h.1.gives.len() > 1).map(|g| g.0)));
+    for g in recipes.chain(crops.map(|g| g.0)).chain(herds) { out[g.index()] = true; }
+    out
 }
 
 /// How the words begin that are told on the first evening.
