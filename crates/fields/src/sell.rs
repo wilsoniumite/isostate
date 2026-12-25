@@ -153,7 +153,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
 }
 
 /// What each good has to fetch before the farms of a town would bring it, once a week.
-pub(crate) fn least(look: &Look, lay: &Lay, tf: &mut TownFarm) { tf.least = (0..lay.goods.len() as u16).map(|k| otherwise(lay, tf, k).max(brought_for(look, lay, tf, k)) as f32).collect(); }
+pub(crate) fn least(look: &Look, lay: &Lay, tf: &mut TownFarm) { tf.least = (0..lay.goods.len() as u16).map(|k| otherwise(lay, tf, k).max(brought_for(look, lay, tf, k)).max(crate::breed::under_the_knife(look, lay, tf, k)) as f32).collect(); }
 
 /// Pounds for the work without which a measure of something would not be at the market: the flail, the
 /// milking, the knife, and the cart. Whoever is paid less for it leaves it in the rick, or the calf

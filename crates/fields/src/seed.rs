@@ -18,6 +18,7 @@
 //! That is how one bad year can breed the next, on small farms first and where a field gives few
 //! grains for one. Seed that weighs next to nothing holds nobody up: a pedlar brings it.
 
+use crate::account::{Account, Way};
 use crate::given::*;
 use crate::Fields;
 use crate::grow::Side;
@@ -52,6 +53,7 @@ pub(crate) fn rations(look: &Look, lay: &Lay, tf: &mut TownFarm, store: StoreId,
             let n = wants.min(tf.ricks[c]);
             tf.ricks[c] -= n;
             wants -= n;
+            sown_ears(&mut tf.account, crop, n);
         }
         let good = lay.goods[crop.seed.0 as usize];
         let there = (look.books.has(store, good).to_f64() as f32 - used.of(good)).max(0.0);
@@ -69,12 +71,20 @@ pub(crate) fn rations(look: &Look, lay: &Lay, tf: &mut TownFarm, store: StoreId,
     tf.seeded = seeded;
 }
 
+/// So many tonnes of a crop went from the rick into the ground.
+fn sown_ears(account: &mut Account, crop: &CropLay, tonnes: f32) { for (k, n) in &crop.gives { account.add(Way::SownStacks, *k as usize, tonnes * n); } }
+
 /// The same in the lofts of the families.
-pub(crate) fn rations_of_families(look: &Look, lay: &Lay, s: &mut Small, d: &Side) {
+pub(crate) fn rations_of_families(look: &Look, lay: &Lay, s: &mut Small, d: &Side, account: &mut Account) {
     for (c, crop) in lay.crops.iter().enumerate().filter(|(c, _)| d.seed[*c] > 0.0) {
         let n = d.seed[c].min(s.seed[c]);
         s.seed[c] -= n;
-        if in_the_ear(crop) { s.ricks[c] = (s.ricks[c] - (d.seed[c] - n)).max(0.0); }
+        account.add(Way::SownStacks, crop.seed.0 as usize, n);
+        if in_the_ear(crop) {
+            let ears = (d.seed[c] - n).min(s.ricks[c]);
+            s.ricks[c] -= ears;
+            sown_ears(account, crop, ears);
+        }
     }
     s.sows.clone_from(&d.sows);
     let mut seeded = std::mem::take(&mut s.seeded);
@@ -189,6 +199,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
                 gains(lay, &mut tf.small, c, lends);
                 tf.small.owes += lends * price * (1.0 + look.given(&SEED_LENT) as f32);
                 tf.lent += lends;
+                tf.account.add(Way::Lent, k as usize, lends);
                 lacks[1] -= lends;
             }
         }

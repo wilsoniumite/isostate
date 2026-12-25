@@ -28,6 +28,7 @@ builders and readers reported is in `.claude/reports/`.
 
 Each time you merge, look for commits that builders have tagged as ready by themselves (`bash D:/WS/isostate-work/scratch/manager/ready.sh`),
 cherry-pick them, and hold their histories against the old ones with `alike.sh OLD NEW` beside it (`run --marks`, six countries side by side, two minutes).
+Who lives where, year by year: `lives.sh PROGRAM TAG 1753 7:1 7:2 5:1 5:2 3:6 c:6` beside it (planet:luck, `c` is the cool country; `FROM=1900` for a later start), six minutes.
 
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
@@ -52,15 +53,18 @@ tests), then `git merge --ff-only merge-1` in the main folder.
 
 In: all of the first twelve, release 0.11.0, and of the second wave taking up ideas, work in the fields, money, true bills, the first morning, lives, harvests, households, a start in a later year, speed and goods on trust: all of it. Of the third: the past told truly, towns that stay few, learning that lives, and why the country leaves its plan (but for the dinner, row 0c of `ROADMAP.md`), ice, ditches, lakes, buses and fish, a second way for every need, what was left of the ways, merchants who close a gap, a roof of one's own, and whoever loses learns. Their reports are in `.claude/reports/`.
 
-| Piece | Copy | Branch | State at 23:00 |
+| Piece | Copy | Branch | State on 25 December, one in the night |
 |---|---|---|---|
-| a country that feeds itself | `.../copies/feeds-the-country` | `piece/feeds-the-country` | builder, from 18:50, on main and `0b022cb4`. Why they starve is known: `.claude/reports/why_they_starve.md` |
-| carts, horses and a second merchant | `.../copies/carts-and-horses` | `piece/carts-and-horses` | builder, from 18:00 |
-| less time for a year and for a build | `.../copies/quick-again` | `piece/quick-again` | second reader; the commit that makes builds cheaper is in `main` already, the rest comes with the branch |
-| laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | builder, from 18:15 |
-| why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators to 00:15, a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
-| one rule for what is kept | `.../copies/one-store` | `piece/one-store` | second reader, on top of `piece/learned-losses` and the mended dinner |
-| founders who are wrong now and then | `.../copies/bold-founders` | `piece/bold-founders` | builder, from 21:30; the plain sense and the made-up country first |
+| laws that need somebody | `.../copies/law-and-offices` | `piece/law-and-offices` | second reader. It merges in `state/{lib,council,cards}.rs`: `feeds_itself` says how in its notes for the manager |
+| why nobody makes what is wanted at three times its cost | `.../copies/unmade-*` | `look/unmade-*` | three investigators, then a judge to 02:30 (`investigate.js`); a brief comes of it, and it says what `bold_founders` should be |
+| founders who are wrong now and then | `.../copies/bold-founders` | `piece/bold-founders` | builder, to 03:30; the plain sense and the made-up country first |
+| who keeps corn over, and what a farmer expects | `.../copies/corn-over` | `piece/corn-over` | begun |
+| a later first morning that asks for bread | `.../copies/first-bread` | `piece/first-bread` | begun |
+| what others fear and hope for | `.../copies/fear-and-hope` | `piece/fear-and-hope` | begun |
+| two hundred merchants at the cost of thirty | `.../copies/quick-shops` | `piece/quick-shops` | begun; its commits may come in one by one (tags `ready/quick-shops-N`) |
+
+In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
+(`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
 
 **Release 0.11.0** (commit `5086d8c`, tag `v0.11.0`) is on GitHub at `wilsoniumite/isostate`, which is `origin` now. **0.12.1**
 (tag `v0.12.1`, 24 December) followed it as a pre-release. Pushing `main` and putting out releases needs no asking any more (Stella, 24
@@ -76,14 +80,11 @@ that touches the first day or a purse: 0.12.0 passed every smoke test and starve
 
 **The order** (changed on 24 December in the afternoon). Stella: hunger and merchants "after those are like properly investigated and built
 and in"; what is under way may go on, so long as the systems she talked about are not held back: "those kind of should take priority, really."
-1. In: `learned_losses` with the home of judgements, `who_hears` (page 22). Being built: `one_store`, `bold_founders`, `feeds_itself`. No version goes out
-   before people really eat, and what later briefs rest on is measured again then, `own_masters` above all.
-2. `fear_and_hope`: fear and hope that are heard of. The brief is written; start it as soon as `one_store` is in.
-   With `carts_and_horses`, whoever merges mends one thing that the second reader of `who_hears` found: a way that nobody used for some weeks is closed for
-   good, since a yard reckons what its boats could carry by what they did of late (`trade/carrier.rs`, `look_over`, `could_h`): a last rotten plank carries nothing,
-   no boat at all lets the next town carry it. What a yard can carry comes of the vehicles that stand in it.
+1. In: `learned_losses` with the home of judgements, `who_hears` (page 22), `one_store`, and people really eat. Being built: `bold_founders`, `fear_and_hope`, `corn_over`, `first_bread`.
+   What later briefs rest on is measured again now, `own_masters` above all: works no longer die out. When this wave is in, a new version.
+2. The wave in the table above, each merged as it comes; then the whole `zoom-out`, which has not gone round since 24 December, four in the morning.
 3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
-4. `coin_at_work` (banks learn what is lost of a loan that fails), `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
+4. When `law_and_offices` is in: `quick_year` (people and builders' plans in less time) and `coin_at_work` (banks learn what is lost of a loan that fails); then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
    and cleared; `pop_in` last of all.
 As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.

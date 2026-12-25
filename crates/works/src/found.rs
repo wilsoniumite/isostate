@@ -271,7 +271,8 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
             let gain = |town: TownId, way: f64| {
                 let w = heard_line(look, home.town, town, good);
                 let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
-                let sold_at = w.price.and(w.going).or(w.price).map(|p| (p.to_f64(), 1.0));
+                // What was lacking at a penny is not lacking at a pound: that part of it which would still be bought (treaty 142).
+                let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(cost))));
                 let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(cost))))) else { return 0.0 };
                 (price * hopes - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
             };

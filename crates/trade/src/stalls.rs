@@ -19,8 +19,8 @@ fn worth_a_stall(look: &Look, common: &Common, h: &House, town: TownId, share: f
     let Some(desk) = h.desk_in(town).filter(|d| h.gone.is_none() && h.desks[*d].open().is_some()) else { return Vec::new() };
     let least = look.given(&LOT_HOURS) * wage(look, common, town, common.labourer);
     // Some weeks of it come with one cart, and have to pay for the waybill.
-    let weeks = 1.0 + look.given(&SAFETY);
-    let pays = |s: &crate::house::Shelf| s.desk as usize == desk && s.sells as f64 * share * s.worth as f64 * weeks >= least && common.stirs[s.good];
+    let weeks = |s: &crate::house::Shelf| 1.0 + h.safe_on(look, common, town, s, &crate::common::line(look, town, look.facts.ware(facts::Ware::Good(s.good))));
+    let pays = |s: &crate::house::Shelf| s.desk as usize == desk && s.sells as f64 * share * s.worth as f64 * weeks(s) >= least && common.stirs[s.good];
     h.shelves.iter().enumerate().filter(|(_, s)| pays(s)).map(|x| x.0).collect()
 }
 
@@ -45,7 +45,6 @@ impl Trade {
         let meant: Vec<MerchantId> = self.meant.iter().filter(|m| Some(m.0) == village).map(|m| m.1).collect();
         self.meant.retain(|m| Some(m.0) != village);
         let mut events = Vec::new();
-        let weeks = 1.0 + look.given(&SAFETY);
         self.common.crowd.grow_to(look.board.towns.len().max(new.index() + 1));
         for &(old, people) in came {
             let share = part_of(look, old, people);
@@ -63,14 +62,16 @@ impl Trade {
                     let s = &mut h.shelves[n];
                     // Fetched from where it is had now; from the old market if nobody says where that is.
                     s.buys |= !bought;
-                    let (goes, worth, paid) = (s.sells * share as f32, s.worth, s.paid);
+                    let (goes, worth, paid, short) = (s.sells * share as f32, s.worth, s.paid, s.short);
+                    // As much of what there ought to be goes along as of the customers.
+                    let want = s.want * share as f32;
                     s.sells -= goes;
-                    s.want = (s.want - goes * weeks as f32).max(0.0);
+                    s.want -= want;
                     let n = h.shelf_for(look, good, there as u8, &mut events);
                     let s = &mut h.shelves[n];
                     s.sells += goes;
-                    (s.worth, s.paid) = (worth, paid);
-                    s.want = s.sells * weeks as f32;
+                    (s.worth, s.paid, s.short) = (worth, paid, short);
+                    s.want = want.max(s.sells);
                     s.lead = (far / look.given(&A_DAY_KM) + 1.0) as f32 / 7.0;
                 }
             }

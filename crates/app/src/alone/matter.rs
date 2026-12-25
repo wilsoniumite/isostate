@@ -28,6 +28,9 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --costs          the hours in every good
   --of NAME,NAME   with --costs, only in these
   --all            the lists in full, and not only how long they are
+  --food           million kilocalories in a measure of each good: in a kitchen with a quern and a fire, and
+                   when mills, presses and sugar houses have done their part; and what a hectare of each crop
+                   leaves by each of the two
   --stuck          what cannot be begun, those goods first on which most others hang, and
                    what the nearest way to each lacks; with --year only by what is known then
   --late YEARS     goods that can be made only after history had them common, and ways that
@@ -63,7 +66,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let year = years.as_ref().and_then(|years| years.first().copied());
     let of = args.text("of")?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
-    let (hangs_on, who, real) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"));
+    let (hangs_on, who, real, food) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"), args.flag("food"));
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     args.done()?;
     let facts = &worked.catalogue;
@@ -88,6 +91,10 @@ fn run(args: &mut Args) -> Result<(), String> {
         let count = super::who::print(facts, all);
         return if strict && count.nobody() > 0 { Err(format!("\n{} recipes belong to nobody", count.nobody())) } else { Ok(()) };
     }
+    if food {
+        on_the_table(facts);
+        return Ok(());
+    }
     if hangs_on {
         hanging(facts, year.unwrap_or(i32::MAX));
         return Ok(());
@@ -107,6 +114,21 @@ fn run(args: &mut Args) -> Result<(), String> {
     found(facts, &worked.report, all);
     let bad = worked.report.cannot.len() + worked.report.unbalanced.len() + worked.report.never_thought_of.len();
     if strict && bad > 0 { Err(format!("\n{bad} things are wrong with the facts")) } else { Ok(()) }
+}
+
+/// Families sow for their bread what a kitchen can use, and a country eats what its mills make as well. Where the two
+/// lie apart is what somebody could starve beside.
+fn on_the_table(facts: &Catalogue) {
+    let (home, table) = (cost::eaten_at_home(facts), cost::food_in(facts));
+    println!("{:<22} {:>12} {:>16}", "million kcal in one", "in a kitchen", "on a table at last");
+    for (id, g) in facts.goods.iter().filter(|(id, _)| table[id.index()] > 0.0) {
+        println!("{:<22} {:>12.2} {:>16.2}{}", g.name, home[id.index()], table[id.index()], if home[id.index()] <= 0.0 { "   only by a works or a press" } else { "" });
+    }
+    println!("\n{:<22} {:>12} {:>16}", "a hectare leaves", "in a kitchen", "on a table at last");
+    for (_, c) in facts.crops.iter() {
+        let [a, b] = [&home, &table].map(|food| c.leaves(c.yields_t_ha).iter().map(|(g, n)| food[g.index()] * n).sum::<f64>());
+        if b > 0.0 { println!("{:<22} {a:>12.2} {b:>16.2}", c.name); }
+    }
 }
 
 fn found(facts: &Catalogue, report: &Report, all: bool) {

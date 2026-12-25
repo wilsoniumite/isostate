@@ -10,7 +10,8 @@
 
 use crate::given::*;
 use base::*;
-use board::Look;
+use board::{Look, WareLine};
+use facts::{RoomKind, Travels, Ware};
 
 const MONTHS: usize = 12;
 /// Weeks in a month.
@@ -73,4 +74,34 @@ pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
     if today < 2.0 * cheap { return 0.0; }
     let half = (today + cheap) / 2.0;
     (1..MONTHS).find(|k| (by_month[(first + k) % MONTHS] as f64) < half).map_or(0.0, |k| ((k as f64 - day.through_month()) * WEEKS).max(0.0))
+}
+
+/// What a year on the shelf takes of a good, as a part of what it is `worth`: what rots, and the room. It is bought
+/// again as it rots, so of milk that is many times its price. (Beside it stands the waiting, which each asks
+/// for himself, and the thieves of a shop.)
+pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
+    let g = &look.facts.goods[good];
+    let room = match g.travels {
+        // Gas keeps in a holder and cattle on a common.
+        Travels::Pipe | Travels::OnFoot => 0.0,
+        _ if town.index() >= look.board.wares.rows() => 0.0,
+        _ => {
+            let line = &look.board.wares[(town, look.facts.ware(Ware::Room(RoomKind::Shop)))];
+            line.price.map_or(0.0, Price::to_f64) * 12.0 * g.bulk_m3 / look.given(&ROOM_M3)
+        }
+    };
+    calendar::DAYS_IN_YEAR as f64 * g.spoils_a_day + room / worth.max(1e-9)
+}
+
+/// What the market of a town alone would have given somebody this week who came for a ware with as much coin
+/// as he usually has for it: the part of those who asked at the price of the day that got it, and how many times the
+/// `usual` it cost. Those who went home because the price had climbed (`WareLine::short`) are in the second already: at
+/// twice the price the same coin buys half. Where nobody sells any it is as dear as those would have paid who went
+/// home without. For what people remember of shortages ([`judging::Short`]).
+pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
+    let (sold, lacks) = (line.sold.to_f64(), line.unmet.to_f64());
+    let had = if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 };
+    let price = line.price.or(line.turned_away).map_or(usual, Price::to_f64);
+    let dear = if usual > 0.0 { (price / usual).max(1.0) } else { 1.0 };
+    (had / dear, dear)
 }

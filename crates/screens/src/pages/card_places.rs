@@ -98,6 +98,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
         if l.hungry > 0 { out.extend(hungry_since(c, id)); }
+        if let Some(p) = b.councils.get(id).map(|x| x.poor).filter(|p| p.lacks >= 1.0) { out.extend(poor(c, &p)); }
         if let Some((to, share)) = l.goes_to {
             out.push(pair(term(c.w("town.goes_to"), TextLook::Body, tip("town.goes_to")), row(8.0, vec![thing_link(c, Thing::Town(to)), small(c.num(f64::from(share), Unit::Share))])));
         }
@@ -139,11 +140,26 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     }
 }
 
-/// Since when a town goes hungry, and why, as it was told when that began.
+/// Those who cannot buy their bread this week, who feeds them and what it costs the others.
+fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
+    let without = pair(term(c.w("town.no_bread"), TextLook::Body, tip("town.no_bread")), El::Text { text: c.num(f64::from(p.lacks), Unit::Count), look: TextLook::Number });
+    let fed = if p.fed >= 1.0 {
+        let of = Said::new("town.fed.of").with(Arg::Number(f64::from(p.fed.min(p.lacks)), Unit::Count)).with(Arg::Number(p.gives.to_f64(), Unit::Pounds)).with(Arg::Number(f64::from(p.rate), Unit::Share));
+        small(c.say(&of))
+    } else {
+        // Where the law gives everybody the same by head, that is all there is.
+        let laws = &c.board().laws;
+        let by_head = c.facts().laws.iter().filter_map(|(id, l)| l.answers.get(laws.get(id)?.answer as usize)).any(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(3.0)));
+        El::Text { text: c.w(if by_head { "town.fed.by_head" } else { "town.fed.nobody" }), look: TextLook::Bad }
+    };
+    vec![without, pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)]
+}
+
+/// Since when a town goes hungry, and why, as it was told when that began. Not who died of it, nor who feeds them.
 fn hungry_since(c: &Ctx, id: TownId) -> Option<El<Act>> {
     let so_far = c.so_far();
     let told = so_far.about(Thing::Town(id));
-    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !h.said.word.0.starts_with("record.died"))?;
+    let h = told.iter().rev().take_while(|h| c.day() - h.day < 2 * calendar::DAYS_IN_YEAR).find(|h| h.what == board::What::Hunger && !["record.died", "state.poor"].iter().any(|k| h.said.word.0.starts_with(k)))?;
     let day = El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) };
     Some(row(8.0, vec![faint(c.w("hungry.told")), day, fill(h.because.as_ref().map_or(El::Nothing, |b| small(c.say(b))))]))
 }

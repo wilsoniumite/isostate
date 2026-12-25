@@ -350,7 +350,7 @@ fn masons(ctx: &Ctx, town: &Town, g: &Group, cabins: &[CabinLine], by_hand: Opti
 /// The best house of a mason that they can pay for, if it is better for them than another cabin or a rented
 /// room, and pounds that they can lay out.
 fn of_a_mason<'a>(ctx: &Ctx, town: &Town, g: &Group, cabins: &'a [CabinLine], by_hand: Option<&CabinLine>) -> Option<(&'a CabinLine, f64)> {
-    let spare = (g.last_coin.to_f64() - g.net() * ctx.given(&PURSE_YEARS)).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
+    let spare = (g.last_coin.to_f64() - g.drawer as f64).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
     let rent = town.shelf.rent * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
     let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
     let of = |c: &CabinLine| a_room(ctx, town, g, c, c.years as f64).0;
@@ -473,7 +473,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let a_year = |h: &HouseLine| (h.price as f64 / maths::annuity(own, 60.0) + h.keep as f64) / h.rooms.max(0.1) as f64 - h.better as f64;
     // What is kept for bad weeks is not put into walls, and nobody takes on more than he can pay out of a
     // usual year.
-    let spare = (g.last_coin.to_f64() - g.net() * ctx.given(&PURSE_YEARS)).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
+    let spare = (g.last_coin.to_f64() - g.drawer as f64).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
     let bears = (g.net() * ctx.given(&RENT_AT_MOST) - g.rent as f64 * 0.5).max(0.0);
     let instalment = |h: &HouseLine| h.price as f64 * (1.0 - on.down) / maths::annuity(on.rate, on.years) + h.keep as f64;
     let lines = ctx.look.board.houses_for_sale.get(town.id).map_or(&[][..], |l| l);
@@ -540,7 +540,7 @@ impl Mortgage {
     }
 }
 
-/// On the days on which loans meet: whoever goes hungry, or has no more than some weeks' bread left, and has a house of
+/// On the days on which loans meet: whoever goes hungry, or has less in the drawer than it would keep there, and has a house of
 /// his own in a street with nothing standing on it, asks for a loan on it. He asks for what half a year costs him,
 /// and for no more than he could pay back; what the walls bear the lender sees for himself.
 pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
@@ -550,7 +550,7 @@ pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mu
         let Some(purse) = g.purse else { continue };
         let year = town.shelf.bare * crate::purse::mouths(g);
         let lacks = year * ctx.given(&BORROWS_YEARS) - g.last_coin.to_f64();
-        if g.hungry_months <= 0.0 && g.last_coin.to_f64() > year * ctx.given(&PURSE_YEARS) { continue; }
+        if g.hungry_months <= 0.0 && g.last_coin.to_f64() > g.drawer as f64 { continue; }
         let on = Mortgage::of(ctx, town);
         let most = g.net() * ctx.given(&RENT_AT_MOST) * maths::annuity(on.rate, on.years);
         let lacks = lacks.min(most);

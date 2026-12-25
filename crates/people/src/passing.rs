@@ -214,6 +214,9 @@ struct Like {
     smoked: [f32; 2],
     fresh: f32,
     lives: LivesOn,
+    lived: judging::Lived,
+    tight: f32,
+    drawer: f32,
 }
 
 /// How well people live beyond the sea in a year, in the measure of `living`.
@@ -311,6 +314,10 @@ impl People {
             smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.smoked },
             fresh: f.fresh,
             lives: f.kind.lives,
+            // What they ran short of goes along with everybody, and children have a part of it from home.
+            lived: if p.why == PassWhy::LeftHome { f.lived.told(look.given(&TOLD_AT_HOME)) } else { f.lived.told(1.0) },
+            tight: f.tight,
+            drawer: f.drawer,
         });
         // In the country they have not met what goes about in streets, and beyond the sea it is
         // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
@@ -336,6 +343,7 @@ impl People {
         let wives = p.grown.iter().map(|c| c.wed).sum::<u32>() as f32;
         let of_wives = if wives > 0.0 { wives / (wives + g.wed() as f32) } else { 0.0 };
         if let Some(like) = like {
+            g.lived.hears(&like.lived, part as f64);
             crate::cures::blend(&mut g.healed, &like.healed, part);
             // Whoever has only just married has put nothing off.
             blend(&mut g.put_off, if p.why == PassWhy::LeftHome { 0.0 } else { like.put_off }, of_wives);
@@ -344,6 +352,7 @@ impl People {
             if old <= 0.0 {
                 (g.usual, g.wish, g.child_costs) = (like.usual, like.wish, like.child_costs);
                 (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
+                (g.tight, g.drawer) = (like.tight, like.drawer * new / (like.heads + new).max(1.0));
                 (g.school_to, g.school_got, g.gates, g.other, g.hers) = (like.school_to, like.school_got, like.gates, like.other, like.hers);
                 // Whoever leaves home knows how it was there. The rest know as much of their
                 // childhood as before.
@@ -620,6 +629,7 @@ impl People {
             g.smokes += old.smokes;
             blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
             blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
+            g.lived.hears(&old.lived, part as f64);
         }
         for c in &old.grown {
             g.add_grown(c);
@@ -646,6 +656,7 @@ impl People {
         g.places += old.places;
         g.owns |= old.owns;
         g.lived.joins(look.givens, &old.lived);
+        g.drawer += old.drawer;
         g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
         g.put_in.extend(old.put_in);
         g.recount = true;

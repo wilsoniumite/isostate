@@ -16,6 +16,40 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
+  on now on sensible ground (planet 5: 294,600 at first, 305,500 after five years), on hard ground (planet 7: 187,700 and 195,900), on planet 3 (365,000 and 360,600) and for two years in a cool country where
+  hardly any groundnuts grow (planet 5, `--region 48,-20,120,160`: 385,100 and 384,100, where 335,300 were left before; 369,300 after the third). What is open:
+  A second look the same night found the old without children dying beside full stalls with coin in their purse, and mended two causes: they paid on for houses that they
+  had ordered in better days, and whoever starved did not buy when the corn of the week was dearer than that of the week before. With that, and with who hears whom from main: planet 5
+  313,900 and 311,100 at the end of 1754 (lucks 1 and 2; 300,600 and 307,100 before), planet 7 195,300 and 195,600 (196,300 and 196,000), planet 3 364,600 and 367,100 (lucks 1 and 6; 372,100 and 354,000),
+  the cool country 368,400 and 367,000 at the end of 1752 (lucks 2 and 6; 361,900 and 347,600), and from 1900 on 433,200 and 417,100 at the end of 1901 (435,800 and 444,900).
+  Alive is not well fed: at the end of 1754 between 28,000 and 78,000 of the 360,000 of planet 3 were hungry, and 100,000 to 190,000 of 430,000 at the end of 1901.
+  (a) **A dearth comes in the third to seventh year, after the cheap ones.** It was looked into and left alone. The first morning has a part in it: `held::sows_the_rest`
+  is a rule of that morning alone, the farmers drop those fields within the year, and part of what it saves in the first two years dies in the third. Without it
+  354,100 and 348,900 were left in the cool country (luck 6) at the end of 1751 and 1752, with it 388,100 and 347,600; on planet 5 (luck 1) 296,500 at the end of 1751 and 304,300 at the end of 1754, with it 300,200 and 300,600. The
+  country of 1900 cannot do without it yet: 373,400 of 474,400 were left after one year, and 466,800 with it, for the plan of that year has no bread in it (c). The first two harvests are more than anybody buys: corn
+  falls from 1.3 pounds for a million kilocalories to 0.3 to 0.7 within the first year, a third of what it costs. So the great farms leave it, each by the price of
+  the spring. In the cool country (luck 6) maize, wheat, barley, millet and rye stood on 114,000 hectares on the first morning and on 60,000 at the end of 1752, coppice on none and
+  then on 43,000, orchards on 3,500 and 37,000, tobacco on 600 and 36,000. A tonne of firewood cost as much as one of wheat by then (3.2 and 3.1 pounds in 1751; in
+  England wheat was some ten times as dear, from memory), and a wood stays for decades. On planet 3 (luck 6) corn and groundnuts went from 84,000 hectares at the end of 1751 to
+  61,000 four years later, coppice from 4,000 to 55,000, oats for beasts from 8,000 to 37,000; on planet 5 the great farms reaped 113 thousand million kilocalories in 1750 and 20 in
+  1754, and coffee, tea, fruit and hay stood in the fields. Meanwhile pigs that live on corn went from 17,000 to 81,000 on planet 3: beasts ate 16 of the 378 reaped in the first year and
+  122 of 263 in the fourth, more than the people did. **Nobody keeps corn over**, though it would fetch three times as much two years later: the farms' barns held 64.6 at the end of
+  1750, 7.2 a year later, then 2.6, 0.5 and 0.4. They were sold, brewed and fed in 1751. So it is less that people grow careless than that nobody
+  buys to keep, and that each farmer goes by this spring's price. Month by month, what lay where and who had it:
+  `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 72`.
+  (b) **What rots.** A fifth of what the land gives: 60 to 64 thousand million kilocalories of some 300 a year on planet 7, 35 to 38 of it in homes and 17 to 19 in
+  the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
+  of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
+  2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
+  (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
+  laid out for a country that hardly eats bread.
+  Of 474,000 and 480,000 people 468,000 and 474,000 are left at the end of 1900 and 437,000 and 459,000 a year later. In 1901 the great farms
+  mean to work with tractors and drills that nobody sells them, and petrol neither (Stenwood in June: 0.95 of the ploughing meant for them and 0.2 done, 55,000 of 59,000
+  hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
+  (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
+  (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
+  there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
 * **Towns lose people to the land** (seen on whole regions while 0.11.0 was made ready: Taronmeet from 17,938 to 8,781 by June 1750).
   Half of it was the count: streets are laid for 0.9 rooms a head, and the large households took half of them. Since the first
   evening shares the streets among those they were laid for (treaty 115) 12 in 100 live in towns on the first day and after a year 11 in
@@ -41,11 +75,35 @@ each in the code first: some were done by their owner in the same hour.
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
   spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
-* **A lane that nobody uses for some weeks is closed for good** (24 December, seen in a run of the whole region of planet 7, `trade/carrier.rs`). A yard reckons the hours that its boats
-  and carts could do (`look_over`, `could_h`) as what it did of late times the part of its needs that stands there. When less is sent that falls with it, the last loads on the quay then wait longer, `way`
-  says so to whoever asks, and past `CLEARS_DAYS` nobody sends anything any more: 94 hours of loads stood in town 16 in July 1752 while its boats were said to do three seconds' work a day.
-  Until 1765 ten towns told a merchant who asked that his load would wait for more than 10^7 days, one of them without end. What a yard could do should come from the vehicles that stand in it. Whoever mends it looks at
-  the queues of the piece on carts and horses first, which reckons with the same figure.
+* **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Thirteen guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
+  `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each, `ON_STOCK`, `LEND_ON`) gave way to one sum and twelve of
+  its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, `IN_A_HURRY`, `ENOUGH`, and `STEPS_AHEAD` in `people/making.rs`. So there is one rule now, and hardly fewer guesses.
+  **The dinner is not in it.** The piece was built and measured with people really eating; since main has taken that out until the country feeds itself, it is out here too. Beside the main of 24 December, 23:00, the
+  piece changes little without it: 195,000 alive at the end of 1751 with it and without (four kinds of luck), 477,500 and 476,900 after the first year from 1900 (three), 862,400 and 862,500 after that from 1990 (two).
+  Everything that follows is with people really eating, on the main of 21:30. **More people live by it.** End of 1751, eight kinds of luck: 167,700 without and 172,400 with it, more in seven of eight; four of
+  these eight were tried on this ground for the first time by the second reader (169,200 and 172,500). With the mend that follows, four kinds of luck: 169,300 without the piece, 175,900 with it before the mends and 174,500 after them. After four years, two kinds of luck: 154,300 and 169,800 without, 172,400 and 175,500 with it. The country shrinks either way, for people have no coin for the corn beside them.
+  **That the price of corn swings less is not sure.** The spread of its logarithm over four years was 0.79 and 0.54 without and 0.34 and 0.38 with it on the two kinds of luck it was built with (on the ground of the afternoon). On two new ones it was 0.89 and 0.40 without, 0.52 and 0.37 with it, and 0.75 and 0.40 after the mends; and a version that
+  let the works begin with less on the first day had 1.10 and 0.53. Two or three weeks at a hundredth of the price make half of such a figure, so look at the course as well. It was never more than without the piece by much, and from one week to the next it moves about as much as before.
+  **The first year from 1900 was worse for it, and why is found.** 443,900 alive without and 439,400 with it (four kinds of luck, fewer in three). The one sum took off the coin that a works needs what its stuff would bring in a hurry, also the stuff that it only meant to have; and it asked for no coin for
+  the week that comes. So by the end of the year nearly two thirds of the works, by what they lay out, kept nothing, sent all of it up to their owners once a month, and were neither helped by them nor lent anything, since both go by a part of what is kept. With that mended 448,800 were alive.
+  In 1990 the first year is no worse (planet 7, two kinds of luck: 853,700 and 870,800 without, 849,600 and 873,100 with it; the hungry go up in one and down in the other); on planet 5 24,700 were hungry where it had been 7,100, one kind of luck, not looked into since. **The first day of the works** still
+  has the coin of eight weeks and the stuff of four (`FIRST_STOCK`), though of coin they keep two or three. What is over goes to the owners in the first month, and nothing is bought for the shelf in the first weeks. To let them begin with what they keep was tried and taken back: it took five weeks of their outlay in coin
+  and the corn of the mills' shelves out of the country, and 2,000 fewer lived at the end of 1751. It belongs into the plan of the first day, which would have to say who has them instead.
+  In the judge's trial country, where the hungry are fed, it lives as long as without the piece (some 201,000 after five years). What is weak: (a) *Homes would have
+  eight to fourteen weeks of corn and have two or three*: there is none to be had at the usual price. When new corn comes in the region holds six to seventeen weeks of the least, seed and
+  the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
+  (`ENOUGH`): whoever pays three tenths more for a year remembers nothing of it.
+  (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
+  (d) *What the usual price is* follows the last three years, so in a dearth of some months the dear price becomes the usual one and the store is filled at it. (e) *A works* thinks of
+  everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
+  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) *Farms* sell their corn by the calendar, as before (`sell.rs`): of the food that lies in their barns in summer half to three quarters is oil seed that
+  nobody presses. (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It costs some two milliseconds a day on one thread, of about ninety (`people` 13.4 and 15.3 without and 15.0 and 16.3 with it, `works` 2.1 and 2.5 without and 2.8 and 3.1 with it).
+  (j) *Two weeks of bread and rent* (`KEEPS_BACK_WEEKS`) are still kept back beside the drawer, a second answer to the same question, and what a house pays of its stock with coin of its own (`OWN_PART`) is a third. (k) *The memory of a works* fades in ten years, whoever works there. (l) *What works and benches ask for their
+  stores* is counted by the market among those who went home without, so a town that fills its shelves takes that for a shortage.
+* **What a yard cannot carry** (25 December, `trade/carrier.rs`). A carrier with a last plank of a barge kept his loads for fourteen years, where one without any handed them to the next town.
+  What his family itself can drive goes on any day now (`look_over`). That he buys carts and hires hands for what waits at his door, and not only for what he carried last month, sounds
+  right and was tried for five years on planets 5 and 7 with two kinds of luck: the roads carried an eighth less, so it is out again, and nobody has looked why. Towns just founded still
+  say that loads wait for hundreds of days (Broadholt and Eadforce on planet 5, up to 1,500 on the mean of a year).
 * **Every need has more than one way** (24 December, by whoever saw to it). (a) What still carries much: a land without clay goes
   without 253 goods, one without limestone without 187, one without building stone without 183. Every region that planets 7, 1, 2 and 3
   offer has all three. Of small ores only chromite with platinum sand is left (jet engines, and so airliners). (b) `ward_care` still cannot be begun
@@ -210,7 +268,7 @@ each in the code first: some were done by their owner in the same hour.
   (o) **Nobody was seen to go home for the winter** (`WINTERS_AT_HOME`): 60,000 people brought to a small town in November (`iso-run roofs --people 60000 --on 1750-11-10 --into Darkholt`, planet 7, region 55,-40) had 14,900 without a roof after three weeks and none after seven, with and without that rule, for they have no kin elsewhere, and whoever has a cabin in three weeks does not leave. Cabins go up in the frost out of logs, and not out of turf or clay. A second pair of eyes brought 40,000 to new land in October and 60,000 to a half settled country in November and saw it act in neither.
   (p) **On new land hardly anybody lives by his field at first.** A region that begins on new land has rooms for all of its first 4,000 people in lanes that stand on the first morning. On planet 1 (quick, luck 1) the first cabins stood in the spring of 1751, and at the end of 1754 58 in 100 of those who live from the land still rent in a lane, beside 330 cabins.
   Two causes are likely: those lanes, and that the sum of whoever thinks of a house by his field (`people/roofs.rs`, `wishes`) knows the rent, the hours, the fire and the upkeep, and not the walk from the lane to the field every day. (q) The logs, the clay and the straw of a cabin cost the hours of winning them, and no wood has a tree less for it (`fields` keeps the stands and hears nothing of cabins).
-  (r) Whoever puts up a cabin in a street builds on ground that somebody holds, asks nobody and pays nothing. (s) The plan of the first day takes longer since rent and bread are found together: 10.2 s where it took 6.7 in the small region of planet 7, and 48 s where it took 45 until the whole of planet 1 stands.
+  (r) Whoever puts up a cabin in a street builds on ground that somebody holds, asks nobody and pays nothing. (s) (The plan of the first day had become slower with rent and bread found together. It is as quick as before, 24 December, `SPEED.md`.)
 * **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) On new land every field opens in the hands of a family since 24 December, but the one purse of the farms breaks ground for a great farm of its own from the first week: 640,000 hours of clearing were put down in seven days (`ground.rs`: what a tract without a field decides to clear falls to the farms, for nobody holds a part of it yet). It hires 1,082 of 4,000 people for that within the month. Its 8,900 pounds are gone at the end of March, a quarter of them for wages and the rest for drains and barns, and then it keeps 4 (planet 7). Such ground should go to whoever would hold it (`would_hold`).
 
 What each mender said of their own work, before anything had been run. Check in the code first.
@@ -228,6 +286,11 @@ What each mender said of their own work, before anything had been run. Check in 
 
 **planet, land and ways**
 * A new line is held against the outlines of yards with its whole width and a margin. Only along an old track is it not: a yard whose wall stands within half a road's width of one can still be refused at the staking, since the new road is 7 to 9 m wide and the track 5 m. Houses along a street are still looked at by the middle of the line, every fifteen metres.
+* **What still keeps a village without a lane** (24 December, first morning of the small regions: 3 of 634 villages of planet 7 and 10 of 1,033 with a settled start, 49 of 944 of planet 5, `ways/line/level.rs`). Some ten lanes, and all villages beyond
+  them. (a) In half of these cases a public house of the parish stands so near to the village's own spot that the lane, once its corners are rounded, comes nearer to its wall than half its width and two metres. Nobody sells such a yard, so there is no lane at
+  all, though a cart would pass along the wall. (b) The others are coasts of planet 5 where the land falls by forty to eighty in a hundred down to the water, and the search from afar still lands a boat there. It looks at the ground every 75 m, and
+  where a boat could land better a kilometre on it does not see that it should.
+* **A steep lane costs a cart only its climb.** Where the land leaves no other way a lane goes up as much as 28 in a hundred (12 of 3,300 km on planet 5), for a team that takes half its load and goes twice. Nobody pays for the second turn (`trade`, `Rate::tonne_m_up`).
 * A turnpike along old tracks now costs its ground, so fewer will pay than before. That is the true bill, but the numbers for tolls and parish purses were guessed without it.
 
 **books, market and banks**
@@ -347,17 +410,23 @@ What each mender said of their own work, before anything had been run. Check in 
   **And second the merchants' own price** (`Says::ShelfFull`, 28 to 87 gaps at a time and up to 36 in 100 of the worth): the goods lie in the dear town, and whoever has them asks the going price and no less.
   In 1751 a house of Longworth had 100 to 165 cattle standing in Stenwood that had cost it 1.2 pounds, asked 2 to 3 and sold 7 to 30 a week. That gap stood over 43 weeks on end in the program first
   handed in and over 130 after the second look, 92 in main. He is alone with them there, and nobody undercuts him (e). In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
-  (a) **Carts and horses.** Freight stands at 1.5 to 3 times what the way costs, since carts are short: carriers ask for some thousand
-  a year and a few dozen to a few hundred are made. Horses are bred by nobody for sale, the farms keep every foal, and what is sold goes for 100 to 300 pounds; so steers go before
-  half of the carts. While carts are so short, corn at one to three pounds a tonne cannot travel 48 km for less than a part of its price that counts,
-  and the towns lie only a little nearer to one another in corn than before. (b) **Freight is reckoned at the inn and not by the hurry of the good:** all
-  loads pay one fare, and a load of silk waits behind bricks. (c) Oxen eat and pull like horses: two for one, and no slower.
-  (d) **Merchants' own bids** are still in `WareLine::short` for everybody else. Whoever would found a cart works reads there what forty houses asked for that
-  mean to sell to one another. (e) A house stands for all merchants of a town in one kind of goods, so it is large and there is one; that two compete is
-  seen only between towns. (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
+  (a) **Carts and horses, mended the same night** (piece `carts-and-horses`; figures under the second table). Nobody made carts because a bench that had sold none for want of iron
+  believed that nobody wants one, because founders read the price of three years, because timber stood unfelled for want of coin to hire an axe, and because a carrier bid half
+  as much again as the last price and no more. Nobody sold a horse because the farms led every one that they bought onto the grass to breed from, counted what they
+  would like to have and not what grew up, and in the end killed the foals for their hides. A yard whose hay had run out bid for none, since it had carried nothing. What is still
+  weak there: a horse costs 100 to 370 pounds in the middle town where it takes 3 to 16 to rear one. There are some 150 to 500 with the farms of a town, a third more come in a year at the most, and rich families bid
+  hundreds for one to ride (`people`). Each kind of beast is asked for with all that a yard lacks, so the same want stands on the
+  board for horses, oxen, buffaloes and camels at once. A steer drew a cart on the day on which a carrier bought him; he has to be broken first now, by the farms or in the carrier's
+  own yard (`YOKE_DAYS`, `YOKE_HOURS`). The hundreds of oxen that seem to stand for sale in a town are the teams of its farms, offered at the three hundred pounds that one saves them (`iso-run gaps --watch`), and so
+  carriers get few. (b) **Places on the cart** are bought, and a cart that goes
+  home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
+  (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
+  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open, 240 to 520 in five years in a country of five or six towns, two in three of them by carriers on planet 7 and half by clerks on planet 5, and 70 to 230
+  houses have ended by then. That seems many. `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
+  (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
   from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
   (h) Potatoes were seen at 30 to 40 pounds a tonne beside maize at one to three: whoever wants them in the ground wants them at any price
-  (`fields`, `people`). (i) Farmers cart by what carriers ask, shortage and all, and not by what their own team costs them. (j) The map of prices shows what a crumb went for.
+  (`fields`, `people`). (i) Farmers cart at what their own team costs them since that night. (j) The map of prices shows what a crumb went for.
   Small region of planet 7, mean of four kinds of luck, before the mends and after them, by the program of that afternoon (`iso-run gaps`). What goes from town
   to town is worth 3,100 to 4,000 pounds a week in every year; before, it fell from 2,800 in 1750 to 700 from 1752 on. The spread is that of the
   logarithm of the price in five towns, so 0.5 is a dearest town at some three to five times the cheapest:
@@ -376,6 +445,54 @@ What each mender said of their own work, before anything had been run. Check in 
 
   Wool, the tenth, is left out: from 1753 on too few towns sell any. After the second look (ports that had stopped taking loads, and shelves that counted the same buyers every week) the
   same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a quarter to three quarters more tonne-kilometres, and the spreads are no different beyond the noise.
+
+  **After the piece `carts-and-horses`**, mean of four kinds of luck on two small regions (`iso-run gaps`). Three figures stand in each place: the program that the piece began from; the same with
+  its mends; and with `own_roof` merged as well and its last mend, that merchants and farmers go by what a market says and not by what a crumb fetched there (`WareLine::told`). The price of a
+  horse is that of the middle town, freight stands beside what the way costs, and a spread is as above:
+
+  | planet 7 | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | carts made | 785, 825, 840 | 44, 644, 346 | 101, 863, 703 | 120, 615, 484 | 172, 275, 122 |
+  | horses that came to market | 619, 847, 856 | 58, 168, 171 | 62, 188, 252 | 70, 104, 104 | 28, 86, 93 |
+  | pounds for a horse | 73, 559, 335 | 104, 596, 324 | 139, 583, 354 | 140, 507, 368 | 129, 438, 374 |
+  | oxen broken in | 0, 34, 0 | 0, 419, 190 | 0, 648, 1668 | 0, 560, 698 | 0, 495, 98 |
+  | freight, times its cost | 1.0, 1.3, 1.2 | 1.2, 2.8, 2.7 | 1.7, 2.3, 2.9 | 1.8, 1.8, 1.7 | 1.8, 1.4, 1.1 |
+  | tonne-kilometres a day by road | 3101, 3120, 3138 | 3024, 3149, 2950 | 2953, 4708, 3342 | 2940, 5234, 4332 | 2809, 5278, 3624 |
+  | pounds a week from town to town | 3318, 3097, 2294 | 3517, 4237, 3475 | 4308, 5506, 3435 | 4952, 6948, 2902 | 5858, 4927, 2157 |
+  | spread, maize | 0.19, 0.18, 0.14 | 0.36, 0.37, 0.29 | 0.48, 0.44, 0.42 | 0.56, 0.44, 0.48 | 0.52, 0.41, 0.51 |
+  | spread, wheat | 0.17, 0.21, 0.24 | 0.31, 0.28, 0.40 | 0.43, 0.47, 0.57 | 0.54, 0.48, 0.61 | 0.48, 0.51, 0.55 |
+  | spread, cattle | 0.45, 0.15, 0.14 | 0.39, 0.21, 0.20 | 0.37, 0.34, 0.25 | 0.82, 0.26, 0.24 | 0.30, 0.21, 0.26 |
+  | spread, meat | 0.21, 0.30, 0.25 | 0.45, 0.57, 0.56 | 0.47, 0.65, 0.64 | 0.33, 0.52, 0.53 | 0.33, 0.31, 0.30 |
+  | spread, butter and cheese | 0.12, 0.12, 0.11 | 0.23, 0.19, 0.20 | 0.28, 0.25, 0.27 | 0.23, 0.31, 0.24 | 0.24, 0.31, 0.21 |
+  | spread, firewood | 0.53, 0.49, 0.45 | 0.80, 0.63, 0.76 | 0.57, 0.74, 0.96 | 0.41, 0.69, 0.90 | 0.45, 0.71, 0.90 |
+
+  | planet 5 | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | carts made | 1338, 1417, 1422 | 225, 746, 493 | 484, 1133, 609 | 395, 719, 414 | 419, 384, 294 |
+  | horses that came to market | 1350, 1718, 1820 | 20, 324, 347 | 389, 378, 362 | 318, 239, 186 | 753, 191, 175 |
+  | pounds for a horse | 98, 194, 102 | 116, 226, 111 | 112, 225, 105 | 124, 183, 106 | 121, 156, 81 |
+  | oxen broken in | 0, 109, 1 | 0, 479, 333 | 0, 602, 1140 | 0, 970, 562 | 0, 502, 262 |
+  | freight, times its cost | 1.2, 1.6, 1.5 | 2.4, 2.7, 2.4 | 3.0, 2.3, 2.4 | 2.6, 1.6, 1.8 | 2.5, 1.2, 1.4 |
+  | tonne-kilometres a day by road | 5745, 5675, 5609 | 5822, 5530, 5222 | 6537, 7431, 5899 | 7628, 8383, 6368 | 6925, 7802, 5806 |
+  | pounds a week from town to town | 6416, 5670, 4638 | 10707, 7963, 7148 | 11610, 8455, 7295 | 11012, 9970, 8496 | 10538, 6641, 4871 |
+  | spread, maize | 0.21, 0.25, 0.23 | 0.42, 0.42, 0.35 | 0.54, 0.53, 0.43 | 0.56, 0.54, 0.47 | 0.52, 0.52, 0.48 |
+  | spread, wheat | 0.37, 0.43, 0.38 | 0.55, 0.68, 0.54 | 0.54, 0.62, 0.55 | 0.57, 0.61, 0.52 | 0.71, 0.53, 0.51 |
+  | spread, cattle | 0.59, 0.26, 0.23 | 0.51, 0.27, 0.19 | 0.53, 0.31, 0.24 | 0.44, 0.35, 0.23 | 0.51, 0.78, 0.37 |
+  | spread, meat | 0.19, 0.19, 0.23 | 0.35, 0.31, 0.27 | 0.47, 0.37, 0.32 | 0.35, 0.44, 0.44 | 0.36, 0.43, 0.53 |
+  | spread, butter and cheese | 0.07, 0.07, 0.07 | 0.14, 0.10, 0.07 | 0.14, 0.13, 0.07 | 0.12, 0.17, 0.15 | 0.23, 0.19, 0.24 |
+  | spread, firewood | 0.73, 0.57, 0.59 | 0.90, 0.40, 0.34 | 0.61, 0.42, 0.38 | 0.67, 0.39, 0.46 | 0.65, 0.41, 0.43 |
+
+  **Like with like, by a second pair of eyes** (25 December). The table sets a program with `own_roof` in it beside one without. Beside main of the same evening (with who hears whom), two kinds of luck, main first
+  and the piece after it: tonne-kilometres a day by road on planet 7 3021, 3171 | 3016, 3026 | 2518, 3418 | 2194, 4064 | 2298, 4432, and on planet 5 5958, 5642 | 5893, 5532 | 6492, 6982 | 8852, 7294 | 8237, 7538 (1750 to 1754).
+  So it was `own_roof` and not the piece that took trade away. What a tonne-kilometre is asked for, in hundredths of a pound: 0.7, 0.9 | 0.9, 2.0 | 1.2, 2.8 | 1.8, 2.1 | 2.1, 2.0 on planet 7 and 0.8, 1.4 | 1.7, 2.2 | 2.9, 3.2 |
+  2.9, 3.6 | 2.6, 2.4 on planet 5: dearer for four years and as dear in the fifth. That freight comes down to its cost is in good part because the cost has gone up, by four to nine tenths by 1754. Slower beasts are some of that,
+  and nobody has taken the rest apart. Hay at 48 pounds a tonne in 1753 and at 423 in 1754 and rice at thousands are in main as well.
+
+  Cattle lie much closer. Corn does not, beyond the noise, though carts are there and freight comes down to its cost: the want of room on the carts kept 12 to 37 in 100 of the worth of all gaps
+  from moving before and 0 to 25 after, and what is left is held by merchants who have as much on the road as they can sell or think that it would not pay. In 1750 and 1751 freight is dearer than before, since every carrier now asks for all that he lacks and farmers bring more to be carted. Rice at hundreds to thousands of
+  pounds a tonne is most of the pounds in every list of gaps. **And it is the crop that makes dung dear** on planet 5: in 1750 and 1751 a tonne of dung was worth 1.3
+  pounds on the mean and 11 at the most to whoever had rice in his fields, beside 0.1 to 0.3 with most other crops (rye and tobacco went to 12 and 6 in a few places). On planet 7 it was vegetables,
+  2.3 pounds on the mean and 26 at the most. Why rice is so dear nobody has followed.
 
   `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
   in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 (there; in the small region 16 to 65 from one December to the next) is more than it cost

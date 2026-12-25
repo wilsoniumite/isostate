@@ -3,7 +3,8 @@
 //! answers out in the same way.
 //!
 //! Knows: what a person carries, a temper drawn once for life ([`Temper`]) and a few fading figures of
-//! what he has been through ([`Lived`]); and one sum for each question that many ask alike.
+//! what he has been through ([`Lived`]): what he lost, and what he ran short of; and one sum for each
+//! question that many ask alike.
 //! Does not know: who is asking, places, prices, the board. It cannot look anything up. Whoever asks
 //! hands in what he carries and what he has seen or heard, so nobody judges by what he cannot know.
 //! Promises: holds nothing. The same memories in the same place give the same answer. An answer is no
@@ -18,6 +19,8 @@
 //! | How likely am I to lose this? [`expects_to_lose`], [`Lived::loses`] | banks (`till`), neighbours who lend (`lends`), buyers of shares (`stakes`), founders (`works::found`), whoever sells on trust (`cost::trust`), whoever believes a bill (`building::unforeseen`) |
 //! | What do I ask for a year without my coin? [`asks`] | whoever lends, joins or founds |
 //! | What would those give who go without? [`would_pay`] | founders, benches, merchants |
+//! | How much of a thing do I keep, and how much coin? [`keeps`], [`keeps_at`], [`divides`] | families (`people::stores`), benches (`making`), works (`works::market_day`), what a farm holds back (`fields`), merchants (`trade::sack`) |
+//! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
 //!
 //! # When something belongs here
 //!
@@ -27,14 +30,15 @@
 //!
 //! # What is to come
 //!
-//! * How much of a thing to keep, and with it what one has run short of: another row of [`Lived`].
-//! * What others have lost ([`Risked::and`]): it is mixed in before anybody asks, by whoever knows who
-//!   hears whom (page 22). The sum stays as it is.
+//! * What others have lost ([`Risked::and`]) and what others have run short of ([`Short::hears`]): it is mixed in
+//!   before anybody asks, by whoever knows who hears whom (page 22). The sums stay as they are.
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
+mod keeps;
 mod lost;
 mod temper;
 
+pub use keeps::{Costs, Kept, Lacks, Need, Of, Short, divides, keeps, keeps_at};
 pub use lost::{Lived, ON, On, Risked, asks, expects_to_lose};
 pub use temper::Temper;
 
@@ -48,6 +52,18 @@ base::givens! { pub GIVENS:
     HOPES_DIFFER = 0.15, "spread by ratio", Chosen, "a guess: two in three within a seventh of the sum. That it does not wear off is found in life: owners of 1,000 small firms in Utah thought that the next month would bring 5 in 100 more than it did, and still 4 where the firm was seven years old or more (Yang, Gaulin and Seegert 2022, preliminary, p. 2)";
     /// How long somebody goes by what he has lost. Afterwards a third of it is left.
     REMEMBERS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year; and Stella, 24 Dec 2026: 'low in the past, like, I don't know, 10 years'";
+    /// What one has heard of shortages counts for as much as having had an eye on the thing for so long.
+    HEARD_FOR = 10.0, "years", Chosen, "a guess: as long as anybody goes by what he lost. A few bad years of one's own then outweigh what the old people say";
+    /// How often anything that is sold runs short, by what one hears who has not lived through it.
+    SHORT_TIMES = 1.0, "times a year", Chosen, "a guess: a carter who does not come, a mill without water";
+    /// For how long, on the mean.
+    SHORT_WEEKS = 3.0, "weeks", Chosen, "a guess: the next cart, or the one after it";
+    /// And what it costs meanwhile, beside the usual.
+    SHORT_DEAR = 1.5, "ratio", Chosen, "a guess: what the last sack in town goes for";
+    /// What a store of goods brings that has to be sold this week, beside what it usually costs; and so much of that is lent on it.
+    IN_A_HURRY = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price, and a lender leaves room for what he would lose by selling the pledge in a hurry";
+    /// Whoever gets less than this part of what he needs has run short.
+    ENOUGH = 0.75, "share", Chosen, "a guess: with a quarter less one makes do";
 }
 
 /// What those would give who go without a thing: pounds for a measure, and the part of them that would

@@ -89,6 +89,7 @@ mod wells;
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
+pub use old::{OldWays, Tie, Worn};
 pub use round::among_houses;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
@@ -155,15 +156,10 @@ pub struct Building {
     old_country: bool,
     joins: Vec<Join>,
     joined: u32,
-    /// How many towns the old country has, until its roads are planned; and which of them are
-    /// still to be joined.
-    old_towns: u32,
-    old_pairs: Vec<(TownId, TownId)>,
-    /// The bridges in those towns, until then.
+    /// The bridges in the towns of an old country, until its ways are laid.
     old_bridges: Vec<Line>,
     /// Villages that have their lane, or were found to need none: those of lower numbers.
     lanes_to: u32,
-    lanes_from: Day,
 
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,
@@ -200,9 +196,9 @@ impl Building {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
-        // Nothing is rising on the first day. The roads between the old towns are laid as
+        // Nothing is rising on the first day. The roads between the old towns are laid this evening, as
         // soon as the towns stand on the board and have their nodes.
-        let mut me = Building { next: 1, old_towns: opening.towns.len() as u32, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), old_country: opening.beginning.start != board::Start::NewLand, ..Building::default() };
+        let mut me = Building { next: 1, old_bridges: opening.towns.iter().flat_map(|t| t.bridges.iter().cloned()).collect(), old_country: opening.beginning.start != board::Start::NewLand, ..Building::default() };
         // But something is mended every day in a country that has stood for centuries.
         if !opening.year.is_empty() && opening.beginning.start != board::Start::NewLand { for t in 0..opening.towns.len() { me.menders_of(look, TownId::new(t), tray); } }
         me
@@ -307,10 +303,6 @@ impl Part for Building {
         if self.ids.len() != self.live.len() { self.ids = self.live.iter().map(|p| p.id).collect(); }
         self.live.iter_mut().for_each(|p| p.fresh = false);
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
-        {
-            let _step = watch!("act/building/roads of the old country");
-            self.old_roads(look, tray);
-        }
         let lanes = self.village_lanes(look);
         if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
         // Each project looks only at the board and at itself.

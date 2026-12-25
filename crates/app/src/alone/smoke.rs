@@ -22,6 +22,7 @@ use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings};
 use scene::Stage;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use world::{Hands, World};
@@ -41,13 +42,16 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins in 1900 and lives", run: later },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
+    Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
+    Smoke { name: "whoever cannot buy bread is fed by the parish, and by nobody where the law says so", run: a_parish },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
-    Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
+    Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
+    Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -67,6 +71,44 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// What is kept of thread, leather, milk and corn, by the one sum for all of them and by what somebody has run short of. No world.
+fn a_shortage_is_learnt() -> Result<String, String> {
+    use judging::{Costs, Lacks, Lived, Need, Of, divides, keeps, keeps_at};
+    let (givens, waits) = (Givens::default(), 0.1);
+    let heard = Lacks::of_anything(&givens);
+    // A fiftieth of a coat, and all of it stands still; most of a shoe; and what is sour by the evening.
+    let [thread, leather, milk] = [(50.0, 0.0), (1.6, 0.05), (1.6, 100.0)].map(|(hurt, wastes)| keeps(&heard, hurt, Costs { waits, wastes }).weeks);
+    if !(thread > 12.0 && thread > 2.0 * leather && leather > 1.0 && milk == 0.0) { return Err(format!("thread for {thread:.1} weeks, leather for {leather:.1}, milk for {milk:.1}")); }
+    // Whoever ran out alone finds bread at the usual price, and is helped by coin; where everybody did coin buys little.
+    let costs = Costs { waits, wastes: 0.1 };
+    let [alone, all] = [1.0, 4.0].map(|dear| keeps(&Lacks { dear, ..heard }, 6.0, costs));
+    if !(alone.coin > alone.weeks && all.weeks > all.coin) { return Err(format!("alone {alone:?}, and where everybody ran out {all:?}")); }
+    // Ten good years, half a year of hunger at three times the price, and forty good years.
+    let (mut lived, corn) = (Lived::default(), Of::Want(WantId(0)));
+    let mut day = Day(0);
+    let mut live = |weeks: i32, had: f64, dear: f64, lived: &mut Lived| {
+        for _ in 0..weeks { day = day + 7; lived.lives(&givens, day, 40.0, corn, had, dear); }
+        let lacks = lived.reckons(&givens, corn, &heard);
+        (keeps(&lacks, lacks.dear * lacks.dear, costs).weeks, lacks)
+    };
+    let (calm, _) = live(520, 1.0, 1.0, &mut lived);
+    let (after, lacks) = live(26, 0.3, 3.0, &mut lived);
+    if lived.short_of(corn).and_then(|s| s.since()).is_none() { return Err("nobody can say since when it is feared".to_string()); }
+    let (later, _) = live(2080, 1.0, 1.0, &mut lived);
+    if !(after > 2.0 * calm && later < 0.7 * after) { return Err(format!("corn for {calm:.1} weeks in calm years, for {after:.1} after the hunger and for {later:.1} forty years on")); }
+    // It is laid in when it is cheap and not in the middle of the dearth.
+    let [cheap, usual, dear] = [0.7, 1.0, 2.5].map(|price| keeps_at(&lacks, lacks.dear * lacks.dear, costs, price));
+    if !(cheap >= usual && dear < 0.5 * usual) { return Err(format!("{cheap:.1} weeks when it is cheap, {usual:.1} at the usual price and {dear:.1} when it is dear")); }
+    // A short purse keeps less of everything, and a full one is not asked twice.
+    let need = [Need { lacks, hurt: 6.0, wastes: 0.1, a_week: 1.0 }, Need { lacks: heard, hurt: 3.0, wastes: 0.0, a_week: 1.0 }];
+    if !(divides(&givens, &need, waits, 5.0, 0.0).0 > divides(&givens, &need, waits, 20.0, 0.0).0 && divides(&givens, &need, waits, 1000.0, 0.0).0 == 0.0) { return Err("a short purse is not felt".to_string()); }
+    // What lies there can be sold for the rent, and what he only means to have cannot.
+    let one = [Need { lacks: Lacks { dear: 1.0, ..heard }, hurt: 6.0, wastes: 0.0, a_week: 1.0 }];
+    let [bare, full] = [0.0, 5.0].map(|goods| divides(&givens, &one, waits, 1000.0, goods).1);
+    if !(bare > full && full > 0.0) { return Err(format!("{bare:.1} pounds in the drawer of an empty house and {full:.1} in that of a full one")); }
+    Ok(format!("thread for {thread:.0} weeks, leather for {leather:.0}; corn for {calm:.0} weeks in calm years, {after:.0} after a hunger, {later:.0} forty years on"))
+}
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
 fn a_loss_is_learnt() -> Result<String, String> {
@@ -307,7 +349,13 @@ pub fn side_by_side() -> bool {
 /// Runs all of them with a word in their name, with a line for each. True if every one passed.
 pub fn all(word: &str) -> bool {
     let begun = now();
-    let well = each(ALL.iter().filter(|s| s.name.contains(word)));
+    let these: Vec<&Smoke> = ALL.iter().filter(|s| s.name.contains(word)).collect();
+    // Whoever misspells a word has tried nothing, and should not read that all of it passed.
+    if these.is_empty() {
+        println!("No test has \"{word}\" in its name. There are:\n  {}", ALL.iter().map(|s| s.name).collect::<Vec<_>>().join("\n  "));
+        return false;
+    }
+    let well = each(these.into_iter());
     println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
     well
 }
@@ -354,6 +402,41 @@ fn own_ground() -> Result<String, String> {
     if grown <= 0.0 { return Err(format!("{holders} groups work {hours:.0} hours a day on ground of their own and nothing comes of it")); }
     if eaten <= 0.0 { return Err("nobody eats of it".to_string()); }
     Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
+}
+
+/// What lies in all stores, ricks and lofts is as much more after two months as was reaped, milked and made, less what was sown, fed,
+/// eaten and went bad (`iso-run food`).
+fn food_adds_up() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    world.listen(Some(world::Ear::default()));
+    live(&mut world, 3, &setup)?;
+    let [eaten, land, stores] = super::food::drawn_up(&mut world, &setup.facts, 60)?;
+    let line = format!("{eaten:.0} million kilocalories eaten in two months; {land:.1} on the land and {stores:.1} in the stores went a way that nobody wrote down");
+    if eaten > 0.0 && land.abs().max(stores.abs()) < 0.002 * eaten { Ok(line) } else { Err(line) }
+}
+
+/// All coin is taken from the people of a town. The overseers bring them bread within six weeks, out of a rate on those who still have
+/// some. Then the law has nobody feed the hungry, and nobody does.
+fn a_parish() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 5, &setup)?;
+    let (town, _) = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).ok_or("no town has a council")?;
+    let (law, relief) = setup.facts.laws.iter().find_map(|(id, l)| Some((id, l.answers.iter().position(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(0.0)))?))).ok_or("no law says that nobody is fed")?;
+    let mut act = |world: &mut World, what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()));
+    act(&mut world, EditWhat::GiveTown { town, coin: Coin::from_f64(-1.0e6) })?;
+    // Their larders last for a while. The week in which most are fed counts.
+    let mut fed = world.board().councils[town].poor;
+    for _ in 0..6 {
+        live(&mut world, 7, &setup)?;
+        fed = [fed, world.board().councils[town].poor].into_iter().max_by(|a, b| a.fed.total_cmp(&b.fed)).unwrap_or(fed);
+    }
+    act(&mut world, EditWhat::Law { law, answer: relief as u8 })?;
+    live(&mut world, 14, &setup)?;
+    let begs = world.board().councils[town].poor;
+    let line = format!("{:.0} people without bread, {:.0} of them fed for {:.2} pounds a week; under the other law {:.0} without and {:.0} fed", fed.lacks, fed.fed, fed.gives.to_f64(), begs.lacks, begs.fed);
+    if fed.fed > 0.0 && fed.gives.is_some() && begs.fed <= 0.0 { Ok(line) } else { Err(line) }
 }
 
 /// A market is begun by hand in the village that has it furthest, and given up again. Nobody has
@@ -453,7 +536,15 @@ fn a_heap() -> Result<String, String> {
     let sells = world.board().towns_alive().filter(|(t, _)| world.board().wares[(*t, facts.ware(facts::Ware::Good(good)))].going.is_some()).count();
     let said = world.card(board::Thing::Good(good)).map_or(0, |c| c.blocks.iter().map(|b| if let board::Block::Links { term, to } = b { if &*term.0 == "merchant.why_dear" { to.len() } else { 0 } } else { 0 }).sum::<usize>());
     if said != sells { return Err(format!("{sells} towns sell rye, and the page says of {said} why it is no cheaper there")); }
-    if world.yards().is_empty() { return Err("no carrier has done anything".to_string()); }
+    let yards = world.yards();
+    if yards.is_empty() { return Err("no carrier has done anything".to_string()); }
+    if yards.iter().flat_map(|y| [y.asks, y.dear, y.homeward, y.home_part, y.hurried, y.others]).any(|x| !x.is_finite() || x < 0.0) { return Err("a carrier's books hold something that is no number".to_string()); }
+    // What draws those carts stands in the facts, and so does what it eats.
+    let teams = cost::pullers(&facts);
+    let slower = teams.iter().skip(1).all(|p| p.does() > 0.0 && p.does() <= teams[0].does());
+    if teams.len() < 2 || !slower { return Err("the facts name no two beasts that draw, the better first".to_string()); }
+    let feed = cost::feed(&facts, world.givens());
+    if feed.rough.is_empty() || feed.corn.is_empty() { return Err("the facts name nothing that a beast could eat".to_string()); }
     Ok(format!("{most:.0} t of rye went from {name} to other towns in a month; {} gaps, each with its answers", gaps.len()))
 }
 
@@ -646,6 +737,25 @@ fn begun_anew(setup: &Setup) -> Result<World, String> {
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &Quiet).map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &board::Board::default())))
 }
 
+/// Of the villages of a country, how many are tied to their market by roads and lanes, and how many there are.
+fn tied_to_market(world: &World, setup: &Setup) -> [usize; 2] {
+    let (board, ways) = (world.board(), world.ways());
+    let is_road = |l: &ways::Link| l.closed.is_none() && setup.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Road);
+    // Outward from every market place along the roads: whose market is it that one comes to?
+    let mut near: Vec<Vec<TownId>> = vec![Vec::new(); ways.nodes.len()];
+    for (id, town) in board.towns_alive() {
+        let mut open = vec![town.node];
+        while let Some(n) = open.pop() {
+            if near[n.index()].contains(&id) { continue; }
+            near[n.index()].push(id);
+            open.extend(ways.nodes[n].links.iter().map(|l| &ways.links[*l]).filter(|l| is_road(l)).flat_map(|l| l.ends));
+        }
+    }
+    let nodes: BTreeMap<VillageId, NodeId> = ways.nodes.iter().filter(|(_, n)| n.gone.is_none()).filter_map(|(id, n)| if let ways::NodeWhat::Village(v) = n.what { Some((v, id)) } else { None }).collect();
+    let tied = |(v, line): &(VillageId, &board::VillageLine)| line.town.is_none_or(|t| nodes.get(v).is_some_and(|n| near[n.index()].contains(&t)));
+    [board.villages_alive().filter(tied).count(), board.villages_alive().count()]
+}
+
 /// How many of its people a country could feed by what the plan of its first day has its fields bear, each
 /// with the least that a body needs. One of 1900 once began without a field, and a month did not show it.
 fn fed_by_its_fields(world: &World, setup: &Setup) -> Result<f64, String> {
@@ -701,9 +811,12 @@ fn lives(start: Start) -> Result<String, String> {
     let mut world = begun_anew(&setup)?;
     // Whoever lands on new land has brought what a year takes, and has no field yet.
     if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; }
+    // The roads and lanes of an old country lie there before its first morning.
+    let [tied, villages] = tied_to_market(&world, &setup);
+    if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 /// A country of a later year: its ideas, towns and ways are reckoned and not lived, and it goes on

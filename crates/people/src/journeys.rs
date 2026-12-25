@@ -184,7 +184,8 @@ fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, lies: f64) -> Option<([f64; 
     let steps = town.shelf.steps_at(ctx, h, f.price + f.way, RUNGS);
     let every = town.shelf.offers[h].every as f64 * WEEK;
     let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
-    let take = wanted(ctx, town, g, h, &steps, lies, round).map(|t| t * g.goes as f64);
+    // Only what lasts is worth the journey, and nobody goes that far to fill his larder.
+    let take = wanted(ctx, town, g, h, &steps, lies, round, false).0.map(|t| t * g.goes as f64);
     (take[3] > 0.0).then_some((steps.price, take))
 }
 

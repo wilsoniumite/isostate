@@ -183,7 +183,8 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
             .map(|h| ctx.kit.goods[*h as usize].ware)
             .filter_map(|ware| {
                 let line = &ctx.look.board.wares[(town.id, ware)];
-                let (now, slow) = (line.price?.to_f64(), line.slow?.to_f64());
+                // By what the last market says, and not by a crumb that went at a mad price.
+                let (now, slow) = (line.told.or(line.price)?.to_f64(), line.slow?.to_f64());
                 (slow > 0.0 && line.sold.is_some()).then_some((ware, now / slow, line.sold.to_f64() * now))
             })
             .max_by(|a, b| a.2.total_cmp(&b.2));

@@ -194,6 +194,7 @@ pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
         for sex in [WOMEN, MEN] { k.n[sex] -= dead(k.n[sex], k.born, sex, luck.nth(2000 + 2 * i as i64 + sex as i64)); }
     }
     widow(g, men, husbands, luck.why("whose husband"));
+    if of.iter().sum::<f64>() > 0.0 { base::toll::note("dead", g.id.0, || [g.body as f64].into_iter().chain(of).collect()); }
     for (n, cause) in of.into_iter().zip(Cause::EACH) { town.dies(cause, n); }
     // The town's usual dangers, for the length of a life here.
     let weight = (g.heads() as f64 / town.face.people.max(1.0)).min(1.0);

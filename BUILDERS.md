@@ -14,7 +14,7 @@ work, and they have been type-checked. Everything behind a door is yours.
 base  facts            numbers, names, chance / what can be made of what
 matter  planet         worked out before a game begins
 land  ways  books      three ledgers: ground, ways, coin and goods and promises
-market  judging        how a price comes about / how people judge: tempers, what was lost, shared questions
+market  judging        how a price comes about / how people judge: tempers, what was lost and what ran short, shared questions
 board  cost            what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
 world  record  game    a day / what has happened / histories, undo, saving
@@ -78,6 +78,38 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    Defender/Operational`, ids 1116 and 1117). Build again and say it in your report. Do not restore what it
    put away, and never change its settings: that is for Stella.
 10. No stubs, no "for now". Leave the tree compiling at every commit.
+
+## What a build costs, and how to keep it cheap
+
+Eight builders share one computer, and most of what its processors did was compiling. Since 24 December 2026
+`cargo build --release` is the builders' profile (head of the profiles in `Cargo.toml`): only what really is
+another piece of the program is compiled anew. Seconds of the processors, all threads together, for `iso-run`:
+
+| What was changed | before | now |
+|---|---|---|
+| A sum in a rule of `fields` | some 640 | 22 |
+| A number in `ways` | 1,350 | 72 |
+| A line in `base` | 1,875 | 59 |
+| A field more in what a farm remembers | some 640 | 240 |
+| A figure more on the board | some 1,300 | 480 |
+| Everything of ours, in a new copy (other people's libraries: 780 more, once) | 1,760 | 1,350 |
+
+("Some" is reckoned from a change in `building` and one in `ways`, which build the same crates; the others were measured.)
+
+* **Build what you need: `cargo build --release -p app --bin iso-run`.** Without the last two words the window is linked as well.
+* **`cargo check -p CRATE` first,** as long as there are errors to find. It costs next to nothing.
+* **Do not set** `CARGO_INCREMENTAL`, `RUSTFLAGS` or a `CARGO_PROFILE_...` of your own, and never build with
+  `--profile shipped` but for a figure of speed (below): each of them is another set of everything, compiled from the start.
+* **Leave `target` where it is** while your piece is not in. What saves the work lies in `target/release/incremental` (some 4 GB).
+  After `cargo clean` all of it is built again.
+* **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too, and
+  after an evening's work of others that is nearly everything: 950 and 1,270 seconds for two merges of 24 December.
+* **`iso-run check --all` costs as much as four builds** (1,000 seconds of the processors). While you work run `--only WORD`, and all of them before you hand in.
+* **What is dear is a new field** in anything that `World` holds, since all that hold a world are compiled anew
+  with it (`world`, `game`, `screens`, `app`). So put the fields that a piece needs in together, and fill them afterwards.
+* **Runs take a seventh longer** than with the program that is shipped (`cargo build --profile shipped -p app`, for
+  `packing/` and whoever plays from the source). The history is the same to the last bit, so marks may be held against each other. Only a figure of speed
+  for `SPEED.md` is taken with the shipped one, old and new alike.
 
 ## What the facts are like now
 

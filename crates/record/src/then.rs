@@ -252,6 +252,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     // ------------------------------------------------------------ councils and the state
     let mut council = |key: &str, put: fn(&mut board::CouncilLine, f64)| of.towns(key, |t, v| if let Some(l) = b.councils.get_mut(t) { put(l, v); });
     council("council_rate", |l, v| l.rate = v as f32);
+    council("poor_rate", |l, v| l.poor.rate = v as f32);
+    council("no_bread", |l, v| l.poor.lacks = v as f32);
+    council("fed_by_parish", |l, v| l.poor.fed = v as f32);
     council("council_coin", |l, v| l.coin = Coin::from_f64(v));
     council("piped_water", |l, v| l.water = v as f32);
     council("drains", |l, v| l.drains = v as f32);

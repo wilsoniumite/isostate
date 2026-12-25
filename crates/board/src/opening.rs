@@ -233,7 +233,7 @@ pub trait Households: Sync {
     /// What lies in a larder on the first day, a head.
     fn larder(&self, look: &crate::Look, town: TownId) -> Vec<(GoodId, f64)>;
     /// And what else a household that uses so much of each thing in a year has laid in by then.
-    fn laid_in(&self, look: &crate::Look, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
+    fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
     /// Landlords, and masters, as a share of the people of a town of which so large a part lives

@@ -75,7 +75,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Ground does not fail.
     let (waits, fears) = (g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
     let into_one = (ctx.given(&INTO_ONE) * g.temper.bold).min(1.0);
-    let mut spare = g.last_coin.to_f64() - g.yearly() * ctx.given(&CUSHION_YEARS);
+    let mut spare = g.last_coin.to_f64() - g.drawer as f64;
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
     let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };

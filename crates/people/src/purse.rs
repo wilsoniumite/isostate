@@ -220,7 +220,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // like to have put by for old age is another matter: it is the work of a life, and who
         // has nothing at fifty does not go hungry to have it at fifty-two.
         const GROWN: f64 = 18.0;
-        let put_by = kept - coming * ctx.given(&PURSE_YEARS);
+        let put_by = kept - g.drawer as f64;
         let wish = coming * ease * ctx.given(&SAVES_YEARS) * maths::ease(GROWN, 60.0, age) * stops(g);
         let soon = ctx.given(&CATCH_UP_YEARS);
         let a_life = (ctx.given(&RESTS_FROM) - GROWN).max(soon);
@@ -233,6 +233,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let has = (spend - school - crate::servants::cost(g)).max(0.0);
     g.spends = has as f32;
     set_worth(ctx, town, g, has);
+    crate::stores::reckon(ctx, town, g);
 
     // How well it lives. Lives in two centuries are compared by it.
     if let Some(life) = town.living.buys(spend, mouths(g)) {
@@ -275,7 +276,7 @@ pub(crate) fn lays_out(ctx: &Ctx, town: &Town, g: &Group, spend: f64) -> LaidOut
 
 /// Pounds a year for what a group means to buy, want by want, by its plan as it stands. What comes along
 /// with bacon is in the price of the bacon, as far as it does come, and need not be bought as bread.
-fn bill(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> {
+pub(crate) fn bill(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> {
     let shelf = &town.shelf;
     let more = |of: u8| shelf.aisles[of as usize].more;
     (0..ctx.kit.wants.len())
@@ -472,11 +473,12 @@ pub(crate) fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 /// weaver were what left the hands idle that would have worked for them.
 fn stops(g: &Group) -> f64 { (1.0 - g.unearned() / g.yearly().max(1e-9)).clamp(0.0, 1.0) }
 
-/// Coin beyond some weeks' needs goes to the bank, and comes back when the purse is thin.
+/// Coin beyond what goes out until the purse is looked at again goes to the bank, and comes back when that is thin. What
+/// lies there is within reach, and stands on the list of what they keep like that in the drawer.
 fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     let coin = ctx.look.books.coin(purse).to_f64();
-    let wish = coming * ctx.given(&PURSE_YEARS);
+    let wish = coming.max(g.spends as f64) * ctx.given(&RECKONS_DAYS) / calendar::DAYS_IN_YEAR as f64;
     if coin < 0.5 * wish {
         let mut short = Coin::from_f64(wish - coin);
         for &deal in &g.savings {
