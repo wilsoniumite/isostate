@@ -132,6 +132,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if yearly && world.today().is_year_end() { pictures(&world, &cameras, &out)?; }
         if world.today().is_year_end() {
             if !quiet { standing(&world, &setup); }
+            if net || !quiet { ground(&world, &setup); }
             eprintln!("    {} in {:.0} s", world.today().year(), begun.elapsed().as_secs_f64());
         }
     }
@@ -187,6 +188,36 @@ fn about(world: &World, setup: &Setup) {
     for c in &board.came_to {
         let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
         println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
+}
+
+/// What ground costs whoever lays a line over it: what a hectare of the farms of each town leaves, what fields let for there, and
+/// the crop that is most of it with what it sells for.
+fn ground(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    println!("  What a hectare leaves its farmers in a year on {} (the mean by the hectares, and the dearest tenth), and what farmland lets for; the crops with most of that", written(world.today()));
+    for (town, line) in board.towns_alive() {
+        let mut tracts: Vec<(f64, f64, &board::TractLine)> = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| (t.rent as f64, t.crops.iter().map(|c| c.1 as f64).sum::<f64>(), t)).filter(|t| t.1 > 0.0).collect();
+        let all: f64 = tracts.iter().map(|t| t.1).sum();
+        if all <= 0.0 { continue; }
+        tracts.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mean = tracts.iter().map(|t| t.0 * t.1).sum::<f64>() / all;
+        let mut dearest = (0.0, 0.0);
+        for t in &tracts { if dearest.1 < all * 0.1 { dearest = (dearest.0 + t.0 * t.1, dearest.1 + t.1); } }
+        let lets = Some(&board.wares[(town, facts.ware(facts::Ware::Ground(facts::GroundKind::Farm)))]).and_then(|l| l.price.or(l.slow)).map_or(0.0, |p| p.to_f64() * 10_000.0);
+        // Its own part of what each crop is worth, by the hectares it has on the tracts that leave most.
+        let mut crops: BTreeMap<CropId, (f64, f64)> = BTreeMap::new();
+        for t in &tracts { for (c, ha) in &t.2.crops { let row = crops.entry(*c).or_default(); *row = (row.0 + *ha as f64, row.1 + *ha as f64 * t.0); } }
+        let mut crops: Vec<(CropId, (f64, f64))> = crops.into_iter().collect();
+        crops.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+        let crops: Vec<String> = crops.iter().take(4).map(|(c, (ha, _))| {
+            let sells = facts.crops[*c].gives.first().map(|g| (g.0, Some(&board.wares[(town, facts.ware(facts::Ware::Good(g.0)))]).and_then(|l| l.price.or(l.slow)).map_or(0.0, |p| p.to_f64())));
+            format!("{} {ha:.0} ha{}", facts.crops[*c].name, sells.map(|(g, p)| format!(" at {p:.3} a {}", facts.goods[g].name)).unwrap_or_default())
+        }).collect();
+        // Of the dearest: sales, work, carriage and the rest.
+        let parts = tracts.first().map_or([0.0; 4], |t| t.2.rent_parts);
+        let on_it = tracts.first().map_or(String::new(), |t| t.2.crops.iter().map(|(c, ha)| format!("{ha:.1} ha {}", facts.crops[*c].name)).chain(t.2.herds.iter().map(|(h, n)| format!("{n:.0} {}", facts.herds[*h].name))).collect::<Vec<_>>().join(", "));
+        println!("    {:<16} {mean:>10.2} {:>10.2} {lets:>10.2}  {}; the dearest {parts:.2?} with {on_it}", line.name, dearest.0 / f64::max(dearest.1, 1e-9), crops.join(", "));
     }
 }
 
@@ -475,7 +506,9 @@ impl Watched {
             let is_company = matches!(line.for_whom, Party::Project(p) if p == id);
             let tenth = (line.share_done * 4.0) as i32;
             let now = (line.state, tenth);
-            if self.seen.insert(id, now) == Some(now) || !aloud { continue; }
+            // Once a quarter whoever stands still says why, and what it would take.
+            let still = matches!(line.state, ProjectState::Waiting | ProjectState::Stopped) && (day - line.since) % 91 == 90;
+            if self.seen.insert(id, now) == Some(now) && !still || !aloud { continue; }
             let kind = &setup.facts.way_kinds[plan.kind].name;
             let who = super::follow::called(world, setup, line.for_whom);
             if is_company {
@@ -486,9 +519,23 @@ impl Watched {
                     "  {}  P{} {kind} of {:.1} km, {lanes} lane(s), near {}, for {who}: {:?}, {:.0} % done, bill {:.0}, should bring {:.0} a year, {:.0} hands{why}",
                     written(day), id.0, plan.length_m / 1000.0, board.towns[line.town].name, line.state, line.share_done * 100.0, line.bill.to_f64(), line.a_year.to_f64(), line.hands
                 );
+                if let Some(text) = bill(world, &names, id) { println!("{text}"); }
             }
         }
     }
+}
+
+/// What is still to be paid for a way and to whom, what lies in its purse, and what it waits for.
+fn bill(world: &World, names: &Plain, id: ProjectId) -> Option<String> {
+    let (b, has, begins) = world.bill_of(id)?;
+    let facts = world.facts();
+    let sum = |list: &mut dyn Iterator<Item = f64>| list.sum::<f64>();
+    let all = [b.ground, sum(&mut b.goods.iter().map(|g| g.2)), sum(&mut b.hands.iter().map(|h| h.2)), b.debts];
+    let goods: Vec<String> = b.goods.iter().take(4).map(|(g, n, p)| format!("{} {n:.0} for {p:.0}", facts.goods[*g].name)).collect();
+    let hands: Vec<String> = b.hands.iter().take(2).map(|(t, h, p)| format!("{} {h:.0} h for {p:.0}", facts.trades[*t].name)).collect();
+    let waits = world.why_waits(id).map(|w| format!(" Waits: {}", names.say(w))).unwrap_or_default();
+    let [fields, houses, yards] = b.clears;
+    Some(format!("              has {has:.0}, begins with {begins:.0}; to pay: ground {:.0} (today {:.0} ha of fields {:.0}, houses {:.0}, yards and ways {:.0}), goods {:.0} ({}), hands {:.0} ({}), debts {:.0}; {:.0} weeks.{waits}", all[0], b.fields_ha, fields, houses, yards, all[1], goods.join(", "), all[2], hands.join(", "), all[3], b.weeks))
 }
 
 /// Why somebody let a plan go, as its card says it.

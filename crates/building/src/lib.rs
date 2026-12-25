@@ -92,6 +92,7 @@ pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
 pub use old::{OldWays, Tie, Worn};
 pub use round::among_houses;
+pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
 pub use traffic::Pair;
@@ -234,9 +235,14 @@ impl Building {
         told
     }
 
-    /// Why a way was laid, as whoever laid it said.
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
+    /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.
+    pub fn bill_of(&self, look: &Look, id: ProjectId) -> Option<(BillParts, f64, f64)> {
+        let p = self.project(id)?;
+        Some((p.bill_in_parts(look), p.purse.map_or(0.0, |x| look.books.can_pay(x).to_f64()), p.to_begin(look)))
+    }
+    /// Why a way was laid, as whoever laid it said.
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
 
     pub(crate) fn new_id(&mut self) -> ProjectId {
