@@ -366,7 +366,7 @@ impl Trade {
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::Failed { who: Party::Merchant(id), to, .. } => self.failed(look, *id, *to, tray),
                 Call::Stake { by, purse, town, coin, earns, parts, gains: Some(gains), .. } if coin.is_some() && *parts > 0 => {
-                    purses::for_a_road(&self.houses, look, &purses::List { by: *by, purse: *purse, town: *town, coin: coin.to_f64(), earns: *earns, parts: *parts }, gains, tray);
+                    purses::for_a_road(&mut self.houses, look, &purses::List { by: *by, purse: *purse, town: *town, coin: coin.to_f64(), earns: *earns, parts: *parts }, gains, tray);
                 }
                 // A way made better. One that is new was heard of on the day it was laid.
                 Call::Built { link: Some(link), .. } if look.ways.links.get(*link).is_some_and(|l| look.day - l.opened > 1) => self.hear_way(look, *link),

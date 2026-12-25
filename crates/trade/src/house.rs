@@ -288,6 +288,8 @@ pub(crate) fn days(look: &Look, common: &Common, town: TownId) -> [u8; SERVICES 
 }
 
 impl Shelf {
+    /// Pounds at which a measure of what lies here stands in the books of the house: what was paid for it, or what it fetches if that is less.
+    pub fn held_at(&self) -> f64 { self.paid.min(self.worth.max(self.paid * 0.1)) as f64 }
     pub fn new(look: &Look, town: TownId, good: GoodId, desk: u8) -> Shelf {
         Shelf {
             good,
@@ -481,7 +483,7 @@ impl House {
     pub fn stock(&self, look: &Look) -> f64 {
         self.shelves
             .iter()
-            .filter_map(|s| Some(look.books.has(self.desks[s.desk as usize].store?, s.good).to_f64() * s.paid.min(s.worth.max(s.paid * 0.1)) as f64))
+            .filter_map(|s| Some(look.books.has(self.desks[s.desk as usize].store?, s.good).to_f64() * s.held_at()))
             .sum()
     }
 }

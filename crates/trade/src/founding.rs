@@ -193,11 +193,14 @@ impl Trade {
         // All that is on its way to this desk, whether the books have moved it in yet or not.
         let under = |good: GoodId| p.trips.iter().filter(|t| t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
         let mut handed = Vec::new();
+        // What goes to the daughter house belongs to the same owners as before, and is no loss of the old one: pounds of it.
+        let mut gave = 0.0;
         for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
             let most = look.books.has(store, s.good) - under(s.good) - p.handed_on(store, s.good);
             if most.is_some() {
                 tray.book(p.party(), 0, BookAct::Move { from: store, to: to_store, good: s.good, most, why: Why::Moved });
                 handed.push((store, s.good, most));
+                gave += most.to_f64() * s.held_at();
             }
         }
         if d == 0 {
@@ -206,7 +209,9 @@ impl Trade {
             let (new, old) = (value(&self.houses[child]), value(p));
             let most = look.books.coin(purse).share(new / (new + old).max(1e-9));
             tray.book(p.party(), 0, BookAct::Pay { from: purse, to: to_purse, most, why: Why::Founded });
+            gave += most.to_f64();
         }
+        self.houses[parent].paid_out += gave as f32;
         self.houses[parent].handed.extend(handed);
     }
 
@@ -498,8 +503,14 @@ impl House {
     pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
         // What feeds one family for a year at common work.
         let living = |town: TownId| wage(look, common, town, common.labourer) * cost::year_hours(look, town);
+        // What he adds to all that his shelves mean to sell is a hope. An empty shelf goes on meaning to sell what it cannot get, and
+        // houses with four pounds in the purse and nothing in the store thought for fifteen years that they brought in the living of thirty families. What
+        // has come in stands in the books ([`House::reckon`]), and each shelf has its part of that.
         let margin = self.habit.margin.max(0.0);
-        let brings = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
+        let hopes = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
+        let all_hopes: f64 = self.shelves.iter().map(hopes).sum();
+        let came = if all_hopes > 0.0 { self.gains.max(0.0) as f64 / all_hopes } else { 0.0 };
+        let brings = |s: &Shelf| hopes(s) * came;
         let young = look.day.years_since(self.since) < 2.0;
         if self.worth <= 0.0 && self.shelves.is_empty() && !young {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.nothing") });
@@ -514,8 +525,8 @@ impl House {
                 return;
             }
         }
-        // Where others deal in the same, a shop that does not feed a family for years is given up, and they have its customers.
-        let all: f64 = self.shelves.iter().map(brings).sum();
+        // Where others deal in the same, a shop that has not fed a family in the last year is given up when it has stood for two, and they have its customers.
+        let all = self.gains as f64;
         let others = || self.families.iter().all(|f| common.goods_of(*f).any(|g| common.crowd(self.home(), g).shelves > self.find(g, 0).is_ok() as u16));
         if !young && self.venture.is_none() && all < living(self.home()) * look.given(&LIVES_ON) && others() {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.little") });
