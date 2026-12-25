@@ -1120,6 +1120,11 @@ pub(crate) fn stuff(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, pur
 fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b: &Bench, (purse, store): (PurseId, StoreId), lies: impl Fn(GoodId) -> f64, left: &mut Option<f64>, tray: &mut Tray) {
     let meets = |good: GoodId| town.shelf.meets_today(ctx, ctx.look.facts.ware(facts::Ware::Good(good)));
     if !b.needs.iter().any(|n| meets(n.0)) { return; }
+    // What the bench cannot pay for today it may have on trust. Bread comes first, so its coin stays in the purse as long
+    // as somebody trusts it. Whoever has neither coin nor trust need not reckon what he would take.
+    let trusted = g.trust.a_month.is_some() && g.trust.slate > 0;
+    let left = left.get_or_insert_with(|| ctx.look.books.coin(purse).to_f64());
+    if !trusted && *left <= g.bound as f64 { return; }
     let runs = b.runs_a_week();
     // What a run brings, less all the stuff in it and the hours at what they are worth for
     // rest: so much dearer than now any one thing in it may be, and no more. Without that
@@ -1142,10 +1147,6 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b
         let wants = TIMES.map(|times| (per * runs * if fresh { LAY_IN_FRESH } else { 1.0 + how.weeks(price * times / 1.19 / usual) } - has).max(0.0));
         let want = wants[3];
         if want <= 0.0 { continue; }
-        let left = left.get_or_insert_with(|| ctx.look.books.coin(purse).to_f64());
-        // What the bench cannot pay for today it may have on trust. Bread comes first, so its coin stays in the purse as long
-        // as somebody trusts it.
-        let trusted = g.trust.a_month.is_some() && g.trust.slate > 0;
         let free = (*left - g.bound as f64).max(0.0);
         // What the benches have turned over, and of all else in the purse half at the most: the family eats first.
         let turns = free.min(g.turns as f64);
