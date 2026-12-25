@@ -925,6 +925,20 @@ well:
 * `iso-run view --as-if 1965,combine,sprayer` draws the land as if its farms had such machines. Nothing
   later than horses has been seen in a game that came there by itself.
 
+**What jumps while the eye moves** (`scene/stage/tree.rs`, `draw/patches.rs`), 25 December. Patches change places by degrees,
+the best patch there is shows in each square, and what the eye goes to is made first. `iso-run view --script` takes films of it
+(`roll NAME`). What is left:
+
+* **A wood is somewhere else** when one comes from 20 km nearer than 15: the first size of patch without fields (8 km to 16 km a side) lays woods by
+  a slow chance of 1,700 metres (`zones::from_afar`), and the finer ones where the land really has them, by one of 650. The two fade into one
+  another now, but it is not the same wood. With the finer chance from afar as well the outlines would agree; then every picture from
+  above 15 km looks another way, more finely speckled, and that is Stella's to say.
+* After a great turn of the wheel in 1950 one still looks at large houses for a third of a second to a second before the fine ones are
+  laid on the card. A patch is some 4 MB of ground, since each triangle where two inks meet has corners of its own.
+* A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
+  the most when one goes out.
+* A long pull along the land by a key runs before the fine patches at the edge one goes to.
+
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
   makes.
