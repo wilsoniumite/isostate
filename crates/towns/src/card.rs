@@ -368,8 +368,8 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
     } else if let Some(d) = a.empty_since {
         out.push(number("towns.card.empty_since", d.year() as f64, Unit::Year));
     }
-    if look.board.effects.to(Some(a.town), "law.old_buildings", None).is_some_and(|x| x >= 1.0) {
-        let old: u32 = s.houses.iter().filter(|h| (look.day.year() - h.built) as f64 >= look.given(&OLD_YEARS)).map(|h| h.count).sum();
+    if let Some(from) = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0) {
+        let old: u32 = s.houses.iter().filter(|h| (look.day.year() - h.built) as f64 >= from).map(|h| h.count).sum();
         if old > 0 { out.push(number("towns.card.protected", old as f64, Unit::Count)); }
     }
     out.push(Block::Story);

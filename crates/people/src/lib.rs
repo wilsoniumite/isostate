@@ -62,6 +62,7 @@ mod lends;
 mod life;
 mod living;
 mod making;
+mod mortgages;
 mod moving;
 mod news;
 mod opening;
@@ -76,6 +77,7 @@ mod season;
 mod shelf;
 mod sickness;
 mod stakes;
+mod stands;
 mod stores;
 mod studies;
 mod taking;
@@ -104,6 +106,7 @@ use serde::{Deserialize, Serialize};
 use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
+pub use stands::{Lacks, OpenBench, Seat, listen_to_runs};
 pub use usual::Folk;
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
@@ -170,6 +173,7 @@ pub struct People {
     sea: Sea,
     studies: studies::Studies,
     first: living::First,
+    dearer: living::Dearer,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -211,10 +215,30 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
 }
 
 impl People {
+    /// Where the hours go that people mean to give to their benches, group by group ([`stands`]).
+    pub fn seats(&self, look: &Look) -> Vec<Seat> { self.told(look, |ctx, t, out| for g in &t.groups { stands::seats(ctx, t, g, out) }) }
+    /// What hands could make in each town that is asked for there, and who could do it.
+    pub fn open_benches(&self, look: &Look) -> Vec<OpenBench> { self.told(look, stands::open) }
+    fn told<T>(&self, look: &Look, of: impl Fn(&Ctx, &Town, &mut Vec<T>)) -> Vec<T> {
+        let (kit, ages) = (Kit::new(look.facts, look.givens), Ages::new(look.givens));
+        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+        let mut out = Vec::new();
+        for t in self.towns.iter().filter(|t| !t.gone) { of(&ctx, t, &mut out); }
+        out
+    }
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         opening::open(look, opening, tray)
+    }
+
+    /// Hours a week at the benches of a town by what they make: meant, worked, held up, and for want of what.
+    pub fn waiting(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.towns.get(town.index()).map_or(Vec::new(), making::waiting) }
+    /// How a good stands with the benches of a town, for `iso-run wanted`.
+    pub fn at_home(&self, look: &Look, town: TownId, good: GoodId) -> Option<(String, String)> {
+        let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
+        let ages = Ages::new(look.givens);
+        making::at_home(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages), self.towns.get(town.index())?, good)
     }
 
     fn kit(&mut self, look: &Look) -> Arc<Kit> {
@@ -310,6 +334,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let Some(n) = place_of(groups, *who) else { continue };
         let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
         let Some(step) = bench.steps.get_mut(at) else { continue };
+        if step.digs.is_none() { stands::ran(step.gives[0].0, step.pending * step.hours, *share); }
         let runs = std::mem::take(&mut step.pending) * share;
         // Only what the first step makes is for sale; the rest goes into it.
         if at == 0 {
@@ -501,6 +526,9 @@ impl Part for People {
             }
             face.alive &= !town.gone;
         }
+        // Every town adds up its week on a day of its own, and `touched` is that day. Once a year that is the week of its link.
+        let all: f64 = self.faces.iter().filter(|f| f.alive).map(|f| f.people).sum();
+        self.dearer.day(self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone && t.touched == look.day).filter_map(|(t, f)| Some((t.living.moved()?, f.people))), all, look.given(&given::LOOKS_BACK));
         self.first.day(look.day, self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone).map(|(t, f)| (t.line.real_wage as f64, f.people)));
     }
 

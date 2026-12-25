@@ -403,8 +403,6 @@ base::givens! { pub GIVENS:
     SELLS_AT_ONCE = 0.06, "share", Chosen, "a field and not the farm";
     /// A landlord with less than so many months of his income in his purse sells.
     SELLS_BELOW_MONTHS = 1.5, "months", Chosen, "he has to come to the next quarter day";
-    /// Share of a fenced common that goes to them.
-    FENCED_TO_LORDS = 0.7, "share", Unchecked, "awards went by the land one had already";
     /// Hectares that a full farmyard serves.
     BARN_HA = 40.0, "ha", WorkedOut, "what the `farmyard` of facts/goods/food.toml is written for. The mean farm of England and Wales had 44.7 in 1851 (the census of that year, population tables II, p. lxxxi)";
     /// Years in which a farmyard wears out.

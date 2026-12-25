@@ -307,6 +307,7 @@ impl House {
         } else { ask };
         self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
+        let tag = tag.max(look.board.mints(town, s.good).unwrap_or(Price(0)));
         self.shelves[at].tag = tag;
         if have > 0.0 && tag.0 > 0 && !raw {
             out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount: Amount::from_f64(have), least: tag, each: None, what: None });

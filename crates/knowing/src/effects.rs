@@ -67,7 +67,12 @@ impl Posted {
         }
         page.towns.grow_to(self.towns.len(), Vec::new());
         for (t, lines) in self.towns.iter() {
-            if self.towns_new[t] >= night.day - 1i32 || page.towns[t].len() != lines.len() { page.towns[t].clone_from(lines); }
+            let here = &mut page.towns[t];
+            if self.towns_new[t] >= night.day - 1i32 || here.iter().filter(|l| !l.0.starts_with(OF_LAWS)).count() != lines.len() {
+                here.retain(|l| l.0.starts_with(OF_LAWS));
+                here.extend(lines.iter().cloned());
+                here.sort_by(|a, b| a.0.cmp(&b.0));
+            }
         }
     }
 }

@@ -48,6 +48,7 @@ struct Asked {
     /// How long a building of a kind lasts in a town, by who builds: a hundred half-built cottages
     /// are one question.
     lasts: BTreeMap<(TownId, BuildId, u64), f64>,
+    lets: worth::Lets,
 }
 
 impl Bank {
@@ -123,10 +124,11 @@ impl Bank {
         // Whoever pays on time is left alone, as long as what they borrowed for is at work.
         if self.is_paid(id, deal) && worth::at_work(look, against, deal.from) { return 1.0; }
         let who = worth::head(look, deal.from);
+        let lets = &mut asked.lets;
         *asked.could_pay.entry(who).or_insert_with(|| {
             let (mut has, mut all, mut first) = (worth::Has::default(), 0.0, 0.0);
             for p in worth::family(look, who) {
-                has.join(worth::has(look, p, self.patience));
+                has.join(worth::has(look, p, self.patience, lets));
                 let (loans, before) = worth::owes(look, p);
                 all += loans.iter().map(|l| l.1.to_f64()).sum::<f64>();
                 first += before;

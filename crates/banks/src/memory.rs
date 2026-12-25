@@ -208,6 +208,8 @@ pub(crate) struct Counted {
     pub loans: [u32; 2],
     /// Owed by other banks, with what it put into young ones.
     pub to_banks: Coin,
+    /// The part of that which somebody of its own has with him in another town. It is a day's ride or more from the counter.
+    pub away: Coin,
     /// Owed to savers, and what they have asked for and not got.
     pub savers: Coin,
     pub claims: Coin,
