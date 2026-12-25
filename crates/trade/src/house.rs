@@ -72,7 +72,7 @@ pub(crate) struct House {
     pub broke: judging::Short,
     pub purse_weeks: f32,
     /// What it had when it last counted, and what it has paid out since; a year's gain,
-    /// gliding.
+    /// gliding: from nought when it begins, and each week weighs a fiftieth less than the next.
     pub worth: f32,
     pub paid_out: f32,
     pub gains: f32,
@@ -290,6 +290,15 @@ pub(crate) fn days(look: &Look, common: &Common, town: TownId) -> [u8; SERVICES 
 impl Shelf {
     /// Pounds at which a measure of what lies here stands in the books of the house: what was paid for it, or what it fetches if that is less.
     pub fn held_at(&self) -> f64 { self.paid.min(self.worth.max(self.paid * 0.1)) as f64 }
+    /// So much more comes in, at so many pounds a measure with the way. What was there before stays at what it cost.
+    ///
+    /// Before was once what there ought to be and not what there was. A house that meant to have seventy thousand tonnes of hay
+    /// and had none bought eighty at three hundred pounds each, believed that they had cost it seven, meant to have more of what
+    /// sold so far above that, and had twenty-five thousand pounds less a week later.
+    pub fn takes_in(&mut self, before: f64, new: f64, each: f64) {
+        let before = if self.paid > 0.0 { before.max(0.0) } else { 0.0 };
+        if new > 0.0 { self.paid = ((self.paid as f64 * before + each * new) / (before + new)) as f32; }
+    }
     pub fn new(look: &Look, town: TownId, good: GoodId, desk: u8) -> Shelf {
         Shelf {
             good,
@@ -410,6 +419,14 @@ impl House {
         let s = &self.shelves[at];
         let Some(store) = self.desks[s.desk as usize].store else { return 0.0 };
         (look.books.has(store, s.good).to_f64() - s.under - self.handed_on(store, s.good).to_f64()).max(0.0)
+    }
+
+    /// What this house has of a good at a desk, all of which has its part in what a measure of it cost: what lies there, under seal or not, and
+    /// what is on its way there and still in the store that it leaves.
+    pub fn at_hand(&self, look: &Look, at: usize) -> f64 {
+        let s = &self.shelves[at];
+        let Some(store) = self.desks[s.desk as usize].store else { return 0.0 };
+        (look.books.has(store, s.good).to_f64() - self.handed_on(store, s.good).to_f64()).max(0.0) + (s.road - s.under).max(0.0)
     }
 
     /// What a daughter house gets of a good in a store tomorrow morning.

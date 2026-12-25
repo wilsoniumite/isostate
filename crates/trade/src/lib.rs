@@ -70,6 +70,7 @@ use flows::{Flows, Passing};
 use house::{Event, House, Out, RUN, Seat};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use ways::{Detours, NodeWhat, Reaching, RoutesFrom, WayAct, WayDone, When};
 
@@ -139,7 +140,7 @@ impl Trade {
     /// What goes over each way in a day by the plan of the first day, tonnes and people each way, for a
     /// year in which so many times as much went from town to town.
     pub fn usual_passing(&mut self, look: &Look, year: &[board::TownYear], scale: f64) -> Vec<(LinkId, [f32; 2], [f32; 2])> {
-        let mut out: std::collections::BTreeMap<LinkId, ([f32; 2], [f32; 2])> = Default::default();
+        let mut out: BTreeMap<LinkId, ([f32; 2], [f32; 2])> = Default::default();
         let days = base::calendar::DAYS_IN_YEAR as f64;
         self.travels = Table::filled(look.board.towns.len(), Vec::new());
         let route = |a: TownId, b: TownId, loads: bool| look.board.routes.get(a).and_then(|r| if loads { r.loads.get(b) } else { r.people.get(b) }).and_then(|r| r.as_ref());
@@ -449,6 +450,8 @@ impl Trade {
 
     /// Everything bought and sold today.
     fn hear_trades(&mut self, look: &Look, done: &Done, passing: &mut Passing, tray: &mut Tray) {
+        // A house buys a good of many on one day, and all of it lies in the store by now. So it is written down in one sum.
+        let mut bought: BTreeMap<(u32, TownId, GoodId), (Amount, Coin)> = BTreeMap::new();
         for t in &done.trades {
             let ware = look.facts.wares[t.ware];
             if let Party::Merchant(id) = t.seller {
@@ -472,10 +475,13 @@ impl Trade {
                     (Some(Seat::House(at)), Ware::Good(good), _) => {
                         self.common.crowd_mut(t.town, good).new[0] += t.amount.to_f64() as f32;
                         let service = self.common.services.iter().position(|s| *s == Some(good));
-                        let h = &mut self.houses[at as usize];
                         match service {
-                            Some(i) => h.served(t.town, i, good, t.amount, tray),
-                            None => h.bought(look, t.town, good, t.amount, t.coin),
+                            Some(i) => self.houses[at as usize].served(t.town, i, good, t.amount, tray),
+                            None => {
+                                let sum = bought.entry((at, t.town, good)).or_insert((Amount::NONE, Coin::NONE));
+                                sum.0 += t.amount;
+                                sum.1 += t.coin;
+                            }
                         }
                     }
                     (Some(Seat::House(at)), Ware::Loan(_), Some(deal)) if matches!(look.books.deal(deal).terms, books::Terms::Loan { .. }) => self.houses[at as usize].loans.push(deal),
@@ -493,6 +499,7 @@ impl Trade {
                 }
             }
         }
+        for ((at, town, good), (amount, coin)) in bought { self.houses[at as usize].bought(look, town, good, amount, coin); }
     }
 
     /// Whoever goes from one town to another on his own feet buys nothing of anybody, so no trade
@@ -594,15 +601,14 @@ impl House {
         self.desks[d].due[0] += amount.to_f64() as f32 * counter_h;
     }
 
+    /// All that was bought of a good at one desk today.
     fn bought(&mut self, look: &Look, town: TownId, good: GoodId, amount: Amount, coin: Coin) {
         let Some(d) = self.desk_in(town) else { return };
         let Ok(s) = self.find(good, d as u8) else { return };
-        let s = &mut self.shelves[s];
-        let (new, each) = (amount.to_f64(), coin.to_f64() / amount.to_f64().max(1e-9));
-        // What lies there already was bought at the old price.
-        let old = (s.want as f64 - new).max(new);
-        s.paid = if s.paid > 0.0 { ((s.paid as f64 * old + each * new) / (old + new)) as f32 } else { each as f32 };
-        s.stirred = look.day;
+        let new = amount.to_f64();
+        let before = self.at_hand(look, s) - new;
+        self.shelves[s].takes_in(before, new, coin.to_f64() / new.max(1e-9));
+        self.shelves[s].stirred = look.day;
     }
 
     /// A clerk or a shop hand has come and done the work: it is used on the spot.
