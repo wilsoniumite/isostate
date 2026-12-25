@@ -328,6 +328,10 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
 /// does who has not begun yet (`prospect::otherwise`): so large as the works needs it, and paid by what it lays out for the stuff today.
 fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: f64, usual: f64) -> Option<Prospect> {
     let look = eye.look;
+    // One that the firm has already, or is having dug, was made as large as it needs. Whether to dig more there, or to go on where it
+    // stands cold, is for that pit to think about.
+    let firm = eye.all.works[eye.but?].firm;
+    if eye.all.firms[firm].works.iter().map(|o| &eye.all.works[*o]).any(|o| o.good == good && o.state != WorksState::Gone && !mine::is_spent(o, &eye.all.dug, look)) { return None; }
     let earnest = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].earnest).flatten()?.to_f64();
     if earnest >= usual * look.given(&CHEAPER_BOUGHT) || !look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) { return None; }
     let mut lodes: Vec<(f64, BedId, TownId, Spot)> = mine::lodes_of(look, good, &place.towns).into_iter().filter_map(|(bed, town, at)| Some((if town == place.town { 0.0 } else { cost::carriage(look, town, place.town, good)? }, bed, town, at))).collect();
