@@ -14,6 +14,8 @@
 //!   are to be had, and elsewhere the same work is done by hand and takes longer.
 //! * Stopping one wall short: what turns out dearer is shared by the lender and by whoever
 //!   it is built for.
+//! * The coin of a whole country lying on sites where nothing goes forward: whoever builds takes it home
+//!   while his house waits for doors, and brings it again when they are there.
 
 use crate::bill::{self, CRUMB, Stage, UNIT, put};
 use crate::buying::{self, Buyer};
@@ -37,6 +39,9 @@ pub mod tag {
     pub const STREET: u32 = 4;
     pub const LINK: u32 = 5;
     pub const NODE: u32 = 6; // and 7
+    /// Coin that goes home while the work stands still, and coin that comes again for it.
+    pub const HOME: u32 = 8;
+    pub const AGAIN: u32 = 10;
     pub const OTHER: u32 = 9;
     pub const STAKE: u32 = 1000;
 }
@@ -146,6 +151,10 @@ pub struct Project {
     pub unforeseen: Unforeseen,
     /// What its owner has put in so far.
     pub paid_in: Coin,
+    /// And what of that its owner has taken home again while the work stood still. He owes it to the work.
+    pub at_home: Coin,
+    /// The day on which the work began.
+    pub risen: Option<Day>,
     /// Since when its purse has been low.
     pub low_since: Option<Day>,
     pub used: Vec<(GoodId, f64)>,
@@ -179,19 +188,42 @@ pub struct Project {
 
 /// What is the same today for all projects, of which there are tens of thousands: on whom it falls to
 /// look at what they owe and to read their plan again, and which goods are to be had in a town.
-pub struct Today { owes: Turns, reads: Turns, had: Vec<OnceLock<Vec<bool>>> }
+pub struct Today { owes: Turns, reads: Turns, had: Vec<OnceLock<bool>>, goods: usize }
 
 impl Today {
     pub fn of(look: &Look) -> Today {
-        let had = look.board.towns.ids().map(|_| OnceLock::new()).collect();
-        Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had }
+        let goods = look.facts.goods.len();
+        Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had: vec![OnceLock::new(); look.board.towns.len() * goods], goods }
     }
     /// The answer of [`cost::is_to_be_had`].
     fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
-        match self.had.get(town.index()) {
-            Some(had) => had.get_or_init(|| look.facts.goods.ids().map(|g| cost::is_to_be_had(look, town, g)).collect())[good.index()],
-            None => cost::is_to_be_had(look, town, good),
-        }
+        let ask = || cost::is_to_be_had(look, town, good);
+        self.had.get(town.index() * self.goods + good.index()).map_or_else(ask, |had| *had.get_or_init(ask))
+    }
+}
+
+/// What has to be looked at to see that a plan has nothing to do today, side by side for all of them. Each plan lies in a box of its own, and most
+/// of those that wait for a lender, or stand still without a penny, do something on their weekday and on the day on which loans are made and
+/// on no other. To open six thousand boxes for that and shut them again took as long as all that was done with what lay in them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Nap {
+    sleeps: bool,
+    /// The days of a week on which there may be something to do, a bit for each: in any case, and if there is more in its purse than what is
+    /// spoken for.
+    days: u8,
+    markets: u8,
+    key: Key,
+    purse: Option<PurseId>,
+    spoken: f64,
+}
+
+impl Nap {
+    pub fn sleeps(&self) -> bool { self.sleeps }
+    /// Is there nothing for it to do today either?
+    pub fn goes_on(&self, look: &Look, today: &Today) -> bool {
+        let today_in = |days: u8| days >> look.day.of_week() & 1 == 1;
+        self.sleeps && !today_in(self.days) && !today.owes.is(self.key) && !today.reads.is(self.key)
+            && (!today_in(self.markets) || self.purse.is_none_or(|p| look.books.can_pay(p).to_f64() <= self.spoken))
     }
 }
 
@@ -231,7 +263,7 @@ impl Project {
                     if short > 0.0 { prices::good(look, self.town, *g).unwrap_or(0.0) * short } else { 0.0 }
                 })
                 .sum();
-            let paid: f64 = takes.hours.iter().map(|(t, h)| prices::wage(look, self.town, *t) * h).sum();
+            let paid: f64 = cost::wages(look, self.town, |of| takes.hours.iter().map(|(t, h)| of(*t) * h).sum());
             bought + paid + self.debts * weeks.min(self.weeks_left())
         })
     }
@@ -348,9 +380,25 @@ impl Project {
             Phase::Rising | Phase::Stopped => {
                 if today.reads.is(self.key) { self.read_again(look, tray); }
                 if self.over.is_none() && !self.halted { self.go_on(look, tray); }
+                if self.halted && self.over.is_none() && self.is_weekday(look.day) && let Some(purse) = self.purse { self.takes_home(look, tray, purse, self.keeps_by(look)); }
             }
             Phase::Ending(step) => self.end_step(look, tray, step),
         }
+    }
+
+    /// Whether it can sleep from tonight, by what it does on its days ([`Project::gather`], [`Project::go_on`]). Not while somebody
+    /// has still to be told of it.
+    pub fn nap(&self, look: &Look) -> Nap {
+        let purse = match self.phase {
+            Phase::Gathering if self.ground.elsewhere.is_none() => None,
+            Phase::Rising | Phase::Stopped => self.purse.filter(|_| !self.halted),
+            _ => return Nap::default(),
+        };
+        if self.over.is_some() || self.fresh { return Nap::default(); }
+        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0)));
+        // Whoever would rather have something else asks for it every day ([`Project::ask_round`]).
+        let markets = if purse.is_none() { 0 } else if self.asks_round() { !0 } else { self.stages.market_days(look, self.town) };
+        Nap { sleeps: true, days, markets, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
     }
 
     /// For the lines of old, which are laid on one evening: what was asked for was asked for a day sooner,
@@ -378,16 +426,26 @@ impl Project {
             self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
             let coin = look.books.can_pay(purse).to_f64();
             if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
+            // To buy that one thing with as soon as somebody has it. The rest can wait elsewhere.
+            if self.is_weekday(look.day) { self.takes_home(look, tray, purse, nowhere[0].1 * nowhere[0].2); }
             return;
         }
         self.why = None;
         let needs = self.to_begin(look);
-        if look.books.can_pay(purse).to_f64() >= needs * 0.99 {
+        let has = look.books.can_pay(purse).to_f64();
+        let at_home = self.has_at_home(look).to_f64();
+        if has >= needs * 0.99 {
             self.go_to_the_ground(look, tray);
+        } else if has + at_home >= needs * 0.99 {
+            if self.is_weekday(look.day) { self.brings_again(look, tray, purse, needs - has); }
         } else {
-            let short = needs - look.books.can_pay(purse).to_f64();
+            let short = needs - has - at_home;
             self.borrow(look, tray, short);
-            if self.is_weekday(look.day) { self.add_to_it(look, tray, purse, short); }
+            if self.is_weekday(look.day) {
+                self.add_to_it(look, tray, purse, short);
+                // And until a lender comes what he has put together lies better at home. What was lent already stays.
+                if self.debts(look) <= 0.0 { self.takes_home(look, tray, purse, 0.0); }
+            }
         }
     }
 
@@ -579,6 +637,7 @@ impl Project {
     /// A day of the work itself: buying, hiring, borrowing, and once a week building.
     fn go_on(&mut self, look: &Look, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
+        self.risen.get_or_insert(look.day);
         if self.is_weekday(look.day) { self.look_at_machines(look); }
         let has = look.books.can_pay(purse).to_f64();
         let wages = self.wages_a_week();
@@ -593,7 +652,7 @@ impl Project {
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
         let lost = self.week_lost(look) * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town).iter().map(|n| &n.1), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost); }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
@@ -615,16 +674,75 @@ impl Project {
 
         let borrows = self.is_loan_day(look);
         if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
-            let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
+            let short = self.keeps_by(look) - has;
             if short <= 0.0 { self.low_since = None; }
-            if short > 0.0 && borrows { self.borrow(look, tray, short); }
-            if short > 0.0 && self.is_weekday(look.day) { self.ask_the_owner(look, tray, purse, has); }
+            // While it waits for something that nobody sells, coin is not what it lacks.
+            let waits = self.phase == Phase::Stopped && self.why.as_ref().is_some_and(|w| w.word != Word::new("building.stopped.no_coin"));
+            if short > 0.0 && borrows && !waits { self.borrow(look, tray, short); }
+            if short > 0.0 && self.is_weekday(look.day) && !waits {
+                if self.at_home.is_some() { self.brings_again(look, tray, purse, short); } else { self.ask_the_owner(look, tray, purse, has); }
+            }
         }
 
         if self.is_weekday(look.day) {
             self.build(look, tray);
             self.judge(look, tray);
+            let keeps = self.keeps_by(look);
+            self.takes_home(look, tray, purse, keeps);
         }
+    }
+
+    /// Pounds that it keeps by it: for the work of eight weeks at the pace at which it has really gone, and never for less than a fortnight's. A
+    /// house that has been a year over the work of a month will not need the coin for the rest of it by next Friday.
+    fn keeps_by(&self, look: &Look) -> f64 {
+        if self.halted { return self.arrears(look); }
+        let ahead = look.given(&given::RUNS_LOW);
+        let gone = self.risen.map_or(0.0, |d| (look.day - d) as f64 / 7.0);
+        let all: f64 = self.stages.iter().map(|s| s.weeks).sum();
+        let pace = ((all * self.share_done() + ahead) / (gone + ahead)).min(1.0);
+        self.takes(look, 2.0 + (ahead - 2.0).max(0.0) * pace) + self.arrears(look)
+    }
+
+    /// Whoever builds pays as the work goes forward. What waits on the site for boards that nobody has is of no use there, and he has
+    /// better things to do with it: he pays back what was lent, for that costs him interest, and takes the others home until they
+    /// are wanted ([`Project::brings_again`]).
+    ///
+    /// From 1900 on, 7,400 building sites held two thirds of all the coin of a country by the end of the second year, nine in ten of them without
+    /// a hand at work, for want of boards and pipes. Nobody else had any left to buy with: the corn lay in the barns at a third of its
+    /// price, and whoever had made anything but corn went hungry beside it.
+    ///
+    /// A works that is still being built has nothing but this to do, nor has a company, and its coin stays where its owners have put it.
+    fn takes_home(&mut self, look: &Look, tray: &mut Tray, purse: PurseId, keeps: f64) {
+        const MONTH: i32 = 28;
+        if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) || self.plan.purse == purse { return; }
+        // Once a month: some of it may be on its way.
+        if (look.day - self.since) / 7 % (MONTH / 7) != MONTH / 7 - 1 { return; }
+        let over = Coin::from_f64(look.books.coin(purse).to_f64() - keeps);
+        // Nobody walks across the town for less than a tenth of it.
+        if over.to_f64() < 1.0f64.max(0.1 * keeps) { return; }
+        let mut left = over;
+        for id in look.books.owes(self.party()) {
+            let deal = look.books.deal(id);
+            let Terms::Loan { owed, .. } = deal.terms else { continue };
+            let back = left.min(owed);
+            if deal.ended.is_some() || !back.is_some() { continue; }
+            tray.book(self.party(), tag::OTHER, BookAct::Settle { deal: id, coin: back });
+            left -= back;
+        }
+        let theirs = left.min((self.paid_in - self.at_home).at_least_none());
+        if !theirs.is_some() || look.books.get_purse(self.plan.purse).is_none() { return; }
+        tray.book(self.party(), tag::HOME, BookAct::Pay { from: purse, to: self.plan.purse, most: theirs, why: Why::Moved });
+    }
+
+    /// What was taken home is wanted again.
+    fn brings_again(&self, look: &Look, tray: &mut Tray, purse: PurseId, short: f64) {
+        let most = Coin::from_f64(short).min(self.has_at_home(look));
+        if most.is_some() { tray.book(self.party(), tag::AGAIN, BookAct::Pay { from: self.plan.purse, to: purse, most, why: Why::Founded }); }
+    }
+
+    /// Of what its owner took home, what he has still and could bring again. Not while he goes hungry.
+    fn has_at_home(&self, look: &Look) -> Coin {
+        if !self.at_home.is_some() || !self.owner_spares(look).is_some() { Coin::NONE } else { self.at_home.min(look.books.can_pay(self.plan.purse)) }
     }
 
     /// The purse has been low for a fortnight, and no lender has filled it. What a work
@@ -750,7 +868,6 @@ impl Project {
         let yard = self.yard?;
         self.stages.needs(look, self.town)
             .iter()
-            .map(|n| n.1)
             .filter(|n| n.holds_up && n.soon[0] > UNIT)
             .map(|n| (n.good, look.books.has(yard, n.good).to_f64() / n.soon[0]))
             .filter(|g| g.1 < 0.3)
@@ -809,10 +926,11 @@ impl Project {
         self.fresh = true;
     }
 
+    fn asks_round(&self) -> bool { !self.rather.is_empty() && self.share_done() <= 0.5 }
     /// Asks at the market for what it would rather be built of and nobody here sells. If somebody
     /// has it after all, the rest of the plan is drawn up again with that.
     fn ask_round(&mut self, look: &Look, tray: &mut Tray, free: f64) {
-        if self.rather.is_empty() || self.share_done() > 0.5 { return; }
+        if !self.asks_round() { return; }
         if self.is_weekday(look.day) && self.rather.iter().any(|r| cost::is_to_be_had(look, self.town, r.0)) { return self.draw_again(look); }
         if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &self.rather, free); }
     }

@@ -137,6 +137,9 @@ impl Laid {
             Sheet::Ground => (&mut self.patch.ground, &mut self.ground_cloth),
             Sheet::Water => (&mut self.patch.water, &mut self.water_cloth),
         };
+        // The water counts as much as its bed. Over a deep sea it lies far above it, and by the bed alone a
+        // patch was taken to be out of view while its water was in the middle of it: a hole in the sea.
+        self.patch.tall_m = [self.patch.tall_m[0].min(at[1]), self.patch.tall_m[1].max(at[1])];
         mesh.points.push(at);
         mesh.faces.push(looks);
         mesh.tract.push(tract.0);
@@ -150,8 +153,6 @@ impl Laid {
     fn join(&mut self, mesh: &GroundMesh) {
         let first = self.patch.ground.points.len() as u32;
         for i in 0..mesh.points.len() {
-            let high = mesh.points[i][1];
-            self.patch.tall_m = [self.patch.tall_m[0].min(high), self.patch.tall_m[1].max(high)];
             let cloth = self.cloth(Cloth::Plain(mesh.inks.get(i).copied().unwrap_or_default()));
             let tract = TractId(mesh.tract.get(i).copied().unwrap_or(u32::MAX));
             self.corner(Sheet::Ground, mesh.points[i], mesh.faces.get(i).copied().unwrap_or([0.0, 1.0, 0.0]), cloth, [0; 2], tract);

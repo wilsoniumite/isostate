@@ -29,7 +29,10 @@ pub(crate) fn weight_t(good: &raw::Good) -> f64 {
 /// A recipe that names its fuels knows its own furnace: it may warm the air first, or keep
 /// the smoke from the metal. It is believed as far as the thing named burns at all. Where
 /// nobody is named, anything serves that gets hot enough; only a metal freed from its ore
-/// lies in the fire itself and asks for a clean one.
+/// lies in the fire itself and asks for a clean one. But no fire is fed with what it is lit to make: that would take more
+/// than it gives. Current counts as a fuel, for a furnace with glowing rods, and where it was thought cheaper than coal every power
+/// station waited for current to heat its boilers with. Not one of them ran from the first month of 1900 on, and in the
+/// fourth 176 works stood still for want of it.
 pub(crate) fn serving(draft: &Draft, fuels: &BTreeMap<String, Burns>, families: &BTreeMap<String, String>) -> Vec<String> {
     if draft.heat_mj <= 0.0 {
         return Vec::new();
@@ -41,7 +44,7 @@ pub(crate) fn serving(draft: &Draft, fuels: &BTreeMap<String, Burns>, families: 
     let smelts = is(&draft.main, "metal") && draft.takes.keys().any(|key| is(key, "ore"));
     fuels
         .iter()
-        .filter(|(_, b)| b.reaches_c >= draft.heat_c && (!smelts || b.smoke <= CLEAN.value))
+        .filter(|(key, b)| **key != draft.main && b.reaches_c >= draft.heat_c && (!smelts || b.smoke <= CLEAN.value))
         .map(|(key, _)| key.clone())
         .collect()
 }
