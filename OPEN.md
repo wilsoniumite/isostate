@@ -77,9 +77,49 @@ each in the code first: some were done by their owner in the same hour.
   spring*, and saw when his neighbours had sown too much but not when they had sown too little. *Beasts were reckoned at the cheapest kind of corn*, of which there was a sack, and ate wheat in a dearth.
   *A town burned small trees only* (b).
   **What it costs.** Corn is dearer in the first two years than it was, for nobody throws it away, and more go hungry then on planets 5 and 7, all of them in towns where corn is on offer (1,570 and 1,670 died of hunger in 1750 and 1751 on planet 5, luck 1, and 600 and 1,080 without the piece). At the
-  end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time: Cuthfork on planet 5 (luck 2) had 10,700 of the 12,700 in September 1751, with groundnuts at 1.37 pounds and at 0.76 in Blackford, 120 km off by road, where
-  they lay in heaps. A part of it was the farms' own doing: they held what their fields bear against all that the town uses and forgot what comes by cart, so a kept tonne of groundnuts was worth 18.70 pounds to them in June 1750 where it
-  fetched 7.62 (the second reader's mend: `TownFarm::carts`; it is worth 6.58 at a price of 6.61 now. In the worst month of 1750 4,300 went hungry on that ground instead of 8,500, in that of 1751 11,400 instead of 8,500). The rest is trade: twelve houses each send a cartload more from week to week, or think that others have sent enough (`iso-run gaps --says`).
+  end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time, beside corn that costs less in the next. A part of it was the farms' own doing: they held what their fields bear against all that the town uses and
+  forgot what comes by cart, so a kept tonne of groundnuts was worth 18.70 pounds to them in June 1750 where it fetched 7.62 (the second reader's mend: `TownFarm::carts`).
+  **Hunger beside corn** (`bread_moves`, 25 December). `iso-run dearth` tells two things apart that look alike: who is hungry where bread would cost at least 15 in 100 less if somebody brought it, and who is hungry at a price that no cart would lower, for want of coin.
+  *The carts.* A gap stayed open because each merchant took everything on the road for more than usual: a town that lives by carts has so many on the road at any time that nobody ever thought of one more, and all knew of every cart everywhere on the day it left. Now each goes by the loads
+  he has heard of, beyond those of a usual month (`Common::coming`), and reckons with people who leave the dear corn for his (`trade/beside.rs`). He acts on it every week and not on a quarter of it, puts out what is to go until the next cart comes and not half of that, and sends no corn
+  to another town to lie there until the harvest (two desks of one house sent the same maize to and fro; of all food that was carried 10 in 100 went both ways within a month on planet 5 and 20 in the cool country, and 3 to 11 and 6 to 18 do now). Planet 3, 1750 to 1752, the same program with merchants as they were and as they are:
+
+  | luck | months of hunger beside cheaper bread, thousands | all months of hunger | alive at the end of 1752 | bread above what bringing it would cost, on the mean of all people |
+  |---|---|---|---|---|
+  | 1 | 165 -> 54 | 191 -> 98 | 382,300 -> 385,000 | 21 -> 9 in 100 |
+  | 2 | 128 -> 59 | 149 -> 86 | 375,600 -> 377,100 | 14 -> 9 |
+  | 3 | 284 -> 112 | 339 -> 155 | 378,700 -> 381,900 | 25 -> 10 |
+  | 6 | 122 -> 69 | 145 -> 96 | 374,300 -> 375,900 | 17 -> 8 |
+
+  On planets 5 and 7 and in the cool country the gaps close as well (from 11 to 7 or 8 in 100, eight runs of two years), but there most hunger is want of coin, and how much of it there is depends on whether one trade of a town has work: a single group of four thousand spinners
+  is more than all the others. Of the hungry there no figure for a single run says anything.
+  *The parish* passed by whoever had a week's corn in his rick, though a sixty-fifth of a rick is threshed in a day, and families starved beside the flour of their own bench. With both mended there were 263,000 months of hunger on those eight grounds in 1750 and 1751 where there had been 358,000.
+  All of it beside the main of that morning, 1750 to 1753, thousand months of hunger and people alive at the end: planet 3 (luck 6) 222 -> 128 and 376,700 -> 382,700; planet 5 (lucks 1 and 2) 59 -> 45 and 311,100 -> 312,600, 101 -> 60 and 309,900 -> 312,000; planet 7 (luck 2) 51 -> 14 and
+  199,000 -> 199,800; the cool country (luck 2) 191 -> 78 and 400,600 -> 405,200. Lived on to the end of 1756: 345,000 -> 364,500 in the cool country (luck 6), 389,500 -> 398,700 on planet 3 (luck 6), 323,300 -> 325,800 on planet 5 and 208,400 -> 209,100 on planet 7 (luck 2 each). More newcomers in trade give up (70 to 110 in four years before, 140 to 200 now). From 1900 on, two years, three runs: 1,200 to 2,500 more alive, and bread up to a third dearer on the mean of all, since the towns that
+  have it cheap no longer keep it. The real wage reads lower there (0.45 to 0.65 where it was 0.62 to 0.89); see below for what that figure is worth.
+  **Beside the mains of 25 December** (both with heard hope and the mends of the parish; the second with masters in their shops), lived by the second reader, 1750 to 1752. Thousand months of hunger by the price, as above; how much dearer bread is than bringing it would make it; and who is alive at the end of 1752:
+
+  | main -> with the piece | beside cheaper bread | where it would not be cheaper | bread too dear by | alive | merchants that gave up |
+  |---|---|---|---|---|---|
+  | main of one o'clock, 17 grounds | 1,322 -> 870 | 816 -> 844 | 12 -> 7 in 100 | 6,071,700 -> 6,079,600 | 907 -> 1,515 |
+  | with masters, 19 grounds | 1,275 -> 920 | 632 -> 871 | 20 -> 11 | 6,857,300 -> 6,866,400 | 1,404 -> 2,110 |
+  | of these planet 3, lucks 1 to 8 | 875 -> 623 | 217 -> 305 | 27 -> 15 | 3,040,400 -> 3,047,400 | 590 -> 844 |
+  | planet 5, lucks 1 to 4 | 102 -> 80 | 65 -> 79 | 18 -> 12 | 1,228,500 -> 1,227,800 | 272 -> 432 |
+  | planet 7, luck 2 | 6 -> 7 | 18 -> 16 | 11 -> 6 | 196,100 -> 196,200 | 56 -> 73 |
+  | cool country, lucks 1 to 6 | 291 -> 211 | 332 -> 471 | 13 -> 8 | 2,392,300 -> 2,394,900 | 486 -> 761 |
+
+  What is sure is the price: bread came nearer to what bringing it costs on all nineteen grounds. All hunger together falls by a fifth on the first main and by 6 in 100 on the second, there on thirteen grounds of the nineteen, and two grounds with a dearth of their own (planet 3 luck 3, cool country luck 2) took back more than half of what the others won: one run on one ground says nothing. Half as many merchants again give up.
+  *Do more people want coin?* The third column seems to say so, and it is the yardstick. Whoever has nothing in his purse was counted as hungry because nobody brought corn as long as the bread of his town was dear, and as hungry for want of coin as soon as the carts had come. Counted group by group, those who had not
+  a week's bread in the purse even at what bringing it would make it cost were half of all the hungry before (977,000 months on the nineteen grounds) and are half of them now (884,000). `iso-run dearth` tells it at the end of each year. That half is no matter of trade.
+  *A dearth of a whole town* is what is left beside it: Mirestaithe (planet 3, luck 3) had food for five days in its homes and for less than one in its barns in December 1751, 30,000 of 48,000 hungry, with half a pound a head in their purses, and bread at 1.45 where bringing it would have cost 1.55. Merchants there held four weeks of the least and
+  asked two to five pounds for most of what they put out. Nobody had seen in September that the town would run out.
+  Too much is sent now and then, as it should be: at the end of a year 2 to 19 in 100 of the food on merchants' shelves is worth less there than they paid for it (four grounds), but in the dearest town hardly ever (Badgerholt, planet 3 luck 6: 2 of 465 shelves in nineteen months).
+  *What is left.* (1) Bread is still 11 in 100 dearer than bringing it would make it, and in the worst town 20 to 25. The brake on a merchant's purse (`House::pinch`) goes by the mean of what he wished to lay out: a house of Badgerholt (planet 3, luck 6) wanted dung, tea and camels for thousands of pounds in
+  October 1751, got next to none, and until the new year left alone whatever brought less than nine tenths, with six thousand pounds in its purses and four to five thousand hungry in its town. Two other brakes were tried, one by what he really pays and one by the wishes of this week alone. Both left more people hungry
+  (639,000 months for 435,000 on planet 3), since a house that keeps its coin for what brings most brings corn to a dear town first. (2) What a house means to sell stands in the same figure as what it sells (`Shelf::sells`), so in Badgerholt in December 1751 45 houses together believed that they sold 4.4 days' food of the town a week where it bought 1.9 of them. The second reader told the two apart (a share of the gap, reckoned anew each week and never added to the sales; the price asked by the sales alone) and lived the eight grounds: 1,131,000 months of hunger for 1,106,000, bread 9.5 in 100 dear for 8.5. No better, so it was taken back: the belief is wrong, and it is not what keeps bread dear. (3) A merchant does not see that a town will run out before its harvest: he sends when the
+  price has risen, and the corn comes some weeks later (Oldholt in the cool country in September 1751, with an earlier state of the piece). (4) A quarter of what the parish and kin gave one group in the winter of 1751 went to its landlords: relief is reckoned in bread, and the landlord comes first. (5) More houses ask for partners in vain. (6) Farmers sell in one
+  market all year, though the next may pay half as much again: nobody takes a cartload there. On foot it does not pay: a sack on the back costs some ten hours' wage less there and is two days on the road, so whoever has work stays, and whoever has none has no coin for it either.
+  *Riots, a council that buys corn, a price for bread set by law:* the law knows none of them, and nobody does anything of the kind. The parish makes up the loaf (page 12), and that is all.
   **The real wage** of 1900 and 1990 reads lower with the piece (1.00 and 1.06 where it was 1.24 and 1.09; 1.18 and 1.10 where it was 1.58 and 2.26; planet 7, lucks 1 and 2). It says nothing of who can buy more: each run measures it beside the mean of its own first year (`people/living.rs`, `First`), and
   corn that no longer falls within that year does not raise it. At the end of 1990 (luck 2) wheat, maize, flour, bread, meat and milk all cost less with the piece.
   **The cool country** still loses people in 1755 and 1756, and lived on until 1760 it has a third dearth then (92,100 hungry). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
@@ -180,7 +220,7 @@ each in the code first: some were done by their owner in the same hour.
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
   middle one, but each town's own frights still weigh most. (Nor is it, by now, for the fear of losing coin: *What others have been through*, h.) (j) A harvest that failed in the largest town of a region of 1850
   moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
-  A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town and what is on the road to it (`Common::crowd`), what each market
+  A second pair of eyes added: (k) still known everywhere on the same day: what each market
   in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
@@ -1165,7 +1205,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
   9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
   ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
   1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
-  with some 2,400 orders. Tried and left out: threads of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
+  with some 2,400 orders. A second reader's five flights by turns say less: 14.6 for 15.7 in 2015 and 14.3 for 14.2 in 1955. Tried and left out: threads
+  of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
 * Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
   (`Stage::under`, `looks/just_opened.txt`).
 
@@ -1173,10 +1214,12 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 * Nobody drives on a slip road. Cars go along the links of the ways, and those meet in the node: they go round the island of a
   roundabout, and over the bridge at a crossing.
-* A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
-  the level, and so does a road of which only one side reaches the node.
-* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, near
-  46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
+* **Most roads still cross a motorway on the level.** Of 78 nodes where a road meets a motorway that goes on, 17 have a bridge and slip roads in planet 5
+  begun in 2015 (`--quick --cut 120,160`), and 9 of 64 begun in 1955. At nearly all the others the two meet at less than 45 degrees, where a bridge would have to be
+  longer than 180 metres; at some the bank would stand where houses are, or the road ends before it is down again. In life the road is bent so that it crosses
+  square. That would have to be done in `ways`, when a motorway is laid over a road, or its line drawn otherwise near the crossing by `scene`.
+* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, as 0.13.0
+  made it, near 46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
   the line, and both were there before junctions were drawn.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
@@ -1186,11 +1229,13 @@ the best patch there is shows in each square, and what the eye goes to is made f
   hectare has no room beside its bandstand.
 * The crevasses of a glacier are blue strokes along its heights, in groups, and from 6 km they look a little like contour lines.
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
-* Dust goes by the usual weather of the month and not by whether it rained today.
+* Dust goes by the usual weather of the month, as the rain in the picture does, and not by whether it rained today: there is none in a month of 40 mm or more.
 
 * Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
   piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
-  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them.
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them. On planet 7 the 9 km lie in
+  pieces of one or two, so the only canyon that one would call so was seen on planet 5 (19.15,59.63). Dry blocks that keep their flat top while one river saws
+  down are still not a thing that the ages make on purpose.
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now

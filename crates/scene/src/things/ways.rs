@@ -167,7 +167,10 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
             let lock = course.locks.iter().any(|l| (l.at - middle).abs() < l.half);
             // From afar a bank is not seen, and what lies on the land is all there is.
             let formed = course.formed.iter().any(|f| f[0] < middle && middle < f[1]);
-            let lies = b.detail == Detail::Far || (laid.medium != Medium::Canal && !formed && before.off.abs() < given::LIES_M.value as f32 && now.off.abs() < given::LIES_M.value as f32);
+            // Before a roundabout it leaves the land by so little at first that nobody sees a step there.
+            const NO_STEP_M: f32 = 0.15;
+            let least = if formed { NO_STEP_M } else { given::LIES_M.value as f32 };
+            let lies = b.detail == Detail::Far || (laid.medium != Medium::Canal && before.off.abs() < least && now.off.abs() < least);
             if held || lock {
                 flat(b, laid, &mut run);
                 // What is laid on the land goes on over a bridge, as wide and in the same bend.
@@ -259,6 +262,8 @@ fn raised(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, from: &Secti
     for (k, side) in [1.0, -1.0].into_iter().enumerate() {
         let (a, c) = (edge(from, side * half), edge(to, side * half));
         let (fa, fc) = (from.feet[k], to.feet[k]);
+        // Nor does its bank lie on a roundabout, or on another road that comes to that beside this one.
+        if !course.formed.is_empty() && course.of.is_some_and(|id| here.ix.junctions(here).is_paved(here, id, a.toward(c, 0.5).toward(fa.0.toward(fc.0, 0.5), 0.3))) { continue; }
         if walled && fa.1 > from.level + 1.0 {
             let tops = [here.sight.land.height(a).max(from.level + 0.5) + 0.8, here.sight.land.height(c).max(to.level + 0.5) + 0.8];
             let wall = [at_level(b, a, from.level), at_level(b, c, to.level), at_level(b, c, tops[1]), at_level(b, a, tops[0])];

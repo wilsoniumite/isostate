@@ -1,7 +1,7 @@
 //! Sending goods on their way. After the market of the day a merchant looks at what lies at
 //! the desk and at where it is missing, and hands to the carriers what is worth the freight.
 
-use crate::common::Common;
+use crate::common::{Common, Load};
 use crate::house::{Event, House, Out, Trip};
 use base::*;
 use board::Look;
@@ -99,7 +99,8 @@ impl House {
                 self.desks[p.desk as usize].due[1] += 0.5 * look.given(&crate::given::LOT_HOURS) as f32;
                 self.desks[here.desk as usize].due[2] += look.given(&crate::given::LETTERS) as f32;
                 out.events.push(Event::Road { town: to, good: here.good, by: amount });
-                out.events.push(Event::Sent { from, to, way, good: here.good, tonnes: amount * common.load_t[here.good] as f64 });
+                let load = Load { to, good: here.good, from, sent: look.day, comes: trip.comes, by: self.id, trip: trip.id, much: amount as f32 };
+                out.events.push(Event::Sent { load, way, tonnes: amount * common.load_t[here.good] as f64 });
             }
         }
     }

@@ -17,7 +17,7 @@ use kit::{Detail, PersonState, PieceWhat, Public};
 use land::Site;
 
 /// Since when clubs and schools play by the same rules as their neighbours.
-const SINCE: i32 = 1866;
+pub(super) const SINCE: i32 = 1866;
 /// Long and wide, in metres, of one for a club, and of those for boys. The first that fits is taken.
 const SIZES: [[f64; 2]; 4] = [[100.0, 64.0], [86.0, 55.0], [70.0, 45.0], [58.0, 38.0]];
 
@@ -26,6 +26,8 @@ const SIZES: [[f64; 2]; 4] = [[100.0, 64.0], [86.0, 55.0], [70.0, 45.0], [58.0, 
 pub(super) struct Pitch { pub frame: Frame, pub half: [f64; 2] }
 
 impl Pitch {
+    /// As long as grown men play on.
+    pub fn is_a_clubs(&self) -> bool { self.half[0] >= 40.0 }
     /// Metres from its lines, below nought on it.
     pub fn off(&self, at: Spot) -> f64 {
         let [u, v] = self.frame.uv(at);
@@ -59,8 +61,11 @@ pub(super) fn room(here: &Here, site: &Site, free: &dyn Fn(Spot) -> bool) -> Opt
                     let p = Pitch { frame: Frame::new(at, frame.angle + if turned { QUARTER } else { 0.0 }), half };
                     let corners = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
                     if !corners.iter().all(|c| inside(p.frame.spot(c.0 * half[0], c.1 * half[1]))) { continue; }
-                    let sees = (-4..=4).all(|a| (-3..=3).all(|c| free(p.frame.spot(half[0] * a as f64 / 4.0, half[1] * c as f64 / 3.0))));
-                    if sees { best = Some((away, p)); }
+                    // Asked so closely that no path slips through between two spots.
+                    const ASKS_M: f64 = 6.0;
+                    let [n, m] = half.map(|h| (h / ASKS_M).ceil() as i32);
+                    let open = (-n..=n).all(|a| (-m..=m).all(|c| free(p.frame.spot(half[0] * a as f64 / n as f64, half[1] * c as f64 / m as f64))));
+                    if open { best = Some((away, p)); }
                 }
             }
         }
@@ -119,7 +124,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, p: &Pitch, key: Key, of: Thing) {
 
 /// The house of a club stands behind one of the long sides, if there is room for it.
 pub(super) fn pavilion(b: &mut Bench, here: &Here, site: &Site, p: &Pitch, free: &dyn Fn(Spot) -> bool, of: Thing) {
-    if here.year < 1882 || p.half[0] < 40.0 { return; }
+    if here.year < 1882 || !p.is_a_clubs() { return; }
     let what = PieceWhat::Public(Public::Pavilion);
     let [w, d] = takes(b, &what);
     let own = luck(site.key, "a pavilion");

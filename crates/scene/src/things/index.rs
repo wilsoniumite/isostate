@@ -49,7 +49,7 @@ pub(super) struct Index {
 
 /// The index of the last few sights. A sight never changes, and the board is held here by a
 /// thread too thin to keep it alive, but thick enough that no other can take its place.
-static KEPT: Mutex<Vec<(Weak<Board>, Arc<Index>)>> = Mutex::new(Vec::new());
+static KEPT: Mutex<Vec<(Weak<Board>, Arc<OnceLock<Arc<Index>>>)>> = Mutex::new(Vec::new());
 
 fn box_of(b: &Bounds) -> Box4 {
     let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());
@@ -57,18 +57,22 @@ fn box_of(b: &Bounds) -> Box4 {
 }
 
 impl Index {
+    /// Several threads ask for the same sight at the same moment. One of them makes it, and the others wait for that.
     pub fn of(sight: &Sight) -> Arc<Index> {
         let mine = Arc::as_ptr(&sight.board);
-        if let Ok(mut kept) = KEPT.lock() {
-            kept.retain(|k| k.0.strong_count() > 0);
-            if let Some(k) = kept.iter().find(|k| k.0.as_ptr() == mine) { return k.1.clone(); }
-        }
-        let new = Arc::new(Index::made(sight));
-        if let Ok(mut kept) = KEPT.lock() {
-            if kept.len() >= 4 { kept.remove(0); }
-            kept.push((Arc::downgrade(&sight.board), new.clone()));
-        }
-        new
+        let Ok(mut kept) = KEPT.lock() else { return Arc::new(Index::made(sight)) };
+        kept.retain(|k| k.0.strong_count() > 0);
+        let slot = match kept.iter().find(|k| k.0.as_ptr() == mine) {
+            Some(k) => k.1.clone(),
+            None => {
+                let new = Arc::new(OnceLock::new());
+                if kept.len() >= 4 { kept.remove(0); }
+                kept.push((Arc::downgrade(&sight.board), new.clone()));
+                new
+            }
+        };
+        drop(kept);
+        slot.get_or_init(|| Arc::new(Index::made(sight))).clone()
     }
 
     fn made(sight: &Sight) -> Index {
