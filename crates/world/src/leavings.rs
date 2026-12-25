@@ -32,14 +32,15 @@ pub(crate) fn reckon(facts: &Catalogue, board: &mut Board) {
     board.leaves = std::sync::Arc::new(matter::leavings(facts, &|i| anywhere.get(i.index()).copied().unwrap_or(false)));
 }
 
-/// Is something worn out by this run? What is used up is, and what goes into work of which nothing comes by itself: the
-/// needle and the pot of whoever works at home.
-fn wears_away(why: Why, gives: &[(GoodId, Amount)]) -> bool { why == Why::UsedUp || why == Why::Made && gives.is_empty() }
+/// Is something worn out by this run, in a store of `owner`'s? What is used up is, and what goes into work at home of which nothing
+/// comes by itself: the needle and the pot. A works says the same of hides that it has put into the pit, or of steel in a machine that
+/// takes a month: what comes of them it takes out when it is ready, and nothing of them is worn out.
+fn wears_away(why: Why, gives: &[(GoodId, Amount)], owner: Party) -> bool { why == Why::UsedUp || why == Why::Made && gives.is_empty() && matches!(owner, Party::Group(_)) }
 
 /// Adds to a run in which goods wear out what is left of them, and notes where it lies.
 pub(crate) fn left(board: &Board, books: &Books, act: &mut BookAct, heaps: &mut Heaps) {
     let BookAct::Run { store, takes, gives, why } = act else { return };
-    if !wears_away(*why, gives) { return; }
+    if !books.get_store(*store).is_some_and(|s| wears_away(*why, gives, s.owner)) { return; }
     let left = left_of(board, takes);
     if left.is_empty() { return; }
     note(books, *store, &left, heaps);
@@ -56,7 +57,7 @@ pub(crate) fn beside(board: &Board, id: StoreId, store: &books::Store, takes: &[
             note(gives);
             None
         }
-        why if wears_away(why, gives) => {
+        why if wears_away(why, gives, store.owner) => {
             let left = left_of(board, takes);
             if left.is_empty() { return None; }
             note(&left);
