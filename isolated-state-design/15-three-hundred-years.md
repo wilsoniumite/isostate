@@ -87,7 +87,7 @@ The half-settled start brings things about without any rule for them:
 
 ## The first day
 
-The region opens as a place that has been lived in for centuries. It has as many people as its land can feed with what is known in 1750, and births about equal deaths. Towns stand where there is a cause for one ([14](14-towns-and-land.md)), and works are as large as their trade. Houses, bridges and roads are of many ages. The woods are cut back as far as hearths and ploughs have reached, and the barns are as full as they would be in January. Prices and wages are the ones the region's own rules settle on, so nothing lurches in the first years.
+The region opens as a place that has been lived in for centuries. It has as many people as its land can feed with what is known in 1750. They are the children of the marriages that they themselves go on making: how old they are follows from how readily people marry there and from what they die of, so there are as many births in the second year as in the first.† Towns stand where there is a cause for one ([14](14-towns-and-land.md)), and works are as large as their trade. Houses, bridges and roads are of many ages. The woods are cut back as far as hearths and ploughs have reached, and the barns are as full as they would be in January. Prices and wages are the ones the region's own rules settle on, so nothing lurches in the first years.
 
 On new land the settlers have tools, seed, animals and food for a first winter.†
 
