@@ -22,7 +22,7 @@
 //! paid, and has lost only what the ground does not cover (`fields::estates::taken`). A promise that is kept badly, a share that pays four in a hundred
 //! where twelve were promised, is no loss here: nobody has written down what was promised.
 
-use crate::given::RECKONS_DAYS;
+use crate::given::{RECKONS_DAYS, TO_THE_BANK};
 use crate::group::Group;
 use crate::town::Ctx;
 use base::*;
@@ -96,11 +96,11 @@ impl Group {
     }
 
     /// Is so much coin better off with a bank that gives so much a year on it than in the drawer, where it brings nothing? What they fear to lose there
-    /// beyond what the bank pays, until they reckon again, has to be worth an errand: an hour of the time in which they earn what they earn.
+    /// beyond what the bank pays, until they reckon again, has to be worth the errand ([`TO_THE_BANK`]), in the time in which they earn what they earn.
     /// So nobody walks to the bank for a word from two towns off who has ten pounds there, and whoever has some years' income there does.
     pub fn keeps_at_bank(&self, look: &Look, pays: f64, coin: Coin) -> bool {
         let until_then = look.given(&RECKONS_DAYS) / calendar::DAYS_IN_YEAR as f64;
-        let errand = self.yearly() / cost::year_hours(look, self.kind.town).max(1.0);
+        let errand = look.given(&TO_THE_BANK) * self.yearly() / cost::year_hours(look, self.kind.town).max(1.0);
         (self.fears(look.givens, look.day, On::Bank) - pays) * coin.to_f64() * until_then <= errand
     }
 

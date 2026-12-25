@@ -198,6 +198,8 @@ base::givens! { pub GIVENS:
     THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";
     /// Years over which people have come to know how much dearer or cheaper everything becomes.
     LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
+    /// Hours that it takes to go to the bank, stand in line and come home with the coin, out of the time in which they earn.
+    TO_THE_BANK = 1.0, "hours", Chosen, "a guess: the bank stands in the town where they come to market, so the way is made already";
     /// The least that a bank opens a book for, for one home, before savings banks; and the least that a partner puts into a
     /// firm before it is cut into shares.
     SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
