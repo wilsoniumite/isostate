@@ -319,14 +319,17 @@ impl House {
             let all = Amount::from_f64(have);
             // So much should go this week at that price; and as much again of what is kept back,
             // for somebody who gives more.
-            let first = market::pace(all, 7.0 * lasts, 7.0).min(all);
+            // It is what lies here and what is on its way together that lasts so long. Whoever spread what lies here alone over those weeks put out half
+            // of what he meant to sell, in the very towns that live by carts, and asked the more for the rest.
+            let whole = if crate::looking::var("BM_PACE", 1.0) > 0.0 { coming.max(have) } else { have };
+            let first = market::pace(Amount::from_f64(whole), 7.0 * lasts, 7.0).min(all);
             self.shelves[at].put = first.to_f64() as f32;
             let second = (all - first).min(first);
             let dearer = ask.times(1.0 + margin + self.habit.step.max(0.0));
             // The rest is there as well. Whoever takes it takes it from the weeks to come, and
             // it is as much dearer as those will be with so much less.
             let third = all - first - second;
-            let missing = 1.0 - (0.5 * third.to_f64() / have).min(1.0);
+            let missing = 1.0 - (0.5 * third.to_f64() / whole).min(1.0);
             let dearest = ask.times(maths::pow((1.0 - missing).max(1e-3), -1.0 / look.given(&BEND).max(0.05))).max(dearer);
             for (amount, least) in [(first, ask), (second, dearer), (third, dearest)] {
                 if amount.is_some() {

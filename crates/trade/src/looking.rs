@@ -159,7 +159,7 @@ impl House {
         } else {
             let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
             let shelves = common.crowd(to, good).shelves as f64 + if own { 0.0 } else { 1.0 };
-            let part = if var("BM_SHELVES", 0.0) > 0.0 { 1.0 / shelves.max(1.0) } else if var("BM_EQUAL", 0.0) > 0.0 { coming.equal } else { coming.part };
+            let part = if var("BM_SHELVES", 0.0) > 0.0 { 1.0 / shelves.max(1.0) } else if var("BM_EQUAL", 1.0) > 0.0 { coming.equal } else { coming.part };
             look.given(&ENTRY) * (closes - coming.more) * part
         };
         if a_week <= 0.0 { return Err(Says::OthersAtIt); }
