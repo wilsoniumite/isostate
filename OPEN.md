@@ -47,12 +47,26 @@ each in the code first: some were done by their owner in the same hour.
   Two of them until the end of 1760 beside the main of three o'clock, which burns grown trees already: planet 3 395,200 alive without the piece and 415,400 with it, at the most 67,300 and 26,700 hungry; planet 5 (luck 1) 342,300 and 343,900, 10,300 and 8,800. Corn costs 3.0 and 4.2 pounds there
   in 1760 without it, and 1.6 and 2.8 with it. A version that hardly differs had 1.2 on planet 5, and one or two thousand people more or fewer on every ground, so read nothing into less than that.
 
+  **How much of it is the piece?** The main on the left of the table lacks the work of others that is in on the right. The second reader lived the same ground with the main of 07:00 (with fear and hope and quick shops) and with the piece on top of it:
+
+  | | alive at the end of 1756 | most hungry in 1750 and 1751 | most hungry in 1754 to 1756 | price, lowest and highest month | corn in June 1752 and 1753 |
+  |---|---|---|---|---|---|
+  | planet 3, luck 6 | 393,800 -> 393,400 | 6,000 -> 13,900 | 19,800 -> 12,600 | 0.31 to 3.69 -> 0.54 to 2.71 | 220, 204 -> 273, 249 |
+  | cool country, luck 6 | 318,800 -> 378,100 | 45,800 -> 11,300 | 125,800 -> 110,500 | 0.69 to 28.48 -> 0.60 to 5.03 | 83, 56 -> 205, 141 |
+  | cool country, luck 2 | 342,900 -> 384,200 | 158,200 -> 28,900 | 31,200 -> 66,300 | 0.88 to 8.06 -> 0.89 to 5.36 | 90, 130 -> 102, 128 |
+  | planet 5, luck 2 | 320,000 -> 323,300 | 3,600 -> 11,400 | 31,100 -> 3,200 | 0.27 to 7.29 -> 0.61 to 1.85 | 81, 120 -> 115, 142 |
+
+  So it saves people in the cool country and keeps prices steady everywhere. On planet 3 the dearth had gone from main by then as well, by what others did or by chance: three mains of one day left 350,600, 377,500 and 393,800 there. With luck 2, which nobody had looked at, the main of 04:42 left 368,000 on planet 3 and the piece on it 391,000.
+
   Before, corn was sown, sold and fed by the price of the day. *Whoever had corn asked less for it each week than the week before*, down to the work of threshing it; now he asks what it will fetch later. *A farmer sowed by the price of this
   spring*, and saw when his neighbours had sown too much but not when they had sown too little. *Beasts were reckoned at the cheapest kind of corn*, of which there was a sack, and ate wheat in a dearth.
   *A town burned small trees only* (b).
   **What it costs.** Corn is dearer in the first two years than it was, for nobody throws it away, and more go hungry then on planets 5 and 7, all of them in towns where corn is on offer (1,570 and 1,670 died of hunger in 1750 and 1751 on planet 5, luck 1, and 600 and 1,080 without the piece). At the
   end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time: Cuthfork on planet 5 (luck 2) had 10,700 of the 12,700 in September 1751, with groundnuts at 1.37 pounds and at 0.76 in Blackford, 120 km off by road, where
-  they lay in heaps. Twelve houses each send a cartload more from week to week, or think that others have sent enough (`iso-run gaps --says`). What is still open here is trade and not storing.
+  they lay in heaps. A part of it was the farms' own doing: they held what their fields bear against all that the town uses and forgot what comes by cart, so a kept tonne of groundnuts was worth 18.70 pounds to them in June 1750 where it
+  fetched 7.62 (the second reader's mend: `TownFarm::carts`; it is worth 6.58 at a price of 6.61 now. In the worst month of 1750 4,300 went hungry on that ground instead of 8,500, in that of 1751 11,400 instead of 8,500). The rest is trade: twelve houses each send a cartload more from week to week, or think that others have sent enough (`iso-run gaps --says`).
+  **The real wage** of 1900 and 1990 reads lower with the piece (1.00 and 1.06 where it was 1.24 and 1.09; 1.18 and 1.10 where it was 1.58 and 2.26; planet 7, lucks 1 and 2). It says nothing of who can buy more: each run measures it beside the mean of its own first year (`people/living.rs`, `First`), and
+  corn that no longer falls within that year does not raise it. At the end of 1990 (luck 2) wheat, maize, flour, bread, meat and milk all cost less with the piece.
   **The cool country** still loses people in 1755 and 1756, and lived on until 1760 it has a third dearth then (92,100 hungry). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
   plant food out of the ground as it brings, and clover takes a quarter of the ploughland. Whether such ground feeds 390,000 people at all is not known.
   **Merchants and mills keep little over.** A farmer with coin in his purse asks for his corn what it is worth to keep it, so there is nothing to be had for less by buying it up; a house would only buy where farms are short of coin, and they seldom are. No town has a granary.
