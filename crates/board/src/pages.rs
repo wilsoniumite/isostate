@@ -6,7 +6,7 @@
 
 use base::*;
 use books::Why;
-use facts::Task;
+use facts::{RoomKind, Task, Ware};
 use market::Seen;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -198,6 +198,23 @@ impl Board {
     }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
+    /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
+    pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
+    /// Pounds that a room is let for a month in the streets of a town and in the lanes on its land, by the price that is read off the line of each.
+    /// Where nobody lets any in one of the two it is as in the other.
+    pub fn rents(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<[f64; 2]> {
+        // Of a town that was founded today nobody has written down anything yet.
+        if town.index() >= self.wares.rows() { return None; }
+        let [streets, lanes] = [RoomKind::Home, RoomKind::Lane].map(|k| read(&self.wares[(town, facts.ware(Ware::Room(k)))]).filter(|p| p.0 > 0).map(|p| p.to_f64()));
+        Some([streets.or(lanes)?, lanes.or(streets)?])
+    }
+    /// The same for the usual room of the two, by how many somebody lives in.
+    pub fn rent(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<f64> {
+        let [streets, lanes] = self.rents(facts, town, read)?;
+        let [a, b] = self.towns.get(town).map_or([0.0; 2], |t| t.lived_in());
+        Some(if a + b > 0.0 { (streets * a + lanes * b) / (a + b) } else { streets })
+    }
     /// Pounds an hour that somebody has in corn beside the coin of a job.
     pub fn in_corn(&self, job: DealId) -> f64 { self.board_wages.binary_search_by_key(&job, |b| b.0).map_or(0.0, |n| self.board_wages[n].1 as f64) }
     /// The ground of its own that a group lives from, if it has any.
@@ -358,6 +375,11 @@ impl TownLine {
     /// Is a spot so far from its last houses that whoever works there lives there too?
     /// Half an hour's walk is far for every morning, and with a bicycle or a tram it is not.
     pub fn is_out(&self, at: Spot) -> bool { at.far(self.middle) > goes_to_work_m(self.reach as f64) + maths::sqrt(self.built_m2.max(0) as f64) }
+    /// Rooms in its streets and in the lanes on its land in which somebody lives.
+    pub fn lived_in(&self) -> [f64; 2] {
+        let lanes = self.lane_rooms.saturating_sub(self.lane_rooms_empty) as f64;
+        [(self.rooms.saturating_sub(self.rooms_empty) as f64 - lanes).max(0.0), lanes]
+    }
     /// Everybody who belongs to it, in the town and on its land.
     pub fn everybody(&self) -> u32 { self.people + self.country }
     /// Of what is made or dug out there for sale, the part that goes to the market place. The

@@ -98,7 +98,7 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
     let Some(room) = kit.room else { return };
     // Before anybody has ever let a room here, people bid by what they could spare for one.
     let first = || ctx.given(&FIRST_ROOM_HOURS) * working::common_hour(ctx, town) / 12.0;
-    let rents = near::rents(&ctx.look, kit, town.id).unwrap_or_else(|| [first(); 2]);
+    let rents = ctx.look.board.rents(ctx.look.facts, town.id, near::asked).unwrap_or_else(|| [first(); 2]);
     let want = &kit.wants[room];
     let choice = near::Choice::of(&ctx.look, town.id);
     // What the carrier takes for bringing out what they buy and work up, by the room in which somebody lives out there: some have a heavy trade, and

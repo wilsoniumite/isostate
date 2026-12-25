@@ -75,7 +75,7 @@ impl Folk {
             look.board.towns.ids().map(|id| {
                 let mut town = Town::new(&ctx, id);
                 let warmth = town.warmth;
-                let rent = crate::near::rents(look, &kit, id).map_or(first, |r| r[crate::near::IN_TOWN]);
+                let rent = look.board.rent(look.facts, id, crate::near::asked).unwrap_or(first);
                 town.shelf.at_first(&ctx, id, &warmth, rent, &[]);
                 town
             }).collect()

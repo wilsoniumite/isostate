@@ -577,11 +577,8 @@ impl Shelf {
 
     fn add_up(&mut self, ctx: &Ctx, town: TownId) {
         let kit = ctx.kit;
-        if let Some(rents) = crate::near::rents(&ctx.look, kit, town) {
-            let [streets, lanes] = crate::near::lived_in(&ctx.look, town);
-            self.rent = if streets + lanes > 0.0 { (rents[0] * streets + rents[1] * lanes) / (streets + lanes) } else { rents[0] };
-            self.rents = rents;
-        }
+        let (board, facts, asked) = (ctx.look.board, ctx.look.facts, crate::near::asked);
+        if let Some((rent, rents)) = board.rent(facts, town, asked).zip(board.rents(facts, town, asked)) { (self.rent, self.rents) = (rent, rents); }
         self.along.clear();
         for (w, want) in kit.wants.iter().enumerate() {
             let mut sum = Aisle::default();

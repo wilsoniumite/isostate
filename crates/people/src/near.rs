@@ -14,7 +14,6 @@
 
 use crate::given::*;
 use crate::group::Group;
-use crate::kit::Kit;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Look};
@@ -26,22 +25,10 @@ pub(crate) const IN_TOWN: usize = 0;
 pub(crate) const ON_THE_LAND: usize = 1;
 
 /// Is it a lane of a village, or a street of the town?
-pub(crate) fn place_of(look: &Look, street: StreetId) -> usize { if look.board.lane_of.get(street).copied().flatten().is_some() { ON_THE_LAND } else { IN_TOWN } }
+pub(crate) fn place_of(look: &Look, street: StreetId) -> usize { if look.board.rooms_of(street) == facts::RoomKind::Lane { ON_THE_LAND } else { IN_TOWN } }
 
-/// Pounds that a room is let for a month in the streets and in the lanes. Where nobody lets any in one of them it is as in the other.
-pub(crate) fn rents(look: &Look, kit: &Kit, town: TownId) -> Option<[f64; 2]> {
-    let of = |ware: WareId| { let l = &look.board.wares[(town, ware)]; l.price.or(l.next).or(l.slow).filter(|p| p.0 > 0).map(|p| p.to_f64()) };
-    let [a, b] = [kit.rooms, kit.lanes].map(of);
-    Some([a.or(b)?, b.or(a)?])
-}
-
-/// Rooms in the streets and in the lanes in which somebody lives.
-pub(crate) fn lived_in(look: &Look, town: TownId) -> [f64; 2] {
-    look.board.towns.get(town).map_or([0.0; 2], |t| {
-        let lanes = t.lane_rooms.saturating_sub(t.lane_rooms_empty) as f64;
-        [(t.rooms.saturating_sub(t.rooms_empty) as f64 - lanes).max(0.0), lanes]
-    })
-}
+/// What somebody who looks for a room goes by: the last market, and where nobody took one there, what was asked, or the mean of three years.
+pub(crate) fn asked(line: &board::WareLine) -> Option<Price> { line.price.or(line.next).or(line.slow) }
 
 /// The part of a group's people who have their work in the town, and the part who have it out on its land, by the promises in the books
 /// as they stand today.

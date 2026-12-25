@@ -12,7 +12,7 @@ use crate::sum::{Patience, Size};
 use crate::town::{HECTARE_M2, Shelf, Town, line};
 use base::*;
 use board::WorksState;
-use facts::{GroundKind, RoomKind, Task, Ware};
+use facts::{GroundKind, Task, Ware};
 use land::{Clears, GroundWork, SiteUse, Use};
 
 /// Hours by hand for a cubic metre of a rock, and tonnes of powder.
@@ -232,7 +232,7 @@ pub(crate) fn houses(town: &Town, street: StreetId, count: f64, forced: bool) ->
     if !forced && will_not(town, s.key, &WILL_NOT) {
         return None;
     }
-    let room = line(look, town.id, look.facts.ware(Ware::Room(RoomKind::Home))).and_then(|l| l.going.or(l.price).or(l.slow));
+    let room = line(look, town.id, look.facts.ware(Ware::Room(look.board.rooms_of(street)))).and_then(|l| l.going.or(l.price).or(l.slow));
     let one = Size::new(1.0);
     let mut worth = 0.0;
     let mut work = 0.0;

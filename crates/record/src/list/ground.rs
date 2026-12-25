@@ -123,8 +123,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("rooms_empty", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms_empty as f64))).grain(Fine),
     // Pounds a month for one room.
     Measure::new("room_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms"), |s, put| {
-        let home = s.facts.ware(facts::Ware::Room(facts::RoomKind::Home));
-        towns(s, put, |t, _| (t.index() < s.board.wares.rows()).then(|| s.board.price(t, home)).flatten().map(|p| p.to_f64()));
+        towns(s, put, |t, _| s.board.rent(&s.facts, t, |l| l.price));
     }),
 ];
 
