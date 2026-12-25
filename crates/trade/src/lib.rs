@@ -420,6 +420,11 @@ impl Trade {
                 (Some(Seat::House(at)), BookDone::Moved(_) | BookDone::Refused) if *tag < RUN => {
                     let moved = if let BookDone::Moved(a) = what { *a } else { Amount::NONE };
                     let h = &mut self.houses[at as usize];
+                    let meant = h.trips.iter().find(|t| t.id == *tag && !t.left).map(|t| t.amount);
+                    // What was not there to be sent has left no gate, and nobody hears of it.
+                    if meant.is_some_and(|m| moved < m) && let Some(n) = self.common.loads.iter().position(|l| (l.by, l.trip) == (id, *tag)) {
+                        if moved.is_some() { self.common.loads[n].much = moved.to_f64() as f32 } else { self.common.loads.remove(n); }
+                    }
                     let Some(trip) = h.left(look, *tag, moved, &mut events) else { continue };
                     let (from, to) = (h.desks[trip.from as usize].town, h.desks[trip.to as usize].town);
                     self.flows.add(trip.good, from, to, trip.amount, trip.coin);

@@ -44,7 +44,7 @@ pub(crate) struct Crowd {
 
 /// A load that some merchant has sent to a town. Where it left everybody saw it go; elsewhere they hear of it with the news from there.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Load { pub to: TownId, pub good: GoodId, pub from: TownId, pub sent: Day, pub comes: Day, pub by: MerchantId, pub much: f32 }
+pub(crate) struct Load { pub to: TownId, pub good: GoodId, pub from: TownId, pub sent: Day, pub comes: Day, pub by: MerchantId, pub trip: u32, pub much: f32 }
 
 /// What a merchant has heard of the loads of all merchants that go to a town.
 #[derive(Clone, Copy, Debug, Default)]
@@ -245,7 +245,7 @@ impl Common {
         // So long as somebody may still hear of it, and a month beyond that.
         let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
         self.loads.retain(|l| l.comes > old);
-        self.loads.sort_by_key(|l| (l.to, l.good, l.from, l.sent, l.by, l.comes, l.much.to_bits()));
+        self.loads.sort_by_key(|l| (l.to, l.good, l.from, l.sent, l.by, l.trip));
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {

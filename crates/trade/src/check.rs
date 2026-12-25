@@ -57,6 +57,9 @@ pub(crate) fn check(trade: &Trade, look: &Look) -> Vec<String> {
             }
         }
     }
+    for l in trade.common.loads.iter().filter(|l| !(l.much.is_finite() && l.much >= 0.0) || l.comes <= l.sent || l.from == l.to) {
+        faults.push(format!("a load of good {} from town {} to town {}: {} of it left on {:?} and is due on {:?}", l.good.0, l.from.0, l.to.0, l.much, l.sent, l.comes));
+    }
     for c in trade.carriers.iter().filter(|c| c.gone.is_none()) {
         if !(c.waits_h.is_finite() && c.waits_h >= 0.0 && c.fed.is_finite()) {
             faults.push(format!("the carriers of town {} think in no numbers", c.town.0));

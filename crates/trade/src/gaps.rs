@@ -248,7 +248,10 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let shop = counter(look, common, to, good);
     let had = h.offered.to_f64() / WEEKS_IN_MONTH;
     let before = there - laid_out * (1.0 + keeps) - shop;
-    let taken = if before > 0.0 { { let (wants, uses) = (common.wanted(&t, there - before), common.wanted(&h, here)); closes(before, there, wants, here, uses, h.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])]) } } else { 0.0 };
+    let taken = if before > 0.0 {
+        let (wants, uses) = (common.wanted(&t, there - before), common.wanted(&h, here));
+        closes(before, there, wants, here, uses, h.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])])
+    } else { 0.0 };
     // Each load has its waybill, and goes when there is some weeks' worth of it.
     let a_load = had.min(taken) * (2.0 + safe);
     let papers = if a_load > 0.0 { look.given(&LOT_HOURS) * wage(look, common, from, common.labourer) / a_load } else { 0.0 };
