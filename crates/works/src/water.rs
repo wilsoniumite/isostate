@@ -67,6 +67,30 @@ pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> 
 #[derive(Clone, Copy, Debug)]
 pub struct Valley { pub at: Spot, pub kw: f64, pub high_m: f64, pub m3: f64, pub drowned: f64, pub beyond: f64, pub cost: f64, pub each: f64 }
 
+/// Falling water in the plan of a later first day: the dam that a town would have built by then, and what a megawatt hour of it costs with the
+/// land that it drowned.
+#[derive(Clone, Debug)]
+pub struct Fall { pub reach: ReachId, pub along_m: f64, pub high_m: f64, pub gate: Spot, pub kw: f64, pub size: f64, pub each: f64, pub run: cost::RunCost }
+
+/// The best valley for a town by the sum of any founder ([`valley`]), where whatever else makes current asks so much for a megawatt hour. None where
+/// no valley near gives it for less. The place decides: the same turbines that are the cheapest of all behind a good wall come to eight times as
+/// much on a stream in the plain, so a price for falling water without a valley says nothing.
+pub fn fall_for(look: &Look, town: TownId, recipe: RecipeId, build: BuildId, others: f64) -> Option<Fall> {
+    let at = look.board.towns.get(town)?.middle;
+    let (r, b) = (&look.facts.recipes[recipe], &look.facts.builds[build]);
+    let patience = look.given(&cost::WAITING);
+    let run_at = |size: f64, only_run: bool| crate::sums::run_of(look, town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, patience, f64::INFINITY, only_run);
+    let d = valley(look, town, at, others - run_at(1.0, true)?.each, f64::INFINITY)?;
+    let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0);
+    // Less than the smallest plant could turn with is a mill and no power station.
+    let size = (d.kw / kw_of_one).min(b.sizes[1]);
+    if size < b.sizes[0] { return None; }
+    let beyond = cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
+    let run = run_at(size, false)?;
+    let each = run.each + (d.drowned + beyond) * patience / (r.runs_a_year * size * look.given(&USE) * r.makes[0].1).max(1e-9);
+    (each < others).then_some(Fall { reach: d.reach, along_m: d.along_m, high_m: d.high_m, gate: d.lake.gate, kw: d.kw, size, each, run })
+}
+
 /// The best valleys for a town, if a megawatt hour fetched what it does today, and three times that.
 pub fn valleys(look: &Look, town: TownId) -> Vec<Valley> {
     let mut out: Vec<Valley> = Vec::new();
