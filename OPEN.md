@@ -1124,7 +1124,7 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 * Nobody drives on a slip road. Cars go along the links of the ways, and those meet in the node: they go round the island of a
   roundabout, and over the bridge at a crossing.
-* A road that meets a motorway at a flat angle would need a bridge of more than 170 metres, and one that runs among houses a bank where they stand. Both still cross it on
+* A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
   the level, and so does a road of which only one side reaches the node.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
@@ -1132,6 +1132,7 @@ the best patch there is shows in each square, and what the eye goes to is made f
   as under a petrol station.
 * A pitch takes a part of a park or of the ground of a school. No council lays out a field to play on for itself, and a park of one
   hectare has no room beside its bandstand.
+* The crevasses of a glacier are blue strokes along its heights, in groups, and from 6 km they look a little like contour lines.
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
 * Dust goes by the usual weather of the month and not by whether it rained today.
 
