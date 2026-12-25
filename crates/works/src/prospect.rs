@@ -52,8 +52,9 @@ pub struct Eye<'a> {
     pub but: Option<WorksId>,
     /// Ideas that are known where they are and that they have not given a thought (`taking`).
     pub unheard: Vec<IdeaId>,
-    /// What they are like: what they hope of one kind of thing and another.
-    pub temper: Temper,
+    /// What they hope of one kind of thing and another: by their temper, and by what came of the works of whom they hear ([`hoped`]). Of what is not
+    /// here they believe the sums.
+    pub hoped: Vec<(Key, f64)>,
     /// How many of the things that go into it they think of making for themselves where they are to be bought.
     pub itself: usize,
     /// They reckon with what things would cost if somebody made them in earnest.
@@ -67,7 +68,18 @@ impl Eye<'_> {
     /// others are asked for the part with which a list is full enough.
     fn begins_with(&self) -> f64 { if self.asks.is_some() { self.look.given(&PROMISED) } else { 1.0 } }
     /// What they think that a thing of this kind will fetch, beside what the sums say.
-    pub fn hopes(&self, good: GoodId) -> f64 { self.temper.hopes_of(self.look.givens, key_of(&self.look.facts.goods[good].family)) }
+    pub fn hopes(&self, good: GoodId) -> f64 {
+        let kind = key_of(&self.look.facts.goods[good].family);
+        self.hoped.iter().find(|h| h.0 == kind).map_or(1.0, |h| h.1)
+    }
+}
+
+/// What somebody hopes of each kind of thing there is, asked once for all that he thinks of on a day. `firm`, if he has one, remembers what became of
+/// its own works.
+pub fn hoped(all: &Works, look: &Look, temper: &Temper, town: TownId, lives: board::LivesOn, firm: Option<FirmId>) -> Vec<(Key, f64)> {
+    let mut kinds: Vec<Key> = Vec::new();
+    for g in look.facts.goods.iter().map(|g| key_of(&g.1.family)) { if !kinds.contains(&g) { kinds.push(g); } }
+    kinds.into_iter().map(|kind| (kind, all.hopes_of(look, temper, town, lives, firm, kind))).collect()
 }
 
 /// A place they think of.

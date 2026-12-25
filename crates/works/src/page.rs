@@ -114,6 +114,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             owners: f.owners.clone(),
             lived: f.lived.risked(judging::On::Share),
             had: f.had(night.givens, night.day, night.books) as f32,
+            came: f.lived.came().to_vec(),
         };
         if new { board.firms.add(line); } else { board.firms[id] = line; }
     }

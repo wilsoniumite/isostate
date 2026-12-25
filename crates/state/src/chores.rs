@@ -226,7 +226,7 @@ pub(crate) fn lamp_light(look: &Look, town: TownId, tens: f64) -> Option<(GoodId
 }
 
 /// Pounds a year for the hands and goods of a chore.
-fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
+pub(crate) fn price_of(look: &Look, town: TownId, c: &Chore) -> f64 {
     let hands: f64 = c.hands.iter().map(|(t, h)| h * hall::usual_wage(look, town, *t)).sum();
     let goods: f64 = c.goods.iter().map(|(g, a)| a * hall::price(look, town, *g).unwrap_or(0.0)).sum();
     hands * cost::WORK_DAYS + goods * 12.0

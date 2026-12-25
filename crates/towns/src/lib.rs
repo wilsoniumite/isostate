@@ -338,13 +338,11 @@ impl Towns {
                 for h in &s.houses {
                     let by = cost::wet_wear(wet);
                     if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
-                    let many = h.count as f64 * falls;
-                    let luck = look.luck(s.key, "which houses the river took").who(look.facts.builds[h.build].key).nth(h.built as i64);
-                    let count = many.floor() as u32 + u32::from(luck.happens(many - many.floor()));
+                    let count = cost::river_takes(look, s, h, falls);
                     if count == 0 { continue; }
-                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count: count.min(h.count) });
+                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count });
                     let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
-                    fell.entry(s.town).or_insert((0, at)).0 += count.min(h.count);
+                    fell.entry(s.town).or_insert((0, at)).0 += count;
                 }
             }
             for (town, (count, at)) in fell {

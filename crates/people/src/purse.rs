@@ -62,11 +62,17 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 // stands in line with the others. If the till is empty they come again.
                 if let Party::Bank(bank) = deal.from
                     && owed.is_some()
-                    && ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank))
                 {
-                    // And no paper of that house, but coin.
-                    tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
-                    tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: owed });
+                    let all = ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank));
+                    // Of those who have seen or heard of so many that lost theirs with a bank that this one does not pay them for the
+                    // fear ([`Group::keeps_at_bank`]) as many come in a week as came in a run: few at a time, since each home makes up its own mind.
+                    let some = if all || g.keeps_at_bank(&ctx.look, pays(ctx, bank), owed) { Coin::NONE } else { owed.share(ctx.given(&cost::given::QUEUES)).max(owed.min(Coin(ONE))) };
+                    let fetches = if all { owed } else { some };
+                    if fetches.is_some() {
+                        // And no paper of that house, but coin.
+                        tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -fetches });
+                        tray.book(who, TAG_BANK, BookAct::Cash { purse, of: Some(bank), most: fetches });
+                    }
                 }
             }
             Terms::Lease { what, .. } => {
@@ -470,6 +476,9 @@ pub(crate) fn put_by(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 /// weaver were what left the hands idle that would have worked for them.
 fn stops(g: &Group) -> f64 { (1.0 - g.unearned() / g.yearly().max(1e-9)).clamp(0.0, 1.0) }
 
+/// What a bank gives on savings in a year.
+fn pays(ctx: &Ctx, bank: BankId) -> f64 { ctx.look.board.banks.get(bank).map_or(0.0, |b| b.pays as f64) }
+
 /// Coin beyond what goes out until the purse is looked at again goes to the bank, and comes back when that is thin. What
 /// lies there is within reach, and stands on the list of what they keep like that in the drawer.
 fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
@@ -490,7 +499,8 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     } else if coin > 1.5 * wish && wish > 0.0 {
         // A promise with something owed in it is opened by paying that in, and joined to the
         // book the group already has at that bank.
-        let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0) else { return };
+        let brings = Coin::from_f64(coin - wish);
+        let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0 && g.keeps_at_bank(&ctx.look, pays(ctx, b.0), g.saved + brings)) else { return };
         // A bank opens no book for shillings, until there is one that is meant for them.
         let least = ctx.look.board.effects.to(Some(town.id), "save.least", None).unwrap_or(ctx.given(&SAVES_LEAST));
         if (coin - wish) < least * g.homes() && g.savings.is_empty() { return; }

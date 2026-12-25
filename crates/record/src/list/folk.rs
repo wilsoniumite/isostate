@@ -81,6 +81,8 @@ pub(super) const LIST: &[Measure] = &[
         }
         mean_by_town(s, put, &sums);
     }),
+    // By how much of its price a works has brought more than its founder's sums, or less, as it is told here.
+    Measure::new("heard_hope", Unit::Share, Towns, Scale::Sides, Mean, WeighedBy("all_people"), |s, put| towns(s, put, |t, _| s.board.hearing.heard.get(t).map(|h| h.hope as f64))),
     // Whose roof is over them: a house of their own, on a farm or in a street; one on a farm; none.
     Measure::new("own_roof", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.own_roof as f64))),
     Measure::new("on_farms", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.on_farms as f64))),

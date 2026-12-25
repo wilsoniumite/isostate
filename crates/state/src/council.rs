@@ -243,7 +243,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if let Some((project, _)) = wanting { tray.call(board::Call::Halt { project, how: board::Halt::Must, why: Said::new("state.why.must") }); }
     let rest = wanting.map_or(0.0, |w| w.1);
     let kept = saving * of_wish;
-    c.grant = c.hall.done_for_law() + of_law + law_loans + kept + rest;
+    c.grant = c.hall.done_for_law(look) + of_law + law_loans + kept + rest;
     c.once = rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, a chest for some months, and what it saves for. The poor have a rate of their own, by the week

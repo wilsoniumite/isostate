@@ -196,7 +196,11 @@ fn date(c: &Ctx) -> El<Act> {
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
-    let (people, towns) = c.board().towns_alive().fold((0u32, 0u32), |s, (_, t)| (s.0 + t.everybody(), s.1 + t.people));
+    // By the people and not by their towns: those of a market that was given up yesterday are still somewhere.
+    let [people, towns] = *run.worked.heads.get(c.number, 0, || {
+        let all = c.board().groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| g.women + g.men + g.children).sum();
+        [all, c.board().towns_alive().map(|(_, t)| t.people).sum::<u32>().min(all)]
+    });
     let mut kids = vec![
         row(8.0, vec![
             fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date"), act: None }),
@@ -212,6 +216,7 @@ fn date(c: &Ctx) -> El<Act> {
             button("+", Act::Faster),
         ]),
     ];
+    kids.extend(southern(c, date.month));
     // What is being worked out, or else the pace that is really kept, or the season.
     let wanted = run.speed.seconds_a_year();
     let really = run.standing.seconds_a_year;
@@ -245,6 +250,19 @@ fn date(c: &Ctx) -> El<Act> {
         ]));
     }
     column(6.0, kids)
+}
+
+/// Where the sun stands in the north at noon the year is turned round: snow in June and sheaves in February.
+/// Whoever has not looked at the planet's latitudes would take that for a fault, so it stands under the date.
+fn southern(c: &Ctx, month: Month) -> Option<El<Act>> {
+    /// Nearer to the equator than this no month is a winter.
+    const SEASONS_FROM: f64 = 15.0;
+    let lat = c.sight.land.region.middle.lat;
+    if lat >= 0.0 { return None; }
+    // December to February, March to May and so on, half a year on from the north.
+    let season = ["summer", "autumn", "winter", "spring"][(month.0 as usize + 1) / 3 % 4];
+    let word = if lat > -SEASONS_FROM { "date.south".to_string() } else { format!("date.south.{season}") };
+    Some(term(c.w(&word), TextLook::Small, tip("date.south")))
 }
 
 pub(crate) const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];

@@ -1,5 +1,5 @@
 //! Which towns rise, and which fall? All of them with their people, what a wage buys, their
-//! growth and their main trade. A click chooses one, and the mark beside it goes there.
+//! growth and what they are known for. A click chooses one, and the mark beside it goes there.
 
 use super::goods::{head, spare};
 use super::timeline::change;
@@ -10,51 +10,17 @@ use crate::held::{self, Rank};
 use crate::parts::*;
 use base::*;
 use board::Thing;
-use record::{At, Sight};
+use record::At;
 use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
 pub(crate) struct TownRow {
     pub town: TownId,
     pub people: f64,
-    pub real_wage: f64,
+    /// None before its people have been to market for the first time.
+    pub real_wage: Option<f64>,
     pub was: Option<f64>,
     pub trade: Option<GoodId>,
-}
-
-/// What a town is known for: of all that is made there, the thing of which it makes most beyond what a town of its size would, if
-/// it went about as the whole region does. By pounds alone it was clothes nearly everywhere: in winter more hours go into them than into
-/// anything else, and in every town, for its own people. What falls off beside something else, like dung, is nobody's trade, and what cannot be
-/// carried away, like a shave, makes no town known.
-pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> { Made::of(s).most_beyond(s, town) }
-
-/// What all towns together make of each good that can be anybody's trade. Added up once for a list of all towns: for each of them anew it would be
-/// four hundred times the board of four hundred towns.
-struct Made { goods: Vec<(GoodId, WareId, f64)>, all: f64, towns: usize }
-
-/// Pounds a month that a good is worth as it is made in a town.
-fn worth_made(s: &Sight, town: TownId, ware: WareId) -> f64 {
-    let l = &s.board.wares[(town, ware)];
-    l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())
-}
-
-impl Made {
-    fn of(s: &Sight) -> Made {
-        let (b, find) = (&s.board, &s.facts.find);
-        let towns: Vec<TownId> = b.towns_alive().map(|t| t.0).filter(|t| t.index() < b.wares.rows()).collect();
-        let is_a_trade = |g: GoodId| s.facts.goods[g].weight_t > 0.0 && find.made_by[g].iter().any(|r| s.facts.recipes[*r].main() == g);
-        let goods: Vec<(GoodId, WareId, f64)> = find.good_ware.iter().filter(|(g, _)| is_a_trade(*g)).map(|(g, w)| (g, *w, towns.iter().map(|t| worth_made(s, *t, *w)).sum())).collect();
-        let all = goods.iter().map(|g| g.2).sum();
-        Made { goods, all, towns: towns.len() }
-    }
-    fn most_beyond(&self, s: &Sight, town: TownId) -> Option<GoodId> {
-        if town.index() >= s.board.wares.rows() { return None; }
-        let here: Vec<f64> = self.goods.iter().map(|(_, w, _)| worth_made(s, town, *w)).collect();
-        // Where there is one town alone it is what that makes most of.
-        let part = if self.towns < 2 { 0.0 } else { here.iter().sum::<f64>() / self.all.max(1e-9) };
-        let beyond = |n: usize| here[n] - self.goods[n].2 * part;
-        (0..here.len()).filter(|n| here[*n] > 0.0 && beyond(*n) > 0.0).max_by(|x, y| beyond(*x).total_cmp(&beyond(*y)).then(self.goods[*y].0.cmp(&self.goods[*x].0))).map(|n| self.goods[n].0)
-    }
 }
 
 fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
@@ -66,16 +32,15 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
             .filter(|_| c.record.first().is_some_and(|f| f <= then))
             .map(|m| c.record.everywhere(m, At::Region, then).into_iter().filter_map(|(at, v)| if let At::Town(t) = at { Some((t, f64::from(v))) } else { None }).collect())
             .unwrap_or_default();
-        let made = Made::of(c.sight);
         // A post is a market and no town: the map shows it, and it is not ranked with them.
         b.towns_alive()
             .filter(|(_, t)| t.is_town())
             .map(|(id, t)| TownRow {
                 town: id,
                 people: f64::from(t.people),
-                real_wage: b.living.get(id).map_or(0.0, |l| f64::from(l.real_wage)),
+                real_wage: b.living.get(id).map(|l| f64::from(l.real_wage)).filter(|w| *w > 0.0),
                 was: was.get(&id).copied(),
-                trade: made.most_beyond(c.sight, id),
+                trade: c.so_far().known_for(c.sight, id),
             })
             .collect()
     })
@@ -99,7 +64,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .map(|r| {
             let n = match by.0 {
                 0 => place[&r.town],
-                2 => r.real_wage,
+                2 => r.real_wage.unwrap_or(f64::NAN),
                 3 => r.was.filter(|w| *w > 0.0).map_or(f64::NAN, |w| r.people / w),
                 4 => r.trade.map_or(f64::NAN, |g| trades[&g]),
                 _ => r.people,
@@ -125,7 +90,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                 cells: vec![
                     El::Term { text: c.thing(t), look: TextLook::Body, tip: tips::town(c, r.town), act: None },
                     term(c.num(r.people, Unit::Count), TextLook::Number, tip("term.people").title(Arg::Town(r.town)).figure(c.figure(figures::PEOPLE, At::Town(r.town)))),
-                    term(c.num(r.real_wage, Unit::Ratio), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
+                    term(r.real_wage.map_or_else(|| "–".to_string(), |w| c.num(w, Unit::Ratio)), TextLook::Small, tip("term.real_wage").title(Arg::Town(r.town)).figure(c.figure(figures::REAL_WAGE, At::Town(r.town)))),
                     change(c, Some(r.people), r.was),
                     r.trade.map_or(El::Nothing, |g| pictured::filled(c, Thing::Good(g), 17.0, El::Term { text: c.thing(Thing::Good(g)), look: TextLook::Small, tip: tips::good(c, g), act: Some(Act::ChooseGood(g)) })),
                     mark(c.icon("goto"), 14.0, Act::GoTo(t), tip("card.go")),

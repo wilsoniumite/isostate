@@ -31,6 +31,20 @@ base::givens! { pub(crate) GIVENS:
 /// The usual region, from west to east and from south to north.
 pub(crate) const USUAL_KM: [f64; 2] = [240.0, 336.0];
 
+/// The usual region on a ball of this size: smaller where the sheet does not reach to its corners, which
+/// is so below some 210 km of radius.
+pub(crate) fn usual_km(radius_km: f64) -> [f64; 2] {
+    let corner = maths::hypot(USUAL_KM[0], USUAL_KM[1]) / 2.0;
+    let fits = (reaches_km(radius_km) / corner * 0.999).min(1.0);
+    USUAL_KM.map(|km| km * fits)
+}
+
+/// How far from its middle a region may reach on a ball of this size.
+fn reaches_km(radius_km: f64) -> f64 {
+    let k = STRETCHES.value;
+    2.0 * radius_km * maths::sqrt(1.0 - 1.0 / (k * k))
+}
+
 /// The sheet: where it touches, and which way is east and north on it.
 #[derive(Clone, Copy)]
 pub(crate) struct Sheet {
@@ -81,10 +95,7 @@ impl Sheet {
     }
 
     /// How far from the middle a region may reach.
-    pub fn reaches_km(&self) -> f64 {
-        let k = STRETCHES.value;
-        2.0 * self.radius_km * maths::sqrt(1.0 - 1.0 / (k * k))
-    }
+    pub fn reaches_km(&self) -> f64 { reaches_km(self.radius_km) }
 }
 
 pub(crate) fn rectangle(middle: LatLon, wide_km: f64, tall_km: f64) -> Region {
@@ -106,7 +117,8 @@ pub(crate) fn to_way(region: &Region, spot: Spot, radius_km: f64) -> Way {
 /// A click near a pole gets the nearest region that does not cover it.
 pub(crate) fn region_at(planet: &Planet, at: LatLon) -> Region {
     let radius_km = planet.settings.radius_km;
-    let middle = off_the_poles(at, radius_km, USUAL_KM);
+    let usual = usual_km(radius_km);
+    let middle = off_the_poles(at, radius_km, usual);
     let sheet = Sheet::at(middle, radius_km);
     // Every point near enough to matter, once, with its land.
     let reach = sheet.reaches_km();
@@ -117,7 +129,7 @@ pub(crate) fn region_at(planet: &Planet, at: LatLon) -> Region {
         }
         if let Some((x, y)) = sheet.km(v3(*w)) {
             // The size at which a rectangle of the usual shape first holds this point.
-            let size = (2.0 * x.abs() / USUAL_KM[0]).max(2.0 * y.abs() / USUAL_KM[1]);
+            let size = (2.0 * x.abs() / usual[0]).max(2.0 * y.abs() / usual[1]);
             if maths::hypot(x, y) <= reach {
                 land.push((size, planet.net.area_km2[p] as f64));
             }
@@ -132,11 +144,11 @@ pub(crate) fn region_at(planet: &Planet, at: LatLon) -> Region {
             break;
         }
     }
-    let corner = maths::hypot(USUAL_KM[0], USUAL_KM[1]) / 2.0;
-    let pole = pole_km(&sheet) * 2.0 / USUAL_KM[1];
+    let corner = maths::hypot(usual[0], usual[1]) / 2.0;
+    let pole = pole_km(&sheet) * 2.0 / usual[1];
     let most = (reach / corner * 0.999).min(pole * 0.999);
     let size = if held >= LAND_LEAST_KM2.value { size.clamp(1.0, most.max(1.0)) } else { most.max(1.0) };
-    rectangle(middle, USUAL_KM[0] * size, USUAL_KM[1] * size)
+    rectangle(middle, usual[0] * size, usual[1] * size)
 }
 
 /// Kilometres on the sheet from its middle to the nearer pole, straight north or south.

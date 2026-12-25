@@ -228,8 +228,10 @@ impl Book {
     /// Is anything otherwise under the answer in force than it is where nobody upholds the law?
     pub fn differs(&self, all: &Catalogue, law: LawId) -> bool {
         let (Some(l), Some(line)) = (all.laws.get(law), self.lines.get(law)) else { return false };
-        // What sets nothing and what sets it to nought are the same to whoever asks.
-        let sets = |list: &[Effect], what: &str| list.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back().unwrap_or(0.0);
+        // What sets nothing and what sets it to nought are the same to whoever asks. Only of the part of a house that
+        // is paid on the day it is all of it that says nothing.
+        let nothing = |what: &str| if what == "law.home_down" { 1.0 } else { 0.0 };
+        let sets = |list: &[Effect], what: &str| list.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back().unwrap_or(nothing(what));
         l.answers.get(line.answer as usize).is_some_and(|a| l.without.iter().chain(&a.effects).any(|e| sets(&a.effects, &e.what) != sets(&l.without, &e.what)))
     }
 

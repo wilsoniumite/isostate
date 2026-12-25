@@ -311,11 +311,6 @@ fn made(world: &World, n: usize) {
         };
         println!("  {:<16} hours: {}", t.name, best(&|g| hours.get(&(id, g)).copied().unwrap_or(0.0)));
         println!("  {:<16} worth: {}", "", best(&|g| line(g).made.to_f64() * price(g)));
-        let value = |t: TownId, g: GoodId| { let l = &board.wares[(t, facts.find.good_ware[g])]; l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64()) };
-        let whole = |g: GoodId| board.towns_alive().map(|(t, _)| value(t, g)).sum::<f64>();
-        let trade = |g: GoodId| facts.goods[g].weight_t > 0.0 && facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g);
-        let part = facts.goods.ids().filter(|g| trade(*g)).map(|g| value(id, g)).sum::<f64>() / facts.goods.ids().filter(|g| trade(*g)).map(whole).sum::<f64>().max(1e-9);
-        println!("  {:<16} known for: {}", "", best(&|g| if trade(g) { value(id, g) - whole(g) * part } else { 0.0 }));
         println!("  {:<16} sends: {}", "", best(&|g| (line(g).went - line(g).came).to_f64() * price(g)));
     }
 }

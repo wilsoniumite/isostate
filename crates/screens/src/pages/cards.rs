@@ -118,6 +118,7 @@ pub(crate) fn blocks(c: &Ctx, card: &Card) -> El<Act> {
             Block::Sum { term: w, lines, beside, unit } => sum(c, w, lines, beside.as_ref(), *unit),
             Block::Links { term: w, to } => links(c, w, to),
             Block::Story => story(c, card.of, 10),
+            Block::Bars { term: w, parts } => bars(c, w, parts),
         });
     }
     column(5.0, out)
@@ -213,6 +214,20 @@ fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
     column(3.0, out)
 }
 
+/// A bar for each figure, full where it is 1. What is more than that fills no more than its bar.
+fn bars(c: &Ctx, w: &Word, parts: &[(Said, f64)]) -> El<Act> {
+    let mut out = vec![term(name(c, w), TextLook::Body, tip(w.clone()))];
+    out.extend(parts.iter().map(|(s, n)| {
+        let low = *n < 0.5;
+        row(8.0, vec![
+            wide(130.0, said(c, s)),
+            fill(gauge(*n, if low { inks::falls() } else { inks::part(2) }, 8.0)),
+            wide(54.0, row(0.0, vec![spring(), El::Text { text: c.num(*n, Unit::Share), look: if low { TextLook::Bad } else { TextLook::Number } }])),
+        ])
+    }));
+    column(3.0, out)
+}
+
 /// A sum shown as a sum, and beside it the same sum for the next best.
 fn sum(c: &Ctx, w: &Word, lines: &[(Word, f64)], beside: Option<&(Said, Vec<f64>)>, unit: Unit) -> El<Act> {
     // One column alone has room for the unit as well.
@@ -259,10 +274,14 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
         column(1.0, kids)
     };
     let mut out = vec![El::Rule, row(8.0, vec![fill(term(c.w("card.story"), TextLook::Heading, tip("card.story"))), tipped(c.w("story.read"), Act::Show(Side::Story(of)), tip("story.read"))])];
-    out.extend(all.iter().rev().take(many).map(|h| line(h)));
-    if all.len() > many {
-        let rest = all.iter().rev().skip(many).take(80).map(|h| line(h)).collect();
-        out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - many) as f64, Unit::Count)))), false, column(3.0, rest)));
+    // A seaman who buys a hundred square metres of a field is written down as well, and forty such in a row hid
+    // the flood of the same spring. They stand with the older ones, folded away.
+    const TRIFLE: f32 = 0.1;
+    let on_top: Vec<usize> = (0..all.len()).rev().filter(|n| all[*n].weight >= TRIFLE || all[*n].what == board::What::ByHand).take(many).collect();
+    out.extend(on_top.iter().map(|n| line(all[*n])));
+    if all.len() > on_top.len() {
+        let rest = (0..all.len()).rev().filter(|n| !on_top.contains(n)).take(80).map(|n| line(all[n])).collect();
+        out.push(fold(&format!("story {of:?}"), faint(c.say(&Said::new("and_more").with(Arg::Number((all.len() - on_top.len()) as f64, Unit::Count)))), false, column(3.0, rest)));
     }
     if !later.is_empty() {
         let rest = later.iter().take(80).map(|h| line(h)).collect();

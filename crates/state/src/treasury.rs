@@ -244,6 +244,8 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
     let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
     // What it pays itself on what it owes, or what a public body asks for waiting.
     let pays = s.hall.loans(look.books).into_iter().filter_map(|d| match look.books.deal(d).terms { Terms::Loan { rate, .. } => Some(rate.to_f64()), _ => None }).fold(cost::in_coin(look, look.given(&cost::PUBLIC_WAITS)), f64::max);
+    // And no more than the law lets anybody take, whatever its own old loans cost it.
+    let pays = cost::interest_most(look).map_or(pays, |most| pays.min(most));
     let mut order: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
     order.sort_by_key(|t| (look.chance.who(look.board.towns[*t].key).why("whose papers are read first").nth(look.day.0 as i64).draw(), *t));
     for t in order {
