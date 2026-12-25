@@ -32,8 +32,6 @@ use rayon::prelude::*;
 
 /// Steps down the chain in each of them. The next round goes on where this one stopped.
 const STEPS: usize = 4;
-/// Of what is still as good as this after a year nobody minds in which month he works it up.
-const KEEPS_WELL: f64 = 0.7;
 /// How much of a gap between hands and work is made good in one round.
 const TOWARDS: f64 = 0.4;
 
@@ -144,7 +142,7 @@ impl Seasons {
             let mut left: [f64; 12] = std::array::from_fn(|m| maths::pow(stays, reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0) as f64 * 30.4));
             left.sort_by(|a, b| b.total_cmp(a));
             // Corn, and what comes in every month from somewhere.
-            (left[11] < KEEPS_WELL).then_some(left)
+            (left[11] < look.given(&KEEPS_WELL)).then_some(left)
         };
         let mut out = Seasons { left: facts.goods.ids().map(left).collect(), months: vec![12; facts.recipes.len()] };
         for (id, r) in facts.recipes.iter().filter(|(_, r)| !r.forbidden && r.takes.iter().any(|t| out.left[t.0.index()].is_some())) {

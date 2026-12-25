@@ -11,6 +11,9 @@ base::givens! { pub GIVENS:
     TRIFLE = 0.02, "share", Chosen, "a guess: nobody sends his men home for want of thread that is one part in fifty of what a shoe costs him";
     /// Of what its plant cost, less wear, the part that somebody who lets a works have goods on trust counts on.
     PLANT_SEEN = 0.5, "share", Chosen, "a guess: benches and tools fetch about half when they have to go";
+    /// Of what is still as good as this after a year nobody minds in which month he works it up. Under it the plan of the first day has it
+    /// worked up in the months after it is reaped.
+    KEEPS_WELL = 0.7, "share", Chosen, "a guess: it parts corn and hay, which keep, from beets, cane, greens and fruit, which do not";
     /// How far makers differ in how full they keep their shelves.
     HABIT_SPREAD = 0.3, "share", Chosen, "a guess";
 

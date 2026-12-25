@@ -45,7 +45,15 @@ each in the code first: some were done by their owner in the same hour.
   the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
   of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
   2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
-  (c) **A country that begins in 1900 lives now** (`first_bread`, 25 December). MEASURED
+  (c) **A country that begins in 1900 lives now** (`first_bread`, 25 December), on the small regions of planets 5 and 7. The whole region of planet 1 does not.
+  Thousand people at the start, after one year and after two; the hungry of the last month in brackets; small region, main of the evening before beside the branch:
+  1900 planet 7 luck 1: 474 / 470 (22.1) / 464 (39.9) before, 474 / 470 (6.0) / 467 (3.4) now; luck 2: 480 / 473 (25.4) / 453 (48.6) before, 480 / 475 (3.5) / 472 (1.6) now.
+  1900 planet 5 luck 1: 681 / 602 (162) / 539 (39.5) before, 682 / 675 (6.3) / 670 (2.3) now; luck 2: 704 / 642 (231) / 537 (109) before, 704 / 695 (7.6) / 689 (0.7) now.
+  After two years, before and now, luck 1: 1750 planet 7 192.2 and 191.1, planet 5 301.4 and 300.4; 1800 237.0 and 236.4, 363.4 and 363.0; 1850 **318.8 and 297.1**, 468.6 and 466.5; 1950 676.2 and 671.9, 972.1 and 955.1;
+  1990 826.7 and 817.8, 1,166.6 and 1,144.8. So 1750 and 1800 stand, 1950 and 1990 are 1 to 2 in a hundred smaller with hardly anybody hungry (not looked into), and planet 7 of 1850 went hungry in its first winter: its plan lays out 61,000
+  hectares under the plough where it had 91,000. With luck 2 the same start keeps 312.9 of 314.8.
+  **Planet 1 from 1900, the whole region**, after one year: 1,612 of 1,686 before and 1,579 now with luck 1; 1,608 of 1,719 before and 1,640 now with luck 2. One better and one worse, so nothing is shown but that it still starves. In 1900 122,700 die and
+  38,800 are born (luck 1). It is another cause than on planets 5 and 7: there people starved beside corn, here there is none. All corn there is falls from 560 to 197 thousand million kilocalories from January to June, and the harvest comes in October.
   What was wrong, the largest first. *Coin.* Every building site had all of its coin from the first day; 7,400 of them waited for boards and pipes and held 844,000 of 1.3
   million pounds at the end of 1901 (planet 7), and households 66,000: nobody was left to buy with, and people starved beside corn at a third of its price. *Current.* It counts as a
   fuel, and the power stations waited for current to heat their boilers with; 176 works stood still for want of it (planet 5). *Hand spinning.* Makers of the plan who had not got the newest
@@ -56,10 +64,13 @@ each in the code first: some were done by their owner in the same hour.
   where England had 0.03). The purse does what the budgets say; the prices are not those of the budgets. In hours of common work the plan of 1900 has flour as dear as it was in Britain about 1904, but meat at 0.6 of that,
   sugar at 0.7, tins, fruit and greens at a fifth (my sums from pence a pound, from memory). Fields and works give them so cheap; what the way to the town, the market and the shop took of the price of a cabbage is nowhere in the first prices.
   And the works that make this food run at a sixth of the plan: on planet 5 38 of 159 thousand million kilocalories of sugar in the first year, 4 of 59 of tins, 4 of 68 of flour. So the country lives on corn that it did not mean to eat.
-  **`held::sows_the_rest` cannot go yet.** On planet 5 nothing changes without it, to the last person: all ploughland of 1900 is sown by the plan there. On planet 7 the plan has 0.49 hectares a head under the plough
+  **`held::sows_the_rest` cannot go yet.** The rule fills a field up to seven tenths. On planet 5 the plan has that much on every field in 1900, and nothing changed without it, to the last person. On planet 7 the plan has 0.49 hectares a head under the plough
   and sows 0.28, and without that rule 433,100 and 361,800 were left after one year and two (373,400 after one before this piece), with it 470,500 and 468,300. That much lies bare because the search for the rent never
   sees it: as long as one crop finds too little ground that suits it (potatoes, oats), farms with nothing sown do not count among the fields there are (`open.rs`, `as_wanted`, `lacking`), so the rent stays where it draws too much
   under the plough. Whoever mends that takes the corn away that planet 7 lives on. In 1950 and 1990 it is more than half of the ploughland. The rule can go when the plan's bread is bread.
+  **Works lay nothing in.** Beets are rotten by March and greens within weeks, but a works makes what is asked for this week. So sugar gives out in spring and there is no tin in the shops, while the plan counts on both. Leaving works
+  that run for less than half of the year out of the plan was tried and taken back: planet 7 of 1850 then had 321.1 thousand after two years (297.1 with them), but 1900 lost, 584.8 on planet 5 (669.5 with them) and 452.2 on planet 7 (467.1). It is to be mended in `works`.
+  **Tobacco.** It has 1,000 to 1,500 hectares in the plan of 1900 and ripens on 63,000 (planet 7) and 90,000 (planet 5) in the second year; on main it was 49,000 and 13,000. `fields/choose.rs`; not looked into.
   **The plan of a later year ploughs with horses.** `open.rs`, `guess`, chooses the teams of the plan with `&|_| false`, so no machine that hangs on an idea is in it: in 1990 70 in 100 people are to live from the land (planet 7), and
   on the first evening the farms have tractors after all. Read in the code, not mended: the towns would have to feed all those people, and their works do not run.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
