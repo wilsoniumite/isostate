@@ -818,12 +818,27 @@ fn by_their_own_measure(world: &World, year: f64, house: f64) -> Result<String, 
     Ok(format!("they would work {would:.0} hours a year and give a house {sweeps:.1} a day"))
 }
 
+/// No field is let twice: what the farms of a town have on lease is no more than what is farmed there. Tells the largest part of it.
+fn let_once(world: &World) -> Result<f64, String> {
+    let mut most = 0.0f64;
+    for (town, line) in world.board().towns_alive() {
+        let farmed = world.thinks(Party::Farms(town)).into_iter().find(|n| n.0 == "farmed_ha").map_or(0.0, |n| n.1);
+        let of = |d: &world::books::Deal| if let world::books::Terms::Lease { what: world::books::Leased::Farm { m2, .. }, .. } = &d.terms { *m2 as f64 / 1e4 } else { 0.0 };
+        let on_lease: f64 = world.books().deals().filter(|(_, d)| d.ended.is_none() && d.from == Party::Farms(town)).map(|(_, d)| of(d)).sum();
+        // Each lease is measured once a year, so a town that shrinks has some hectares too many for a while.
+        if on_lease > farmed * 1.1 + 5.0 { return Err(format!("the farms of {} pay for {on_lease:.0} ha and farm {farmed:.0}", line.name)); }
+        if farmed > 1.0 { most = most.max(on_lease / farmed); }
+    }
+    Ok(most)
+}
+
 /// Every death stands under one cause, whoever marries is somebody, and nobody is counted twice.
 fn homes() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
     let measure = by_their_own_measure(&world, 2668.0, 5.0)?;
     live(&mut world, DAYS, &setup)?;
+    let on_lease = let_once(&world)?;
     let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
     let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
     let (born, died, wed) = (turn(0), turn(1), turn(8));
@@ -836,7 +851,7 @@ fn homes() -> Result<String, String> {
     if (on_lines - in_groups).abs() > 0.01 * in_groups { return Err(format!("the towns count {on_lines:.0} people, and there are {in_groups:.0}")); }
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
     let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
-    Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes"))
+    Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes; at the most {:.0} in 100 of a town's fields are on lease", 100.0 * on_lease))
 }
 
 // ---------------------------------------------------------------- what they begin from

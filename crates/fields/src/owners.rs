@@ -193,9 +193,9 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
             let old = l.behind - l.a_month.times(6.0);
             if old.is_some() { out.book(l.to, TAG_PAY, BookAct::WriteOff { deal: l.id, coin: old }); }
         }
-    } else {
-        landlords(look, town, tf, purse, &leases, notary, out);
     }
+    // What is let is measured again in a poor town as in a rich one, or tenants go on paying for ground that they gave up years ago.
+    if coin >= reserve || !leases.is_empty() { landlords(look, town, tf, purse, &leases, notary, out); }
     if owners.is_empty() {
         share_farms(look, town, tf, purse, 1000.0, out);
     } else if tf.won > 0.5 {
@@ -332,10 +332,12 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
 /// much of it.
 const BIDS: [(f64, f64); 4] = [(1.0, 0.4), (0.95, 0.3), (0.9, 0.2), (0.85, 0.1)];
 
-/// Ground was let afresh. The old lease of the same landlord is over by as much.
+/// Ground was let afresh. The old leases of the same landlord are over by as much, those first that run out first: a field that is let
+/// anew is no longer in the old one. When only one of them gave way, and that was smaller, the rest of the field was let twice.
 pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, notary: &mut Notary) {
-    let old = leases(look, Party::Farms(town)).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).min_by_key(|l| (l.until, l.id));
-    if let Some(old) = old { notary.less(&[old], trade.seller, trade.amount.0 / ONE); }
+    let mut old: Vec<Lease> = leases(look, Party::Farms(town)).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).collect();
+    old.sort_by_key(|l| (l.until, l.id));
+    notary.less(&old, trade.seller, trade.amount.0 / ONE);
 }
 
 /// Gives so many parts of the great farm to those who live from a business or from rents here, by
