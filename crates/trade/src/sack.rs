@@ -17,6 +17,8 @@
 //!   a share of the gap.
 //! * **Caution costs little.** A merchant takes buyers to be stiffer than they are and so
 //!   sends too little at first. The next cart goes in a week.
+//! * **Nobody waits for the others.** How much is on its way to a town each knows as far as the news of it has come to him ([`crate::looking`]). So
+//!   where a gap opens more is sent than would close it, and whoever comes last sells at a loss.
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
@@ -116,10 +118,12 @@ impl House {
         let keeps = keeping(look, common, &self.habit, town, good, worth);
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
         // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
-        let usual = (s.want - s.laid).max(0.0) as f64;
+        let usual = (s.want - s.laid - s.season).max(0.0) as f64;
         let weeks = way.weeks + 0.5 * usual / (s.sells as f64).max(usual / WEEKS_IN_YEAR).max(1.0e-9);
         let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, good);
-        let lacks = s.want as f64 + (shelf.asked - s.asked).max(0.0) - s.has as f64 - (shelf.sent - s.sent).max(0.0);
+        // What is to last there from one harvest to the next is bought there or not at all: when it runs out it can still be sent. Two desks that both
+        // meant to be the barn sent one another three hundred tonnes of maize to and fro every other week, as now the one and now the other price was better.
+        let lacks = (s.want - s.season) as f64 + (shelf.asked - s.asked).max(0.0) - s.has as f64 - (shelf.sent - s.sent).max(0.0);
         Some(Pull { desk: shelf.desk, top, lacks, lot: s.lot as f64, worth })
     }
 
@@ -253,7 +257,8 @@ impl House {
         let more = if s.paid > 0.0 && s.sells > 0.0 { maths::pow(soon / costs, look.given(&BEND)) } else { 1.0 };
         let goes_on: f64 = if s.buys && s.desk == 0 { self.of(s.good).filter(|i| *i != at).map(|i| self.shelves[i].sells as f64).sum() } else { 0.0 };
         s.laid = (s.sells as f64 * winter_weeks) as f32;
-        s.want = ((s.sells as f64 * shelf_weeks + (s.sells as f64 + goes_on) * season_weeks) * more) as f32 + s.laid;
+        s.season = ((s.sells as f64 + goes_on) * season_weeks * more) as f32;
+        s.want = (s.sells as f64 * shelf_weeks * more) as f32 + s.season + s.laid;
         s.lot = (s.sells as f64 * lot) as f32;
         s.writes(look.day, have + s.road);
         self.shelves[at] = s;
@@ -315,14 +320,17 @@ impl House {
             let all = Amount::from_f64(have);
             // So much should go this week at that price; and as much again of what is kept back,
             // for somebody who gives more.
-            let first = market::pace(all, 7.0 * lasts, 7.0).min(all);
+            // It is what lies here and what is on its way together that lasts so long. Whoever spread what lies here alone over those weeks put out half
+            // of what he meant to sell, in the very towns that live by carts, and asked the more for the rest.
+            let whole = coming.max(have);
+            let first = market::pace(Amount::from_f64(whole), 7.0 * lasts, 7.0).min(all);
             self.shelves[at].put = first.to_f64() as f32;
             let second = (all - first).min(first);
             let dearer = ask.times(1.0 + margin + self.habit.step.max(0.0));
             // The rest is there as well. Whoever takes it takes it from the weeks to come, and
             // it is as much dearer as those will be with so much less.
             let third = all - first - second;
-            let missing = 1.0 - (0.5 * third.to_f64() / have).min(1.0);
+            let missing = 1.0 - (0.5 * third.to_f64() / whole).min(1.0);
             let dearest = ask.times(maths::pow((1.0 - missing).max(1e-3), -1.0 / look.given(&BEND).max(0.05))).max(dearer);
             for (amount, least) in [(first, ask), (second, dearer), (third, dearest)] {
                 if amount.is_some() {

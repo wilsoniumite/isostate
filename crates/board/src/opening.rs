@@ -267,6 +267,9 @@ pub struct TownYear {
     pub folk: Vec<FolkYear>,
     /// Nobody has lived here before: everybody has brought what a first year takes.
     pub new_land: bool,
+    /// What of that nobody can make there, because it asks for a works or a mine, and which part of a year's use of it they have brought:
+    /// salt, iron, a bolt of cloth. What comes off a field nobody ships.
+    pub brought: Vec<(GoodId, f64)>,
     /// What is made by whom.
     pub work: Vec<WorkYear>,
     /// By [`TradeId`]: hours that are wanted here in a year, hours for hire of those who live by

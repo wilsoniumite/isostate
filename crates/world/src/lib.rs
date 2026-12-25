@@ -245,6 +245,7 @@ impl World {
     pub fn houses(&self) -> Houses { self.parts.trade.houses(&look!(self)) }
     /// Every merchant house that stands, and what it lives on.
     pub fn shops(&self) -> Vec<Shop> { self.parts.trade.shops(&look!(self)) }
+    pub fn heard_of_loads(&self, home: TownId, to: TownId, good: GoodId) -> [f64; 2] { self.parts.trade.heard_of(&look!(self), home, to, good) }
     pub fn gap_between(&self, good: GoodId, from: TownId, to: TownId) -> Option<trade::Between> { self.parts.trade.gap_between(&look!(self), good, from, to) }
     /// Pounds for an hour of a kind of work in a town, done as it is cheapest there and as the law
     /// allows, and how much of that hour is still done by hands.

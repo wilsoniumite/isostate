@@ -46,9 +46,9 @@ impl Choices {
 /// about the last decades. So it stands on the page itself.
 const AFTER_TODAY: &str = "knowing::given::AFTER_TODAY";
 
-/// From this year on a country opens well and comes apart within two years, and new land goes hungry: known, and not mended yet
-/// (`OPEN.md`, "A later beginning"). Whoever chooses one should know it before he waits for it. These two lines go when
-/// those are mended.
+/// From this year on a country opens well and comes apart within two years: known, and not mended yet
+/// (`OPEN.md`, "A later beginning"). Whoever chooses one should know it before he waits for it. This line goes when
+/// that is mended.
 const DOES_NOT_HOLD_FROM: i32 = 1890;
 
 const STARTS: [(Start, &str); 3] = [(Start::HalfSettled, "begin.half_settled"), (Start::Settled, "begin.settled"), (Start::NewLand, "begin.new_land")];
@@ -87,7 +87,6 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let after = game::all_givens().into_iter().find(|g| g.key == AFTER_TODAY).map_or(1.0, |g| b.givens.get(g));
     let mut kids = vec![
         row(12.0, starts),
-        if b.start == Start::NewLand { small(st.w("begin.new_land.yet")) } else { El::Nothing },
         El::Rule,
         pair(term(st.w("begin.year"), TextLook::Body, tip("begin.year")), body(b.year.to_string())),
         El::Slider {

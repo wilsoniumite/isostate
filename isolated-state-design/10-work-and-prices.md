@@ -77,6 +77,7 @@ Ore is broken, smelted, made into steel and rolled. One works can do all four st
 - **They act once, on what they knew.** Makers are each other's buyers. If everybody were asked again until all their plans agreed, the asking would go round without end. Stocks take up the mistakes, and the next market day corrects them.
 - **They know a far price by hearing of it,** and it is as old as the way it came ([22](22-who-hears-whom.md)).
 - **The next sack goes where it does most good,** and so does the next coin. A merchant who serves two towns sends more to the dearer one, until a sack is worth the same in both.
+- **Nobody knows what the others are sending.** A merchant sees the carts that leave his own town, and hears of the others when the news comes ([22](22-who-hears-whom.md)). He leaves room for those he has heard of. So a hungry town is sent more than it lacks, the price falls, and whoever comes last sells at a loss. That is how a gap closes. In December 2026 all knew of every cart on the day it left and each held back for the others: in the town that lacked corn most it stood a quarter to a half above what bringing it would have cost, for two years.
 
 ## How a price comes about
 

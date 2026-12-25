@@ -98,7 +98,8 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         if stay > 0 {
             at_home.push((born, stay));
         }
-        for (sex, n) in [(WOMEN, (n - stay) / 2), (MEN, (n - stay) - (n - stay) / 2)] {
+        let odd = (n - stay) % 2 * ctx.look.chance.who(town.key).why("a woman or a man").nth(born as i64).happens(0.5) as i64;
+        for (sex, n) in [(WOMEN, (n - stay) / 2 + odd), (MEN, (n - stay) - (n - stay) / 2 - odd)] {
             let all: f64 = shares.iter().sum::<f64>().max(1e-9);
             let due: Vec<f64> = shares.iter().zip(&owed).map(|(s, o)| if *s > 0.0 { (n as f64 * s / all + o).max(0.0) } else { 0.0 }).collect();
             let out = share_out(n, &due);
@@ -117,6 +118,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
             }
         }
     }
+    // Of an odd number one more is a girl or a boy, as it falls. All of them were boys once: ninety girls to a hundred boys in an old
+    // country, and on new land forty-seven.
+    let sexes = |n: i64, whose: &str, nth: i64| -> [u32; 2] { let odd = n % 2 * ctx.look.chance.who(town.key).why(whose).nth(nth).happens(0.5) as i64; let mut out = [0; 2]; (out[WOMEN], out[MEN]) = ((n / 2 + odd) as u32, (n - n / 2 - odd) as u32); out };
     for (born, n) in at_home {
         // Mothers of every age at which children are born, by how many are born then.
         let homes: Vec<(usize, f64)> = groups
@@ -140,7 +144,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
             let age = (this_year - born) as f64;
             let trade = if age >= ctx.given(&TAKES_UP_AT) { way.folk.trade.or(ctx.kit.common) } else { None };
             let learnt = trade.map_or(0.0, |t| ctx.kit.trade(t).work.min((age + 1.0 - ctx.given(&TAKES_UP_AT)).max(0.0)));
-            groups[i].3.push(Kid { born, n: [(m / 2) as u32, (m - m / 2) as u32], school: (way.folk.school * ctx.given(&AS_PARENTS)).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
+            groups[i].3.push(Kid { born, n: sexes(m, "a girl or a boy", born as i64 * 10_000 + i as i64), school: (way.folk.school * ctx.given(&AS_PARENTS)).min((age - ctx.given(&SCHOOL_FROM)).max(0.0)) as f32, trade, learnt: learnt as f32 });
         }
     }
 
@@ -174,7 +178,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let differ = ctx.given(&LARDERS_DIFFER);
         let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
-        g.given.extend(laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land).into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
+        let mut lies = laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land);
+        for (good, n) in &mut lies { if let Some(b) = year.brought.iter().find(|b| b.0 == *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1 * b.1)); } }
+        g.given.extend(lies.into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
         g.counted = ago("first count", ctx.given(&COUNTS_DAYS));
@@ -379,6 +385,8 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
         let does = spare[n].min(most * slow);
         if does < 1.0 || groups[n].benches.len() >= making::BENCHES || groups[n].benches.iter().any(|b| b.steps.first().is_some_and(|s| s.recipe == w.recipe)) { return false; }
         let Some((bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) else { return false };
+        // The same holds for the stuff of a bench: iron for the smith, until somebody smelts some.
+        let stuff: Vec<(GoodId, Amount)> = stuff.into_iter().map(|(good, n)| (good, year.brought.iter().find(|b| b.0 == good).map_or(n, |b| n.max(Amount::from_f64(bench.a_week_of(good) * weeks * b.1))))).collect();
         groups[n].benches.push(bench);
         groups[n].given.extend(stuff);
         spare[n] -= does;
@@ -424,7 +432,23 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
 
 /// How many there are of each age: in a later year as births and deaths since have left them
 /// ([`crate::Cohorts`]), else as the calendar begins.
-pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> { if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens).ages() } else { opening.past.ages.clone() } }
+pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> {
+    let all = if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens).ages() } else { opening.past.ages.clone() };
+    if opening.beginning.start == board::Start::NewLand { who_goes(look, &all) } else { all }
+}
+
+/// Of the people of an old country, those who go where nobody has lived before, by age: as those move who move on any other day
+/// ([`crate::moving::leaves`]), most of them between fifteen and thirty-five, and each child with its mother. So nobody lands who is
+/// too old to clear a field, and there are more small children than half-grown ones.
+fn who_goes(look: &Look, all: &[f64]) -> Vec<f64> {
+    let (bears, late) = (Ages::new(look.givens).bears, look.given(&LATE_LEAVE));
+    let goes = |age: usize| crate::moving::leaves(late, age as f64 + 0.5);
+    let with_her = |child: usize| {
+        let mothers = |part: &dyn Fn(usize) -> f64| (child..all.len()).map(|a| all[a] * Ages::at(&bears, (a - child) as f64) * part(a)).sum::<f64>();
+        mothers(&goes) / mothers(&|_| 1.0).max(1e-12)
+    };
+    (0..all.len()).map(|age| all[age] * maths::lerp(with_her(age), goes(age), maths::ease(14.0, 27.0, age as f64))).collect()
+}
 
 /// By what the people of a town live, as the plan has it. `decades` are the grown people by when they
 /// were born, the youngest first.
@@ -487,13 +511,19 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
     uses.iter().filter_map(one).collect()
 }
 
-/// Food for some months for whoever sits down in a new home: of what keeps, and grows in a
-/// climate like this one with what is known on the first day.
-pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, weeks: f64) -> Vec<(GoodId, Amount)> {
+/// Food for whoever has landed on new ground, until his first corn is reaped and threshed there: of what keeps, and grows in a
+/// climate like this one with what is known on the first day. Those who go lay in no less, and some of them more (`full`, 1 for the
+/// least): the first ships to Pennsylvania were told to bring provisions for the first year, and the loyalists who came to Upper Canada in
+/// 1784 were fed for three (from memory, and read in short: comparison/reading/holdings.md, "Until the first returns" 6 to 18 months).
+pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, full: f64) -> Vec<(GoodId, Amount)> {
     let Some(food) = kit.food else { return Vec::new() };
     let cold = warmth.iter().copied().fold(f32::MAX, f32::min) as f64;
     let warm = warmth.iter().copied().fold(f32::MIN, f32::max) as f64;
     let mut found: Vec<(GoodId, f64)> = Vec::new();
+    // Days until the last of it is in. In the south the year stands on its head.
+    let mean = |months: [usize; 3]| months.iter().map(|m| warmth[*m]).sum::<f32>();
+    let turned = if mean([11, 0, 1]) > mean([5, 6, 7]) { 6 } else { 0 };
+    let mut days = 0.0f64;
     for (_, c) in look.facts.crops.iter().filter(|(_, c)| c.knows.iter().all(|i| look.board.knows(TownId(0), *i))) {
         let [a, b] = c.limits.coldest_month_c;
         let [x, y] = c.limits.warmest_month_c;
@@ -515,11 +545,14 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, we
                     && found.iter().all(|f| f.0 != good)
                 {
                     found.push((good, *much));
+                    // Till the end of the month in which it is reaped.
+                    let ends = ((c.reaped.0 as i32 + turned).rem_euclid(12) + 1) * calendar::DAYS_IN_YEAR / 12;
+                    days = days.max((ends - look.day.of_year()).rem_euclid(calendar::DAYS_IN_YEAR) as f64);
                 }
             }
         }
     }
-    let need = kit.wants[food].least * 1.4 * mouths * weeks / 52.0;
+    let need = kit.wants[food].least * 1.4 * mouths * (days + look.given(&NEW_CORN_DAYS)) / calendar::DAYS_IN_YEAR as f64 * full;
     let each = need / found.len().max(1) as f64;
     found.into_iter().map(|(good, much)| (good, Amount::from_f64(each / much))).collect()
 }

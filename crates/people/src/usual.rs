@@ -338,13 +338,14 @@ impl Households for Folk {
         if !self.new_land { return Vec::new(); }
         // A head eats somewhat less than a grown one: there are many children.
         const EATS: f64 = 0.8;
-        opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, look.given(&FIRST_FOOD_WEEKS)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
+        opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, 1.0 + 0.5 * look.given(&LARDERS_DIFFER)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
     fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {
-        // Landlords everywhere, masters where there is a town to sell in.
+        // Landlords everywhere, masters where there is a town to sell in. Where everybody can have ground for nothing nobody lives from
+        // letting it.
         let landlords = look.given(&FIRST_OWNERS);
-        [landlords, landlords * (0.2 + 0.4 * (1.0 - country))]
+        [if self.new_land { 0.0 } else { landlords }, landlords * (0.2 + 0.4 * (1.0 - country))]
     }
 }
