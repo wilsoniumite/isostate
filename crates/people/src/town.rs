@@ -8,6 +8,7 @@ use crate::given::*;
 use crate::group::{Group, MEN, WOMEN};
 use crate::kit::Kit;
 use crate::living::Living;
+use crate::lying::Lying;
 use crate::making::{Craft, Dig, HandWay, Untried};
 use crate::passing::Pass;
 use crate::shelf::Shelf;
@@ -452,6 +453,9 @@ pub(crate) struct Town {
     pub wishes: Vec<WishLine>,
     /// The town to which people here go for what is bought once a year or once in a life.
     pub fair: Option<crate::journeys::Fair>,
+    /// How that looks today to all who go, thing by thing.
+    #[serde(skip)]
+    pub stalls: Vec<crate::journeys::Stall>,
     /// Who has what is new, once a month, and the day of that.
     pub uses: (Day, Vec<board::UseLine>),
     pub face: Face,
@@ -538,6 +542,7 @@ impl Town {
             line: LivingLine::default(),
             wishes: Vec::new(),
             fair: None,
+            stalls: Vec::new(),
             uses: (Day::default(), Vec::new()),
             face: Face::default(),
             touched: ctx.day,
@@ -585,20 +590,21 @@ impl Town {
         if self.hand.is_empty() || ctx.day.0.rem_euclid(7) == (self.id.0 % 7) as i32 {
             self.own_day(ctx, &groups, &mut out);
         }
+        self.stalls = crate::journeys::stalls(ctx, self);
         drop(step);
-        for g in &mut groups {
-            if ctx.look.board.holds(g.id).is_some() {
-                own::fresh(ctx, g, &mut out.tray);
-            }
+        let step = watch!("act/people/what lies in the houses");
+        let mut lying = Lying::of(ctx, self, &groups);
+        drop(step);
+        for (n, g) in groups.iter_mut().enumerate() {
+            own::fresh(ctx, &lying, n, g, &mut out.tray);
             if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.unpacks.is_none_or(|d| ctx.day > d) {
                 let _step = watch!("act/people/a week of a household");
                 self.week_of(ctx, g, &mut out);
             }
         }
         let step = watch!("act/people/what they buy");
-        // Which goods the benches of each have to do with, for the rest of the day: looked up when it is first asked.
-        let worked: Vec<std::cell::OnceCell<crate::group::Worked>> = vec![Default::default(); groups.len()];
-        buying::goods(ctx, self, &groups, &worked, &mut out.tray);
+        lying.looks_at_benches(&groups);
+        buying::goods(ctx, self, &groups, &lying, &mut out.tray);
         drop(step);
         let step = watch!("act/people/journeys and rooms");
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
@@ -612,8 +618,8 @@ impl Town {
         season::offer(ctx, &groups, &mut out.tray);
         drop(step);
         let step = watch!("act/people/what they sell");
-        making::sell(ctx, self, &mut groups, &mut out.tray);
-        own::sell(ctx, self, &groups, &worked, &mut out.tray);
+        making::sell(ctx, self, &mut groups, &lying, &mut out.tray);
+        own::sell(ctx, self, &groups, &lying, &mut out.tray);
         drop(step);
         let step = watch!("act/people/coin they lend");
         lends::offer(ctx, self, &groups, &mut out.tray);

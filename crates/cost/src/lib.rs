@@ -168,6 +168,12 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     page::of(look).sheet(look, town).wages[trade.index()]
 }
+/// The same for whoever asks it of several trades at once: the sheet of the day is looked for once.
+pub fn wages<R>(look: &Look, town: TownId, asks: impl FnOnce(&dyn Fn(TradeId) -> f64) -> R) -> R {
+    let page = page::of(look);
+    let wages = &page.sheet(look, town).wages;
+    asks(&|trade| wages[trade.index()])
+}
 
 /// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
 /// times as much one on foot. There is one answer, for whoever sells a seat, lays a line or lets a

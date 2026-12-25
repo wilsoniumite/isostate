@@ -38,6 +38,7 @@ impl Building {
             Call::TownGone { town, into } => self.town_gone(look, tray, *town, *into),
             Call::Split { tract, into } => {
                 let Some(largest) = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2)) else { return };
+                // Which piece of ground it is wakes nobody.
                 for p in &mut self.live {
                     if let ProjectWhat::Ground { tract: t, .. } = &mut p.plan.what { if t == tract { *t = largest; } }
                 }
@@ -91,6 +92,10 @@ impl Building {
                 }
                 if *which == tag::OWN {
                     if let BookDone::Paid(coin) = answer { p.paid_in += *coin; }
+                }
+                if let BookDone::Paid(coin) = answer {
+                    if *which == tag::HOME { p.at_home += *coin; }
+                    if *which == tag::AGAIN { p.at_home = (p.at_home - *coin).at_least_none(); }
                 }
             } else if let Some(i) = self.menders.iter().position(|m| m.id == *id) {
                 match answer {
@@ -193,9 +198,9 @@ impl Building {
         // So does a company: its lines, its next piece and its pipes stay in its name, and only
         // those who own it are others.
         if let Some(i) = self.companies.iter().position(|c| c.party() == who && c.standing != Standing::Folded) { return self.new_owner(look, tray, i, to); }
-        for p in &mut self.live {
-            let its_own = p.party() == who;
-            if p.plan.for_whom != who && !its_own { continue; }
+        for n in 0..self.live.len() {
+            if self.live[n].plan.for_whom != who && self.live[n].party() != who { continue; }
+            let p = self.wake(n);
             p.plan.for_whom = to;
             if let Some(purse) = prices::purse_of(look.books, to, p.town) { p.plan.purse = purse; }
             // The new owner reads the plan again as anybody would: is the rest worth its cost?
@@ -215,7 +220,9 @@ impl Building {
     }
 
     fn town_gone(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
-        for p in self.live.iter_mut().filter(|p| p.town == town) {
+        for n in 0..self.live.len() {
+            if self.live[n].town != town { continue; }
+            let p = self.wake(n);
             match into {
                 Some(t) if !matches!(p.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } | ProjectWhat::Net { .. }) => {
                     p.town = t;
