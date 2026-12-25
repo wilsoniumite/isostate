@@ -35,6 +35,11 @@ pub(crate) struct Hall {
     /// the houses that the law has ordered of the towns ([`crate::council::Council::claim`]). Nobody is hired
     /// with them, they lower no rate and no tax, and no loan is paid back with them.
     pub laid_by: f64,
+    /// What a town would have for itself while it waits for a house that the law has ordered, and pounds that are laid by for that out of
+    /// its own rate. A school that everybody pays for is no reason to do without a quay for ten years: until this stood beside
+    /// it, the law's houses came first year after year and no town ever came to its own.
+    pub own: Option<Wish>,
+    pub own_laid: f64,
     /// Hours of others that it has bought and that no shelf keeps, an advocate's in court: what of them has not been
     /// counted for its work yet.
     pub had: Vec<(GoodId, f64)>,
@@ -204,7 +209,7 @@ impl Hall {
 
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
     /// What of it is there for the needs of the day.
-    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.held).max(0.0) }
+    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.own_laid - self.held).max(0.0) }
     /// What of that is there for others, when those who sit at its desks have their pay for the next weeks. The government pays
     /// pensions, relief and what towns have of it out of this and no more. It goes as far as its clerks do: once it had paid
     /// them last, and within half a year a country of a million had nobody who asked for a tax, and no pensions either.

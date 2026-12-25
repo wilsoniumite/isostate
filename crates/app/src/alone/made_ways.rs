@@ -144,6 +144,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     thoughts(&world, &setup, why.as_deref())?;
     quays(&world, &setup);
     trams(&world);
+    println!("\nWhat the councils save for");
+    for (town, what, cost, laid, since) in world.councils_save_for() { println!("  {:<16} {what}: {cost:.0} pounds, {laid:.0} laid by since {}", world.board().towns[town].name, written(since)); }
     loads(&world, &setup);
     about(&world, &setup);
     stopped.map_or(Ok(()), Err)

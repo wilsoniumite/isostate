@@ -313,6 +313,8 @@ impl World {
     /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.
     pub fn bill_of(&self, id: ProjectId) -> Option<(building::BillParts, f64, f64)> { self.parts.building.bill_of(&look!(self), id) }
     pub fn built_there(&self, site: SiteId) -> Option<(BuildId, f64)> { self.parts.building.built_there(&look!(self), site) }
+    /// What each council saves for ([`state::State::saves_for`]).
+    pub fn councils_save_for(&self) -> Vec<(TownId, String, f64, f64, Day)> { self.parts.state.saves_for(&look!(self)) }
     pub fn tram_thought(&self, town: TownId) -> building::TramThought { self.parts.building.tram_thought(&look!(self), town) }
     /// The best valleys for a power dam within reach of a town, by what a megawatt hour fetches there.
     pub fn valleys(&self, town: TownId) -> Vec<works::Valley> { works::valleys(&look!(self), town) }
