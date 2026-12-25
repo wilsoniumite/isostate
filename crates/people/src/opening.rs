@@ -293,13 +293,16 @@ pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, 
     let mut inside = first.people as f64 / (first.people + first.country_people).max(1) as f64 * town.groups.iter().map(|g| g.heads() as f64).sum::<f64>();
     let mut wanted = [0.0f64; 2];
     let mut line: Vec<(&Group, f64, f64)> = Vec::with_capacity(order.len());
+    // Servants sleep where they serve: as large a part of them as of their hours the households here take, by the rule by which
+    // it is asked every week (`servants::live_in`). Most of those who have learnt that trade sit at a bench and rent a room.
+    let kept: f64 = year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9) * heads_of(town) / cost::WORK_DAYS;
+    let serve: f64 = town.groups.iter().filter(|g| g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves).map(|g| g.able.own as f64).sum();
     for g in order.into_iter().map(|n| &town.groups[n]) {
         let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) else { continue };
         let heads = g.heads() as f64;
         let part = (inside / heads.max(1e-9)).clamp(0.0, 1.0);
         inside -= heads * part;
-        // Servants sleep where they serve.
-        let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { ctx.kit.serves.map_or(0.0, |k| year.folk.iter().map(|f| f.share * f.servants).sum::<f64>() * year.folk.iter().map(|f| f.share).sum::<f64>().recip() / (year.wanted[k.index()] / heads_of(town)).max(1e-9)) } else { 0.0 };
+        let live_in = if g.kind.trade.is_some() && g.kind.trade == ctx.kit.serves { kept / serve.max(1e-9) } else { 0.0 };
         // What is their own they need not rent.
         let rooms = folk.rooms * heads * (1.0 - live_in.min(1.0)) * crate::roofs::tenants(g);
         wanted = [wanted[0] + rooms * part, wanted[1] + rooms * (1.0 - part)];
