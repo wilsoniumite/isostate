@@ -20,7 +20,7 @@ def keeps(e,hurts=2.7,waits=.10,wastes=.15):         # weeks of corn, for a labo
     x=t*(dear**hurts-1)/(waits+wastes); return np.where(x>1,weeks*np.log(np.maximum(x,1)),0)
 def shares(n,afar,far):                              # of all one hears, so much from other towns, falling off with the way
     d=np.abs(np.arange(n)[:,None]-np.arange(n)[None]); s=np.where(d>0,np.exp(-d/far),0.); s*=afar/np.maximum(s.sum(1,keepdims=True),1e-12); np.fill_diagonal(s,1-afar); return s,d
-def live(rule,afar,far=1.,days=5.,n=15,years=60,lives=40.,old=40.,hungers=((0,10*W,26),)):
+def live(rule,afar,far=1.,days=5.,n=15,years=60,lives=40.,old=40.,hungers=((0,10*W,26),),loud=1.):
     s,d=shares(n,afar,far); late=np.minimum((d*days/7).round().astype(int),51); home=np.eye(n)*s; out=[]; told=[]
     own=np.zeros((n,4)); own[:,0]=lives*(1-math.exp(-old/lives)); fade=math.exp(-1/W/lives); e=np.repeat(SAY[None],n,0); short={}
     for town,at,long in hungers:
@@ -30,6 +30,8 @@ def live(rule,afar,far=1.,days=5.,n=15,years=60,lives=40.,old=40.,hungers=((0,10
         for town,first in short.get(t,()): own[town]+=np.array([0,first,1,DEAR])
         told.append(own.copy() if rule in("twice","lived") else e.copy()); told=told[-53:]
         k=np.maximum(len(told)-1-late,0); T=np.array(told)[k,np.arange(n)[None].repeat(n,0)]
+        if loud!=1.:                                 # a bad week is told so many times as often as a calm one, and attention is one whole
+            bad=np.clip(T[...,2]/W/np.maximum(T[...,0],1e-9),0,1); T=T.copy(); T[...,1:]*=(loud/(1+(loud-1)*bad))[...,None]
         h=np.einsum('ij,ijk->ik',s-home if rule=="lived" else s,T)
         first={"nobody":SAY[None].repeat(n,0),"twice":expects(SAY[None],h) if h.shape[1]==4 else None,"lived":expects(SAY[None],h) if h.shape[1]==4 else None,"expected":h,"expected+":.2*SAY[None]+.8*h if h.shape[1]==3 else None}[rule]
         e=expects(first,own); out.append(e.copy())
@@ -50,6 +52,14 @@ if __name__=="__main__":
     for rule in RULES: print(f"  {rule:10s} {live(rule,afar=0.,n=2,years=12,old=0.,hungers=())[10*W,0,1]:.3f}")
     print("One week without bread in the first month of a new town, and none after it. What they reckon with a year later")
     for rule in RULES: x=live(rule,afar=0.,n=2,years=2,old=0.,hungers=((0,2,1),))[W,0]; print(f"  {rule:10s} {x[0]:.2f} hungers a year, {x[1]:.2f} weeks (the old people say {SAY[0]:.2f})")
+    print("\nIf a week of hunger were told so many times as often as a calm one, and nobody has measured that it is: weeks of hunger a year feared in the next town\nbeyond a calm history, and weeks of corn kept for it, by whoever has long kept house there and whoever has for three years")
+    for year,afar,far,days in (("1750, farmers",.05,1.,5.),("1750, masters",.17,1.,4.),("2000, masters",.56,8.,.5)):
+        for old,who in ((40.,"old"),(3.,"young")):
+            line=[]
+            for loud in (1.,3.,10.,30.):
+                a,calm=(live("lived",afar=afar,far=far,days=days,old=old,loud=loud,hungers=h) for h in (((0,10*W,26),),()))
+                line.append(f"{loud:.0f}: {(a-calm)[:,1,1].max():.3f} and {(keeps(a)-keeps(calm))[:,1].max():.2f}")
+            print(f"  {year:14s} {who:6s} "+"   ".join(line))
     print("\nDo the moods of two towns go together? Eight towns, 60 years, a hunger of its own in each every 15 years; then the same if half of the hungers come to all of them. Six draws of luck: with one alone it is anything")
     def moods(joint,afar,far,lives,draw,n=8,years=60):
         r=np.random.default_rng(draw)

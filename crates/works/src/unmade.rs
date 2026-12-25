@@ -116,10 +116,9 @@ impl Works {
         }
         let Some(home) = Place::town(look, town) else { return out };
         let key = look.board.towns[town].key;
-        let temper = judging::Temper { hopes: 0.0, ..crate::found::temper(look, key) };
-        let mind = temper.habit;
+        let mind = crate::found::temper(look, key).habit;
         let (coin, asks) = town_puts_in(look, town);
-        let eye = Eye { all: self, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
+        let eye = Eye { all: self, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), hoped: Vec::new(), itself: look.given(&MAKES_ITSELF) as usize, far: false };
         let plain = buyers(self, look, &mind, &home.towns, good, None);
         let of_new = if plain.best() > 0.0 { vec![plain] } else { who_would(self, look, &mind, &home.towns, good) };
         for recipe in facts.find.made_by[good].iter().copied() {

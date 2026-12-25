@@ -317,6 +317,9 @@ impl Works {
             let said = Said::new("works.firm_founded").with(Arg::Firm(b.firm)).with(Arg::Town(home)).with(Arg::Good(b.prospect.good));
             tray.tell(Happening { day: look.day, what: What::FirmFounded, of, at: Some(b.prospect.at), said, because: Some(b.prospect.why("works.why.founded")), weight: weight(b.prospect.hands) });
         }
+        let founds = b.new_works || b.prospect.buys.is_some() || b.prospect.by != Party::Firm(b.firm);
+        let mines: Vec<WorksId> = b.mines.iter().map(|m| m.0).collect();
+        self.promises(b.works, &b.prospect, founds, &mines, look);
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
         if b.prospect.refits { self.refit(b, had, from, look, tray) } else if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
@@ -571,6 +574,7 @@ impl Works {
             gift: None,
             told: None,
             origin: None,
+            promised: None,
             lacks: None,
             old: Vec::new(),
             short: 0,
