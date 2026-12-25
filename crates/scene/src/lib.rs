@@ -117,6 +117,24 @@ pub struct Patch {
     pub weather: Weather,
 }
 
+/// A square of the ground, and the patch that is seen in it: all of that patch, or, where a finer one is not
+/// ready yet, a part of a larger one. Such a square is never smaller than an eighth of the side of its patch,
+/// and it begins at one of them.
+#[derive(Clone)]
+pub struct Part {
+    pub patch: Arc<Patch>,
+    /// Its north-west corner, like [`Patch::from`], and metres a side.
+    pub from: [f64; 2],
+    pub wide_m: f64,
+}
+
+impl Part {
+    /// All of a patch.
+    pub fn whole(patch: &Arc<Patch>) -> Part { Part { patch: patch.clone(), from: patch.from, wide_m: patch.wide_m as f64 } }
+    /// Does a spot lie in it? Metres east and north on the region's sheet.
+    pub fn holds(&self, at: [f64; 2]) -> bool { (0.0..self.wide_m).contains(&(at[0] - self.from[0])) && (0.0..self.wide_m).contains(&(self.from[1] - at[1])) }
+}
+
 /// A patch covers `512 m * 2^size` each way, from `x` and `y` times that, east and north.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PatchKey { pub x: i32, pub y: i32, pub detail: Detail, pub size: u8 }
@@ -272,12 +290,13 @@ pub struct Stage {
     pub(crate) kit: Arc<dyn Kit>,
     pub(crate) pieces: Vec<Piece>,
     pub(crate) patches: Vec<Arc<Patch>>,
+    pub(crate) parts: Vec<Part>,
     pub(crate) inside: stage::Inside,
 }
 
 impl Stage {
     pub fn new(kit: Arc<dyn Kit>) -> Stage {
-        Stage { kit, pieces: Vec::new(), patches: Vec::new(), inside: stage::Inside::new() }
+        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), inside: stage::Inside::new() }
     }
     /// A stage with the kit the game comes with, for whoever knows nothing of kits. All of
     /// them share one, so that a shape that lies on the card for one serves the next.
@@ -286,10 +305,13 @@ impl Stage {
         Stage::new(KIT.get_or_init(|| Arc::new(drawn::Drawn)).clone())
     }
     /// A stage on which just these patches stand, for sheets that show pieces and no land.
-    pub fn showing(kit: Arc<dyn Kit>, pieces: Vec<Piece>, patches: Vec<Arc<Patch>>) -> Stage { Stage { pieces, patches, ..Stage::new(kit) } }
+    pub fn showing(kit: Arc<dyn Kit>, pieces: Vec<Piece>, patches: Vec<Arc<Patch>>) -> Stage { Stage { pieces, parts: patches.iter().map(Part::whole).collect(), patches, ..Stage::new(kit) } }
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }
+    /// Where the eye is on its way to, if it is on its way: say it before each [`Stage::look`], and what is
+    /// wanted there is made first.
+    pub fn heads_for(&mut self, eye: &Eye) { self.inside.goal = Some(*eye); }
     /// Call for every picture. Starts what has to be made on other threads, takes in what
     /// has become ready, and never waits. Only patches in which something changed are
     /// made again. True if anything new is to be drawn.
@@ -298,7 +320,10 @@ impl Stage {
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// All patches of which anything is seen, each once.
     pub fn patches(&self) -> &[Arc<Patch>] { &self.patches }
+    /// Which of them is seen where. No two of these squares lie over one another.
+    pub fn parts(&self) -> &[Part] { &self.parts }
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }
     pub fn kit(&self) -> &Arc<dyn Kit> { &self.kit }

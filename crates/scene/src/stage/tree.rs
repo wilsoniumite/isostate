@@ -1,5 +1,5 @@
 //! Which patches are wanted: small ones near the eye, larger ones further off, each four
-//! times as much ground as the last. And which of those that are ready are shown, so that
+//! times as much ground as the last. And which of those that are ready is seen where, so that
 //! there is never a hole and never two patches in one place.
 
 use crate::ground::{LARGEST, bounds_of, side_m, detail_of};
@@ -70,8 +70,14 @@ impl Watch {
         let round = side * 0.71 + side.min(4000.0) * 0.4;
         self.sides.iter().all(|o| o.dot(middle) + round > 0.0)
     }
-    /// How soon a patch is wanted: what is in view first, the nearest first.
-    pub fn urgent(&self, k: PatchKey) -> (bool, i64) { (!self.sees(k), self.far(k) as i64 / 50) }
+    /// How soon a patch is wanted: what is in view first, and what fills the most of the picture first.
+    pub fn urgent(&self, k: PatchKey) -> (bool, i64) {
+        let ((w, s), (e, n)) = { let b = bounds_of(k); (b.lo.m(), b.hi.m()) };
+        let up = (self.stands.y - self.ground).max(1.0);
+        let far = ((((w + e) / 2.0 - self.stands.x).powi(2) + ((s + n) / 2.0 - self.stands.z).powi(2)) + up * up).sqrt();
+        let fills = ((e - w) / far).powi(2) * up / far;
+        (!self.sees(k), (-1000.0 * fills) as i64)
+    }
 }
 
 /// The patches that cover the ground as finely as the eye asks.
@@ -102,36 +108,49 @@ pub(crate) fn behind(wanted: &[PatchKey]) -> Vec<PatchKey> {
     out
 }
 
-/// What is shown: the patches wanted, and where one is not ready the larger one that holds it
-/// or the smaller ones it holds. One that is out of view and not ready holds up nothing.
-pub(crate) fn shown(roots: &[PatchKey], watch: &Watch, ready: &dyn Fn(PatchKey) -> bool) -> Vec<PatchKey> {
+/// A patch is told from another by eighths of its side and no closer: three halvings.
+const HALVINGS: u8 = 3;
+
+/// What is seen where: a patch, and the square of ground in which it is seen, which has a key as well.
+/// Where the patch that is wanted is not ready, smaller ones stand in for it as far as there are any, and
+/// else the larger one that holds it, in that square alone. So whatever is missing is coarse for a moment,
+/// and nothing round it waits for it or goes back to being coarse because of it.
+pub(crate) fn seen(roots: &[PatchKey], watch: &Watch, ready: &dyn Fn(PatchKey) -> bool) -> Vec<(PatchKey, PatchKey)> {
     let mut out = Vec::new();
-    for r in roots { cover(*r, watch, ready, &mut out); }
+    for r in roots { fill(*r, None, watch, ready, &mut out); }
     out
 }
 
-fn cover(k: PatchKey, watch: &Watch, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<PatchKey>) -> bool {
-    let n = out.len();
-    if !watch.parts(k) {
-        if finer(k, ready, out) { return true; }
-        out.truncate(n);
-        return !watch.sees(k);
-    }
-    let mut whole = true;
-    for c in children(k) { whole &= cover(c, watch, ready, out); }
-    if whole { return true; }
-    if ready(k) {
-        out.truncate(n);
-        out.push(k);
-        return true;
-    }
-    false
+fn fill(k: PatchKey, above: Option<PatchKey>, watch: &Watch, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<(PatchKey, PatchKey)>) {
+    if !watch.parts(k) { return stand_in(k, above, HALVINGS, ready, out); }
+    let first = out.len();
+    let above = if ready(k) { Some(k) } else { above };
+    for c in children(k) { fill(c, above, watch, ready, out); }
+    join(k, first, out);
 }
 
-fn finer(k: PatchKey, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<PatchKey>) -> bool {
-    if ready(k) {
-        out.push(k);
-        return true;
+fn stand_in(k: PatchKey, above: Option<PatchKey>, deep: u8, ready: &dyn Fn(PatchKey) -> bool, out: &mut Vec<(PatchKey, PatchKey)>) {
+    if ready(k) { return out.push((k, k)); }
+    if deep == 0 || k.size == 0 { return out.extend(above.map(|a| (a, k))); }
+    let first = out.len();
+    for c in children(k) { stand_in(c, above, deep - 1, ready, out); }
+    join(k, first, out);
+}
+
+/// Makes one square of what was found for the quarters of one, where they show the same larger patch, or
+/// where the parts of it would be smaller than it can be told by.
+fn join(k: PatchKey, first: usize, out: &mut Vec<(PatchKey, PatchKey)>) {
+    let own = &out[first..];
+    let small = own.iter().find(|(of, at)| of.size > at.size + HALVINGS).map(|p| p.0);
+    let alike = own.first().map(|p| p.0).filter(|of| own.len() == 4 && own.iter().all(|(o, at)| o == of && at != of && at.size + 1 == k.size));
+    if let Some(of) = small.or(alike) {
+        out.truncate(first);
+        out.push((of, k));
     }
-    k.size > 0 && children(k).into_iter().all(|c| finer(c, ready, out))
+}
+
+/// The larger patch of such a size that holds this one.
+pub(crate) fn holder(k: PatchKey, size: u8) -> PatchKey {
+    let by = size.saturating_sub(k.size);
+    key(k.x >> by, k.y >> by, k.size + by)
 }

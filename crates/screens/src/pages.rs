@@ -423,6 +423,7 @@ impl State {
         let mut again = run.camera.step(seconds, moves);
         run.stage.hills(self.settings.hills);
         if let Some(sight) = run.sight.clone() {
+            run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
             again |= run.stage.waiting() > 0;
         }
