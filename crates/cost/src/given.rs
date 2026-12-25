@@ -21,7 +21,7 @@ base::givens! { pub GIVENS:
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
     /// Of an hour of the wrong hand, so much is as good as one of the right hand.
-    WRONG_HAND = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best; the same number as in the works (`works::given::HELP`)";
+    WRONG_HAND = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
 
     // Banks, as whoever has something there sees them
     /// Of what a bank owns, the part that one month has to take before anybody comes for his

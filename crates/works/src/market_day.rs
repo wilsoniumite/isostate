@@ -391,7 +391,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
     let Post { trade, usual, have, want, .. } = w.posts[p];
     // Where nobody of a trade is to be had, others are hired who do it less well.
     let instead: f64 = if w.posts.iter().map(|x| x.want).fold(0.0, f64::max) <= want {
-        w.posts.iter().filter(|x| x.trade != trade && x.vain >= 3).map(|x| (x.want - x.have).max(0.0) / look.given(&HELP)).sum()
+        w.posts.iter().filter(|x| x.trade != trade && x.vain >= 3).map(|x| (x.want - x.have).max(0.0) / look.given(&WRONG_HAND)).sum()
     } else {
         0.0
     };
@@ -408,7 +408,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
         // Those who are there anyway would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
         // without him.
-        let main = w.posts.iter().max_by(|a, b| a.want.total_cmp(&b.want)).filter(|m| m.trade != trade).map(|m| m.usual / look.given(&HELP).max(0.05));
+        let main = w.posts.iter().max_by(|a, b| a.want.total_cmp(&b.want)).filter(|m| m.trade != trade).map(|m| m.usual / look.given(&WRONG_HAND).max(0.05));
         let most = main.map_or(most, |m| most.min(m.max(usual)));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();

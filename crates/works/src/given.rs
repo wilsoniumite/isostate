@@ -1,10 +1,10 @@
 //! What is given to makers and founders and does not come out: how far they look, how much
 //! they keep, how quickly they change a plan. The player can change any of it.
 //!
-//! How patient people are, how long they work in a year, the first wage and the share of
+//! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for and the share of
 //! whoever holds the ground above a mine are said once for everybody, in `cost`.
 
-pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, YEAR_HOURS};
+pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -65,8 +65,6 @@ base::givens! { pub GIVENS:
     GRATE_WEEKS = 4.0, "weeks", Chosen, "a guess: a month before cold ovens";
     /// What another grate costs, of all that the plant has cost.
     GRATE = 0.03, "share", Chosen, "a guess: the bars, the doors and the flue of an oven or a boiler beside its walls, pans and shafts";
-    /// Of an hour of the wrong hand, so much is as good as one of the right hand.
-    HELP = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
     /// Hours it takes to go to market for one good. With the waiting for the money laid out
     /// it decides how seldom, and how much at a time, something small is bought.
     TO_MARKET = 1.0, "hours", Unchecked, "from memory";

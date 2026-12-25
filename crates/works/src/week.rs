@@ -288,7 +288,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .iter()
         .map(|p| p.want * DAYS + of(&line.sum.hands, p.trade) * (wish - counted).max(0.0))
         .collect();
-    let mut runs = wish * staffed(w, &needs, look.given(&HELP));
+    let mut runs = wish * staffed(w, &needs, look.given(&WRONG_HAND));
 
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.
