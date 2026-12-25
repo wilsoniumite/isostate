@@ -121,11 +121,15 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("market_area", Unit::SquareKm, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.area_km2 as f64))),
     Measure::new("rooms", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms as f64))).grain(Fine),
     Measure::new("rooms_empty", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms_empty as f64))).grain(Fine),
-    // Pounds a month for one room.
-    Measure::new("room_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms"), |s, put| {
-        towns(s, put, |t, _| s.board.rent(&s.facts, t, |l| l.price));
-    }),
+    // Pounds a month for one room in the streets of a town, and for one in the lanes of its villages.
+    Measure::new("room_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms"), |s, put| rents(s, put, facts::RoomKind::Home)),
+    Measure::new("lane_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms"), |s, put| rents(s, put, facts::RoomKind::Lane)),
 ];
+
+fn rents(s: &Sight, put: Put, kind: facts::RoomKind) {
+    let ware = s.facts.ware(facts::Ware::Room(kind));
+    towns(s, put, |t, _| (t.index() < s.board.wares.rows()).then(|| s.board.price(t, ware)).flatten().map(|p| p.to_f64()));
+}
 
 /// Every tract in use that is not water through and through.
 fn tracts(s: &Sight, mut each: impl FnMut(TractId, &Tract)) {

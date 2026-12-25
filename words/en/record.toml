@@ -137,7 +137,9 @@
 "measure.rooms_empty" = "Empty rooms"
 "tip.measure.rooms_empty" = "Rooms that nobody rents."
 "measure.room_rent" = "Rent of a room"
-"tip.measure.room_rent" = "What a room lets for in a month to somebody who moves in today, over the streets of the towns and their villages. The card of a town tells the two apart."
+"tip.measure.room_rent" = "What a room in the streets of a town lets for in a month to somebody who moves in today."
+"measure.lane_rent" = "Rent of a room in a village"
+"tip.measure.lane_rent" = "What a room in the lanes of the villages on a town's land lets for in a month to somebody who moves in today."
 
 # ------------------------------------------------------------------ people
 
