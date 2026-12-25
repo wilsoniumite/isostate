@@ -32,6 +32,8 @@ pub(super) struct Course {
     pub locks: Vec<Lock>,
     /// Stretches held up or going under, as long as they are drawn.
     pub spans: Vec<Span>,
+    /// Where it has a bed at its own height, however near that is to the ground: it ends on something that has.
+    pub formed: Vec<[f64; 2]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -45,7 +47,14 @@ impl Course {
     /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`).
     pub fn of(here: &Here, id: LinkId) -> Option<Course> {
         let mut course = Course::plain(here.sight, id)?;
-        if course.medium == Medium::Road { for o in here.ix.junctions(here).over(id) { course.goes_over(o); } }
+        if course.medium == Medium::Road {
+            let junctions = here.ix.junctions(here);
+            for o in junctions.over(id) { course.goes_over(o); }
+            for (at, radius, level, lies) in junctions.rings(id) {
+                course.evens_out(at, radius, level);
+                if !lies { course.formed.push([at - radius - 45.0, at + radius + 45.0]); }
+            }
+        }
         Some(course)
     }
 
@@ -59,7 +68,24 @@ impl Course {
             spots.push((s.0, sum));
         }
         let levels = spots.iter().zip(line).map(|(s, l)| (s.1, l.1)).collect();
-        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new() })
+        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new(), formed: Vec::new() })
+    }
+
+    /// A roundabout is level, on whatever slope it lies: a road comes to its height before it.
+    fn evens_out(&mut self, at: f64, radius: f64, level: f32) {
+        const WITHIN_M: f64 = 80.0;
+        const STEPS: i32 = 6;
+        let (lo, hi) = (at - radius - WITHIN_M, at + radius + WITHIN_M);
+        let height = |m: f64| {
+            let own = self.natural_level(m);
+            (m, own + (level - own) * (1.0 - maths::ease(0.0, WITHIN_M, (m - at).abs() - radius)) as f32)
+        };
+        let knots = (0..=STEPS).flat_map(|k| [-1.0, 1.0].map(|side| at + side * (radius + WITHIN_M * k as f64 / STEPS as f64)));
+        let new: Vec<(f64, f32)> = knots.chain([0.0, self.long]).filter(|m| (0.0..=self.long).contains(m) && (lo..=hi).contains(m)).map(height).collect();
+        self.levels.retain(|l| l.0 < lo || l.0 > hi);
+        self.levels.extend(new);
+        self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
+        self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
     }
 
     /// Lifts it over something: level on its bridge and a little beyond, and from there down again at one in
@@ -182,7 +208,7 @@ impl Course {
         }
         if sum < 1.0 { return None; }
         let levels = along.iter().enumerate().map(|(i, m)| (*m, level_m.get(i).or(level_m.last()).copied().unwrap_or(0.0))).collect();
-        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum) })
+        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum), formed: Vec::new() })
     }
 
     /// The spot so many metres along, and the direction there.
