@@ -96,7 +96,7 @@ fn coal_drops(h: &mut Hand, bays: usize, ink: Ink) {
     const BAY: f32 = 4.4;
     const HIGH: f32 = 4.2;
     const DEEP: f32 = 5.2;
-    const SLOPE: f32 = 24.0;
+    const SLOPE: f32 = 16.0;
     let p = h.pal;
     let wall = match ink { Ink::RedBrick => *p.brick.shed, Ink::YellowBrick => *p.brick.terrace_brown, Ink::DarkBrick => *p.brick.dark, Ink::PaleStone => *p.stone.limestone, _ => *p.stone.works };
     let (cope, wood, coal, rail) = (shade(wall, 1.1), *p.timber.planks, *p.goods.coal, *p.rail.rails);
@@ -111,7 +111,7 @@ fn coal_drops(h: &mut Hand, bays: usize, ink: Ink) {
         for z in [z0, z1] { h.bar([-long * 0.5 + 0.4, 0.14, z], [from, deck + 0.06, z], h.by(0.3, 0.36, 0.4), cope); }
         // Rails climb it and go on over the bays.
         for s in [-0.72f32, 0.72] { h.bar([-long * 0.5, 0.24, s], [from, deck + 0.3, s], h.by(0.12, 0.18, 0.2), rail); }
-        if h.near() { let n = 18; for i in 0..n { let u = (i as f32 + 0.5) / n as f32; h.block([-long * 0.5 + SLOPE * u, 0.1 + (deck - 0.1) * u - 0.04, 0.0], [0.3, 2.6, 0.18], *p.timber.headframe); } }
+        if h.near() { let n = 12; for i in 0..n { let u = (i as f32 + 0.5) / n as f32; h.block([-long * 0.5 + SLOPE * u, 0.1 + (deck - 0.1) * u - 0.04, 0.0], [0.3, 2.6, 0.18], *p.timber.headframe); } }
     }
     // Piers and the wall behind.
     for i in 0..=bays {
@@ -203,7 +203,7 @@ fn wake(h: &mut Hand, long: f32, wide: f32, out: f32) {
     let steam = *h.pal.smoke.steam;
     let foam = [steam[0], steam[1], steam[2], 1.0];
     let pale = shade(foam, 0.93);
-    let y = 0.14;
+    let y = 0.16;
     let up = [0.0, 1.0, 0.0];
     // A stripe through places, so wide at each. Where it bends both its parts end on one line across it.
     let stripe = |h: &mut Hand, line: &[([f32; 2], f32)], col: Rgba| {

@@ -92,6 +92,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             size -= 1;
         }
     }
+    // What most of the wagons bring has the best place after the travellers.
+    let drops = goods && rising.is_none() && coal_drops(b, here, &mut yard, site, coal, runs_along, level, own, of);
     // Engines drink, and stand under a roof at night.
     if rising.is_none() && (1840..1966).contains(&year) && tonnes + travellers > 300.0 {
         if let Some(o) = yard.take(16.0, 16.0, [whole.u1 - 12.0, whole.v1 - 12.0], 0.8) {
@@ -107,14 +109,15 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         } }
     }
     if !goods { return; }
-    if rising.is_none() { coal_drops(b, here, &mut yard, site, coal, runs_along, level, own, of); }
     // Sidings side by side, a shed beside them, wagons on some.
     const TRACK_M: f64 = 10.0;
     let tracks = ((tonnes / 400.0).ceil().clamp(2.0, 8.0) as usize).min(((whole.deep() * 0.6) / TRACK_M).max(1.0) as usize);
     let long = whole.wide().max(whole.deep()) * 0.75;
     let shed_near = [whole.u0 + whole.wide() * 0.25, whole.v1 - 14.0];
     let shed = if built < 1930 { PlantWhat::Workshop } else { PlantWhat::Shed };
-    let shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    let mut shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    // Beside the drops it is as long as there is still room for.
+    while drops && shed_long > 9.0 && yard.find(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0).is_none() && yard.find(9.0 * LARGE, shed_long * LARGE, shed_near, 1.0).is_none() { shed_long *= 0.8; }
     if let Some((o, turned)) = yard.take_either(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0) {
         let [u, v] = o.middle();
         let wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
@@ -154,19 +157,19 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
 /// Where a town's coal comes by rail its merchants have bays under a raised line, and their carts back up to
 /// them. That was over when houses were warmed by other things and lorries brought what was left.
 #[allow(clippy::too_many_arguments)]
-fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f64, runs_along: bool, level: f32, own: Chance, of: Thing) {
-    if coal < DROPS_T.value * 0.5 || !(1826..1968).contains(&here.year) || site.town.is_none() { return; }
+fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f64, runs_along: bool, level: f32, own: Chance, of: Thing) -> bool {
+    if coal < DROPS_T.value * 0.5 || !(1826..1968).contains(&here.year) || site.town.is_none() { return false; }
     let ink = match site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall) { stone @ (Ink::GreyStone | Ink::PaleStone) => stone, brick => brick };
     let whole = yard.span();
     let mut bays = (coal / DROPS_T.value).ceil().clamp(2.0, 8.0) as u8;
     while bays >= 2 {
         let what = PieceWhat::Way(WayPart::CoalDrops { bays, ink });
         // Before the bays there has to be room for a cart to turn.
-        const TURNS_M: f64 = 9.0;
+        const TURNS_M: f64 = 7.0;
         let [long, deep] = takes(b, &what);
         let near = [whole.u0 + whole.wide() * 0.6, whole.v0 + whole.deep() * 0.45];
-        let found = if runs_along { yard.take(long, deep + TURNS_M, near, 0.6) } else { yard.take(deep + TURNS_M, long, near, 0.6) };
-        if let Some(o) = found {
+        let mut lie = |along: bool| if along { yard.take(long, deep + TURNS_M, near, 0.6) } else { yard.take(deep + TURNS_M, long, near, 0.6) }.map(|o| (o, along));
+        if let Some((o, runs_along)) = lie(runs_along).or_else(|| lie(!runs_along)) {
             let [u, v] = o.middle();
             let frame = yard.frame;
             // It looks at the gate side, where the carts come from; or along the yard if the rails run into it.
@@ -180,10 +183,11 @@ fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f6
                 let at = if runs_along { frame.spot(u - k, v - deep / 2.0 + 1.0) } else { frame.spot(u + deep / 2.0 - 1.0, v - k) };
                 if b.detail != Detail::Far { Item::new(cart.clone(), at, faces, of).turn(turn_of(own.nth(i as i64))).level(level).put(b); }
             }
-            return;
+            return true;
         }
         bays -= 1;
     }
+    false
 }
 
 /// Carriages, then motor cars, that wait in a row before a station.

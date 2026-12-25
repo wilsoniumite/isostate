@@ -9,7 +9,7 @@ use glam::{Vec3, vec3};
 use std::f32::consts::PI;
 
 /// Coal drops: how wide a bay is, how high its rails lie, how deep it is, and how long the slope up to them.
-const DROPS: [f32; 4] = [4.4, 4.2, 5.2, 24.0];
+const DROPS: [f32; 4] = [4.4, 4.2, 5.2, 16.0];
 
 /// Two carts can pass on a bridge.
 const DECK: f32 = 6.0;

@@ -212,7 +212,7 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let whole = takes(b, &boat).into_iter().fold(1.0, f64::max);
     let larger = if what == VehicleWhat::Ferry { (long / 12.0 / whole).clamp(0.2, if year < 1955 { 0.45 } else { 1.0 }) } else { 1.0 };
     // From one bank to the other, on the water and not up the beach.
-    let level = course.level(s.from).min(course.level(s.to)) - 0.4;
+    let level = afloat(b, middle).unwrap_or(course.level(s.from).min(course.level(s.to)) - 0.4);
     // Where the way itself ends in the water that is seen, she goes straight on.
     let place = |m: f64| {
         let (at, angle) = course.at(m.clamp(0.0, course.long));
