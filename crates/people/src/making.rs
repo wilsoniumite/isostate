@@ -208,8 +208,8 @@ impl Bench {
     pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
     /// Stuff of a kind that it means to have beside it: until the next market day, and what it keeps beyond that.
     pub fn keeps_of(&self, good: GoodId) -> f64 {
-        let runs = self.runs_a_week();
-        self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * runs * (1.0 + l.weeks as f64))
+        // Asked of every bench for every good, and nearly always of one that it has no use for.
+        self.needs.iter().zip(&self.lays).find(|n| n.0.0 == good).map_or(0.0, |(n, l)| n.1 * self.runs_a_week() * (1.0 + l.weeks as f64))
     }
     /// Pounds that a run brings over all the stuff in it. He reckons with what he asks for it himself, if that is more than it
     /// fetched last: whoever strains oil for lamps adds an hour to twenty pounds of it, and by last week's price of lamp

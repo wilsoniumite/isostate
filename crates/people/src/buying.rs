@@ -55,8 +55,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let have = if k.fresh {
                 0.0
             } else {
+                // Where nothing lies there is nothing to part between the kitchen and the bench, and most goods lie in few houses.
                 let there = books.has(store, k.good).to_f64();
-                (there - g.benched(k.good, there)).max(0.0)
+                if there > 0.0 { (there - g.benched(k.good, there)).max(0.0) } else { 0.0 }
             };
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
