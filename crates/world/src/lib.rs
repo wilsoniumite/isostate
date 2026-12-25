@@ -109,7 +109,7 @@ pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
 pub use towns::{Laidout, Premises, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
-pub use trade::{Between, Houses, Kind as PriceKind, Says, Yard};
+pub use trade::{Between, Houses, Kind as PriceKind, Says, Shop, Yard};
 pub use works::unmade;
 pub use works;
 pub use works::{Usual, of_an_age};
@@ -243,6 +243,8 @@ impl World {
     /// What the carriers of each town do on each kind of way, and what they lack.
     pub fn yards(&self) -> Vec<Yard> { self.parts.trade.yards(&look!(self)) }
     pub fn houses(&self) -> Houses { self.parts.trade.houses(&look!(self)) }
+    /// Every merchant house that stands, and what it lives on.
+    pub fn shops(&self) -> Vec<Shop> { self.parts.trade.shops(&look!(self)) }
     pub fn gap_between(&self, good: GoodId, from: TownId, to: TownId) -> Option<trade::Between> { self.parts.trade.gap_between(&look!(self), good, from, to) }
     /// Pounds for an hour of a kind of work in a town, done as it is cheapest there and as the law
     /// allows, and how much of that hour is still done by hands.

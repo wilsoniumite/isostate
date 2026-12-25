@@ -538,6 +538,21 @@ impl Group {
     pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
     /// How much of a good in the store belongs to the benches and not to the kitchen.
     pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().map(|b| b.holds(good, there)).sum::<f64>().min(there) }
+    /// The same for whoever goes through a whole larder, and has asked once which goods any bench has to do with ([`Group::worked`]).
+    pub fn benched_of(&self, worked: &Worked, good: GoodId, there: f64) -> f64 { if worked.has(good) { self.benched(good, there) } else { 0.0 } }
+    /// Which goods its benches make or work up.
+    pub fn worked(&self) -> Worked {
+        let mut worked = Worked::default();
+        for b in &self.benches { b.touches(|good| worked.puts(good)); }
+        worked
+    }
+    /// Stuff that more than one of its benches takes.
+    pub fn shared_stuff(&self) -> Worked {
+        let (mut once, mut twice) = (Worked::default(), Worked::default());
+        if self.benches.len() < 2 { return twice; }
+        for (good, _) in self.benches.iter().flat_map(|b| &b.needs) { if once.has(*good) { twice.puts(*good) } else { once.puts(*good) } }
+        twice
+    }
     /// Hours a day under promises, in its own trade and in others.
     pub fn at_work(&self) -> [f32; 2] {
         let mut sums = [0.0; 2];
@@ -657,6 +672,16 @@ impl Group {
     pub fn glide(mean: &mut f32, now: f64, weeks: f64) {
         *mean += ((now - *mean as f64) / weeks.max(1.0)) as f32;
     }
+}
+
+const GOODS_64: usize = 8;
+/// Goods that a bench has to do with, a bit for each: of all that lies in a house they are few, and to ask eight benches of each of the others
+/// was an eighth of all that people took. With more goods than bits two share one, and are asked for in vain now and then.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Worked([u64; GOODS_64]);
+impl Worked {
+    fn puts(&mut self, good: GoodId) { self.0[good.index() / 64 % GOODS_64] |= 1 << (good.index() % 64); }
+    pub fn has(&self, good: GoodId) -> bool { self.0[good.index() / 64 % GOODS_64] >> (good.index() % 64) & 1 == 1 }
 }
 
 /// Those who live alone, to a home. Of women over eighteen some six in ten have a man; with this
