@@ -298,6 +298,8 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
     if plan.plot.is_none() && !under_a_roof && !on_the_farms && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
         plan.plot = seek(look, town, &plan, key, 0);
         if plan.plot.is_none() { return Err(Said::new("building.why.no_ground")); }
+        // And the shaft goes down to where the bed lies there.
+        if let (ProjectWhat::Plant { lode: Some(bed), deep_m, .. }, Some(plot)) = (&mut plan.what, &plan.plot) && let Some(top) = look.land.lode_top_m(*bed, plot.gate) { *deep_m = top as f32; }
     }
     let (stakes, floods, works) = lay_out(look, &plan, &extra.also).ok_or_else(|| Said::new("building.why.no_ground"))?;
     let drawn = draw(look, town, &plan, &extra.also).ok_or_else(|| Said::new("building.why.not_known"))?;

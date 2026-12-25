@@ -58,9 +58,19 @@ pub fn is_there(look: &Look, bed: Option<BedId>, recipe: RecipeId, at: Spot, gon
     next_ore(look, bed, at, gone_t).is_some_and(|l| suits(&look.facts.recipes[recipe], l.depth_m as f64, l.grade as f64))
 }
 
-/// The ground for a pit that a firm opens for itself: the plot over the bed, near the spot at which the ore was found,
-/// where it lies as was thought, and where earth and neighbours come to least.
-pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: RecipeId, bed: BedId, at: Spot, dug: &Workings, luck: Chance) -> Option<land::Plot> {
+/// What a pit would find under a spot, and pounds to sink it down to there. None where this way of digging wins nothing, or from
+/// where no rope of the town reaches. A bed that dips lies a hundred metres deeper some way off, and whoever staked his ground there paid for the
+/// shaft that he had thought of and had the other hundred metres for nothing.
+pub fn under(look: &Look, town: TownId, build: BuildId, size: f64, recipe: RecipeId, bed: BedId, at: Spot, dug: &Workings) -> Option<(Working, f64)> {
+    let lode = next_ore(look, bed, at, dug.near(look, bed, at)).filter(|l| suits(&look.facts.recipes[recipe], l.depth_m as f64, l.grade as f64))?;
+    if lode.depth_m as f64 > cost::winds_to(look, town, build) { return None; }
+    let shaft = cost::shaft(look, town, build, size, lode.depth_m as f64)?;
+    Some((Working { open: from_above(look, build), ..lode }, shaft.coin))
+}
+
+/// The ground for a pit that a firm opens for itself, and what lies under it: the plot over the bed, near the spot at which the ore was found,
+/// where earth, neighbours and the shaft come to least.
+pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: RecipeId, bed: BedId, at: Spot, dug: &Workings, luck: Chance) -> Option<(land::Plot, Working)> {
     let b = look.facts.builds.get(build)?;
     let (floor, yard) = (b.floor_m2 * size, b.yard_m2 * size);
     [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)].into_iter().find_map(|within_m| {
@@ -68,10 +78,12 @@ pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: 
         look.land
             .plots(at, &want, look.facts, luck.why("which plot"))
             .into_iter()
-            .filter(|plot| is_there(look, Some(bed), recipe, plot.gate, dug.near(look, bed, plot.gate)))
-            .filter_map(|plot| Some((cost::ground(look, town, &plot.work).coin + cost::clearing(look, town, &plot.work, false)?, plot)))
+            .filter_map(|plot| {
+                let (lode, shaft) = under(look, town, build, size, recipe, bed, plot.gate, dug)?;
+                Some((cost::ground(look, town, &plot.work).coin + cost::clearing(look, town, &plot.work, false)? + shaft, plot, lode))
+            })
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
-            .map(|p| p.1)
+            .map(|p| (p.1, p.2))
     })
 }
 
