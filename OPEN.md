@@ -690,6 +690,8 @@ What each mender said of their own work, before anything had been run. Check in 
   are known for horses. On the first evening it is what the plan lets go to and fro, on planet 5 clothes, groundnuts and sugar beet.
 * **How large a run of a price is** (`marks::price_matters`) hangs on one guess: that it is as hard as hunger where half of a living is gone, and less by the root of it. Nothing was fitted.
 * Fevers are told together, with the names of those that went about, since nobody counts which of them killed whom (`board::DIES_OF`).
+* The reason of a hunger is looked for in an order (`people/sickness.rs`, `why_hungry`): stores that would last less than six weeks, then dear food, then no work, then no
+  coin. The six weeks are a guess, and what lies in the stores is counted with the seed corn.
 * **A flood below some 45 years of pay is no headline.** Of five in the first year of planet 7 none cost more than 170 pounds, and they stand on the card of their town.
 * What became of the children of a group is counted by the trade they left home with (`Group::sent`). Where they are now, and
   whether they still have that trade, is written down nowhere.
@@ -1175,6 +1177,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
+* The page of beginnings says since 25 December that a country from 1890 on and new land do not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`, `begin.new_land.yet`).
+  **Whoever mends one of them takes its line away.**
 * **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
   were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
   field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is
