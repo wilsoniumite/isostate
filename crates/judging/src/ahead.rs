@@ -70,8 +70,9 @@ impl Ahead {
 
     /// What a measure of it is worth today to somebody who could keep it ([`Lies`]): pounds.
     ///
-    /// With as much lying there as lasts until there is more, a thing goes for less than usual by what it costs to keep it until then, and
-    /// everybody knows that. So only what it goes for beside that says whether the times are dear or cheap.
+    /// With as much lying there as lasts until there is more, corn is dearest just before the harvest and cheapest after it, by what it
+    /// costs to keep it for the year between, and what it usually costs is the mean of that. Everybody knows it. So only what it goes
+    /// for beside the usual price of the season says whether the times are dear or cheap.
     pub fn to_keep(&self, givens: &Givens, costs: Costs, lies: Lies) -> f64 {
         let kept_for = |years: f64| maths::exp(-(costs.waits + costs.wastes).max(0.0) * years);
         let (until, years) = (lies.until.max(0.0) / WEEKS, lies.sold_in() / WEEKS);
@@ -79,13 +80,16 @@ impl Ahead {
         let in_season = kept_for(until);
         // What spoils before there is more has no season.
         if in_season < 1e-3 { return self.now * kept_for(years); }
-        Ahead { now: self.now / in_season, ..*self }.in_years(givens, years) * kept_for(years)
+        // What it costs on the day before there is more.
+        let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / WEEKS);
+        Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) * kept_for(years)
     }
 }
 
-/// How much of a thing lies in a town, all barns together: so many weeks' use; and weeks until more comes.
+/// How much of a thing lies in a town, all barns together: so many weeks' use; weeks until more comes; and weeks from one time that
+/// more comes to the next, nought for what comes in all the year round.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Lies { pub weeks: f64, pub until: f64 }
+pub struct Lies { pub weeks: f64, pub until: f64, pub every: f64 }
 
 impl Lies {
     /// Weeks until the last of it is sold.

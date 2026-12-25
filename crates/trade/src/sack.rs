@@ -289,7 +289,7 @@ impl House {
             // ([`Ahead::to_keep`]). With more of it in the town than can go before the next harvest that is less by as much longer as the
             // last sack has to wait; what another town gives still holds. In a usual year nobody keeps corn over for long, and after a cheap
             // one he does: that is what a corn factor lives by.
-            let lies = look.board.off_land(town, s.good).map_or(Lies { weeks: in_stock, until: wanted }, |x| Lies { weeks: x.weeks as f64, until: x.until as f64 });
+            let lies = look.board.off_land(town, s.good).map_or(Lies { weeks: in_stock, until: wanted, every: 0.0 }, |x| Lies { weeks: x.weeks as f64, until: x.until as f64, every: x.every as f64 });
             let waits = self.habit.patience.max(0.0);
             let kept = years.to_keep(look.givens, Costs { waits, wastes: (keeps * WEEKS_IN_YEAR - waits).max(0.0) }, lies);
             let floor = if by_season > 0.0 || in_stock > wanted { kept.max(elsewhere) } else { floor };

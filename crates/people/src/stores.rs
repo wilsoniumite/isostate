@@ -204,7 +204,7 @@ pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<
 /// Pounds that a measure of its corn is worth to a family if it keeps it, and how much lies in the barns of the town ([`judging::Ahead`]).
 pub(crate) fn if_kept(ctx: &Ctx, town: &Town, g: &Group, good: GoodId, price: f64) -> (f64, Lies) {
     let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
-    let lies = ctx.look.board.off_land(town.id, good).map_or(Lies::default(), |x| Lies { weeks: x.weeks as f64, until: x.until as f64 });
+    let lies = ctx.look.board.off_land(town.id, good).map_or(Lies::default(), |x| Lies { weeks: x.weeks as f64, until: x.until as f64, every: x.every as f64 });
     let Some(ahead) = Ahead::of(&g.temper.habit, &line.seen(), None) else { return (price, lies) };
     let costs = Costs { waits: g.temper.patience().max(0.0) + g.tight as f64, wastes: cost::wastes(&ctx.look, town.id, good, ahead.usual) };
     (ahead.to_keep(ctx.look.givens, costs, lies), lies)

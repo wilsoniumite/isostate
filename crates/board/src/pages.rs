@@ -793,6 +793,8 @@ pub struct OffLand {
     /// in all the year round so many as a stock of it should last.
     pub weeks: f32,
     pub until: f32,
+    /// Weeks from one harvest of it to the next; nought for what comes in all the year round.
+    pub every: f32,
 }
 
 impl Board {

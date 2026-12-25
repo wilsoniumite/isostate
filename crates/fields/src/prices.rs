@@ -180,14 +180,15 @@ pub fn market_day(look: &Look, town: TownId, ware: WareId) -> u8 {
 /// is more.
 fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&WareLine>, known_for: f64) -> Lies {
     let until = wait(look, lay, tf, k, 0.0) / 7.0;
-    let Some(line) = here else { return Lies { weeks: 0.0, until } };
+    let every = if tf.comes[k] == NONE { 0.0 } else { calendar::DAYS_IN_YEAR as f64 / 7.0 };
+    let Some(line) = here else { return Lies { weeks: 0.0, until, every } };
     let [ricks, ripe] = tf.to_come(lay, k as u16);
     let theirs: f64 = lay.crops.iter().enumerate().filter_map(|(c, crop)| crop.gives.iter().find(|g| g.0 as usize == k).map(|g| ((tf.small.ricks[c] + tf.small.ripe[c]) * g.1) as f64)).sum();
     let seed = crate::seed::wanted(lay, tf, k as u16) as f64;
     let lies = (line.stored.to_f64() + ricks + ripe + theirs - seed).max(0.0);
     // What is used here and what is carried away in a week.
     let goes = (line.used.to_f64() + (line.went - line.came).to_f64().max(0.0)).max(line.sold.to_f64()) / known_for.max(0.1) * 7.0 / 30.0;
-    Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else { f64::INFINITY }, until }
+    Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else { f64::INFINITY }, until, every }
 }
 
 /// All there is of a good, and for how many days it should last.
