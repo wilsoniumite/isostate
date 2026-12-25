@@ -43,6 +43,8 @@ pub(crate) struct Bank {
     pub purse: Option<PurseId>,
     /// What lies at houses that have shut their doors: how much that is by its count, and how much of it it still counts on.
     pub shut_in: Vec<ShutIn>,
+    /// And what lay with houses that were open at its last count. When one of them shuts, that was its own coin.
+    pub lies_open: Vec<(DealId, Key)>,
     /// Coin that its owners have put in, and coin that is still to come into its purse when
     /// the old country is laid out.
     pub put_in: Coin,
@@ -137,6 +139,7 @@ impl Bank {
             loans: BTreeMap::new(),
             stakes: Vec::new(),
             shut_in: Vec::new(),
+            lies_open: Vec::new(),
             unrest: unrest * unrest,
             loses,
             lost: [0.0; 2],

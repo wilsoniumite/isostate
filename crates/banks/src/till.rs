@@ -42,10 +42,10 @@ const BANKING: &str = "banking_insurance";
 const DAYS_OF_WORK: f64 = WORKING_DAYS as f64 * 365.0 / 7.0;
 
 impl Bank {
-    /// Counts the till and goes through the ledgers, once a week.
-    pub fn count(&mut self, look: &Look, me: BankId) {
+    /// Counts the till and goes through the ledgers, once a week. Whether a house where it kept coin of its own has shut since.
+    pub fn count(&mut self, look: &Look, me: BankId) -> bool {
         let who = Party::Bank(me);
-        let Some(purse) = self.purse else { return };
+        let Some(purse) = self.purse else { return false };
         let before = self.counted;
         let days = (look.day - before.day).max(0) as f64;
         self.lost_month *= 1.0 - (days / 30.0).min(1.0);
@@ -58,7 +58,7 @@ impl Bank {
         self.bought += (std::mem::take(&mut self.today) - self.bought) / 4.0;
         self.went_under(look, who);
         let mut now = Counted { day: look.day, till: look.books.coin(purse), notes: paper.map_or(Coin::NONE, |p| p.out), claims: in_vain, ..Counted::default() };
-        let (mut stakes, mut shut_in) = (Vec::new(), Vec::new());
+        let (mut stakes, mut shut_in, mut lies_open) = (Vec::new(), Vec::new(), Vec::new());
         for id in look.books.is_owed(who) {
             let deal = look.books.deal(id);
             match deal.terms {
@@ -103,7 +103,10 @@ impl Bank {
                     now.to_banks += owed.share(pays);
                 }
                 // What it earns there is counted when it is paid.
-                Terms::Savings { owed } => now.to_banks += owed,
+                Terms::Savings { owed } => {
+                    lies_open.push((id, deal.key));
+                    now.to_banks += owed;
+                }
                 Terms::Owned { of: Party::Bank(child), .. } => stakes.push(child),
                 _ => {}
             }
@@ -113,10 +116,16 @@ impl Bank {
             let deal = look.books.deal(*id);
             deal.ended.is_none() && (note.minded || deal.to == who) && deal.key == note.key
         });
-        let lost = self.lost_behind_doors(look, &shut_in);
+        // What is new on the list was good until the doors were shut, if it was this bank's own: it lay there at the last count, or was brought there since,
+        // or it is paper of that house out of its till. A claim that came with the ledger of a house that is gone was lost by that one, and this one
+        // never counted on it.
+        let own = |n: &&ShutIn| !self.shut_in.iter().any(|w| w.deal == n.deal && w.key == n.key) && (self.lies_open.contains(&(n.deal, n.key)) || look.books.deal(n.deal).since >= before.day);
+        let new: Vec<f64> = shut_in.iter().filter(own).map(|n| (n.owed - n.good).to_f64()).collect();
+        let shut_since = !new.is_empty();
+        let lost = new.into_iter().sum::<f64>() + self.lost_behind_doors(look, &shut_in);
         self.lost_month = (self.lost_month + lost).max(0.0);
         self.lost_there += lost;
-        self.shut_in = shut_in;
+        (self.shut_in, self.lies_open) = (shut_in, lies_open);
         // Coin put into a young bank counts as long as its shares do, and is lost with them.
         let lost: Coin = self.stakes.iter().filter(|s| !stakes.contains(&s.0)).map(|s| s.1).sum();
         self.lost_month += lost.to_f64();
@@ -154,21 +163,23 @@ impl Bank {
             self.unrest += (2.0 * went * went / week - self.unrest) * (week / 26.0).min(1.0);
         }
         self.counted = now;
+        shut_since
     }
 
-    /// Pounds that it has lost since the last count of what lies at houses that are shut; below nothing where more came of it than it had counted on.
+    /// Pounds that it has lost since the last count of what lay behind shut doors then; below nothing where more came of it than it had counted on.
     fn lost_behind_doors(&self, look: &Look, now: &[ShutIn]) -> f64 {
-        // What is new on the list was good until the doors were shut.
-        let new = now.iter().filter(|n| !self.shut_in.iter().any(|w| w.deal == n.deal && w.key == n.key)).map(|n| (n.owed - n.good).to_f64()).sum::<f64>();
         let known = self.shut_in.iter().map(|w| {
             let stands = now.iter().find(|n| n.deal == w.deal && n.key == w.key);
             let deal = look.books.get_deal(w.deal).filter(|d| d.key == w.key);
             let owed = match deal.map(|d| &d.terms) { Some(Terms::Savings { owed }) => *owed, _ => Coin::NONE };
+            // Nobody brings coin to a house that is shut. If more is owed, the claim of a house that is gone was joined to it, and only
+            // the old part of it was ever this bank's.
+            let old = if owed > w.owed { w.owed.to_f64() / owed.to_f64() } else { 1.0 };
             // It was paid as much as is no longer owed. Where the house is open again all is good, and where it was wound up nothing more comes.
             let good = stands.map_or(if deal.is_some_and(|d| d.ended.is_none()) { owed } else { Coin::NONE }, |n| n.good);
-            (w.good - (w.owed - owed) - good).to_f64()
+            (w.good - (w.owed - owed).at_least_none()).to_f64() - good.to_f64() * old
         });
-        new + known.sum::<f64>()
+        known.sum()
     }
 
     /// Loans that ended with something still owed on them: the borrower was wound up, and a
