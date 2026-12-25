@@ -17,7 +17,8 @@ each in the code first: some were done by their owner in the same hour.
 
 * **A country begun in 1900 on planet 3** (25 December). Since whoever builds pays as the work goes (`Project::takes_home`) fewer go hungry from 1900 on planet 7 (4,100 and 8,000 at the end of the first year where it
   was 23,200 and 22,000; 5,200 and 4,400 at the end of the second where it was 13,400 and 112,200), on the whole of planet 1 (91,800 for 146,900) and from 1960 on planet 5 (960 for 6,950). On planet 3 it
-  is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`).
+  is the other way: 128,800 of 764,300 at the end of 1900 for 23,700 of 766,800, one kind of luck. Nobody has looked why (`iso-run hungry --number 3 --from 1900`). With the whole of `first_bread`
+  it is 13,300 hungry at the end of 1900 and 12,000 at the end of 1901, and 758,200 people are left (9,400, 9,700 and 764,800 before either; one kind of luck). So a little worse than before, and no longer much.
 
 * **The same history on every system, but for its mark** (25 December). `pack.yml` has each system live 1750 on the small region of planet 7. Windows and Linux give the same mark; a Mac gives every
   printed figure the same (people, births, deaths, output, coin, to seven places) and another mark, in the smoke tests as well. Probably its processor writes nought with another sign: the larger of nought and
@@ -57,7 +58,7 @@ each in the code first: some were done by their owner in the same hour.
   1990 826.7 and 817.8, 1,166.6 and 1,144.8. So 1750 and 1800 stand, 1950 and 1990 are 1 to 2 in a hundred smaller with hardly anybody hungry (not looked into), and planet 7 of 1850 went hungry in its first winter: its plan lays out 61,000
   hectares under the plough where it had 91,000. With luck 2 it is the same way round and less: 318.4 before, 312.9 now. 1990 on planet 7 with luck 2: 850.3 and 839.7.
   Of a thousand people 109 and 135 died of hunger in the two years on planet 5 from 1900 before, and 3.8 and 4.9 now; on planet 7 5.6 and 13.9 before, 3.3 and 4.3 now (`iso-run lives`, which prints 1750 and 1751 for whatever year it begins in).
-  In 1990 0.2 and 0.1 in a thousand die of hunger on planet 5, and 41 and 39 leave by ship: that is where its people go.
+  In 1990 0.2 and 0.1 in a thousand die of hunger on planet 5 (1.6 and 0.7 before), but 41 and 39 leave by ship where it was 37 and 25: that is where its people go. Nobody has looked why more leave.
   **Planet 1 from 1900, the whole region**, after one year: 1,612 of 1,686 before and 1,579 now with luck 1; 1,608 of 1,719 before and 1,640 now with luck 2. One better and one worse, so nothing is shown but that it still starves. In 1900 122,700 die and
   38,800 are born (luck 1). It is another cause than on planets 5 and 7: there people starved beside corn, here there is none. All corn there is falls from 560 to 197 thousand million kilocalories from January to June, and the harvest comes in October.
   What was wrong, the largest first. *Coin.* Every building site had all of its coin from the first day; 7,400 of them waited for boards and pipes and held 844,000 of 1.3
