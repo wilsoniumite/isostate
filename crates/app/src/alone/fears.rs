@@ -8,7 +8,7 @@ use super::edits::Edits;
 use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
-use board::{LIVINGS, LivesOn, Talk};
+use board::{LIVINGS, LivesOn, Talk, Thing, What};
 use judging::{Lacks, Of, On};
 use std::fmt::Write;
 use world::World;
@@ -67,7 +67,12 @@ fn run(args: &mut Args) -> Result<(), String> {
         }
         if day == days { break; }
         let today = edits.on(world.today() + 1, &world);
-        world.day(&today).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        let paper = world.day(&today).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        // The days that frighten everybody, for whoever looks what came of them.
+        for h in paper.happenings.iter().filter(|h| matches!(h.what, What::BankFailed | What::Hunger | What::HarvestPoor)) {
+            let town = h.of.iter().find_map(|t| if let Thing::Town(t) = t { Some(world.board().towns[*t].name.clone()) } else { None }).unwrap_or_default();
+            println!("day {}: {:?} in {town}", day + 1, h.what);
+        }
     }
     match out { Some(file) => std::fs::write(&file, sheet).map_err(|e| format!("{file}: {e}"))?, None => print!("{sheet}") }
     if whose { whose_fear(&world); }
