@@ -146,8 +146,11 @@ impl People {
     /// doctor or engineer finished for four years, and as many as ever stopped working.
     pub(crate) fn students_of_old(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
         const A_WEEK: i32 = 8;
-        if self.studies.waits.is_none_or(|d| look.day - d < A_WEEK) || self.studies.universities.is_empty() { return; }
+        if self.studies.waits.is_none_or(|d| look.day - d < A_WEEK) { return; }
         self.studies.waits = None;
+        // Where no university offers a place by then there was none to be at. As long as they went on waiting for one, the first that was founded
+        // anywhere, on whatever day, had pupils who had studied at it for years.
+        if self.studies.universities.is_empty() { return; }
         let mut all: Vec<(Going, f32)> = Vec::new();
         {
             let ages = crate::town::Ages::new(look.givens);
