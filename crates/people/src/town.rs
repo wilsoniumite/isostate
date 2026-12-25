@@ -561,6 +561,7 @@ impl Town {
         self.living = old.living.clone();
         (self.custom, self.open) = (old.custom, old.open);
         (self.expected_to_live, self.risk, self.wed_at) = (old.expected_to_live, old.risk, old.wed_at);
+        self.fevers = old.fevers.iter().map(|f| crate::sickness::Fever { now: 0.0, told: false, news: None, ..*f }).collect();
     }
 
     /// So many were born to a group of which that part lives in the streets.

@@ -44,6 +44,34 @@ pub(crate) struct Fever {
 
 impl Fever {
     fn open(&self) -> f64 { (1.0 - self.immune) * (1.0 - self.held) }
+    /// A week more, and so many more have had it.
+    fn meets(&mut self, about: f64) { self.immune = (self.immune + 0.12 * self.now * about.max(0.2) * (1.0 - self.held)).min(1.0); }
+    /// What is left of it after a week, where nobody starves.
+    fn burns_out(&self) -> f64 { 1.0 - (1.0 - self.open()) * 0.6 }
+    fn wears_off(&mut self, safe_years: f64) { self.immune *= 1.0 - 7.0 / (365.0 * safe_years.max(0.1)); }
+}
+
+/// How often in a year it begins by itself where nobody has had it.
+fn by_itself(ctx: &Ctx, s: &facts::Sickness, people: f64, crowd: f64, about: f64) -> f64 { ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * (1.0 - s.by_hunger) }
+
+/// The fevers that a town had before anybody looked, and who is safe from the next one by them: the same weeks as everywhere else,
+/// over three times as many years as one is safe, with the town as it is today and without what other towns and hunger sent. On the first
+/// day nobody had ever had one, in a country that had stood for centuries, and the first years of 1950 lost five in a thousand by it.
+fn lived_through(ctx: &Ctx, town: &Town, people: f64, crowd: f64, had: &[f64]) -> Vec<Fever> {
+    let luck = ctx.luck(town.key, "fevers before the first day");
+    ctx.look.facts.sicknesses.iter().enumerate().map(|(n, s)| {
+        let (luck, about) = (luck.nth(n as i64), goes_about(town, s.by_water));
+        let mut f = Fever { held: if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 }, ..Fever::default() };
+        for week in 0..(3.0 * s.safe_years * 52.0) as i64 {
+            f.wears_off(s.safe_years);
+            if f.now <= 0.0 && luck.why("begins").nth(week).happens(by_itself(ctx, s, people, crowd, about) * f.open() * 7.0 / 365.0) { f.now = luck.why("how bad").nth(week).between(0.3, 1.0); }
+            if f.now <= 0.0 { continue; }
+            f.meets(about);
+            f.now *= f.burns_out();
+            if f.now < 0.03 { f.now = 0.0; }
+        }
+        Fever { now: 0.0, ..f }
+    }).collect()
 }
 
 /// How far foul water carries it here beside a town with neither main nor drain, and how far it
@@ -86,11 +114,12 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
     let crowd = town.crowd / (town.crowd + ctx.given(&CROWDED));
     let had = cures::reach_in(ctx, groups);
     let all = &ctx.look.facts.sicknesses;
+    if town.fevers.is_empty() { town.fevers = lived_through(ctx, town, people, crowd, &had); }
     town.fevers.resize(all.len(), Fever::default());
     for (n, s) in all.iter().enumerate() {
         let luck = luck.nth(n as i64);
         let mut f = town.fevers[n];
-        f.immune *= 1.0 - 7.0 / (365.0 * s.safe_years.max(0.1));
+        f.wears_off(s.safe_years);
         f.held = if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 };
         let about = goes_about(town, s.by_water);
         // What another town sent is here already ([`travels`]).
@@ -99,7 +128,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
             // The more people, the likelier that it begins among them.
             // A fever of the hungry begins among the hungry, wherever they live.
             let starve = town.face.hungry * town.face.people / 1000.0;
-            let a_year = (ctx.given(&FEVERS) * s.often * people / 10_000.0 * crowd * about * (1.0 - s.by_hunger) + ctx.given(&HUNGER_BREEDS) * s.often * starve * s.by_hunger) * f.open();
+            let a_year = (by_itself(ctx, s, people, crowd, about) + ctx.given(&HUNGER_BREEDS) * s.often * starve * s.by_hunger) * f.open();
             if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
@@ -110,11 +139,10 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
             f.told = true;
             travels(ctx, town, n, s, f.now * (1.0 + s.by_hunger * ctx.given(&HUNGER_SPREADS) * town.face.hungry), out);
             // It finds fewer every week who have not had it.
-            f.immune = (f.immune + 0.12 * f.now * about.max(0.2) * (1.0 - f.held)).min(1.0);
+            f.meets(about);
             // While people starve there are always more whom it finds: a fever of hunger ends with
             // the hunger.
-            let burns_out = 1.0 - (1.0 - f.open()) * 0.6;
-            f.now *= maths::lerp(burns_out, 1.0, s.by_hunger * (town.face.hungry / ctx.given(&HUNGER_HOLDS)).min(1.0));
+            f.now *= maths::lerp(f.burns_out(), 1.0, s.by_hunger * (town.face.hungry / ctx.given(&HUNGER_HOLDS)).min(1.0));
             if f.now < 0.03 { (f.now, f.told) = (0.0, false); }
         }
         town.fevers[n] = f;

@@ -181,7 +181,7 @@ impl Folk {
             let later = put_by(&ctx, town, &g);
             let mut seeks = Seeks::default();
             for _ in 0..BILLS {
-                out = self.bought(town, &g, n, rents);
+                out = self.bought(town, &g, n, rents, ctx.given(&cost::WAITING));
                 out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
                 out.costs += fees / n;
                 g.rent = (out.rent * n) as f32;
@@ -209,7 +209,7 @@ impl Folk {
 
     /// What a group with this worth of a coin takes home in a year, for each of `n` heads. It pays for the part
     /// `rents` of its rooms.
-    fn bought(&self, town: &Town, g: &Group, n: f64, rents: f64) -> Basket {
+    fn bought(&self, town: &Town, g: &Group, n: f64, rents: f64, waits: f64) -> Basket {
         let (kit, shelf) = (&self.kit, &town.shelf);
         let mut out = Basket::default();
         let mut run = vec![0.0f64; kit.slots.len()];
@@ -268,6 +268,13 @@ impl Folk {
                 for (n, (_, _, gives)) in pulls.iter().enumerate() { much[n] += (more * liked[n] + least * plain[n]) * to_buy / gives * year[n].map_or(1.0, |y| y.takes[m]) / months as f64; }
             }
             for (n, (h, ..)) in pulls.into_iter().enumerate() { if much[n] > 0.0 { put(h, much[n], &mut run); } }
+        }
+        // Vaccines and medicines, as far as anybody needs them and they are worth their price here. They stand on no shelf for a want, and as
+        // long as the plan had none of them nobody made any on the first day of 1950, and nobody had ever had one.
+        for &h in kit.heals.iter().filter(|h| kit.goods[**h as usize].cure.is_some()) {
+            let Some(price) = shelf.price(h as usize).filter(|p| *p > 0.0) else { continue };
+            let much = crate::cures::in_a_year(waits, kit, g, h as usize, price);
+            if much > 0.0 { put(h as usize, much, &mut run); }
         }
         for (slot, much) in run.into_iter().enumerate().filter(|r| r.1 > 0.0) {
             let h = kit.slots[slot] as usize;

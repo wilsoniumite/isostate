@@ -175,6 +175,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         for (n, gate) in ctx.kit.gates.iter().enumerate() {
             if let crate::kit::Gate::Joined(h) = gate { g.gates[n] = way.folk.joined.iter().find(|j| j.0 == ctx.kit.goods[*h as usize].good).map_or(0.0, |j| j.1) as f32; }
         }
+        g.healed = crate::cures::as_ever(ctx.kit, &way.folk.uses, &way.folk.stands);
         let new_land = year.new_land;
         g.fed_first = new_land;
         // No two larders are equally full, or everybody would be back at the market in the same week.

@@ -126,9 +126,9 @@ pub struct OldYear {
 pub struct Harvests {
     /// By good: how much is left of what was reaped, month by month, the best month first. None for what comes off no field.
     left: Vec<Option<[f64; 12]>>,
-    /// By good: how many measures have to be reaped for one that is eaten or worked up all year round out of barns and lofts. What does not
-    /// keep for a year is used as long as it lasts, and then something else. In the cool country of 1750 a tenth of the corn and a third of
-    /// the potatoes were gone before anybody ate them, and the plan had sown for none of it.
+    /// By good: how many measures have to be reaped for one that a mill or a brewery works up all year round out of the barns. What does not
+    /// keep for a year is used as long as it lasts, and then something else. What goes bad in the lofts of the homes they have laid in
+    /// already (`people/usual.rs`, `bought`).
     for_one: Vec<f64>,
 }
 
@@ -521,7 +521,6 @@ impl<'a> Plan<'a> {
         // Nor what they have brought: that was paid for elsewhere.
         let comes = self.made_here();
         let first = self.y.need.iter().all(|t| t.iter().all(|n| *n <= 0.0));
-        let for_one = self.y.harvests.for_one.clone();
         let heads: f64 = self.y.folk.iter().zip(people).map(|(f, n)| f.iter().map(|w| if w.owns() { w.share * n * rich(look, w.lives) } else { 0.0 }).sum::<f64>()).sum();
         let each = owners / heads.max(1e-9);
         let rows: Vec<(Vec<f64>, f64)> = self.y.folk
@@ -539,12 +538,12 @@ impl<'a> Plan<'a> {
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.owns() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {
-                        row[g.index()] += n * w.share * people[t] * for_one[g.index()];
+                        row[g.index()] += n * w.share * people[t];
                         paid += n * crate::sums::good_line(look, id, g).price.map_or(0.0, Price::to_f64) * if first { 1.0 } else { comes[g.index()] };
                     }
                     sold += paid * w.share * people[t];
                 }
-                for (g, n) in asks.land[t].takes.goods.iter().chain(&asks.upkeep[t].goods) { row[g.index()] += n * for_one[g.index()]; }
+                for (g, n) in asks.land[t].takes.goods.iter().chain(&asks.upkeep[t].goods) { row[g.index()] += n; }
                 (row, sold)
             })
             .collect();
