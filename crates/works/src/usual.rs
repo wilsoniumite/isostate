@@ -933,22 +933,30 @@ fn leave_out_rings(facts: &facts::Catalogue, ways: &mut [Vec<Way>]) {
     }
 }
 
-/// What is new has not reached everybody: a part of all is still made as it always was, by those who
-/// have not heard of the new way or have their old plant yet (`taking`).
+/// What is new has not reached everybody, and each has come as far as he has and no further. Of all makers so many have the
+/// cheapest way of all; of those who have not, so many the next, and only whom none of it has reached does as was always done
+/// (`taking`). Each takes what costs him least of the ways he has, or one that costs about as little.
+///
+/// Whoever had not got the newest was once put back to the oldest. By that a third of the cotton of 1900 was spun
+/// at the wheel, since a third of the mills had mules and no rings yet, and a quarter of a country lived by it.
 fn new_and_plain(look: &Look, town: TownId, ways: &mut [Way]) {
     let ideas = |w: &Way| crate::taking::ideas_of(look, w.recipe, match w.place { Place::Home => None, Place::Plant(b) | Place::Yard(b) => Some(b) });
     let new: Vec<Vec<IdeaId>> = ways.iter().map(ideas).collect();
     // The cheapest stands first.
     let plain = ways.iter().zip(&new).find(|w| w.1.is_empty()).map(|w| w.0.each);
     if plain.is_none() || new.iter().all(|i| i.is_empty()) { return; }
-    let all: f64 = ways.iter().map(|w| w.share).sum();
-    let of_plain: f64 = ways.iter().zip(&new).filter(|w| w.1.is_empty()).map(|w| w.0.share).sum();
-    let mut left = 1.0;
-    for (w, ideas) in ways.iter_mut().zip(&new).filter(|w| !w.1.is_empty()) {
-        w.share *= crate::taking::gone_over(look, town, ideas, plain, w.each) / all;
-        left -= w.share;
+    let gone: Vec<f64> = ways.iter().zip(&new).map(|(w, ideas)| if ideas.is_empty() { 1.0 } else { crate::taking::gone_over(look, town, ideas, plain, w.each).clamp(0.0, 1.0) }).collect();
+    let sharply = look.given(&SHARPLY);
+    let (mut shares, mut have) = (vec![0.0f64; ways.len()], 0.0f64);
+    for n in 0..ways.len() {
+        let part = gone[n] - have;
+        if part <= 0.0 { continue; }
+        have = gone[n];
+        let likes = |m: usize| maths::pow(ways[n].each / ways[m].each, sharply) * (gone[m] / gone[n]).min(1.0);
+        let all: f64 = (n..ways.len()).map(likes).sum();
+        for m in n..ways.len() { shares[m] += part * likes(m) / all; }
     }
-    for (w, _) in ways.iter_mut().zip(&new).filter(|w| w.1.is_empty()) { w.share *= left / of_plain.max(1e-12); }
+    for (w, share) in ways.iter_mut().zip(shares) { w.share = share; }
 }
 
 /// Every outcrop of a good in the old country with the way that wins it for least.

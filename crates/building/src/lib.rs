@@ -235,6 +235,8 @@ impl Building {
     }
 
     /// Why a way was laid, as whoever laid it said.
+    /// What a project waits for, if it does: for whoever looks where a country's coin lies.
+    pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
 
     pub(crate) fn new_id(&mut self) -> ProjectId {
