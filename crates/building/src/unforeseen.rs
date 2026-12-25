@@ -218,11 +218,11 @@ impl Project {
     pub(crate) fn meets_hidden(&mut self, look: &Look, tray: &mut Tray) {
         let mut i = 0;
         while let Some(h) = self.unforeseen.hidden.get(i).copied() {
-            let Some(s) = self.stages.get_mut(h.stage as usize) else { i += 1; continue };
+            let Some(s) = self.stages.get(h.stage as usize) else { i += 1; continue };
             if s.done * (1.0 + s.more) < h.at && !s.is_done() { i += 1; continue; }
             self.unforeseen.hidden.remove(i);
             let today = s.coin(look, self.town) / (1.0 + s.more) * h.more;
-            s.grow(h.more);
+            self.stages.change()[h.stage as usize].grow(h.more);
             self.bill += today;
             self.fresh = true;
             let coin = Coin::from_f64(h.coin);
