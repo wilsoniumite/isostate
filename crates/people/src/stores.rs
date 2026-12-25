@@ -227,23 +227,24 @@ pub(crate) fn larder(ctx: &Ctx, town: &Town, groups: &[Group]) -> Larder {
     let Some(food) = ctx.kit.food else { return Larder::default() };
     let (givens, of) = (ctx.look.givens, Of::Want(WantId::new(food)));
     let said = heard(givens, ctx.kit, of);
-    let (mut heads, mut sums) = (0.0, [0.0; 4]);
+    let (mut heads, mut sums) = (0.0, [0.0; 5]);
     for g in groups.iter().filter(|g| g.heads() > 0) {
         let n = g.heads() as f64;
         // Whatever of it keeps, beside what the family needs at the least in a week.
         let fills = |good: GoodId| ctx.kit.place(good).map(|h| &ctx.kit.goods[h]).filter(|k| k.lasts <= 0.0 && !k.fresh).and_then(|k| k.serves.iter().find(|s| s.0 == food)).map_or(0.0, |s| s.1);
         let has: f64 = g.store.map_or(0.0, |s| ctx.look.books.store(s).goods.iter().map(|(good, a)| a.to_f64() * fills(*good)).sum());
         let has = has * WEEKS / (g.wants[food].least as f64).max(1e-9);
-        let would = mostly(ctx, town, g, food).and_then(|(h, _)| Some((h, usual(ctx, town.id, g, ctx.kit.goods[h].good)?))).map_or(0.0, |(h, usual)| in_the_house(ctx, town, g, food, h, usual).weeks(1.0));
         let own = g.lived.short_of(of);
-        let fears = |first: Lacks| own.map_or(first, |s| s.expects(givens, &first)).a_year();
+        let fears = |first: Lacks| own.map_or(first, |s| s.expects(givens, &first));
         let (all, alone) = (fears(ctx.look.board.first_short(givens, town.id, Some(g.kind.lives), of, &said, own)), fears(ctx.look.board.first_short_at_home(givens, town.id, g.kind.lives, of, &said, own)));
-        for (sum, x) in sums.iter_mut().zip([has * n, would * n, all * n, (all - alone) * n]) { *sum += x; }
+        let how = mostly(ctx, town, g, food).and_then(|(h, _)| Some((h, usual(ctx, town.id, g, ctx.kit.goods[h].good)?))).map(|(h, usual)| in_the_house(ctx, town, g, food, h, usual));
+        let would = |lacks: Lacks| how.map_or(0.0, |how| Stands { lacks, ..how }.weeks(1.0));
+        for (sum, x) in sums.iter_mut().zip([has, would(all), all.a_year(), all.a_year() - alone.a_year(), would(all) - would(alone)]) { *sum += x * n; }
         heads += n;
     }
     if heads <= 0.0 { return Larder { said, ..Larder::default() }; }
-    let [has, would, fears, heard] = sums.map(|x| (x / heads) as f32);
-    Larder { has, would, fears, heard, said }
+    let [has, would, fears, heard, for_hearsay] = sums.map(|x| (x / heads) as f32);
+    Larder { has, would, fears, heard, for_hearsay, said }
 }
 
 /// What it takes to be the usual price of something here, by its own way of reckoning.

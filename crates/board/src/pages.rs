@@ -932,6 +932,8 @@ pub struct Larder {
     /// towns: below nought where those have it easier.
     pub fears: f32,
     pub heard: f32,
+    /// Of the weeks that they would have, those that they would not have if they had heard of no town but their own.
+    pub for_hearsay: f32,
     /// What the old people say of it: how often, for how long, and how dear bread is then.
     pub said: judging::Lacks,
 }

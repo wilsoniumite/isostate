@@ -21,10 +21,14 @@
 //! none. A fright then goes to those who hear the ones who lived through it, and no further.
 //!
 //! **Nobody has to be told what he was there for himself.** At home most of the talk is of weeks that he has lived through too, at the same
-//! market. Counted again as news they would weigh twice. So of what is told in his own town only the years count
-//! that he has not seen himself ([`Heard::short`]), and of what was lost there only what others lost ([`Heard::lost`]).
+//! market. Counted again as news they would weigh twice, and a few calm years would talk every fear away. So of what is
+//! told in his own town the years count that he has not seen himself. Of those that he has seen one thing is news: that it went
+//! otherwise for others. Whoever has a full larder and lives among people who starve is frightened a little by them, and the
+//! less the more he has seen himself. ("If maybe your stores are fine, but if your sort of neighbor has this kind of fear, then you
+//! might absorb a bit of that", Stella, 24 December 2026.) And of what was lost at home only what others lost counts, for
+//! nobody frightens himself twice.
 
-use crate::{Lacks, Lived, ON, Of, On, REMEMBERS, Risked, Short, expects_to_lose};
+use crate::{HEARD_FOR, Lacks, Lived, ON, Of, On, REMEMBERS, Risked, Short, expects_to_lose};
 use base::*;
 use serde::{Deserialize, Serialize};
 
@@ -91,8 +95,9 @@ impl Told {
 /// What somebody has heard: of his own town, and of all others together. Each word weighs as far as he hears those who say it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Heard {
-    home: Vec<(Of, Short)>,
-    far: Vec<(Of, Short)>,
+    /// Of all that he hears, how much was about this, and what they said, each year of theirs only so far as he hears them.
+    home: Vec<(Of, f64, Short)>,
+    far: Vec<(Of, f64, Short)>,
     lost: [Risked; ON.len()],
     /// Of a pound that he himself had out, the part that comes back to him in `lost`, told by his own town.
     own: [f64; ON.len()],
@@ -117,21 +122,35 @@ impl Heard {
         let mut n = 0;
         for (of, theirs) in told {
             while n < list.len() && list[n].0 < *of { n += 1; }
-            if n == list.len() || list[n].0 != *of { list.insert(n, (*of, Short::default())); }
-            list[n].1.and(theirs, share);
+            if n == list.len() || list[n].0 != *of { list.insert(n, (*of, 0.0, Short::default())); }
+            list[n].1 += share;
+            list[n].2.and(theirs, share);
         }
     }
 
     /// What he reckons with before he has seen anything of it himself, or beside the little that he has seen (`own`). `say` is what the
     /// old people say.
-    pub fn short(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { self.said(of, own, true).expects(givens, say) }
+    pub fn short(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { say.beside(givens, self.said(givens, of, own, true)) }
     /// The same if nobody had told him of any town but his own.
-    pub fn short_at_home(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { self.said(of, own, false).expects(givens, say) }
+    pub fn short_at_home(&self, givens: &Givens, of: Of, say: &Lacks, own: Option<&Short>) -> Lacks { say.beside(givens, self.said(givens, of, own, false)) }
 
-    fn said(&self, of: Of, own: Option<&Short>, far: bool) -> Short {
-        let find = |list: &[(Of, Short)]| list.binary_search_by_key(&of, |s| s.0).ok().map(|n| list[n].1);
-        let mut all = if far { find(&self.far) } else { None }.unwrap_or_default();
-        if let Some(home) = find(&self.home) { all.and(&home, home.unseen_by(own)); }
+    /// Years, times, weeks, and what those cost, of all that is news to him.
+    fn said(&self, givens: &Givens, of: Of, own: Option<&Short>, far: bool) -> [f64; 4] {
+        let find = |list: &[(Of, f64, Short)]| list.binary_search_by_key(&of, |s| s.0).ok().map(|n| (list[n].1, list[n].2.all()));
+        let mut all = if far { find(&self.far) } else { None }.unwrap_or_default().1;
+        let Some((share, home)) = find(&self.home).filter(|h| h.1[0] > 0.0) else { return all };
+        let own = own.map_or([0.0; 4], Short::all);
+        // The part of their years that he has seen too, and as many of his own, as far as he hears those people.
+        let theirs = (own[0] * share / home[0]).min(1.0);
+        let his = if own[0] > 0.0 { share.min(home[0] / own[0]) } else { 0.0 };
+        // How far he still goes by others: whoever has seen as much as the old people talk of goes by them half as much.
+        let weight = givens.get(&HEARD_FOR);
+        let listens = weight / (weight + own[0]).max(1e-9);
+        for n in 0..4 {
+            all[n] += home[n] * (1.0 - theirs);
+            // The weeks themselves he has counted already.
+            if n > 0 { all[n] += (home[n] * theirs - own[n] * his) * listens; }
+        }
         all
     }
 

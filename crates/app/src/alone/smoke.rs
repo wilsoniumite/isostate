@@ -140,6 +140,10 @@ fn a_fright_is_told() -> Result<String, String> {
     let (before, after) = (weeks(&calmed, &calm), weeks(&told, &calm));
     if (weeks(&alone, &calm) - calm.reckons(&givens, corn, &say).a_year()).abs() > 1e-9 { return Err("somebody is told what he was there for himself".to_string()); }
     if !(after > before && after < weeks(&hears(&from_hungry, None), &hungry)) { return Err(format!("next door they reckon with {after:.2} weeks after it and {before:.2} without it")); }
+    // One whose own field fed him while the town starved is frightened a little by the others, and less than they are.
+    let full = weeks(&hears(&from_hungry, None), &calm);
+    let (his, theirs) = (weeks(&alone, &calm), weeks(&hears(&from_hungry, None), &hungry));
+    if !(full > his && full - his < 0.7 * (theirs - his)) { return Err(format!("with a full larder among the hungry they reckon with {full:.2} weeks")); }
     let new = Lived::default();
     let (there, here) = (weeks(&hears(&from_hungry, None), &new), weeks(&alone, &new));
     if !(there > here && here < say.a_year()) { return Err(format!("whoever comes to live there reckons with {there:.2} weeks, and here with {here:.2}")); }
@@ -149,7 +153,7 @@ fn a_fright_is_told() -> Result<String, String> {
     if !(nobody == 0.004 && next > nobody && at_home > next) { return Err(format!("of a pound they reckon to lose {nobody}, next door {next}, where it happened {at_home}")); }
     let (his, his_own) = (loses(&hears(&from_hungry, None), &hungry, 1000.0), hungry.loses(&givens, day, On::Safe, 0.004, 1000.0));
     if (his - his_own).abs() > 1e-9 { return Err(format!("he who lost it reckons to lose {his}, and by his own memory {his_own}")); }
-    Ok(format!("weeks of hunger a year: {:.2} next door and {:.2} had it been calm there; a newcomer {there:.2} there and {here:.2} here; of a hundred pounds lent {:.2} are lost, next door {:.2}, where one was lost {:.2}", after, before, nobody * 100.0, next * 100.0, at_home * 100.0))
+    Ok(format!("weeks of hunger a year: {:.2} next door and {:.2} had it been calm there; with a full larder among the hungry {full:.2}, and the hungry themselves {theirs:.2}; a newcomer {there:.2} there and {here:.2} here; of a hundred pounds lent {:.2} are lost, next door {:.2}, where one was lost {:.2}", after, before, nobody * 100.0, next * 100.0, at_home * 100.0))
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.

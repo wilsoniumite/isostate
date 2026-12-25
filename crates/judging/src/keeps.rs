@@ -54,6 +54,14 @@ impl Lacks {
     /// What everybody has heard of anything that is sold, before he has lived through it himself.
     pub fn of_anything(givens: &Givens) -> Lacks { Lacks { times: givens.get(&SHORT_TIMES), weeks: givens.get(&SHORT_WEEKS), dear: givens.get(&SHORT_DEAR) } }
 
+    /// The same when somebody weighs beside it so many years in which it ran short so often, for so many weeks that cost so much.
+    pub(crate) fn beside(&self, givens: &Givens, [years, times, weeks, paid]: [f64; 4]) -> Lacks {
+        let weight = givens.get(&HEARD_FOR);
+        let short = weight * self.a_year();
+        let (often, long, dear) = ((weight * self.times + times).max(0.0), (short + weeks).max(0.0), (short * self.dear + paid).max(0.0));
+        Lacks { times: expects_to_lose(self.times, weight, years, times), weeks: if often > 0.0 { (long / often).max(1.0) } else { self.weeks }, dear: if long > 0.0 { (dear / long).max(1.0) } else { self.dear } }
+    }
+
     /// Weeks in a year for which it is short.
     pub fn a_year(&self) -> f64 { self.times * self.weeks }
 
@@ -117,16 +125,10 @@ impl Short {
     }
 
     /// What he reckons with, by what he had `heard` and by what he has lived through.
-    pub fn expects(&self, givens: &Givens, heard: &Lacks) -> Lacks {
-        let weight = givens.get(&HEARD_FOR);
-        let (years, times, weeks) = (self.years as f64, self.times as f64, self.weeks as f64);
-        let often = weight * heard.times;
-        Lacks {
-            times: expects_to_lose(heard.times, weight, years, times),
-            weeks: expects_to_lose(heard.weeks, often, times, weeks).max(1.0),
-            dear: expects_to_lose(heard.dear, often * heard.weeks, weeks, self.paid as f64).max(1.0),
-        }
-    }
+    pub fn expects(&self, givens: &Givens, heard: &Lacks) -> Lacks { heard.beside(givens, self.all()) }
+
+    /// Years, times, weeks, and what those cost: all that the sum goes by.
+    pub(crate) fn all(&self) -> [f64; 4] { [self.years as f64, self.times as f64, self.weeks as f64, self.paid as f64] }
 
     /// With so large a part of what somebody else has been through: of those who join a household by their heads,
     /// of parents for their children, or of whoever one hears.
@@ -149,9 +151,6 @@ impl Short {
         if other.worst * part > self.worst { (self.worst, self.since) = (other.worst * part, other.since); }
         self.day = self.day.max(other.day);
     }
-
-    /// The part of these years for which somebody was not there himself. Nobody has to be told what he has seen.
-    pub(crate) fn unseen_by(&self, own: Option<&Short>) -> f64 { if self.years <= 0.0 { 0.0 } else { (1.0 - own.map_or(0.0, |o| o.years) as f64 / self.years as f64).clamp(0.0, 1.0) } }
 
     /// Weeks of shortage beyond what he would have had in the same years who reckons with `heard`: what makes a tale worth telling.
     pub fn beyond(&self, heard: &Lacks) -> f64 { self.weeks as f64 - self.years as f64 * heard.times * heard.weeks }
