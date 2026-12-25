@@ -119,9 +119,11 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
 /// of its works stood still for want of oil.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
     let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == good);
-    let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(|l| l.sum.each).reduce(f64::max);
+    // With the crew that is there anyway shared out as among the runs of a usual year.
+    let each = |l: &Line| l.sum.each + l.sum.at_pace(l.sum.pace.max(l.full(look.facts) * look.given(&USE))) / l.out(look.facts);
+    let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(each).reduce(f64::max);
     // Where none of them is, the cheapest: what little it makes is only to be seen.
-    let costs = wanted.or_else(|| warm().map(|l| l.sum.each).reduce(f64::min)).unwrap_or(0.0);
+    let costs = wanted.or_else(|| warm().map(each).reduce(f64::min)).unwrap_or(0.0);
     let glut = w.shelf(good).map(|s| &w.shelves[s]).map_or(1.0, |s| {
         let lies = w.store.map_or(0.0, |store| look.books.has(store, good).to_f64()).max(s.offered - s.sold);
         // As much as he sells and uses while he likes to have it there, and what stands in the window of whoever has sold nothing yet.

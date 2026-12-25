@@ -348,6 +348,12 @@ pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
     with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
 }
+/// Pounds a year for those who mind a plant whatever it makes, and however little.
+pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
+    let Some(b) = look.facts.builds.get(build) else { return 0.0 };
+    let grows = bill::crew_grows(b.kind, &sum::Size::new(size));
+    wages(look, town, |wage| b.crew.iter().map(|h| h.hours * wage(h.trade)).sum::<f64>()) * grows
+}
 /// Every fuel that a run of a recipe could be fired with in a town, in a plant of that size: measures of it for one run, and pounds for those.
 pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64)> { with(look, town, |t| run::fires(t, recipe, size)) }
 

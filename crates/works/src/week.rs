@@ -263,7 +263,11 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // Benches for which no room has been found yet are of no use to anybody.
     let most = line.most(facts) * roofed;
     let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
-    let gross = line.sum.gross;
+    // What a run costs when it makes as much as it would sell. By what it costs at the pace of these weeks a power station that had once gone short of
+    // coal never came back: at a quarter of its pace a kilowatt hour bore four times the crew, so it did not pay to make any more, while the town
+    // around it asked in vain for forty times what it made.
+    let would = (desired.min(most).max(line.wished).max(line.runs) * WEEKS_IN_YEAR).clamp(line.full(facts) * 0.25, line.full(facts).max(1e-6));
+    let gross = line.sum.gross + line.sum.at_pace(would);
     let brings = brings_now(line, w, look);
     let either = look.given(&EITHER_WAY);
     let pays = if gross > 0.0 { maths::ease(1.0 - either, 1.0 + either, brings / gross) } else { 1.0 };
