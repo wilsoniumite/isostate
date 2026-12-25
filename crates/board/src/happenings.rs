@@ -37,7 +37,10 @@ pub enum What {
     /// Hungry people come to a town on foot from others.
     OnTheRoad,
     PriceRan, GoodFirst, GoodGone,
-    FirmFounded, FirmFailed, BankFailed, BankShort, BankLost,
+    FirmFounded, FirmFailed,
+    /// What ruined whoever built it sells so cheaply that others get rich.
+    FollyFed,
+    BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,
     ByHand,
 }

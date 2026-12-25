@@ -23,6 +23,8 @@
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
+//!   `folly`: what others owe to somebody who was wrong. `ventures`, `together`: for whoever wants to know how it goes, in the game and in
+//!   a country made up for it.
 //! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
 //!   on it. `page`, `card`, `edit`: for others.
 //!
@@ -42,7 +44,8 @@
 //! * **One gain bid twice.** What a run leaves over is shared among all that goes into it, so
 //!   two short inputs are not both bought too dear (`market_day`).
 //! * **A chain that waits for its first link.** Whoever asks in vain is seen on the board;
-//!   what nobody sells a founder makes too, down to the ore (`prospect::steps_before`); and
+//!   what nobody sells a founder makes too, down to the ore (`prospect::steps_beside`), and of what is sold he thinks of making the one or
+//!   two things that cost him most (`prospect::otherwise`); some are wrong and begin with what ought not to pay; and
 //!   every maker keeps a little in the window, or it would never hear of a buyer.
 //! * **Everybody changing over at once.** That a town knows a thing makes nobody use it. Each works
 //!   comes to it in a year of its own, by its gain and by what it sees at its neighbours'
@@ -58,6 +61,7 @@ mod demand;
 mod edit;
 mod ending;
 mod firm;
+mod folly;
 mod found;
 mod rooms;
 mod given;
@@ -79,16 +83,20 @@ mod stores;
 mod study;
 mod sums;
 mod taking;
+pub mod together;
 mod trust;
 pub mod unmade;
 mod usual;
+mod ventures;
 mod water;
 mod week;
 mod year;
 
-pub use given::GIVENS;
+pub use given::{GIVENS, SEES_FAR};
 pub use open::{Usual, among_the_houses, of_an_age};
+pub use memory::{Daring, Origin};
 pub use usual::OldYear;
+pub use ventures::Venture;
 
 use base::keep::Unreadable;
 use base::*;
@@ -172,6 +180,15 @@ impl Works {
 
     pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
 
+    /// What would pay in a town if it were made in earnest and does not at the prices of today, those with most coin in them first, in plain
+    /// lines: for `iso-run ventures --gaps`.
+    pub fn gaps(&self, look: &Look, town: TownId) -> Vec<String> {
+        let name = |g: GoodId| look.facts.goods[g].name.as_str();
+        let mut all = found::gaps(look, town);
+        all.sort_by(|a, b| ((b.price - b.earnest) * b.month).total_cmp(&((a.price - a.earnest) * a.month)).then(a.makes.cmp(&b.makes)));
+        all.iter().map(|g| format!("{:<22} fetches {:>9.3}, costs {:>9.3} today and {:>9.3} in earnest, {:>9.1} a month; wants {} ({:.2} of it, at {:.3} and {:.3} in earnest), {}", name(g.makes), g.price, g.today, g.earnest, g.month, name(g.wants), g.each, cost::to_have(look, town, g.wants).unwrap_or(f64::NAN), look.board.costs[(town, g.wants)].earnest.map_or(f64::NAN, Price::to_f64), look.facts.recipes[g.recipe].name)).collect()
+    }
+
     /// What somebody in a town would come to who thought of being the first to make a good there, in
     /// plain lines: for `iso-run run --first`.
     pub fn first(&self, look: &Look, town: TownId, good: GoodId) -> Vec<String> {
@@ -198,7 +215,8 @@ impl Works {
                 let steps: Vec<String> = p.before.iter().map(|s| format!("{} of size {:.3}{}", look.facts.builds[s.build].name, s.size, if s.town == town { String::new() } else { format!(" for {} in {}", name(s.good), look.board.towns[s.town].name) })).collect();
                 format!("PAYS: {} of size {:.3}, {:.1} a year at {:.3} for {:.3}, bill {:.0}, back {:.3}, after {:.0} months, {:.0} hands{}", look.facts.builds[p.build].name, p.size, p.makes, p.price_left, p.each, p.outlay(), p.back, p.months, p.hands, if steps.is_empty() { String::new() } else { format!(", and {}", steps.join(", ")) })
             });
-            out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
+            let dear = found::dearest(look, town, t.recipe);
+            out.push(format!("{:<34} costs {:.4} small, {:.4} ordinary, of that {dear}; at most {:.4}, {:.2} a month at the least cost{sake}{with}. {plan}", look.facts.recipes[t.recipe].name, t.each[0].unwrap_or(f64::NAN), t.each[1].unwrap_or(f64::NAN), b.best(), b.room(least)));
         }
         out
     }
@@ -314,12 +332,23 @@ impl Works {
         let mut said: Vec<(WorksId, usize, bool)> = Vec::new();
         for (id, w) in self.works.iter() {
             if w.coming.is_empty() || !look.turn(w.key, 365, "reads the plan again") { continue; }
+            // What it makes for itself, under this roof or in a pit that was begun with it, stands and falls with the rest: such a
+            // step is not read by itself, and what it gives costs what it takes to make it and not what others ask.
+            let ways = || w.coming.iter().map(|c| c.recipe).chain(w.lines.iter().map(|l| l.recipe)).chain(w.later.iter().map(|l| l.step.recipe));
+            let pits = |g: GoodId| self.firms[w.firm].works.iter().any(|o| *o != id && self.works[*o].good == g && self.works[*o].founded == w.founded);
+            let its_own = |g: GoodId| ways().any(|r| look.facts.recipes[r].main() == g) || pits(g);
+            let takes = |r: RecipeId, g: GoodId| { let r = &look.facts.recipes[r]; r.main() != g && (r.takes.iter().any(|t| t.0 == g) || r.fuels.contains(&g)) };
+            let goes_into = |g: GoodId| ways().any(|r| takes(r, g));
+            // And so is a pit that was begun for the furnace of the same day.
+            let dug_for = w.lode.is_some() && self.firms[w.firm].works.iter().filter(|o| **o != id).map(|o| &self.works[*o]).any(|o| o.founded == w.founded && o.stands_or_rises() && o.coming.iter().map(|c| c.recipe).chain(o.lines.iter().map(|l| l.recipe)).any(|r| takes(r, w.good)));
+            if dug_for { continue; }
             for (n, c) in w.coming.iter().enumerate() {
                 let Some(project) = c.project else { continue };
                 let Some(line) = look.board.projects.get(project) else { continue };
                 let stands = line.state == ProjectState::Stopped && c.halted;
                 if !(stands || line.state == ProjectState::Rising) || look.day - c.since < 180 { continue; }
                 let r = &look.facts.recipes[c.recipe];
+                if r.main() != w.good && goes_into(r.main()) { continue; }
                 let kw = w.river.map_or(0.0, |x| x.1 as f64);
                 let a_year = r.runs_a_year * c.size * look.given(&given::USE);
                 let Some(run) = sums::run_of(look, w.town, c.recipe, c.size, a_year, None, None, w.mind.patience, kw, true) else { continue };
@@ -328,10 +357,16 @@ impl Works {
                 // Its own plant is counted among those that rise, so the price is the one
                 // that will be left with it. One that stands still is counted by nobody, and
                 // has to be added.
-                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 });
+                // Whoever began it because he hopes more of such things than others goes on hoping.
+                let hopes = self.firms[w.firm].temper.hopes_of(look.givens, key_of(&look.facts.goods[r.main()].family));
+                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 }) * hopes;
                 if price <= 0.0 { continue; }
                 let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
-                let earns = (price - run.each - cart) * a_year * r.makes[0].1;
+                // And whoever counts on others to dig counts on them until it stands.
+                let counts_on = w.origin.is_some_and(|o| o.daring.counts_on.is_some_and(|g| run.takes.iter().any(|t| t.0 == g)));
+                let saves = |(g, much): &(GoodId, f64)| Some((cost::to_have(look, w.town, *g)? - look.board.costs[(w.town, *g)].earnest?.to_f64()).max(0.0) * much);
+                let cheaper: f64 = run.takes.iter().filter(|t| counts_on || its_own(t.0)).filter_map(saves).sum::<f64>() / r.makes[0].1;
+                let earns = (price - run.each + cheaper - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
                 let (word, how) = if worth < still && !stands {
@@ -446,7 +481,10 @@ impl Part for Works {
         let founders = found::who_looks(all, look);
         let found: Vec<found::Found> = founders.par_iter().map(|f| found::look_about(all, look, *f)).collect::<Vec<_>>().into_iter().flatten().collect();
         self.read_again(look, tray);
-        for (id, steps) in steps { self.carry_out(id, steps, look, tray); }
+        for (id, steps) in steps {
+            self.carry_out(id, steps, look, tray);
+            self.lives_on_a_folly(id, look, tray);
+        }
         for f in found { self.begin(f, look, tray); }
 
         let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "who goes by what")).map(|(id, _)| id).collect();
