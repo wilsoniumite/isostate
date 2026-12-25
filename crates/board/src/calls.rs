@@ -126,6 +126,9 @@ pub enum Call {
 
     // From `state`
     LawChanged { law: LawId, answer: u8 },
+    /// A council has laid by so much for something of its list ([`crate::TownWork`]): whoever builds draws it up afresh and
+    /// begins it, if it is still worth it. The rest is lent on the rates.
+    GoAhead { town: TownId, what: crate::TownWorkWhat, own: Coin },
     /// A court lets somebody buy ground against its owner's will.
     MayForce { who: Party, site: SiteId },
 

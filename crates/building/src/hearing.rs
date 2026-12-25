@@ -28,6 +28,7 @@ impl Building {
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
+            Call::GoAhead { town, what, own } => self.go_ahead(look, tray, *town, *what, *own),
             Call::MendHouses(m) => self.mend_houses(look, tray, m),
             Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
             Call::MayForce { who: Party::Project(id), .. } => {

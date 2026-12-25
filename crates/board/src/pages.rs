@@ -104,6 +104,8 @@ pub struct Board {
     pub dams: Vec<DamLine>,
     /// Lakes that a town has for its water works, and cubic metres in each. By `building`.
     pub town_lakes: Vec<(TownId, f32)>,
+    /// What towns would have built and have no coin for. By `building`.
+    pub town_works: Vec<TownWork>,
     /// What farmers would lead to their fields if the river had it in summer. By `fields`.
     pub thirst: Vec<ThirstLine>,
     /// By `trade`.
@@ -1624,6 +1626,22 @@ pub struct CouncilLine {
     /// of them are on their round today.
     pub order: f32,
     pub public: Vec<(BuildId, SiteId, i16)>,
+}
+
+/// Something that would be worth more to a town than it costs, as whoever builds has drawn it up, and for which its council has
+/// not the coin today: pounds for all of it, and pounds a year that everybody together has of it, less its upkeep. The council holds it against whatever
+/// else it could wish for, and lays by for the best ([`crate::Call::GoAhead`]).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TownWork { pub town: TownId, pub what: TownWorkWhat, pub cost: Coin, pub gains: Coin, pub since: Day }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum TownWorkWhat {
+    /// A quay, a dock or a port.
+    Quay,
+    /// Rails in the streets.
+    Tram,
+    /// A road round the town for those who only pass through.
+    Round,
 }
 
 /// Those of a town who cannot buy their bread, as the overseers found them this week. Stands also where no council does and where the

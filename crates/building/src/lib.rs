@@ -175,6 +175,8 @@ pub struct Building {
     over: BTreeMap<WayKindId, Beside>,
     /// When somebody last walked a road round a town, and what it had been hoped to bring beside its cost.
     rounds: BTreeMap<TownId, (Day, f32)>,
+    /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
+    town_works: Vec<board::TownWork>,
     tolling: BTreeMap<LinkId, Tolling>,
     costs_a_year: BTreeMap<LinkId, f32>,
     /// Years without repair.

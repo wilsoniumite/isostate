@@ -114,6 +114,13 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             if times > 1.0 { offer(times, Wish { what: Wished::House { service: n as u8, build, size }, cost: house.coin, paid, since: look.day }); }
         }
     }
+    // What whoever builds has drawn up for the town and nobody has the coin for: by the same measure as everything else.
+    if hall.who == Party::Council(town) {
+        for w in look.board.town_works.iter().filter(|w| w.town == town) {
+            let times = w.gains.to_f64() / by_the_year(look, w.cost.to_f64()).max(1e-9);
+            if times > 1.0 { offer(times, Wish { what: Wished::Work { what: w.what }, cost: w.cost.to_f64(), paid: 0.0, since: look.day }); }
+        }
+    }
     hall.wish = best.map(|b| b.1);
 }
 
@@ -122,8 +129,13 @@ pub(crate) fn lies_before(look: &Look, town: TownId, build: BuildId) -> f64 { lo
 
 fn known(look: &Look, town: TownId, build: BuildId) -> bool { look.facts.builds[build].knows.iter().all(|i| look.board.knows(town, *i)) }
 
-/// Which service a wish is for.
-pub(crate) fn service_of(w: &Wish) -> usize { match w.what { Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => service as usize } }
+/// Which service a wish is for. None for a quay or a road, which are nobody's service.
+pub(crate) fn service_of(w: &Wish) -> Option<usize> {
+    match w.what {
+        Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => Some(service as usize),
+        Wished::Work { .. } => None,
+    }
+}
 
 /// Pounds a year it has to lay by for what it wishes for.
 pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
@@ -134,9 +146,9 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
 /// A law that is no more pays for nothing that was ordered while it stood: what is only wished for is wished for no
 /// more, unless it is worth its cost, and what is going up is the town's own to finish.
 pub(crate) fn as_the_law_stands(hall: &mut Hall, force: &InForce) {
-    let of = |w: &Wish| &SERVICES[service_of(w)];
-    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).paid(force)); }
-    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).worth.is_none()) { hall.wish = None; }
+    let of = |w: &Wish| service_of(w).map(|s| &SERVICES[s]);
+    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).map_or(0.0, |s| s.paid(force))); }
+    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).is_some_and(|s| s.worth.is_none())) { hall.wish = None; }
 }
 
 /// What the law asks for whole and nobody can pay for whole is begun with a half of it: when half of the years
@@ -197,6 +209,13 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         Wished::Lake { build, reach, along_m, high_m, main_m, has, .. } => {
             let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
             (what, None, wish.cost, Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share)))
+        }
+        // Whoever drew it up begins it.
+        Wished::Work { what } => {
+            tray.call(Call::GoAhead { town, what, own: Coin::from_f64(spare.min(wish.cost)) });
+            hall.wish = None;
+            hall.laid_by = 0.0;
+            return true;
         }
     };
     // Dearer than it was thought to be: then it has to save on, with the true sum in mind.

@@ -103,7 +103,10 @@ impl Building {
         if kinds.is_empty() { return; }
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| t.is_town() && look.turn(t.key, 365, "would a tram pay")).map(|t| t.0).collect();
         for town in today {
-            for (id, kind) in &kinds { if prices::knows(look, town, &kind.knows) && self.lay_a_tram(look, tray, town, *id) { break; } }
+            let mut lays = false;
+            for (id, kind) in &kinds { if prices::knows(look, town, &kind.knows) && self.lay_a_tram(look, tray, town, *id) { lays = true; break; } }
+            let sum = kinds.iter().filter(|(_, k)| !lays && prices::knows(look, town, &k.knows)).find_map(|(id, _)| self.tram_for(look, town, *id).ok()).map(|t| (t.cost, t.plan.a_year));
+            self.would_have(look, town, board::TownWorkWhat::Tram, sum);
         }
         self.trams.retain(|t| t.links.iter().any(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())));
         for i in 0..self.trams.len() {

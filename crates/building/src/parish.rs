@@ -9,7 +9,7 @@ use crate::traffic;
 use crate::{Building, SELF, begin, given, prices, roads};
 use base::geo::Bounds;
 use base::*;
-use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, What};
+use board::{Happening, Look, Plan, ProjectWhat, Thing, TownWork, TownWorkWhat, Tray, What};
 use facts::Medium;
 use land::{GroundAct, SiteUse, Use};
 use ways::LineAsk;
@@ -17,7 +17,44 @@ use ways::LineAsk;
 impl Building {
     /// A town's yearly look at its own roads and its waterside.
     pub(crate) fn parish_round(&mut self, look: &Look, tray: &mut Tray, town: TownId) {
-        if !self.lay_a_lane(look, tray, town) { self.build_a_quay(look, tray, town); }
+        if !self.lay_a_lane(look, tray, town) && !self.build_a_quay(look, tray, town) {
+            let quay = self.quay_for(look, town).ok().map(|q| (q.cost, q.plan.a_year));
+            self.would_have(look, town, TownWorkWhat::Quay, quay);
+        }
+    }
+
+    /// Something would pay for a town and its council has not the coin: it goes on the list from which councils wish (`Board::town_works`),
+    /// with its bill and what it brings everybody in a year. None takes it off.
+    pub(crate) fn would_have(&mut self, look: &Look, town: TownId, what: TownWorkWhat, sum: Option<(f64, Coin)>) {
+        // Its farmers speak for a town that has no council, and they wait for the coin in their own purse.
+        let council = matches!(parish(look, town), Some((Party::Council(_), _)));
+        let since = self.town_works.iter().find(|w| (w.town, w.what) == (town, what)).map_or(look.day, |w| w.since);
+        self.town_works.retain(|w| (w.town, w.what) != (town, what));
+        if let Some((cost, gains)) = sum.filter(|_| council) { self.town_works.push(TownWork { town, what, cost: Coin::from_f64(cost), gains, since }); }
+    }
+
+    /// The council has laid by for it. It is drawn up afresh, at the prices of today, and begun if it is still worth it.
+    pub(crate) fn go_ahead(&mut self, look: &Look, tray: &mut Tray, town: TownId, what: TownWorkWhat, own: Coin) {
+        self.would_have(look, town, what, None);
+        let Some((who @ Party::Council(_), purse)) = parish(look, town) else { return };
+        let (plan, extra) = match what {
+            TownWorkWhat::Quay => {
+                let Ok(q) = self.quay_for(look, town) else { return };
+                (Plan { cost: Coin::from_f64(q.cost), ..q.plan }, begin::Extra { also: q.also, ..begin::Extra::default() })
+            }
+            TownWorkWhat::Tram => {
+                let kinds = look.facts.way_kinds.iter().filter(|(_, k)| crate::trams::is_tram(k) && prices::knows(look, town, &k.knows));
+                let Some(t) = kinds.filter_map(|(id, _)| self.tram_for(look, town, id).ok()).next() else { return };
+                (t.plan, begin::Extra { toll: t.toll, ..begin::Extra::default() })
+            }
+            TownWorkWhat::Round => {
+                let Some(r) = self.round(look, town, crate::round::Asks::GoesAhead, None).0 else { return };
+                let what = ProjectWhat::Way { line: Box::new(r.line), lanes: 1, ends: r.ends };
+                (Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::from_f64(r.cost), a_year: Coin::from_f64(r.saves), own: Coin::NONE, why: r.why }, begin::Extra::default())
+            }
+        };
+        let own = own.min(plan.cost).min(look.books.coin(purse));
+        self.begin(look, Plan { for_whom: who, purse, own, ..plan }, extra, tray);
     }
 
     /// The neighbour to whom a lane would save most. The parish reckons all of the saving,

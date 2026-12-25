@@ -63,6 +63,34 @@ pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> 
     cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw }, Party::Nobody)
 }
 
+/// A valley for a power dam as a founder in a town would find it: what it gives, and what all of it costs with the land it drowns.
+#[derive(Clone, Copy, Debug)]
+pub struct Valley { pub at: Spot, pub kw: f64, pub high_m: f64, pub m3: f64, pub drowned: f64, pub beyond: f64, pub cost: f64, pub each: f64 }
+
+/// The best valleys for a town, if a megawatt hour fetched what it does today, and three times that.
+pub fn valleys(look: &Look, town: TownId) -> Vec<Valley> {
+    let mut out: Vec<Valley> = Vec::new();
+    let Some(at) = look.board.towns.get(town).map(|t| t.middle) else { return out };
+    for (recipe, r) in look.facts.recipes.iter() {
+        let Some(build) = r.plant.filter(|b| is_dam(look, recipe, *b)) else { continue };
+        let ware = &look.board.wares[(town, look.facts.ware(facts::Ware::Good(r.main())))];
+        let fetches = ware.price.or(ware.slow).map_or(0.0, Price::to_f64);
+        for times in [1.0, 3.0] {
+            let Some(d) = valley(look, town, at, fetches * times, f64::INFINITY) else { continue };
+            if out.iter().any(|v| v.at == d.lake.gate && v.high_m == d.high_m) { continue; }
+            let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0);
+            let size = (d.kw / kw_of_one).clamp(look.facts.builds[build].sizes[0], look.facts.builds[build].sizes[1]);
+            let beyond = cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
+            let Some(bill) = cost::build(look, town, build, size) else { continue };
+            let runs = r.runs_a_year * size * look.given(&USE);
+            let patience = look.given(&cost::WAITING);
+            let run = crate::sums::run_of(look, town, recipe, size, runs, None, None, patience, f64::INFINITY, false).map_or(f64::NAN, |x| x.each);
+            out.push(Valley { at: d.lake.gate, kw: d.kw, high_m: d.high_m, m3: d.lake.m3, drowned: d.drowned, beyond, cost: bill.coin + d.drowned + beyond, each: run + (d.drowned + beyond) * patience / (runs * r.makes[0].1).max(1e-9) });
+        }
+    }
+    out
+}
+
 /// The valley near a spot that gives most power, whatever that would cost anybody.
 pub fn valley_by_hand(look: &Look, town: TownId, at: Spot) -> Option<cost::DamSite> {
     const DEAR: f64 = 1.0e6;

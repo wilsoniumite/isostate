@@ -314,6 +314,8 @@ impl World {
     pub fn bill_of(&self, id: ProjectId) -> Option<(building::BillParts, f64, f64)> { self.parts.building.bill_of(&look!(self), id) }
     pub fn built_there(&self, site: SiteId) -> Option<(BuildId, f64)> { self.parts.building.built_there(&look!(self), site) }
     pub fn tram_thought(&self, town: TownId) -> building::TramThought { self.parts.building.tram_thought(&look!(self), town) }
+    /// The best valleys for a power dam within reach of a town, by what a megawatt hour fetches there.
+    pub fn valleys(&self, town: TownId) -> Vec<works::Valley> { works::valleys(&look!(self), town) }
     /// How the water works of the towns stand.
     pub fn pumps(&self) -> Vec<state::Pumps> { self.parts.state.pumps(&look!(self)) }
     pub fn quay_thought(&self, town: TownId) -> building::QuayThought { self.parts.building.quay_thought(&look!(self), town) }
