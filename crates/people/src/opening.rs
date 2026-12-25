@@ -36,6 +36,7 @@ struct Way<'a> {
 pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let kit = Kit::new(look.facts, look.givens);
     let mut me = People { laid_out: true, sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
+    if opening.beginning.start != board::Start::NewLand { me.studies.waits = Some(look.day); }
     let ages = Ages::new(look.givens);
     {
         let ctx = Ctx::new(*look, &kit, &[], &[], &ages);

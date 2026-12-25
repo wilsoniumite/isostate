@@ -252,6 +252,35 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
         .collect()
 }
 
+/// Of the half-grown children of a family those who would have left for a university in the years before the country was laid out, and the
+/// years of study that they have behind them.
+pub(crate) fn gone_by_now(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Vec<(Going, f32)>) {
+    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.school_to as f64);
+    let longest = ctx.kit.trades.iter().map(|t| t.study).fold(0.0, f64::max);
+    let mut kids = std::mem::take(&mut g.kids);
+    for (i, k) in kids.iter_mut().enumerate() {
+        let since = ctx.age(k.born) - starts;
+        if !(0.0..longest).contains(&since) { continue; }
+        let all = draws(ctx, town, g, starts, k.school as f64);
+        let sum: f64 = all.iter().map(|d| d.weight).sum();
+        for (t, d) in all.iter().enumerate().filter(|(t, d)| d.away > 0.0 && ctx.kit.trades[*t].study > since) {
+            let (Some(to), kit) = (d.to, &ctx.kit.trades[t]) else { continue };
+            let luck = ctx.luck(g.key, "at a university already").nth(i as i64 * 1000 + t as i64);
+            let mut goes = [0u32; 2];
+            for sex in [WOMEN, MEN] {
+                if sex == WOMEN && !open_to_women(town, kit) { continue; }
+                goes[sex] = luck.nth(sex as i64).how_many(k.n[sex] as u64, (d.weight / sum.max(1e-12) * d.away).min(1.0)) as u32;
+                k.n[sex] -= goes[sex];
+            }
+            if goes == [0, 0] { continue; }
+            g.recount = true;
+            out.push((Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: k.born, n: goes, school: k.school, childhood: g.life, needs: kit.study as f32 }, since as f32));
+        }
+    }
+    g.kids = kids;
+    g.tidy();
+}
+
 /// Children of one year part into trades. Girls part as boys do: most will marry within
 /// their own kind of household, and what they may learn themselves is counted in
 /// [`knows`].

@@ -66,7 +66,8 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         farm.parts.iter_mut().for_each(|p| *p *= pays);
     }
     f.laid = Some(0);
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), new_land); }
+    let eaten = eaten_of_a_harvest(&f, look, people);
+    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), if new_land { None } else { Some(eaten) }); }
     f
 }
 
@@ -1137,6 +1138,29 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     live.sward = 0.8;
 }
 
+/// Of all that the fields of a country bear in a usual year the part that its people eat, drink, sow and give their beasts, and that rots with
+/// them. No country reaps more than that for centuries: what is over nobody would have grown. But on the first morning every field is sown
+/// for a worse year as well, and counted by all of it the barns of the cool country held bread for fifteen months in January. With that and
+/// the harvest after it corn was worth so little for two years that half of the ploughland went over to grass, and then came the dearth.
+fn eaten_of_a_harvest(f: &Fields, look: &Look, people: f64) -> f32 {
+    let rules = SoilRules::of(look.givens);
+    let lay = &f.lay;
+    let food = cost::eaten_at_home(look.facts);
+    let of = |i: usize| -> f64 {
+        f.slots[i].iter().filter(|s| !s.is_free() && f.town_of[i] != NOWHERE).map(|s| gives(f, look, &rules, i, s).map(|(k, n)| if lay.eaten[k as usize] > 0.0 { n * food[lay.goods[k as usize].index()] } else { 0.0 }).sum::<f64>()).sum()
+    };
+    let all: f64 = (0..f.farms.len()).into_par_iter().map(of).collect::<Vec<_>>().iter().sum();
+    (people * look.given(&cost::EATS) / all.max(1e-9)).min(1.0) as f32
+}
+
+/// What a crop that stands on a tract has given there every year, as the plan has it.
+fn gives<'a>(f: &'a Fields, look: &Look, rules: &SoilRules, i: usize, s: &Slot) -> impl Iterator<Item = (u16, f64)> + 'a {
+    let (crop, g) = (&f.lay.crops[s.crop as usize], &f.ground[i]);
+    let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
+    let gave = s.ha * soil::bears(rules, &f.lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[f.town_of[i] as usize].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - look.given(&SAME_AGAIN) as f32 * part);
+    crop.leaves(gave as f64, s.ha as f64)
+}
+
 /// Barns as full as they are on this day, tools, and a purse for some months of wages. They
 /// serve everybody who buys there, in the town and in its villages.
 ///
@@ -1145,10 +1169,12 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
 ///
 /// Whoever landed last summer has mown some hay and reaped nothing yet. What he sows he has brought, as he has his food
 /// (`people`, `opening::larder`).
-fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, year: Option<&TownYear>, new_land: bool) {
+fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, year: Option<&TownYear>, eaten: Option<f32>) {
+    // None where nobody has reaped anything yet.
+    let new_land = eaten.is_none();
     let (at, people) = (first.at, first.people + first.country_people);
     let lay = &f.lay;
-    let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
+    let rules = SoilRules::of(look.givens);
     let mut stores = Load::default();
     // What is to be sown nobody takes into his larder.
     let mut seeds = Load::default();
@@ -1181,11 +1207,9 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
             if crop.cover == PLOUGH { rests -= s.ha; }
             let feeds = s.ha * f.farms[i].own * lay.feeds[s.crop as usize] * crop.yields;
             next = [next[0] + feeds, next[1] + feeds * to_come as f32];
-            // What this ground gave, as the plan has it.
-            let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
-            let gave = s.ha * soil::bears(&rules, lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[town].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - again * part);
-            small.usual += crop.leaves(gave as f64, s.ha as f64).map(|(k, n)| n * f.towns[town].price(k)).sum::<f64>() as f32 * f.farms[i].own;
-            for (k, n) in crop.leaves(gave as f64, s.ha as f64).filter(|_| !new_land || crop.cover == MEADOW) {
+            small.usual += gives(f, look, &rules, i, s).map(|(k, n)| n * f.towns[town].price(k)).sum::<f64>() as f32 * f.farms[i].own;
+            for (k, n) in gives(f, look, &rules, i, s).filter(|_| !new_land || crop.cover == MEADOW) {
+                let n = if lay.eaten[k as usize] > 0.0 { n * eaten.unwrap_or(1.0) as f64 } else { n };
                 // Nor has it gone bad since.
                 let good = lay.goods[k as usize];
                 let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
