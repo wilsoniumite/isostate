@@ -98,7 +98,10 @@ impl Project {
         self.ground.pays = pays;
         self.ground.needs_court = court;
         if !self.can_still_pay(look, tray) { return; }
-        if self.waits_for_a_court() && self.walls_in_the_way(look) { return self.go_to_court(look); }
+        if self.waits_for_a_court() && self.walls_in_the_way(look) {
+            self.stake_what_is_free(look, tray);
+            return self.go_to_court(look);
+        }
         self.phase = Phase::Staking;
         self.asked = look.day;
         self.why = None;
@@ -189,6 +192,20 @@ impl Project {
         }
         for w in &mut self.ground.works { w.clears.retain(|c| !matches!(c, Clears::Site(id) if goes.iter().any(|g| g.0 == *id))); }
         !goes.is_empty()
+    }
+
+    /// While the court sits over the walls that have to go, the open ground is staked. From the day on which the plans of a line lie
+    /// there nobody builds in its way: a hundred kilometres were once given up after nine months in court, because a barn had gone up on them
+    /// meanwhile.
+    fn stake_what_is_free(&mut self, look: &Look, tray: &mut Tray) {
+        if !matches!(self.plan.what, ProjectWhat::Way { .. }) { return; }
+        self.note_holders(look);
+        for (i, s) in self.stakes.iter().enumerate().filter(|(_, s)| s.site.is_none() && s.grows.is_none()) {
+            let around = s.edge.bounds().grown(20.0);
+            let walls = look.land.sites_in(&around, look.day).into_iter().any(|id| look.land.sites.get(id).is_some_and(|x| !matches!(x.what, SiteUse::Way(_))));
+            if walls || !look.land.streets_in(&around, look.day).is_empty() { continue; }
+            tray.ground(self.party(), tag::STAKE + i as u32, GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) });
+        }
     }
 
     fn ask_for_ground(&mut self, look: &Look, tray: &mut Tray) {
@@ -283,6 +300,12 @@ impl Project {
 
     /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
     pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
+        if let (Phase::Court { .. }, Ok(GroundDone::Site(site))) = (self.phase, answer)
+            && let Some(s) = self.stakes.get_mut(i).filter(|s| s.site.is_none())
+        {
+            s.site = Some(*site);
+            return;
+        }
         if self.phase != Phase::Staking {
             // An answer that came after the place was given up: give the ground back.
             if let Ok(GroundDone::Site(site)) = answer {

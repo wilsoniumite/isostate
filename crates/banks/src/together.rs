@@ -13,8 +13,6 @@
 //! A purse that a bank has in another town is all that is kept of this. Its coin is the bank's, and is not counted on for whoever
 //! comes to the counter today: if there is too little for them it is sent for ([`Bank::call_home`]).
 
-use crate::found::nearness;
-use crate::given;
 use crate::memory::{Bank, at};
 use base::*;
 use board::{Look, ProjectState, Tray};
@@ -111,11 +109,7 @@ impl Bank {
     /// What a loan has to bring in another town: what the bank asks at home, and the ride. None where it lends nothing on such things, and
     /// where that is more than the law lets it take or than a partner there would want: then nobody rides.
     fn asks_there(&self, look: &Look, town: TownId, kind: LoanKind) -> Option<f64> {
-        // How many times as far as where a banker is known half as well as at home.
-        let far = 1.0 / nearness(look, town, self.town)?.max(1e-3) - 1.0;
-        let home = Some(self.asks[at(kind)]).filter(|a| *a > 0.0)?;
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, town)));
-        Some(home + look.given(&given::RIDES_THERE) * far).filter(|a| *a <= most)
+        cost::bank_asks(look, self.town, self.asks[at(kind)], town)
     }
 
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.

@@ -715,6 +715,19 @@ What each mender said of their own work, before anything had been run. Check in 
   since its works had come to rest before it opened, another 126. With all that came in on 24 December two were laid in eleven years: to Oakridge (1.5 km,
   with a rope; 162, 12 and 61 tonnes a day) and to Ludley (4 km; 117, 222, 145 and 116).
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
+* **Great works, on 25 December 2026** (whoever built them; `iso-run ways` tells all of it). (a) What had stopped every railway of the trial was the
+  ground: since the night before farmers had taken for sold what was asked for in vain, and a field was let for a thousand times what it bears
+  (`fields/week.rs`, `crowds`). Rails open again, two years after the first day at the soonest: some eight months of that are the court's
+  (`COURT_DAYS`, a guess). (b) **The best canal of 1790.** On planet 7 it is Swallowcote to Greyclearing, 67 km: 355,000 pounds for 9,900 a year, so nobody
+  builds it, and rightly. On planet 5 it is Broadholt to Camaneholt, 41 km: in one opening 8,200 a year for 41,000, which would pay, with nobody who had the
+  coin; five years on 5,700 for 103,000, which would not. (c) **A country of 1790 has next to nothing to put into a line.** Of the 50,000 pounds in the
+  purses of Greyclearing people would put 1,100 into one thing that earned without end. A share is paid at once and never by calls over the
+  years of the work, the state stands behind no interest and gives no land. Calls alone would help little here: what homes put by in two years is small beside what
+  they have. (d) **Quays**: old harbours open with one. On planet 7 Dunerwood's carries all that lands there, on planet 5 the dock of Eelbridge 39 to 49 tonnes a
+  day. A quay costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high; a boat of 1750 wants two metres of
+  water. Later the railway takes the trade and nobody loads there. (e) **Trams** pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie
+  within 1.4 km of the market, and there a bicycle or a bus is as quick. (f) A council saves for a quay, for rails or a road round the town beside what the
+  law orders; no live year has been watched in which one of these came of it.
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
   400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
@@ -799,10 +812,17 @@ What each mender said of their own work, before anything had been run. Check in 
   that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
   pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
   from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
-* No power dam has been seen to be built by a company. The rules for it have run only by hand.
-* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
-  1750 are too small, and hardly anybody lives more than half a mile from the market. A tram whose town has
+* **Power dams.** No company has been seen to build one. `iso-run water --current` says why, valley by valley: on planet 7 in 1950 the
+  best gives 90 to 900 kilowatts and a megawatt hour for 0.16 to 0.86 pounds, beside 0.02 to 0.2 for one of diesel or gas; on planet 5 up to 4,200
+  kilowatts at 0.15 to 0.4. Where it would pay the town has a third to a half of the coin. The plan of a later first day asks for a valley now and
+  builds one where it is the cheapest (`works::water::fall_for`); on these two grounds it never is, as long as the plan counts on fuel that nobody
+  raises (see **late works**), so none has been seen to stand on a first day either. The bill of 14,000 tonnes of cement for ten megawatts at thirty metres is
+  40,000 cubic metres of concrete, within what real dams of that size took, and was left.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
+* **Water from the tap (25 December 2026).** Of seventeen water works of 1900 on planets 5 and 7 none lifted anything for a year: for want of
+  bleach, of diesel, of a pipe that only wears out. Nearly all of them pump now. What is left: where the pumps want current they get the little
+  there is; a hall has no wheel in the river (`river_kw` is nought in its sums); and people still buy half of their water by the pail.
 * A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
   the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
 * What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
@@ -832,8 +852,8 @@ What each mender said of their own work, before anything had been run. Check in 
   where the farms have little coin hardly one is begun (planet 7, region 14,-65: two for sixteen villages in four years).
 * What springs give a town (`WELLS_M3_S`) is the same everywhere, in a desert and on chalk.
 * A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
-  one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
-  saved for the school first that the law asks for. The rules have run by hand (smoke test).
+  one by itself. From 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
+  saved for the school first that the law asks for; since 25 December a town may save for a lake beside that, and nobody has watched one fill yet. The rules have run by hand (smoke test).
 * Buses are not drawn in the streets. At the end of 1950 they ran in two of twelve towns of region 30,-60.
 * **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
   head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;

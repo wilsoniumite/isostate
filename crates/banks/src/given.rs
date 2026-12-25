@@ -27,9 +27,6 @@ base::givens! { pub GIVENS:
     AT_RISK_SAFE = 0.1, "share", Chosen, "a guess; country banks held about a tenth";
     /// Of a venture loan, the same.
     AT_RISK_VENTURE = 0.35, "share", Chosen, "a guess: about what a plant loses when it is sold in a hurry";
-    /// What a bank asks more for a loan in a town [`NEAR_KM`] away, where it sends somebody with coin for a part of a large plan.
-    /// Twice as far is twice as much.
-    RIDES_THERE = 0.005, "a year", Chosen, "a guess: some days on horseback for a loan of some hundreds, and nobody of its own to look at the walls";
 
     /// Of what a bank owns, what it has to lose in one month before the town hears of it.
     TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";
@@ -110,6 +107,4 @@ base::givens! { pub GIVENS:
     // To other towns
     /// What coin sent to another town's bank costs in letters, guards and worry.
     SENDING = 0.01, "a year", Chosen, "a guess";
-    /// Kilometres at which a banker knows another half as well as one next door.
-    NEAR_KM = 60.0, "km", Chosen, "two days with a cart";
 }

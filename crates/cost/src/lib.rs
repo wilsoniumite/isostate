@@ -571,12 +571,20 @@ pub fn to_one_name(look: &Look, owns: Coin) -> f64 { owns.to_f64().max(0.0) * lo
 /// in their till (`banks::together`). Whoever draws up a plan goes by this, and the banker who reads it by the same, or
 /// companies are founded that no lender may give what they were founded on.
 pub fn lent_to_one(look: &Look, town: TownId) -> f64 {
-    let routes = look.board.routes.get(town);
-    let near = |there: TownId| routes.and_then(|r| r.loads.get(there)).is_some_and(|r| r.is_some());
-    look.board.banks.iter().filter(|(_, b)| b.serves()).map(|(_, b)| {
-        let has = if b.town == town { b.till.to_f64() } else if near(b.town) { b.till.to_f64() / 2.0 } else { 0.0 };
-        has.min(to_one_name(look, b.own))
-    }).sum()
+    let kind = facts::Ware::LOANS.iter().position(|k| *k == facts::LoanKind::Venture).unwrap_or(0);
+    // A house that lends on no such thing today, or would have to ask more than the law lets it for the ride, puts nothing in.
+    let lends = |b: &board::BankLine| b.serves() && b.lends[kind] > 0.0 && bank_asks(look, b.town, b.asks[kind] as f64, town).is_some();
+    look.board.banks.iter().filter(|(_, b)| lends(b)).map(|(_, b)| (b.till.to_f64() * if b.town == town { 1.0 } else { 0.5 }).min(to_one_name(look, b.own))).sum()
+}
+
+/// What a bank asks for a loan in some town: what it asks at home, and the ride. None where it lends nothing on such things, and where that is
+/// more than the law lets it take or than a partner there would want: then nobody rides.
+pub fn bank_asks(look: &Look, home: TownId, asks: f64, town: TownId) -> Option<f64> {
+    if asks <= 0.0 { return None; }
+    if home == town { return Some(asks); }
+    let km = look.board.routes.get(town)?.loads.get(home)?.as_ref()?.km as f64;
+    let most = interest_most(look).unwrap_or(f64::INFINITY).min(in_coin(look, partners_ask(look, town)));
+    Some(asks + look.given(&given::RIDES_THERE) * km.max(0.0) / look.given(&given::NEAR_KM)).filter(|a| *a <= most)
 }
 
 /// The most that the law lets a lender take for a year. None where it is left to the two of them.
