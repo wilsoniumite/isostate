@@ -8,7 +8,8 @@
 //! 1. **Founders.** Somebody in the town where the village sells has coin for a hall: first of all
 //!    those who own land and let it, since their fields are worth more the nearer they lie to a market. It
 //!    is built in the village like anything else that is built, and takes its months. Before that
-//!    there have to be enough people there who do not farm, a smith, a baker, an inn.
+//!    there have to be enough people who do not farm, a smith, a baker, an inn: some live there, and others will come
+//!    after their customers (`Towns::hands_for`; `people`, along.rs).
 //! 2. **Dealers.** Merchants of the old market are told of it ([`Call::MarketMeant`]) and say whether
 //!    they would keep a stall ([`Call::WouldDeal`]).
 //! 3. **A post** is what opens when half of the hall stands and somebody means to come, if it would still
@@ -79,6 +80,17 @@ impl Towns {
         own / look.given(&HEADS_A_HAND) + near
     }
 
+    /// The hands that could keep a market in a village on its first day: those who live near it and do not farm, and of the smiths and bakers of
+    /// the town where its people buy now as many as would go after them. When only the first were counted no market ever began where all
+    /// farm: on new land 2,700 people had sixty kilometres to the next smith, for want of a smith at their door.
+    pub(crate) fn hands_for(&self, look: &Look, today: &Today, tract: TractId, comes: &[TractId]) -> f64 {
+        let near = self.hands_near(look, today, tract);
+        let Some(town) = self.sells.get(tract).copied().flatten().filter(|t| self.towns[*t].stands()) else { return near };
+        let people: f64 = comes.iter().filter(|t| self.sells[**t] == Some(town)).filter_map(|t| today.live.get(*t)).map(|l| (l[0] + l[1]) as f64).sum();
+        let all = look.board.towns.get(town).map_or(0.0, |t| t.everybody() as f64).max(1.0);
+        near + self.keepers(look, today, town, Market::Town) * (people / all).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM)
+    }
+
     /// Merchants with something to sell in a town, its carriers not counted among them. An empty store says
     /// nothing: a house that has once had a desk in a town keeps the room for as long as it trades anywhere.
     pub(crate) fn dealers(look: &Look, id: TownId) -> usize {
@@ -101,7 +113,7 @@ impl Towns {
         // One that is being got ready already draws the same people.
         let rival = |(id, o): (VillageId, &Village)| id != site.village && o.ready.is_some() && o.stands() && site.comes.contains(&o.tract);
         if self.villages.iter().any(rival) { return; }
-        if self.hands_near(look, today, v.tract) < look.given(&FIRST_HANDS) { return; }
+        if self.hands_for(look, today, v.tract, &site.comes) < look.given(&FIRST_HANDS) { return; }
         let people: f64 = site.comes.iter().filter_map(|t| today.live.get(*t)).map(|l| (l[0] + l[1]) as f64).sum();
         // Where nobody has ever heard of a hall they meet under a tree.
         let hall = look.facts.build("market_hall").filter(|b| look.facts.builds[*b].knows.iter().all(|i| crate::homes::knows(look, town, *i)));

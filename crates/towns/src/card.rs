@@ -199,7 +199,7 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
     if let Some(r) = villages::reckon(me, look, &today, id) {
         out.push(Block::Heading("towns.card.village.why".into()));
         let shut = me.shut.iter().any(|s| s.far(v.at) < villages::SHUT_M);
-        let hands = me.hands_near(look, &today, v.tract);
+        let hands = me.hands_for(look, &today, v.tract, &r.draws.comes);
         let word = match (r.pays(), shut, r.what) {
             _ if v.ready.is_some() => "towns.card.village.market.ready",
             (_, true, _) => "towns.card.village.market.shut",
