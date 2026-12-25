@@ -48,8 +48,8 @@ const COMES: i32 = 60;
 
 pub(crate) fn sort_of(kind: LoanKind) -> On { if kind == LoanKind::Safe { On::Safe } else { On::Venture } }
 
-/// What somebody has never seen a loss on he takes as he hears it: lent on ground, houses and goods, and on
-/// what has yet to be built. Of a share he believes what is promised, until it has cost him something.
+/// What attorneys have always said is lost of a pound in a year: lent on ground, houses and goods, and on what has yet to be built. Of a
+/// share they say nothing, and one believes what is promised until it has cost somebody something of whom one hears.
 fn hears(givens: &Givens, on: On) -> f64 {
     match on {
         On::Safe => givens.get(&cost::LOSES_SAFE),

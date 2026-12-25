@@ -20,6 +20,10 @@
 //! him has not run short of bread because the town did. And whoever had no work ran short of coin: that is a
 //! memory of its own, for bread at the usual price is no reason to have corn.
 //!
+//! **Before it has seen much it goes by what it hears** ([`lacks`]): how it went for those who live here and in the towns of which
+//! people here are told, as far as they are heard, beside what the old people say. Of the weeks that it was there for itself it is told
+//! only that they went otherwise for others: with a full larder among the hungry one is frightened a little all the same.
+//!
 //! **A family has one purse for all of it.** About once a month, when it sits down over that, it finds out what a
 //! pound more could save it if it has not enough for all it would keep ([`judging::divides`]). By that it
 //! keeps less of everything, and least of what helps least. On the market day of each good the price of the day
@@ -45,7 +49,7 @@ impl Stands {
     pub fn weeks(&self, price: f64) -> f64 { keeps_at(&self.lacks, self.hurt, self.costs, price) }
 }
 
-/// What people have heard of running short before they have lived through it. Of a hunger their parents have told them.
+/// What the old people say of running short, everywhere the same. Of a hunger parents have told their children.
 fn heard(givens: &Givens, kit: &Kit, of: Of) -> Lacks {
     match of {
         Of::Want(w) if Some(w.index()) == kit.food => Lacks { times: 1.0 / givens.get(&HUNGER_EVERY).max(0.1), weeks: givens.get(&HUNGER_WEEKS), dear: givens.get(&HUNGER_DEAR) },

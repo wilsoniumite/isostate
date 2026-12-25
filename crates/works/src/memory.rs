@@ -602,7 +602,7 @@ impl Workplace {
 }
 
 impl Firm {
-    /// Of every pound that it puts into works for a year, what it reckons to lose. At first it believes its own sums. A loss is
+    /// Of every pound that it puts into works for a year, what it reckons to lose. At first it believes its own sums, and what others here and in the towns of which it hears have lost by theirs. A loss is
     /// measured by all it was worth before: when its only works goes cold a firm is worth next to nothing.
     pub fn fears(&self, look: &Look) -> f64 {
         let heard = look.board.first_lost(look.givens, self.home, board::LivesOn::Business, On::Share, 0.0, self.lived.risked(On::Share));
