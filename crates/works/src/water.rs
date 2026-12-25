@@ -70,7 +70,7 @@ pub struct Valley { pub at: Spot, pub kw: f64, pub high_m: f64, pub m3: f64, pub
 /// Falling water in the plan of a later first day: the dam that a town would have built by then, and what a megawatt hour of it costs with the
 /// land that it drowned.
 #[derive(Clone, Debug)]
-pub struct Fall { pub reach: ReachId, pub along_m: f64, pub high_m: f64, pub gate: Spot, pub kw: f64, pub size: f64, pub each: f64, pub run: cost::RunCost }
+pub struct Fall { pub reach: ReachId, pub along_m: f64, pub high_m: f64, pub gate: Spot, pub size: f64, pub each: f64, pub run: cost::RunCost }
 
 /// The best valley for a town by the sum of any founder ([`valley`]), where whatever else makes current asks so much for a megawatt hour. None where
 /// no valley near gives it for less. The place decides: the same turbines that are the cheapest of all behind a good wall come to eight times as
@@ -88,7 +88,7 @@ pub fn fall_for(look: &Look, town: TownId, recipe: RecipeId, build: BuildId, oth
     let beyond = cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
     let run = run_at(size, false)?;
     let each = run.each + (d.drowned + beyond) * patience / (r.runs_a_year * size * look.given(&USE) * r.makes[0].1).max(1e-9);
-    (each < others).then_some(Fall { reach: d.reach, along_m: d.along_m, high_m: d.high_m, gate: d.lake.gate, kw: d.kw, size, each, run })
+    (each < others).then_some(Fall { reach: d.reach, along_m: d.along_m, high_m: d.high_m, gate: d.lake.gate, size, each, run })
 }
 
 /// The best valleys for a town, if a megawatt hour fetched what it does today, and three times that.
