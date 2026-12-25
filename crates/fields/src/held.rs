@@ -827,7 +827,9 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
         *spare -= ha * price;
         out.book(Party::Group(*lord), TAG_PAY, BookAct::Pay { from: *from, to: purse, most: Coin::from_f64(ha * price), why: Why::Bought(ware) });
         h.owned -= ha as f32;
-        tf.let_share += ha as f32 / tf.farmed_ha.max(1.0);
+        // No more than all of it, as where a field is let or sold: hectares change by the week and the share does not. Without this a country stopped
+        // in May 1816, with a share of 1.009.
+        tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
         // The new landlord has a lease from the farms like the others, for so much more.
         notary.more(&leases, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
     }
