@@ -438,7 +438,7 @@ fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Mo
 /// The first prices lie beside a world that was put away.
 fn beside(file: &Path) -> PathBuf { file.with_extension("first") }
 
-fn put_away(world: &World, first: &[f64], file: &Path) -> Result<(), String> {
+pub(crate) fn put_away(world: &World, first: &[f64], file: &Path) -> Result<(), String> {
     let fault = |e: std::io::Error| format!("{}: {e}", file.display());
     if let Some(folder) = file.parent() { std::fs::create_dir_all(folder).map_err(fault)?; }
     std::fs::write(file, world.keep()).map_err(fault)?;
