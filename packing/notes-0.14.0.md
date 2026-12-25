@@ -20,11 +20,12 @@ A game that was saved by an earlier version does not open in this one, and a pla
 
 - **Nobody is better off after fifty years.** The search has brought back a handful of reasons: evenings that are worth too much, a kitchen counted for every grown son, fields that are let twice. They are being checked, and mended next.
 - **New land goes hungry.** In most trials between a tenth and two thirds of the 4,000 settlers are gone after two years, for they bring olive trees and hardly any corn. The page of beginnings says so.
-- **A land without much sun** still has a bad dearth after five or six years. In the worst year rather more go hungry than in 0.13.0; as many are alive at the end.
-- **Real town houses** are hardly ever finished, for want of doors and window glass, so after the first year the towns shrink a little again and fill up with houses of turf.
+- **A land without much sun** still has a bad dearth after five or six years. In the worst year more go hungry than in 0.13.0 with most kinds of luck, and about as many are alive at the end.
+- **A house in town takes a year and a half,** for want of doors and window glass. Towns grow as fast as the country now, and no faster.
 - **Founders promise themselves the moon:** some twelve pounds a year for each pound laid out, where works that stand take less than one.
-- **Railways, canals and quays** are planned and hardly ever built.
-- **The later centuries** live, but within two years most of their works stand still for want of fuel and current.
+- **Railways, canals and quays** are planned and hardly ever built. One reason is found: farmers take for sold whatever somebody has asked for in vain, so the ground for a railway went from 559 pounds to 317,000 in three months. A mend is ready and waits, for in a country with little sun people seemed to do worse with it, perhaps because that hope had made farmers sow more.
+- **A square of sea where there is land.** In some countries that begin about 1950 a railway of thirty metres keeps fifty kilometres of land out of the picture. The people there live on all the same. It is mended and comes with the next version.
+- **The later centuries** live, but within two years most of their works stand still for want of fuel and current. A country that begins in 1900 can have a terrible first year if it is large or has bad luck.
 - **Coin** is only what is struck from silver, with a few notes, so prices rise where there is a vein and fall where there is none.
 - **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
 

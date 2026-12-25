@@ -351,7 +351,10 @@ fn passes(here: &Here, id: LinkId, n: &mut Number) {
 fn links(here: &Here, bounds: &Bounds, n: &mut Number) {
     let sight = here.sight;
     let kinds = &sight.board.rates.by_kind;
-    for id in sight.ways.links_in(&bounds.grown(300.0), sight.day) {
+    let near = bounds.grown(300.0);
+    let found = sight.ways.links_in(&near, sight.day);
+    for x in here.ix.junctions(here).marks(&near, &found) { n.put(x); }
+    for id in found {
         let l = &sight.ways.links[id];
         n.id(id);
         n.put(l.kind.0 as u64 | (l.lanes as u64) << 32 | ((l.sound < ways::GROWN_OVER) as u64) << 40 | (l.toll.iter().any(|t| t.0 > 0) as u64) << 41);

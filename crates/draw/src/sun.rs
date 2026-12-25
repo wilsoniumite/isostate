@@ -61,11 +61,10 @@ impl Sun {
         Sun { from: from.to_array(), warm: 0.5 + 0.5 * low, haze: 0.4 + 0.35 * low, rain: 0.0, snow: 0.0, dark, up, latitude: latitude as f32 }
     }
 
-    /// The same sky in a month with so many millimetres of rain and so many degrees. Below 25 mm
-    /// it is fair whenever one looks; at 175 it is as wet as a picture gets. In the cold it
-    /// comes down as snow, and about nought as some of each.
+    /// The same sky in a month with so many millimetres of rain and so many degrees ([`scene::falls`]). In the
+    /// cold it comes down as snow, and about nought as some of each.
     pub fn weather(self, rain_mm: f32, warmth_c: f32) -> Sun {
-        let falls = ((rain_mm - 25.0) / 150.0).clamp(0.0, 1.0);
+        let falls = scene::falls(rain_mm);
         let snows = ((2.0 - warmth_c) / 3.0).clamp(0.0, 1.0);
         Sun { rain: falls * (1.0 - snows), snow: falls * snows, ..self }
     }
