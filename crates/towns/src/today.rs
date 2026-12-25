@@ -183,8 +183,8 @@ impl Today {
 
     /// Months that a house of a kind takes in a town, as those tell it who have had one built here or are still
     /// waiting for theirs: the usual months, and as many more as all of them have waited beyond that for each
-    /// one that was finished. Forty rows that ought to stand by now, and one that does, are forty times a year's
-    /// waiting for whoever comes after them; and where nobody has tried yet people believe the mason.
+    /// one that was finished. Where forty houses should have stood a year ago and one of them does, whoever comes
+    /// after them has twenty years to wait. Where nobody has tried yet people believe the mason.
     pub fn takes_months(&self, town: TownId, home: &homes::Home) -> f64 {
         let [done, late] = self.late.get(&(town, home.build)).copied().unwrap_or_default();
         home.months as f64 + late / (done + 1.0)

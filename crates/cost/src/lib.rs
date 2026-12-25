@@ -69,7 +69,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::{eaten_at_home, food_in, ground_at_home};
-pub use given::{BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
+pub use given::{BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
@@ -267,9 +267,6 @@ pub fn is_sold_or_made(look: &Look, town: TownId, good: GoodId) -> bool { with(l
 pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead: f64) -> f64 {
     with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
 }
-
-/// Months that somebody who builds is content to wait for a load.
-pub const SEASON_MONTHS: f64 = town::SEASON;
 
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that
 /// is burnt or eaten by the hour, and gone.

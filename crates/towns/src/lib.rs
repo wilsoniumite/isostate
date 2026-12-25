@@ -35,8 +35,8 @@
 //! # What keeps it still
 //!
 //! Each street, each town and each piece of land has a day of its own in the year. Rents
-//! move with what landlords ask, and they can wait. Builders count the rooms that are
-//! already rising. Ground is worth what being near is worth in ordinary times, not in a
+//! move with what landlords ask, and they can wait. Builders count all the rooms that
+//! somebody has begun, and begin none for which doors and glass would not come in time. Ground is worth what being near is worth in ordinary times, not in a
 //! year without rooms. And founding, keeping and ending a town are one sum, so a town that
 //! was worth beginning is not given up the year after.
 //!

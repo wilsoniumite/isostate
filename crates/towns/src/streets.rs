@@ -15,6 +15,12 @@
 //! few decide on any day, they see what the others have begun, and nobody counts on a rent
 //! higher than there has been.
 //!
+//! And it is what keeps half-built rows out of the streets. That a room lets for more than it costs is not
+//! enough while doors are short. Whoever would build asks the joiner when he could have his, and goes by how long
+//! the last houses here have taken; if he would have to wait he keeps his coin and walks along again
+//! next year. So no more is begun than can be finished, and what is short decides how much a town grows, though rents say that
+//! it should grow faster.
+//!
 //! It also gives a town its shape with one rule. Ground costs what the curve in `worth.rs`
 //! says. Where it is dear the best house is a tall one, because its cost is shared by more
 //! rooms; where it is cheap it is whatever costs least to build and warm.
@@ -347,7 +353,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
 /// replaces what falls could serve the line in a season. A tenth to a half as many houses were finished, for
 /// with so many orders at the market no line was ever short enough for anybody to begin.)
 pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
-    let waits = cost::SEASON_MONTHS.max(h.months as f64);
+    let waits = look.given(&cost::SEASON_MONTHS).max(h.months as f64);
     let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= waits;
     homes::takes(look, town, h.build, h.storeys).into_iter().all(comes)
 }

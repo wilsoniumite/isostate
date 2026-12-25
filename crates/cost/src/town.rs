@@ -190,9 +190,6 @@ impl Sheet {
 
 pub(crate) const HECTARE_M2: f64 = 10_000.0;
 
-/// Months that somebody who builds would wait for a load.
-pub(crate) const SEASON: f64 = 3.0;
-
 /// The figures of a month hold some four markets, and whoever got nothing or sold nothing stands at each of
 /// them again.
 const ONE_MARKET: f64 = 7.0 / 30.0;
@@ -375,7 +372,7 @@ impl<'t> Town<'t> {
     /// served within the season.
     ///
     /// Before the first market nothing has ever been sold, and the cost is all there is.
-    pub fn soon(&self, good: GoodId) -> bool { self.sold_or_made(good) && self.months_for(good, 0.0, 0.0) <= SEASON }
+    pub fn soon(&self, good: GoodId) -> bool { self.sold_or_made(good) && self.months_for(good, 0.0, 0.0) <= self.look.given(&SEASON_MONTHS) }
 
     /// The same without asking how many are waiting for it already.
     pub fn sold_or_made(&self, good: GoodId) -> bool {
