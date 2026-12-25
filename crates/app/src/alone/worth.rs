@@ -502,6 +502,24 @@ fn farms_now(world: &World) {
     }
 }
 
+/// Coin that lies with whoever builds, by what is built and how it stands.
+fn sites_now(world: &World) {
+    let board = world.board();
+    let mut rows: BTreeMap<String, [f64; 4]> = BTreeMap::new();
+    for (_, p) in world.books().purses() {
+        let Party::Project(id) = p.owner else { continue };
+        let line = board.projects.get(id);
+        let name = line.map_or("menders' yards".to_string(), |l| format!("{} for {}, {:?}", format!("{:?}", l.what).split([' ', '{']).next().unwrap_or("").to_lowercase(), format!("{:?}", l.for_whom).split('(').next().unwrap_or("").to_lowercase(), l.state).to_lowercase());
+        let row = rows.entry(name).or_default();
+        let still = line.map_or(0.0, |l| l.bill.to_f64() * (1.0 - l.share_done as f64).max(0.0));
+        for (a, b) in row.iter_mut().zip([1.0, p.coin.to_f64(), still, line.map_or(0.0, |l| f64::from(world.today().0 - l.since.0) * p.coin.to_f64())]) { *a += b; }
+    }
+    let mut rows: Vec<_> = rows.into_iter().collect();
+    rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
+    println!("  coin with whoever builds: what, how many purses, pounds in them, pounds of work still to be done, years since it began, weighed by the coin");
+    for (k, r) in rows.iter().take(16) { println!("    {k:<48}{:>8.0}{:>12.0}{:>12.0}{:>8.1}", r[0], r[1], r[2], r[3] / r[1].max(1e-9) / YEAR); }
+}
+
 /// How it stands with some goods in every town that has a market for them.
 fn stalls(world: &World, goods: &[GoodId]) {
     let (board, facts) = (world.board(), world.facts());
@@ -556,6 +574,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     if now {
         hours_now(&world);
         farms_now(&world);
+        sites_now(&world);
         return Ok(());
     }
     let first = prices_of(&world, &setup)?;
