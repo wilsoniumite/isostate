@@ -158,15 +158,22 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
         }
     }
     let weeks = look.given(&FIRST_STOCK);
+    w.change(WorksState::Running, look.day);
+    crate::week::set_out(w, look);
+    // What it would keep by its own sum, which it goes by from the first market on. With four weeks of everything every works of 1950 was out for
+    // ten more of coal in the first week; the pits sold all that they had, thought the country burned so much, and stood still in March.
+    let keeps = |w: &mut Workplace, good: GoodId| {
+        w.tight = 0.0;
+        w.shelf(good).map_or(0.0, |s| 1.0 + crate::stores::stands(w, s, w.shelves[s].usual, look).weeks(1.0))
+    };
+    crate::stores::reckon(w, look);
+    let takes = w.lines[n].sum.takes.clone();
+    let stock: Vec<(GoodId, f64, f64)> = takes.into_iter().filter(|(g, _)| !quick(&facts.goods[*g])).map(|(g, a)| (g, a, keeps(w, g).max(weeks * 0.5))).collect();
     let l = &w.lines[n];
     let runs = l.wished;
     let gift = w.gift.get_or_insert_with(Gift::default);
     gift.coin += (l.sum.gross * runs * weeks).max(1.0);
-    for (g, a) in &l.sum.takes {
-        if !quick(&facts.goods[*g]) { put(&mut gift.goods, *g, a * runs * weeks * 0.5); }
-    }
-    w.change(WorksState::Running, look.day);
-    crate::week::set_out(w, look);
+    for (g, a, weeks) in stock { put(&mut gift.goods, g, a * runs * weeks); }
     let (main, sells) = (w.lines[n].main(facts), runs * w.lines[n].out(facts));
     if let Some(s) = w.shelf(main) { w.shelves[s].flow += sells; }
 }
