@@ -221,7 +221,8 @@ impl Building {
         self.menders.iter().map(|m| {
             let has = |g: GoodId| m.yard.map_or(0.0, |y| look.books.has(y, g).to_f64());
             let each = |g: &(GoodId, f64)| prices::good(look, m.town, g.0).unwrap_or(0.0) * (g.1 - has(g.0)).max(0.0);
-            (m.town, m.purse, m.goods.iter().map(each).sum::<f64>(), m.a_year, m.goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
+            let goods = m.goods_left();
+            (m.town, m.purse, goods.iter().map(each).sum::<f64>(), m.a_year, goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
         }).collect()
     }
     /// What each site waits for: the good that holds it up, the pounds that it has still to lay out, whether it stands still, and whether

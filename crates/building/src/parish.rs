@@ -2,7 +2,7 @@
 //! water, and the yearly round of the menders to halls and pipes.
 
 use crate::links::{dearest_road, parish, town_near};
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::names::Named;
 use crate::project::{Also, tag};
 use crate::traffic;
@@ -289,7 +289,7 @@ impl Building {
             let years = { let b = self.behind.entry(Minded::Site(id)).or_insert(0.0); *b += 1.0; *b };
             let Some(one) = self.wear_of_one(look, town, build, minded, s.holder) else { continue };
             let at = self.menders_of(look, town, tray);
-            self.menders[at].offer(look, tray, s.holder, Minded::Site(id), &one, size * years as f64, years, 0.0, Vec::new());
+            self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(id), needs: &one, times: size * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 > cost::stands_unmended(look, build, None) {
                 tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, s.holder) });
                 self.behind.remove(&Minded::Site(id));

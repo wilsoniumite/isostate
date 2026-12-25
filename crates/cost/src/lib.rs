@@ -50,6 +50,7 @@ pub mod given;
 mod ground;
 mod hands;
 mod line;
+pub mod masters;
 mod packed;
 mod page;
 mod power;

@@ -65,7 +65,10 @@ impl Building {
                         said("building.card.what", &Said::new("building.what.menders").with(Arg::Town(m.town))),
                         number("building.card.orders", m.orders.len() as f64, Unit::Count),
                         number("building.card.mended_a_year", m.a_year, Unit::PoundsAYear),
-                        number("building.card.coin", m.purse.map_or(0.0, |p| look.books.coin(p).to_f64()), Unit::Pounds),
+                        number("building.card.coin", m.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
+                        number("building.card.held", m.held(), Unit::Pounds),
+                        number("building.card.went_home", m.home, Unit::PoundsAYear),
+                        Block::Links { term: Word::new("building.card.masters"), to: look.books.owners(m.party()).into_iter().filter_map(|o| if let Party::Group(g) = o.1 { Some((Thing::Group(g), None)) } else { None }).collect() },
                     ]
                 }
             }
@@ -204,7 +207,7 @@ impl Building {
             if (c.standing == Standing::Raising) != c.raising.is_some() { out.push(format!("building: company {} does not know whether it is asking for coin", c.id.0)); }
         }
         for m in &self.menders {
-            if m.goods.iter().any(|g| g.1 < -1e-6) || m.hours.iter().any(|h| h.1 < -1e-6) { out.push(format!("building: the menders of town {} have done work nobody ordered", m.town.0)); }
+            if m.orders.iter().any(|o| o.goods.iter().any(|g| g.left < -1e-6) || o.hours.iter().any(|h| h.left < -1e-6)) { out.push(format!("building: the menders of town {} have done work nobody ordered", m.town.0)); }
         }
         out
     }

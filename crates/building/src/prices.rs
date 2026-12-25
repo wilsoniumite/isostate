@@ -47,7 +47,7 @@ pub const WEEK_DAYS: f64 = books::WORKING_DAYS as f64;
 /// What whoever builds may spend out of his purse. In the chest of the government lies more than it has for roads: the pay of its
 /// own clerks, and what it has borrowed for the towns.
 pub fn may_spend(look: &Look, who: Party, purse: PurseId) -> Coin {
-    let has = look.books.coin(purse);
+    let has = look.books.can_pay(purse);
     if who == Party::State { has.min(look.board.treasury.free) } else { has }
 }
 

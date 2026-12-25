@@ -23,7 +23,7 @@
 //! still. Whoever brings gas to the town again takes over what lies there. Only when nobody has mended
 //! it for a generation is it lost.
 
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::project::Project;
 use crate::{Building, bill, given, prices};
 use base::*;
@@ -467,7 +467,7 @@ impl Building {
             let what = Minded::Net(i as u32);
             let years = { let b = self.behind.entry(what).or_insert(0.0); *b += 1.0; *b };
             let at = self.menders_of(look, town, tray);
-            self.menders[at].offer(look, tray, owner, what, &one, metres * years as f64, years, 0.0, Vec::new());
+            self.menders[at].offer(look, tray, Asked { owner, what, needs: &one, times: metres * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 <= look.given(&given::NET_ROTS) { continue; }
             self.behind.remove(&what);
             let n = &mut self.nets[i];
