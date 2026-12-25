@@ -1103,7 +1103,7 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 // ---------------------------------------------------------------- the board
 
-pub(crate) fn post(f: &Fields, board: &mut board::Board) {
+pub(crate) fn post(f: &Fields, givens: &Givens, board: &mut board::Board) {
     board.holdings.clear();
     board.off_land = Table::from_vec(f.towns.iter().map(|tf| {
         let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).filter(|((_, least), lies)| **least > 0.0 || lies.weeks > 0.0).map(|((g, least), lies)| board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32 }).collect();
@@ -1114,12 +1114,14 @@ pub(crate) fn post(f: &Fields, board: &mut board::Board) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
         let ricks = in_ricks(&f.lay, s);
+        // As [`barn`] has them threshed.
+        let a_week = (7.0 * 2.0 / givens.get(&THRESH_DAYS) as f32).min(1.0) * s.got[THRESHING].clamp(0.0, 1.0);
         let kept: f32 = s.held.iter().map(|h| h.ha * h.care * h.sown).sum::<f32>().max(1e-6);
         board.holdings.extend(s.held.iter().map(|h| {
             let mut work = s.work;
             for w in &mut work[..4] { w.1 *= h.ha / ha; }
             work[4].1 *= h.beasts;
-            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care * h.sown / kept }
+            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, beasts: h.beasts, work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ha * h.care * h.sown / kept, threshed: ricks * a_week * h.ha * h.care * h.sown / kept }
         }));
     }
     board.board_wages.clear();
