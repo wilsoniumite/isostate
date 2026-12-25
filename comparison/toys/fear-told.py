@@ -50,12 +50,15 @@ if __name__=="__main__":
     for rule in RULES: print(f"  {rule:10s} {live(rule,afar=0.,n=2,years=12,old=0.,hungers=())[10*W,0,1]:.3f}")
     print("One week without bread in the first month of a new town, and none after it. What they reckon with a year later")
     for rule in RULES: x=live(rule,afar=0.,n=2,years=2,old=0.,hungers=((0,2,1),))[W,0]; print(f"  {rule:10s} {x[0]:.2f} hungers a year, {x[1]:.2f} weeks (the old people say {SAY[0]:.2f})")
-    print("\nDo the moods of two towns go together? 100 years, a hunger of its own in each town every 15 years, and then the same if a part of the hungers come to all of them")
-    r=np.random.default_rng(7)
-    for n in (6,25):
+    print("\nDo the moods of two towns go together? Eight towns, 60 years, a hunger of its own in each every 15 years; then the same if half of the hungers come to all of them. Six draws of luck: with one alone it is anything")
+    def moods(joint,afar,far,lives,draw,n=8,years=60):
+        r=np.random.default_rng(draw)
+        hs=[(town,int(t),20) for town in range(n) for t in np.flatnonzero(r.random(years*W)<(1-joint)/15/W)]+[(town,int(t),20) for t in np.flatnonzero(r.random(years*W)<joint/15/W) for town in range(n)]
+        return [alike(live(rule,afar=min(afar,.999),far=far,days=1.,n=n,years=years,lives=lives,old=lives,hungers=hs)[...,1]) for rule in ("nobody","lived")]
+    for lives,who in ((40.,"families, who remember for 40 years"),(10.,"firms, for 10")):
         for afar,far,name in ((.05,1.,"5 in 100 from afar, 1750"),(.56,50.,"56 in 100, 2000"),(1.0,50.,"all of it")):
             line=[]
-            for joint in (0.,.5,1.):
-                hs=[(town,int(t),20) for town in range(n) for t in np.flatnonzero(r.random(100*W)<(1-joint)/15/W)]+[(town,int(t),20) for t in np.flatnonzero(r.random(100*W)<joint/15/W) for town in range(n)]
-                line.append(alike(live("lived",afar=min(afar,.999),far=far,days=1.,n=n,years=100,hungers=hs)[...,1]))
-            print(f"  {n:2d} towns, {name:26s} none in common {line[0]:.2f}   half {line[1]:.2f}   all {line[2]:.2f}")
+            for joint in (0.,.5):
+                x=np.array([moods(joint,afar,far,lives,draw) for draw in range(6)])
+                line.append(f"{x[:,1].mean():.2f} ({x[:,1].min():.2f} to {x[:,1].max():.2f}; nobody hears anybody {x[:,0].mean():.2f})")
+            print(f"  {who:37s} {name:26s} none in common {line[0]}   half {line[1]}")
