@@ -64,7 +64,7 @@ mod year;
 
 pub use ahead::{holds_until, lays_in, part_had, runs_short, wastes};
 pub use along::{Along, Ground, along, would_put_in};
-pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
+pub use dams::{DamFor, DamSite, Lake, Plant, best_dam, dam_at, dam_kw, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};

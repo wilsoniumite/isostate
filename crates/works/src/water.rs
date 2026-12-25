@@ -60,7 +60,14 @@ pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
 pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> Option<cost::DamSite> {
     if a_mwh <= 0.0 { return None; }
     let a_kw = a_mwh * calendar::DAYS_IN_YEAR as f64 * 24.0 / 1000.0 * look.given(&USE);
-    cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw }, Party::Nobody)
+    cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw, plant: station(look, town)? }, Party::Nobody)
+}
+
+/// What a power station of falling water costs in a town, by its size. None where nobody could build one.
+fn station(look: &Look, town: TownId) -> Option<cost::Plant> {
+    let (build, r) = look.facts.recipes.iter().find_map(|(id, r)| Some((r.plant.filter(|b| is_dam(look, id, *b))?, r)))?;
+    let bill = |size: f64| cost::build(look, town, build, size).map(|b| b.coin);
+    Some(cost::Plant::of(r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0), bill(1.0)?, bill(0.1)?))
 }
 
 /// A valley for a power dam as a founder in a town would find it: what it gives, and what all of it costs with the land it drowns.
@@ -118,7 +125,7 @@ pub fn valleys(look: &Look, town: TownId) -> Vec<Valley> {
 /// The valley near a spot that gives most power, whatever that would cost anybody.
 pub fn valley_by_hand(look: &Look, town: TownId, at: Spot) -> Option<cost::DamSite> {
     const DEAR: f64 = 1.0e6;
-    cost::best_dam(look, town, at, look.given(&PLOT_WITHIN) * 2.0, None, cost::DamFor::Power { a_kw: DEAR, most_kw: f64::INFINITY }, Party::Nobody)
+    cost::best_dam(look, town, at, look.given(&PLOT_WITHIN) * 2.0, None, cost::DamFor::Power { a_kw: DEAR, most_kw: f64::INFINITY, plant: cost::Plant::default() }, Party::Nobody)
 }
 
 /// The river behind a works that is a dam, and what falls there: its lake evens out the year.

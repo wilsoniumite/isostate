@@ -208,8 +208,15 @@ impl Project {
             let around = s.edge.bounds().grown(20.0);
             let walls = look.land.sites_in(&around, look.day).into_iter().filter_map(|id| look.land.sites.get(id)).any(|x| !matches!(x.what, SiteUse::Way(_)) && x.edge.overlaps(&s.edge));
             if walls || !look.land.streets_in(&around, look.day).is_empty() { continue; }
-            tray.ground(self.party(), tag::STAKE + i as u32, GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) });
+            tray.ground(self.party(), tag::STAKE + i as u32, GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town_of_stake(i)) });
         }
+    }
+
+    /// In whose town a stake stands. A line has a station or a basin at both of its ends, and the one is not the other's: a quay forty kilometres
+    /// off was once entered as Stenwood's, where no water is.
+    fn town_of_stake(&self, i: usize) -> TownId {
+        let first = self.stakes.len() - self.also.len().min(self.stakes.len());
+        i.checked_sub(first).and_then(|n| self.also.get(n)).map_or(self.town, |a| a.town)
     }
 
     fn ask_for_ground(&mut self, look: &Look, tray: &mut Tray) {
@@ -218,7 +225,7 @@ impl Project {
             if s.site.is_some() { continue; }
             let act = match s.grows {
                 Some(site) => GroundAct::Grow { site, edge: s.edge.clone() },
-                None => GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) },
+                None => GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town_of_stake(i)) },
             };
             tray.ground(self.party(), tag::STAKE + i as u32, act);
         }
