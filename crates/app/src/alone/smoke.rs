@@ -1232,8 +1232,19 @@ fn houses_to_let() -> Result<String, String> {
 fn by_their_work() -> Result<String, String> {
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
+    // The one is counted on the day on which rooms are let and the other once a week, group by group.
+    let agree = |board: &board::Board, when: &str| {
+        for (id, t) in board.towns_alive().filter(|(_, t)| t.people > 1000) {
+            let one_by_one: f64 = board.groups_alive().filter(|(_, g)| g.town == id).map(|(_, g)| (g.women + g.men + g.children) as f64 * g.inside as f64).sum();
+            if (one_by_one - t.people as f64).abs() > 0.15 * t.people as f64 { return Err(format!("{when} {} live in {}, and one by one they are {one_by_one:.0}", t.people, t.name)); }
+        }
+        Ok(())
+    };
+    // On the first evening too: the most who ever lived in a town are remembered for good.
+    agree(world.board(), "on the first evening")?;
     live(&mut world, 60, &setup)?;
     let (board, facts) = (world.board(), world.facts());
+    agree(board, "after two months")?;
     let (mut town, mut land) = ([0.0f64; 2], [0.0f64; 2]);
     for (_, g) in board.groups_alive() {
         let n = (g.women + g.men + g.children) as f64;
@@ -1246,9 +1257,6 @@ fn by_their_work() -> Result<String, String> {
     if there <= out { return Err(format!("of those with work in the town {:.0} in 100 live there, and of those with work on the land {:.0}", there * 100.0, out * 100.0)); }
     let mut said = Vec::new();
     for (id, t) in board.towns_alive().filter(|(_, t)| t.people > 1000) {
-        let one_by_one: f64 = board.groups_alive().filter(|(_, g)| g.town == id).map(|(_, g)| (g.women + g.men + g.children) as f64 * g.inside as f64).sum();
-        // The one is counted on the day on which rooms are let and the other once a week, group by group.
-        if (one_by_one - t.people as f64).abs() > 0.15 * t.people as f64 { return Err(format!("{} live in {}, and one by one they are {one_by_one:.0}", t.people, t.name)); }
         let rents = [facts::RoomKind::Home, facts::RoomKind::Lane].map(|k| board.wares[(id, facts.ware(facts::Ware::Room(k)))].price);
         let [Some(street), Some(lane)] = rents else { return Err(format!("in {} a room in the streets lets for {:?} and one in a village for {:?}", t.name, rents[0], rents[1])) };
         said.push(street.to_f64() / lane.to_f64());

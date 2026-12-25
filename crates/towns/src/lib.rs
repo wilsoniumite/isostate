@@ -498,8 +498,10 @@ impl Part for Towns {
             // The streets lie. By the second evening it stands on the board who lives from property,
             // and the houses along them are theirs; on the third they stand.
             Some(1) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(2) }
-            // And on the fourth it is known who lives in them.
-            Some(3) => { first::count_rooms(self, look, tray); None }
+            // And as soon as the bargains of the country stand in the books it is known who lives in them. That is no round with a number: when one more
+            // came before it the towns counted a round too early, by leases that nobody had yet, and Taronmeet had 23,122 people for one evening.
+            // Where nobody hired or let anything that evening, on new land, it is the day after.
+            Some(3..) if !done.trades.is_empty() || look.day > self.began => { first::count_rooms(self, look, tray); None }
             Some(n) => Some(n + 1),
             None => None,
         };
