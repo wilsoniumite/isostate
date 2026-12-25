@@ -85,6 +85,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
     }
     board.dearer = me.dearer.a_year as f32;
+    board.measure.home = me.ordinary.home();
     board.living.grow_to(me.towns.len(), LivingLine::default());
     board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
@@ -777,6 +778,9 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
         ("lives_on".into(), town.living.cost().unwrap_or(0.0)),
         ("ready".into(), crate::couples::means(&ctx, town, g)),
+        ("ready.home".into(), crate::couples::why_ready(&ctx, town, g)[0]),
+        ("ready.hope".into(), crate::couples::why_ready(&ctx, town, g)[1]),
+        ("ready.land".into(), crate::couples::why_ready(&ctx, town, g)[2]),
         ("hearths".into(), g.hearths()),
         ("house.house".into(), work.house),
         ("house.old".into(), work.old),

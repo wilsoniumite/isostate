@@ -33,7 +33,7 @@ use board::LivesOn;
 ///
 /// **What is ordinary** a country says itself. How readily people marry was read of England about 1700, where
 /// they set up house when they could live as couples round them did, and so they do here. An ordinary
-/// home is the one that couples have on the first evening ([`ordinary`]), in a year as poor as 1750 or as rich as 1990:
+/// home is the one that couples have in the first year ([`ordinary`]), in a year as poor as 1750 or as rich as 1990:
 /// but for some decades after 1800 and the 1950s and 1960s English women have married at 24 and later ever since
 /// 1550, whatever a home had (Cambridge Group 2024, campop.geog.cam.ac.uk, What age did people marry). Whoever comes
 /// to live better or worse than that afterwards marries sooner or later. Held against one figure for all countries, 1.3 bare
@@ -44,10 +44,14 @@ use board::LivesOn;
 /// living, rent and all, and not by the cheapest loaf of the week (treaty 37). Where nothing was ever
 /// for sale nobody can tell, and people do as they always did.
 fn stands(ctx: &Ctx, town: &Town, has: f64, better: f64) -> f64 {
+    stands_by(ctx, town, has, better).into_iter().product()
+}
+/// The same by what it comes of: the home, the hope to live better than their parents, and free land.
+fn stands_by(ctx: &Ctx, town: &Town, has: f64, better: f64) -> [f64; 3] {
     let usual = ctx.look.board.measure.home;
-    let Some(lives) = town.living.buys(has, ctx.given(&HOME_EATS)).filter(|_| usual > 0.0) else { return 1.0 };
+    let Some(lives) = town.living.buys(has, ctx.given(&HOME_EATS)).filter(|_| usual > 0.0) else { return [1.0; 3] };
     let r = lives / usual;
-    2.0 * r * r / (1.0 + r * r) * maths::pow(better, ctx.given(&HOPE_BENDS)) * (1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town))
+    [2.0 * r * r / (1.0 + r * r), maths::pow(better, ctx.given(&HOPE_BENDS)), 1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town)]
 }
 
 /// Bare livings that the couples of some groups have, by which a home counts as ordinary: the logarithm of it added up over the couples, and how many
@@ -72,6 +76,7 @@ fn a_home_has(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 
 /// How ready the unmarried of a group are to set up a home, beside those of England about 1700.
 pub(crate) fn means(ctx: &Ctx, town: &Town, g: &Group) -> f64 { stands(ctx, town, a_home_has(ctx, town, g), g.better()) }
+pub(crate) fn why_ready(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] { stands_by(ctx, town, a_home_has(ctx, town, g), g.better()) }
 
 /// The same for children who still live at home, by the trade they know. They cannot live on what
 /// their parents have.

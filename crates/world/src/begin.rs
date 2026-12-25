@@ -618,8 +618,6 @@ impl World {
         self.once_more(&mut news);
         self.once_more(&mut news);
         self.standing_jobs(opening, &mut news);
-        // Everybody has sat down over his purse by now, and it is known what a home has here.
-        self.board.measure.home = self.parts.people.ordinary_home(&look!(self));
         self.before = news;
     }
 }

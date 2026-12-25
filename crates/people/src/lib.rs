@@ -179,6 +179,7 @@ pub struct People {
     sea: Sea,
     studies: studies::Studies,
     first: living::First,
+    ordinary: living::Ordinary,
     dearer: living::Dearer,
     /// A country has just been laid out, and the masters of its small shops have not said yet that they are there.
     laid_out: bool,
@@ -240,15 +241,6 @@ impl People {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         opening::open(look, opening, tray)
-    }
-
-    /// Bare livings of an ordinary home in this country, by what its couples have tonight ([`board::Measure::home`]). Asked once, on the evening on which
-    /// it is laid out.
-    pub fn ordinary_home(&self, look: &Look) -> f64 {
-        let (kit, ages) = (Kit::new(look.facts, look.givens), Ages::new(look.givens));
-        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
-        let (sum, all) = self.towns.iter().filter(|t| !t.gone).map(|t| couples::ordinary(&ctx, t, &t.groups)).fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
-        if all > 0.0 { maths::exp(sum / all) } else { 0.0 }
     }
 
     /// Hours a week at the benches of a town by what they make: meant, worked, held up, and for want of what.
@@ -551,6 +543,10 @@ impl Part for People {
         // Every town adds up its week on a day of its own, and `touched` is that day. Once a year that is the week of its link.
         let all: f64 = self.faces.iter().filter(|f| f.alive).map(|f| f.people).sum();
         self.dearer.day(self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone && t.touched == look.day).filter_map(|(t, f)| Some((t.living.moved()?, f.people))), all, look.given(&given::LOOKS_BACK));
+        if self.ordinary.asks(look.day) {
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+            self.ordinary.day(look.day, self.towns.iter().filter(|t| !t.gone).map(|t| couples::ordinary(&ctx, t, &t.groups)).fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1)));
+        }
         self.first.day(look.day, self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone).map(|(t, f)| (t.line.real_wage as f64, f.people)));
     }
 

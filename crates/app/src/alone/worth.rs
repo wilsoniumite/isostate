@@ -459,6 +459,7 @@ fn at_home(world: &World) -> BTreeMap<&'static str, f64> {
         let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
         for (what, name) in [("hearths", "hearths"), ("house", "house.house"), ("old", "house.old"), ("small", "house.small")] { put(what, of(name)); }
         put("rooms", of("rooms"));
+        for (what, name) in [("ready.home", "ready.home"), ("ready.hope", "ready.hope"), ("ready.land", "ready.land"), ("lives_well", "life")] { put(what, of(name) * (g.women + g.men + g.children) as f64); }
         put("kept", of("house.kept") * (g.women + g.men + g.children) as f64);
     }
     for (t, line) in board.towns_alive() {
@@ -508,7 +509,8 @@ fn homes_now(world: &World) {
     let hearths = of("hearths").max(1e-9);
     println!("  housework, hours a day for a hearth of {:.2} heads and {:.2} rooms: {:.2} for the house, {:.2} for small children, {:.2} for the old; {:.0} hours a head and year in all; houses are kept {:.2} as well as can be",
         people / hearths, of("rooms") / hearths, of("house") / hearths, of("small") / hearths, of("old") / hearths, (of("house") + of("small") + of("old")) * YEAR / people, of("kept") / people);
-    println!("  ready to marry {:.2}, {:.2} children to a woman, a newborn would live {:.1} years", of("ready") / people, of("born") / people, of("lives") / people);
+    println!("  ready to marry {:.2} (on the mean of all: {:.2} by what a home has, {:.2} by hope, {:.2} by free land), {:.2} children to a woman, a newborn would live {:.1} years; an ordinary home has {:.2} bare livings here, and people live on {:.2}",
+        of("ready") / people, of("ready.home") / people, of("ready.hope") / people, of("ready.land") / people, of("born") / people, of("lives") / people, world.board().measure.home, of("lives_well") / people);
 }
 
 /// How the farms of all towns get their work done on an evening, and what stands in whose yards for it.
