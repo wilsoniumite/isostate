@@ -187,12 +187,18 @@ fn staffed(w: &Workplace, needs: &[f64], help: f64) -> f64 {
     lo
 }
 
+/// The place of a grate in the list of what is being mended: it is none of the parts that the facts write down for a plant.
+const GRATE_PART: usize = usize::MAX;
+
 /// A plant burns what its grate was built for. When there has been none of that for some weeks, and another fuel is to be had here with
 /// which a run would pay, its own hands build it another grate. Whoever had once chosen a fuel was bound to it for life before: a
 /// baker with cold ovens and coal at his door, in a country that had run out of the gas he was built for.
 fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
     let line = &w.lines[n];
     let (Some(was), Some(store)) = (line.fuel, w.store) else { return };
+    // Not while the last one is still being built: its hands had half their work or less for want of the old fuel, and nobody has had the time to fetch any of the
+    // new. A bath house of 1950 laid seven grates in four months, one in a week, and had not once been to market for what they burned.
+    if w.mends.iter().any(|m| m.line == n && m.part == GRATE_PART) { return; }
     let Some(k) = w.shelf(was) else { return };
     let vain = w.shelves[k].vain;
     let there = look.books.has(store, was).to_f64() + w.shelves[k].drawn;
@@ -206,7 +212,7 @@ fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // The bars, the doors and the flue, in hours of whoever works there most.
     let Some(trade) = sum.hands.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0) else { return };
     let hours = line.paid * look.given(&GRATE) / cost::wage(look, w.town, trade).max(1e-9);
-    w.mends.push(Mend { line: n, part: usize::MAX, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
+    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
     let line = &mut w.lines[n];
     (line.sum, line.fuel) = (sum, Some(fuel));
     if !w.small {
