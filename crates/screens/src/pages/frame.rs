@@ -256,12 +256,12 @@ fn figures_in(layers: &[scene::Layer]) -> BTreeMap<TownId, &String> {
     layers.iter().filter_map(|l| if let scene::Layer::Figures { figures } = l { Some(figures) } else { None }).flatten().map(|f| (f.0, &f.1)).collect()
 }
 
-/// Where each name stands. One that would hide another, or that a panel or the edge of the
-/// window would cut in two, is left out. What is chosen keeps its name, at the edge of the
-/// free window if it lies beyond.
 /// Seconds in which a name on the land comes and goes.
 const COMES_IN_S: f32 = 0.2;
 
+/// Where each name stands. One that would hide another, or that a panel or the edge of the
+/// window would cut in two, is left out. What is chosen keeps its name, at the edge of the
+/// free window if it lies beyond.
 fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let run = c.run;
     let Some(sight) = &run.sight else { return Vec::new() };
