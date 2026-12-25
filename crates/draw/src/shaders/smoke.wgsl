@@ -11,6 +11,8 @@ struct Plume {
     chance: f32,
     larger: f32,        // from afar one chimney stands for several, and its smoke with it
     thinner: f32,       // by so much while its patch comes or goes
+    trail: vec2<f32>,   // how far a puff stays behind what goes on, from its first moment to its last
+    low: f32,           // dust: it hardly rises, and is gone so many times sooner. Nought for smoke
 }
 
 @group(2) @binding(2) var<storage, read> plumes: array<Plume>;
@@ -36,21 +38,22 @@ fn lump(in: LumpIn) -> Lump {
     let k = f32(in.which % LUMPS);
     // Each plume goes through a whole number of breaths in the ten minutes after which the
     // seconds begin again, so nothing leaps then.
-    let breaths = floor(34.0 + p.chance * 16.0);
+    let breaths = floor(34.0 + p.chance * 16.0) * max(p.low, 1.0);
     let age = fract(scene.skylight.w / 600.0 * breaths + k / f32(LUMPS) + p.chance);
     let much = clamp(p.much, 0.0, 2.5);
     // Chimneys are drawn larger than life, and their smoke with them.
     let more = (1.05 + 1.3 * much) * max(p.larger, 1.0);
     let own = 0.85 + 0.3 * fract(k * 0.618 + p.chance * 7.0);
-    let size = more * own * (1.0 + 6.5 * pow(age, 0.8)) * smoothstep(0.0, 0.05, age);
-    let high = more * 27.0 * (1.0 - (1.0 - age) * (1.0 - age));
+    let dust = p.low > 0.0;
+    let size = more * own * select(1.0 + 6.5 * pow(age, 0.8), 1.0 + 3.2 * pow(age, 0.7), dust) * smoothstep(0.0, 0.05, age);
+    let high = more * select(27.0 * (1.0 - (1.0 - age) * (1.0 - age)), 0.7 + 3.4 * age, dust);
     let sway = vec2<f32>(sin(age * 5.0 + p.chance * 40.0 + k), cos(age * 4.0 + p.chance * 23.0 + k * 2.1)) * age * 1.5 * more;
     // One wind for the whole picture: from the west and a little south.
-    let away = vec2<f32>(0.86, -0.51) * age * (0.35 + 0.65 * age) * 40.0 * more + sway;
+    let away = vec2<f32>(0.86, -0.51) * age * (0.35 + 0.65 * age) * select(40.0, 4.0, dust) * more + sway + p.trail * age;
     var out: Lump;
     out.rel = in.at * size + p.at + vec3<f32>(away.x, high, away.y);
     // A little smoke is thin from the first.
-    out.thick = (0.42 + 0.42 * min(much, 1.0)) * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.3) * (1.0 - p.thinner);
+    out.thick = (select(0.42, 0.24, dust) + 0.42 * min(much, 1.0)) * smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.3) * (1.0 - p.thinner);
     out.age = age;
     return out;
 }

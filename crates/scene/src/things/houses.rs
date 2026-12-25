@@ -290,6 +290,40 @@ fn plinth(b: &mut Bench, p: &Plot, level: f32) {
     block(b, &ring, low - 0.5, level, crate::GroundInk::Masonry, crate::GroundInk::Masonry, tract);
 }
 
+/// The garage of a house whose people have a car: where it stands on the plot, so far along the street from the
+/// middle of the house and so far back from the paving, how much it takes along the street and across, and the ten
+/// years of its own. `aside`: its door looks at the drive and not at the street.
+pub(super) struct Garage { pub u: f64, pub v: f64, pub size: [f64; 2], pub decade: u8, pub aside: bool }
+
+/// It stands behind the line of the house, at the end of a drive. Whoever has no room for the two keeps his car
+/// before the door.
+pub(super) fn garage(b: &Bench, here: &Here, face: Option<&Face>, p: &Plot) -> Option<Garage> {
+    // Nobody built one before there were cars to put into it.
+    const SINCE: i32 = 1908;
+    if p.behind > 0.0 || p.rising.is_some() || p.fell.is_some() || here.year < SINCE { return None; }
+    if !matches!(p.body.style, Style::Villa | Style::Pair | Style::Detached | Style::Bungalow | Style::Farmhouse | Style::SteepNorth) { return None; }
+    let own = luck(p.key, "a house");
+    let cars = face.map_or(0.0, |f| f.cars) as f64 * 2.4;
+    if !own.why("a garage").happens((cars * 0.75).min(0.85)) { return None; }
+    // An old house got one some time, a new one with its walls.
+    let put_up = p.built.max(SINCE + own.why("since when there is a garage").below(60) as i32).min(here.year);
+    let half = p.body.front / 2.0;
+    let gap = half - p.ground().wide() / 2.0;
+    const DRIVE_M: f64 = 4.2;
+    if gap < DRIVE_M { return None; }
+    // Two cars side by side only where there is ground for it.
+    for ten in [decade(put_up), decade(put_up).min(197)] {
+        let size = takes(b, &PieceWhat::Farm(FarmPart::Garage { decade: ten }));
+        let v = if gap >= size[0] + 1.0 { p.body.back + size[1] / 2.0 + 6.0 } else { p.body.reach + 2.0 + size[1] / 2.0 };
+        if size[0] < half && v + size[1] / 2.0 < p.deep - 0.5 { return Some(Garage { u: half - size[0] / 2.0 - 0.4, v, size, decade: ten, aside: false }); }
+    }
+    // On a plot that is not so deep it lies along the back of the house, and one turns into it from the drive.
+    let ten = decade(put_up).min(197);
+    let [wide, long] = takes(b, &PieceWhat::Farm(FarmPart::Garage { decade: ten }));
+    let (u, v) = (half - DRIVE_M - 1.2 - long / 2.0, p.body.reach + 1.4 + wide / 2.0);
+    (v + wide / 2.0 < p.deep - 0.3 && u - long / 2.0 > -half).then_some(Garage { u, v, size: [long, wide], decade: ten, aside: true })
+}
+
 /// Hedge, shed, woodpile, privy and car.
 fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance) {
     if p.behind > 0.0 { return; }
@@ -322,6 +356,7 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
             Item::new(car, f.spot(0.0, -side * 2.4), p.angle + if side > 0.0 { 0.0 } else { maths::PI }, of).turn(turn).put(b);
         }
     }
+    if let Some(g) = garage(b, here, face, p) { Item::new(PieceWhat::Farm(FarmPart::Garage { decade: g.decade }), f.spot(g.u, side * g.v), if g.aside { p.angle } else { to_street }, of).turn(turn_of(own.why("which garage"))).put(b); }
     if b.detail != Detail::Near || gap < 3.2 { return; }
     let behind = side * (p.body.reach - 3.0);
     if year < 1930 && face.is_none_or(|f| f.piped < 0.5) && lived_in {

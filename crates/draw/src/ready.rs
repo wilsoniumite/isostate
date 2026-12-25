@@ -25,7 +25,8 @@ use std::sync::Arc;
 const LAMPS_FROM: f32 = 0.25;
 
 /// What a picture of the region needs once everything lies ready.
-pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, pub falls: u32, pub pools: u32, pub plumes: u32 }
+pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, /// Sheets of shadow that are as they were in the last picture.
+    pub stays: [bool; SHADES], pub falls: u32, pub pools: u32, pub plumes: u32 }
 
 impl Inside {
     pub(crate) fn take_letters(&mut self, frame: &Frame) {
@@ -129,12 +130,14 @@ impl Inside {
     }
 
     /// Works out what is in view and tells the card everything about this one picture.
-    pub(crate) fn ready_region(&mut self, frame: &Frame, view: View) -> Option<Region> {
+    /// `whole`: a picture that somebody keeps, in which nothing is a moment old.
+    pub(crate) fn ready_region(&mut self, frame: &Frame, view: View, whole: bool) -> Option<Region> {
         let Shown::Region { sun, slice, chosen, .. } = &frame.what else { return None };
         let seconds = frame.seconds as f64;
         let light = sun::light(sun);
         let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.patches.lowest(&view), self.shades.dots));
-        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), &self.quality, seconds, *chosen, self.count);
+        let (shades, stays) = self.take_turns(shades, &view, whole);
+        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, *chosen, self.count);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 
         // A row for each patch: where its corner lies, and how wide it is. Only of those of which a part is
@@ -190,7 +193,31 @@ impl Inside {
         let falls = self.let_fall(&view, sun, seconds);
         let pools = if sun.dark > LAMPS_FROM { self.light_lamps(&view, &orders, ((sun.dark - LAMPS_FROM) / 0.3).min(1.0)) } else { 0 };
         self.bind_again();
-        Some(Region { view, sun: sun.way(), orders, nets, falls, pools, plumes: self.lists.plumes.len() as u32 })
+        Some(Region { view, sun: sun.way(), orders, nets, stays, falls, pools, plumes: self.lists.plumes.len() as u32 })
+    }
+
+    /// The two wide sheets take the most to sort and to draw, and hold what is far away. While the eye moves only
+    /// one of them is drawn anew for each picture, by turns, and the other is looked at from where the eye has got
+    /// to. As soon as the eye rests both are what they would be without that.
+    fn take_turns(&mut self, shades: Option<[sun::Shade; SHADES]>, view: &View, whole: bool) -> (Option<[sun::Shade; SHADES]>, [bool; SHADES]) {
+        let mut stays = [false; SHADES];
+        let Some(mut now) = shades else { self.shades_kept = [None; SHADES]; return (None, stays) };
+        let moves = !whole && self.eye_was.is_some_and(|(stands, ahead, far)| stands != view.stands || ahead != view.ahead || far != view.far);
+        self.eye_was = Some((view.stands, view.ahead, view.far));
+        self.shades_turn = !self.shades_turn;
+        if moves { now[1] = now[1].loosened(); }
+        for i in 2..SHADES {
+            let kept = self.shades_kept[i].map(|(s, stands, hills)| (s.seen_from((view.stands - stands).as_vec3()), hills));
+            match kept {
+                Some((s, hills)) if moves && (i % 2 == 0) == self.shades_turn && hills == view.hills && s.is_like(&now[i]) => { now[i] = s; stays[i] = true; }
+                _ => {
+                    if moves { now[i] = now[i].loosened(); }
+                    self.shades_kept[i] = Some((now[i], view.stands, view.hills));
+                }
+            }
+        }
+        self.shades_old = stays.contains(&true);
+        (Some(now), stays)
     }
 
     /// How many drops are in the air near the eye, and where they have got to.

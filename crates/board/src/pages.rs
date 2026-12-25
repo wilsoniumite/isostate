@@ -1023,6 +1023,9 @@ pub struct About {
     pub km: f32,
     /// Of the hours, those to work, to market, to school, and to kin and for pleasure.
     pub goes: [f32; 4],
+    /// What stands before their doors, for each head: motor cars, and coaches and carriages behind horses. Counted in
+    /// their stores, and not told from what was sold: in a month in which nobody buys one all of them are still there.
+    pub owns: [f32; 2],
 }
 
 /// How many steps a wish has: from four times what the same comes to here now down to a

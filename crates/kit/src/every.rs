@@ -134,7 +134,7 @@ fn publics() -> Vec<Piece> {
     all.push(Public::Workhouse);
     all.push(Public::Bank);
     all.extend([187, 191, 194, 197, 201].map(|decade| Public::DepartmentStore { decade }));
-    all.extend([Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain]);
+    all.extend([Public::ShoppingCentre, Public::CarPark, Public::Bandstand, Public::Grave, Public::Fountain, Public::Goal { net: false }, Public::Goal { net: true }, Public::Pavilion]);
     all.into_iter().map(|p| piece(PieceWhat::Public(p), 1)).collect()
 }
 
@@ -142,6 +142,7 @@ fn farms() -> Vec<Piece> {
     [
         FarmPart::Barn { decade: 178, wide: 0 }, FarmPart::Barn { decade: 194, wide: 0 }, FarmPart::Rick, FarmPart::DutchBarn, FarmPart::Silo { decade: 194 }, FarmPart::Silo { decade: 199 }, FarmPart::Byre { decade: 180 }, FarmPart::Granary, FarmPart::SlurryStore, FarmPart::Mast, FarmPart::SteelShed { wide: 0 },
         FarmPart::Parlour, FarmPart::Corral, FarmPart::GrainStore, FarmPart::Woodpile, FarmPart::Privy,
+        FarmPart::Garage { decade: 192 }, FarmPart::Garage { decade: 196 }, FarmPart::Garage { decade: 201 }, FarmPart::PlotShed,
     ]
     .into_iter()
     .map(|p| piece(PieceWhat::Farm(p), 1))
@@ -151,7 +152,7 @@ fn farms() -> Vec<Piece> {
 fn fields() -> Vec<Piece> {
     [
         FieldPart::Hedge, FieldPart::StoneWall, FieldPart::Rails, FieldPart::Wire, FieldPart::Gate, FieldPart::Stook, FieldPart::HayCock, FieldPart::Bale,
-        FieldPart::Row { ink: Ink::Grain, tall: 9 },
+        FieldPart::Row { ink: Ink::Grain, tall: 9 }, FieldPart::Beans,
     ]
     .into_iter()
     .map(|p| piece(PieceWhat::Field(p), 1))
@@ -223,6 +224,9 @@ fn ways() -> Vec<Piece> {
     all.extend([0, 1, 2].map(|kind| WayPart::Lamp { kind }));
     all.extend([WayPart::WindingHouse, WayPart::EngineShed, WayPart::TollHouse, WayPart::MarketStall]);
     all.extend([192, 195, 199, 204].map(|decade| WayPart::PetrolStation { decade }));
+    all.extend([WayPart::CoalDrops { bays: 5, ink: Ink::GreyStone }, WayPart::CoalDrops { bays: 3, ink: Ink::RedBrick }]);
+    all.extend([(26, 30, 1, 191), (48, 52, 2, 191), (48, 52, 2, 199), (72, 76, 4, 196), (13, 24, 1, 190)].map(|(half, reach, tracks, decade)| WayPart::Overhead { half, reach, tracks, decade }));
+    all.extend([WayPart::RoadSign { wide: 30 }, WayPart::SignGantry { wide: 140 }, WayPart::Wake { long: 300, wide: 70, out: 200 }]);
     all.into_iter().map(|part| piece(PieceWhat::Way(part), 1)).collect()
 }
 

@@ -27,7 +27,7 @@ use crate::pieces::{Long, Pieces, THING_BYTES};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use kit::Piece;
+use kit::{Ink, Piece};
 use scene::{LARGER, Part, Patch, Stage};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -77,6 +77,10 @@ pub(crate) struct OnCard {
     /// Is it on its way in or out anywhere in this picture?
     passing: bool,
 }
+
+/// How much of a patch throws its shadow into a wide sheet: what is seen of it, all of it, or nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Throws { AsSeen, Whole, Nothing }
 
 /// A square in which a patch is seen: since when, and since when others have been taking its place.
 #[derive(Clone, Copy)]
@@ -346,6 +350,23 @@ impl Patches {
         out
     }
 
+    /// What each patch throws into the two wide sheets of shadow while patches change places. There one sees no
+    /// more of a tree than that it is dark under it, and a patch and the one that takes its place have their
+    /// trees and houses on the same spots: so one of the two is enough, and it is the one that comes, all of it
+    /// from its first moment on.
+    pub fn throws(&self) -> Vec<Throws> {
+        let whole: Vec<bool> = self.on_card.iter().map(|o| {
+            let side = o.patch.wide_m as f64;
+            o.is_in_part() && o.places.iter().filter(|p| p.goes.is_none()).map(|p| p.at.side() * p.at.side()).sum::<f64>() > side * side * 0.999
+        }).collect();
+        self.on_card.iter().enumerate().map(|(n, o)| {
+            if whole[n] { return Throws::Whole; }
+            // It goes, all of it, and only such come in its place as throw the whole of their own.
+            let gone = o.places.iter().all(|p| p.goes.is_some() && self.on_card.iter().zip(&whole).all(|(c, whole)| *whole || !c.is_in_part() || !c.places.iter().any(|q| q.goes.is_none() && q.at.meets(&p.at))));
+            if gone && !o.places.is_empty() { Throws::Nothing } else { Throws::AsSeen }
+        }).collect()
+    }
+
     /// Is anything still on its way?
     pub fn is_waiting(&self) -> bool { !self.asked.is_empty() || !self.ready.is_empty() || self.is_passing() }
 
@@ -501,7 +522,7 @@ impl Square {
 /// Smoke of all patches in view, as `smoke.wgsl` reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, thinner: f32, spare: [f32; 2] }
+pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, thinner: f32, trail: [f32; 2], low: f32, spare: [f32; 3] }
 
 /// The smoke of one patch. From far off a plume is less than a dot and is left out.
 pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
@@ -515,6 +536,15 @@ pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
         let ground = o.tall.at(s.at[0] / wide, s.at[2] / wide);
         let at = corner + Vec3::new(s.at[0], ground * view.hills + (s.at[1] - ground), s.at[2]);
         if s.much <= 0.0 || !view.sees(at, 90.0 * s.larger) || view.dots_a_metre(at.length()) * 10.0 * s.larger < 1.5 { continue; }
-        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, spare: [0.0; 2] });
+        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, trail: [0.0; 2], low: if s.ink == Ink::Dust { 1.0 } else { 0.0 }, spare: [0.0; 3] });
     }
+}
+
+/// What the wheels raise behind something that goes along a dry road: puffs that hang where they came up,
+/// while it goes on. `at` is its foot, measured from the eye, and `goes` the way it goes, metres a second.
+pub(crate) fn raised(at: Vec3, goes: Vec3, much: f32, larger: f32, chance: f32, thinner: f32) -> Plume {
+    // The faster it goes the sooner the dust is left behind. `smoke.wgsl` counts the breaths alike.
+    let low = (goes.length() / 5.0).round().clamp(1.0, 4.0);
+    let lives = 600.0 / ((34.0 + chance * 16.0).floor() * low);
+    Plume { at: at.to_array(), much, ink: inks::of_piece(Ink::Dust), chance, larger, thinner, trail: [-goes.x * lives, -goes.z * lives], low, spare: [0.0; 3] }
 }

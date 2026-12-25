@@ -82,7 +82,7 @@ impl Item {
         };
         let piece = b.pieces.row(Piece { what: self.what, turn: self.turn });
         // A piece that is not turned looks north.
-        b.placed.push(Placed { piece, at, turn: (self.faces - QUARTER) as f32, size: self.size.map(|s| s * larger), of: self.of, risen: self.risen, lit: Lit::default() });
+        b.placed.push(Placed { piece, at, turn: (self.faces - QUARTER) as f32, size: self.size.map(|s| s * larger), of: self.of, risen: self.risen, lit: Lit::default(), climbs: 0.0 });
     }
 }
 
@@ -102,6 +102,11 @@ pub(super) fn smoke(b: &mut Bench, at: Spot, ground: f32, top_m: f64, ink: Ink, 
         None => (at_level(b, at, ground + (top_m * LARGE) as f32), 1.0),
     };
     b.smoke.push(Smoke { at, ink, much: much.clamp(0.0, 1.0), larger });
+}
+
+/// Dust where somebody digs. In a wet month there is none (`stage::dress`), and from afar nobody sees it.
+pub(super) fn dust(b: &mut Bench, at: Spot, level: f32, much: f32) {
+    if b.detail != kit::Detail::Far { smoke(b, at, level, 0.3, Ink::Dust, much); }
 }
 
 /// Does something come into this patch? Ground of one's own is laid by every patch that it

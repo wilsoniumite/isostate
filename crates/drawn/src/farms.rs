@@ -60,7 +60,7 @@ pub(crate) fn make(f: &FarmPart, turn: u8, detail: Detail) -> Option<Mesh> {
         }
         FarmPart::SlurryStore => { ages::slurry(&mut b, Vec3::ZERO, 0.0, lod, pal); [8.0, 8.0, 2.4] }
         FarmPart::Mast => { ages::mast(&mut b, Vec3::ZERO, detail == Detail::Near, false, pal); [0.0; 3] }
-        FarmPart::Corral | FarmPart::Woodpile | FarmPart::Privy => return None,
+        FarmPart::Corral | FarmPart::Woodpile | FarmPart::Privy | FarmPart::Garage { .. } | FarmPart::PlotShed => return None,
     };
     let to = centred(&b, Taking::front())?;
     let to = if told[0] > 0.0 { into(&b, to, told)? } else { Taking { scale: [METRE; 2], ..to } };

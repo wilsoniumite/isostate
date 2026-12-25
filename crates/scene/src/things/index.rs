@@ -39,6 +39,7 @@ pub(super) struct Index {
     pub closed: Vec<(Day, LinkId)>,
     /// Shops that every town counts among its small works.
     shops_of: BTreeMap<TownId, u32>,
+    junctions: OnceLock<super::junctions::Junctions>,
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
@@ -116,6 +117,9 @@ impl Index {
         }
         ix
     }
+
+    /// Where motorways end, meet and are crossed.
+    pub fn junctions(&self, here: &Here) -> &super::junctions::Junctions { self.junctions.get_or_init(|| super::junctions::Junctions::find(here)) }
 
     /// The rivers whose box may touch another.
     pub fn reaches_in(&self, around: &Bounds) -> Vec<(ReachId, Bounds)> {
@@ -222,19 +226,10 @@ impl<'a> Here<'a> {
             left -= n;
         }
 
-        // Cars that people bought in the years a car lasts, and coaches: what wears out beasts is none
-        // that wants a car park, tar and petrol.
-        let (mut cars, mut coaches) = (0.0, 0.0);
-        for (g, good) in all.goods.iter() {
-            if good.family != "vehicle" || good.serves.is_empty() || good.uses.is_empty() || good.lasts_years <= 0.0 { continue; }
-            let Some(ware) = all.find.good_ware.get(g) else { continue };
-            if id.index() >= board.wares.rows() { continue; }
-            let by_beasts = good.uses.iter().any(|u| all.herds.iter().any(|(_, h)| h.good == u.0));
-            *if by_beasts { &mut coaches } else { &mut cars } += board.wares[(id, *ware)].sold.to_f64() * 12.0 * good.lasts_years;
-        }
         // Whoever lives on the land buys in the town as well.
         let people = seen::steps((t.people + t.country) as f64);
-        let [cars, coaches] = [cars, coaches].map(|n| seen::steps(n / people.max(1.0)).min(0.7) as f32);
+        // Cars, and coaches: they want no car park, tar and petrol.
+        let [cars, coaches] = board.living.get(id).map_or([0.0; 2], |l| l.about.owns).map(|n| seen::steps(n as f64).min(0.7) as f32);
 
         let mut paving = GroundInk::Dirt;
         if let Some(node) = sight.ways.nodes.get(t.node) {
