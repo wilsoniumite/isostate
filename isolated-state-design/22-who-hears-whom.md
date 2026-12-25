@@ -56,6 +56,14 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 
 **Why people do not tell what they fear.** That was the other way, and it sounds nearer to life. In towns in a row (`comparison/toys/fear-told.py`) it fails. Every word comes back after some weeks and is counted again, so what was believed at first is talked away. A valley that nobody ever told of a hunger fears nothing at all after a few good months, and after one bad week in a new town people reckon with seven times as many hungers as the old people do. It takes one more guess to stop that. A fright cannot ring or grow in either way, since everybody has a mean of what he hears, and a mean is never more than the largest thing in it.
 
+**What it does, and what it does not.** This page expected that in 1750 a hunger would frighten the next valley, and that two centuries later a whole region would fill its larders at once. Neither happens, and no weight was raised to make it happen:
+
+- **A fright hardly leaves its town.** The harvest of the largest town was spoiled two years running, with four kinds of luck. Where it went worst its people came to reckon with five and a half weeks of hunger a year where it had been four. In the towns that heard of it the fear rose by less than a day of the year, in one of 21 by two and a half, and they kept no more than two days' corn for it, beside the weeks that lay there anyway. A farmer of 1750 has 6 words in 100 from other towns, and they tell him of the calm years too. For one week more of corn a young family would have to have a fifteenth of all it hears from the one hungry town, and an old one goes by its own life.
+- **What comes over the hill is the hunger itself.** Corn gets dear there, carts go, and it is short in the next town too. That frightens people for themselves, and the market did it before anybody listened. It is why Stella's sentence is mostly true already: whoever had corn while others starved stood at the same dear stall.
+- **Frights do not go together more in 2000 than in 1750,** though people hear four times as much from afar. A mean of what ten towns went through, each for itself, is as good as calm. Moods go together where what frightens people does: a harvest that fails everywhere, a price that is one price. In a row of towns with hungers in common they do so in 1750 as well.
+- **It is felt where somebody begins.** A new mill, a new banker, a couple from elsewhere begin with what the place has been through, and not with a figure that is the same everywhere.
+- **Nobody fills his larder in a panic.** Of a hundred weeks in a town there is less than one in which the houses take in much corn while it is dear, and in twenty years half of the towns did it at once in a single week. Fear says how much and the price says when ([23](23-how-people-judge.md)): at twice the usual price nobody lays in, and two months later corn stood a fifth lower.
+
 ## What one sees
 
 "You should be able to see how knowledge is flowing" (Stella, 17 Dec).
@@ -70,7 +78,7 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 - With the telegraph merchants keep less in store, and nobody wrote that they should.
 - Two towns of the same size, one on a railway and one behind a range, know different things.
 - Cut a road, and what lies behind it falls behind in ideas and prices, and stays calm when the others are afraid.
-- In 1750 every valley has moods of its own. In 2000 most rise and fall together.
+- In 1750 every valley has moods of its own. In 2000 most rise and fall together. (Not so far, and hearing alone cannot do it: see *Fear and hope*.)
 
 ## Open
 

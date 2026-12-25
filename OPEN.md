@@ -68,13 +68,25 @@ each in the code first: some were done by their owner in the same hour.
   to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
   Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
-  middle one, but each town's own frights still weigh most. Whoever builds fear says whether that is enough. (j) A harvest that failed in the largest town of a region of 1850
+  middle one, but each town's own frights still weigh most. (It is enough, and no weight will change it: *What others have been through*, c.) (j) A harvest that failed in the largest town of a region of 1850
   moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
   A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town and what is on the road to it (`Common::crowd`), what each market
   in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
   spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.
+* **What others have been through** (25 December; `iso-run fears`, treaties **What one believes before one has lived through it** and **What is bought to lie somewhere**, design
+  page 22; planet 5 is `--quick --number 5 --cut 120,160 --before 0`, six towns, ten in 1950 and 2000). (a) **From town to town it changes next to nothing,** and the page says so. The harvest of the
+  largest town spoiled in 1750 and 1751, four kinds of luck, three years: its people reckon with 4.1 to 5.6 weeks of hunger a year where it was 4.0, and in 21 other towns the part that is only heard rises by
+  0.0 to 0.9 days (one: 2.5), for which they would have up to 1.7 days of corn more. As many people live at the end as where nobody hears anybody (302,500 and 301,800 in the mean of three kinds of luck). Page 22 wanted
+  the next valley's larders fuller. To get that the share of talk would have to go up threefold or more, or a hunger would have to be told more than calm years are, and neither was done.
+  (b) **Works do go by it:** after three years they reckon that what they lack is lacking for 9.7 weeks where it was 7.7 with nobody telling them, since a new shelf begins with what the market has lacked and not with three weeks. That is nearer to the truth, and what
+  they keep hardly changes (2.5 and 2.9 weeks). (c) **Moods of towns** go together no more in 2000 than in 1750, with hearing or without: what frightens people beyond what calm years would leave goes together by 0.12 to 0.45 in 1750, 0.06 to 0.08 in
+  1950 and 0.15 in 2000 (0.31, 0.10 to 0.16 and 0.10 to 0.17 with nobody hearing anybody). The 0.00 of `iso-run hears --moods` was the made-up fright: with a hunger for each town by itself a mean of ten towns is calm however far one hears
+  (`comparison/toys/fear-told.py`). With half of the hungers in common it is 0.5 to 0.7 in any year. (d) **Stores that took themselves for a shortage:** between a third and a half of all that was wanted in vain in the first two years was only to lie somewhere. It no longer counts
+  as run short. Four years on two planets under four kinds of luck came out alike with it and without (planet 7: 14,800 and 15,300 deaths of hunger), so this was a loop, and a weak one. (e) Nobody is told, and nobody remembers: what
+  savers lost with a bank, what merchants lost on the road, and what bills came to beyond the plan (`Board::came_to` is known everywhere at once). (f) How far somebody goes by others falls with the years he has seen, by `HEARD_FOR`, a guess of ten years. `OWN_KIND` and the shares of
+  `knowing::hearing` weigh in it as well. (g) Hope waits: what a venture brought beyond its promise would be a figure of `judging::Risked`, told and heard by what is there, and would move `Temper::hopes_of` of the bold founders.
 * **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Thirteen guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
   `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each, `ON_STOCK`, `LEND_ON`) gave way to one sum and twelve of
   its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, `IN_A_HURRY`, `ENOUGH`, and `STEPS_AHEAD` in `people/making.rs`. So there is one rule now, and hardly fewer guesses.

@@ -89,7 +89,8 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
     let food = cost::food_in(facts);
     let corn = |g: GoodId| food[g.index()] > 1.5 && facts.goods[g].spoils_a_day < 0.002;
     let mut out = Vec::new();
-    for (t, _) in board.towns_alive() {
+    // A town that was founded today has no market yet.
+    for (t, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows() && t.0.index() < board.living.len()) {
         // Means: by the coin that corn takes in a week, by heads, by the coin that is there.
         let mut house = [0.0f64; 4];
         let (mut lies, mut heads, mut fear, mut poor, mut well) = (0.0, 0.0, 0.0, [0.0; 2], [0.0; 2]);
