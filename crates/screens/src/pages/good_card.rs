@@ -248,7 +248,9 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     let Some(at) = town.or_else(|| o.makers.first().map(|m| m.0)).or_else(|| b.towns_alive().next().map(|t| t.0)) else { return El::Nothing };
     let all = f.find.made_by.get(good).cloned().unwrap_or_default();
     let known = |r: RecipeId| f.recipes[r].knows.iter().all(|i| b.towns_alive().any(|(t, _)| b.knows(t, *i)));
-    let whole: f64 = o.ways.iter().map(|w| w.1).sum();
+    // Of all that is made: works say how much they make by which way, and what they do not make is made at benches at home.
+    let in_works: f64 = o.ways.iter().map(|w| w.1).sum();
+    let whole = in_works.max(o.made);
     let kwh = tool::power(c.sight, at, &tool::IN_A_WORKS);
     let mut sorted: Vec<(RecipeId, Option<f64>, f64)> = all.iter().copied().filter(|r| known(*r)).map(|r| (r, run_cost(c, at, r, kwh), o.ways.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1 / whole.max(1e-9)))).collect();
     sorted.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.unwrap_or(f64::INFINITY).total_cmp(&b.1.unwrap_or(f64::INFINITY))).then(a.0.cmp(&b.0)));
@@ -264,6 +266,7 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     }
     let unknown = all.iter().map(|r| way(*r)).collect::<BTreeSet<(&str, bool)>>().len() - rows.len();
     let mut out = vec![El::Rule, term(c.w("good.recipes"), TextLook::Heading, tip("good.recipes"))];
+    if whole - in_works > 0.01 * whole { out.push(pair(term(c.w("good.recipes.at_home"), TextLook::Body, tip("good.recipes.at_home")), small(c.num((whole - in_works) / whole, Unit::Share)))); }
     for (r, cost, share, kinds) in rows.iter().take(8) {
         let recipe = &f.recipes[*r];
         let look = if recipe.forbidden { TextLook::Bad } else { TextLook::Body };
