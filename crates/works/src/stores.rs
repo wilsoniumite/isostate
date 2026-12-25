@@ -150,6 +150,7 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
         if weeks < 1.0 { continue; }
         let said = match (s.short.since(), look.board.whose_fear(w.town, None, Of::Good(s.good), &Lacks::of_anything(look.givens))) {
             (Some(day), _) => Said::new("works.keeps.since").with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            (None, Some((from, day))) if from == w.town => Said::new("works.keeps.told_here").with(weeks_of(weeks)).with(Arg::Year(day.year())),
             (None, Some((from, day))) => Said::new("works.keeps.told").with(weeks_of(weeks)).with(Arg::Town(from)).with(Arg::Year(day.year())),
             (None, None) => Said::new("works.keeps.heard").with(weeks_of(weeks)),
         };

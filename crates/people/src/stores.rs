@@ -313,6 +313,8 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
         let who = if matches!(of, Of::Good(_)) { None } else { Some(g.kind.lives) };
         let said = match (g.lived.short_of(of).and_then(|s| s.since()), ctx.look.board.whose_fear(town.id, who, of, &heard(ctx.look.givens, ctx.kit, of))) {
             (Some(day), _) => Said::new(if hunger { "people.keeps.hunger" } else { "people.keeps.since" }).with(weeks_of(weeks)).with(Arg::Year(day.year())),
+            // Others who live here, or used to: he came later, or his own larder was full.
+            (None, Some((from, day))) if from == town.id => Said::new(if hunger { "people.keeps.hunger_here" } else { "people.keeps.told_here" }).with(weeks_of(weeks)).with(Arg::Year(day.year())),
             (None, Some((from, day))) => Said::new(if hunger { "people.keeps.told_hunger" } else { "people.keeps.told" }).with(weeks_of(weeks)).with(Arg::Town(from)).with(Arg::Year(day.year())),
             (None, None) => Said::new("people.keeps.heard").with(weeks_of(weeks)),
         };
