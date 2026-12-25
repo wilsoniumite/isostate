@@ -6,8 +6,8 @@
 //! worth dried, pressed or salted, less the salt, the fire and the hours, and does it where that is more than what will be left of it
 //! by the day on which he would come to eat it.
 //!
-//! No rule names a fruit. It is any food off the land that is made up at home into something that keeps, by the recipes that
-//! anybody may work at ([`ways`]). Milk is churned before it comes into the house (`fields::dairy`), and whoever makes such things to
+//! No rule names a fruit. It is whatever comes off the land and is bad before the next harvest, if it can be made up at home into food that
+//! keeps, by the recipes that anybody may work at ([`ways`]). Milk is churned before it comes into the house (`fields::dairy`), and whoever makes such things to
 //! sell them has a bench for it ([`crate::making`]).
 
 use crate::given::*;
@@ -19,14 +19,17 @@ use base::*;
 use board::Tray;
 use books::{BookAct, Why};
 
-/// The recipes by which something that comes off the land and does not keep becomes food that does, and what each is made of.
+/// The recipes by which something that comes off the land and is bad within the year becomes food that keeps, and what each is made of. Only food: with
+/// all that lasts longer when it is worked up whole towns would burn their firewood to charcoal of an evening.
 pub(crate) fn ways(all: &facts::Catalogue, givens: &Givens, crafts: &[RecipeId], grown: &[bool]) -> Vec<(RecipeId, GoodId)> {
     crafts.iter().filter_map(|id| {
         let r = &all.recipes[*id];
         let weight = |t: &(GoodId, f64)| all.goods[t.0].weight_t * t.1;
         let main = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0)))?.0;
         let (from, to) = (&all.goods[main], &all.goods[r.makes.first()?.0]);
-        (grown[main.index()] && from.travels != facts::Travels::OnFoot && !to.serves.is_empty() && to.lasts_years <= 0.0 && from.spoils_a_day > to.spoils_a_day * givens.get(&KEEPS_LONGER)).then_some((*id, main))
+        let bad = maths::exp(-from.spoils_a_day * calendar::DAYS_IN_YEAR as f64) < 0.5;
+        let eaten = to.serves.iter().any(|s| Some(s.0) == all.want("food") && s.1 > 0.0);
+        (grown[main.index()] && from.travels != facts::Travels::OnFoot && bad && eaten && from.spoils_a_day > to.spoils_a_day * givens.get(&KEEPS_LONGER)).then_some((*id, main))
     }).collect()
 }
 
