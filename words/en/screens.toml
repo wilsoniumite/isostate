@@ -726,6 +726,7 @@
 
 "amount.mwh" = "{0} MWh"
 "amount.journeys" = "{0} km"
+"amount.nights" = "{0} {0|night|nights}"
 "amount.months" = "{0} {0|month|months}"
 "amount.tonne_km" = "{0} tonne-km"
 
