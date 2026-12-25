@@ -53,6 +53,8 @@ mod hungry;
 mod taking;
 mod towns;
 mod unmade;
+mod together;
+mod ventures;
 mod view;
 mod walk;
 mod wanted;
@@ -100,6 +102,8 @@ static COMMANDS: &[Command] = &[
     loans::LOANS,
     stores::STORES,
     fears::FEARS,
+    ventures::VENTURES,
+    together::TOGETHER,
     mine::MINE,
     water::WATER,
     compare::COMPARE,

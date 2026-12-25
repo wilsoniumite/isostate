@@ -431,8 +431,12 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
         (false, true) => (What::WorksChanged, "works.changed"),
         (false, false) => (What::WorksGrew, "works.grew"),
     };
+    // What only its founder hoped for is not told as if it were so.
+    let daring = w.origin.filter(|_| first).map(|o| o.daring).unwrap_or_default();
     let because = w.told.as_ref().map(|t| {
-        Said::new("works.why.founded").with(Arg::Good(t.good)).with(Arg::Town(w.town)).with(Arg::Price(Price::from_f64(t.price_left))).with(Arg::Price(Price::from_f64(t.price_left - t.lines.last().copied().unwrap_or(0.0))))
+        let why = if daring.counts_on.is_some() { "works.why.far" } else if daring.against_the_sums() { "works.why.against" } else { "works.why.founded" };
+        let said = Said::new(why).with(Arg::Good(t.good)).with(Arg::Town(w.town)).with(Arg::Price(Price::from_f64(t.price_left))).with(Arg::Price(Price::from_f64(t.price_left - t.lines.last().copied().unwrap_or(0.0))));
+        if let Some(good) = daring.counts_on { said.with(Arg::Good(good)) } else { said }
     });
     let mut of = vec![Thing::Works(id), Thing::Firm(w.firm), Thing::Town(w.town), Thing::Good(main), Thing::Project(project)];
     of.extend(lode.map(Thing::Bed));

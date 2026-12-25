@@ -48,19 +48,21 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             hour: 0.0,
             rest: 0.0,
             temper: Default::default(),
+            stakes: 0.0,
             loses: [0.0; judging::ON.len()],
         };
         board.groups.grow_to(me.places.len(), blank);
     }
     // A group's line changes on the days it sat down over its affairs, and when somebody
     // joined it: a few thousand of thirty on any day.
-    let seen = &board.groups;
+    let (seen, effects) = (&board.groups, &board.effects);
+    let least = |town: TownId| effects.to(Some(town), "share.least", None).unwrap_or(night.givens.get(&SHARE_LEAST));
     let lines: Vec<(GroupId, GroupLine)> = me
         .towns
         .par_iter()
         .flat_map_iter(|t| {
-            let enough = &enough;
-            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough)))
+            let (enough, least) = (&enough, least(t.id));
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least)))
         })
         .collect();
     for (id, line) in lines {
@@ -69,7 +71,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     for &(id, day) in &me.gone {
         let l = &mut board.groups[id];
         (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income) = (Coin::NONE, 0.0, 0.0, [0.0; 5]);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     // The dead have their heirs, and those have theirs. Told once a month, on the last day.
@@ -86,7 +88,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
 }
 
-fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
@@ -125,6 +127,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64]) -> GroupLine {
         hour: g.own.hour,
         rest: crate::working::rest(rest, g) as f32,
         temper: g.temper,
+        stakes: crate::stakes::at_most(night.givens, g, least) as f32,
         loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
     }
 }
@@ -728,6 +731,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
         ("patience".into(), g.temper.patience()),
         ("bold".into(), g.temper.bold),
+        ("hopes".into(), g.temper.hopes),
         ("out".into(), g.placed.iter().map(|p| p.coin.to_f64()).sum()),
         ("out.shares".into(), g.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| p.coin.to_f64()).sum()),
         ("lost.shares".into(), g.lived.lost(look.givens, look.day, judging::On::Share)),

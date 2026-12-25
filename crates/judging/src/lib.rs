@@ -31,9 +31,10 @@
 //!
 //! # What is to come
 //!
-//! * **Hope** (page 22): what a venture has brought beyond what its founder promised, for each pound in it and year. It would be
+//! * **Hope** (page 22): what a venture has brought beyond what its founder reckoned with, for each pound in it and year. It would be
 //!   one more figure of [`Risked`], beside what was lost, told and heard by [`Tells`] and [`Heard`] as they are, and it would move what a
-//!   founder hopes of such a thing in the one place where that is asked, and nowhere else.
+//!   founder hopes of such a thing in the one place where that is asked ([`Temper::hopes_of`]), and nowhere else. A first bit of it is there: who
+//!   begins a life of his own takes after somebody of his town who has done well ([`Temper::takes_after`]). Then that one goes.
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
 mod keeps;
@@ -52,6 +53,8 @@ base::givens! { pub GIVENS:
     /// How far people differ in what they carry for life: how patient and how bold they are, and what they go by when they
     /// reckon with a price.
     UNLIKE = 0.3, "spread by ratio", Chosen, "Stella, 22 Dec 2026: patience differs from person to person; how much is a guess: two in three within a third of the middle";
+    /// How far what somebody hopes for lies from what his sums say of a thing that is not there yet.
+    HOPES_DIFFER = 0.15, "spread by ratio", Chosen, "a guess: two in three within a seventh of the sum. That it does not wear off is found in life: owners of 1,000 small firms in Utah thought that the next month would bring 5 in 100 more than it did, and still 4 where the firm was seven years old or more (Yang, Gaulin and Seegert 2022, preliminary, p. 2)";
     /// How long somebody goes by what he has lost. Afterwards a third of it is left.
     REMEMBERS = 10.0, "years", Chosen, "a guess: long enough to have seen a bad year; and Stella, 24 Dec 2026: 'low in the past, like, I don't know, 10 years'";
     /// What one has heard of shortages counts for as much as having had an eye on the thing for so long.
