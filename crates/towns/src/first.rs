@@ -45,7 +45,6 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
         town.people = f.people + f.country_people;
         town.country = f.country_people;
         town.inside = (f.people as f64 / (town.people as f64).max(1.0)) as f32;
-        town.most = (town.people, look.day);
         for t in &f.tracts { me.sells[*t] = Some(id); }
         me.towns.add(town);
         let tag = me.ask(Asked::Node(id));

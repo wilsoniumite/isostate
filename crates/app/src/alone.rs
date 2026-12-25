@@ -50,6 +50,7 @@ mod streams;
 mod stuck;
 mod lives;
 mod hungry;
+mod in_town;
 mod taking;
 mod towns;
 mod unmade;
@@ -93,6 +94,7 @@ static COMMANDS: &[Command] = &[
     hears::HEARS,
     same::SAME,
     towns::TOWNS,
+    in_town::STREETS,
     wanted::WANTED,
     stuck::STUCK,
     unmade::UNMADE,
