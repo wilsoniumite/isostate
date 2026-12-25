@@ -66,7 +66,9 @@ impl Banks {
             let town = TownId::new(i);
             let key = key_of(&first.name).and(key_of("bank").0);
             let mut bank = new_house(look, key, town);
-            let has_one = Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / to_a_bank);
+            // Nobody lands with a bank. The first in the American colonies opened in 1781, a hundred years after Philadelphia was laid out (from
+            // memory). With one on the first day the farms borrowed fifteen thousand pounds in a year to dig canals among four thousand people.
+            let has_one = opening.beginning.start != board::Start::NewLand && (Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / to_a_bank));
             if has_one {
                 bank.door = Door::Open;
                 bank.wants = Coin::from_f64(look.given(&given::FIRST_OWN));

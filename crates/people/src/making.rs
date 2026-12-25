@@ -330,6 +330,8 @@ impl Bench {
     /// Pounds that an hour at it leaves when the stuff is paid.
     pub fn pays(&self, ctx: &Ctx, town: &Town) -> f64 { self.earns(ctx, town) / self.run_hours.max(1e-9) }
     /// Pounds a week that it takes for what it makes, before the stuff is paid.
+    /// Measures of some stuff that a week there works up.
+    pub fn a_week_of(&self, good: GoodId) -> f64 { self.needs.iter().find(|n| n.0 == good).map_or(0.0, |n| n.1) * self.week / self.run_hours.max(1e-9) }
     pub fn a_week(&self) -> f64 { self.outs.iter().map(|o| o.pace * o.ask.to_f64()).sum() }
     /// What it sold in the week before the first morning, of all goods but those whose market day is still
     /// to `come` before it adds up its first week. Tells what that brought.

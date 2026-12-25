@@ -57,12 +57,13 @@ fn best(f: &Fields, look: &Look, feeds: &[f64], i: usize) -> Option<Range> {
         .max_by(|a, b| a.an_hour.total_cmp(&b.an_hour).then(b.kind.cmp(&a.kind)))
 }
 
-/// A family with `hours` to spare looks for grass to live from. Says whether it has found some; if
-/// not, it goes and clears a field.
-pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, tray: &mut Tray) -> bool {
-    let Some(tf) = f.towns.get(town.index()) else { return false };
+/// A family with `hours` to spare looks for grass to live from. Tells how many of them the beasts take with which it begins, if it has
+/// found some; with the others it goes and clears a field. A few heifers feed nobody for years: when the whole of its hours counted as
+/// spoken for, those who had landed last summer sat among three thousand hectares of grass and had sown no bread.
+pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, tray: &mut Tray) -> f32 {
+    let Some(tf) = f.towns.get(town.index()) else { return 0.0 };
     let who = Party::Group(by);
-    let (Some(farm), Some(purse)) = (tf.purse, look.books.purse_at(who, town)) else { return false };
+    let (Some(farm), Some(purse)) = (tf.purse, look.books.purse_at(who, town)) else { return 0.0 };
     // Whoever comes with coin in his hand has a few heifers out of the largest herd of the country.
     let mut from = vec![(0.0f32, 0usize); f.lay.herds.len()];
     for i in (0..f.farms.len()).filter(|i| f.town_of[*i] == town.0) {
@@ -76,7 +77,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         let price = tf.price(k.good) * look.given(&HEIFERS_COST);
         if price <= 0.0 { 0.0 } else { (*heads as f64 * SPARES).min(coin / price) }
     }).collect();
-    if !can.iter().any(|n| *n >= FIRST_BEASTS) { return false; }
+    if !can.iter().any(|n| *n >= FIRST_BEASTS) { return 0.0; }
     let feeds = feeds(look, &f.lay);
     let near = look.given(&HEARD_OF_KM);
     let mut found: Option<(f64, usize, Range)> = None;
@@ -96,12 +97,12 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         let worth = an_hour * maths::exp(-(km as f64) / (3.0 * near)) * look.chance.who(farm.key.and(by.0 as u64)).why("likes the look of it").between(0.7, 1.3);
         if found.is_none_or(|b| worth > b.0) { found = Some((worth, i, r)); }
     }
-    let Some((_, i, r)) = found else { return false };
+    let Some((_, i, r)) = found else { return 0.0 };
     let h = r.kind as usize;
     let n = can[h].min(MOST_AT_FIRST);
     // As much land as his hours would ever mind the beasts of, or as there is.
     let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(f.ground[i][WILD] as f64 * 0.8) as f32;
-    if ha < 20.0 { return false; }
+    if ha < 20.0 { return 0.0; }
     let price = f.towns[town.index()].price(f.lay.herds[h].good) * look.given(&HEIFERS_COST);
     let ware = look.facts.ware(facts::Ware::Good(f.lay.goods[f.lay.herds[h].good as usize]));
     tray.book(who, TAG_PAY, BookAct::Pay { from: purse, to: farm, most: Coin::from_f64(price * n), why: Why::Bought(ware) });
@@ -111,7 +112,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     let (before, own) = (fields_of(&f.ground[i]), f.farms[i].own);
     crate::ground::turn(f, look, i, WILD, PASTURE, ha, town, tray);
     let turned = fields_of(&f.ground[i]) - before;
-    if turned <= 0.0 { return false; }
+    if turned <= 0.0 { return 0.0; }
     f.farms[i].own = (own * before + turned) / (before + turned);
     let live = &mut f.lives[i];
     if let Some(slot) = live.herds.iter().position(|b| b.kind == r.kind).or_else(|| live.herds.iter().position(|b| b.kind == NONE)) {
@@ -125,7 +126,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     let row = s.row(by);
     row.care = (row.care * row.ha + turned) / (row.ha + turned);
     (row.ha, row.owned) = (row.ha + turned, row.owned + turned);
-    true
+    (n as f32 * f.lay.herds[h].hours).min(hours)
 }
 /// So large a part of his herd a farmer parts with at once.
 const SPARES: f64 = 0.2;

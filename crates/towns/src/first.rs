@@ -17,6 +17,7 @@ use crate::villages::key_of_village;
 use base::*;
 use board::{FirstStreet, FirstTown, LivesOn, Look, Opening, Start, Tray};
 use land::{GroundAct, Houses, Land};
+use crate::farmsteads::Farmhouses;
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use ways::{NodeWhat, WayAct};
@@ -57,7 +58,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
     let now = look.day.year();
     let known = Known::here(look.facts, opening, if opening.beginning.is_later() { crate::ages::steps(now - VILLAGE_YEARS, now) } else { vec![now] }.into_iter().map(|y| y - sample::behind(y) as i32));
     let old: Vec<Old> = opening.towns.iter().enumerate().map(|(n, f)| Old { look, known: &known, new_land, f, on_farms: crate::farmsteads::on_farms(opening, n) }).collect();
-    me.first_farms = opening.towns.iter().map(|f| if new_land { None } else { crate::farmsteads::kinds_of_old(look, &known, f) }).collect();
+    me.first_farms = opening.towns.iter().map(|f| if new_land { Farmhouses::Cabins } else { crate::farmsteads::kinds_of_old(look, &known, f).map_or(Farmhouses::None, Farmhouses::Old) }).collect();
     let found: Vec<Vec<(Spot, f64)>> = old.par_iter().map(|o| o.villages()).collect();
     let mut names: BTreeSet<String> = opening.towns.iter().map(|t| t.name.clone()).collect();
     let mut villages: Vec<(TownId, VillageId, Spot, f64)> = Vec::new();

@@ -138,7 +138,7 @@ pub struct Towns {
     /// two kinds of house that stand on its farms.
     cabins: Table<TownId, Vec<board::CabinLine>>,
     #[serde(skip)]
-    first_farms: Vec<Option<[homes::Home; 2]>>,
+    first_farms: Vec<farmsteads::Farmhouses>,
     /// Houses that landlords would sell, by town.
     for_sale: Table<TownId, Vec<board::HouseLine>>,
     /// Works that cannot fill their posts and ask for rooms by the gate.

@@ -157,8 +157,6 @@ fn in_works(b: &facts::Build, size: f64) -> (f64, u32) {
     let one = (size / RIVALS).max(size.min(1.0)).clamp(least, most);
     (one, (size.max(least) / one).round().clamp(1.0, 10_000.0) as u32)
 }
-/// Under this part of the smallest plant for it nobody who comes to new land has put one up.
-const IDLE_ON_THE_BEACH: f64 = 0.1;
 /// So many works of one kind at the most stand in one town on the first day of a later year.
 const MOST_ROWS: u32 = 24;
 
@@ -172,9 +170,6 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
     let r = &facts.recipes[recipe];
     let good = r.main();
     let (least, most) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-    // Whoever came over the sea has put up what he can use, and not a works that would stand idle nine days in ten: four thousand people who
-    // landed in 1950 found an aluminium works on the beach, an assembly line and 175 more. What such a works would have made they lack, or bring.
-    if opening.beginning.start == board::Start::NewLand && size < least * IDLE_ON_THE_BEACH { return; }
     let size = size.max(least);
     let hands = |size: f64| hands_of(facts, look.givens, recipe, build, size);
     let seen = look.given(&SEEN_FROM);
