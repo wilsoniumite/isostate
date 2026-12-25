@@ -69,7 +69,7 @@ const SAYS: [(Says, &str); 19] = [
     (Says::MayNot, "may not"),
 ];
 
-fn in_words(s: Says) -> &'static str { SAYS.iter().find(|x| x.0 == s).map_or("?", |x| x.1) }
+pub(crate) fn in_words(s: Says) -> &'static str { SAYS.iter().find(|x| x.0 == s).map_or("?", |x| x.1) }
 
 /// Those of the houses whose trade it is and who look at both towns, or the reason why there is none.
 fn answers(b: &Between) -> Vec<Says> {
