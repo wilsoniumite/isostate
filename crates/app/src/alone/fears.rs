@@ -35,7 +35,8 @@ that they work up.
   --founded           at the end: every works that somebody founded, on a line of its own with commas: the day, the kind of thing, the good,
                       the town, whether it is small, how much he hoped, the outlay, what it was to keep and to take in a year, what it has kept in a
                       year since and over how many years, how it stands, the day on which he lost it, whether what it was founded to make can be made there, what it earned and
-                      sold in the last year, and what stands there
+                      sold in the last year, what stands there; which part of what it would make its stuff and all it has let it make, whether it wants to make a tenth
+                      of what it could, how much of that it makes, the price and the cost of a run in the sum, and the stuff it last waited for. And who has lost coin that was in shares, by what people live on
   --whose             at the end, for each town: what ran short that its people think of most, and whom they have it from
   --moods FIGURE      at the end: how far that column of the sheet goes together in two towns, over all pairs: as it stands, about
                       its own straight line, week by week and from one year to the next; for several, with commas between
@@ -82,7 +83,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     match out { Some(file) => std::fs::write(&file, sheet).map_err(|e| format!("{file}: {e}"))?, None => print!("{sheet}") }
     if whose { whose_fear(&world); }
-    if founded { what_was_founded(&world); }
+    if founded { what_was_founded(&world); who_lost(&world); }
     if let Some(names) = moods { for name in names.split(',') { together(&rows, name, every)?; } }
     Ok(())
 }
@@ -175,14 +176,28 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
 
 /// Every works that somebody founded since the first day, for whoever counts them.
 fn what_was_founded(world: &World) {
-    println!("founded,day,kind,good,town,small,hopes,outlay,to_keep,to_take,kept,years,state,ruined,whole,earns,sales,standing");
+    println!("founded,day,kind,good,town,small,hopes,outlay,to_keep,to_take,kept,years,state,ruined,whole,earns,sales,standing,fed,able,wants,busy,price,each,lacks");
     for v in world.ventures() {
         let (Some(o), good) = (v.origin, &world.facts().goods[v.good]) else { continue };
         let p = v.promised.unwrap_or_default();
         println!(
-            "founded,{},{},{},{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2},{:?},{},{},{:.1},{:.1},{:.1}",
-            o.on.0, good.family, good.name, world.board().towns[v.town].name, v.small as u8, o.daring.hopes, o.outlay, p.earns, p.takes, if p.in_all.1 > 0.0 { p.in_all.0 / p.in_all.1 } else { 0.0 }, p.in_all.1, v.state, o.ruined.map_or(String::new(), |d| d.0.to_string()), v.whole as u8, v.earns, v.sales, v.standing
+            "founded,{},{},{},{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2},{:?},{},{},{:.1},{:.1},{:.1},{:.2},{:.2},{},{:.3},{:.4},{:.4},{}",
+            o.on.0, good.family, good.name, world.board().towns[v.town].name, v.small as u8, o.daring.hopes, o.outlay, p.earns, p.takes, if p.in_all.1 > 0.0 { p.in_all.0 / p.in_all.1 } else { 0.0 }, p.in_all.1, v.state, o.ruined.map_or(String::new(), |d| d.0.to_string()), v.whole as u8, v.earns, v.sales, v.standing, v.fed, v.able, v.wants as u8, v.busy, v.told.map_or(0.0, |t| t[0]), v.told.map_or(0.0, |t| t[1]), v.lacks.map_or("", |g| world.facts().goods[g].name.as_str())
         );
+    }
+}
+
+/// Who has lost coin that was in shares, as far as he still remembers it, and what of it is out today, by what people live on.
+fn who_lost(world: &World) {
+    println!("lost,lives_on,people,pounds_lost,pounds_out,coin");
+    for lives in LIVINGS {
+        let mut sums = [0.0f64; 4];
+        for (id, g) in world.board().groups_alive().filter(|(_, g)| g.gone.is_none() && g.lives_on == lives) {
+            let told = world.thinks(Party::Group(id));
+            let get = |key: &str| told.iter().find(|x| x.0 == key).map_or(0.0, |x| x.1);
+            for (sum, x) in sums.iter_mut().zip([(g.women + g.men + g.children) as f64, get("lost.shares"), get("out.shares"), g.coin.to_f64()]) { *sum += x; }
+        }
+        println!("lost,{lives:?},{:.0},{:.0},{:.0},{:.0}", sums[0], sums[1], sums[2], sums[3]);
     }
 }
 

@@ -33,6 +33,7 @@ pub struct Venture {
     pub waits: f64,
     pub fears: f64,
     pub busy: f64,
+    pub lacks: Option<GoodId>,
     pub able: f64,
     pub fed: f64,
     /// Whether it wants to make at least a tenth of what it could.
@@ -89,6 +90,7 @@ impl Works {
             waits: f.temper.patience(),
             fears: f.fears(look),
             busy: w.busy(look.facts),
+            lacks: w.lacks,
             able: main.map_or(0.0, |l| l.able),
             fed: main.map_or(0.0, |l| l.fed),
             wants: main.is_some_and(|l| l.wished > 0.1 * l.most(look.facts)),
