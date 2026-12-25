@@ -467,9 +467,8 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
         let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
-        // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, and it is a month's
-        // word against them: people used a third of the groundnuts that it had for them, and with it for a year everybody thought that corn
-        // for ninety weeks would just last until the harvest, and asked the full price beside the hungry.
+        // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, so it counts for no more
+        // than a month beside them.
         let was = tf.goes[k] as f64;
         let goes = if was < 0.0 || known_for < 0.9 { takes } else { was + (takes - was) / (weeks + 4.0).min(DAYS as f64 / 7.0) };
         tf.goes[k] = goes as f32;

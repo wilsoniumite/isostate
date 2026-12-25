@@ -128,7 +128,8 @@ impl Store {
     ///
     /// Nobody sells by the calendar. What would still lie there when more comes, and what a week takes before that, goes to
     /// whoever gives what it is worth to keep it. The rest is there as well, for more: with so much of it gone the weeks to
-    /// come have as much less, and it grows dearer by that, by what people are known to pay when there is less ([`crate::DO_WITHOUT`]). So in a hungry month a barn opens by degrees.
+    /// come have as much less, and it grows dearer by that, by what people are known to pay when there is less
+    /// ([`crate::DO_WITHOUT`]). So in a hungry month a barn opens by degrees.
     pub fn asks(&self, givens: &Givens) -> [(Amount, f64); 9] {
         let mut out = [(Amount::NONE, 0.0); 9];
         if !self.spare.is_some() { return out; }
