@@ -1613,8 +1613,9 @@ heat_c = 110
 at_home = true
 water_m3 = 14
 days = 3
+campaign_months = 4
 mark = "unchecked"
-source = "beet sliced, stewed, pressed and boiled to a dark syrup on a farm; counted by its sugar"
+source = "beet sliced, stewed, pressed and boiled to a dark syrup on a farm; counted by its sugar. Campaign: a guess, as in a sugar house"
 
 [[recipe]]
 key = "sugar.train"
