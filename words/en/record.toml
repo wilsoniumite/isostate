@@ -554,7 +554,7 @@
 "news.head.harvest_good.1" = "A fine harvest round {0}"
 "news.head.flood.0" = "The river over its banks at {0}"
 "news.head.flood.1" = "High water at {0}"
-"news.body.flood" = "[{0} of fields under water. ][Water in {1} houses. ][{2} houses fell. ][{3} bridges hurt. ]Damage of {4}"
+"news.body.flood" = "[{0} of fields under water. ][Water in {1} houses. ][{2} houses fell. ][{3} bridges hurt. ][Damage of {4}]"
 "news.head.no_roof.0" = "No roof at {0}"
 "news.head.no_roof.1" = "They sleep in the open at {0}"
 "news.head.hunger.0" = "Hunger in {0}"
