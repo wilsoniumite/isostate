@@ -85,6 +85,14 @@ impl Tells {
 }
 
 impl Told {
+    /// What a town says in one voice: each of its people as many as they are (`parts`, together 1). Who has nothing to say of a thing says
+    /// nothing, and nobody makes up for it.
+    pub fn in_one(givens: &Givens, day: Day, all: &[Told], parts: &[f64]) -> Told {
+        let mut heard = Heard::default();
+        for (told, part) in all.iter().zip(parts) { heard.hears(givens, day, told, *part, false); }
+        Told { had: heard.lost.map(|l| if l.is_none() { 0.0 } else { 1.0 }), lost: heard.lost, short: heard.far.into_iter().map(|(of, _, s)| (of, s)).collect() }
+    }
+
     pub fn short_of(&self, of: Of) -> Option<&Short> { self.short.binary_search_by_key(&of, |s| s.0).ok().map(|n| &self.short[n].1) }
     pub fn shorts(&self) -> &[(Of, Short)] { &self.short }
     /// What was out in one way and lost, for each pound of those who had any out, and how many pounds those own.
@@ -104,16 +112,20 @@ pub struct Heard {
 }
 
 impl Heard {
-    /// He hears so much of those people. `at_home`: they live in his town; and `kin`: they live as he does too, so he is one of them.
-    pub fn hears(&mut self, givens: &Givens, day: Day, told: &Told, share: f64, at_home: bool, kin: bool) {
+    /// He hears so much of those people. `at_home`: they live in his town.
+    pub fn hears(&mut self, givens: &Givens, day: Day, told: &Told, share: f64, at_home: bool) {
         if share <= 0.0 { return; }
         for on in ON {
             let n = on as usize;
             if told.had[n] <= 0.0 { continue; }
             self.lost[n] = self.lost[n].and(&told.lost[n].on(day, givens.get(&REMEMBERS)).part(share), givens.get(&REMEMBERS));
-            if at_home && kin { self.own[n] += share / told.had[n]; }
         }
         self.hears_short(&told.short, share, at_home);
+    }
+
+    /// He is one of these himself, of whom he hears so much in all: what he has lost is in what they say.
+    pub fn is_one_of(&mut self, told: &Told, share: f64) {
+        for (own, had) in self.own.iter_mut().zip(told.had) { if had > 0.0 { *own += share / had; } }
     }
 
     pub fn hears_short(&mut self, told: &[(Of, Short)], share: f64, at_home: bool) {

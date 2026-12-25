@@ -211,6 +211,8 @@ pub struct Telling {
     /// By way of living, a mean for one of them: what ran short at home, and what they lost of what they had out. What banks,
     /// firms and whoever sells on trust have lost those tell who live on business.
     pub lives: [Told; LIVINGS.len()],
+    /// All of them in one voice, each as many as they are.
+    pub all: Told,
     /// What the town's market lacked, good by good, and how often a works here had no coin. Everybody in trade tells it to
     /// everybody who asks.
     pub trade: Told,
@@ -374,7 +376,12 @@ impl Board {
         let mut of_town = |town: TownId, lives: LivesOn, share: f64, until: Day| {
             let Some(told) = self.hearing.told.get(town).and_then(|t| t.on(until, began)) else { return };
             let home = town == here;
-            for (n, part) in self.kinds_heard(town, lives).into_iter().enumerate() { out.lives[lives as usize].hears(givens, self.day, &told.lives[n], share * part, home, n == lives as usize); }
+            // As in `kinds_heard`: so much from his own kind, and the rest from everybody.
+            let (own, heads) = self.own_kind(town, lives);
+            let (heard, kin) = (&mut out.lives[lives as usize], &told.lives[lives as usize]);
+            heard.hears(givens, self.day, &told.all, share * (1.0 - own), home);
+            heard.hears(givens, self.day, kin, share * own, home);
+            if home { heard.is_one_of(kin, share * (own + (1.0 - own) * heads)); }
             if lives == LivesOn::Business { out.trade.hears_short(told.trade.shorts(), share, home); }
         };
         for lives in LIVINGS {
@@ -449,6 +456,13 @@ impl Board {
         if all <= 0.0 { return [0.0; LIVINGS.len()]; }
         let own = if heads[lives as usize] > 0.0 { self.hearing.own_kind as f64 } else { 0.0 };
         std::array::from_fn(|n| (1.0 - own) * heads[n] / all + if n == lives as usize { own } else { 0.0 })
+    }
+
+    /// Of what somebody hears from a town, the part that he has from his own kind alone, and how many of its people they are.
+    fn own_kind(&self, town: TownId, lives: LivesOn) -> (f64, f64) {
+        let Some(l) = self.living.get(town) else { return (0.0, 0.0) };
+        let (all, his) = (l.lives.iter().map(|n| *n as f64).sum::<f64>(), l.lives[lives as usize] as f64);
+        if all > 0.0 && his > 0.0 { (self.hearing.own_kind as f64, his / all) } else { (0.0, 0.0) }
     }
 
     /// Of all that the people of a town hear, all of them together, the share that comes from other towns.

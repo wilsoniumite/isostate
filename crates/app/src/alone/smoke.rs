@@ -131,8 +131,9 @@ fn a_fright_is_told() -> Result<String, String> {
     // Who hears nineteen words in twenty at home, and one from the other valley.
     let hears = |home: &judging::Told, far: Option<&judging::Told>| {
         let mut h = Heard::default();
-        h.hears(&givens, day, home, 0.95, true, true);
-        if let Some(far) = far { h.hears(&givens, day, far, 0.05, false, true); }
+        h.hears(&givens, day, home, 0.95, true);
+        h.is_one_of(home, 0.95);
+        if let Some(far) = far { h.hears(&givens, day, far, 0.05, false); }
         h
     };
     let weeks = |h: &Heard, own: &Lived| own.reckons(&givens, corn, &h.short(&givens, corn, &say, own.short_of(corn))).a_year();

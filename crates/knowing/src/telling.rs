@@ -13,7 +13,8 @@ use crate::Knowing;
 use base::*;
 use board::{Board, HasHeard, LIVINGS, LivesOn, Look, Telling};
 use facts::Ware;
-use judging::{Of, On, REMEMBERS, Risked, Short, Tells};
+use judging::{Of, On, REMEMBERS, Risked, Short, Tells, Told};
+use rayon::prelude::*;
 
 const WEEK: i32 = 7;
 
@@ -25,14 +26,20 @@ pub(crate) fn today(k: &mut Knowing, look: &Look) {
     let new = |t: TownId| look.board.hearing.heard.get(t).is_none();
     let all: Vec<TownId> = look.board.towns_alive().filter(|(t, l)| look.turn(l.key, WEEK, "what people tell") || new(*t)).map(|t| t.0).collect();
     if all.is_empty() { return; }
+    for t in &all { market(k, look, *t); }
     let houses = houses(look, &all);
-    for (t, houses) in all.into_iter().zip(houses) {
-        market(k, look, t);
+    // Each town by itself: what it tells tonight nobody hears before tomorrow.
+    let lacked = &k.lacked;
+    let of_town = |(t, houses): (TownId, Houses)| {
         let mut trade = houses.purses;
-        for (of, short) in &k.lacked[t] { trade.short(*of, short, 1.0); }
-        let telling = Telling { lives: homes_and_houses(look, t, &houses.lost), trade: trade.told() };
-        k.tells.push((t, telling, look.board.hears_today(look.givens, t)));
-    }
+        for (of, short) in &lacked[t] { trade.short(*of, short, 1.0); }
+        let lives = homes_and_houses(look, t, &houses.lost);
+        let heads = look.board.living.get(t).map_or([0.0; LIVINGS.len()], |l| l.lives.map(f64::from));
+        let everybody = heads.iter().sum::<f64>().max(1.0);
+        let telling = Telling { all: Told::in_one(look.givens, look.day, &lives, &heads.map(|n| n / everybody)), lives, trade: trade.told() };
+        (t, telling, look.board.hears_today(look.givens, t))
+    };
+    k.tells = all.into_par_iter().zip(houses).map(of_town).collect();
 }
 
 /// What the works, banks, firms and shops of a town have been through: how often a works had no coin, and what each had out in which
@@ -78,7 +85,7 @@ fn market(k: &mut Knowing, look: &Look, t: TownId) {
 }
 
 /// What the homes say, by way of living; and those who live on business say as well what banks, firms and shops have lost.
-fn homes_and_houses(look: &Look, t: TownId, houses: &[(On, Risked, f64)]) -> [judging::Told; LIVINGS.len()] {
+fn homes_and_houses(look: &Look, t: TownId, houses: &[(On, Risked, f64)]) -> [Told; LIVINGS.len()] {
     let Some(line) = look.board.living.get(t) else { return Default::default() };
     let (givens, day, business) = (look.givens, look.day, LivesOn::Business as usize);
     let mut lives = line.lived.clone();
