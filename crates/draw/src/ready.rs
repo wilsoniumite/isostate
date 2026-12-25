@@ -55,7 +55,8 @@ impl Inside {
                 self.globe.leave();
                 self.pieces.take_in(&self.card);
                 self.patches.follow(&self.card, &mut self.pieces, stage, wait);
-                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground);
+                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground - self.lag) + stage.lag();
+                self.lag = stage.lag();
                 let hills = hills.clamp(0.1, 20.0);
                 let view = View::of(eye, self.ground, hills, dots);
 

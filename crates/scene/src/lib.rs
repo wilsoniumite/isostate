@@ -316,6 +316,13 @@ impl Stage {
     /// has become ready, and never waits. Only patches in which something changed are
     /// made again. True if anything new is to be drawn.
     pub fn look(&mut self, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool { stage::look(self, sight, eye, when) }
+    /// How much higher the eye stands than it would by the ground it looks at just now, in metres as tall as
+    /// life. The ground goes up and down under an eye that moves, and it follows softly: with every wall of a
+    /// valley and every cliff the whole picture leaped. Nought as soon as it has been at rest for a moment.
+    pub fn lag(&self) -> f32 { self.inside.stands.lag() }
+    /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks
+    /// at, be it land or water, and its [`Stage::lag`]. For whoever reckons where something is on the window.
+    pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::ground_m(&sight.land, eye.at) + self.lag() as f64 }
     /// Waits until everything in view stands. For pictures taken by command.
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.

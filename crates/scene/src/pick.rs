@@ -63,7 +63,7 @@ fn comes_down(land: &Land, aim: &Aim, way: DVec3, hills: f64) -> Option<(f64, [f
 pub(crate) fn pick(stage: &Stage, sight: &Sight, eye: &Eye, screen: [f32; 2]) -> Option<(Thing, Spot)> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
-    let aim = Aim::of(eye, land.height(Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills);
+    let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
     let way = aim.toward(screen);
     let ground = comes_down(land, &aim, way, hills);
     let most = ground.map_or(2.0e6, |g| g.0);

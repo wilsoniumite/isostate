@@ -40,6 +40,8 @@ const BYTES_A_PICTURE: usize = 20 << 20;
 pub(crate) const PATIENCE: Duration = Duration::from_secs(60);
 /// Seconds in which patches change places: long enough that nothing leaps, and so short that nobody waits.
 const PASSES_S: f64 = 0.25;
+/// And no more of it between one picture and the next.
+const A_STEP_S: f64 = 0.036;
 /// Something that has been there for as long as anybody remembers.
 const LONG_AGO: f64 = f64::NEG_INFINITY;
 /// Squares along a side of a patch, each of which can be seen or not, or be on its way.
@@ -92,7 +94,9 @@ pub(crate) struct Patches {
     come: Receiver<Ready>,
     /// Goes up whenever something else is drawn than before.
     pub version: u64,
-    since: Instant,
+    /// Seconds for those that change places, and when the last picture was made ready.
+    clock: f64,
+    last: Instant,
 }
 
 fn name_of(patch: &Arc<Patch>) -> usize { Arc::as_ptr(patch) as usize }
@@ -117,12 +121,16 @@ impl Patches {
             out,
             come,
             version: 0,
-            since: Instant::now(),
+            clock: 0.0,
+            last: Instant::now(),
         }
     }
 
     /// Follows the stage. With `wait` everything lies on the card afterwards, and nothing is half there.
     pub fn follow(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, wait: bool) {
+        // When a picture takes long, those that change places take so much longer, and do not leap over it.
+        self.clock += self.last.elapsed().as_secs_f64().min(A_STEP_S);
+        self.last = Instant::now();
         pieces.with_kit(stage.kit());
         let wanted: BTreeSet<usize> = stage.patches().iter().map(name_of).collect();
         let next: Vec<(usize, Square)> = stage.parts().iter().map(|p| (name_of(&p.patch), Square::part(p))).collect();
@@ -203,7 +211,7 @@ impl Patches {
 
     /// Lets old patches go and shows new ones, so that at each spot there is always one.
     fn change_places(&mut self, at_once: bool) {
-        let now = self.since.elapsed().as_secs_f64();
+        let now = self.clock;
         let mut changed = false;
         for o in &mut self.on_card {
             let before = o.places.len();

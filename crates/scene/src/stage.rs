@@ -71,6 +71,7 @@ pub(crate) struct Inside {
     /// Where the eye is going, and what will be in view there, the most urgent first. Nothing while it rests.
     pub goal: Option<Eye>,
     ahead: Vec<PatchKey>,
+    pub stands: Stands,
     /// All of these together, for whoever begins on one after a while and asks if it is still wanted.
     still: Arc<Mutex<BTreeSet<PatchKey>>>,
     /// Larger ones that hold them, to fall back on.
@@ -80,6 +81,43 @@ pub(crate) struct Inside {
 
 /// What the last call was about.
 struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 }
+
+/// The height of the ground on which the eye stands: it comes after the ground it looks at as if by a spring,
+/// and never swings beyond it.
+#[derive(Default)]
+pub(crate) struct Stands { is: Option<Standing> }
+struct Standing { eye: Eye, at: f64, there: f64, speed: f64, when: std::time::Instant }
+
+impl Stands {
+    /// How stiff the spring is, for each second: half a second and it is there.
+    const PULLS: f64 = 10.0;
+
+    pub fn lag(&self) -> f32 { self.is.as_ref().map_or(0.0, |s| (s.at - s.there) as f32) }
+
+    /// True while it is on its way.
+    // A picture is made for somebody who looks at it, and goes by his clock.
+    #[allow(clippy::disallowed_methods)]
+    fn follow(&mut self, eye: &Eye, there: f64) -> bool {
+        let now = std::time::Instant::now();
+        let same = |s: &Standing| {
+            let step = (eye.at[0] - s.eye.at[0]).hypot(eye.at[1] - s.eye.at[1]);
+            // Whoever goes elsewhere at once is there at once.
+            step < 0.5 * s.eye.far && (eye.far / s.eye.far.max(1.0)).ln().abs() < 0.7
+        };
+        let Some(s) = self.is.take().filter(same) else {
+            self.is = Some(Standing { eye: *eye, at: there, there, speed: 0.0, when: now });
+            return false;
+        };
+        let dt = now.duration_since(s.when).as_secs_f64().min(0.1);
+        let (off, fades) = (s.at - there, (-Self::PULLS * dt).exp());
+        let pull = s.speed + Self::PULLS * off;
+        let (off, speed) = ((off + pull * dt) * fades, (s.speed - Self::PULLS * pull * dt) * fades);
+        let rests = off.abs() < 2.0e-5 * eye.far && speed.abs() < 2.0e-4 * eye.far;
+        self.is = Some(if rests { Standing { eye: *eye, at: there, there, speed: 0.0, when: now } } else { Standing { eye: *eye, at: there + off, there, speed, when: now } });
+        !rests
+    }
+    fn settle(&mut self) { if let Some(s) = &mut self.is { (s.at, s.speed) = (s.there, 0.0); } }
+}
 
 struct Ready {
     patch: Arc<Patch>,
@@ -130,6 +168,7 @@ impl Inside {
             wanted: Vec::new(),
             goal: None,
             ahead: Vec::new(),
+            stands: Stands::default(),
             still: Arc::default(),
             behind: Vec::new(),
             showing: BTreeSet::new(),
@@ -147,6 +186,7 @@ impl Inside {
         self.failed.clear();
         self.wanted.clear();
         self.ahead.clear();
+        self.stands = Stands::default();
         self.showing.clear();
     }
 }
@@ -163,6 +203,7 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
     let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
     if fresh { inside.news += 1; }
+    let leans = inside.stands.follow(eye, crate::pick::ground_m(&sight.land, eye.at));
     let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
     let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
     if moved {
@@ -185,7 +226,7 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     let came = take_in(stage, A_PICTURE);
     let most = stage.inside.threads * 2;
     hand_out(stage, most, false);
-    if came || moved { show(stage, false) } else { false }
+    (came || moved) && show(stage, false) || leans
 }
 
 /// The eye it will be in a moment. Coming nearer it comes to rest where it is going. While it is pushed along
@@ -354,6 +395,7 @@ fn show(stage: &mut Stage, whole: bool) -> bool {
 }
 
 pub(crate) fn finish(stage: &mut Stage) {
+    stage.inside.stands.settle();
     loop {
         take_in(stage, usize::MAX);
         show(stage, true);

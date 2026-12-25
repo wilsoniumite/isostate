@@ -106,6 +106,8 @@ pub(crate) struct Inside {
     pub count: u64,
     /// How high the point looked at lies, for when no patch is there to ask.
     pub ground: f32,
+    /// So much higher than that ground it still stands ([`scene::Stage::lag`]); it is in `ground` already.
+    pub lag: f32,
     pub last: Option<Last>,
 }
 
@@ -200,6 +202,7 @@ impl Inside {
             targets: None,
             count: 0,
             ground: 0.0,
+            lag: 0.0,
             last: None,
             even,
             layouts,
