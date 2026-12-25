@@ -3,14 +3,15 @@
 //! A mill, a line or a bank begins with other people's coin. Whoever means to begin one says
 //! in a town how much it takes, what it should earn and until when they wait. Every group of
 //! that town thinks about it once, on its own day of the week. It joins with a part of what it
-//! has beyond half a year's income, if the thing should earn more than the group asks for
+//! has beyond what it keeps in the drawer, if the thing should earn more than the group asks for
 //! waiting: the more it should earn, the larger the part, and never all, so what is to spare
 //! is spread over several of those who ask. Whoever joins pays and has its share written down
 //! on the same day.
 //!
 //! It is told what the thing should earn, and believes it, but for what such promises have cost it so far:
 //! that comes on top of what it asks for waiting ([`judging::asks`], [`crate::placed`]). So after calm
-//! years any mill finds its coin, and after a crash not even a good one.
+//! years any mill finds its coin, and after a crash not even a good one. And some always believe more than they are told, and
+//! some less (`judging::Temper::hopes`), so a folly finds its owners among those who think well of everything.
 //!
 //! A line is another matter for whoever holds ground beside it. His corn is cheaper to cart and his
 //! field worth more once it is there, and so he puts coin into a road that nobody else would touch:
@@ -66,6 +67,20 @@ impl Town {
     }
 }
 
+/// Pounds that a group has beyond what it keeps in the drawer.
+fn to_spare(g: &Group) -> f64 { g.last_coin.to_f64() - g.drawer as f64 }
+
+/// The most of that which goes into any one thing: the bold put in more.
+pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
+
+/// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
+/// (`least` for each home), and whoever has less keeps out.
+pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {
+    if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return 0.0; }
+    let gives = to_spare(g).max(0.0) * into_one(givens, g);
+    if gives < least * g.homes() { 0.0 } else { gives }
+}
+
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     if town.askers.is_empty() || g.kind.lives == board::LivesOn::Study {
@@ -73,11 +88,12 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     }
     // Ground does not fail.
     let (waits, fears) = (g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
-    let into_one = (ctx.given(&INTO_ONE) * g.temper.bold).min(1.0);
-    let mut spare = g.last_coin.to_f64() - g.drawer as f64;
+    let into_one = into_one(ctx.look.givens, g);
+    let mut spare = to_spare(g);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
     let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
+    let hopes = if g.temper.hopes > 0.0 { g.temper.hopes } else { 1.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
             return;
@@ -86,12 +102,14 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         let theirs = (1..=ROUND).contains(&(ctx.day - a.heard)) && ctx.day <= a.until;
         // Ground is as safe as anything there is, where a court says whose it is.
         let asks = if a.m2 > 0 { waits * ctx.given(&GROUND_ASKS) / cost::by_court(&ctx.look).max(0.1) } else { judging::asks(waits, fears) };
-        if !theirs || a.parts == 0 || a.by == g.party() || (a.earns <= asks && ground * a.along <= 0.0) {
+        // What a field brings anybody can see.
+        let earns = if a.m2 > 0 { a.earns } else { a.earns * hopes };
+        if !theirs || a.parts == 0 || a.by == g.party() || (earns <= asks && ground * a.along <= 0.0) {
             continue;
         }
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
-        let for_its_shares = if a.earns > asks { spare * into_one * (1.0 - asks / a.earns) * likes } else { 0.0 };
+        let for_its_shares = if earns > asks { spare * into_one * (1.0 - asks / earns) * likes } else { 0.0 };
         // A partner comes with some pounds, and not with what is left on a Saturday, until firms are cut into shares. A family
         // that has less keeps out; land it may buy by the acre.
         let least = ctx.look.board.effects.to(Some(town.id), "share.least", None).unwrap_or(ctx.given(&SHARE_LEAST));
@@ -100,7 +118,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
             let gave = has as f64 * a.coin.to_f64() / a.parts as f64;
-            (cost::would_put_in(ground * a.along, a.earns, asks).min(a.coin.to_f64() * ground + gave) - gave).clamp(0.0, spare)
+            (cost::would_put_in(ground * a.along, earns, asks).min(a.coin.to_f64() * ground + gave) - gave).clamp(0.0, spare)
         } else {
             0.0
         };
