@@ -20,7 +20,7 @@
 //!   `water`: mills that share a river.
 //!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
-//!   `masters`: small shops, and those whose own they are.
+//!   `masters`: small shops, and those whose own they are. `premises`: the rooms that these hire.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
@@ -77,6 +77,7 @@ mod month;
 mod names;
 mod open;
 mod page;
+mod premises;
 mod prospect;
 mod refit;
 mod road;
@@ -417,6 +418,7 @@ impl Works {
             for p in 0..w.posts.len() {
                 if w.posts[p].weekday == today { market_day::hands(id, w, p, look, tray); }
             }
+            if w.small { premises::rents(id, w, look, tray); }
             // Loans are asked for on the day they are lent, mending is looked at once a week.
             market_day::coin(id, w, look, tray);
             if (w.key.0 % 7) as u8 == today {

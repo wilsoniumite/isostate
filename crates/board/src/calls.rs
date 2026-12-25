@@ -184,8 +184,8 @@ pub struct Plan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ProjectWhat {
     /// A plant with its walls and machines. Of a mine `deep_m` says how far down the first ore lies
-    /// that it is after: its shaft has to get there before it brings up a tonne.
-    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId> },
+    /// that it is after: its shaft has to get there before it brings up a tonne. With `rooms` it is put into rooms that are hired, and needs no walls of its own.
+    Plant { build: BuildId, size: f32, recipes: Vec<RecipeId>, lode: Option<BedId>, deep_m: f32, onto: Option<WorksId>, rooms: bool },
     Homes { build: BuildId, street: Option<StreetId>, plan: StreetPlan, count: u32, storeys: u8 },
     /// Houses among the fields of a tract, for those who farm there ([`land::Tract::homes`]). They stand on
     /// ground that is theirs already.

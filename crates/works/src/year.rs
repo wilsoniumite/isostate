@@ -265,7 +265,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
-    let eye = Eye { all, look, mind: all.wary(w, look), coin: if home > 0.0 { own } else { own * 2.0 }, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin: if home > 0.0 { own } else { own * 2.0 }, asks: None, luck, but: Some(id), unheard: taking::does_without(look, w), temper: all.firms[w.firm].temper, itself: 0, far: false, alone: w.has_masters() };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     if w.site.is_some() {
@@ -392,7 +392,7 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let firm = &all.firms[w.firm];
     let (theirs, asks) = town_puts_in(look, firm.home);
     let coin = firm.free(look) + (w.free(look) - w.keeps(look)).max(0.0) + theirs;
-    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), temper: firm.temper, itself: 0, far: false };
+    let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), temper: firm.temper, itself: 0, far: false, alone: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;
     place.cart = if w.road.on.is_some() { w.road.tonne } else { mine::cart(look, w.at, w.town) };
@@ -450,7 +450,7 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     for part in 0..l.worn.len() {
         if w.mends.iter().any(|m| m.line == n && m.part == part) { continue; }
         let share = mend::due(l, part, w.small);
-        if share <= 0.0 { continue; }
+        if share <= 0.0 || l.hired > 0.99 && look.facts.builds[l.build].parts.get(part).is_some_and(|p| p.shell) { continue; }
         // A part that nobody here can make any more: the plant runs on it to the end.
         if let Some(bill) = mend::bill_of(look, w.town, l, part, share, w.mind.patience) { due.push((part, share, bill)); }
     }
@@ -469,6 +469,10 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
 
 /// Puts every part that is due on the list of the running plants, where it is worth it.
 pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
+    for l in w.lines.iter_mut().filter(|l| l.hired > 0.99) {
+        // Whoever lets the rooms keeps the rain out.
+        for (worn, _) in l.worn.iter_mut().zip(&look.facts.builds[l.build].parts).filter(|(_, p)| p.shell) { *worn = worn.min(0.5); }
+    }
     for n in 0..w.lines.len() {
         if w.lines[n].cold.is_some() { continue; }
         let Some((due, bears)) = worth_mending(w, n, look) else { continue };
@@ -604,6 +608,8 @@ impl Works {
         if last && self.works[id].coming.is_empty() && !self.begun.iter().any(|b| b.works == id) { self.fold(id, None, look, tray); }
     }
 
+    /// Shops that somebody means to open beside others of their kind, for the same count.
+    pub(crate) fn begun_beside(&mut self, day: Day, shops: u32) { self.ended(day, true, Word::new("works.joined"), 0, shops); }
     /// Shops that were handed to somebody else, for whoever counts what becomes of them.
     pub(crate) fn handed_on(&mut self, day: Day, shops: u32) { self.ended(day, true, Word::new("works.handed_on"), 0, shops); }
 
@@ -613,6 +619,10 @@ impl Works {
         let many = many.min(l.count) as f64;
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
+        // Those who had hired theirs are no likelier to go than those who own them.
+        let rooms = if w.rents > 0.0 { let all: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum(); w.rents * w.lines[line].size * w.lines[line].hired as f64 * part / all.max(1e-9) } else { 0.0 };
+        w.rents = (w.rents - rooms).max(0.0);
+        let l = &mut w.lines[line];
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };
         for (theirs, ours) in old.machines.iter_mut().zip(&mut l.machines) {
             theirs.count *= part;

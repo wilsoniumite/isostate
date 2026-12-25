@@ -278,7 +278,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
         for_whom: Party::Farms(town),
         purse,
         town,
-        what: ProjectWhat::Plant { build: yard.build, size: new as f32, recipes: vec![yard.recipe], lode: None, deep_m: 0.0, onto: None },
+        what: ProjectWhat::Plant { build: yard.build, size: new as f32, recipes: vec![yard.recipe], lode: None, deep_m: 0.0, onto: None, rooms: false },
         plot: None,
         cost: Coin::from_f64(bill.coin),
         a_year: Coin::from_f64(a_year),

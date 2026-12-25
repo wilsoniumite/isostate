@@ -195,7 +195,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
     let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
     let far = luck.why("sees far").happens(look.given(&SEES_FAR));
-    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
+    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, temper, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
@@ -246,12 +246,15 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     rough.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)).then(a.1.town.cmp(&b.1.town)));
     rough.truncate(look.given(&WAYS_SEEN) as usize);
     // Walls that stand empty may do as well as new ones.
-    let alone = Eye { coin: own_coin(look, &founder), asks: None, ..eye.clone() };
+    let alone = Eye { coin: own_coin(look, &founder), asks: None, alone: true, ..eye.clone() };
     let sum = |place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
         let mut said = weighed(&eye, place, buyers, recipe, build);
         // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
         if matches!(founder.whose, Whose::Group(_)) && said.as_ref().is_ok_and(|p| p.is_small(look)) {
             said = if lets_in(all, look, &founder, place.town, recipe) { weighed(&alone, place, buyers, recipe, build) } else { Err(Not::Closed) };
+        } else if place.lode.is_none() && said.as_ref().is_ok_and(|p| p.is_small(look)) {
+            // Four hands who are left to themselves do little for people who live elsewhere. What a firm needs for its own works it builds there (`year`).
+            said = Err(Not::Small);
         }
         let good = look.facts.recipes[recipe].main();
         match &said {
@@ -580,7 +583,7 @@ pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First>
     let temper = Temper { hopes: 0.0, ..temper(look, key) };
     let mind = temper.habit;
     let (coin, asks) = town_puts_in(look, town);
-    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
+    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

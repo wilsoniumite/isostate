@@ -125,6 +125,11 @@ pub struct Workplace {
     pub keep: f64,
     /// And what the board tells them of it tonight.
     pub told_own: board::OwnShop,
+    /// Rooms that its shops have hired or look for, and the agreements for them ([`crate::premises`]).
+    pub rents: f64,
+    pub leases: Vec<DealId>,
+    /// Who opened the last shops that joined this row, and when.
+    pub joined: Vec<(Day, Party, u32)>,
     /// The last day on which anything here changed that the board shows.
     pub touched: Day,
 }
@@ -180,6 +185,8 @@ pub struct Line {
     pub fed: f64,
     /// Begun and not yet ready: hides in the pit, malt on the floor.
     pub ripening: Vec<(Day, f64)>,
+    /// The part of it that stands in hired rooms, of which somebody else mends the roof.
+    pub hired: f32,
     /// Weeks in a row in which a run would not have paid.
     pub poor: u16,
     /// Machines that take work from hands here, bought one by one since the plant stood; and
@@ -343,6 +350,8 @@ pub struct Coming {
     /// The outline it should have when that is finished.
     pub edge: Option<Ring>,
     pub change: bool,
+    /// Rooms that are hired for it, once the builders have been called.
+    pub rooms: f64,
     /// Its owner has told the builders to stop.
     pub halted: bool,
 }
@@ -545,6 +554,7 @@ impl Line {
             able: 1.0,
             fed: 1.0,
             ripening: Vec::new(),
+            hired: 0.0,
             poor: 0,
             machines: Vec::new(),
             fitting: None,

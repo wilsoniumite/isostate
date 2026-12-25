@@ -1,0 +1,94 @@
+//! Rooms for a small shop.
+//!
+//! Nobody put up a house to begin as a shoemaker. He hired the front room of one that stood, and bought his bench, his lasts and his lamp. So whoever
+//! founds a small shop, or adds one to a row, builds only what goes inside, as in old walls ([`crate::refit`]), and pays rent for the rest like anybody
+//! who lives in rooms: on the market for shop rooms, where merchants look for theirs. Whether a plant would go into rooms follows from the facts: it has walls and a
+//! roof that would do for something else (`facts::BuildPart::shell`), and no yard that is larger than its floor. A tannery with sixty pits needs a brook and
+//! a field.
+//!
+//! Where no rooms are to be had he builds, as before. The shops of the first day have their own walls, for nobody knows who put them up. And as long as fewer rooms are hired than the
+//! shops take, as many of them stand still.
+
+use crate::given::*;
+use crate::memory::*;
+use crate::sums::{list, ware_line};
+use base::*;
+use board::{Look, Tray};
+use books::{BookAct, Leased, Terms};
+use facts::{BuildKind, RoomKind, Ware};
+use market::Bid;
+
+/// Square metres of floor in a room of an ordinary house.
+fn of_a_room(look: &Look) -> f64 {
+    let (m2, rooms) = look.facts.builds.rows().iter().filter(|b| b.kind == BuildKind::Home && b.rooms > 0.0 && !b.for_oneself).fold((0.0, 0.0), |s, b| (s.0 + board::indoors_m2(b, 1.0), s.1 + b.rooms));
+    if rooms > 0.0 { m2 / rooms } else { 20.0 }
+}
+
+/// Rooms that a small plant would take, whole ones, if it is one that goes into rooms.
+pub fn rooms_for(look: &Look, build: BuildId, size: f64) -> Option<f64> {
+    let b = &look.facts.builds[build];
+    let goes = matches!(b.kind, BuildKind::Plant | BuildKind::Shop) && b.yard_m2 <= b.floor_m2 && b.parts.iter().any(|p| p.shell);
+    goes.then(|| (board::indoors_m2(b, size) / of_a_room(look)).ceil().max(1.0))
+}
+
+/// What a founder would hire, and pounds a year for it. None where he has to build, since the plant wants a yard or nobody has as many rooms to let.
+pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(f64, f64)> {
+    let rooms = rooms_for(look, build, size)?;
+    let line = ware_line(look.board, town, look.facts.ware(Ware::Room(RoomKind::Shop)));
+    let rent = line.price.or(line.slow).map(Price::to_f64)?;
+    (line.offered.to_f64() >= rooms).then_some((rooms, rooms * rent * 12.0))
+}
+
+/// Rooms under an agreement. Of those that run out within a month new ones are looked for.
+fn has(id: WorksId, w: &mut Workplace, look: &Look) -> (f64, f64) {
+    let (mut all, mut lasting) = (0.0, 0.0);
+    w.leases.retain(|d| {
+        let deal = look.books.deal(*d);
+        let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = deal.terms else { return false };
+        if deal.ended.is_some() || deal.from != Party::Works(id) { return false; }
+        all += rooms as f64;
+        if deal.until.is_none_or(|u| u > look.day + 30) { lasting += rooms as f64; }
+        true
+    });
+    (all, lasting)
+}
+
+/// The part of its shops that have a roof over them.
+pub fn roofed(id: WorksId, w: &mut Workplace, look: &Look) -> f64 {
+    if w.rents <= 0.0 { return 1.0; }
+    let all: f64 = w.lines.iter().map(|l| l.size).sum();
+    let hired: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum::<f64>() / all.max(1e-9);
+    1.0 - hired * (1.0 - (has(id, w, look).0 / w.rents).min(1.0))
+}
+
+/// On the day on which shop rooms are let: hires what is lacking, and gives back what no shop is in any more.
+pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+    let ware = look.facts.ware(Ware::Room(RoomKind::Shop));
+    if (w.rents <= 0.0 && w.leases.is_empty()) || !look.meets(w.town, ware) { return; }
+    let Some(purse) = w.purse else { return };
+    let (all, lasting) = has(id, w, look);
+    let who = Party::Works(id);
+    if all >= w.rents + 1.0 {
+        // The dearest that is wholly too much goes first.
+        let each = |d: &DealId| if let Terms::Lease { what: Leased::Rooms { rooms, .. }, a_month } = look.books.deal(*d).terms { (rooms as f64, a_month.to_f64() / rooms.max(1) as f64) } else { (0.0, 0.0) };
+        let gone = w.leases.iter().copied().filter(|d| each(d).0 <= all - w.rents).max_by(|a, b| each(a).1.total_cmp(&each(b).1).then(b.cmp(a)));
+        if let Some(d) = gone {
+            tray.book(who, 0, BookAct::End { deal: d });
+            w.leases.retain(|x| *x != d);
+        }
+        return;
+    }
+    let lacks = (w.rents - lasting).round();
+    let Some(rent) = ware_line(look.board, w.town, ware).price.map(Price::to_f64).filter(|_| lacks >= 1.0) else { return };
+    // Without a room the whole outfit stands in the street, so he goes up to what a run bears; and that is far more than a rent.
+    let steps = list(look, rent * 2.0, rent, lacks);
+    let spend = Coin::from_f64(rent * 2.0 * lacks).min(look.books.coin(purse));
+    let days = 365.0 * look.luck(w.key, "rented for").between(0.7, 1.3) * look.given(&ROOMS_FOR_YEARS);
+    if spend.is_some() { tray.bid(w.town, ware, Bid { who, purse, store: None, steps, spend, days: days as i32, pledge: None }); }
+}
+
+/// The last shutters are closed: the keys go back.
+pub fn gives_back(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
+    w.rents = 0.0;
+    for d in w.leases.drain(..) { tray.book(Party::Works(id), 0, BookAct::End { deal: d }); }
+}

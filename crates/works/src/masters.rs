@@ -330,6 +330,11 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
     }).collect();
     whose.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
     out.push(Block::Links { term: Word::new("works.own"), to: whose.into_iter().map(|x| (x.0, x.1)).collect() });
+    if !w.joined.is_empty() {
+        let to = w.joined.iter().rev().filter_map(|(day, who, _)| if let Party::Group(g) = who { Some((Thing::Group(*g), Some(Said::new("works.on_day").with(Arg::Day(*day))))) } else { None }).collect();
+        out.push(Block::Links { term: Word::new("works.joined"), to });
+    }
+    if w.rents >= 1.0 { out.push(fact("works.own.rooms", w.rents.round(), Unit::Count, Vec::new())); }
     // Whose hours are in what is made there.
     let (his, boys): (f64, f64) = w.posts.iter().fold((0.0, 0.0), |s, p| (s.0 + p.own, s.1 + p.boys));
     let in_house: f64 = w.jobs.iter().map(|j| j.hours * j.lives_in).sum();
@@ -365,7 +370,7 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
         let owners = look.books.owners(Party::Firm(w.firm));
         let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
         for (_, who, _, parts) in owners {
-            let name = match who { Party::Group(g) => { let g = &look.board.groups[g]; if g.trade.is_some() && g.trade == craft { "the trade itself".to_string() } else { format!("{:?}", g.lives_on) } } _ => "others".to_string() };
+            let name = match who { Party::Group(g) => { let g = &look.board.groups[g]; if g.trade.is_some() && g.trade == craft { "the trade itself".to_string() } else { format!("{:?}", g.lives_on) } } Party::Firm(_) => "a firm".to_string(), _ => "others".to_string() };
             let n = shops(w) as f64 * parts as f64 / whole;
             match lives.iter_mut().find(|l| l.0 == name) { Some(l) => l.1 += n, None => lives.push((name, n)) }
         }

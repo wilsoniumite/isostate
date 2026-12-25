@@ -36,6 +36,7 @@ impl Works {
         self.call_off(id, &Said::new("works.why.gone"), look, tray);
         let w = &mut self.works[id];
         crate::market_day::let_all_go(id, w, tray);
+        crate::premises::gives_back(id, w, tray);
         crate::mend::sell_worn(id, w, look, tray);
         for line in std::mem::take(&mut w.lines) {
             let goods = crate::mend::all_of(look, w.town, &line, w.mind.patience);
@@ -161,6 +162,7 @@ impl Works {
             _ => return,
         };
         if to == who || to == Party::Firm(id) { return; }
+        if self.some_of_them_fail(id, look, tray) { return; }
         let of = Party::Firm(id);
         // Owners come last, and there was nothing left for them.
         for (deal, owner, ..) in look.books.owners(of) {
@@ -193,6 +195,25 @@ impl Works {
             because: Some(Said::new("works.why.could_not_pay")),
             weight: weight(hands),
         });
+    }
+
+    /// The books of a row of small shops are kept as one, but it is one master who cannot pay and not all of them. As many shut as owe what the row has not, and the others
+    /// go on, with what the lenders have let go off their books too. False where it was the only shop, or a works.
+    fn some_of_them_fail(&mut self, id: FirmId, look: &Look, tray: &mut Tray) -> bool {
+        let f = &self.firms[id];
+        let rows: Vec<WorksId> = f.works.iter().copied().filter(|w| self.works[*w].has_masters()).collect();
+        let shops = |w: &crate::memory::Workplace| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>();
+        let all: u32 = rows.iter().map(|w| shops(&self.works[*w])).sum();
+        if rows.len() != f.works.len() || all < 2 { return false; }
+        for id in rows {
+            let w = &self.works[id];
+            let owes = w.tab.owes + w.loans.iter().map(|d| crate::market_day::owed(look, *d)).sum::<f64>();
+            let has = w.free(look) + w.tab.stock + w.tab.owed;
+            let part = if owes > 0.0 { ((owes - has) / owes).clamp(0.0, 1.0) } else { 0.0 };
+            let many = ((shops(w) as f64 * part).round() as u32).max(1);
+            self.fewer_by(id, many, &Word::new("works.closed.could_not_pay"), look, tray);
+        }
+        true
     }
 
     /// What has failed is empty: its purse, and often its shelves. Whoever takes it over without a penny fails with it again next month, and so did one

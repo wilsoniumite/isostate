@@ -52,6 +52,7 @@ impl Not {
             Not::Step => "a step before it cannot be made",
             Not::Makers => "nobody makes the machines",
             Not::Closed => "the trade lets nobody in",
+            Not::Small => "a shop for one family and not for a firm",
         }
     }
 }
@@ -120,7 +121,7 @@ impl Works {
         let temper = judging::Temper { hopes: 0.0, ..crate::found::temper(look, key) };
         let mind = temper.habit;
         let (coin, asks) = town_puts_in(look, town);
-        let eye = Eye { all: self, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false };
+        let eye = Eye { all: self, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
         let plain = buyers(self, look, &mind, &home.towns, good, None);
         let of_new = if plain.best() > 0.0 { vec![plain] } else { who_would(self, look, &mind, &home.towns, good) };
         for recipe in facts.find.made_by[good].iter().copied() {

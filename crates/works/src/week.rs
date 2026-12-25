@@ -214,6 +214,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
 
     // What is wanted, less what a cheaper plant under this roof will make of it.
     let s = w.shelf(main)?;
+    let roofed = crate::premises::roofed(id, w, look);
     let line = &w.lines[n];
     let cheaper: f64 = w
         .lines
@@ -222,7 +223,8 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .filter(|(k, l)| *k != n && l.cold.is_none() && l.main(facts) == main && (l.sum.each, *k) < (line.sum.each, n))
         .map(|(_, l)| l.wished * l.out(facts))
         .sum();
-    let most = line.most(facts);
+    // Benches for which no room has been found yet are of no use to anybody.
+    let most = line.most(facts) * roofed;
     let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
     let gross = line.sum.gross;
     let brings = brings_now(line, w, look);

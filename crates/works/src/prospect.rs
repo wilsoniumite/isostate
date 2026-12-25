@@ -58,6 +58,8 @@ pub struct Eye<'a> {
     pub itself: usize,
     /// They reckon with what things would cost if somebody made them in earnest.
     pub far: bool,
+    /// They think of a small shop of their own, for which one hires rooms ([`crate::premises`]).
+    pub alone: bool,
 }
 
 impl Eye<'_> {
@@ -161,6 +163,8 @@ pub struct Prospect {
     /// The plant, its ground, the first stock.
     pub bill: f64,
     pub ground: f64,
+    /// Rooms that it hires in place of walls of its own, whose rent comes off what it earns.
+    pub rooms: f64,
     pub stock: f64,
     /// Of the stock, coin to live on until those have come round who have never had such a thing;
     /// and months until then, on the mean.
@@ -273,6 +277,8 @@ pub enum Not {
     Makers,
     /// Those of the trade let nobody else in.
     Closed,
+    /// So few hands would work there that somebody has to sit among them whose own it is, and a firm cannot.
+    Small,
 }
 
 impl Not {
@@ -280,7 +286,7 @@ impl Not {
     pub fn falls_short(&self) -> u8 {
         match self {
             Not::Coin(..) => 1,
-            Not::Closed => 1,
+            Not::Closed | Not::Small => 1,
             Not::Few => 2,
             Not::Makers => 3,
             Not::Step => 4,
@@ -507,6 +513,10 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
     let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * makes / out / year + own.iter().map(|b| b.hands).sum::<f64>();
     let near = place.lode.map_or(f64::INFINITY, |l| ore_near(look, &l));
     let years = look.given(&HORIZON).min(near / (makes * mine::tonnes(look, r.main())).max(1e-9));
+    let hired = if eye.alone && hands < look.given(&SEEN_FROM) && place.lode.is_none() && own.is_empty() { crate::premises::to_hire(look, place.town, build, size) } else { None };
+    let (rooms, rent_a_year) = hired.unwrap_or((0.0, 0.0));
+    let walls = if rooms > 0.0 { crate::refit::shell_costs(look, place.town, build, size, eye.mind.patience) } else { 0.0 };
+    let ground = if rooms > 0.0 { 0.0 } else { ground };
     let mut p = Prospect {
         town: place.town,
         at: place.at,
@@ -528,15 +538,16 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         each,
         parts: run.parts,
         cartage,
-        bill: bill.coin + own.iter().map(|b| b.bill).sum::<f64>(),
+        bill: (bill.coin - walls).max(bill.coin * 0.05) + own.iter().map(|b| b.bill).sum::<f64>(),
         ground,
+        rooms,
         // With the machines that help its hands: they are bought when the walls stand.
         stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out, &eye.unheard),
         lean: 0.0,
         waits: 0.0,
         upkeep: bill.upkeep,
         months: bill.months,
-        earns: (left - each) * makes - bill.upkeep,
+        earns: (left - each) * makes - bill.upkeep - rent_a_year,
         years,
         worth: 0.0,
         back: 0.0,
@@ -794,6 +805,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         cartage: 0.0,
         bill: asked + mending,
         ground: 0.0,
+        rooms: 0.0,
         stock: sum.each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
         lean: 0.0,
         waits: 0.0,
