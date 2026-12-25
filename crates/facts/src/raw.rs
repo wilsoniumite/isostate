@@ -493,6 +493,8 @@ pub enum Measure {
     Journey,
     Month,
     TonneKm,
+    /// A day and a night under another roof.
+    Night,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

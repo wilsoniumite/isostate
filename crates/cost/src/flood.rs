@@ -80,6 +80,14 @@ pub fn wet_house(look: &Look, deep_m: f64) -> (f64, f64) {
     (falls, (deep_m * look.given(&HOUSE_WET)).min(look.given(&HOUSE_WET_MOST)))
 }
 
+/// How many houses of a row the river takes down, on the morning after. `towns` takes them out of the
+/// street and `building` tells what the flood did, and both have to speak of the same ones.
+pub fn river_takes(look: &Look, street: &land::Street, h: &land::Houses, falls: f64) -> u32 {
+    let many = h.count as f64 * falls;
+    let luck = look.luck(street.key, "which houses the river took").who(look.facts.builds[h.build].key).nth(h.built as i64);
+    (many.floor() as u32 + u32::from(luck.happens(many - many.floor()))).min(h.count)
+}
+
 /// Bridges over a stretch of river: the link, metres of it, and which build carries it there.
 pub fn bridges(look: &Look, reach: ReachId) -> Vec<(LinkId, f64, Option<BuildId>)> {
     let Some(r) = look.land.reaches.get(reach) else { return Vec::new() };
