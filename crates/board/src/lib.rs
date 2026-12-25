@@ -82,6 +82,12 @@ impl Look<'_> {
         }
     }
     fn draw_market_day(&self, town: TownId, ware: WareId) -> i32 {
+        // Rooms in the villages are let on another day than those in the town. Whoever has no roof bids for either, and on one day he would
+        // take both, since nobody hears before the evening what he has got.
+        if let facts::Ware::Room(facts::RoomKind::Lane) = self.facts.wares[ware] {
+            let streets = self.draw_market_day(town, self.facts.ware(facts::Ware::Room(facts::RoomKind::Home)));
+            return (streets + 1 + self.chance.who(self.board.towns[town].key).who(self.facts.ware_key(ware)).why("market day").below(6) as i32) % 7;
+        }
         let by_wire = matches!(self.facts.wares[ware], facts::Ware::Good(g)
             if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal));
         // Joined towns are one market for what goes by wire or pipe, and all of them for what is
@@ -229,7 +235,7 @@ pub trait Part: Send + Sync {
     /// has for hire. What else lies on the tray is carried
     /// out on the same evening. The price is the one that the bid names, the
     /// bargains are of all ages, and everybody hears of them as of any other day's
-    /// (`TREATIES.md`, 112).
+    /// (`TREATIES.md`, 115).
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) { let _ = (look, opening, tray); }
     /// When it is known who works for whom, on the same evening: landlords name their rooms, those nearest to the market place
     /// first, and everybody bids for those that he has lived in for years.
