@@ -279,6 +279,9 @@ pub(crate) struct Face {
     /// Rooms standing empty, beside all there are; and whether whoever comes for ground could put up a house
     /// before the frost.
     pub empty: f64,
+    /// The same of its streets and of the lanes of its villages, and what a room costs in each.
+    pub empties: [f64; 2],
+    pub rooms: [f64; 2],
     pub builds: bool,
     pub hungry: f64,
     pub life: f64,
@@ -934,6 +937,11 @@ impl Town {
             more: self.shelf.aisles.iter().map(|a| a.more).collect(),
             builds: crate::roofs::by_hand(ctx, self),
             empty: if town.rooms > 0 { town.rooms_empty as f64 / town.rooms as f64 } else { 0.0 },
+            empties: {
+                let of = |all: u32, empty: u32| if all > 0 { empty as f64 / all as f64 } else { 0.0 };
+                [of(town.rooms.saturating_sub(town.lane_rooms), town.rooms_empty.saturating_sub(town.lane_rooms_empty)), of(town.lane_rooms, town.lane_rooms_empty)]
+            },
+            rooms: self.shelf.rents.map(|r| r * 12.0),
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
             fever: self.fevers.iter().map(|f| f.now).fold(0.0, f64::max),
