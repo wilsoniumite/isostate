@@ -683,8 +683,11 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
         does.push(hours);
     }
     let all: f64 = does.iter().sum();
-    let part = if all > spare { spare / all } else { 1.0 };
-    for (b, does) in benches.iter_mut().zip(&mut does) { (b.full, *does, b.meant) = (*does, *does * part, b.seats * part); }
+    let part = |of: f64| if of > spare { spare / of } else { 1.0 };
+    // Those who sit there may be wanted elsewhere this week, whether or not there would have been anything for them to do here: nobody
+    // reckons an hour in the harvest as one that the loom has brought him nothing for.
+    let (part, there) = (part(all), part(benches.iter().map(|b| b.seats).sum()));
+    for (b, does) in benches.iter_mut().zip(&mut does) { (b.full, *does, b.meant) = (*does, *does * part, b.seats * there); }
     let mut left = spare - does.iter().sum::<f64>();
     if left > 1.0 {
         let mut order: Vec<usize> = (0..benches.len()).filter(|n| !benches[*n].steps.is_empty()).collect();
