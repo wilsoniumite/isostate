@@ -124,7 +124,8 @@ impl Banks {
         // sees from the banks he knows of, or has read of.
         let (notes, savers) = look.board.banks.iter().filter(|(_, b)| b.serves()).fold((0.0, 0.0), |s, (_, b)| (s.0 + b.notes.to_f64(), s.1 + b.owes_savers.to_f64()));
         let paper = if notes + savers > 0.0 { notes / (notes + savers) } else { look.given(&given::IN_NOTES) };
-        let costs = look.given(&given::SAVERS_ASK) * (lent - own).max(0.0) * (1.0 - paper) + cost::year_hours(look, b.town) * cost::wage(look, b.town, clerk);
+        let savers_ask = judging::asks(look.given(&given::SAVERS_ASK), crate::till::savers_fear(look, b.town));
+        let costs = savers_ask * (lent - own).max(0.0) * (1.0 - paper) + cost::year_hours(look, b.town) * cost::wage(look, b.town, clerk);
         Some((Coin::from_f64(own), (earns - costs) / own))
     }
 

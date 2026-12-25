@@ -695,7 +695,7 @@ fn want_card(me: &People, ctx: &Ctx, id: WantId) -> Vec<Block> {
     let mut goods: Vec<(Said, f64)> = want.goods.iter().zip(served).filter(|(_, n)| *n > 0.0).map(|(h, n)| (Said::new("people.good").with(Arg::Good(ctx.kit.goods[*h as usize].good)), n)).collect();
     goods.sort_by(|a, b| b.1.total_cmp(&a.1));
     vec![
-        Block::Shares { term: Word::new("people.want.met"), parts: met },
+        Block::Bars { term: Word::new("people.want.met"), parts: met },
         Block::Shares { term: Word::new("people.want.served"), parts: goods },
         number("people.want.short", short, Unit::Count),
     ]

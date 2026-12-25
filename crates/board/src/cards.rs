@@ -50,6 +50,8 @@ pub enum Block {
     Links { term: Word, to: Vec<(Thing, Option<Said>)> },
     /// The happenings that name it, newest first.
     Story,
+    /// Figures that stand beside one another and are no parts of a whole: a bar for each, full at 1.
+    Bars { term: Word, parts: Vec<(Said, f64)> },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

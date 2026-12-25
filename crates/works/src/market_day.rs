@@ -354,7 +354,7 @@ fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
             if !only_drives(look, l.recipe, good) { return worth; }
             // What only turns the wheels is worth no more than the hands who would turn them.
             let hour = l.sum.wages / l.sum.hands.iter().map(|h| h.1).sum::<f64>().max(1e-9);
-            worth.min(by_hand(look, l, good, 1.0) * hour / amount).max(at)
+            worth.min(by_hand(look, w.town, l, good, 1.0) * hour / amount).max(at)
         })
         .fold(0.0, f64::max)
 }

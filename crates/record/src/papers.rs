@@ -7,6 +7,7 @@
 //! kind; this page only says how much each kind matters to a reader, and compares. Nothing here goes
 //! back into the region.
 
+use crate::known::BEGINS;
 use crate::lately::PAPERS;
 use crate::told::TOP;
 use crate::{At, Figure, Item, Record, Sight, ask};
@@ -95,6 +96,9 @@ fn matters(what: What) -> (f32, f32) {
 /// Told when a parish feeds many (`state::relief`).
 const FED: &str = "state.poor.fed";
 
+/// A river that has gone back, with all that it did (`building::walls`).
+const FLOOD: &str = "building.told.flood";
+
 /// How many people a thing touches, and how hard it is on them, 1 being hunger. None where whoever
 /// told it did not say, and where it cannot be said: a law, an idea.
 fn touches(h: &Happening) -> Option<(f64, f64)> {
@@ -116,13 +120,13 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
         OnTheRoad => (first?, 1.0),
         Settlers => (first?, 0.8),
         // From how many it fell to how many.
-        TownOvertook if counts.len() == 2 => ((counts[0] - counts[1]).max(1.0), 1.1),
+        TownOvertook if counts.len() == 2 && !word.starts_with(BEGINS) => ((counts[0] - counts[1]).max(1.0), 1.1),
         HousesFell | HousesBuilt => (first? * A_FAMILY, 0.4),
-        Flood if counts.len() == 2 => {
-            let ha = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Hectares) = a { Some(*n) } else { None }).unwrap_or(0.0);
-            // A hectare feeds about one.
-            (ha + counts[0] * A_FAMILY, 1.0)
-        }
+        // By what it cost, which its teller gives as the root of years of pay in tens: water in the street
+        // is mended with a broom and some lime, and whoever loses a year's pay has a family to feed.
+        Flood if word == FLOOD => ((h.weight as f64).powi(2) * 10.0 * A_FAMILY, 1.0),
+        // The same flood, told by the town whose houses it took. The paper has them under the other.
+        Flood if word == "towns.told.river_took" => (0.0, 1.0),
         // `works` tells the size as the root of its hands in twenties.
         WorksClosed | MineSpent if h.weight > 0.3 => (hands(), 0.9),
         WorksOpened | WorksReopened => (hands(), 0.7),
@@ -132,7 +136,16 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
 
 /// The size of a piece of news that touches so many: a hundred people one's own street would talk
 /// about (0.8), a thousand are news (1.5), ten thousand stay in a history (2.3).
-fn by_people(many: f64) -> f64 { (0.75 * maths::log10(many.max(1.0)) - 0.7).max(0.0) }
+pub(crate) fn by_people(many: f64) -> f64 { (0.75 * maths::log10(many.max(1.0)) - 0.7).max(0.0) }
+
+/// Of the first of its kind, how much of a first it is. A way is one as far as it leads somewhere: the first railway from town to town
+/// changes a country, and eighty metres of paving before a mill do not.
+fn leads_somewhere(h: &Happening) -> f32 {
+    /// About half a day's walk there and back.
+    const FAR_KM: f64 = 10.0;
+    if !matches!(h.what, What::WayOpened | What::WayBettered) { return 1.0; }
+    h.said.args.iter().find_map(|a| if let Arg::Number(km, Unit::Kilometres) = a { Some((km / FAR_KM).min(1.0) as f32) } else { None }).unwrap_or(1.0)
+}
 
 /// How large a piece of news it is. Ten times the size is not ten times the news, so above
 /// the ordinary it grows with the number of digits.
@@ -146,9 +159,13 @@ pub(crate) fn size(h: &Happening, first: bool) -> f32 {
     let much = if h.what == What::PriceRan && h.of.iter().any(|t| matches!(t, Thing::Town(_))) { much * ONE_TOWN } else { much };
     // Whatever the player does is told, however small, and never pushes aside what the
     // region did by itself.
-    let size = touches(h).map_or(much * w as f32, |(many, hard)| (by_people(many) * hard) as f32) + if first { for_the_first } else { 0.0 };
+    let size = touches(h).map_or(much * w as f32, |(many, hard)| (by_people(many) * hard) as f32) + if first { for_the_first * leads_somewhere(h) } else { 0.0 };
     if h.what == What::ByHand { size.clamp(NEWS, SLIDES * 0.9) } else { size }
 }
+
+/// The weight that a happening needs to come out at this size, where it matters as much as others: the
+/// way back through [`size`], for whoever has worked out himself how many it touches and how hard.
+pub(crate) fn weight_of(size: f64) -> f32 { (if size <= 1.0 { size } else { maths::exp(size - 1.0) }) as f32 }
 
 pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
     let told = r.told.between(from, to);
@@ -217,8 +234,10 @@ fn great_ones(r: &Record, from: i32, to: i32) -> BTreeSet<u32> {
             if taken.len() == GREAT_IN_TEN_YEARS { break; }
             let h = &all[i as usize];
             let alike = taken.iter().filter(|t| t.what == h.what).count();
-            // The same thing twice, such as a hunger that lasts three years, is one event.
-            let same = taken.iter().any(|t| t.what == h.what && t.of.first() == h.of.first());
+            // The same thing twice, such as a hunger that lasts three years, is one event; and so is what the whole region went through and
+            // one of its towns in the same year.
+            let of_all = |h: &Happening| h.of.first() == Some(&Thing::Region);
+            let same = taken.iter().any(|t| t.what == h.what && (t.of.first() == h.of.first() || (of_all(t) || of_all(h)) && (t.day - h.day).abs() < calendar::DAYS_IN_YEAR));
             if alike >= OF_ONE_KIND || same { continue; }
             taken.push(h);
             out.insert(i);
@@ -301,10 +320,12 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     use What::*;
     let first = |is: fn(&Thing) -> bool| h.of.iter().find(|t| is(t)).and_then(|t| arg_of(*t));
     Some(match h.what {
-        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | OnTheRoad | BankFailed | BankShort | BankLost => vec![town(h)?],
+        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Settlers | OnTheRoad | BankFailed | BankShort | BankLost => vec![town(h)?],
+        // By its name: smallpox and famine fever are two things, and neither is the other's news.
+        Sickness => vec![town(h)?, said_arg(h, |a| matches!(a, Arg::Phrase(_)))?],
         // What the river did is one headline; that a wall held it back, or that it took some houses, is
         // said in a few words by whoever tells it.
-        Flood if h.said.word.0 == "building.told.flood" => vec![town(h)?],
+        Flood if h.said.word.0 == FLOOD => vec![town(h)?],
         WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | MineSpent | FollyFed => vec![first(|t| matches!(t, Thing::Works(_)))?, town(h)?],
         MineSunk => vec![good(h)?, town(h)?],
         GoodFirst => vec![good(h)?, town(h)?],
@@ -356,19 +377,15 @@ fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: 
     }
 }
 
-/// What was under water, and what of it there was none of is not said.
+/// What was under water, what fell and what it cost.
 fn flooded(h: &Happening) -> Option<Said> {
-    let ha = h.said.args.iter().find(|a| matches!(a, Arg::Number(n, Unit::Hectares) if *n >= 1.0))?.clone();
-    let mut counts = h.said.args.iter().filter(|a| matches!(a, Arg::Number(_, Unit::Count)));
-    let (houses, bridges) = (counts.next()?.clone(), counts.next()?.clone());
-    let any = |a: &Arg| matches!(a, Arg::Number(n, _) if *n >= 1.0);
-    let word = match (any(&houses), any(&bridges)) {
-        (false, false) => "news.body.flood",
-        (true, false) => "news.body.flood_houses",
-        (false, true) => "news.body.flood_bridges",
-        (true, true) => "news.body.flood_both",
-    };
-    Some(Said::new(word).with(ha).with(houses).with(bridges))
+    let number = |unit: Unit| h.said.args.iter().filter_map(move |a| if let Arg::Number(n, u) = a { (*u == unit).then_some(*n) } else { None });
+    let ha = number(Unit::Hectares).next()?;
+    let mut counts = number(Unit::Count);
+    let (houses, bridges, fell) = (counts.next()?, counts.next()?, counts.next().unwrap_or(0.0));
+    let cost = h.said.args.iter().find(|a| matches!(a, Arg::Coin(_)))?.clone();
+    let many = |n: f64| Arg::Number(n, Unit::Count);
+    Some(Said::new("news.body.flood").with(Arg::Number(ha, Unit::Hectares)).with(many(houses)).with(many(fell)).with(many(bridges)).with(cost))
 }
 
 /// Where a click goes: to the thing itself, and never to a project, which is over by the time
@@ -397,6 +414,7 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
     if h.what == ByHand { return Said::new("news.earned.by_hand"); }
     // A mark is passed once by each town and each good, which makes nobody the first.
     if first && !matches!(h.what, PriceRan | TownOvertook | GoodGone) { return Said::new("news.earned.first"); }
+    if h.said.word.0.starts_with(BEGINS) { return Said::new("news.earned.begins"); }
     let by_size = || number("news.earned.size", h.weight as f64, Unit::Ratio);
     match h.what {
         // How many it killed is told when it is over, by the record and not by the town.

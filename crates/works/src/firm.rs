@@ -72,6 +72,7 @@ impl Works {
         }
 
         self.goes_through(id, look);
+        self.looks_back(id, look);
         let coin = self.firms[id].free(look);
         let ends = self.firms[id].works.is_empty();
         // Wages and rents that were never paid come before the lenders, and fall due by

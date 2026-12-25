@@ -357,8 +357,10 @@ pub fn is_feed(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
 /// the works: "when only the current fails, its machines stop and its hands go on with what hands can
 /// do" (design page 10). Not so where the work itself is done by current, as in a bath of aluminium or
 /// a picture house, or where the same coal is under the kiln.
+///
+/// Nor for want of what only does the work of hands over a line, a clerk's program ([`cost::helps`]).
 pub fn only_drives(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
-    if is_feed(look, recipe, good) { return true; }
+    if is_feed(look, recipe, good) || cost::helps(look.facts, recipe, good) { return true; }
     let (r, g) = (&look.facts.recipes[recipe], &look.facts.goods[good]);
     let current = g.travels == Travels::Wire;
     (current && r.electric_kwh <= 0.0 || !current && g.burns.is_some()) && !r.fuels.contains(&good) && !r.takes.iter().chain(&r.wears).any(|t| t.0 == good)
@@ -366,7 +368,8 @@ pub fn only_drives(look: &Look, recipe: RecipeId, good: GoodId) -> bool {
 
 /// Hours that hands have to put into a run for a part of what a good should have driven: the turning of
 /// the wheels, and the work of the machines that stand still.
-pub fn by_hand(look: &Look, line: &Line, good: GoodId, share: f64) -> f64 {
+pub fn by_hand(look: &Look, town: TownId, line: &Line, good: GoodId, share: f64) -> f64 {
+    if cost::helps(look.facts, line.recipe, good) { return cost::stands_in_for(look, town, good, of(&line.sum.takes, good)) * share.clamp(0.0, 1.0); }
     let current = look.facts.goods[good].travels == Travels::Wire;
     let turns = is_feed(look, line.recipe, good) || match line.sum.power {
         board::Power::Wire => current,

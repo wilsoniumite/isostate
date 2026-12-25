@@ -67,11 +67,11 @@ pub use along::{Along, Ground, along, would_put_in};
 pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
-pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
+pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
-pub use run::{fleeting, needed};
+pub use run::{fleeting, helps, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, let_have, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
@@ -174,6 +174,10 @@ pub fn wages<R>(look: &Look, town: TownId, asks: impl FnOnce(&dyn Fn(TradeId) ->
     let wages = &page.sheet(look, town).wages;
     asks(&|trade| wages[trade.index()])
 }
+
+/// Hours of hands in a town that so much of something would stand in for which only helps by the hour ([`helps`]), less those
+/// who mind it: what whoever gets none of it does himself.
+pub fn stands_in_for(look: &Look, town: TownId, good: GoodId, much: f64) -> f64 { with(look, town, |t| run::stands_in_for(t, good, much)) }
 
 /// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
 /// times as much one on foot. There is one answer, for whoever sells a seat, lays a line or lets a

@@ -3,7 +3,7 @@
 //! answers out in the same way.
 //!
 //! Knows: what a person carries, a temper drawn once for life ([`Temper`]) and a few fading figures of
-//! what he has been through ([`Lived`]): what he lost, and what he ran short of; and one sum for each
+//! what he has been through ([`Lived`]): what he lost, what came of what he began, and what he ran short of; and one sum for each
 //! question that many ask alike.
 //! Does not know: who is asking, places, prices, the board. It cannot look anything up. Whoever asks
 //! hands in what he carries and what he has seen or heard, so nobody judges by what he cannot know.
@@ -16,14 +16,15 @@
 //!
 //! | The question | Asked by |
 //! |---|---|
-//! | How likely am I to lose this? [`expects_to_lose`], [`Lived::loses`] | banks (`till`), neighbours who lend (`lends`), buyers of shares (`stakes`), founders (`works::found`), whoever sells on trust (`cost::trust`), whoever believes a bill (`building::unforeseen`) |
+//! | How likely am I to lose this? [`expects_to_lose`], [`Lived::loses`] | banks (`till`), neighbours who lend (`lends`), buyers of shares (`stakes`), founders (`works::found`), whoever sells on trust (`cost::trust`), whoever believes a bill (`building::unforeseen`), whoever keeps coin with a bank or would (`people::purse`, `banks::till`) |
 //! | What do I ask for a year without my coin? [`asks`] | whoever lends, joins or founds |
 //! | What would those give who go without? [`would_pay`] | founders, benches, merchants |
 //! | How much of a thing do I keep, and how much coin? [`keeps`], [`keeps_at`], [`divides`] | families (`people::stores`), benches (`making`), works (`works::market_day`), what a farm holds back (`fields`), merchants (`trade::sack`) |
 //! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
 //! | What will it fetch next year, and in ten? [`Ahead`] | farmers who choose a crop, plant a wood or rear a colt (`fields::choose`), and all of the next line |
 //! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), families with corn of their own (`people::own`), merchants (`trade::sack`) |
-//! | What do I believe of a thing that I have not lived through? [`Heard`] | all of these, by way of the board (`Board::first_short`, `Board::first_lost`) |
+//! | How far can a founder's sum be believed? [`Heard::hopes`], [`Temper::hopes_of`] | whoever founds something or adds to it (`works::prospect`), and by what was told the made-up country of `works::together` |
+//! | What do I believe of a thing that I have not lived through? [`Heard`] | all of these, by way of the board (`Board::first_short`, `Board::first_lost`, `Board::hopes`) |
 //!
 //! # When something belongs here
 //!
@@ -33,13 +34,10 @@
 //!
 //! # What is to come
 //!
-//! * **Hope** (page 22): what a venture has brought beyond what its founder reckoned with, for each pound in it and year. It would be
-//!   one more figure of [`Risked`], beside what was lost, told and heard by [`Tells`] and [`Heard`] as they are, and it would move what a
-//!   founder hopes of such a thing in the one place where that is asked ([`Temper::hopes_of`]), and nowhere else. A first bit of it is there: who
-//!   begins a life of his own takes after somebody of his town who has done well ([`Temper::takes_after`]). Then that one goes.
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
 mod ahead;
+mod hope;
 mod keeps;
 mod lost;
 mod temper;
@@ -47,6 +45,7 @@ mod told;
 
 pub use ahead::{Ahead, Lies, Store};
 pub use keeps::{Costs, Kept, Lacks, Need, Of, Short, divides, keeps, keeps_at};
+pub use hope::Outcome;
 pub use lost::{Lived, ON, On, Risked, asks, expects_to_lose};
 pub use temper::Temper;
 pub use told::{Heard, Tells, Told};

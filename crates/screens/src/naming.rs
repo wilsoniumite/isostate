@@ -231,6 +231,7 @@ impl<'a> Names<'a> {
             Measure::Piece => self.words.number(n, Unit::Count),
             Measure::Mwh => self.say(Said::new("amount.mwh").with(Arg::Number(n, Unit::OfGood))),
             Measure::Journey => self.say(Said::new("amount.journeys").with(Arg::Number(n, Unit::OfGood))),
+            Measure::Night => self.say(Said::new("amount.nights").with(Arg::Number(n, Unit::OfGood))),
             Measure::Month => self.say(Said::new("amount.months").with(Arg::Number(n, Unit::OfGood))),
             Measure::TonneKm => self.say(Said::new("amount.tonne_km").with(Arg::Number(n, Unit::OfGood))),
         }

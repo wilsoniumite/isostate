@@ -175,29 +175,7 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
     }
     town.hungry_since = Some(ctx.day);
     let people: f64 = groups.iter().map(|g| g.heads() as f64).sum();
-    // Was it that food was dear, or that there was no pay to buy it with?
-    let because = ctx.kit.food.and_then(|w| {
-        let dearest = ctx.kit.wants[w]
-            .goods
-            .iter()
-            .map(|h| ctx.kit.goods[*h as usize].ware)
-            .filter_map(|ware| {
-                let line = &ctx.look.board.wares[(town.id, ware)];
-                // By what the last market says, and not by a crumb that went at a mad price.
-                let (now, slow) = (line.told.or(line.price)?.to_f64(), line.slow?.to_f64());
-                (slow > 0.0 && line.sold.is_some()).then_some((ware, now / slow, line.sold.to_f64() * now))
-            })
-            .max_by(|a, b| a.2.total_cmp(&b.2));
-        match dearest {
-            Some((ware, times, _)) if times > 1.25 => Some(Said::new("people.hunger.dear").with(Arg::Ware(ware)).with(Arg::Number(times, Unit::Ratio))),
-            Some(_) => {
-                let able: f64 = groups.iter().map(|g| (g.able.own + g.able.other) as f64).sum();
-                let free: f64 = groups.iter().map(|g| g.idle()).sum();
-                (able > 0.0 && free / able > 0.15).then(|| Said::new("people.hunger.no_work").with(Arg::Number(free / able, Unit::Share)))
-            }
-            None => Some(Said::new("people.hunger.no_food")),
-        }
-    });
+    let because = ctx.kit.food.and_then(|w| why_hungry(ctx, town, groups, w));
     out.tray.tell(Happening {
         day: ctx.day,
         what: What::Hunger,
@@ -207,4 +185,31 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
         because,
         weight: (hungry * people / 500.0) as f32,
     });
+}
+
+/// What is lacking where people go hungry: food, and then coin for it. First how long all that lies in the stores of
+/// the town and its land would last, whoever it belongs to; then whether what people mostly eat has grown dear; then
+/// whether there is no work to buy it with. A pound of tallow at a mad price has starved nobody.
+fn why_hungry(ctx: &Ctx, town: &Town, groups: &[Group], food: usize) -> Option<Said> {
+    let line = |good: GoodId| &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
+    let need: f64 = groups.iter().map(|g| g.wants[food].least as f64).sum();
+    let fills = cost::eaten_at_home(ctx.look.facts);
+    let stored: f64 = ctx.look.facts.goods.ids().map(|g| line(g).stored.to_f64() * fills[g.index()]).sum();
+    let weeks = stored * calendar::DAYS_IN_YEAR as f64 / 7.0 / need.max(1e-9);
+    if weeks < ctx.given(&STORES_BARE) { return Some(Said::new("people.hunger.stores").with(Arg::Number(weeks, Unit::Weeks))); }
+    // Of all that fills here, what most of it came of.
+    let mostly = ctx.kit.wants[food].goods.iter().filter_map(|h| {
+        let k = &ctx.kit.goods[*h as usize];
+        let l = line(k.good);
+        // By what the last market says, and not by a crumb that went at a mad price.
+        let (now, slow) = (l.told.or(l.price)?.to_f64(), l.slow?.to_f64());
+        let ate = l.sold.to_f64() * k.serves.iter().find(|s| s.0 == food).map_or(0.0, |s| s.1);
+        (slow > 0.0 && ate > 0.0).then_some((k.ware, now / slow, ate))
+    });
+    let Some((ware, times, _)) = mostly.max_by(|a, b| a.2.total_cmp(&b.2)) else { return Some(Said::new("people.hunger.no_food")) };
+    if times > 1.25 { return Some(Said::new("people.hunger.dear").with(Arg::Ware(ware)).with(Arg::Number(times, Unit::Ratio))); }
+    let able: f64 = groups.iter().map(|g| (g.able.own + g.able.other) as f64).sum();
+    let free: f64 = groups.iter().map(|g| g.idle()).sum();
+    if able > 0.0 && free / able > 0.15 { return Some(Said::new("people.hunger.no_work").with(Arg::Number(free / able, Unit::Share))); }
+    Some(Said::new("people.hunger.no_coin").with(Arg::Number(weeks, Unit::Weeks)))
 }

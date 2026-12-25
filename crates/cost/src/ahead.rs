@@ -101,10 +101,12 @@ pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
     (had / dear, dear)
 }
 
-/// Of all that was asked for at the price of the day to be used, the part that was had. Those who came to fill their stores do not
-/// count, whether they got anything or not: whoever would lie in for ten weeks and finds the shelf empty has not
-/// run short, and if he took it for that he would lie in for more the next time.
+/// Of all that was asked for at the price of the day to be used, the part that was had. Whoever came to fill his store and went without does
+/// not count: he would lie in for ten weeks and finds the shelf empty, but he has not run short, and if he took it for that he would lie in for
+/// more the next time. Whoever did fill his store counts among those who were served. It was there at that price, and anybody might have had it
+/// for the week. (Until 25 December 2026 he did not count either, and a market on which nearly all bought for the store
+/// and one buyer for the week went without was one on which there had been nothing at all.)
 pub fn part_had(line: &WareLine) -> f64 {
-    let (sold, lacks) = ((line.sold - line.kept).to_f64(), (line.unmet - line.to_keep).to_f64().max(0.0));
+    let (sold, lacks) = (line.sold.to_f64(), (line.unmet - line.to_keep).to_f64().max(0.0));
     if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 }
 }

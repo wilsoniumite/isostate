@@ -17,6 +17,7 @@ use facts::{Medium, Travels};
 pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) {
     let who = Party::Works(id);
     w.touched = look.day;
+    crate::came::month(w, look);
     w.accounts.turn();
     let (Some(purse), Some(store)) = (w.purse, w.store) else { return };
     // A lender who took everything has the purse and the shelves now. The place opens

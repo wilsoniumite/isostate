@@ -56,6 +56,7 @@
 //!   give up a part at a time, and a cold one is lit again before a new one pays.
 
 mod begin;
+mod came;
 mod card;
 mod commons;
 mod demand;
@@ -97,6 +98,7 @@ mod year;
 
 pub use given::{GIVENS, SEES_FAR};
 pub use open::{Usual, among_the_houses, of_an_age};
+pub use came::Promised;
 pub use memory::{Daring, Origin};
 pub use usual::OldYear;
 pub use ventures::Venture;
@@ -366,7 +368,8 @@ impl Works {
                 // that will be left with it. One that stands still is counted by nobody, and
                 // has to be added.
                 // Whoever began it because he hopes more of such things than others goes on hoping.
-                let hopes = self.firms[w.firm].temper.hopes_of(look.givens, key_of(&look.facts.goods[r.main()].family));
+                let f = &self.firms[w.firm];
+                let hopes = self.hopes_of(look, &f.temper, f.home, board::LivesOn::Business, Some(w.firm), key_of(&look.facts.goods[r.main()].family));
                 let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 }) * hopes;
                 if price <= 0.0 { continue; }
                 let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;

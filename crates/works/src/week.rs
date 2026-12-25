@@ -284,21 +284,23 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What stands still for want of current or hay is done by hands, and takes longer. As much as there is
     // current for is done with it all the same: a mill that gets three quarters of its current grinds
     // three quarters of its corn, and only the last quarter is turned by hand.
-    let (mut by_hands, mut still, mut lacks) = (0.0f64, 0.0f64, None);
+    let (mut by_hands, mut still, mut cranks, mut lacks) = (0.0f64, 0.0f64, 0.0f64, None);
     for (good, amount) in &line.sum.takes {
         if *amount <= 0.0 || amount * runs * (ONE as f64) < 1.0 || !only_drives(look, line.recipe, *good) { continue; }
         let Some(k) = w.shelf(*good) else { continue };
         let there = w.shelves[k].drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
         let short = 1.0 - there / (amount * runs);
         if short <= 0.0 { continue; }
-        by_hands += by_hand(look, line, *good, short);
+        by_hands += by_hand(look, w.town, line, *good, short);
         if short > still { (still, lacks) = (short, Some(*good)); }
+        if !cost::helps(facts, line.recipe, *good) { cranks = cranks.max(short); }
     }
     if still > 0.0 {
         let slow = slower(line, by_hands / still);
         runs *= 1.0 - still + still * slow;
-        // Nobody is kept at the crank whose wage is more than what he turns out is worth.
-        if (brings - (gross - line.sum.wages)) * slow < line.sum.wages { fed = fed.min(1.0 - still); }
+        // Nobody is kept at the crank whose wage is more than what he turns out is worth. But nobody goes home because the
+        // master writes his letters himself.
+        if (brings - (gross - line.sum.wages)) * slow < line.sum.wages { fed = fed.min(1.0 - cranks); }
         w.lacks = w.lacks.or(lacks);
     }
 
@@ -360,11 +362,11 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let from_vat = wants.min(shelf.drawn);
         shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
         let rest = wants - from_vat;
-        let take = if hard && !drives {
-            rest
-        } else if hard {
+        let take = if drives {
             // What the horse has not had today it does not want tomorrow as well.
             rest.min(has)
+        } else if hard {
+            rest
         } else {
             // Wear that was put off is made good as soon as the new tools are there.
             let all = rest + shelf.owed;

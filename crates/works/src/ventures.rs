@@ -2,6 +2,7 @@
 //! nobody who decides.
 
 use crate::Works;
+use crate::came::Promised;
 use crate::market_day::{owed, unpaid};
 use crate::memory::{Origin, Workplace};
 use crate::sums::brings_now;
@@ -21,6 +22,8 @@ pub struct Venture {
     pub state: WorksState,
     /// None for what stood on the first day.
     pub origin: Option<Origin>,
+    /// What was promised of what somebody founded there, and what it has kept.
+    pub promised: Option<Promised>,
     pub mine: bool,
     /// The founder's: price, what a run costs, what it should earn of a pound in a year.
     pub told: Option<[f64; 3]>,
@@ -30,6 +33,7 @@ pub struct Venture {
     pub waits: f64,
     pub fears: f64,
     pub busy: f64,
+    pub lacks: Option<GoodId>,
     pub able: f64,
     pub fed: f64,
     /// Whether it wants to make at least a tenth of what it could.
@@ -78,6 +82,7 @@ impl Works {
             shops: w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum(),
             state: w.state,
             origin: w.origin,
+            promised: w.promised.clone(),
             mine: w.lode.is_some(),
             told: w.told.as_ref().map(|t| [t.price_left, t.price_left - t.lines.last().copied().unwrap_or(0.0), t.back]),
             brings: main.map_or(0.0, |l| brings_now(l, w, look) / l.out(look.facts).max(1e-12)),
@@ -85,6 +90,7 @@ impl Works {
             waits: f.temper.patience(),
             fears: f.fears(look),
             busy: w.busy(look.facts),
+            lacks: w.lacks,
             able: main.map_or(0.0, |l| l.able),
             fed: main.map_or(0.0, |l| l.fed),
             wants: main.is_some_and(|l| l.wished > 0.1 * l.most(look.facts)),

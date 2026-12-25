@@ -9,7 +9,7 @@
 //! place elsewhere goes there before he lays out his coin, and reckons with what he finds and what is told there.
 //!
 //! And everybody is wrong in a way of his own (`judging::Temper::hopes_of`): what he looks at he sees as somebody who hopes much of such
-//! things, or little. So a thing that does not pay at the prices of today still catches the eye of a few, and once in a while one of
+//! things, or little; and as somebody who has heard what came of the works of others beside what their founders had promised ([`crate::came`]). So a thing that does not pay at the prices of today still catches the eye of a few, and once in a while one of
 //! them builds it.
 //!
 //! **Few see further** ([`SEES_FAR`]). Iron wants coal, and coal is dear because nobody makes iron. What each would cost if it were
@@ -195,7 +195,11 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let who = match founder.whose { Whose::Firm(id) => look.chance.who(all.firms[id].key), Whose::Group(_) => luck };
     let unheard: Vec<IdeaId> = taking::not_thought_of(look, founder.town, who).into_iter().filter(|i| !has(i)).collect();
     let far = luck.why("sees far").happens(look.given(&SEES_FAR));
-    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, temper, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
+    let hoped = match founder.whose {
+        Whose::Group(id) => hoped(all, look, &temper, founder.town, look.board.groups[id].lives_on, None),
+        Whose::Firm(id) => hoped(all, look, &temper, founder.town, LivesOn::Business, Some(id)),
+    };
+    let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, hoped, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     if eye.coin < 1.0 { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
@@ -580,10 +584,9 @@ pub fn first(all: &Works, look: &Look, town: TownId, good: GoodId) -> Vec<First>
     let Some(home) = Place::town(look, town) else { return Vec::new() };
     let key = look.board.towns[town].key;
     // Somebody who hopes neither more nor less than his sums say.
-    let temper = Temper { hopes: 0.0, ..temper(look, key) };
-    let mind = temper.habit;
+    let mind = temper(look, key).habit;
     let (coin, asks) = town_puts_in(look, town);
-    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), temper, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
+    let eye = Eye { all, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), hoped: Vec::new(), itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
     let ways: Vec<(RecipeId, BuildId)> = look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, town, *r).map(|b| (*r, b))).collect();
     let mut out = Vec::new();
     for buyers in who_would(all, look, &mind, &home.towns, good) {

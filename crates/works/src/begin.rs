@@ -336,6 +336,9 @@ impl Works {
             if w.joined.len() > JOINED { w.joined.remove(0); }
             self.begun_beside(day, 1);
         }
+        let founds = b.new_works || b.prospect.buys.is_some() || b.prospect.by != Party::Firm(b.firm);
+        let mines: Vec<WorksId> = b.mines.iter().map(|m| m.0).collect();
+        self.promises(b.works, &b.prospect, founds, &mines, look);
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
         if b.prospect.refits { self.refit(b, had, from, look, tray) } else if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
@@ -596,6 +599,7 @@ impl Works {
             gift: None,
             told: None,
             origin: None,
+            promised: None,
             lacks: None,
             old: Vec::new(),
             short: 0,

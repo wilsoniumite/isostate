@@ -94,7 +94,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     // Its market serves those on its land as well.
     if t.country > 0 { out.push(line(c, "town.country", c.num(f64::from(t.country), Unit::Count), figures::ALL_PEOPLE, At::Town(id))); }
     if let Some(l) = b.living.get(id) {
-        out.push(line(c, "term.real_wage", c.num(f64::from(l.real_wage), Unit::Ratio), figures::REAL_WAGE, At::Town(id)));
+        out.push(line(c, "term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, figures::REAL_WAGE, At::Town(id)));
         out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
         if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
         if l.hungry > 0 { out.extend(hungry_since(c, id)); }

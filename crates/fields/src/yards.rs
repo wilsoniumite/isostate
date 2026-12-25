@@ -51,6 +51,8 @@ pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: Store
         let mut takes: Vec<(GoodId, Amount)> = Vec::with_capacity(y.takes.len());
         for (g, n) in &y.takes {
             if cost::needed(look.facts, kind.recipe, *g) { takes.push((*g, whole(*n))); continue; }
+            // A program that writes the bills: as much of it as there is, and the farmer writes the rest himself.
+            if cost::helps(look.facts, kind.recipe, *g) { takes.push((*g, whole(*n).min(look.books.has(store, *g)))); continue; }
             let k = y.owed.iter().position(|o| o.0 == *g).unwrap_or_else(|| { y.owed.push((*g, 0.0)); y.owed.len() - 1 });
             let all = (*n * runs + y.owed[k].1) as f64;
             let now = all.min(look.books.has(store, *g).to_f64()).max(0.0);

@@ -37,7 +37,7 @@ fn line(b: &Bank) -> BankLine {
         refused: b.refused,
         stopped: c.claims.is_some(),
         gone: b.gone,
-        lived: [judging::On::Safe, judging::On::Venture].map(|on| b.lived.risked(on)),
+        lived: BankLine::RISKS.map(|on| b.lived.risked(on)),
         put_in: b.put_in,
     }
 }
@@ -109,6 +109,10 @@ impl Bank {
                 if self.lends[at(kind)] > 0.0 && self.lends[at(kind)] < 1.0 { blocks.push(fact(term, self.lends[at(kind)], Unit::Share)); }
             }
         }
+        if !self.shut_in.is_empty() {
+            blocks.push(fact("banks.card.shut_in", self.shut_in.iter().map(|s| s.owed).sum::<Coin>().to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.shut_in_good", c.shut_in.to_f64(), Unit::Pounds));
+        }
         if c.all_doubt().is_some() { blocks.push(fact("banks.card.doubt", c.all_doubt().to_f64(), Unit::Pounds)); }
         // A house that is shut promises nothing any more, and nobody can come for anything.
         if self.door == Door::Open {
@@ -123,7 +127,7 @@ impl Bank {
             for (kind, term) in [(LoanKind::Safe, "banks.card.others_safe"), (LoanKind::Venture, "banks.card.others_venture")] {
                 blocks.push(fact(term, look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind))), Unit::ShareAYear));
             }
-            blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
+            blocks.push(Block::Fact(Fact { term: Word::new("banks.card.savers_ask"), value: Value::Number(self.savers_ask(look), Unit::ShareAYear), parts: if self.savers_fear > 0.0005 { vec![(Word::new("banks.card.savers_wait"), look.given(&given::SAVERS_ASK)), (Word::new("banks.card.savers_fear"), self.savers_fear)] } else { Vec::new() }, measure: None }));
         }
 
         let mut owing: Vec<(Coin, Party, Coin)> = look.books.is_owed(who).into_iter().filter_map(|id| {

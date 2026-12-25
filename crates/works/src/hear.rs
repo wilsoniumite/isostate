@@ -177,6 +177,8 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 let amount = t.amount.to_f64();
                 w.accounts.month.goods += t.coin.to_f64();
                 w.tab.owes += t.later.to_f64();
+                // The looms that its founder had counted among the outlay.
+                if w.promised.is_some() && w.lines.iter().any(|l| l.sum.helps.iter().any(|h| h.good == good)) && let Some(p) = &mut w.promised { p.buys_machines(t.coin.to_f64()); }
                 road::passes(w, good, amount, false, t.seller, look);
                 let Some(s) = w.shelf(good) else { continue };
                 let shelf = &mut w.shelves[s];

@@ -28,6 +28,9 @@
 "people.hunger.dear" = "The price of {0} is {1} times the usual"
 # {0} share of the hours for hire that nobody hires
 "people.hunger.no_work" = "{0} of the workers have no work to buy it with"
+# {0} weeks
+"people.hunger.stores" = "All the food in the stores of the town and its farms would last {0}"
+"people.hunger.no_coin" = "There is food for {0} in the stores, and they have too little coin for it"
 "people.hunger.no_food" = "There is no food for sale"
 # {0} the good, {1} the town
 "people.first_made" = "The first {0} made and sold in {1}"
@@ -194,9 +197,11 @@
 "people.asks.fear" = "for fear of losing it"
 "people.card.hopes" = "Hope that it brings"
 "people.card.times" = "{0} times what is promised"
-"tip.people.card.hopes" = "Some always think better of a plan than they are told, and some worse. Everybody is wrong in a way of his own, for as long as he lives. The young hope as somebody does who has done well before their eyes."
+"tip.people.card.hopes" = "Some always think better of a plan than they are told, and some worse. Everybody is wrong in a way of his own, for as long as he lives. What they hear of other works moves what they expect of one that they begin themselves, and not this."
 "people.card.loses_loans" = "Reckon to lose on loans"
 "tip.people.card.loses_loans" = "Of every pound lent for a year on something that has yet to be built. They begin with what attorneys say, and go by what they have lost themselves."
+"people.card.loses_bank" = "Reckon to lose at a bank"
+"tip.people.card.loses_bank" = "Of every pound that lies with a bank for a year. They believe that it is safe there until a bank shuts of which they hear. If that is worth the walk beside what the bank pays, they fetch their coin and keep it in the drawer."
 "people.card.ground_kept" = "How well it is kept"
 "tip.people.card.ground_kept" = "How much of the work that their ground asked for they have done lately. What is left undone goes to those who did it, and a family that cannot keep its ground lets some of it go."
 "people.card.live_from" = "What they live from"
@@ -246,7 +251,7 @@
 
 "people.want.met" = "How well it is met"
 "tip.people.want.met" = "Beside as much as anybody has a use for, by what people live on."
-"people.want.served" = "What serves it"
+"people.want.served" = "What it is met with"
 "tip.people.want.served" = "Any good that serves will do, each at so much for its price. When one grows dear, people turn to the next."
 "people.want.short" = "Have less than the least"
 

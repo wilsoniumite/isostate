@@ -111,6 +111,8 @@ pub struct Workplace {
     /// None for what stood on the first day or was put there by the player, for a pit dug along with somebody's furnace, and for
     /// whoever joins a row of small works that is there already.
     pub origin: Option<Origin>,
+    /// What was promised of it, or of the part of it that somebody founded, and what it has kept since ([`crate::came`]).
+    pub promised: Option<crate::came::Promised>,
     /// The last thing that kept it from making more.
     pub lacks: Option<GoodId>,
     /// Tools and machines worn out in its service, until they are sold for what is in them.

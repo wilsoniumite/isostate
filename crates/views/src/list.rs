@@ -128,6 +128,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("power", F::Work, D::Ground).of("power").ink(5).by_ratio().empty("view.empty.no_power"),
     view("lending", F::Work, D::Discs).of("deposits_loans").ink(3).whole(drawn!(folk::lending)).says(folk::says_lending).empty("view.empty.no_banks"),
     view("fears_loss", F::Work, D::Ground).of("fears_loss").ink(2).even(),
+    view("heard_hope", F::Work, D::Ground).of("heard_hope").sides(),
     view("on_trust", F::Work, D::Discs).of("on_trust").ink(2).empty("view.empty.nobody_owes"),
     // Ways.
     view("traffic", F::Ways, D::Flows).of("traffic").may(GOOD_OR_WAY).whole(drawn!(roads::traffic)).says(roads::says_way).empty("view.empty.no_traffic"),
