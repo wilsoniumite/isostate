@@ -143,6 +143,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
     quays(&world, &setup);
+    trams(&world);
     loads(&world, &setup);
     about(&world, &setup);
     stopped.map_or(Ok(()), Err)
@@ -197,6 +198,16 @@ fn about(world: &World, setup: &Setup) {
     for c in &board.came_to {
         let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
         println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
+}
+
+/// What each council makes of rails in its streets.
+fn trams(world: &World) {
+    let board = world.board();
+    println!("\nTrams: how long a line would be, how many would ride in a day, what the fares would leave in a year, what it costs, what the council could pay, and what speaks against it");
+    for (town, line) in board.towns_alive() {
+        let t = world.tram_thought(town);
+        println!("  {:<16} {:>5.1} km {:>7.0} a day {:>8.0} a year for {:>9.0}, could pay {:>9.0}  {:?}", line.name, t.sum.km, t.sum.a_day, t.sum.takes, t.sum.cost, t.bears, t.end);
     }
 }
 
