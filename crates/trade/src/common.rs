@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use ways::Rates;
 
 pub(crate) const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
+pub(crate) const MONTH: i32 = 30;
 /// The board counts the last thirty days as a month.
 pub(crate) const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
 pub(crate) const NO_FAMILY: u8 = u8::MAX;
@@ -39,6 +40,20 @@ pub(crate) struct Crowd {
     pub takes: f32,
     pub vain: f32,
     pub new: [f32; 2],
+}
+
+/// A load that some merchant has sent to a town. Where it left everybody saw it go; elsewhere they hear of it with the news from there.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Load { pub to: TownId, pub good: GoodId, pub from: TownId, pub sent: Day, pub comes: Day, pub by: MerchantId, pub much: f32 }
+
+/// What a merchant has heard of the loads of all merchants that go to a town.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Coming {
+    /// Measures a week that are to come in until his own could be there, beyond what came in a week in the month before the last price that he
+    /// has heard from there: that price has the usual loads in it, and not these.
+    pub more: f64,
+    /// How many others have sent any there in that month or since.
+    pub others: usize,
 }
 
 /// Whoever carries for a town.
@@ -69,6 +84,8 @@ pub(crate) struct Common {
     /// What stands in for what in a horse's manger.
     pub manger: crate::manger::Manger,
     pub crowd: Cross<TownId, GoodId, Crowd>,
+    /// Every load of the last weeks, in the order of where they go and what they are.
+    pub loads: Vec<Load>,
     /// From each town to those a merchant there keeps an eye on.
     pub legs: Table<TownId, Vec<Leg>>,
     /// By town and then by town: what a tonne costs by ways that are open all the year, where the usual
@@ -218,6 +235,10 @@ impl Common {
                 });
             }
         }
+        // So long as somebody may still hear of it, and a month beyond that.
+        let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
+        self.loads.retain(|l| l.comes > old);
+        self.loads.sort_by_key(|l| (l.to, l.good, l.from, l.sent, l.by, l.comes, l.much.to_bits()));
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
@@ -243,6 +264,32 @@ impl Common {
 
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
+    }
+    /// What a merchant who is at home in one town has heard of the loads that go to another, he who would send one that is so many weeks
+    /// under way.
+    ///
+    /// Of his own town he knows what left it this morning. Of any other he knows what the last letter from there told, so two who see one gap
+    /// from two sides both send, and in some weeks too much comes. What has come in by the day on which the price was written that he goes by is in
+    /// that price already.
+    pub fn coming(&self, look: &Look, home: TownId, me: MerchantId, to: TownId, good: GoodId, weeks: f64) -> Coming {
+        let knows = |t: TownId| if t == home { look.day } else { letters_until(look, t, home) };
+        let written = knows(to);
+        // Before there has been a week of trade nobody can say what usually comes.
+        let month = (written - self.begun).clamp(0, MONTH);
+        let there = look.day + (weeks * 7.0).ceil() as i32;
+        let (mut usual, mut comes) = (0.0, 0.0);
+        let mut others: Vec<MerchantId> = Vec::new();
+        let at = self.loads.partition_point(|l| (l.to, l.good) < (to, good));
+        let mut last = None;
+        for l in self.loads[at..].iter().take_while(|l| l.to == to && l.good == good) {
+            let known = match last { Some((from, day)) if from == l.from => day, _ => knows(l.from) };
+            last = Some((l.from, known));
+            if l.sent > known || written - l.comes >= month.max(1) { continue; }
+            if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
+            if l.by != me && !others.contains(&l.by) { others.push(l.by); }
+        }
+        let a_week = |much: f64, days: i32| much * 7.0 / days.max(7) as f64;
+        Coming { more: if month < 7 { 0.0 } else { (a_week(comes, there - written) - a_week(usual, month)).max(0.0) }, others: others.len() }
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
     /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go

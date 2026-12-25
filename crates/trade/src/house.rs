@@ -256,7 +256,7 @@ pub(crate) struct Out {
 
 pub(crate) enum Event {
     /// Handed to the carriers of one of the two towns, for this place on the cart.
-    Sent { from: TownId, to: TownId, way: crate::legs::Way, good: GoodId, tonnes: f64 },
+    Sent { load: crate::common::Load, way: crate::legs::Way, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
     /// A merchant means to buy so much there today, at the price of last week.
     Bids { town: TownId, good: GoodId, much: f64 },

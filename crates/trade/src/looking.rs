@@ -95,7 +95,8 @@ impl House {
         let Some(g) = best else { return };
         let (papers, coin) = self.first_weeks(&g, self.lays_out(look) / look.given(&STARTS).max(1.0), look, common);
         if papers * coin < 1.0 { return; }
-        self.shelves[at].sells += (g.a_week * coin * 7.0 / look.given(&LOOKS_DAYS).max(7.0)) as f32;
+        self.shelves[at].sells += (g.a_week * coin * var("BM_PART", 1.0)) as f32;
+        if var("BM_COIN", 1.0) > 0.0 && let Some(d) = self.desk_in(g.from) { self.desks[d].outlay += (g.a_week * coin * var("BM_PART", 1.0) * g.lands_at) as f32; }
     }
 
     /// Every gap between home and one of the towns near by that would pay it to begin something new, the best first.
@@ -146,11 +147,19 @@ impl House {
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
         let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
-        let crowd = common.crowd(to, good);
-        let missing = closes - crowd.road / (way.weeks + 1.0);
-        // One of the shelves may be his own.
-        let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
-        let a_week = look.given(&ENTRY) * missing / (crowd.shelves as f64 + if own { 0.0 } else { 1.0 }).max(1.0);
+        let coming = common.coming(look, self.home(), self.id, to, good, way.weeks);
+        let a_week = if var("BM_OLD", 0.0) > 0.0 {
+            let crowd = common.crowd(to, good);
+            let missing = closes - crowd.road / (way.weeks + 1.0);
+            // One of the shelves may be his own.
+            let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
+            look.given(&ENTRY) * missing / (crowd.shelves as f64 + if own { 0.0 } else { 1.0 }).max(1.0)
+        } else {
+            let own = self.desk_in(to).is_some_and(|d| self.find(good, d as u8).is_ok());
+            let shelves = common.crowd(to, good).shelves as f64 + if own { 0.0 } else { 1.0 };
+            let many = if var("BM_SHELVES", 0.0) > 0.0 { shelves.max(1.0) } else { coming.others as f64 + 1.0 };
+            look.given(&ENTRY) * (closes - coming.more) / many
+        };
         if a_week <= 0.0 { return Err(Says::OthersAtIt); }
         Ok(Gap { good, from, to, a_week, gains: gap * a_week, lands_at, fetches, weeks: way.weeks })
     }
@@ -285,4 +294,9 @@ impl House {
             }
         }
     }
+}
+
+pub(crate) fn var(name: &str, or: f64) -> f64 {
+    static ALL: std::sync::OnceLock<Vec<(String, f64)>> = std::sync::OnceLock::new();
+    ALL.get_or_init(|| std::env::vars().filter(|v| v.0.starts_with("BM_")).filter_map(|v| Some((v.0, v.1.parse().ok()?))).collect()).iter().find(|v| v.0 == name).map_or(or, |v| v.1)
 }
