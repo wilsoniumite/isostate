@@ -1085,11 +1085,13 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
   the most when one goes out.
 * A long pull along the land by a key runs before the fine patches at the edge one goes to.
-* A picture costs more while the eye moves, since fine patches are seen where coarse ones stood and patches change places by degrees. The two wide sheets of
-  shadow take turns since 25 December and only one of two changing patches throws into them: told to draw, the middle picture of `--flight` takes 3.25
-  thousandths of a second in 1754 where it took 3.75, and 6.0 for 7.2 in 2015. What is left of it is gathering for the eye and the two near
-  sheets, and what the driver does with some 2,400 orders. Threads of their own cost what they save, and one line for a patch seen all of
-  it helps nothing, for hardly any is.
+* **A picture still costs more while the eye moves**, since fine patches are seen where coarse ones stood and patches change places by degrees. The two
+  wide sheets of shadow take turns since 25 December and only one of two changing patches throws into them. That helps less than was hoped.
+  `--flight`, the same program with and without it by turns, ten runs each on a busy computer, middle one of the ten, thousandths of a second: the whole middle picture
+  9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
+  ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
+  1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
+  with some 2,400 orders. Tried and left out: threads of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
 * Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
   (`Stage::under`, `looks/just_opened.txt`).
 
