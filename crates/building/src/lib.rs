@@ -48,6 +48,8 @@
 //!   its owners on their shares.
 //! * Every way that was made and not worn is a site, `SiteUse::Way`, in its owner's name.
 //! * What the player has closed is not laid again by anybody here.
+//! * What would pay for a whole town and its council has no coin for stands on `Board::town_works`, and is begun on
+//!   `Call::GoAhead`, with what the council has laid by.
 
 mod account;
 mod begin;
@@ -92,9 +94,12 @@ pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
 pub use old::{OldWays, Tie, Worn};
 pub use round::among_houses;
+pub use parish::{NoQuay, QuayThought};
+pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
 pub use traffic::Pair;
+pub use trams::{NoTram, TramSum, TramThought};
 pub use usual::usual;
 
 use account::Account;
@@ -172,6 +177,8 @@ pub struct Building {
     over: BTreeMap<WayKindId, Beside>,
     /// When somebody last walked a road round a town, and what it had been hoped to bring beside its cost.
     rounds: BTreeMap<TownId, (Day, f32)>,
+    /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
+    town_works: Vec<board::TownWork>,
     tolling: BTreeMap<LinkId, Tolling>,
     costs_a_year: BTreeMap<LinkId, f32>,
     /// Years without repair.
@@ -234,9 +241,22 @@ impl Building {
         told
     }
 
-    /// Why a way was laid, as whoever laid it said.
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
+    /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.
+    pub fn bill_of(&self, look: &Look, id: ProjectId) -> Option<(BillParts, f64, f64)> {
+        let p = self.project(id)?;
+        Some((p.bill_in_parts(look), p.purse.map_or(0.0, |x| look.books.can_pay(x).to_f64()), p.to_begin(look)))
+    }
+    /// What was built on a site, and how much of it.
+    pub fn built_there(&self, look: &Look, site: SiteId) -> Option<(BuildId, f64)> {
+        self.also_built.get(&site).copied().or_else(|| begin::main_part(look, &self.past.get(self.of_site.get(&site)?)?.what))
+    }
+    /// What somebody makes of the waterside of a town ([`QuayThought`]).
+    pub fn quay_thought(&self, look: &Look, town: TownId) -> QuayThought { self.thinks_of_a_quay(look, town) }
+    /// What somebody makes of rails in the streets of a town.
+    pub fn tram_thought(&self, look: &Look, town: TownId) -> TramThought { self.thinks_of_a_tram(look, town) }
+    /// Why a way was laid, as whoever laid it said.
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.of_link.get(&link).and_then(|p| self.past.get(p)).map(|a| &a.why) }
 
     pub(crate) fn new_id(&mut self) -> ProjectId {
@@ -336,7 +356,7 @@ impl Part for Building {
         for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
         for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
         let lanes = self.village_lanes(look);
-        if self.traffic.pairs.is_empty() || look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic = Traffic::count(look); }
+        if look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic.a_month_on(look); }
         // Each project looks only at the board and at itself.
         let today = project::Today::of(look);
         let (live, naps) = (&mut self.live, &mut self.naps);

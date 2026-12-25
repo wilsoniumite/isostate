@@ -64,14 +64,14 @@ mod year;
 
 pub use ahead::{holds_until, lays_in, part_had, runs_short, wastes};
 pub use along::{Along, Ground, along, would_put_in};
-pub use dams::{DamFor, DamSite, Lake, best_dam, dam_at, dam_kw, lake};
+pub use dams::{DamFor, DamSite, Lake, Plant, best_dam, dam_at, dam_kw, fall_behind, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
-pub use run::{fleeting, helps, needed};
+pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, let_have, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
@@ -341,12 +341,16 @@ pub struct RunCost {
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None))
+    with(look, ask.town, |t| run::run(t, ask, None, &[]))
+}
+/// The same for somebody who has asked for some things in vain, and turns his wheels with something else.
+pub fn run_without(look: &Look, ask: &RunAsk, lacks: &[GoodId]) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, None, lacks))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel), &[]))
 }
 
 /// A machine that whoever builds has on the ground for a while. It is hired: they pay what
@@ -559,6 +563,30 @@ pub fn lends_at(look: &Look, town: TownId, kind: facts::LoanKind) -> Option<f64>
     let banks = look.board.banks.iter().filter(|(_, b)| b.serves() && b.own.is_some() && b.till.is_some() && near(b.town));
     banks.map(|(_, b)| b.asks[kind] as f64).filter(|a| *a > 0.0).min_by(f64::total_cmp)
 }
+/// The most that a house which owns so much has out with one and the same borrower, whatever he brings.
+pub fn to_one_name(look: &Look, owns: Coin) -> f64 { owns.to_f64().max(0.0) * look.given(&given::ONE_NAME) }
+
+/// What banks would put into one thing that is built in a town, however large it is and however good: the ones there and those of the other
+/// towns from which a road leads there, each no more than it lends to one name. Those elsewhere send at once no more than half of what lies
+/// in their till (`banks::together`). Whoever draws up a plan goes by this, and the banker who reads it by the same, or
+/// companies are founded that no lender may give what they were founded on.
+pub fn lent_to_one(look: &Look, town: TownId) -> f64 {
+    let kind = facts::Ware::LOANS.iter().position(|k| *k == facts::LoanKind::Venture).unwrap_or(0);
+    // A house that lends on no such thing today, or would have to ask more than the law lets it for the ride, puts nothing in.
+    let lends = |b: &board::BankLine| b.serves() && b.lends[kind] > 0.0 && bank_asks(look, b.town, b.asks[kind] as f64, town).is_some();
+    look.board.banks.iter().filter(|(_, b)| lends(b)).map(|(_, b)| (b.till.to_f64() * if b.town == town { 1.0 } else { 0.5 }).min(to_one_name(look, b.own))).sum()
+}
+
+/// What a bank asks for a loan in some town: what it asks at home, and the ride. None where it lends nothing on such things, and where that is
+/// more than the law lets it take or than a partner there would want: then nobody rides.
+pub fn bank_asks(look: &Look, home: TownId, asks: f64, town: TownId) -> Option<f64> {
+    if asks <= 0.0 { return None; }
+    if home == town { return Some(asks); }
+    let km = look.board.routes.get(town)?.loads.get(home)?.as_ref()?.km as f64;
+    let most = interest_most(look).unwrap_or(f64::INFINITY).min(in_coin(look, partners_ask(look, town)));
+    Some(asks + look.given(&given::RIDES_THERE) * km.max(0.0) / look.given(&given::NEAR_KM)).filter(|a| *a <= most)
+}
+
 /// The most that the law lets a lender take for a year. None where it is left to the two of them.
 pub fn interest_most(look: &Look) -> Option<f64> { look.board.effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }
 

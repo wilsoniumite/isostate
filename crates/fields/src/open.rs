@@ -66,7 +66,8 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         farm.parts.iter_mut().for_each(|p| *p *= pays);
     }
     f.laid = Some(0);
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), new_land); }
+    let eaten = eaten_of_a_harvest(&f, look, people);
+    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), if new_land { None } else { Some(eaten) }); }
     f
 }
 
@@ -89,6 +90,8 @@ pub struct Country {
     people: f64,
     /// Hectares that all of them have broken there since they landed ([`Country::broken`]).
     broken: f64,
+    /// By town: what there was to do on its land when it was last asked. By that it is known which machines pay there.
+    work: Vec<LiesYear>,
 }
 
 /// Hectares of ploughland that may be sown, and those that would have to be for all that is wanted.
@@ -137,7 +140,7 @@ impl Country {
         // find the same ditches.
         if !new_land { crate::digs::of_old(&mut f, look, &tracts); }
         // Nobody has taken anything out of new ground yet.
-        if new_land { return Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0 }; }
+        if new_land { return Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, work: opening.year.iter().map(|y| y.lies).collect() }; }
         // Where the search for what old fields hold sets out: from what the plan has found, if there is one. A
         // field that is sown every year and one that mostly rests both come to a rest of their own, so
         // whoever began the search anew came to another country than the one that was planned.
@@ -163,7 +166,7 @@ impl Country {
             })
             .collect();
         for (i, [a, b, c, mould, sweet]) in tracts.iter().zip(old) { (f.soils[*i].food, f.soils[*i].mould, f.soils[*i].sweet) = ([a, b, c], mould, sweet); }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0 }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, ground: Taken::default(), yields: Vec::new(), new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, work: opening.year.iter().map(|y| y.lies).collect() }
     }
 
     /// One farmer in so many is asked.
@@ -181,7 +184,7 @@ impl Country {
         let wage = look.given(&cost::given::FIRST_WAGE) as f32;
         for t in 0..self.f.towns.len() {
             let mut tf = std::mem::take(&mut self.f.towns[t]);
-            guess(look, &self.f, TownId(t as u32), &mut tf, wage);
+            guess(look, &self.f, TownId(t as u32), &mut tf, wage, self.work.get(t));
             self.f.towns[t] = tf;
         }
     }
@@ -469,20 +472,20 @@ impl Country {
                     for m in 0..12 { lies.months[m] += (hands - before) * if known > 0.0 { when[job][m] / known } else { 1.0 / 12.0 }; }
                     if known <= 0.0 { lies.beasts += hands - before; }
                 };
-                let tool = &tf.tools[job];
-                let Some(h) = lay.helpers.get(tool.helper as usize) else {
-                    hands += hours;
-                    spread(hands, &mut lies);
-                    continue;
-                };
-                let by_team = hours * (h.share * level) as f64;
-                let runs = by_team / tool.does as f64;
-                hands += hours - by_team + runs * h.mind as f64;
+                hands += hours;
+                // Some of them with the newest machine and the others as before.
+                for (tool, part) in tf.using(job) {
+                    let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
+                    let by_team = hours * (h.share * level * part) as f64;
+                    let runs = by_team / tool.does as f64;
+                    hands += runs * h.mind as f64 - by_team;
+                    used.push((lay.tool_goods[h.good as usize], runs * (1.0 + h.upkeep as f64) / h.life as f64));
+                    used.extend(h.burns.iter().map(|(good, n)| (*good, runs * *n as f64)));
+                    if let Some((good, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { used.push((good, runs * (h.kwh * n) as f64)); }
+                }
                 spread(hands, &mut lies);
-                used.push((lay.tool_goods[h.good as usize], runs * (1.0 + h.upkeep as f64) / h.life as f64));
-                used.extend(h.burns.iter().map(|(good, n)| (*good, runs * *n as f64)));
-                if let Some((good, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { used.push((good, runs * (h.kwh * n) as f64)); }
             }
+            lies.own = v.would as f64 * ha_of(g);
             // And what is bought for the ground out of a sack.
             for (n, good) in [(0, lay.ids.lime), (1, lay.ids.fertiliser)] { if let Some(good) = good.filter(|_| v.feeds[n] > 0.0) { used.push((good, v.feeds[n] as f64 * if n == 0 { 1.0 / look.given(&SOURS_YEARS) } else { 1.0 })); } }
             (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)], lies)
@@ -522,9 +525,11 @@ impl Country {
             year.own = own[1] / own[0].max(1e-9);
             // Laid out as in life: of what families hold so large a part is let to them ([`crate::held`]).
             year.owned = year.rent * year.own * (1.0 - tf.let_share as f64);
+            year.lies.leaves = year.rent / year.lies.farmed().max(1e-6);
             year.felled = felled.iter().filter_map(|(k, hours)| Some((lay.goods[(*k)? as usize], *hours))).collect();
             year.wood_m3 = [(lay.ids.timber, 1.0), (lay.ids.firewood, 1.0 / choose::WOOD_T_M3 as f64)].iter().filter_map(|(k, m3)| Some((lay.goods[(*k)? as usize], *m3))).collect();
         }
+        self.work = out.iter().map(|y| y.lies).collect();
         out
     }
 
@@ -985,7 +990,7 @@ fn corn<'a>(f: &'a Fields, look: &'a Look) -> impl Iterator<Item = usize> + 'a {
 
 /// What a town's farms believe before anybody has met at a market: what stands on the board,
 /// as everybody else does, and for what has no price there the work in it.
-fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
+fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32, work: Option<&LiesYear>) {
     let lay = &f.lay;
     (tf.wage, tf.harvest_wage) = (wage, wage * 1.3);
     let on_board = |good: GoodId| prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).and_then(|l| l.price.or(l.slow)).map(|p| p.to_f64() as f32);
@@ -995,6 +1000,10 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32) {
     // are there already, so only their feed and their wear count. In a later year there are machines for
     // the other work as well, wherever one that is known does it for less.
     tf.turns = tools::turning(look, lay, town);
+    if let Some(w) = work.filter(|w| look.day.year() > calendar::FIRST_YEAR && w.farmed() > 0.0) {
+        tf.of_their_year(look, lay, town, w.jobs.map(|h| h as f32), w.farmed(), w.own, w.leaves);
+        return;
+    }
     let fleet = vec![1.0; lay.tool_goods.len()];
     for job in with_teams(look) {
         tf.tools[*job] = tools::choose(look, lay, town, *job, wage as f64, look.given(&cost::WAITING), tf.turns, &fleet, &|_, _| 0.0, &|_| false, &|_, _| 1.0);
@@ -1129,6 +1138,29 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
     live.sward = 0.8;
 }
 
+/// Of all that the fields of a country bear in a usual year the part that its people eat, drink, sow and give their beasts, and that rots with
+/// them. No country reaps more than that for centuries: what is over nobody would have grown. But on the first morning every field is sown
+/// for a worse year as well, and counted by all of it the barns of the cool country held bread for fifteen months in January. With that and
+/// the harvest after it corn was worth so little for two years that half of the ploughland went over to grass, and then came the dearth.
+fn eaten_of_a_harvest(f: &Fields, look: &Look, people: f64) -> f32 {
+    let rules = SoilRules::of(look.givens);
+    let lay = &f.lay;
+    let food = cost::eaten_at_home(look.facts);
+    let of = |i: usize| -> f64 {
+        f.slots[i].iter().filter(|s| !s.is_free() && f.town_of[i] != NOWHERE).map(|s| gives(f, look, &rules, i, s).map(|(k, n)| if lay.eaten[k as usize] > 0.0 { n * food[lay.goods[k as usize].index()] } else { 0.0 }).sum::<f64>()).sum()
+    };
+    let all: f64 = (0..f.farms.len()).into_par_iter().map(of).collect::<Vec<_>>().iter().sum();
+    (people * look.given(&cost::EATS) / all.max(1e-9)).min(1.0) as f32
+}
+
+/// What a crop that stands on a tract has given there every year, as the plan has it.
+fn gives<'a>(f: &'a Fields, look: &Look, rules: &SoilRules, i: usize, s: &Slot) -> impl Iterator<Item = (u16, f64)> + 'a {
+    let (crop, g) = (&f.lay.crops[s.crop as usize], &f.ground[i]);
+    let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
+    let gave = s.ha * soil::bears(rules, &f.lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[f.town_of[i] as usize].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - look.given(&SAME_AGAIN) as f32 * part);
+    crop.leaves(gave as f64, s.ha as f64)
+}
+
 /// Barns as full as they are on this day, tools, and a purse for some months of wages. They
 /// serve everybody who buys there, in the town and in its villages.
 ///
@@ -1137,10 +1169,12 @@ fn plant(f: &mut Fields, look: &Look, i: usize, mut v: choose::Verdict) {
 ///
 /// Whoever landed last summer has mown some hay and reaped nothing yet. What he sows he has brought, as he has his food
 /// (`people`, `opening::larder`).
-fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, year: Option<&TownYear>, new_land: bool) {
+fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, year: Option<&TownYear>, eaten: Option<f32>) {
+    // None where nobody has reaped anything yet.
+    let new_land = eaten.is_none();
     let (at, people) = (first.at, first.people + first.country_people);
     let lay = &f.lay;
-    let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN) as f32);
+    let rules = SoilRules::of(look.givens);
     let mut stores = Load::default();
     // What is to be sown nobody takes into his larder.
     let mut seeds = Load::default();
@@ -1173,11 +1207,9 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
             if crop.cover == PLOUGH { rests -= s.ha; }
             let feeds = s.ha * f.farms[i].own * lay.feeds[s.crop as usize] * crop.yields;
             next = [next[0] + feeds, next[1] + feeds * to_come as f32];
-            // What this ground gave, as the plan has it.
-            let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
-            let gave = s.ha * soil::bears(&rules, lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[town].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - again * part);
-            small.usual += crop.leaves(gave as f64, s.ha as f64).map(|(k, n)| n * f.towns[town].price(k)).sum::<f64>() as f32 * f.farms[i].own;
-            for (k, n) in crop.leaves(gave as f64, s.ha as f64).filter(|_| !new_land || crop.cover == MEADOW) {
+            small.usual += gives(f, look, &rules, i, s).map(|(k, n)| n * f.towns[town].price(k)).sum::<f64>() as f32 * f.farms[i].own;
+            for (k, n) in gives(f, look, &rules, i, s).filter(|_| !new_land || crop.cover == MEADOW) {
+                let n = if lay.eaten[k as usize] > 0.0 { n * eaten.unwrap_or(1.0) as f64 } else { n };
                 // Nor has it gone bad since.
                 let good = lay.goods[k as usize];
                 let sound = maths::exp(-look.facts.goods[good].spoils_a_day * (DAYS - to_come) as f64) as f32;
@@ -1267,18 +1299,18 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
         for k in lay.tools_for[job].iter().filter(|k| known(*k)) {
             let h = &lay.helpers[*k as usize];
             if look.day.year() > calendar::FIRST_YEAR {
-                // In a later year as many machines of the kind in use as get the work done in its season.
-                if *k == f.towns[town].tools[job].helper { stores.add(lay.tool_goods[h.good as usize], yearly[job] * h.share / f.towns[town].tools[job].does.max(0.01) / tools::season_hours(look, job) as f32); }
+                // In a later year as many machines of the kinds in use as get the work done in its season.
+                for (tool, part) in f.towns[town].using(job).filter(|t| t.0.helper == *k) { stores.add(lay.tool_goods[h.good as usize], yearly[job] * part * h.share / tool.does.max(0.01) / tools::season_hours(look, job) as f32); }
             } else {
                 let needs = if job == PLOUGHING { plough / look.given(&HA_A_PLOUGH) as f32 } else { 0.0 };
                 let kinds = lay.tools_for[job].iter().filter(|k| known(*k)).count().max(1) as f32;
                 stores.add(lay.tool_goods[h.good as usize], needs / kinds);
             }
             // The team that is in use: feed for a third of a year, and the beasts themselves.
-            if *k != f.towns[town].tools[job].helper { continue; }
-            let hours = yearly[job] * h.share / h.does / 3.0;
+            let Some((_, part)) = f.towns[town].using(job).find(|t| t.0.helper == *k) else { continue };
+            let hours = yearly[job] * part * h.share / h.does / 3.0;
             for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) { stores.add(*g, hours * n); }
-            for (g, n) in tools::stands(look, h, h.does, yearly[job]) { stores.add(g, n); }
+            for (g, n) in tools::stands(look, h, h.does, yearly[job] * part) { stores.add(g, n); }
         }
     }
     let yards: Vec<crate::yards::Yard> = lay

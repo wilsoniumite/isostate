@@ -167,7 +167,26 @@ pub(crate) fn ware<'a>(look: &Look<'a>, t: TownId, ware: WareId) -> Option<&'a W
     if t.index() < wares.rows() { wares.row(t).get(ware.index()) } else { None }
 }
 
+pub use chores::Pumps;
+
 impl State {
+    /// How the water works of the towns stand, those that have one.
+    pub fn pumps(&self, look: &Look) -> Vec<Pumps> { self.councils.iter().filter(|(_, c)| c.stands).filter_map(|(_, c)| chores::pumps(&c.hall, look)).collect() }
+
+    /// What each council saves for, beside each other what the law or the town comes to first and what the town would have for itself: in words
+    /// of the facts, with pounds for all of it, what is laid by, and since when.
+    pub fn saves_for(&self, look: &Look) -> Vec<(TownId, String, f64, f64, Day)> {
+        let name = |b: BuildId| look.facts.builds[b].name.clone();
+        let says = |w: &hall::Wish| match w.what {
+            hall::Wished::House { build, size, .. } => format!("{} of {size:.2}{}", name(build), if w.paid > 0.0 { ", by law" } else { "" }),
+            hall::Wished::Net { build, metres, .. } => format!("{:.1} km of {}", metres / 1000.0, name(build)),
+            hall::Wished::Lake { build, high_m, .. } => format!("{} {high_m:.0} m high", name(build)),
+            hall::Wished::Work { what } => format!("{what:?}").to_lowercase(),
+        };
+        let councils = self.councils.iter().filter(|(_, c)| c.stands);
+        councils.flat_map(|(t, c)| c.hall.wish.iter().map(|w| (w, c.hall.laid_by + c.claim)).chain(c.hall.own.iter().map(|w| (w, c.hall.own_laid))).map(move |(w, laid)| (t, says(w), w.cost, laid, w.since))).collect()
+    }
+
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {

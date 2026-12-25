@@ -224,7 +224,9 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .map(|(_, l)| l.wished * l.out(facts))
         .sum();
     // Benches for which no room has been found yet are of no use to anybody.
-    let most = line.most(facts) * roofed;
+    let mut most = line.most(facts) * roofed;
+    // Behind a dam no more is made than the river gives, day and night.
+    if crate::water::is_dam(look, line.recipe, line.build) { most = most.min(w.river.map_or(0.0, |r| r.1 as f64) * 24.0 * 7.0 / facts.recipes[line.recipe].power_kwh.max(1.0)); }
     let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
     let gross = line.sum.gross;
     let brings = brings_now(line, w, look);

@@ -102,6 +102,7 @@ pub use came::Promised;
 pub use memory::{Daring, Origin};
 pub use usual::OldYear;
 pub use ventures::Venture;
+pub use water::{Valley, valleys};
 
 use base::keep::Unreadable;
 use base::*;

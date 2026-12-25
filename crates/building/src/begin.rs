@@ -327,6 +327,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         habit,
         grows: extra.reckons.map_or(0.0, |r| r.grows),
         beside: extra.reckons.map_or(0.0, |r| r.beside),
+        uses: extra.reckons.map_or([0.0; 2], |r| r.uses),
         doing: Vec::new(),
         rested: Vec::new(),
         jobs: Vec::new(),
@@ -429,8 +430,10 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             from: ends[0],
             via: line.via.clone(),
             to: ends[1],
-            use_km: brings / km,
-            use_m_up: brings / km / 25.0,
+            // What it brings says nothing of what a detour costs those who go there. As long as it stood for that, a railway that lost its
+            // place to a barn came back with tunnels under every hill, at eight times its bill, and was given up.
+            use_km: if p.uses[0] > 0.0 { p.uses[0] } else { brings / km },
+            use_m_up: if p.uses[0] > 0.0 { p.uses[1] } else { brings / km / 25.0 },
             // As it was looked for the first time: along the old track where there is one.
             reuse: look.facts.way_kinds.get(line.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail)),
             // What nobody expects to bring anything is wanted for itself.

@@ -135,6 +135,18 @@ pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
     (line.steps[WISH_STEPS - 1].many > 0.0).then_some(line)
 }
 
+/// How much of a cure a group uses in a year, or has in the house, where it has always been had at this price.
+pub(crate) fn in_a_year(waits: f64, kit: &Kit, g: &Group, h: usize, price: f64) -> f64 {
+    let k = &kit.goods[h];
+    likes(kit, g, k, if k.lasts > 0.0 { price * (1.0 / k.lasts + waits) } else { price })
+}
+
+/// What people have had who have lived so for years, by what each of them uses in one and what stands in their houses.
+pub(crate) fn as_ever(kit: &Kit, uses: &[(GoodId, f64)], stands: &[(GoodId, f64)]) -> Vec<Healed> {
+    let of = |list: &[(GoodId, f64)], good: GoodId| list.iter().filter(|u| u.0 == good).map(|u| u.1).sum::<f64>();
+    kit.heals.iter().map(|h| &kit.goods[*h as usize]).map(|k| Healed { had: of(if k.lasts > 0.0 { stands } else { uses }, k.good) as f32, since: 0.0 }).collect()
+}
+
 /// How much of a cure a group takes home at each of four prices.
 pub(crate) fn wanted(ctx: &Ctx, g: &Group, h: usize, steps: &Steps, every_years: f64, have: f64) -> [f64; 4] {
     let k = &ctx.kit.goods[h];

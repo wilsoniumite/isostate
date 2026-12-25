@@ -28,6 +28,7 @@ impl Building {
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
+            Call::GoAhead { town, what, own } => self.go_ahead(look, tray, *town, *what, *own),
             Call::MendHouses(m) => self.mend_houses(look, tray, m),
             Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
             Call::MayForce { who: Party::Project(id), .. } => {
@@ -239,6 +240,7 @@ impl Building {
                 tray.book(c.party(), tag::OTHER, BookAct::Rehome { owner: c.party(), home: t });
             }
         }
+        self.town_works.retain(|w| w.town != town);
         self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
         if let Some(i) = self.menders.iter().position(|m| m.town == town) {
             // Their coin and their slates go to the menders next door, if there are any.

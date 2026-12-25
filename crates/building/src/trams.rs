@@ -39,6 +39,32 @@ pub struct Tram {
     pub lean: u8,
 }
 
+/// A line as it was drawn up: whoever lays it puts his purse to the plan.
+pub(crate) struct TramPlan { pub plan: Plan, pub toll: [Price; 2], pub cost: f64, pub sum: TramSum }
+
+/// Journeys a day, kilometres of rails, pounds a year that the fares leave, and pounds for all of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct TramSum { pub a_day: f64, pub km: f64, pub takes: f64, pub cost: f64 }
+
+/// What came of thinking about rails in the streets of a town, and what its council could pay for them.
+#[derive(Clone, Copy, Debug)]
+pub struct TramThought { pub town: TownId, pub bears: f64, pub sum: TramSum, pub end: NoTram }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoTram {
+    NotKnown,
+    /// Everybody lives within a walk of the market, or of the rails that lie there.
+    Short,
+    UnderWay,
+    /// A bus on the road is as quick.
+    NotFaster,
+    NotWorthIt,
+    NotToBeHad,
+    NoPurse,
+    /// Nothing speaks against it: the council comes to it on its day of the year.
+    Wanted,
+}
+
 /// Rails that lie in a street, with people in the cars.
 pub fn is_tram(kind: &WayKind) -> bool { kind.medium == Medium::Rail && !roads::holds_ground(kind) && kind.carriers.iter().any(|c| c.seats > 0.0) }
 
@@ -77,7 +103,10 @@ impl Building {
         if kinds.is_empty() { return; }
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| t.is_town() && look.turn(t.key, 365, "would a tram pay")).map(|t| t.0).collect();
         for town in today {
-            for (id, kind) in &kinds { if prices::knows(look, town, &kind.knows) && self.lay_a_tram(look, tray, town, *id) { break; } }
+            let mut lays = false;
+            for (id, kind) in &kinds { if prices::knows(look, town, &kind.knows) && self.lay_a_tram(look, tray, town, *id) { lays = true; break; } }
+            let sum = kinds.iter().filter(|(_, k)| !lays && prices::knows(look, town, &k.knows)).find_map(|(id, _)| self.tram_for(look, town, *id).ok()).map(|t| (t.cost, t.plan.a_year));
+            self.would_have(look, town, board::TownWorkWhat::Tram, sum);
         }
         self.trams.retain(|t| t.links.iter().any(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())));
         for i in 0..self.trams.len() {
@@ -106,11 +135,37 @@ impl Building {
         Some(now - by_rail).filter(|s| *s > 0.0)
     }
 
-    /// Would rails along the streets pay, and where to first?
+    /// The council lays the line that pays, if it can.
     fn lay_a_tram(&mut self, look: &Look, tray: &mut Tray, town: TownId, kind: WayKindId) -> bool {
-        let Some(here) = look.board.towns.get(town) else { return false };
-        if self.live.iter().any(|p| p.town == town && matches!(&p.plan.what, ProjectWhat::Way { line, .. } if line.kind == kind)) { return false; }
+        let Ok(t) = self.tram_for(look, town, kind) else { return false };
         let Some((who @ Party::Council(_), purse)) = links::parish(look, town) else { return false };
+        let own = Coin::from_f64(t.cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
+        if own.to_f64() < t.cost * look.given(&given::QUAY_LEAST) { return false; }
+        let plan = Plan { for_whom: who, purse, own, ..t.plan };
+        self.begin(look, plan, begin::Extra { toll: t.toll, ..begin::Extra::default() }, tray).is_some()
+    }
+
+    /// What somebody makes of rails in the streets of a town, for whoever asks why there are none.
+    pub(crate) fn thinks_of_a_tram(&self, look: &Look, town: TownId) -> TramThought {
+        let bears = links::parish(look, town).map_or(0.0, |(_, p)| look.books.coin(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
+        let mut out = TramThought { town, bears, sum: TramSum::default(), end: NoTram::NotKnown };
+        for (id, kind) in look.facts.way_kinds.iter().filter(|(_, k)| is_tram(k)) {
+            if !prices::knows(look, town, &kind.knows) { continue; }
+            match self.tram_for(look, town, id) {
+                Ok(t) => return TramThought { sum: t.sum, end: if bears < t.cost { NoTram::NoPurse } else { NoTram::Wanted }, ..out },
+                Err((end, sum)) => (out.end, out.sum) = (end, sum),
+            }
+        }
+        out
+    }
+
+    /// Would rails along the streets pay, and where to first? The line as it would be laid, or what speaks against it with the
+    /// sum as far as it was done.
+    pub(crate) fn tram_for(&self, look: &Look, town: TownId, kind: WayKindId) -> Result<TramPlan, (NoTram, TramSum)> {
+        let mut sum = TramSum::default();
+        let Some(here) = look.board.towns.get(town) else { return Err((NoTram::Short, sum)) };
+        if self.live.iter().any(|p| p.town == town && matches!(&p.plan.what, ProjectWhat::Way { line, .. } if line.kind == kind)) { return Err((NoTram::UnderWay, sum)); }
+        let who = Party::Council(town);
         let mut homes = lives(look, town);
         // Those whom a line serves already are no reason for another.
         for t in self.trams.iter().filter(|t| t.town == town) {
@@ -137,30 +192,31 @@ impl Building {
             let score = r.km / far;
             if best.is_none_or(|b| score > b.0) { best = Some((score, end)); }
         }
-        let Some((_, end)) = best else { return false };
+        let Some((_, end)) = best else { return Err((NoTram::Short, sum)) };
         let straight = Line(vec![here.middle, end]);
-        let Some(saves) = self.saves_km(look, town, kind, &straight) else { return false };
+        sum.km = straight.length_m() / 1000.0;
+        let Some(saves) = self.saves_km(look, town, kind, &straight) else { return Err((NoTram::NotFaster, sum)) };
         let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
         let first = rides(look, &homes, &straight, straight.length_m(), true, heads);
         let fare = saves * look.given(&given::TRAM_FARE);
         let worth = first.km * fare * calendar::DAYS_IN_YEAR as f64 * years;
         let seen = cost::Prices::new(*look, town);
         // With the pencil first.
-        if worth < straight.length_m() * ways::LinePrices::metre(&seen, kind) { return false; }
+        sum = TramSum { a_day: first.a_day, takes: first.km * fare * calendar::DAYS_IN_YEAR as f64, cost: straight.length_m() * ways::LinePrices::metre(&seen, kind), ..sum };
+        if worth < sum.cost { return Err((NoTram::NotWorthIt, sum)); }
         let ask = LineAsk { shuns: Vec::new(), kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
-        let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
+        let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return Err((NoTram::NotWorthIt, sum)) };
         let from_first = line.line.0.first().is_some_and(|s| s.far(here.middle) <= line.line.0.last().map_or(f64::INFINITY, |l| l.far(here.middle)));
         let r = rides(look, &homes, &line.line, line.length_m, from_first, heads);
         let takes = r.km * fare * calendar::DAYS_IN_YEAR as f64;
         let why = Said::new("building.tram.saves").with(Arg::Number(r.a_day, Unit::Count)).with(Arg::Number(line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Coin(Coin::from_f64(takes)));
         let ends = [here.middle, end];
-        let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
-        let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
-        if (takes - upkeep) * years < cost { return false; }
-        let own = Coin::from_f64(cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
-        if own.to_f64() < cost * look.given(&given::QUAY_LEAST) { return false; }
-        (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(cost), Coin::from_f64(takes - upkeep), own);
-        self.begin(look, plan, begin::Extra { toll: [Price(0), Price::from_f64(fare)], ..begin::Extra::default() }, tray).is_some()
+        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
+        let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { return Err((NoTram::NotToBeHad, sum)) };
+        sum = TramSum { a_day: r.a_day, takes: takes - upkeep, cost, km: straight.length_m() / 1000.0 };
+        if (takes - upkeep) * years < cost { return Err((NoTram::NotWorthIt, sum)); }
+        (plan.cost, plan.a_year) = (Coin::from_f64(cost), Coin::from_f64(takes - upkeep));
+        Ok(TramPlan { plan, toll: [Price(0), Price::from_f64(fare)], cost, sum })
     }
 
     /// Rails lie in the street now: from today cars run on them.

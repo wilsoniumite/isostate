@@ -39,7 +39,7 @@ pub(crate) const FOUNDS: u32 = 1 << 24;
 /// How well a bank in one town is known in another: 1 next door, half as well at some distance,
 /// and None where no road leads.
 pub(crate) fn nearness(look: &Look, from: TownId, to: TownId) -> Option<f64> {
-    let near = look.given(&given::NEAR_KM);
+    let near = look.given(&cost::given::NEAR_KM);
     let km = look.board.routes.get(from)?.loads.get(to)?.as_ref()?.km as f64;
     Some(near / (near + km.max(0.0)))
 }

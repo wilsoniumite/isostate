@@ -32,9 +32,11 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
             .filter(|_| c.record.first().is_some_and(|f| f <= then))
             .map(|m| c.record.everywhere(m, At::Region, then).into_iter().filter_map(|(at, v)| if let At::Town(t) = at { Some((t, f64::from(v))) } else { None }).collect())
             .unwrap_or_default();
-        // A post is a market and no town: the map shows it, and it is not ranked with them.
+        // A post is a market and no town: the map shows it, and it is not ranked with them. But where there is no town yet, as on new
+        // land in its first years, the posts are all there is, and an empty page helps nobody.
+        let some = b.towns_alive().any(|(_, t)| t.is_town());
         b.towns_alive()
-            .filter(|(_, t)| t.is_town())
+            .filter(|(_, t)| t.is_town() || !some)
             .map(|(id, t)| TownRow {
                 town: id,
                 people: f64::from(t.people),

@@ -30,6 +30,14 @@ base::givens! { pub GIVENS:
     SAVERS_ASK = 0.03, "a year", Unchecked, "comparison/reading/banks.md: savings banks paid 3 to 4 before 1861, the Post Office 2.5 after, London bankers nothing on current accounts; three lies in the middle and nothing read is good enough to move it";
     /// For less than this nobody writes a deed.
     LEAST_LOAN = 5.0, "pounds", Chosen, "a guess: two months of a labourer's pay";
+    /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country
+    /// bank fell with one good customer.
+    ONE_NAME = 0.25, "share", Unchecked, "from memory: the Basel rule on large exposures, a quarter of a bank's own capital; the American act of 1864 had a tenth. comparison/reading/banks.md: Bristol Old Bank lost 0.79 in a hundred a year, and 0.49 without one bad firm (Gent, pp. 233-234)";
+    /// What a bank asks more for a loan in a town [`NEAR_KM`] away, where it sends somebody with coin for a part of a large plan.
+    /// Twice as far is twice as much.
+    RIDES_THERE = 0.005, "a year", Chosen, "a guess: some days on horseback for a loan of some hundreds, and nobody of its own to look at the walls";
+    /// Kilometres at which a banker knows another half as well as one next door.
+    NEAR_KM = 60.0, "km", Chosen, "two days with a cart";
     /// What a lender expects to lose on safe loans in a year, before he has learnt better.
     LOSES_SAFE = 0.004, "a year", ReadBefore, "comparison/reading/banks.md: between London bankers who lent on pledges, about 0.2 in a hundred, and those who bought bills, 0.6 (Gent, pp. 143 and 147)";
     /// And on loans for something that has yet to be built and to earn.
@@ -351,6 +359,8 @@ base::givens! { pub GIVENS:
     OWN_DESK = 0.25, "share", Chosen, "a guess";
     OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
     OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
+    /// Of the smiths, bakers and carters whose customers get a market of their own, the part that goes after them.
+    FOLLOWS_CUSTOM = 0.5, "share", Chosen, "a guess: the others find something to do where they are, or move later by what they hear";
     /// Of the price of a house, what has to be paid on the day where nobody lends more.
     ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
 }

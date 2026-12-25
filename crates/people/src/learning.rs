@@ -252,6 +252,35 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
         .collect()
 }
 
+/// Of the half-grown children of a family those who would have left for a university in the years before the country was laid out, and the
+/// years of study that they have behind them.
+pub(crate) fn gone_by_now(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Vec<(Going, f32)>) {
+    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.school_to as f64);
+    let longest = ctx.kit.trades.iter().map(|t| t.study).fold(0.0, f64::max);
+    let mut kids = std::mem::take(&mut g.kids);
+    for (i, k) in kids.iter_mut().enumerate() {
+        let since = ctx.age(k.born) - starts;
+        if !(0.0..longest).contains(&since) { continue; }
+        let all = draws(ctx, town, g, starts, k.school as f64);
+        let sum: f64 = all.iter().map(|d| d.weight).sum();
+        for (t, d) in all.iter().enumerate().filter(|(t, d)| d.away > 0.0 && ctx.kit.trades[*t].study > since) {
+            let (Some(to), kit) = (d.to, &ctx.kit.trades[t]) else { continue };
+            let luck = ctx.luck(g.key, "at a university already").nth(i as i64 * 1000 + t as i64);
+            let mut goes = [0u32; 2];
+            for sex in [WOMEN, MEN] {
+                if sex == WOMEN && !open_to_women(town, kit) { continue; }
+                goes[sex] = luck.nth(sex as i64).how_many(k.n[sex] as u64, (d.weight / sum.max(1e-12) * d.away).min(1.0)) as u32;
+                k.n[sex] -= goes[sex];
+            }
+            if goes == [0, 0] { continue; }
+            g.recount = true;
+            out.push((Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: k.born, n: goes, school: k.school, childhood: g.life, needs: kit.study as f32 }, since as f32));
+        }
+    }
+    g.kids = kids;
+    g.tidy();
+}
+
 /// Children of one year part into trades. Girls part as boys do: most will marry within
 /// their own kind of household, and what they may learn themselves is counted in
 /// [`knows`].
@@ -497,6 +526,20 @@ pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out
 fn part_of(went: &[Cell], g: &Group) -> f64 {
     let n: u32 = went.iter().map(|c| c.n[0] + c.n[1]).sum();
     n as f64 / (g.grown_ups() + n).max(1) as f64
+}
+
+/// Of the people of an old country who have come to an age, the part that has stopped working by then, year by year by the same rule
+/// ([`rest_at_last`]): with a pension from the age on which the law gives one, and before that as people stop who have put nothing by.
+/// The plan of the first day once had nobody at rest: 19 of 187,700 in 1750 and 342 of 870,200 in 1990, where 41,900 stopped within the
+/// year whom it had counted as hands.
+pub(crate) fn rests_by(ctx: &Ctx, town: &Town, age: f64) -> f64 {
+    let (from, pension) = (ctx.given(&TIRES_FROM), town.times.pension_age);
+    let mut works = 1.0;
+    for a in (from as i32..=age as i32).map(f64::from) {
+        let goes = if pension.is_some_and(|p| a >= p) { ctx.given(&PENSIONED) } else { let r = maths::ease(from, 80.0, a) * ctx.given(&RESTS_ANYHOW); r / (1.0 + r) };
+        works *= 1.0 - goes;
+    }
+    1.0 - works
 }
 
 /// The old stop working when they can live without it, or when nobody wants them. They go

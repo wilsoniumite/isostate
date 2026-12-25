@@ -83,11 +83,27 @@ pub struct Reckons {
     pub patience: f64,
     /// Pounds a year that those who own it gain by it beside what it takes in: cheaper carting.
     pub beside: f64,
+    /// What a kilometre more and a metre of climb more would cost all who go there, over all the years that are reckoned with, as whoever
+    /// looked for the line put it to the surveyor. If it has to be looked for again it is the same line that is wanted.
+    pub uses: [f64; 2],
 }
 
 /// How it ended, for the part to act on.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Over { Built, GivenUp(Said) }
+
+/// A bill, part by part, in pounds: goods and trades with how much of each, the dearest first.
+#[derive(Clone, Debug, Default)]
+pub struct BillParts {
+    pub ground: f64,
+    /// Whom that goes to, by the sums of today and without the court: for fields, houses, and yards and ways; and the hectares of fields.
+    pub clears: [f64; 3],
+    pub fields_ha: f64,
+    pub goods: Vec<(GoodId, f64, f64)>,
+    pub hands: Vec<(TradeId, f64, f64)>,
+    pub debts: f64,
+    pub weeks: f64,
+}
 
 /// Something that is built along with the main thing: a station, a basin, the lake that
 /// feeds a canal.
@@ -122,6 +138,8 @@ pub struct Project {
     pub habit: Habit,
     /// By how much a year its owner expects what it brings to grow.
     pub grows: f64,
+    /// Of a line that somebody looked for: [`Reckons::uses`]. Nought for any other.
+    pub uses: [f64; 2],
     /// What it brings its owners a year beside what it takes in. No lender gets anything of that.
     pub beside: f64,
 
@@ -280,6 +298,34 @@ impl Project {
     pub fn still_to_pay(&self, look: &Look) -> f64 {
         let ground = if self.ground.is_had { 0.0 } else { self.ground.pays };
         ground + self.takes(look, f64::MAX) + self.arrears(look)
+    }
+
+    /// What is still to be paid, part by part: the ground with what a court takes, every good with how much of
+    /// it is not in the yard yet, every trade with its hours, and what is owed meanwhile. For whoever asks why a bill
+    /// is as long as it is.
+    pub fn bill_in_parts(&self, look: &Look) -> BillParts {
+        let takes = self.stages.takes_in(f64::MAX);
+        let goods = takes.goods.iter().filter_map(|(g, n)| {
+            let short = (n - self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64())).max(0.0);
+            (short > 0.0).then(|| (*g, short, prices::good(look, self.town, *g).unwrap_or(0.0) * short))
+        });
+        let mut goods: Vec<(GoodId, f64, f64)> = goods.collect();
+        goods.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        let mut hands: Vec<(TradeId, f64, f64)> = takes.hours.iter().map(|(t, h)| (*t, *h, cost::wages(look, self.town, |of| of(*t) * h))).collect();
+        hands.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+        let (mut clears, mut fields_ha) = ([0.0; 3], 0.0);
+        for w in &self.ground.works {
+            for c in &w.clears {
+                let one = land::GroundWork { clears: vec![c.clone()], ..w.clone() };
+                let takes = cost::clearing_for(look, self.town, &one, self.plan.for_whom, false).or_else(|| cost::clearing_for(look, self.town, &one, self.plan.for_whom, true)).unwrap_or(0.0);
+                match c {
+                    land::Clears::Field { m2, .. } => { clears[0] += takes; fields_ha += *m2 as f64 / 10_000.0; }
+                    land::Clears::Houses { .. } => clears[1] += takes,
+                    land::Clears::Site(_) => clears[2] += takes,
+                }
+            }
+        }
+        BillParts { clears, fields_ha, ground: if self.ground.is_had { 0.0 } else { self.ground.pays * (1.0 + self.ground.costs) }, goods, hands, debts: self.debts * self.weeks_left(), weeks: self.weeks_left() }
     }
 
     /// The yearly return on what is still to be paid. The nearer the end, the more of it:
@@ -443,6 +489,7 @@ impl Project {
         } else if has + at_home >= needs * 0.99 {
             if self.is_weekday(look.day) { self.brings_again(look, tray, purse, needs - has); }
         } else {
+            self.open_the_plans(look, tray);
             let short = needs - has - at_home;
             self.borrow(look, tray, short);
             if self.is_weekday(look.day) {

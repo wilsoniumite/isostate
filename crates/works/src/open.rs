@@ -93,6 +93,10 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                     let Some(lode) = mine::next_ore(look, bed, at, 0.0) else { continue };
                     (build, size, Some((Working { open: mine::from_above(look, build), ..lode }, at)))
                 }
+                WorkPlace::Dam { build, size, reach, along_m, high_m } => {
+                    dam_of_old(&mut all, look, n, work, (build, size), (reach, along_m as f64, high_m as f64), tray);
+                    continue;
+                }
             };
             place(&mut all, &users, look, opening, n, work, build, size, lode, tray);
         }
@@ -238,6 +242,33 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
             take_free_ground(all, id, near, size, recipe, build, &|e| !t.stands_on(e), look, tray);
         }
     }
+}
+
+/// A wall across a valley that has stood for some years, with its lake behind it.
+fn dam_of_old(all: &mut Works, look: &Look, n: usize, work: &WorkYear, (build, size): (BuildId, f64), (reach, along_m, high_m): (ReachId, f64, f64), tray: &mut Tray) {
+    let town = TownId(n as u32);
+    let Some(lake) = cost::lake(look.land, reach, Some(along_m), high_m) else { return };
+    let r = &look.facts.recipes[work.recipe];
+    let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(look.facts.goods[r.main()].key.0).and(key_of("dam").0);
+    let temper = temper(look, key);
+    let firm = all.new_firm(town, key, temper, look, tray);
+    let id = all.new_works(firm, town, r.main(), lake.gate, false, key, temper.habit, look, tray);
+    let falls = look.land.reaches.get(reach).map_or(0.0, |x| cost::dam_kw(look, x, high_m, lake.m3));
+    all.works[id].river = Some((reach, falls as f32));
+    let paid = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
+    stand_up(all, id, work.recipe, build, size, 1, paid, None, Some(work.runs / WEEKS_IN_YEAR), look);
+    // Since somebody first knew how.
+    let first = look.facts.builds[build].knows.iter().chain(&r.knows).map(|i| look.facts.ideas[*i].year).max().unwrap_or(calendar::FIRST_YEAR);
+    let luck = look.chance.who(key).why("how old it is on the first day");
+    let w = &mut all.works[id];
+    let l = &mut w.lines[0];
+    let built = look.day.year() - luck.nth(-1).between(0.0, (look.day.year() - first).clamp(0, 60) as f64) as i32;
+    for (p, worn) in l.worn.iter_mut().enumerate() { *worn = luck.nth(p as i64).unit() as f32 * 0.5; }
+    l.year = built as i16;
+    l.skill = l.skill.max(0.8);
+    w.at = lake.gate;
+    w.fills = Some((lake.edge, lake.level_m));
+    tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), land::GroundAct::Take { holder: Party::Works(id), what: land::SiteUse::Works, edge: lake.dam, gate: lake.gate, level_m: lake.level_m, town: Some(town) });
 }
 
 /// People have dug there before: on the first day there is a hole, as large as the years make it

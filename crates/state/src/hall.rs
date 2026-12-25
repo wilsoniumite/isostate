@@ -35,6 +35,11 @@ pub(crate) struct Hall {
     /// the houses that the law has ordered of the towns ([`crate::council::Council::claim`]). Nobody is hired
     /// with them, they lower no rate and no tax, and no loan is paid back with them.
     pub laid_by: f64,
+    /// What a town would have for itself while it waits for a house that the law has ordered, and pounds that are laid by for that out of
+    /// its own rate. A school that everybody pays for is no reason to do without a quay for ten years: until this stood beside
+    /// it, the law's houses came first year after year and no town ever came to its own.
+    pub own: Option<Wish>,
+    pub own_laid: f64,
     /// Hours of others that it has bought and that no shelf keeps, an advocate's in court: what of them has not been
     /// counted for its work yet.
     pub had: Vec<(GoodId, f64)>,
@@ -75,6 +80,8 @@ pub(crate) struct Place {
     pub upkeep: f64,
     /// By which recipe it does what it is for.
     pub recipe: Option<RecipeId>,
+    /// What it has gone to market for since the last yearly look and has nothing of. It is worked without.
+    pub without: Vec<GoodId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -121,6 +128,8 @@ pub(crate) struct Wish { pub what: Wished, pub cost: f64, pub paid: f64, pub sin
 pub(crate) enum Wished {
     House { service: u8, build: BuildId, size: f64 },
     Net { service: u8, build: BuildId, metres: f64 },
+    /// Something that whoever builds has drawn up for the whole town: a quay, rails in the streets, a road round it.
+    Work { what: board::TownWorkWhat },
     /// A lake in the hills for a water works whose river has too little in summer, and the pipe from there.
     Lake { service: u8, build: BuildId, reach: ReachId, along_m: f64, high_m: f64, main_m: f64, has: f64 },
 }
@@ -200,7 +209,7 @@ impl Hall {
 
     pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
     /// What of it is there for the needs of the day.
-    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.held).max(0.0) }
+    pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.own_laid - self.held).max(0.0) }
     /// What of that is there for others, when those who sit at its desks have their pay for the next weeks. The government pays
     /// pensions, relief and what towns have of it out of this and no more. It goes as far as its clerks do: once it had paid
     /// them last, and within half a year a country of a million had nobody who asked for a tax, and no pensions either.
@@ -444,7 +453,9 @@ impl Hall {
             let missing: f64 = c.goods.iter().filter(|g| helps(g.0) && hands > 0.0).map(|(g, m)| cost::stands_in_for(look, town, *g, (week(*m) - lies(*g)).max(0.0))).sum();
             let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / WEEKS;
             let hands = if missing > 0.0 { hands * there / (there + missing) } else { hands };
-            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
+            // Nor does anybody wait for what only wears out: a pump that wants a new pipe goes on lifting for a while.
+            let waits = |g: GoodId| recipe.is_none_or(|r| cost::needed(look.facts, r, g));
+            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0) && waits(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
             // What is handed over as a thing is never more than what went into it. A school without
             // paper still teaches, half as well, and a nurse without linen still sits by the bed.
             let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);

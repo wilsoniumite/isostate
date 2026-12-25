@@ -131,7 +131,12 @@ each in the code first: some were done by their owner in the same hour.
   plant food out of the ground as it brings, and clover takes a quarter of the ploughland. Whether such ground feeds 390,000 people at all is not known.
   **Merchants and mills keep little over.** A farmer with coin in his purse asks for his corn what it is worth to keep it, so there is nothing to be had for less by buying it up; a house would only buy where farms are short of coin, and they seldom are. No town has a granary.
   **The rule of the first morning** (`held::sows_the_rest`) carries nothing from 1750 on planets 3, 5 and 7 any more, tried with earlier versions of the piece: without it 391,000 live there at the end of 1756 and 390,500 with it (planet 3), 320,400 and 322,200 (planet 5, luck 1), 206,600 and 206,800 (planet 7, luck 1). In the cool country it still
-  holds up the first two years (366,100 and 391,200 at the end of 1751) and costs some of it later (362,300 and 353,700 at the end of 1756). The country of 1900 was not tried without it. It can go when the plan of a cool country and of 1900 asks for bread.
+  holds up the first two years (366,100 and 391,200 at the end of 1751) and costs some of it later (362,300 and 353,700 at the end of 1756). *Tried again on 25 December (`first_people`), when the plan had horses and machines, people at rest and
+  barns that hold what a country eats of one harvest:* **it still cannot go.** Without it 1900 on planet 7 has 469,500 and 468,200 people after two years, and 476,200 and 479,700 with it (lucks 1 and 2; 13,800 and 14,800 dead in the second year for 9,000 and 9,400). The cool country has 391,200, 392,200 and 392,800, and 395,000, 394,500 and 395,300 with it
+  (lucks 1, 2 and 3; 2,200, 2,000 and 1,200 more dead in the second year). What it does: the plan ploughs more than it sows, and the rule sows the rest with bread. In the cool country (luck 1, with an earlier state of that day) the first harvest is 235 thousand million kilocalories of corn without it and 458 with it. People eat 161 and 218 of them in that year, and the second harvest is 323 and 261. So the plan sows
+  enough for a year in which all goes well, and nothing over. What a farmer sows for a bad year is no line of the plan yet; that is what has to come before the rule can go.
+  **The barns of the cool country are still too full on the first day.** Since that evening they hold only what a country eats, sows and feeds of one harvest (`fields/open.rs`, `eaten_of_a_harvest`; where the fields bear no more than that it cuts nothing, as with luck 2). Even so 411, 432 and 428 thousand million kilocalories of corn lie
+  there in January (lucks 1, 2 and 3), and people eat 223 to 253 of it in the year. One cause is seen and not mended: the farms hold all that is left of the harvest, and homes, works and merchants have their own stores on top of it, 85, 23 and 7 of the 411. What is laid in there on the first day (`people/opening.rs`, `laid_in`; the works, trade) should come out of the barns.
   To look at all this again: `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 84`; and `iso-run follow --who farms --good wheat --thinks barn` says what a farm thinks its corn is worth, and why.
   (b) **Firewood** went from two pence a tonne to a pound and more because a town took it from small trees alone: round Badgerholt (planet 3, luck 6) the last of 160,000 tonnes of them was gone after fifteen months, with 600,000 tonnes of grown trees
   standing there. A stem that nobody wants for timber is cut up for the hearth now. By itself that kept 25,700 more people alive on planet 3 until the end of 1756. Coppices stand on 3,000 hectares there in 1756 where they had 25,000 in 1754, and on 22,500 in the cool country where they had 82,000. Firewood still costs ten times what it did, 0.05
@@ -171,8 +176,6 @@ each in the code first: some were done by their owner in the same hour.
   stands in the facts with its campaign in it ("Magdeburg about 1850, a campaign of four months", `sugar.beet`; a cannery "busy for the months of harvest"), so the season was counted twice: every sugar house of 1850 was laid out for one month, twelve times too large, and did less than a tenth of what it could
   on the first evening (planet 7, 20 of 20). The same rule had post riders and coaches whose horses eat mixed feed ride for one month of the year, and inns that serve cabbage open for five to seven.
   **Tobacco.** It has 1,000 to 1,500 hectares in the plan of 1900 and ripens on 63,000 (planet 7) and 90,000 (planet 5) in the second year; on main it was 49,000 and 13,000. `fields/choose.rs`; not looked into.
-  **The plan of a later year ploughs with horses.** `open.rs`, `guess`, chooses the teams of the plan with `&|_| false`, so no machine that hangs on an idea is in it: in 1990 70 in 100 people are to live from the land (planet 7), and
-  on the first evening the farms have tractors after all. Read in the code, not mended: the towns would have to feed all those people, and their works do not run.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
@@ -264,6 +267,8 @@ each in the code first: some were done by their owner in the same hour.
   one of 1990 on planet 7, beside main: 473,800 and 472,900 people, 676,200 and 674,600, 850,000 and 850,700; as fast as before. (m) Read again by a second reader the same day: whoever is asked for coin for a works multiplies what is promised by his own temper alone and not by what he has heard of works
   (`people::stakes`), so only founders have learnt anything; a bank that has lost what it kept with another goes on keeping its balance with the largest it trusts, whatever it has learnt to fear (`Bank::keeps_with`); and over thirty years the
   map 'Works beside their promise' lags so far behind that in June 1753 all towns lay beyond its red end. What `cost::part_had` does by itself cannot be told from luck (planet 7, two kinds of luck, five years: 203,000 and 203,300 people, 202,700 and 203,200).
+- **The great works in the cool country, a suspicion.** Six kinds of luck, 1750 to the end of 1754, against the same program without them (25 December, evening): as many alive (-800 of 410,700, t -0.5), and more hungry on the mean of the year ends (3,500 where it was
+  2,000, t 2.2) and in the worst year (12,000 where it was 7,300, t 2.1). Both are far below the 24,600 of that afternoon. If it is real, look first at what councils lay by for quays and at ground that is staked before a line begins.
 - **What heard hope costs the cool country** (planet 5, 48,-20; six kinds of luck, 1750 to the end of 1754; 25 December). With it 74 fewer works stand of 1,126 (fewer in all six), and on the mean of the year ends 6,100 are hungry where it was
   4,400 (more in five of six); those alive do not differ from luck (1,100 fewer, spread 2,800). That is what it is meant to do: they hear that works disappoint, and found less. The cure is `true_sums` and not deafness. On planets 3, 5 and 7
   nothing of it is to be seen. `cost::part_had` as it is since that piece may add to the hunger (1,100 more, spread 1,400: not decided). What halls reckon with (`WareLine::going`) was suspected of it and is not told from luck.
@@ -508,10 +513,9 @@ each in the code first: some were done by their owner in the same hour.
   WINTERS_AT_HOME, SELLS_A_QUARTER and who owns on the first day (`cost`, OWN_LAND to OWN_OLD).
   (n) **On new land half of the rooms in the streets stand empty beside a rent of five pounds a year**, several times that of the old country (there about a pound) (planet 1 quick, `--start new --settlers`, 1754: 1,900 rooms on offer and some 50 let in a week, at 0.42 pounds a month), since families have cabins of their own by then and the landlords hardly come down. Houses there are offered at hundreds of pounds a room, because nobody sells for less than a twentieth of what the house would cost to build (`towns/sale.rs`), and a cottage is reckoned at 5,700 pounds there and a farmhouse at 62,000, for want of doors and glass. Why the rents hardly come down nobody has looked at.
   (o) **Nobody was seen to go home for the winter** (`WINTERS_AT_HOME`): 60,000 people brought to a small town in November (`iso-run roofs --people 60000 --on 1750-11-10 --into Darkholt`, planet 7, region 55,-40) had 14,900 without a roof after three weeks and none after seven, with and without that rule, for they have no kin elsewhere, and whoever has a cabin in three weeks does not leave. Cabins go up in the frost out of logs, and not out of turf or clay. A second pair of eyes brought 40,000 to new land in October and 60,000 to a half settled country in November and saw it act in neither.
-  (p) **On new land hardly anybody lives by his field at first.** A region that begins on new land has rooms for all of its first 4,000 people in lanes that stand on the first morning. On planet 1 (quick, luck 1) the first cabins stood in the spring of 1751, and at the end of 1754 58 in 100 of those who live from the land still rent in a lane, beside 330 cabins.
-  Two causes are likely: those lanes, and that the sum of whoever thinks of a house by his field (`people/roofs.rs`, `wishes`) knows the rent, the hours, the fire and the upkeep, and not the walk from the lane to the field every day. (q) The logs, the clay and the straw of a cabin cost the hours of winning them, and no wood has a tree less for it (`fields` keeps the stands and hears nothing of cabins).
+  (p) (Mended 25 December, `first_people`: families of new land have a cabin on their ground on the first morning.) What the sum of whoever thinks of a house by his field (`people/roofs.rs`, `wishes`) still lacks is the walk from the lane to the field every day. (q) The logs, the clay and the straw of a cabin cost the hours of winning them, and no wood has a tree less for it (`fields` keeps the stands and hears nothing of cabins).
   (r) Whoever puts up a cabin in a street builds on ground that somebody holds, asks nobody and pays nothing. (s) (The plan of the first day had become slower with rent and bread found together. It is as quick as before, 24 December, `SPEED.md`.)
-* **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) A craftsman or labourer who starves beside free land takes up the land only by changing trade, which takes months; on new land those are the hungry, and farm families are not. (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) On new land every field opens in the hands of a family since 24 December, but the one purse of the farms breaks ground for a great farm of its own from the first week: 640,000 hours of clearing were put down in seven days (`ground.rs`: what a tract without a field decides to clear falls to the farms, for nobody holds a part of it yet). It hires 1,082 of 4,000 people for that within the month. Its 8,900 pounds are gone at the end of March, a quarter of them for wages and the rest for drains and barns, and then it keeps 4 (planet 7). Such ground should go to whoever would hold it (`would_hold`).
+* **ground of one's own** (`OWNGROUND.md`): (a) Inherited land does not run out by family: all of a group hold alike, and a farm hand's group that has come to enough ground is still called farm hands. (b) (mended 25 December: whoever has no work beside free land goes onto it within weeks, `people/learning.rs`, `onto_the_land`.) (c) Rent of a family's ground follows one figure for the whole town (`leaves_m2`) and not the goodness of its tracts. (d) What families burn is still bought: they should cut their own firewood on common and waste. (e) They own no teams, so nobody has a cow and an ox of his own to sell in a bad year. (f) Councils tax the great farm by what its ground should leave; with little coin about, that is more than it takes in (seen in 1751: £300 to £700 a month from a purse that took £300). (g) With the new share of people on the land there are 1 to 2.5 hectares of fields to a head of them, and in February 1750 still 35 to 60 in a hundred of their hours are idle. (h) When a town's farms hire nobody for some weeks, the idle go on asking most of the wage they remember: they come down over `HOLDS_WEEKS` (20) and stop at a fifth of it, while an hour more on their own ground brings a twentieth. In a town of the small region farm hands offered 200,000 to 300,000 hours a month from December 1750 to May 1751 and next to none were sold, beside unthreshed ricks. Since families bring in all of their own harvest it is seen less, but another town had such a year in 1751. What somebody holds out for should be worth no more than the chance of getting it. (i) On new land the farm that hires has next to no coin and hardly breaks ground any more (25 December); what it does break still belongs to nobody of those who work it, and such ground should go to whoever would hold it (`would_hold`).
 
 What each mender said of their own work, before anything had been run. Check in the code first.
 
@@ -630,7 +634,7 @@ What each mender said of their own work, before anything had been run. Check in 
   coin with them. (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
   only a town without any takes the old ones over. (j) People who move into a post bring nothing to eat: at Winterham
   up to 81 of 5,500 were hungry in its first year, 72 of them such newcomers. (k) A hall may stand unfinished for years, for want of timber or
-  because the rest is not worth its cost. The market goes on beside it. (l) On new land a post can hardly begin. In the small region
+  because the rest is not worth its cost. The market goes on beside it. (l) (Tried anew on 25 December, `first_people`: hands who would come after their customers count now, `towns/founders.rs`, `hands_for`, and they come, `people/along.rs`. Before that:) On new land a post could hardly begin. In the small region
   some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
   have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
   and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
@@ -760,6 +764,32 @@ What each mender said of their own work, before anything had been run. Check in 
   since its works had come to rest before it opened, another 126. With all that came in on 24 December two were laid in eleven years: to Oakridge (1.5 km,
   with a rope; 162, 12 and 61 tonnes a day) and to Ludley (4 km; 117, 222, 145 and 116).
 * **Sidings are few in a country left alone**, because nobody there can pay for rails before it is richer.
+* **Great works, on 25 December 2026** (whoever built them; `iso-run ways` tells all of it, `--trial` in a country that is given what it lacks).
+  (a) *Why no railway opened.* Since the night before farmers had taken for sold what was asked for in vain, a field was let for a thousand times what
+  it bears, and the ground of a line went from 559 pounds to 317,000 in a quarter of a year. Then the promoter counted on coin that no bank may lend, on people by a
+  guess of his own, and on bankers who would not ride there; its ground was built over while it waited for a court; and its owners were asked for more
+  once in twelve months. Held side by side over four years (planet 5 with two kinds of luck, planet 7 with three), twenty lines opened where the program before it, with the farmers' prices mended
+  already, opened eight. But on the last evening eight of the twenty carried more than thirty tonnes a day, and seven of the eight had before. A branch of 800 metres into the yard of a works carried 395 tonnes a day
+  two years after it opened, of which the works itself sends and takes 22: the rest are strangers' loads that change from the rails to the road in its yard, as if that were a station, and nobody asks its owner. A
+  pipeline carried 88, a power line 911 megawatt hours.
+  *Why most of them stand empty.* They take in from nothing to a tenth of what they were drawn up on (P3715 of planet 7: hoped 136,254 pounds a year, had none). In the trial everybody has coin, and droves of
+  buffaloes and cattle go to and fro between the towns, up to a hundred times the usual trade; the promoters took one month of that for a year of it. They go by a year now (`Board::goes_between`), and hope for
+  23,000 pounds a line where it was 40,000 (four of these five trials); still five of the fifteen lines that opened then carry less than a tonne a day. What is left: a promoter counts for a line between two towns whatever passes on the quietest stretch of the way that joins them today,
+  and most of that gets off before the end; and `cost::along`, by which those along a line put coin in, still takes a month for a year.
+  (b) *The best canal of 1790.* On planet 7 it is Swallowcote to Greyclearing, 67 km: 355,000 pounds for 9,900 a year, so nobody builds it, and rightly. On
+  planet 5 it is Broadholt to Camaneholt, 41 km: in the opening 8,200 a year for 41,000, which would pay, and nobody had the coin; five years on 5,700 for
+  103,000, which would not.
+  (c) *What a country of 1790 has to put into a line* is next to nothing: of 50,000 pounds in the purses of Greyclearing people would put 1,100 into one
+  thing that earned without end. Shares are sold in every town that has heard of it, and more is called for as the work goes on. Nobody signs today for coin that he will only have next year,
+  the state stands behind no interest and gives no land.
+  (d) *Quays.* Old harbours open with one, at the beach before the town. A dock had been laid every ten years on the river beside Eelbridge, for ships that lie before its beach; now one is laid
+  on the water by which the loads come. But the carriers know only a bare bank and a quay: what a dock or a port should save beyond a quay (`DOCK_SAVES`, `PORT_SAVES`) stands in the council's sum and in no fare. On planet 7 Dunerwood's carries all that lands there, on planet 5 the dock of
+  Eelbridge 39 to 49 tonnes a day. One costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high, and a boat of 1750 wants two metres of water. By 1900 the
+  railways have the trade, and hardly anything is landed on either ground.
+  (e) *Trams* pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie within 1.4 km of the market, and there a bicycle or a bus is as quick.
+  (f) A council saves for a quay, for rails or for a road round the town beside what the law orders (`Board::town_works`). It was seen once, with the givens set so that no other way
+  was open (planet 5 from 1800, quays worth nothing before the first day, three months to save): Eelbridge began its quay in 1802 and was still paying for it in 1804. No town came to it by itself.
+  (g) *How a quay looks.* The plot lies some metres behind the beach, and so a built quay is drawn as a paved yard with a lighthouse and a store: no wall stands in the water, no crane and no ship at it.
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
   400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
@@ -844,10 +874,21 @@ What each mender said of their own work, before anything had been run. Check in 
   that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
   pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
   from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
-* No power dam has been seen to be built by a company. The rules for it have run only by hand.
-* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet: the towns of
-  1750 are too small, and hardly anybody lives more than half a mile from the market. A tram whose town has
+* **Power dams.** No company has been seen to build one, and none stood on the first day of 1950 on the three grounds that were looked at. `iso-run water
+  --current` says why, valley by valley. On planet 5 the best give 1,200 to 4,200 kilowatts and a megawatt hour for 0.12 to 0.23 pounds, on planet 7 90 to
+  900 kilowatts for 0.16 to 0.86, in the mountains of planet 1 (30,-60) 250 to 1,100 for 0.38 to 0.47; the plan of the first day counts on gas and oil at a tenth of
+  that, which nobody raises, and the stations stand empty after a year. Where a dam would pay the town has a third to a half of the coin. The plan asks for a valley
+  now and builds a dam where that is the cheapest (`works::water::fall_for`); nobody has seen it choose one by itself. Made to choose (the price of all other current taken thirty times),
+  it put up eight on planet 5, and until the evening of 25 December none of them gave anything: beside the heaped wall the water was thought to fall 1.3 metres, and the turbines asked for diesel. Mended:
+  they gave 55 to 802 megawatt hours a week. The figures above are from before that: a megawatt hour of falling water comes to a tenth less now in 1950 on planet 5 and to a third less on planet 7, and in 1900, when
+  wheels and those who mind them were dear, to a fifth of what it did (0.07 to 0.17 pounds where it was 0.41 to 0.89). So **the first day of 1900 on planet 5 has two power dams** by its own choice, 350 and 265 megawatt
+  hours a week at the end of the year. Weighed over five kinds of luck, two years from 1900: 1,500 fewer of 690,000 alive (t -1.5; -3,900, -4,000, +1,000, -400, -400), a suspicion and no proof. The bill of
+  14,000 tonnes of cement for ten megawatts at thirty metres is 40,000 cubic metres of concrete, from memory within what real dams of that size took, and was left.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
+* **Water from the tap (25 December 2026).** Of seventeen water works of 1900 on planets 5 and 7 none lifted anything for a year: for want of
+  bleach, of diesel, of a pipe that only wears out. Nearly all of them pump now. What is left: where the pumps want current they get the little
+  there is; a hall has no wheel in the river (`river_kw` is nought in its sums); and people still buy half of their water by the pail.
 * A flood drowns what lies behind a wall that closes round a village on flat land only up to the wall in
   the picture; beyond the houses it stays dry there too. The turning ends of a wall go over side streams.
 * What a flooded hectare was worth is read from what its farmer last reckoned to sell from it. Where a
@@ -877,8 +918,8 @@ What each mender said of their own work, before anything had been run. Check in 
   where the farms have little coin hardly one is begun (planet 7, region 14,-65: two for sixteen villages in four years).
 * What springs give a town (`WELLS_M3_S`) is the same everywhere, in a desert and on chalk.
 * A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
-  one by itself: from 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
-  saved for the school first that the law asks for. The rules have run by hand (smoke test).
+  one by itself. From 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
+  saved for the school first that the law asks for; since 25 December a town may save for a lake beside that, and nobody has watched one fill yet. The rules have run by hand (smoke test).
 * Buses are not drawn in the streets. At the end of 1950 they ran in two of twelve towns of region 30,-60.
 * **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
   head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;
@@ -1318,12 +1359,33 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
-* The page of beginnings says since 25 December that a country from 1890 on and new land do not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`, `begin.new_land.yet`).
-  **Whoever mends one of them takes its line away.**
+* The page of beginnings says since 25 December that a country from 1890 on does not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`). **Whoever mends that takes the line away.**
 * **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
   were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
   field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is
   not looked into: the purses of a planned year are settled in six rounds, rent and the rest in turns (`people/usual.rs`, `buys`), and a few in a hundred still cost more than they have.
+* **What the first day has now** (25 December, `first_people`; treaties *Who lands on new land* to *What people have had before the first day*). The same main without the parts on later years (new land is in both) and with them, planet 7, 120 by 160 km, two years each; in 1750 only who is at rest, the students, the nurses, the fevers lived through and what lies in the barns could change anything:
+
+  | year, planet 7 | lucks | thousand alive after two years (by luck) | hungry then | deaths in both years | births in both | idle, in 100 | works then |
+  |---|---|---|---|---|---|---|---|
+  | 1750 | 3 | 193.0 -> 193.3 (+0 +0 +0) | 1,851 -> 214 | 9,523 -> 9,213 | 14,827 -> 14,839 | 11 -> 12 | 1,084 -> 1,081 |
+  | 1800 | 3 | 234.8 -> 235.4 (+1 +1 +0) | 1,338 -> 1,407 | 11,926 -> 11,474 | 17,292 -> 17,395 | 6 -> 7 | 942 -> 959 |
+  | 1850 | 3 | 295.5 -> 318.8 (+4 +1 +65) | 29,937 -> 2,711 | 37,291 -> 15,260 | 20,613 -> 22,501 | 10 -> 9 | 1,140 -> 1,219 |
+  | 1900 | 3 | 473.0 -> 475.3 (+2 +5 -1) | 15,133 -> 9,673 | 21,200 -> 18,231 | 26,369 -> 27,010 | 16 -> 18 | 1,441 -> 1,516 |
+  | 1950 | 3 | 694.6 -> 690.3 (-4 -4 -6) | 5,841 -> 351 | 20,041 -> 19,313 | 29,673 -> 26,113 | 12 -> 13 | 1,599 -> 1,682 |
+  | 1990 | 3 | 851.1 -> 849.9 (+3 -4 -2) | 1,587 -> 32 | 28,196 -> 27,452 | 33,735 -> 23,096 | 9 -> 15 | 1,343 -> 1,542 |
+  | 1750, the cool country | 3 | 393.6 -> 395.4 (+2 +4 +0) | 1,278 -> 632 | 21,358 -> 19,569 | 29,760 -> 29,819 | 14 -> 13 | 2,718 -> 2,635 |
+
+  The mean of 1850 hangs on one pair: main had a famine there with luck 3 (167,500 hungry in December 1850), and mine had not (13,600). With the other two lucks 1,500 and 3,800 more live. 1950 ends with 3,500 to 5,800 fewer people each time, by its births: 19 in a thousand and year where it was 21, and 1990 has 14 where it was 20
+  (from memory England had 16 and 14). Why couples have fewer children there nobody has looked at; more people without work and the old at rest are two guesses.
+  *Another kind of luck, by a second pair of eyes* (luck 4, two years, main -> this): 1750 193.3 -> 193.6 thousand, 1900 460.5 -> 468.8 (17,000 dead in the second year of main and 9,500 here) and planet 5 666.3 -> 669.8, 1950 678.3 -> 668.4, 1990 833.3 -> 832.3. In the plans of 1950 and 1990 (planet 7, luck 4) those who no longer plough are day labourers in the towns:
+  34 and 36 in 100 of all people live by that, and 3 to 4 in 100 of the hours that they have for hire are wanted.
+  **The page of beginnings keeps its line for a country from 1890 on**: these runs say that people live, and not whether works stand still for want of fuel or current, which is what the line says. Whoever has mended that (`late_works`) takes it away.
+* **New land after thirty years** (end of 1780, the last program of that evening): 7,200 and 12,700 of 4,000 on planet 5 (lucks 1 and 3), 9,200 and 13,600 on planet 7 (lucks 1 and 3). In two to seven of the thirty years more than one in twenty died, most of them between 1757 and 1767, and once one in five (planet 5, luck 1, 1767). It is those with a trade and no field who starve then, and
+  the poorest of the small farmers. A run some hours earlier (planet 5, luck 2) was looked at more closely: a town and two more markets stand there at the end. What is not right yet: (a) those who live from a business there, some 27 people, open with 230 to 390 pounds a head and year, since whatever is over in the plan falls to them; (b) few works stand after thirty years, 1 to 27; (c) the picture has hedges round every field, fruit trees of full height in their first spring and brick houses at the quay on the first morning.
+  *A second pair of eyes, that night:* with two of twelve kinds of luck on planet 7 (5 and 12) all 4,000 went ashore on an islet of one or two hectares and had no field at all; in 0.14.1 5 of them were left after three years with luck 12. Mended (`towns/plan.rs`, `isles`): twelve landings on planet 7 and twelve on planet 5 have 4,680 to 5,060 people after three years.
+  Still so: (d) in the first month the settlers of Averil lay out 650 and 830 hectares of orchard, much of it for coffee, and 480 and 290 of madder (lucks 1 and 3), beside 1,300 to 1,400 of corn: they sow by the prices of home, and nobody seems to ask how much of it 4,000 people could use (`iso-run morning --number 21 --start new --settlers --land --days 0,30`);
+  (e) those 27 who live from a business have 165 to 230 servants, one settler in twenty; (f) a second market is still rare: of eight landings lived for thirty years with the last program six have the one town of the first day and nothing else, for 6,100 to 13,100 people, and two have a post with 396 and 22 people (before the purse of kin was mended four of the eight had one, so it is luck as much as rule); (g) of those eight all live, 6,100 to 13,100 strong, but one in five died in a single year on planet 5 with luck 1 (1767), and one in six with luck 2 (1761).
 * The world does not stop and the books balance, but its works do. Of 699,000 people of 1950 226,000 are at work on the
   first day, 424,000 after a month and 393,000 after three. Works that do less than a tenth of what they could: about
   one in ten on the first day and after a month, and after three months half in 1750, four in ten in 1800 and 1850,
@@ -1333,8 +1395,6 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * The plan of a later year closes less well than that of 1750 since food is a matter of taste (`households`): of all that is
   used it has 71 in 100 in 1900 and 82 in 1950 and 1990, and 92 in 1750. A head is meant to eat 170 to 240 kg of meat, the
   beasts to be fed on 4 to 7 tonnes of sugar beet for each, and a third of that grows.
-* Whoever opens later begins with the year of work of 1750 (`cost::usual_year`), as far as the law of the day lets him: the
-  custom has not moved in the years between, though `hours::through_the_years` could say how.
 * Seen in 1950: five post offices with petrol, paper and hands did nothing for three months, because each wanted
   five megawatt hours at 0.011 pounds and the power station asked 0.024. That is a tenth of a pound against 180 that
   the post would have brought. A works offers for each thing by its weight in the bill (treaty 31), so it stands still for
@@ -1346,8 +1406,11 @@ the best patch there is shows in each square, and what the eye goes to is made f
   takes a bench at home for the smallest plant (`least`) nobody has looked. That the country uses so little acid and
   cement is another question.
 * Owners live for 48 of 100 pounds of their income in rooms of their own houses in 1750, and for 17 to 31 in later years
-  (`people/usual.rs`, the rent of owners). That calls for no work, so the plan of a rich country leaves
-  many hands idle.
+  (`people/usual.rs`, the rent of owners). That calls for no work, and what they put by is spent on nothing in the plan, so the plan of a rich country leaves
+  many hands idle: of 1990 (planet 7, luck 1) 423 hours a head were left over and two in five who work were labourers. *Tried on 25 December (`first_people`) and left out:* the plan builds each year with what people put by, of what houses and halls are mended with. Then 145 hours are
+  left over and 18 in 100 are labourers, and after two years 2,456 works stand where it was 1,574 (one kind of luck; as many alive). But in 1750 rents fall to a third and a third more land is ploughed, and nothing has been looked at that would say which is right. The first evening does not begin those houses either.
+* Whoever is at rest, the hours that people of that year work, and horses and machines on the farms are in the plan since 25 December (treaties: *The year of work of a later start*, *The machines of a later start*, *Who is at rest in the plan*).
+* Fevers of the first years (mended on 25 December): nobody had been vaccinated on the first day of 1950, nobody made a vaccine, and nobody had ever had a fever, in a country that has stood for centuries. As soon as the plan had machines and the people of 1950 lived in towns (508,000 of 700,000, where it was 110,000; planet 7, luck 1), fevers took 5 in a thousand of them in the first year. The fevers lived through counted for nothing until that night: they were reckoned on an evening on which no town had a street on the board. Now up to 45 in 100 of a town of 1900 are safe from throat fever and hardly anybody in a small town of 1750 from anything, since next to none begins there by itself. What is left out of the sum (`people/sickness.rs`, `lived_through`): what one town sent to another, and that the towns were smaller and their water worse in the years before.
 * No debts stand, and banks open by a sum a head that is meant for 1750. Companies that laid a railway in 1870 have
   shares and no debts. The treasury and the councils have three months of what they pay in their chests; that of 1950 is
   empty again after three months, since those who should pay taxes are out of work.
@@ -1377,6 +1440,4 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * Pits are planned without asking whether the rope of that year reaches down.
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
   three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.
-* New land opens in a later year as it does in 1750, with whatever the plan of one town by itself needs: 158 works
-  for 4,000 people in 1950, among them a power station with a cooling tower, and 14 in 1750. Whoever lands then
-  would bring most of it by ship for years.
+* New land that opens in a later year has no works, as in 1750, and has brought what a year takes of all that asks for one. Nobody has looked at it: whoever lands in 1950 would bring most of what he needs by ship for years.

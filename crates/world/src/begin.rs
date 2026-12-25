@@ -170,6 +170,8 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         world.date_the_fields(&opening);
         told.laying(Said::new("world.begin.ways"), OPENING + (1.0 - OPENING) * 0.4)?;
         world.lay_ways_since(&opening);
+    } else {
+        world.lay_quays_of_old(&opening);
     }
     world.bench.planned = std::mem::take(&mut opening.year);
     world.bench.past = std::mem::take(&mut opening.past);
@@ -336,6 +338,8 @@ impl World {
             let (now, _) = peopled.with(&self.givens, if opening.beginning.start == board::Start::NewLand { people::USUAL } else { year.dangers(opening) });
             let older = differ(&opening.past.ages, &now.ages());
             (opening.past.ages, opening.past.lives, opening.past.plans) = (now.ages(), now.expect(), now.plans());
+            // How long people work by now goes by what they are paid, and what they are paid in a year by how long they work.
+            if opening.beginning.is_later() { self.keep_customs(year.customs(&look!(self), &asks.with())); }
             let last = if tried == 0 && !known { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             // Nobody has met at a market yet where everybody has only just landed. They go by what a thing fetched at home, where ground was let
@@ -397,6 +401,12 @@ impl World {
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
         Ok(Found { lets, fetch, alone, wanted, danger: year.dangers(opening) })
+    }
+
+    /// Puts the year of work of each town on the board, where everybody asks for it.
+    fn keep_customs(&mut self, years: Vec<board::YearOfWork>) {
+        self.board.living.grow_to(years.len(), board::LivingLine::default());
+        for (t, year) in years.into_iter().enumerate() { self.board.living[TownId::new(t)].year = year; }
     }
 
     /// Everybody who knows a part of a usual year says it, at the prices on the board. The

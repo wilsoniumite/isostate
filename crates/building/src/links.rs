@@ -460,7 +460,7 @@ impl Building {
         let why = Said::new(word).with(Arg::WayKind(best.to)).with(Arg::Coin(Coin::from_f64(best.saves)));
         let toll_road = kind.medium == Medium::Road && roads::law(look, town) == 1;
         let towns = self.link_towns.get(&id).copied().unwrap_or([town, town]);
-        let reckons = Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 };
+        let reckons = Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] };
         let worth = |a_year: f64| cost::Hope { a_year, grows: 0.0, years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
         if kind.medium != Medium::Road || (toll_road && matches!(l.owner, Party::Project(_))) {
             // Its own owner's business, and its own tolls': what comes in beyond what the line
