@@ -242,7 +242,7 @@ pub(crate) fn builder(look: &Look, today: &Today, town: TownId, t: &Town, luck: 
 /// without are few, so it is not they who are counted (treaty 4); where nobody lets any
 /// they are all there is. Orders that were not filled are given again every week, so a month
 /// counts them four times.
-fn lacking(look: &Look, town: TownId, today: &Today) -> f64 {
+pub(crate) fn lacking(look: &Look, town: TownId, today: &Today) -> f64 {
     let line = &look.board.wares[(town, today.wares.home)];
     line.short.max(line.unmet).to_f64() * 7.0 / 30.0
 }
@@ -271,12 +271,26 @@ pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, re
     if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
 }
 
+/// What one house is hoped to bring to somebody with such patience, where a room of it lets for so many pounds
+/// a year, and shops give so much for a square metre of its plot, which cost so much.
+pub(crate) fn hope(g: &Givens, h: &Home, room: f64, shops: f64, price_m2: f64, patience: f64) -> Hope {
+    let plot = h.plot_m2 as f64;
+    Hope {
+        a_year: room * h.rooms as f64 * (1.0 - g.get(&EMPTY_USUAL)) + shops * plot - h.keep as f64,
+        grows: 0.0,
+        years: h.years as f64,
+        wait: h.months as f64 / 12.0,
+        // The ground is still there when the walls are gone.
+        scrap: price_m2 * plot,
+        patience,
+    }
+}
+
 /// The best house for a piece of ground, and how many of them. `walls` are rows that somebody left half
 /// built there: of such houses only the rest has to be paid for, and something for the walls.
 #[allow(clippy::too_many_arguments)]
 fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, walls: &[board::HalfLine], luck: Chance) -> Option<Pick> {
     let g = look.givens;
-    let let_out = 1.0 - g.get(&EMPTY_USUAL);
     let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
     let dug = cost::ground(look, town, &GroundWork { cut_m3: vec![(ground.rock, 100.0)], fill_m3: 100.0, carried_m: 15.0, ..GroundWork::default() }).coin / 100.0;
 
@@ -296,15 +310,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         let costs = half.map_or(h.cost as f64, |w| h.cost as f64 * (1.0 - w.done as f64) + w.price as f64);
         let outlay = costs * taste + earth + ground.price_m2 * plot + ground.clears * plot;
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
-        let hope = |room: f64| Hope {
-            a_year: (room + better) * h.rooms as f64 * let_out + ground.shops * plot - h.keep as f64,
-            grows: 0.0,
-            years: h.years as f64,
-            wait: h.months as f64 / 12.0,
-            // The ground is still there when the walls are gone.
-            scrap: ground.price_m2 * plot,
-            patience: who.rate,
-        };
+        let hope = |room: f64| hope(g, h, room + better, ground.shops, ground.price_m2, who.rate);
         let can = (who.spare * g.get(&PUTS_IN) / (outlay * who.own_share).max(1e-9)).floor();
         // Whoever can pay for one house alone builds one, if they have the whole share.
         let can = if can < 1.0 && who.spare >= outlay * who.own_share { 1.0 } else { can };
