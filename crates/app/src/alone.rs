@@ -18,6 +18,7 @@ mod food;
 mod founding;
 mod gaps;
 mod roofs;
+mod housing;
 mod harvests;
 mod hears;
 mod landscapes;
@@ -36,6 +37,7 @@ mod same;
 mod schooling;
 mod upheld;
 mod setup;
+mod shops;
 mod sheets;
 mod showroom;
 mod small;
@@ -79,8 +81,10 @@ static COMMANDS: &[Command] = &[
     food::FOOD,
     founding::FOUNDING,
     gaps::GAPS,
+    shops::SHOPS,
     chains::CHAINS,
     roofs::ROOFS,
+    housing::HOUSING,
     harvests::HARVESTS,
     hears::HEARS,
     same::SAME,
