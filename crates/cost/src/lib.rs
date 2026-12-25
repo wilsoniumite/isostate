@@ -261,20 +261,11 @@ pub fn is_to_be_had(look: &Look, town: TownId, good: GoodId) -> bool {
 /// to buy is still one that a farmer can plan with.
 pub fn is_sold_or_made(look: &Look, town: TownId, good: GoodId) -> bool { with(look, town, |t| t.sold_or_made(good)) }
 
-/// What somebody asks the joiner for: so much of a good. And what he knows beside what stands on the board: how much others will
-/// want before him, also where they have not asked for it yet, and how much of it a month could be made in this
-/// town even if none was in the last one.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Order {
-    pub much: f64,
-    pub ahead: f64,
-    pub pace: f64,
-}
-
-/// Months until an order that is given today would be filled: what the joiner says who is asked when he could have the
-/// doors done. All who wait for some already come first. Infinite where nobody sells or makes any.
-pub fn months_to_have(look: &Look, town: TownId, good: GoodId, order: Order) -> f64 {
-    with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, order) } else { f64::INFINITY })
+/// Months until somebody who asks today would have so much of a good: what the joiner says who is asked when he could
+/// have the doors done. All who wait for some already come first, or `ahead` where whoever asks knows that they
+/// will want more than they have asked for yet. Infinite where nobody sells or makes any.
+pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead: f64) -> f64 {
+    with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
 }
 
 /// Months that somebody who builds is content to wait for a load.

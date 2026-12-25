@@ -3,7 +3,6 @@
 
 use crate::bill::{Choices, Raised, choices};
 use crate::given::*;
-use crate::Order;
 use crate::hands::hired;
 use crate::packed::Packed;
 use crate::page::{self, Page, Slots};
@@ -376,25 +375,25 @@ impl<'t> Town<'t> {
     /// served within the season.
     ///
     /// Before the first market nothing has ever been sold, and the cost is all there is.
-    pub fn soon(&self, good: GoodId) -> bool { self.sold_or_made(good) && self.months_for(good, Order::default()) <= SEASON }
+    pub fn soon(&self, good: GoodId) -> bool { self.sold_or_made(good) && self.months_for(good, 0.0, 0.0) <= SEASON }
 
     /// The same without asking how many are waiting for it already.
     pub fn sold_or_made(&self, good: GoodId) -> bool {
         self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
     }
 
-    /// Months until an order for it that is given today would be filled: all who went home without any last
-    /// week are served before it, by what lies unsold on the shelves here or in another town within reach, and
+    /// Months until somebody who asks for it today would have so much of it: all who went home without any last
+    /// week are served before him, or `ahead` if he knows of more who will want it, by what lies unsold on the shelves here or in another town within reach, and
     /// at the pace at which it was sold here in the last month. A good that nobody has asked for in vain has no line.
-    pub fn months_for(&self, good: GoodId, order: Order) -> f64 {
+    pub fn months_for(&self, good: GoodId, much: f64, ahead: f64) -> f64 {
         let Some(line) = self.wares.get(self.facts().find.good_ware[good].index()) else { return 0.0 };
-        let wants = in_line(line).max(order.ahead) + order.much;
+        let wants = in_line(line).max(ahead) + much;
         if wants <= 0.0 || !self.page.has_traded(&self.look) { return 0.0; }
         let short = wants - left_over(line);
         if short <= 0.0 { return 0.0; }
         let short = short - self.left_elsewhere(good);
         if short <= 0.0 { return 0.0; }
-        let pace = line.sold.to_f64().max(order.pace);
+        let pace = line.sold.to_f64();
         // Nobody has sold or wanted any for a month, and nobody can say how quickly it would be made.
         if pace <= 0.0 && !line.unmet.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
         short / pace.max(1.0e-9)

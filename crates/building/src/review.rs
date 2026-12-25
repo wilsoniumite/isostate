@@ -29,11 +29,11 @@ impl Project {
         let rest = self.still_to_pay(look);
         self.bill = self.spent.to_f64() + rest;
         self.fresh = true;
-        // The house is worth less the longer its doors keep it waiting, and he lays out the rest only to have
-        // more of it than the walls would fetch as they stand.
-        let late = maths::pow(1.0 + self.patience(), -self.late_years(look));
+        // What he gains by going on he has only when the doors have come, for until then he lays out nothing more. The
+        // walls he could sell today.
+        let gains = (self.worth_to_owners(look) - rest) * maths::pow(1.0 + self.patience(), -self.late_years(look));
         let sells = if begun { self.walls_bring(look) } else { 0.0 };
-        let pays = self.worth_to_owners(look) * late >= rest + sells || self.is_ordered(look) && self.costs_more(look);
+        let pays = gains >= sells || self.is_ordered(look) && self.costs_more(look);
         match (self.phase, pays) {
             (Phase::Gathering, false) => {
                 self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
@@ -56,7 +56,7 @@ impl Project {
             _ => {}
         }
         // Neither he nor any lender has had coin for it since it stopped. Somebody else may.
-        if self.over.is_none() && self.can_be_sold() && self.has_run_dry() { self.over = Some(Over::GivenUp(Said::new("building.stopped.no_coin"))); }
+        if self.over.is_none() && self.can_be_sold() && self.has_run_dry(look) { self.over = Some(Over::GivenUp(Said::new("building.stopped.no_coin"))); }
         if self.over.is_none() && self.phase == Phase::Stopped && look.day.years_since(self.moved) > look.given(&given::HOPES) {
             let why = self.why.clone().unwrap_or_else(|| Said::new("building.why.no_hope"));
             self.over = Some(Over::GivenUp(why));

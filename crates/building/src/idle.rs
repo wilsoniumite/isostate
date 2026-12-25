@@ -70,13 +70,15 @@ impl Project {
         if !goes.is_some() { return; }
         tray.book(self.party(), tag::OTHER, BookAct::Pay { from: purse, to: self.plan.purse, most: goes, why: Why::Founded });
         self.paid_in = (self.paid_in - goes).at_least_none();
+        // On the day on which the doors come he does not have to be asked twice.
+        self.low_since = Some(self.since);
         self.fresh = true;
     }
 
     /// Years by which the work will be later than its own weeks, as far as the joiner and the glazier can say:
     /// until the last of what it lacks has come. Nobody reckons further than he would go on hoping.
     pub(crate) fn late_years(&self, look: &Look) -> f64 {
-        let wait = self.still_lacks(look).into_iter().map(|(g, n)| cost::months_to_have(look, self.town, g, cost::Order { much: n, ..Default::default() })).fold(0.0, f64::max) / 12.0;
+        let wait = self.still_lacks(look).into_iter().map(|(g, n)| cost::months_to_have(look, self.town, g, n, 0.0)).fold(0.0, f64::max) / 12.0;
         (wait - self.weeks_left() / 52.0).clamp(0.0, look.given(&given::HOPES))
     }
 
@@ -86,7 +88,9 @@ impl Project {
     /// Pounds that somebody would give for the walls as they are.
     pub(crate) fn walls_bring(&self, look: &Look) -> f64 { if self.can_be_sold() { self.spent.to_f64() * look.given(&given::RUIN_PRICE) } else { 0.0 } }
 
-    /// It stands still because nobody has any coin for it: not its lender and not its owner, who has been
-    /// asked since.
-    pub(crate) fn has_run_dry(&self) -> bool { self.phase == Phase::Stopped && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin")) }
+    /// It has stood still for a year because nobody has any coin for it: not its lender and not its owner, who has
+    /// been asked each month.
+    pub(crate) fn has_run_dry(&self, look: &Look) -> bool {
+        self.phase == Phase::Stopped && look.day.years_since(self.moved) > 1.0 && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
+    }
 }
