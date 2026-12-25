@@ -124,6 +124,18 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
     let empty = if t.rooms > 0.0 { t.empty / t.rooms } else { 0.0 };
     out.push(number("towns.card.empty", empty as f64, Unit::Share));
     out.push(number("towns.card.rising", today.rising.get(id.index()).copied().unwrap_or(0.0), Unit::Count));
+    if let Some(rent) = crate::streets::rent_of_a_room(look, &today, id, t) { out.push(number("towns.card.lets_for", rent, Unit::PoundsAYear)); }
+    // Of the houses that somebody would build here to let: how long one takes, and what he would wait for.
+    if let Some(h) = t.homes.iter().min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))) {
+        const LONG: f64 = 120.0;
+        let takes = today.takes_months(id, h);
+        out.push(if takes < LONG { number("towns.card.takes", takes / 12.0, Unit::Years) } else { fact("towns.card.takes", Value::Said(Said::new("towns.card.takes.long"))) });
+        let waits = homes::takes(look, id, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, id, g, each, today.still_take(look, id, g))));
+        if let Some((good, months)) = waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > cost::SEASON_MONTHS) {
+            let said = if months < LONG { Said::new("towns.card.waits.years").with(Arg::Good(good)).with(Arg::Number(months / 12.0, Unit::Years)) } else { Said::new("towns.card.waits.long").with(Arg::Good(good)) };
+            out.push(fact("towns.card.waits", Value::Said(said)));
+        }
+    }
     let mut kinds: BTreeMap<BuildId, f64> = BTreeMap::new();
     let mut ages: BTreeMap<i32, f64> = BTreeMap::new();
     let mut lords: BTreeMap<Party, f64> = BTreeMap::new();

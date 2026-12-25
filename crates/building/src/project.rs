@@ -187,7 +187,7 @@ impl Today {
         Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had }
     }
     /// The answer of [`cost::is_to_be_had`].
-    pub(crate) fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
+    fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
         match self.had.get(town.index()) {
             Some(had) => had.get_or_init(|| look.facts.goods.ids().map(|g| cost::is_to_be_had(look, town, g)).collect())[good.index()],
             None => cost::is_to_be_had(look, town, good),
@@ -304,7 +304,7 @@ impl Project {
 
     /// What a week of standing still costs: a week of what it would bring, and a week's
     /// waiting on what has been laid out.
-    pub(crate) fn week_lost(&self, look: &Look) -> f64 {
+    fn week_lost(&self, look: &Look) -> f64 {
         let brings = if self.plan.a_year.is_some() { self.brings() } else { self.bill * self.patience() };
         (brings + self.spent.to_f64() * self.patience()) / 52.0
     }
@@ -347,7 +347,7 @@ impl Project {
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {
                 if today.reads.is(self.key) { self.read_again(look, tray); }
-                if self.over.is_none() && !self.halted { self.go_on(look, today, tray); }
+                if self.over.is_none() && !self.halted { self.go_on(look, tray); }
             }
             Phase::Ending(step) => self.end_step(look, tray, step),
         }
@@ -377,11 +377,7 @@ impl Project {
             }
             self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
             let coin = look.books.can_pay(purse).to_f64();
-            // The longer he has waited the more he gives, shared among all that he waits for.
-            let over = self.offers_over(look) / nowhere.len() as f64;
-            let asks: Vec<(GoodId, f64, f64)> = nowhere.iter().map(|(g, n, each)| (*g, *n, each + over / n)).collect();
-            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &asks, coin); }
-            if self.is_weekday(look.day) { self.sends_home(look, tray, true); }
+            if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
             return;
         }
         self.why = None;
@@ -418,6 +414,18 @@ impl Project {
 
     /// Does it wait for somebody to lend what its owner had not?
     pub fn wants_coin(&self) -> bool { self.over.is_none() && self.phase == Phase::Gathering && self.low_since.is_some() }
+
+    /// Goods without which the work would stop, which it has not got and nobody here sells, brings or could make in
+    /// time: how much of each, and what it would give for one. That is the usual price and a little, and
+    /// more the longer it has waited, or no joiner would hear that his doors are wanted: a share of what the weeks have cost for
+    /// which it has waited, and never so much that the house would be worth less than it costs.
+    fn nowhere(&self, look: &Look, today: &Today) -> Vec<(GoodId, f64, f64)> {
+        let far: Vec<(GoodId, f64)> = self.still_lacks(look).into_iter().filter(|(g, _)| !today.has(look, self.town, *g)).collect();
+        if far.is_empty() { return Vec::new(); }
+        let waited = (look.day - self.moved.max(self.since)) as f64 / 7.0;
+        let over = (self.week_lost(look) * waited).min((self.worth_to_owners(look) - self.still_to_pay(look)) / 2.0).max(0.0) / far.len() as f64;
+        far.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES)) + over / n))).collect()
+    }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {
         // Nobody reckons how much and at what rate on a day on which there is nobody to ask.
@@ -479,7 +487,7 @@ impl Project {
     /// What it owes its lenders since the last days on which they were to be paid. The books take
     /// that out of its purse before it can buy a nail, so whoever gives coin to go on has to give
     /// this too.
-    pub(crate) fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
+    fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
 
     /// Interest and repayment, by the promises that stand.
     fn debts_a_week(&self, look: &Look) -> f64 {
@@ -571,7 +579,7 @@ impl Project {
     fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }
 
     /// A day of the work itself: buying, hiring, borrowing, and once a week building.
-    fn go_on(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+    fn go_on(&mut self, look: &Look, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         if self.is_weekday(look.day) { self.look_at_machines(look); }
         let has = look.books.can_pay(purse).to_f64();
@@ -608,11 +616,7 @@ impl Project {
         }
 
         let borrows = self.is_loan_day(look);
-        let waits = if self.phase == Phase::Stopped && !self.is_ordered(look) && (borrows || self.is_weekday(look.day)) { self.nowhere(look, today) } else { Vec::new() };
-        if !waits.is_empty() {
-            // Nobody asks for coin that would only lie there.
-            if self.is_weekday(look.day) { self.sends_home(look, tray, true); }
-        } else if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
+        if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
             let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
             if short <= 0.0 { self.low_since = None; }
             if short > 0.0 && borrows { self.borrow(look, tray, short); }

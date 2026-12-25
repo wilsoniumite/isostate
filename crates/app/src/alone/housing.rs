@@ -59,7 +59,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
 
 /// Houses in streets by what has become of them, since the first day.
 #[derive(Clone, Default)]
-struct Homes { day: Option<Day>, begun: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)> }
+struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)> }
 
 impl Homes {
     fn of(world: &World) -> Homes {
@@ -68,6 +68,7 @@ impl Homes {
             let ProjectWhat::Homes { build, count, .. } = p.what else { continue };
             let by = h.by.entry(build).or_default();
             (h.begun, by[0]) = (h.begun + count, by[0] + count);
+            if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && p.share_done < 0.02 { h.paper += count; }
             match p.state {
                 ProjectState::Finished => (h.finished, by[1]) = (h.finished + count, by[1] + count),
                 ProjectState::GivenUp => (h.given_up, by[2]) = (h.given_up + count, by[2] + count),
@@ -118,7 +119,7 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let a_year = |n: u32| 100.0 * n as f64 / years / f64::from(stand.max(1));
     let (begun, finished, given_up) = (now.begun - was.begun, now.finished - was.finished, now.given_up - was.given_up);
     println!("  houses since the last count: {begun} begun, {finished} finished, {given_up} given up; in a year and for 100 of the {stand} that stand {:.1}, {:.1} and {:.1}", a_year(begun), a_year(finished), a_year(given_up));
-    println!("  since the first day: {} begun, {} finished, {} given up, {} open, half of them for more than {:.0} months", now.begun, now.finished, now.given_up, now.stand_open(), now.half_open_for());
+    println!("  since the first day: {} begun, {} finished, {} given up, {} open, half of them for more than {:.0} months; {} of them never left the paper", now.begun, now.finished, now.given_up, now.stand_open(), now.half_open_for(), now.paper);
     let (mut coin, mut sites, mut plans) = (0.0, 0.0, 0.0);
     for (_, p) in world.books().purses() {
         let has = p.coin.to_f64();

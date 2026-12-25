@@ -5,11 +5,16 @@
 //!
 //! What a law has ordered is not weighed so (`Halt::Must`). When it turns out dearer it is drawn up again
 //! of whatever is cheapest now, and what that still costs more is set aside for it by whoever pays.
+//!
+//! A row of houses can be sold as it stands. So whoever builds one goes on only while he gains more by it than the
+//! walls would fetch, and he counts for how long the joiner will keep him waiting. An owner who has had no coin for
+//! it for a year sells as well. Then the walls stand in the street for whoever builds such houses next (`ruins`).
 
+use crate::bill::{CRUMB, UNIT, put};
 use crate::project::{Over, Phase, Project};
 use crate::{begin, given};
 use base::*;
-use board::{Halt, Look, Tray};
+use board::{Halt, Look, ProjectWhat, Tray};
 
 impl Project {
     pub fn read_again(&mut self, look: &Look, tray: &mut Tray) {
@@ -32,7 +37,7 @@ impl Project {
         // What he gains by going on he has only when the doors have come, for until then he lays out nothing more. The
         // walls he could sell today.
         let gains = (self.worth_to_owners(look) - rest) * maths::pow(1.0 + self.patience(), -self.late_years(look));
-        let sells = if begun { self.walls_bring(look) } else { 0.0 };
+        let sells = if begun && self.can_be_sold() { self.spent.to_f64() * look.given(&given::RUIN_PRICE) } else { 0.0 };
         let pays = gains >= sells || self.is_ordered(look) && self.costs_more(look);
         match (self.phase, pays) {
             (Phase::Gathering, false) => {
@@ -44,7 +49,6 @@ impl Project {
             (Phase::Rising, false) => {
                 self.halted = true;
                 self.stop(look, tray, Said::new("building.stopped.not_worth_the_rest").with(Arg::Coin(Coin::from_f64(rest))));
-                self.sends_home(look, tray, false);
             }
             (Phase::Stopped, true) if self.halted && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.not_worth_the_rest")) => {
                 // What stopped it was the price of the rest, and that has come down.
@@ -61,6 +65,34 @@ impl Project {
             let why = self.why.clone().unwrap_or_else(|| Said::new("building.why.no_hope"));
             self.over = Some(Over::GivenUp(why));
         }
+    }
+
+    /// What the work still takes of each good beyond what lies in its yard.
+    pub(crate) fn still_lacks(&self, look: &Look) -> Vec<(GoodId, f64)> {
+        let mut all: Vec<(GoodId, f64)> = Vec::new();
+        for s in self.stages.iter().filter(|s| !s.is_done()) { for (g, n) in &s.goods { put(&mut all, *g, n * (1.0 - s.done)); } }
+        all.retain_mut(|(g, n)| {
+            let whole = *n;
+            *n -= self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64());
+            *n > UNIT.max(whole * CRUMB)
+        });
+        all
+    }
+
+    /// Years by which the work will be later than its own weeks, as far as the joiner and the glazier can say:
+    /// until the last of what it lacks has come. Nobody reckons further than he would go on hoping.
+    fn late_years(&self, look: &Look) -> f64 {
+        let wait = self.still_lacks(look).into_iter().map(|(g, n)| cost::months_to_have(look, self.town, g, n, 0.0)).fold(0.0, f64::max) / 12.0;
+        (wait - self.weeks_left() / 52.0).clamp(0.0, look.given(&given::HOPES))
+    }
+
+    /// Houses can be sold as they stand, to somebody who builds such houses. A mine or half a bridge finds nobody.
+    fn can_be_sold(&self) -> bool { matches!(self.plan.what, ProjectWhat::Homes { street: Some(_), .. }) }
+
+    /// It has stood still for a year because nobody has any coin for it: not its lender and not its owner, who has
+    /// been asked each month.
+    fn has_run_dry(&self, look: &Look) -> bool {
+        self.phase == Phase::Stopped && look.day.years_since(self.moved) > 1.0 && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
     }
 
     /// Does a law want it? Whoever pays for it says so every month for as long as that law stands.

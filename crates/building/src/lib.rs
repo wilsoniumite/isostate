@@ -16,7 +16,6 @@
 //! | `begin` | a plan becomes a project: place, outline, bill |
 //! | `bill`, `buying`, `ground` | what it takes and when; going to market; having the ground |
 //! | `unforeseen` | what nobody knew when it was drawn up, and what people say of such bills |
-//! | `idle` | a site that waits for what nobody has: its coin goes home, and its walls may be for sale |
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
@@ -62,7 +61,6 @@ mod given;
 mod ground;
 mod hand;
 mod hearing;
-mod idle;
 mod joins;
 mod links;
 mod menders;
