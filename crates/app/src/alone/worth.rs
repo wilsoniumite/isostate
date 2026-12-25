@@ -41,6 +41,7 @@ cost beside the first day; coin and notes a head; works that stand and what they
   --works N           at each column: the N trades with most works: how many, what they could do, wish and do (default 40)
   --now               lives nothing, and says of the evening as it stands where the hours are: ages, the year of work by
                       custom, and of each way of living what its people could do and what they do with it
+  --days N            with --now: lives so many days before it looks
   --show LIST         every month: how it stands with these goods in the market of every town
   --keep-at LIST      puts the world away on the evening before the first day of these years
   --keep NAME         under this name, with the year behind it
@@ -645,9 +646,11 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let show: Vec<GoodId> = args.text("show")?.map_or(Ok(Vec::new()), |t| t.split(',').map(|n| setup.facts.good(n.trim()).ok_or_else(|| format!("there is no good {n}"))).collect::<Result<_, _>>())?;
     let edits = Edits::from(args)?;
     let now = args.flag("now");
+    let days: i32 = args.number("days", 0)?;
     args.done()?;
     let mut world = begin(&setup)?;
     if now {
+        for _ in 0..days { world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?; }
         hours_now(&world);
         homes_now(&world);
         wants_now(&world);
