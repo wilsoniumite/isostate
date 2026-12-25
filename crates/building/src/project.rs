@@ -489,6 +489,7 @@ impl Project {
         } else if has + at_home >= needs * 0.99 {
             if self.is_weekday(look.day) { self.brings_again(look, tray, purse, needs - has); }
         } else {
+            self.open_the_plans(look, tray);
             let short = needs - has - at_home;
             self.borrow(look, tray, short);
             if self.is_weekday(look.day) {

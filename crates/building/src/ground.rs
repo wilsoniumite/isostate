@@ -31,6 +31,8 @@ pub struct Ground {
     pub forced: bool,
     /// A court has already said that it may.
     pub may_force: bool,
+    /// The plans of a line lie open, and the ground on which nothing stands is staked. Nobody has been paid yet.
+    pub lies_open: bool,
     /// Paid for and staked.
     pub is_had: bool,
     /// Whoever had works or yards there has been paid and has gone.
@@ -99,7 +101,7 @@ impl Project {
         self.ground.needs_court = court;
         if !self.can_still_pay(look, tray) { return; }
         if self.waits_for_a_court() && self.walls_in_the_way(look) {
-            self.stake_what_is_free(look, tray);
+            self.open_the_plans(look, tray);
             return self.go_to_court(look);
         }
         self.phase = Phase::Staking;
@@ -194,15 +196,17 @@ impl Project {
         !goes.is_empty()
     }
 
-    /// While the court sits over the walls that have to go, the open ground is staked. From the day on which the plans of a line lie
-    /// there nobody builds in its way: a hundred kilometres were once given up after nine months in court, because a barn had gone up on them
-    /// meanwhile.
-    fn stake_what_is_free(&mut self, look: &Look, tray: &mut Tray) {
-        if !matches!(self.plan.what, ProjectWhat::Way { .. }) { return; }
+    /// From the day on which the plans of a line lie open nobody builds in its way, whether it waits for its coin or for a court: the
+    /// ground on which nothing stands is staked. Whoever has it is paid when the line is begun, and has it back if it never is. A hundred
+    /// kilometres were once given up after nine months, because a brewery had gone up on them meanwhile, and the next line
+    /// for the same two towns went the same way.
+    pub fn open_the_plans(&mut self, look: &Look, tray: &mut Tray) {
+        if self.ground.lies_open || !matches!(&self.plan.what, ProjectWhat::Way { line, .. } if !line.in_place) { return; }
+        self.ground.lies_open = true;
         self.note_holders(look);
         for (i, s) in self.stakes.iter().enumerate().filter(|(_, s)| s.site.is_none() && s.grows.is_none()) {
             let around = s.edge.bounds().grown(20.0);
-            let walls = look.land.sites_in(&around, look.day).into_iter().any(|id| look.land.sites.get(id).is_some_and(|x| !matches!(x.what, SiteUse::Way(_))));
+            let walls = look.land.sites_in(&around, look.day).into_iter().filter_map(|id| look.land.sites.get(id)).any(|x| !matches!(x.what, SiteUse::Way(_)) && x.edge.overlaps(&s.edge));
             if walls || !look.land.streets_in(&around, look.day).is_empty() { continue; }
             tray.ground(self.party(), tag::STAKE + i as u32, GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) });
         }
@@ -300,7 +304,7 @@ impl Project {
 
     /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
     pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
-        if let (Phase::Court { .. }, Ok(GroundDone::Site(site))) = (self.phase, answer)
+        if let (Phase::Court { .. } | Phase::Gathering, Ok(GroundDone::Site(site)), true) = (self.phase, answer, self.ground.lies_open)
             && let Some(s) = self.stakes.get_mut(i).filter(|s| s.site.is_none())
         {
             s.site = Some(*site);
@@ -368,7 +372,7 @@ impl Project {
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
         self.give_back(look, tray);
         self.ground.tries += 1;
-        self.ground.cleared = false;
+        (self.ground.cleared, self.ground.lies_open) = (false, false);
         if self.ground.tries > 3 {
             self.over = Some(Over::GivenUp(why));
             return;
