@@ -56,9 +56,10 @@ each in the code first: some were done by their owner in the same hour.
   where England had 0.03). The purse does what the budgets say; the prices are not those of the budgets. In hours of common work the plan of 1900 has flour as dear as it was in Britain about 1904, but meat at 0.6 of that,
   sugar at 0.7, tins, fruit and greens at a fifth (my sums from pence a pound, from memory). Fields and works give them so cheap; what the way to the town, the market and the shop took of the price of a cabbage is nowhere in the first prices.
   And the works that make this food run at a sixth of the plan: on planet 5 38 of 159 thousand million kilocalories of sugar in the first year, 4 of 59 of tins, 4 of 68 of flour. So the country lives on corn that it did not mean to eat.
-  **`held::sows_the_rest` cannot go yet.** On planet 5 nothing changes without it, to the last person: all ploughland of 1900 is sown by the plan there. On planet 7 two fifths of the ploughland rest in the plan (0.49 hectares a head
-  and 0.28 sown), and without that rule 433,100 and 361,800 were left after one year and two (373,400 after one before this piece), with it 470,500 and 468,300. It is the fallow that it ploughs up. The rule could go when the plan's
-  bread is bread, or when `choose::lies_fallow` is asked why a country with sacks of fertiliser rests two fifths of its fields.
+  **`held::sows_the_rest` cannot go yet.** On planet 5 nothing changes without it, to the last person: all ploughland of 1900 is sown by the plan there. On planet 7 the plan has 0.49 hectares a head under the plough
+  and sows 0.28, and without that rule 433,100 and 361,800 were left after one year and two (373,400 after one before this piece), with it 470,500 and 468,300. That much lies bare because the search for the rent never
+  sees it: as long as one crop finds too little ground that suits it (potatoes, oats), farms with nothing sown do not count among the fields there are (`open.rs`, `as_wanted`, `lacking`), so the rent stays where it draws too much
+  under the plough. Whoever mends that takes the corn away that planet 7 lives on. In 1950 and 1990 it is more than half of the ploughland. The rule can go when the plan's bread is bread.
   **The plan of a later year ploughs with horses.** `open.rs`, `guess`, chooses the teams of the plan with `&|_| false`, so no machine that hangs on an idea is in it: in 1990 70 in 100 people are to live from the land (planet 7), and
   on the first evening the farms have tractors after all. Read in the code, not mended: the towns would have to feed all those people, and their works do not run.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
