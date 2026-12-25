@@ -199,15 +199,17 @@ impl Today {
         home.months as f64 + late / (done + 1.0)
     }
 
-    /// What those houses that were begun or ordered in a town will still take which have their doors before one that is begun today
-    /// in its streets, or in a lane on its land. Not all of it has been asked for at the
-    /// market yet, but whoever walks past them sees how many have none.
+    /// What those houses that were begun or ordered in a town will still take whom somebody counts before him who begins one today in its streets, or
+    /// in a lane on its land. Not all of it has been asked for at the market yet, but whoever walks past them sees how many have none.
     ///
-    /// The joiner's doors go to whoever gives most for them, and nobody gives more than what he loses by waiting (`building`, `most_for`): of two who have
-    /// waited alike, the one whose rooms let for more. So whoever builds where rents are higher reckons with those before him who build
-    /// there too, and the others with everybody. When all stood in one line, nobody began in the streets of a town, since the villages had begun first: in five years
-    /// 320 rooms were built in the streets of five towns and 13,000 in the lanes, where a room let for a third less. Now it is 1,700 and 7,600 (planet 7,
-    /// to the end of 1754), and the towns grow with the country.
+    /// Whoever builds where rents are higher counts those who build there too, and the others count everybody. That is a rule of thumb: of two who have
+    /// waited alike the one whose rooms let for more gives more for a door. But who builds gives what he has lost for all the weeks that he has
+    /// waited (`building`, `go_on`), so a sod house that has stood open for a year comes before a town house of this month, and houses in the streets are
+    /// finished no sooner than those in the lanes: half of them within 19 months where it was 16 (planet 7), and 18 and 18 (planet 5, both to the end of
+    /// 1754, `iso-run housing`). He is as wrong about the time as everybody else who builds. When all counted all, hardly anybody began in the streets
+    /// of a town, where a room lets for a third to a half more: 320 rooms were built there in five years, and 1,300 to 2,000 are now. (Tried, 25
+    /// December 2026: he counts whoever will still give more than he when he has waited as long as he would. 320 to 530 rooms in four runs, given up more
+    /// often and finished no sooner.)
     pub fn still_take(&self, look: &Look, town: TownId, good: GoodId, lane: bool) -> f64 {
         let Some(of) = self.still_take.get(town.index()) else { return 0.0 };
         let rent = |lane: bool| self.room_year(look, town, self.wares.rooms(lane)).unwrap_or(0.0);
