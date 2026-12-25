@@ -197,7 +197,7 @@ impl Today {
         Today { owes: look.turns(28, "what it owes"), reads: look.turns(365, "read the plan again"), had }
     }
     /// The answer of [`cost::is_to_be_had`].
-    fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
+    pub(crate) fn has(&self, look: &Look, town: TownId, good: GoodId) -> bool {
         match self.had.get(town.index()) {
             Some(had) => had.get_or_init(|| look.facts.goods.ids().map(|g| cost::is_to_be_had(look, town, g)).collect())[good.index()],
             None => cost::is_to_be_had(look, town, good),
@@ -450,7 +450,7 @@ impl Project {
             Phase::Staking => self.stake_again(look, tray),
             Phase::Rising | Phase::Stopped => {
                 if today.reads.is(self.key) { self.read_again(look, tray); }
-                if self.over.is_none() && !self.halted { self.go_on(look, tray); }
+                if self.over.is_none() && !self.halted { self.go_on(look, today, tray); }
             }
             Phase::Ending(step) => self.end_step(look, tray, step),
         }
@@ -481,6 +481,7 @@ impl Project {
             self.why = Some(Said::new("building.stopped.no_good").with(Arg::Good(*good)));
             let coin = look.books.can_pay(purse).to_f64();
             if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &nowhere, coin); }
+            if self.is_weekday(look.day) { self.sends_home(look, tray, &nowhere); }
             return;
         }
         self.why = None;
@@ -517,16 +518,6 @@ impl Project {
 
     /// Does it wait for somebody to lend what its owner had not?
     pub fn wants_coin(&self) -> bool { self.over.is_none() && self.phase == Phase::Gathering && self.low_since.is_some() }
-
-    /// Goods without which the work would stop and that nobody here sells, brings or could soon make:
-    /// how much of each, and what one would cost.
-    fn nowhere(&self, look: &Look, today: &Today) -> Vec<(GoodId, f64, f64)> {
-        let mut out: Vec<(GoodId, f64)> = Vec::new();
-        for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
-            if !today.has(look, self.town, *g) { put(&mut out, *g, *n); }
-        }
-        out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
-    }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {
         // Nobody reckons how much and at what rate on a day on which there is nobody to ask.
@@ -587,7 +578,7 @@ impl Project {
     /// What it owes its lenders since the last days on which they were to be paid. The books take
     /// that out of its purse before it can buy a nail, so whoever gives coin to go on has to give
     /// this too.
-    fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
+    pub(crate) fn arrears(&self, look: &Look) -> f64 { look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d).behind.to_f64()).sum() }
 
     /// Interest and repayment, by the promises that stand.
     fn debts_a_week(&self, look: &Look) -> f64 {
@@ -679,7 +670,7 @@ impl Project {
     fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }
 
     /// A day of the work itself: buying, hiring, borrowing, and once a week building.
-    fn go_on(&mut self, look: &Look, tray: &mut Tray) {
+    fn go_on(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         self.look_up_days(look);
         if self.is_weekday(look.day) { self.look_at_machines(look); }
@@ -718,7 +709,11 @@ impl Project {
         }
 
         let borrows = self.is_loan_day(look);
-        if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
+        let waits = if self.phase == Phase::Stopped && !self.is_ordered(look) && (borrows || self.is_weekday(look.day)) { self.nowhere(look, today) } else { Vec::new() };
+        if !waits.is_empty() {
+            // Nobody asks for coin that would only lie there.
+            if self.is_weekday(look.day) { self.sends_home(look, tray, &waits); }
+        } else if self.weeks_left() > 0.0 && (borrows || self.is_weekday(look.day)) {
             let short = self.takes(look, look.given(&given::RUNS_LOW)) + self.arrears(look) - has;
             if short <= 0.0 { self.low_since = None; }
             if short > 0.0 && borrows { self.borrow(look, tray, short); }
