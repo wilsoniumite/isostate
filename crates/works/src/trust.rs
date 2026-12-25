@@ -41,9 +41,15 @@ impl Tab {
 
 /// Once a week, on the day on which the master does his writing.
 pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
-    let lies = |s: &Shelf| w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
-    // What it made is reckoned at what the making cost: whether anybody gives more is still to be seen.
-    let each = |s: &Shelf| if s.made { w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).fold(0.0, f64::max).min(s.ask.to_f64()) } else { s.usual };
+    // What it made is worth no more than it cost to make, for whether anybody gives more is still to be seen; and no more than it
+    // fetches, whatever he asks for it. What he will not have sold in a year counts for nothing either: a dead works with 728 tonnes of
+    // diesel, for which it asked 1,400 pounds a tonne and got nothing, was bought by the state for a third of all the coin there was.
+    let lies = |s: &Shelf| {
+        let all = w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
+        if s.made { all.min((s.flow + s.need) * WEEKS_IN_YEAR) } else { all }
+    };
+    let costs = |s: &Shelf| w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).reduce(f64::max).unwrap_or(f64::INFINITY);
+    let each = |s: &Shelf| if s.made { costs(s).min(s.ask.to_f64()).min(cost::fetches(look, w.town, s.good)) } else { s.usual };
     let stock: f64 = w.shelves.iter().map(|s| lies(s) * each(s)).sum();
     let a_month = w.shelves.iter().filter(|s| !s.made).map(|s| s.need * s.usual).sum::<f64>() * WEEKS_IN_MONTH;
     let (line, [owes, owed, soon, comes]) = cost::stand(look, Party::Works(id), cost::InHand {
