@@ -20,7 +20,7 @@ macro_rules! whole {
             pub fn from_f64(whole: f64) -> Self {
                 let v = whole * ONE as f64;
                 if !v.is_finite() { return Self(0); }
-                Self(libm::round(v.clamp(-9.0e18, 9.0e18)) as i64)
+                Self(crate::maths::nearest(v.clamp(-9.0e18, 9.0e18)))
             }
             pub fn to_f64(self) -> f64 { self.0 as f64 / ONE as f64 }
             pub fn is_none(self) -> bool { self.0 == 0 }

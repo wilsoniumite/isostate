@@ -65,7 +65,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             let has = g.store.map_or(0.0, |s| ctx.look.books.has(s, k.good).to_f64()).min(homes);
             // How many would have one at what it costs now.
             let would = match (&steps, town.shelf.main(kit, h)) {
-                (Some(s), Some(main)) if s.serves => town.shelf.a_year(kit, g, main, &s.at[2], g.open_for(&k.gates)).0.min(homes),
+                (Some(s), Some(main)) if s.serves => town.shelf.a_year(kit, g, main, &s.at[2], g.open_for(&k.gates), g.wants[main.0].ln_dear()).0.min(homes),
                 _ => 0.0,
             }
             .max(has);
