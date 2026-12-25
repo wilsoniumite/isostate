@@ -350,7 +350,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
 ///
 /// That he does not begin takes no work from the joiner: the rows that stand open and the menders ask at every
 /// market for more than he makes. (Tried, 25 December 2026: he orders all the same, as long as a joiner who only
-/// replaces what falls could serve the line in a season. A tenth to a half as many houses were finished, for
+/// replaces what falls could serve the line in a season. A tenth to seven tenths as many houses were finished, for
 /// with so many orders at the market no line was ever short enough for anybody to begin.)
 pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
     let waits = look.given(&cost::SEASON_MONTHS).max(h.months as f64);
