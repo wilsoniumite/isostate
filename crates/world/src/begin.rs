@@ -60,6 +60,10 @@ const LAST: f64 = 0.6;
 const SCARCE: f64 = 0.5;
 /// And each time so much less far.
 const CALMS: f64 = 0.92;
+/// So many rounds running the ground has borne less than one measure for so many that were wanted, while the price climbed to some
+/// hundred times what it had been: then nobody here lives by having it.
+const IN_VAIN: u32 = 5;
+const FOR_ONE: f64 = 100.0;
 /// The steps with the ground grow shorter after so many rounds, and more slowly: what people want
 /// comes and goes over some twenty rounds before it settles.
 const BOLD: f64 = 8.0;
@@ -292,17 +296,8 @@ impl World {
             list.truncate(1);
         }
         self.put_worth(&here, &lets, &never, &fetch);
-        // What hangs from something that is not to be had is not to be had either.
-        loop {
-            let bears = country.bears(&look!(self));
-            let lost = {
-                let asks = self.asks(opening, &mut country, &vec![0.0; goods]);
-                year.not_to_be_had(&look!(self), opening, &asks.with(), &bears)
-            };
-            if lost.is_empty() { break; }
-            lost.into_iter().for_each(|g| never[g.index()] = true);
-            self.put_worth(&here, &lets, &never, &fetch);
-        }
+        let mut vain = vec![0u32; goods];
+        self.leave_out(&mut country, &year, opening, &vain, &here, &lets, &mut never, &fetch);
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         let mut closed = 0;
@@ -327,7 +322,9 @@ impl World {
             if opening.beginning.start == board::Start::NewLand { if tried + 1 < LANDED { continue } else { break } }
             let hour = self.givens.get(&cost::FIRST_WAGE);
             let (mut lacks, mut worth) = (0.0, 0.0);
-            for (g, over) in year.wanted_over(&asks.with(), &country.by_the_ground(), &caught) {
+            let ground = country.by_the_ground();
+            for (g, over) in year.wanted_over(&asks.with(), &ground, &caught) {
+                vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
@@ -340,7 +337,7 @@ impl World {
             // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
             // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
             // so a third of all current came of boilers under which town gas burned.
-            for (g, over) in year.falls_beside(&country.by_the_ground()) {
+            for (g, over) in year.falls_beside(&ground) {
                 let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
                 if fetch[g.index()].is_none() { alone[g.index()] = now; }
                 if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x < alone[g.index()]); }
@@ -351,6 +348,10 @@ impl World {
                 if fetch[g.index()].is_none() { alone[g.index()] = mean(g); }
                 fetch[g.index()] = Some(hours).filter(|h| *h > alone[g.index()]);
             }
+            // The rubber tree bears a little on the warmest slope of a cold country. For whoever wants a tyre that is none, but its price went on
+            // climbing as long as anybody counted on one: a tonne stood at 87 million pounds on the first day of 1900, orchards were let by that, and
+            // the ground for a quarry came to 250 million.
+            if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &lets, &mut never, &fetch); }
             // A crop costs what it takes on this ground, and not on the best there is.
             for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
             if tried == 0 { continue; }
@@ -386,6 +387,22 @@ impl World {
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
         Ok((year.write(&look, opening, &asks.with()), country.holds(), Found { lets, fetch, alone, wanted }))
+    }
+
+    /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
+    /// from that, for it is not to be had either.
+    #[allow(clippy::too_many_arguments)]
+    fn leave_out(&mut self, country: &mut fields::Country, year: &works::OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, lets: &[f64], never: &mut [bool], fetch: &[Option<f64>]) {
+        loop {
+            let bears: Vec<bool> = country.bears(&look!(self)).into_iter().zip(vain).map(|(bears, vain)| bears && *vain < IN_VAIN).collect();
+            let lost = {
+                let asks = self.asks(opening, country, &vec![0.0; vain.len()]);
+                year.not_to_be_had(&look!(self), opening, &asks.with(), &bears)
+            };
+            if lost.is_empty() { break; }
+            lost.into_iter().for_each(|g| never[g.index()] = true);
+            self.put_worth(here, lets, never, fetch);
+        }
     }
 
     /// Puts the year of work of each town on the board, where everybody asks for it.
