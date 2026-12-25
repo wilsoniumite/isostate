@@ -43,8 +43,9 @@ pub struct Promised {
     /// By the plain sum: what it was to keep in a year, and what to take.
     pub earns: f64,
     pub takes: f64,
-    /// Of the outlay, what is still to be laid out for machines.
+    /// Of the outlay, what is still to be laid out for machines; and what of this month's was laid out for them.
     machines: f64,
+    kept_apart: f64,
     /// What lay on its shelves a month ago, and the day of that.
     stock: f64,
     seen: Day,
@@ -53,6 +54,8 @@ pub struct Promised {
     years: f64,
     /// It is a pit dug along with this works, and what it keeps was in that one's sum.
     with: Option<WorksId>,
+    /// Others who have joined the row since, until the day on which theirs was to stand.
+    joins: Vec<Promised>,
     /// All that it kept since that day, over how long: for whoever looks on.
     pub in_all: (f64, f64),
 }
@@ -74,17 +77,20 @@ impl Promised {
         }
     }
 
-    /// One more in a row of small ones.
-    fn and(&mut self, more: Promised) {
-        self.from = Day(self.from.0.max(more.from.0));
+    /// One more in a row of small ones, whose day has come.
+    fn and(&mut self, more: &Promised) {
         for (mine, theirs) in [(&mut self.plant, more.plant), (&mut self.outlay, more.outlay), (&mut self.earns, more.earns), (&mut self.takes, more.takes), (&mut self.machines, more.machines)] { *mine += theirs; }
     }
 
-    /// Machines have been bought for so much: as far as they were in the plan they are no cost.
-    pub fn buys_machines(&mut self, coin: f64) -> f64 {
-        let planned = coin.min(self.machines);
-        self.machines -= planned;
-        planned
+    /// Machines have been bought for so much: as far as they were in a plan they are outlay, and only the rest is a cost.
+    pub fn buys_machines(&mut self, coin: f64) {
+        let mut left = coin;
+        for machines in std::iter::once(&mut self.machines).chain(self.joins.iter_mut().map(|j| &mut j.machines)) {
+            let planned = left.min(*machines);
+            *machines -= planned;
+            left -= planned;
+        }
+        self.kept_apart += coin - left;
     }
 }
 
@@ -92,8 +98,11 @@ impl Promised {
 pub(crate) fn month(w: &mut Workplace, look: &Look) {
     let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
     let Some(p) = &mut w.promised else { return };
+    let (come, joins): (Vec<Promised>, Vec<Promised>) = std::mem::take(&mut p.joins).into_iter().partition(|j| j.from < look.day);
+    p.joins = joins;
+    for j in &come { p.and(j); }
     let m = &w.accounts.month;
-    let kept = m.sales - m.goods - m.wages - m.dues - m.mending + w.tab.stock - p.stock;
+    let kept = m.sales - m.goods - m.wages - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
     let years = (look.day - p.seen).max(0) as f64 / DAYS_IN_YEAR as f64;
     // What was promised only from a day in the middle of the month on is held against that part of it.
     let held = if look.day <= p.from { 0.0 } else { ((look.day - p.from) as f64 / (look.day - p.seen).max(1) as f64).min(1.0) };
@@ -111,7 +120,7 @@ impl Works {
         let w = &mut self.works[works];
         let stands: f64 = w.lines.iter().map(|l| l.paid).sum();
         let new = Promised { stock: w.tab.stock, ..Promised::of(p, look, if p.buys.is_some() && !p.refits { stands } else { p.bill }) };
-        match &mut w.promised { Some(old) if p.buys.is_none() => old.and(new), other => *other = Some(new) }
+        match &mut w.promised { Some(old) if p.buys.is_none() => old.joins.push(new), other => *other = Some(new) }
         for m in mines { self.works[*m].promised = Some(Promised { from: look.day, seen: look.day, with: Some(works), ..Promised::default() }); }
     }
 

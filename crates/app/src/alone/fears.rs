@@ -34,7 +34,8 @@ that they work up.
   --out FILE          the sheet (default: printed)
   --founded           at the end: every works that somebody founded, on a line of its own with commas: the day, the kind of thing, the good,
                       the town, whether it is small, how much he hoped, the outlay, what it was to keep and to take in a year, what it has kept in a
-                      year since and over how many years, how it stands, and the day on which he lost it
+                      year since and over how many years, how it stands, the day on which he lost it, whether what it was founded to make can be made there, what it earned and
+                      sold in the last year, and what stands there
   --whose             at the end, for each town: what ran short that its people think of most, and whom they have it from
   --moods FIGURE      at the end: how far that column of the sheet goes together in two towns, over all pairs: as it stands, about
                       its own straight line, week by week and from one year to the next; for several, with commas between
@@ -169,13 +170,13 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
 
 /// Every works that somebody founded since the first day, for whoever counts them.
 fn what_was_founded(world: &World) {
-    println!("founded,day,kind,good,town,small,hopes,outlay,to_keep,to_take,kept,years,state,ruined");
+    println!("founded,day,kind,good,town,small,hopes,outlay,to_keep,to_take,kept,years,state,ruined,whole,earns,sales,standing");
     for v in world.ventures() {
         let (Some(o), good) = (v.origin, &world.facts().goods[v.good]) else { continue };
         let p = v.promised.unwrap_or_default();
         println!(
-            "founded,{},{},{},{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2},{:?},{}",
-            o.on.0, good.family, good.name, world.board().towns[v.town].name, v.small as u8, o.daring.hopes, o.outlay, p.earns, p.takes, if p.in_all.1 > 0.0 { p.in_all.0 / p.in_all.1 } else { 0.0 }, p.in_all.1, v.state, o.ruined.map_or(String::new(), |d| d.0.to_string())
+            "founded,{},{},{},{},{},{:.3},{:.1},{:.1},{:.1},{:.1},{:.2},{:?},{},{},{:.1},{:.1},{:.1}",
+            o.on.0, good.family, good.name, world.board().towns[v.town].name, v.small as u8, o.daring.hopes, o.outlay, p.earns, p.takes, if p.in_all.1 > 0.0 { p.in_all.0 / p.in_all.1 } else { 0.0 }, p.in_all.1, v.state, o.ruined.map_or(String::new(), |d| d.0.to_string()), v.whole as u8, v.earns, v.sales, v.standing
         );
     }
 }
