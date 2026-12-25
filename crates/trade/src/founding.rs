@@ -362,10 +362,11 @@ impl Trade {
                 custom.push((good, old.sells as f64 * part, paid as f64));
             }
         }
-        // And he fetches it from where it was always fetched.
+        // And he fetches it from where it was always fetched; where that was several towns, from each a part.
         if let Some(heir) = heir {
-            for old in self.houses[at].shelves.iter().filter(|s| s.buys).copied().collect::<Vec<_>>() {
-                let a_week: f64 = custom.iter().filter(|c| c.0 == old.good).map(|c| c.1 * c.2).sum();
+            let fetched: Vec<Shelf> = self.houses[at].shelves.iter().filter(|s| s.buys).copied().collect();
+            for old in &fetched {
+                let a_week: f64 = custom.iter().filter(|c| c.0 == old.good).map(|c| c.1 * c.2).sum::<f64>() / fetched.iter().filter(|s| s.good == old.good).count() as f64;
                 if a_week <= 0.0 { continue; }
                 let h = &mut self.houses[heir];
                 let desk = h.desk_for(look, &self.common, desks[old.desk as usize].town, tray);
