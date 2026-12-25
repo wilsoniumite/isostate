@@ -152,8 +152,8 @@
 # {0} the good, {1} steps in the chain
 "people.bench.makes" = "{0}, in {1} steps"
 "people.bench.one" = "{0}"
-"people.bench.waits" = "{0}: stands idle for want of {1}, and its hours go to other work"
-"people.bench.unsold" = "{0}: stands idle, since nobody comes for more of it, and its hours go to other work"
+"people.bench.waits" = "{0}, idle for want of {1}"
+"people.bench.unsold" = "{0}, idle: no buyers"
 "people.bench.an_hour" = "Brings an hour"
 "people.card.her_pay" = "A woman's pay beside a man's"
 "tip.people.card.her_pay" = "Part of the gap is strength, in work that asks for it. Part is that trades let no woman in and masters keep the better places for men, until the law changes that and a generation has passed. Hours given to the house are not in this figure."
