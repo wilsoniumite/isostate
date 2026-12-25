@@ -115,17 +115,18 @@ impl Building {
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "who only passes through")).map(|t| t.0).collect();
         for town in today {
             let (round, hoped) = self.round(look, town, Asks::Today, None);
-            if let Some(hoped) = hoped { self.rounds.insert(town, (look.day, hoped as f32)); }
-            let Some(r) = round else {
-                // It may be nothing but the coin. Then the council hears of it and can save.
-                let (round, hoped) = self.round(look, town, Asks::IfItCould, None);
-                if let Some(hoped) = hoped {
-                    self.rounds.insert(town, (look.day, hoped as f32));
-                    self.would_have(look, town, board::TownWorkWhat::Round, round.map(|r| (r.cost, Coin::from_f64(r.saves))));
+            // It may be nothing but the coin. Then the council hears of it and can save. Asked before it is written down that somebody was out with a
+            // chain: a purse that would nearly have done sent him out in vain, and for years nobody asked again.
+            let (would, hoped) = match round {
+                Some(r) => {
+                    let bill = (r.cost, Coin::from_f64(r.saves));
+                    (Some(bill).filter(|_| !self.pay_for_road(look, tray, town, r.line, 1, r.ends, r.saves, None, Party::Nobody, [Price(0); 2], r.why)), hoped)
                 }
-                continue;
+                None => { let (round, again) = self.round(look, town, Asks::IfItCould, None); (round.map(|r| (r.cost, Coin::from_f64(r.saves))), again.or(hoped)) }
             };
-            self.pay_for_road(look, tray, town, r.line, 1, r.ends, r.saves, None, Party::Nobody, [Price(0); 2], r.why);
+            let Some(hoped) = hoped else { continue };
+            self.rounds.insert(town, (look.day, hoped as f32));
+            self.would_have(look, town, board::TownWorkWhat::Round, would);
         }
     }
 

@@ -240,6 +240,7 @@ impl Building {
                 tray.book(c.party(), tag::OTHER, BookAct::Rehome { owner: c.party(), home: t });
             }
         }
+        self.town_works.retain(|w| w.town != town);
         self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
         if let Some(i) = self.menders.iter().position(|m| m.town == town) {
             // Their coin and their slates go to the menders next door, if there are any.

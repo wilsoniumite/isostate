@@ -17,10 +17,10 @@ use ways::LineAsk;
 impl Building {
     /// A town's yearly look at its own roads and its waterside.
     pub(crate) fn parish_round(&mut self, look: &Look, tray: &mut Tray, town: TownId) {
-        if !self.lay_a_lane(look, tray, town) && !self.build_a_quay(look, tray, town) {
-            let quay = self.quay_for(look, town).ok().map(|q| (q.cost, q.plan.a_year));
-            self.would_have(look, town, TownWorkWhat::Quay, quay);
-        }
+        if self.lay_a_lane(look, tray, town) { return; }
+        // One that the council has just begun out of its chest is on nobody's list any more.
+        let quay = if self.build_a_quay(look, tray, town) { None } else { self.quay_for(look, town).ok().map(|q| (q.cost, q.plan.a_year)) };
+        self.would_have(look, town, TownWorkWhat::Quay, quay);
     }
 
     /// Something would pay for a town and its council has not the coin: it goes on the list from which councils wish (`Board::town_works`),

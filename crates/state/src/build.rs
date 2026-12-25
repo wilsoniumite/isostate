@@ -48,7 +48,10 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
     let Some(town) = hall.town else { return };
     // A wish it could not save for in twice the time it had meant to is given up.
     let saves = |w: &Option<Wish>| w.as_ref().is_some_and(|w| look.day.years_since(w.since) < 2.0 * look.given(&SAVES_FOR));
-    if !saves(&hall.own) { (hall.own, hall.own_laid) = (None, 0.0); }
+    // And what whoever builds has drawn up is saved for as long as it stands on his list: he takes it off when it was begun without the hall, or would not pay any more.
+    let is_off = |w: &Option<Wish>| matches!(w, Some(Wish { what: Wished::Work { what }, .. }) if !look.board.town_works.iter().any(|x| x.town == town && x.what == *what));
+    if !saves(&hall.own) || is_off(&hall.own) { (hall.own, hall.own_laid) = (None, 0.0); }
+    if is_off(&hall.wish) { (hall.wish, hall.laid_by) = (None, 0.0); }
     let waits = hall.rising.is_some() || saves(&hall.wish);
     // What is on its way for the law, or wished for by it, is paid by everybody. Beside that the town may wish for one thing of its own.
     let by_law = hall.rising.as_ref().map(|r| &r.0).or(hall.wish.as_ref()).is_some_and(|w| w.paid > 0.0);
@@ -57,7 +60,15 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
     // How much more a year it is worth than it costs, in times of the cost. The law's own
     // wishes come before all others.
     let (mut best, mut own): (Option<(f64, Wish)>, Option<(f64, Wish)>) = (None, None);
+    // Its own wish outlives the law's house beside which it was made. Nobody wishes for the same quay or the same lake a second time.
+    let had = hall.own.as_ref().map(|w| w.what);
+    let twice = |w: &Wished| match (&had, w) {
+        (Some(Wished::Lake { .. }), Wished::Lake { .. }) => true,
+        (Some(Wished::Work { what: a }), Wished::Work { what: b }) => a == b,
+        _ => false,
+    };
     let mut offer = |times: f64, wish: Wish| {
+        if twice(&wish.what) { return; }
         // Whoever builds draws up the one, and the other is a wall in the hills. Neither has a place in the hall's own list of what is going up.
         let alone = wish.paid <= 0.0 && matches!(wish.what, Wished::Work { .. } | Wished::Lake { .. });
         if alone && own.as_ref().is_none_or(|b| times > b.0) { own = Some((times, wish.clone())); }
@@ -220,7 +231,9 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     // What the next weeks need stays in the chest, but for what was laid by for this. What the government has
     // laid by is for the houses that the law has ordered of the towns, and not for one of its own.
     let weeks = hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
-    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (hall.coin(look) - weeks).max(hall.laid_by.min(hall.coin(look))) };
+    // Nor is what the town has laid by for a thing of its own ([`Hall::own`]) there for a school.
+    let coin = (hall.coin(look) - hall.own_laid).max(0.0);
+    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (coin - weeks).max(hall.laid_by.min(coin)) };
     let spare = there.max(0.0) + held;
     if spare < wish.cost * look.given(&PUT_UP) { return false; }
     let (what, plot, cost, why) = match wish.what {
