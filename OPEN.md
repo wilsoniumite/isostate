@@ -856,12 +856,12 @@ What each mender said of their own work, before anything had been run. Check in 
   that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
   pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
   from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.
-* **Power dams.** No company has been seen to build one. `iso-run water --current` says why, valley by valley: on planet 7 in 1950 the
-  best gives 90 to 900 kilowatts and a megawatt hour for 0.16 to 0.86 pounds, beside 0.02 to 0.2 for one of diesel or gas; on planet 5 up to 4,200
-  kilowatts at 0.15 to 0.4. Where it would pay the town has a third to a half of the coin. The plan of a later first day asks for a valley now and
-  builds one where it is the cheapest (`works::water::fall_for`); on these two grounds it never is, as long as the plan counts on gas and oil
-  that nobody raises, so none has been seen to stand on a first day either. The bill of 14,000 tonnes of cement for ten megawatts at thirty metres is
-  40,000 cubic metres of concrete, within what real dams of that size took, and was left.
+* **Power dams.** No company has been seen to build one, and none stood on the first day of 1950 on the three grounds that were looked at. `iso-run water
+  --current` says why, valley by valley. On planet 5 the best give 1,200 to 4,200 kilowatts and a megawatt hour for 0.12 to 0.23 pounds, on planet 7 90 to
+  900 kilowatts for 0.16 to 0.86, in the mountains of planet 1 (30,-60) 250 to 1,100 for 0.38 to 0.47; the plan of the first day counts on gas and oil at a tenth of
+  that, which nobody raises, and the stations stand empty after a year. Where a dam would pay the town has a third to a half of the coin. The plan asks for a valley
+  now and builds a dam where that is the cheapest (`works::water::fall_for`); that branch has been compiled and never been seen to choose one. The bill of
+  14,000 tonnes of cement for ten megawatts at thirty metres is 40,000 cubic metres of concrete, from memory within what real dams of that size took, and was left.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
 * **Water from the tap (25 December 2026).** Of seventeen water works of 1900 on planets 5 and 7 none lifted anything for a year: for want of
