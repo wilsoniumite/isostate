@@ -517,8 +517,8 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
 }
 
 /// A lane out among the fields, where hands walk far to their work. Whoever builds there to let is paid what a
-/// room lets for in that market and nothing for the walk: all rooms of a market go at one price, and no
-/// tenant gives more for one near his field.
+/// room far from the market place lets for, and nothing for the walk to the fields: all rooms of a market go at one
+/// price, and no tenant gives more for one near his field.
 pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, town: TownId) -> Option<Deed> {
     let t = me.towns.get(town).filter(|t| t.stands() && today::posted(look, town) && !t.homes.is_empty())?;
     let g = look.givens;
@@ -571,7 +571,9 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     let round = land.streets_in(&base::geo::Bounds::of(&[at]).grown(3000.0), look.day);
     let under = land.under(at)?;
     let fields = look.board.tracts[tract].rent.max(0.0) as f64 / 10_000.0 / today.rate(look, town);
-    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves: walked + t.usual_saves as f64, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0 };
+    // As far from the market place as any room can be, which is how its landlord will reckon with it from the day it
+    // stands (`NewStreet::saves` below, `rooms.rs`).
+    let ground = Ground { rock: under.rock, slope: under.slope as f64, saves: walked, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0 };
     let mut p = best(look, today, town, t, who, &ground, rent, &[], luck)?;
     let count = p.count.min((rooms / p.home.rooms as f64).ceil() as u32);
     // One family more or less is no reason for a lane: a cabin stands on the farm.
