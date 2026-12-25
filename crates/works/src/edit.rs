@@ -141,6 +141,12 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
     if a_week.is_some() { line.lies_in(facts, look.day); }
+    if a_week.is_some() {
+        // As many of its kind burn each fuel as the plan has it.
+        let fires = crate::sums::fires(look, w.town, recipe, size);
+        let luck = look.chance.who(w.key).why("what its grate was built for").nth(w.lines.len() as i64);
+        line.fuel = luck.pick(&fires.iter().map(|f| f.3).collect::<Vec<_>>()).map(|n| fires[n].0);
+    }
     w.lines.push(line);
     let n = w.lines.len() - 1;
     // Twice, because only the first sum says which machines belong to it.

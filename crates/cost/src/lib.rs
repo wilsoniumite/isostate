@@ -348,6 +348,8 @@ pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
     with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
 }
+/// Every fuel that a run of a recipe could be fired with in a town, in a plant of that size: measures of it for one run, and pounds for those.
+pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64)> { with(look, town, |t| run::fires(t, recipe, size)) }
 
 /// A machine that whoever builds has on the ground for a while. It is hired: they pay what
 /// it costs to have it there, and nothing waits for it. Where nobody has one, hands do the

@@ -101,6 +101,15 @@ pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Workin
     Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: (top + span * gone) as f32, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false })
 }
 
+/// Where a pit of the first day digs that brings up so many tonnes a year: as deep as the years have led it in which it did that already.
+/// The plan had reckoned with the ore at the top. A third of the coal of 1950 was to come from less than ten metres, out of one
+/// bed near one town, and by March none of its pits was less deep than that: it cost three times as much there, and the power stations stood still.
+pub fn after_years(look: &Look, bed: BedId, at: Spot, tonnes_a_year: f64) -> Option<Working> {
+    let top = next_ore(look, bed, at, 0.0)?;
+    let gone = (tonnes_a_year * look.given(&OLD_PACE)).min(crate::prospect::ore_near(look, &top) * look.given(&OLD_TAKEN));
+    next_ore(look, bed, at, gone).or(Some(top))
+}
+
 /// The recipes that would win this ore from there, of those a works here could use.
 pub fn ways_to_dig(look: &Look, town: TownId, lode: &Working) -> Vec<(RecipeId, BuildId)> {
     let ore = look.land.beds[lode.bed].bed.ore;

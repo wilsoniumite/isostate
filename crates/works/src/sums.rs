@@ -111,6 +111,19 @@ pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
 // ---------------------------------------------------------------- one run
 
 /// What a run would take and cost here. With `only_run` for whoever has the plant already.
+/// The fires of a country in which people have long chosen: of each fuel that a recipe can be fired with, measures for one run, pounds for those, and
+/// the part of all runs that burn it. Like ways of making, they are shared out by what they cost. One pays beside the pit and another
+/// beside the wood, and the plan has one price for a town: with the cheapest for all of them, a hundredth part of a pound turned
+/// every furnace of the country of 1950 from coal to stems and in the next round to gas, and the prices of all three ran after it.
+pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64, f64)> {
+    let fires = cost::fires(look, town, recipe, size);
+    let least = fires.iter().map(|f| f.2).fold(f64::INFINITY, f64::min);
+    let part = |pounds: f64| maths::pow(least / pounds.max(1e-12), look.given(&SHARPLY));
+    let fires: Vec<_> = fires.into_iter().map(|(g, n, pounds)| (g, n, pounds, part(pounds))).filter(|f| f.3 >= look.given(&HARDLY)).collect();
+    let all: f64 = fires.iter().map(|f| f.3).sum();
+    fires.into_iter().map(|(g, n, pounds, part)| (g, n, pounds, part / all.max(1e-12))).collect()
+}
+
 /// A plant burns the fuel its grate was built for. The parts are pounds for one measure of
 /// the main product, as on every card; what falls off beside it and is sold pays for a part of
 /// the goods.

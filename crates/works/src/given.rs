@@ -249,6 +249,8 @@ base::givens! { pub GIVENS:
     MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
+    /// Years for which a pit of the first day has been dug, at the pace of that day.
+    OLD_PACE = 16.0, "years", Chosen, "a guess: pits had stood for thirty years on the mean, and dug less when they were young";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.
     OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
     /// How large a trade is laid out beside what the first guess asks for.

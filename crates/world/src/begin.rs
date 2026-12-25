@@ -306,10 +306,14 @@ impl World {
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         let mut closed = 0;
+        // What is made of coal and ore pays for the pits of this country, and not for the shaft that the facts have in mind: by that one coal cost half of
+        // what the black coal did that it was sorted out of.
+        let mut at_the_pit = vec![0.0; goods];
+        let with_pits = |fetch: &[Option<f64>], pits: &[f64]| -> Vec<Option<f64>> { fetch.iter().zip(pits).map(|(f, pit)| if *pit > 0.0 { Some(f.unwrap_or(0.0).max(*pit)) } else { *f }).collect() };
         for tried in 0..TRIED {
             told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / TRIED as f32)?;
-            let corn = self.put_worth(&here, &lets, &never, &fetch);
-            let at_the_pit = self.put_dug(&year, opening, &fetch);
+            let corn = self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
+            at_the_pit = self.put_dug(&year, opening, &fetch);
             let asks = self.asks(opening, &mut country, &wanted);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
@@ -326,6 +330,14 @@ impl World {
                 let least = at_the_pit[g.index()].max(alone[g.index()]);
                 (lacks, worth) = (lacks + now * wanted[g.index()] * maths::ln(over.max(1.0)).min(1.0), worth + now * wanted[g.index()]);
                 if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
+            }
+            // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
+            // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
+            // so a third of all current came of boilers under which town gas burned.
+            for (g, over) in year.falls_beside(&country.by_the_ground()) {
+                let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+                if fetch[g.index()].is_none() { alone[g.index()] = now; }
+                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x < alone[g.index()]); }
             }
             // A beast is worth no less than its meat and its hide.
             let mean = |g: GoodId| (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
@@ -356,7 +368,7 @@ impl World {
             let drift = (next.iter().sum::<f64>() - lets.iter().sum::<f64>()) / lets.len() as f64;
             for (at, there) in lets.iter_mut().zip(next) { *at = (there - drift + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
         }
-        self.put_worth(&here, &lets, &never, &fetch);
+        self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
         self.put_dug(&year, opening, &fetch);
         self.board.day = last_night;
         for _ in 0..CLOSED {

@@ -181,6 +181,16 @@ fn laid(town: &Town, flat: &Flat) -> Option<(GoodId, f64, f64)> {
     fire(town, &there)
 }
 
+/// Every fuel that a run of a recipe could be fired with and that has a price here: measures of it for a run, and pounds for those.
+pub(crate) fn fires(town: &Town, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64)> {
+    let Some(flat) = town.packed.recipes.get(recipe.index()).filter(|f| f.heat_mj > 0.0) else { return Vec::new() };
+    let heat = flat.heat_mj * walls_lose(town, &Size::new(size));
+    fuels(town, flat).iter().filter_map(|(good, mj)| {
+        let had = town.had(*good);
+        had.can().then(|| (*good, heat / mj, heat / mj * had.each))
+    }).collect()
+}
+
 /// What only a wire can give, by the megawatt hour. Whoever wants it for more than wheels
 /// may make it themselves, so it need not be sold here.
 pub(crate) fn current<S: Shelf>(town: &Town, shelf: &S) -> Option<(GoodId, f64)> {
