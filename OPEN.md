@@ -966,6 +966,12 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * A patch of the size of 8 km takes 130 thousandths of a second to be made in 1750 and 330 in 1950, five times as long as one of 16 km, and holds the picture up
   the most when one goes out.
 * A long pull along the land by a key runs before the fine patches at the edge one goes to.
+* A picture costs more while the eye moves: 12 to 16 thousandths of a second in the middle of `--flight` in 1750, and 17 to 30 in 1950 (small region of
+  planet 5, three flights each, on a busy computer); standing pictures cost what they did. In 1950 the old picture was cheap because
+  it was coarse: 32 patches where there are 153 now. In 1750 a sixth of all patches are just changing places, and there both the old and the new one are sorted and drawn, for
+  the eye and for four sheets of shadow (`lists.rs`: 1.6 thousandths then, 3.2 now).
+* Whoever opens a game near the ground and turns the wheel out within five seconds sees coarse ground without houses at the edges for a third of a second
+  (`Stage::under`, `looks/just_opened.txt`).
 
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
