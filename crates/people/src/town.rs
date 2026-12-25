@@ -796,6 +796,7 @@ impl Town {
         self.scholar = crate::patrons::scholar(ctx, self);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
+        purse::bread_for_kin(ctx, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
     }
