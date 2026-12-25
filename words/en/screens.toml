@@ -383,6 +383,8 @@
 "tip.begin.year" = "The first of January of any year from 1750 to 2020. A later country has its ideas, towns, works, railways and laws as the rules of the game would have brought them about by then."
 "begin.year.first" = "The years from here on are lived one after another."
 "begin.year.guess" = "Nobody has lived the years before this one: how the country stands is a guess, and the honest history is the one you live from here."
+"begin.year.late" = "A country as late as this is for looking at, for now. Within a year or two many of its works stand still for want of fuel or current."
+"begin.new_land.yet" = "Settlers have a hard time of it, for now: many go hungry in the first years, and their town hardly grows."
 "begin.after_today" = "What nobody has seen yet"
 "tip.begin.after_today" = "How fast things go on after 2026: models that finish a job, that know every trade, that do research of their own, robots for any work. All of it is a guess. At nought the world stays with what is known today."
 "begin.after_today.none" = "Left out"
