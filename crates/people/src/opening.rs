@@ -284,7 +284,7 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
 /// otherwise the large households at the head of the line had half of the town to themselves, and the other
 /// half of its people lived out in the fields.
 pub(crate) fn roofs(ctx: &Ctx, first: &FirstTown, town: &Town, year: &TownYear, tray: &mut Tray) {
-    let rent = Price::from_f64(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0);
+    let rent = Price::from_f64(crate::usual::first_rent(ctx, town.id));
     let out = |g: &Group| match g.kind.lives { LivesOn::Property => 0, LivesOn::Business => 1, LivesOn::Office | LivesOn::Study => 2, LivesOn::Shopwork => 3, LivesOn::Savings => 4, LivesOn::Land => 5 };
     let mut order: Vec<usize> = (0..town.groups.len()).collect();
     order.sort_by_key(|n| (out(&town.groups[*n]), *n));

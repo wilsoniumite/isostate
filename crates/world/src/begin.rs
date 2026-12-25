@@ -154,8 +154,10 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
         world.draw_towns(&mut opening);
-        // By now it is known how well its people live, and so how long they have come to work. The rest of the plan is made for those hours.
+        // By now it is known how well its people live, and so how long they have come to work; and what a house costs, and so what a
+        // room lets for. The rest of the plan is made for those hours and those rents.
         world.years_since_the_first(&opening);
+        world.rooms_let_for(&opening);
         (opening.year, opening.holds, _) = world.think_out(&opening, Some(found), [half, OPENING], &told)?;
     } else {
         world.draw_towns(&mut opening);
@@ -511,6 +513,20 @@ impl World {
         self.board.effects.region.retain(|l| !l.0.starts_with("law."));
         self.board.effects.region.extend(laws);
         self.board.effects.region.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+
+    /// Puts on the board what a room lets for in each town of a country that opens in a later year. With the rent of 1750 a room of 1950
+    /// brought more than half of what it cost to build every year, and in the first two weeks 8,200 houses were begun, for one in eight that stood
+    /// empty and a country that had been laid out to build none.
+    fn rooms_let_for(&mut self, opening: &Opening) {
+        let rents = towns::rooms_bring(&look!(self), opening);
+        let ware = self.facts.ware(Ware::Room(facts::RoomKind::Home));
+        for (t, rent) in rents.into_iter().enumerate() {
+            let Some(rent) = rent else { continue };
+            let line = &mut self.board.wares[(TownId::new(t), ware)];
+            let price = Price::from_f64(rent / 12.0).max(Price(1));
+            (line.price, line.slow) = (Some(price), Some(price));
+        }
     }
 
     /// Puts on the board how long people work in each town of a country that opens in a later year.
