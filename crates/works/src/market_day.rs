@@ -246,13 +246,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     } else {
         let keeps = !quick(&facts.goods[good]);
         let how = stands(w, s, later, look);
-        // Something small is bought seldom and much at a time: going to market costs an
-        // hour, and what lies on the shelf costs the waiting. This is where the two meet.
-        let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
-        let a_week = (need * usual).max(1e-9);
-        let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week));
-        // Nobody buys further ahead than a year, and the market meets once a week.
-        let lot = if keeps { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
+        let lot = if keeps { at_a_time(w, need * usual, look) } else { 1.0 };
         let has = lies + shelf.drawn + shelf.drawing;
         let laid = laid_in(w, good, usual, look);
         let now = (need + once - has).max(0.0);
@@ -301,6 +295,15 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     });
     let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
     bid(steps, Coin::from_f64(left * share), how | market::TO_KEEP);
+}
+
+/// Weeks' use of something that it buys at a time, when a week of it costs so much. Something small is bought seldom and much at a time: going to market
+/// costs an hour, and what lies on the shelf costs the waiting. This is where the two meet.
+pub(crate) fn at_a_time(w: &Workplace, a_week: f64, look: &Look) -> f64 {
+    let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
+    let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week.max(1e-9)));
+    // Nobody buys further ahead than a year, and the market meets once a week.
+    1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR)
 }
 
 /// Prices beside what it reckons with for later at which a works asks itself how much ought to lie there, and up to where the answer to each

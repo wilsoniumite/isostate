@@ -212,7 +212,9 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
         l.year = (look.day.year() - luck.nth(-1).between(0.0, 60.0) as i32) as i16;
         l.skill = l.skill.max(0.8);
         // Coin and stuff for its first weeks it has. Beside that lies what it made lately.
-        let made = r.makes[0].1 * l.wished * if quick(&facts.goods[good]) { 0.0 } else { look.given(&FIRST_SHELF) };
+        // As much as it likes to have there: with less all of them would make more at first than anybody buys.
+        let made = r.makes[0].1 * l.wished;
+        let made = if quick(&facts.goods[good]) { 0.0 } else { made * w.cover_of(good, look) };
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
             if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, look, tray); }

@@ -160,20 +160,24 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     let weeks = look.given(&FIRST_STOCK);
     w.change(WorksState::Running, look.day);
     crate::week::set_out(w, look);
-    // What it would keep by its own sum, which it goes by from the first market on. With four weeks of everything every works of 1950 was out for
-    // ten more of coal in the first week; the pits sold all that they had, thought the country burned so much, and stood still in March.
-    let keeps = |w: &mut Workplace, good: GoodId| {
-        w.tight = 0.0;
-        w.shelf(good).map_or(0.0, |s| 1.0 + crate::stores::stands(w, s, w.shelves[s].usual, look).weeks(1.0))
-    };
+    // What it would keep by its own sum, which it goes by from the first market on, and something of the last lot that it bought: one has just been to
+    // market and another goes tomorrow. When all of them began with the same four weeks nobody bought anything for a month. The spinners of 1950 sold no yarn for five
+    // weeks, sent their hands home, and stood still in March with everybody who had lived by them.
     crate::stores::reckon(w, look);
+    w.tight = 0.0;
+    let luck = look.chance.who(w.key).why("when it last went to market").nth(n as i64);
+    let runs = w.lines[n].wished;
     let takes = w.lines[n].sum.takes.clone();
-    let stock: Vec<(GoodId, f64, f64)> = takes.into_iter().filter(|(g, _)| !quick(&facts.goods[*g])).map(|(g, a)| (g, a, keeps(w, g).max(weeks * 0.5))).collect();
+    let stock: Vec<(GoodId, f64)> = takes.into_iter().filter(|(g, _)| !quick(&facts.goods[*g])).map(|(g, a)| {
+        let Some(s) = w.shelf(g) else { return (g, a * runs * weeks * 0.5) };
+        let usual = w.shelves[s].usual;
+        let safe = crate::stores::stands(w, s, usual, look).weeks(1.0);
+        (g, a * runs * (1.0 + safe + luck.who(facts.goods[g].key).unit() * crate::market_day::at_a_time(w, a * runs * usual, look)))
+    }).collect();
     let l = &w.lines[n];
-    let runs = l.wished;
     let gift = w.gift.get_or_insert_with(Gift::default);
     gift.coin += (l.sum.gross * runs * weeks).max(1.0);
-    for (g, a, weeks) in stock { put(&mut gift.goods, g, a * runs * weeks); }
+    for (g, much) in stock { put(&mut gift.goods, g, much); }
     let (main, sells) = (w.lines[n].main(facts), runs * w.lines[n].out(facts));
     if let Some(s) = w.shelf(main) { w.shelves[s].flow += sells; }
 }
