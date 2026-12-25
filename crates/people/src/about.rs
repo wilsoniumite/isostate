@@ -51,6 +51,17 @@ pub(crate) fn of(ctx: &Ctx, town: &Town, groups: &[Group], ages: &[[u32; 2]; 20]
         rides: (rides / hours) as f32,
         pays: (further / 1000.0 * aisle.more / km) as f32,
         km: (km / heads) as f32,
+        owns: owns(ctx, groups, heads),
         goes: [goes[0] as f32, goes[1] as f32, goes[2] as f32, (1.0 - goes.iter().sum::<f64>()).max(0.0) as f32],
     }
+}
+
+/// What they have to ride in and to be seen in, by the head: motor cars, and what goes behind horses.
+fn owns(ctx: &Ctx, groups: &[Group], heads: f64) -> [f32; 2] {
+    if heads <= 0.0 { return [0.0; 2]; }
+    let mut out = [0.0f64; 2];
+    for store in groups.iter().filter_map(|g| g.store) {
+        for &(good, by_beasts) in &ctx.kit.vehicles { out[by_beasts as usize] += ctx.look.books.has(store, good).to_f64(); }
+    }
+    out.map(|n| (n / heads) as f32)
 }

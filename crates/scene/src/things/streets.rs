@@ -175,11 +175,22 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
         }
         let dug = !lawn && own.why("cabbages").happens(if p.built < 1920 { 0.6 } else { 0.3 });
         lay(b, -half + 0.4, half - 0.4, p.body.reach + 2.5, p.deep - 0.4, if dug { GroundInk::Garden } else { GroundInk::Grass });
+        // The drive to a garage, and room to turn before it.
+        let face = here.face(here.sight.land.streets[p.street].town);
+        let garage = houses::garage(b, here, face.as_deref(), p);
+        if let Some(g) = &garage {
+            // Up to its door, or past it as far as one has to go to turn in.
+            let front = if g.aside { g.v + g.size[1] / 2.0 } else { g.v - g.size[1] / 2.0 };
+            let ink = if here.year < 1955 { GroundInk::Gravel } else { GroundInk::Paving };
+            lay(b, half - 4.6, half - 0.4, 0.0, front, ink);
+            if !g.aside { lay(b, g.u - g.size[0] / 2.0, half - 0.4, front - 5.0, front, ink); }
+        }
         // A tree or two at the end of it.
         let trees = own.why("trees").between(if lawn { 1.0 } else { 0.0 }, if lawn { 5.0 } else if gardened { 2.4 } else { 1.3 }) as i64;
         for k in 0..trees {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
+            if let Some(g) = &garage { let [u, v] = f.uv(at); if (u - g.u).abs() < g.size[0] / 2.0 + 1.5 && (v.abs() - g.v).abs() < g.size[1] / 2.0 + 1.5 { continue; } }
             b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 }), larger: 1.0 });
         }
     }
