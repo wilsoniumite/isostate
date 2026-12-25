@@ -251,11 +251,25 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
 }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
-/// within reach, or could somebody there make it with what stands there today? What costs a
-/// reckoned sum and is nowhere to be had says no.
+/// within reach, or could somebody there make it with what stands there today, and are those who wait for
+/// it already served by then? What costs a reckoned sum and is nowhere to be had says no.
 pub fn is_to_be_had(look: &Look, town: TownId, good: GoodId) -> bool {
     with(look, town, |t| t.soon(good))
 }
+
+/// The same without the line: is it known here as a thing that is sold? Seed of a kind that others were quicker
+/// to buy is still one that a farmer can plan with.
+pub fn is_sold_or_made(look: &Look, town: TownId, good: GoodId) -> bool { with(look, town, |t| t.sold_or_made(good)) }
+
+/// Months until somebody who asks today would have so much of a good: what the joiner says who is asked when he could
+/// have the doors done. All who wait for some already come first, or `ahead` where whoever asks knows that they
+/// will want more than they have asked for yet. Infinite where nobody sells or makes any.
+pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead: f64) -> f64 {
+    with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
+}
+
+/// Months that somebody who builds is content to wait for a load.
+pub const SEASON_MONTHS: f64 = town::SEASON;
 
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that
 /// is burnt or eaten by the hour, and gone.

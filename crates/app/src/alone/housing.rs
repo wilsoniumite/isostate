@@ -28,6 +28,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
   --every N           months from one count to the next (default 6)
   --towns             a line for every town
   --kinds             a line for every kind of house: begun, finished, given up and open since the first day
+  --rows N            the N rows that have stood open longest: how far they are, what they wait for and what is in the purse
   --edits FILE        changes made on the way
 ",
         setup_help!()
@@ -36,7 +37,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
         let setup = Setup::from(args)?;
         let to: i32 = args.number("to", 1753)?;
         let every: u32 = args.number("every", 6)?.max(1);
-        let (towns, kinds) = (args.flag("towns"), args.flag("kinds"));
+        let (towns, kinds, rows): (bool, bool, usize) = (args.flag("towns"), args.flag("kinds"), args.number("rows", 0)?);
         let edits = Edits::from(args)?;
         args.done()?;
         let mut world = begin(&setup)?;
@@ -50,7 +51,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
             days += 1;
             if world.today().is_month_end() { months += 1; }
             let counts = days == 14 || world.today().is_month_end() && months % every == 0 || world.today() + 1 >= last;
-            if counts { was = tell(&world, &was, towns, kinds); }
+            if counts { was = tell(&world, &was, towns, kinds); oldest(&world, rows); }
         }
         Ok(())
     },
@@ -84,6 +85,20 @@ impl Homes {
     fn half_open_for(&self) -> f64 {
         let (all, mut sum) = (self.stand_open(), 0);
         self.open.iter().find(|o| { sum += o.1; sum * 2 >= all }).map_or(0.0, |o| o.0 as f64 / 30.4)
+    }
+}
+
+/// The rows that have stood open longest.
+fn oldest(world: &World, many: usize) {
+    if many == 0 { return; }
+    let (board, facts) = (world.board(), world.facts());
+    let mut rows: Vec<_> = world.sites_wait().into_iter().filter_map(|w| { let p = board.projects.get(w.0)?; if let ProjectWhat::Homes { build, count, street, .. } = p.what { Some((p, w, build, count, street)) } else { None } }).collect();
+    rows.sort_by_key(|r| (r.0.since, r.1.0));
+    println!("    ordered      town              houses                         done  spent   to pay   purse  hands  state     waits for");
+    for (p, w, build, count, street) in rows.into_iter().take(many) {
+        let has: f64 = world.books().purses_of(Party::Project(w.0)).iter().map(|p| world.books().coin(*p).to_f64()).sum();
+        let at = street.map_or(String::new(), |s| format!("street {}", s.0));
+        println!("    {:<12} {:<17} {:>3} {:<25} {:>5.0}% {:>6.0} {:>7.0} {:>8.0} {:>6.1}  {:<9} {} {at}", written(p.since), board.towns[w.1].name, count, facts.builds[build].name, 100.0 * p.share_done, p.spent.to_f64(), w.3, has, p.hands, format!("{:?}", p.state), w.2.map_or("-", |g| facts.goods[g].name.as_str()));
     }
 }
 

@@ -190,6 +190,17 @@ impl Sheet {
 
 pub(crate) const HECTARE_M2: f64 = 10_000.0;
 
+/// Months that somebody who builds would wait for a load.
+pub(crate) const SEASON: f64 = 3.0;
+
+/// The figures of a month hold some four markets, and whoever got nothing or sold nothing stands at each of
+/// them again.
+const ONE_MARKET: f64 = 7.0 / 30.0;
+/// What those want who would have paid the price of the day at the last market and went home without.
+fn in_line(l: &WareLine) -> f64 { l.unmet.to_f64() * ONE_MARKET }
+/// What was brought to it and found no buyer.
+fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
+
 /// Does a sum in a town.
 pub(crate) fn with<R>(look: &Look, town: TownId, sum: impl FnOnce(&Town) -> R) -> R {
     let page = page::of(look);
@@ -335,18 +346,20 @@ impl<'t> Town<'t> {
     /// Goes through the towns that sell a good and can be reached: price, pounds for the way,
     /// and whether anybody pays that price. A load that comes by pipe or wire is sold in the town where the wire ends,
     /// and where there is none nobody can fetch it with a cart.
-    fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64, bool)) {
+    fn elsewhere(&self, good: GoodId, mut each: impl FnMut(f64, f64, bool)) { self.elsewhere_in(good, |_, price, way, sold| each(price, way, sold)) }
+
+    fn elsewhere_in(&self, good: GoodId, mut each: impl FnMut(TownId, f64, f64, bool)) {
         let Some(t) = paid_t(&self.look, good) else { return };
         if self.facts().goods[good].travels == Travels::Signal {
             // It comes to whoever listens, by no road.
-            return self.page.sellers(&self.look, good).iter().filter(|s| s.0 != self.id).for_each(|(_, price, sold)| each(*price, 0.0, *sold));
+            return self.page.sellers(&self.look, good).iter().filter(|s| s.0 != self.id).for_each(|(town, price, sold)| each(*town, *price, 0.0, *sold));
         }
         let Some(routes) = self.routes else { return };
         for (town, price, sold) in self.page.sellers(&self.look, good) {
             if *town != self.id
                 && let Some(Some(route)) = routes.loads.get(*town)
             {
-                each(*price, route.tonne * t, *sold);
+                each(*town, *price, route.tonne * t, *sold);
             }
         }
     }
@@ -357,9 +370,42 @@ impl<'t> Town<'t> {
     /// a works that stands. What a good would cost if it were made is another question
     /// ([`Town::own`]), and nobody lays a roof with the answer.
     ///
+    /// And whoever comes today stands behind all who went home without it last week. A crumb that was sold
+    /// says that there is a joiner, and not when he has doors for one more: so it is to be had if the line is
+    /// served within the season.
+    ///
     /// Before the first market nothing has ever been sold, and the cost is all there is.
-    pub fn soon(&self, good: GoodId) -> bool {
+    pub fn soon(&self, good: GoodId) -> bool { self.sold_or_made(good) && self.months_for(good, 0.0, 0.0) <= SEASON }
+
+    /// The same without asking how many are waiting for it already.
+    pub fn sold_or_made(&self, good: GoodId) -> bool {
         self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
+    }
+
+    /// Months until somebody who asks for it today would have so much of it: all who went home without any
+    /// last week are served before him, or `ahead` if he knows of more who will want it, by what lies unsold on the shelves here
+    /// or in another town within reach, and at the pace at which it was sold here in the last month. A good that
+    /// nobody has ever asked for in vain has no line. For more of it than was ever sold here somebody has to begin to make it.
+    pub fn months_for(&self, good: GoodId, much: f64, ahead: f64) -> f64 {
+        let Some(line) = self.wares.get(self.facts().find.good_ware[good].index()) else { return 0.0 };
+        let wants = in_line(line).max(ahead) + much;
+        if wants <= 0.0 || !self.page.has_traded(&self.look) { return 0.0; }
+        let short = wants - left_over(line);
+        if short <= 0.0 { return 0.0; }
+        let short = short - self.left_elsewhere(good);
+        if short <= 0.0 { return 0.0; }
+        let pace = line.sold.to_f64();
+        // Nobody has sold or wanted any for a month, and nobody can say how quickly it would be made.
+        if pace <= 0.0 && !line.unmet.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
+        short / pace.max(1.0e-9)
+    }
+
+    /// The most that lies unsold in another town from which it can be fetched.
+    fn left_elsewhere(&self, good: GoodId) -> f64 {
+        let ware = self.facts().find.good_ware[good];
+        let mut most = 0.0f64;
+        self.elsewhere_in(good, |town, _, _, _| if let Some(l) = line(&self.look, town, ware) { most = most.max(left_over(l) - in_line(l)); });
+        most
     }
 
     fn is_there(&self, good: GoodId) -> bool {

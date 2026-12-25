@@ -256,7 +256,8 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
         _ => today::temper(look, who).patience(),
     };
     let (rate, own_share) = loan.map_or((patient, 1.0), |l| (own * patient + (1.0 - own) * l, own));
-    let spare = spare.min(look.books.coin(purse).to_f64());
+    // What houses of theirs will still cost that are going up here is spoken for.
+    let spare = spare.min(look.books.coin(purse).to_f64()) - today.has_to_pay(look, town, who) * own;
     (spare > 0.0).then_some(Builder { who, purse, spare, rate: rate.max(0.001), own_share })
 }
 
@@ -271,15 +272,15 @@ pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, re
     if wanted <= 0.0 { if t.rooms < 1.0 { rent } else { 0.0 } } else { rent * maths::pow((wanted / (there + rooms).max(1e-9)).min(1.0), sates) }
 }
 
-/// What one house is hoped to bring to somebody with such patience, where a room of it lets for so many pounds
-/// a year, and shops give so much for a square metre of its plot, which cost so much.
-pub(crate) fn hope(g: &Givens, h: &Home, room: f64, shops: f64, price_m2: f64, patience: f64) -> Hope {
+/// What one house is hoped to bring to somebody with such patience, where it takes so many months to build, a room
+/// of it lets for so many pounds a year, and shops give so much for a square metre of its plot, which cost so much.
+pub(crate) fn hope(g: &Givens, h: &Home, months: f64, room: f64, shops: f64, price_m2: f64, patience: f64) -> Hope {
     let plot = h.plot_m2 as f64;
     Hope {
         a_year: room * h.rooms as f64 * (1.0 - g.get(&EMPTY_USUAL)) + shops * plot - h.keep as f64,
         grows: 0.0,
         years: h.years as f64,
-        wait: h.months as f64 / 12.0,
+        wait: months / 12.0,
         // The ground is still there when the walls are gone.
         scrap: price_m2 * plot,
         patience,
@@ -289,6 +290,11 @@ pub(crate) fn hope(g: &Givens, h: &Home, room: f64, shops: f64, price_m2: f64, p
 /// The best house for a piece of ground, and how many of them. `walls` are rows that somebody left half
 /// built there: of such houses only the rest has to be paid for, and something for the walls.
 #[allow(clippy::too_many_arguments)]
+///
+/// Two things keep somebody from building though it seems to pay. He knows from the street how long such a house takes here
+/// ([`Today::takes_months`]), and waits so long for the first rent. And he asks the joiner when he could have his
+/// doors: if those who wait for some already are not served within the season, he does not begin, and
+/// walks along again next year.
 fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, walls: &[board::HalfLine], luck: Chance) -> Option<Pick> {
     let g = look.givens;
     let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
@@ -310,7 +316,8 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         let costs = half.map_or(h.cost as f64, |w| h.cost as f64 * (1.0 - w.done as f64) + w.price as f64);
         let outlay = costs * taste + earth + ground.price_m2 * plot + ground.clears * plot;
         let better = (t.usual_warm - h.warm) as f64 + ground.saves - t.usual_saves as f64;
-        let hope = |room: f64| hope(g, h, room + better, ground.shops, ground.price_m2, who.rate);
+        let months = today.takes_months(town, h);
+        let hope = |room: f64| hope(g, h, months, room + better, ground.shops, ground.price_m2, who.rate);
         let can = (who.spare * g.get(&PUTS_IN) / (outlay * who.own_share).max(1e-9)).floor();
         // Whoever can pay for one house alone builds one, if they have the whole share.
         let can = if can < 1.0 && who.spare >= outlay * who.own_share { 1.0 } else { can };
@@ -318,7 +325,7 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         while n >= 1.0 {
             let hope = hope(after(n * h.rooms as f64));
             let worth = hope.worth();
-            if worth > outlay {
+            if worth > outlay && is_to_be_had(look, today, town, h, n * half.map_or(1.0, |w| 1.0 - w.done as f64)) {
                 let gains = worth / outlay.max(1e-9);
                 if found.as_ref().is_none_or(|f| gains > f.0) {
                     found = Some((gains, Pick { home: *h, count: n as u32, outlay: outlay * n, a_year: hope.a_year * n, worth: worth * n }));
@@ -329,6 +336,14 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
         }
     }
     found.map(|f| f.1)
+}
+
+/// Could somebody who begins so many houses today have all that goes into them in time? Those who build here already will
+/// want theirs before him, also what they have not asked for yet. He is content if it comes within a season, or
+/// while the walls go up.
+pub(crate) fn is_to_be_had(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
+    let waits = cost::SEASON_MONTHS.max(h.months as f64);
+    homes::takes(look, town, h.build, h.storeys).into_iter().all(|(g, each)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= waits)
 }
 
 /// Pays whoever holds the plots along a street for so many square metres, unless they are
@@ -479,8 +494,9 @@ fn onward(me: &Towns, look: &Look, today: &Today, a: &Along, sid: StreetId, s: &
     deed.lay.push((who.who, line, new));
 }
 
-/// A lane out among the fields, where hands walk so far to their work that a house near it
-/// pays by the walking it saves.
+/// A lane out among the fields, where hands walk far to their work. Whoever builds there to let is paid what a
+/// room lets for in that market and nothing for the walk: all rooms of a market go at one price, and no
+/// tenant gives more for one near his field.
 pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, town: TownId) -> Option<Deed> {
     let t = me.towns.get(town).filter(|t| t.stands() && today::posted(look, town) && !t.homes.is_empty())?;
     let g = look.givens;
@@ -501,7 +517,7 @@ pub(crate) fn farm_lane(me: &Towns, look: &Look, today: &Today, tract: TractId, 
     let who = builder(look, today, town, t, luck)?;
     let why = Said::new("towns.build.near_the_fields").with(Arg::Number(near / 1000.0, Unit::Kilometres));
     let ways = vec![luck.why("which way it runs").between(0.0, maths::TAU)];
-    row_out_there(look, today, town, t, &Row { at, ways, near_m: near, hands, walk: hands, who, why }, luck)
+    row_out_there(look, today, town, t, &Row { at, ways, near_m: near, hands, walk: 0.0, who, why }, luck)
 }
 
 /// Houses somebody would put up out in the country, for so many hands who have so far to go to the
@@ -512,8 +528,8 @@ pub(crate) struct Row {
     pub ways: Vec<f64>,
     pub near_m: f64,
     pub hands: f64,
-    /// Hands whose way every room is worth to whoever builds: to a landlord those who will live there, and
-    /// to a works all of its own (`cottages`).
+    /// Hands whose shorter way is worth something to whoever builds: to a works all of its own, since it pays them
+    /// less (`cottages`), and to a landlord none.
     pub walk: f64,
     pub who: Builder,
     pub why: Said,
