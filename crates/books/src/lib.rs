@@ -423,6 +423,8 @@ impl Books {
     pub fn names(&self) -> impl Iterator<Item = (Party, &Name)> + '_ { self.trust.all() }
     /// What a seller has seen of a buyer himself.
     pub fn known(&self, seller: Party, buyer: Party) -> Option<&Known> { self.trust.known(seller, buyer) }
+    /// The same of every buyer whom he has ever let have anything, in the order of their names: for whoever asks it of a whole market.
+    pub fn knows(&self, seller: Party) -> &[(Party, Known)] { self.trust.knows(seller) }
     /// For an id out of the books themselves, as with [`Books::purse`].
     pub fn deal(&self, id: DealId) -> &Deal { &self.deals[id] }
     pub fn get_deal(&self, id: DealId) -> Option<&Deal> { self.deals.get(id) }
@@ -430,6 +432,8 @@ impl Books {
     /// Deals still standing in which somebody pays, and those in which they are paid.
     pub fn owes(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owes.clone()).unwrap_or_default() }
     pub fn is_owed(&self, who: Party) -> Vec<DealId> { self.index.of(who).map(|o| o.owed.clone()).unwrap_or_default() }
+    /// Of these, goods had on trust: what somebody owes for such, and what others owe him.
+    pub fn on_trust(&self, who: Party) -> [&[DealId]; 2] { self.index.of(who).map_or([&[], &[]], |o| [&o.on_trust[0], &o.on_trust[1]]) }
     /// Hours a day of a trade that somebody has hired. Makes no list, so it can be asked often.
     pub fn hired(&self, who: Party, trade: TradeId) -> Amount {
         let Some(list) = self.index.of(who) else { return Amount::NONE };

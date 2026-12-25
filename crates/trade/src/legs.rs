@@ -75,6 +75,27 @@ pub(crate) struct Way {
     pub ice: Option<LinkId>,
 }
 
+/// What it takes with the carriers of one of the two towns to bring a tonne from the one to the other today, whatever it is: worked out once
+/// in the morning for everybody who sends anything that day. What is left to each is what his goods weigh, and how much he loses by waiting.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Taken {
+    by: TownId,
+    home: bool,
+    ice: Option<LinkId>,
+    /// Hands' hours for a tonne where the room is one of hours. None where it is one of tonnes.
+    hours: Option<f64>,
+    /// Each place on the cart, those who wait their turn first; and how many of them there are.
+    places: [Place; PLACES],
+    count: usize,
+}
+#[derive(Clone, Copy, Debug, Default)]
+struct Place { tonne: f64, weeks: f64, waits: f64, room: f64 }
+
+/// The three who could take it: the carriers of the town from which it goes, the carts of the other that go home, and those that come for it. For
+/// a load, and for cattle.
+#[derive(Clone, Debug)]
+pub(crate) struct Asked { carts: [Option<Taken>; 3], droves: [Option<Taken>; 3], pipe: bool }
+
 /// Places on the cart: whoever loses much by waiting gives more for his and goes before the others.
 pub(crate) const PLACES: usize = 5;
 /// What is given for each, as times of the fare that is asked, that of whoever waits his turn first.
@@ -135,10 +156,21 @@ impl Common {
         let g = &look.facts.goods[good];
         // What a measure loses in a week on the way or at the inn: whoever has silk there wants it gone sooner than whoever has bricks.
         let loses = worth.max(0.0) * (look.given(&cost::WAITING) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day);
-        let theirs = |home: bool| if g.travels == Travels::Pipe { None } else { self.way_by(look, from, to, to, good, home, loses) };
-        let mut all = [self.way_by(look, from, to, from, good, false, loses), theirs(true), theirs(false)];
+        let rush = look.given(&RUSH);
+        let mut all = match self.asked(from, to).filter(|a| !a.pipe && !matches!(g.travels, Travels::Never | Travels::Wire | Travels::Signal | Travels::Pipe)) {
+            Some(asked) => {
+                let (pays, load) = (self.pays_t[good] as f64, (self.load_t[good] as f64).max(1e-9));
+                let crumb = look.given(&HANDFUL_T) / load;
+                let by = if g.travels == Travels::OnFoot { &asked.droves } else { &asked.carts };
+                [0, 1, 2].map(|n| by[n].as_ref().map(|t| t.for_a_measure(pays, load, crumb, rush, loses)))
+            }
+            None => {
+                let theirs = |home: bool| if g.travels == Travels::Pipe { None } else { self.way_by(look, from, to, to, good, home, loses) };
+                [self.way_by(look, from, to, from, good, false, loses), theirs(true), theirs(false)]
+            }
+        };
         let clears = look.given(&CLEARS_DAYS);
-        let felt = |w: &Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) + loses * w.weeks + if w.waits > clears { NO_WAY } else { 0.0 };
+        let felt = |w: &Way| w.pounds * (1.0 + rush * w.weeks) + loses * w.weeks + if w.waits > clears { NO_WAY } else { 0.0 };
         all.sort_by(|a, b| match (a, b) {
             (Some(a), Some(b)) => felt(a).total_cmp(&felt(b)),
             (a, b) => b.is_some().cmp(&a.is_some()),
@@ -151,40 +183,90 @@ impl Common {
     fn way_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, home: bool, loses: f64) -> Option<Way> {
         let (leg, turned) = self.as_reckoned(look, from, to, by, good)?;
         if by != from && leg.pipe { return None; }
+        let load = (self.load_t[good] as f64).max(1e-9);
+        let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
+        Some(self.taken(look, (leg, turned), from, by, home, on_foot)?.for_a_measure(self.pays_t[good] as f64, load, look.given(&HANDFUL_T) / load, look.given(&RUSH), loses))
+    }
+
+    /// What the carriers of one of the two ask for a tonne on a way that they reckon so, whatever it is; or, `on_foot`, their drovers.
+    fn taken(&self, look: &Look, (leg, turned): (&Leg, bool), from: TownId, by: TownId, home: bool, on_foot: bool) -> Option<Taken> {
         let (tonne, days, hours, on) = if turned { (leg.home.tonne, leg.home.days, leg.home.hours, &leg.home.on) } else { (leg.tonne - leg.toll, leg.days, leg.hours, &leg.on) };
         let (tonne, put_on) = (tonne.max(0.0) as f64, leg.put_on.min(tonne.max(0.0)) as f64);
-        let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
         let hauler = self.hauler(by)?;
-        let pays = self.pays_t[good] as f64;
         let said = self.inns.get(by).map_or(&[][..], |inns| inns.as_slice());
         let inns = || on.iter().filter_map(|on| said.get(on.0.index()));
         // What is asked because carts are short is asked neither of a drover nor for a cart that goes home empty.
         let dear = inns().fold(1.0, |m: f64, w| m.max(w.dear as f64));
         let toll = leg.toll as f64;
+        let one = |place: Place| { let mut places = [Place::default(); PLACES]; places[0] = place; places };
         if on_foot {
             if home { return None; }
             // Cattle walk. Somebody walks behind them, and they wait for a drover.
             let (wait, days) = (hauler.drove_days as f64, leg.km as f64 / look.given(&DROVE_KM_HOUR) / look.given(&DROVE_HOURS));
             let comes = if by == from { 0.0 } else { days };
-            return Some(Way { pounds: (tonne / dear * (1.0 + look.given(&RUSH) * wait / 7.0) + toll) * pays, weeks: (days + wait + comes) / 7.0, waits: wait, by, home, place: 0, room: f64::INFINITY, ice: leg.ice });
+            let place = Place { tonne: tonne / dear * (1.0 + look.given(&RUSH) * wait / 7.0) + toll, weeks: (days + wait + comes) / 7.0, waits: wait, room: f64::INFINITY };
+            return Some(Taken { by, home, ice: leg.ice, hours: None, places: one(place), count: 1 });
         }
         // Whoever comes to the inn is not the only one that day.
-        let (share, load) = (look.given(&ONE_SENDER), (self.load_t[good] as f64).max(1e-9));
+        let share = look.given(&ONE_SENDER);
         if home {
             let h = self.homeward.get(by)?.iter().find(|h| h.from == from.0)?;
             let asks = (tonne - put_on) / dear * h.part as f64 + put_on;
-            return Some(Way { pounds: (asks + toll) * pays, weeks: (days + h.wait_days) as f64 / 7.0, waits: h.wait_days as f64, by, home, place: 0, room: share * h.room_t as f64 / load, ice: leg.ice });
+            let place = Place { tonne: asks + toll, weeks: (days + h.wait_days) as f64 / 7.0, waits: h.wait_days as f64, room: share * h.room_t as f64 };
+            return Some(Taken { by, home, ice: leg.ice, hours: None, places: one(place), count: 1 });
         }
         let comes = if by == from { 0.0 } else { days as f64 };
         // Each place on the cart costs more than the one behind it, and leaves sooner. It waits where most is waiting on its way.
-        let (crumb, gives) = (look.given(&HANDFUL_T) / load, places(look));
+        let gives = places(look);
         let at = |n: usize| {
             let (wait, room_h) = inns().fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w.wait_days[n] as f64), m.1.min(w.room_h[n] as f64)));
-            Way { pounds: (tonne * gives[n] + toll) * pays, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, by, home, place: n as u8, room: share * room_h / (hours as f64 * load).max(1e-9), ice: leg.ice }
+            Place { tonne: tonne * gives[n] + toll, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, room: share * room_h }
         };
-        let all: [Way; PLACES] = std::array::from_fn(at);
-        let felt = |w: &&Way| w.pounds * (1.0 + look.given(&RUSH) * w.weeks) + loses * w.weeks;
-        all.iter().filter(|w| w.room >= crumb).min_by(|a, b| felt(a).total_cmp(&felt(b)).then(a.place.cmp(&b.place))).or(all.last()).copied()
+        Some(Taken { by, home, ice: leg.ice, hours: Some(hours as f64), places: std::array::from_fn(at), count: PLACES })
+    }
+
+    fn asked(&self, from: TownId, to: TownId) -> Option<&Asked> { self.asked.get(from.index())?.get(to.index())?.as_deref() }
+
+    /// Every morning, when the carriers have said what they ask and the ways are known: what a tonne takes between each two towns of
+    /// which somebody in one keeps an eye on the other.
+    pub fn ask_at_inns(&mut self, look: &Look) {
+        let towns = self.legs.len();
+        let mut all: Vec<Vec<Option<Box<Asked>>>> = vec![vec![None; towns]; towns];
+        for from in self.legs.ids() {
+            for to in self.legs.ids().filter(|to| *to != from) {
+                let (there, back) = (self.one(from, to, false).map(|l| (l, false)), self.one(to, from, false).map(|l| (l, true)));
+                if there.is_none() && back.is_none() { continue; }
+                let three = |on_foot: bool| {
+                    let with = |by: TownId, home: bool| self.taken(look, if by == from { there.or(back)? } else { back.or(there)? }, from, by, home, on_foot);
+                    [with(from, false), with(to, true), with(to, false)]
+                };
+                let pipe = self.one(from, to, true).or_else(|| self.one(to, from, true)).is_some();
+                all[from.index()][to.index()] = Some(Box::new(Asked { carts: three(false), droves: three(true), pipe }));
+            }
+        }
+        self.asked = all;
+    }
+}
+
+impl Taken {
+    /// For a measure that pays for so many tonnes and takes up so many: the place on the cart that is worth most to somebody who loses so much a week.
+    /// `crumb` is the least that is worth a place, in measures.
+    #[inline]
+    fn for_a_measure(&self, pays: f64, load: f64, crumb: f64, rush: f64, loses: f64) -> Way {
+        let at = |n: usize| {
+            let p = &self.places[n];
+            let room = match self.hours { Some(hours) => p.room / (hours * load).max(1e-9), None => p.room / load };
+            Way { pounds: p.tonne * pays, weeks: p.weeks, waits: p.waits, by: self.by, home: self.home, place: n as u8, room, ice: self.ice }
+        };
+        if self.count == 1 { return at(0); }
+        let mut best: Option<(f64, usize)> = None;
+        for n in 0..self.count {
+            let w = at(n);
+            if w.room < crumb { continue; }
+            let felt = w.pounds * (1.0 + rush * w.weeks) + loses * w.weeks;
+            if best.is_none_or(|b| felt.total_cmp(&b.0).is_lt()) { best = Some((felt, n)); }
+        }
+        at(best.map_or(self.count - 1, |b| b.1))
     }
 }
 

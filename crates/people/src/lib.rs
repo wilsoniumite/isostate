@@ -358,8 +358,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
     // much coin, one line for each seller.
     let mut baskets: Vec<(usize, GoodId, Amount, Coin)> = Vec::new();
+    // They come in the order of the buyers, so whoever bought ten things is looked for once.
+    let mut last: (Party, Option<usize>) = (Party::Nobody, None);
     for t in trades {
         let t = &done.trades[*t as usize];
+        let at = |groups: &[Group], who: Party| if let Party::Group(g) = who { place_of(groups, g) } else { None };
+        if last.0 != t.buyer { last = (t.buyer, at(groups, t.buyer)); }
+        let (buyer, seller) = (last.1, at(groups, t.seller));
         let ware = look.facts.wares[t.ware];
         // Between somebody in the town and somebody in a village lies the carrier's round. It is
         // the villager who pays for it, whether he buys or sells. Of a group with people in
@@ -367,18 +372,15 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         if let Ware::Good(good) = ware {
             let [buys, sells] = [t.buyer, t.seller].map(|who| look.board.out_there(who, look.land));
             let (n, each) = (t.amount.to_f64(), kit::on_a_cart(&look.facts.goods[good]));
-            for (who, tonnes) in [(t.buyer, n * each * buys * (1.0 - sells)), (t.seller, n * each * sells * (1.0 - buys))] {
-                let Party::Group(g) = who else { continue };
-                let Some(at) = place_of(groups, g) else { continue };
+            for (who, at, tonnes) in [(t.buyer, buyer, n * each * buys * (1.0 - sells)), (t.seller, seller, n * each * sells * (1.0 - buys))] {
+                let Some(at) = at else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
                 if who == t.seller && groups[at].benches.iter().any(|b| b.digs(good)) { continue; }
                 groups[at].carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
         }
-        if let Party::Group(g) = t.buyer
-            && let Some(n) = place_of(groups, g)
-        {
+        if let Some(n) = buyer {
             let g = &mut groups[n];
             match ware {
                 Ware::Good(good) => {
@@ -401,9 +403,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 Ware::Ground(_) | Ware::Loan(_) => {}
             }
         }
-        if let Party::Group(g) = t.seller
-            && let Some(n) = place_of(groups, g)
-        {
+        if let Some(n) = seller {
             let g = &mut groups[n];
             match ware {
                 Ware::Hours(trade) => {

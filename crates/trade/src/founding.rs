@@ -238,7 +238,7 @@ impl Trade {
             None => s.desk == desk,
         };
         let (go, stay): (Vec<Shelf>, Vec<Shelf>) = p.shelves.iter().copied().partition(|s| mine(s, &self.common));
-        p.shelves = stay;
+        p.shelves = stay.into();
         let (old_home, towns) = (p.home(), p.desks.iter().map(|d| d.town).collect::<Vec<_>>());
         let key = p.key.and(look.day.0 as i64 as u64).and(desk as u64);
         // What is on the road to those shelves still comes to the old house, which sells it.

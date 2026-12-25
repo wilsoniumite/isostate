@@ -50,12 +50,14 @@ mod rivals;
 mod sack;
 mod seasons;
 mod sending;
+mod shops;
 mod stalls;
 mod stores;
 mod thieves;
 
 pub use gaps::{Between, Houses, Kind, Says, Yard};
 pub use given::GIVENS;
+pub use shops::Shop;
 
 use base::keep::Unreadable;
 use base::*;
@@ -297,6 +299,7 @@ impl Trade {
             if let Some(row) = self.common.legs.get_mut(town) { *row = legs; }
             if let Some(row) = self.common.rests.get_mut(town) { *row = rests; }
         }
+        self.common.ask_at_inns(look);
     }
 
     fn sweep(&mut self, look: &Look) {
@@ -548,7 +551,7 @@ impl House {
         let today = look.day.of_week() as u8;
         let mut wishes = Vec::new();
         for at in 0..self.shelves.len() {
-            if self.shelves[at].weekday == today {
+            if self.shelves.weekday(at) == today {
                 wishes.extend(self.market_day(at, look, common, out));
             }
         }
@@ -576,7 +579,7 @@ impl House {
     fn evening(&mut self, look: &Look, common: &Common, out: &mut Out) {
         let today = look.day.of_week() as u8;
         for at in 0..self.shelves.len() {
-            if self.shelves[at].weekday == today {
+            if self.shelves.weekday(at) == today {
                 self.send_on(at, look, common, out);
             }
         }
