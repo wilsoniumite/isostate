@@ -3,7 +3,7 @@
 //! A tanner does not read papers. He has seen the shoemaker pay for hides before, he knows how long the shop has stood
 //! there, he hears at the inn who is waiting for whose money, and he can see through the window how much leather is worked up.
 //! Out of that he makes up his mind how much he would let stand out with him ([`Buyer::trusted_by`]). One rule for
-//! everybody who sells, asked before each market by whoever holds it. How much a house can let stand out in all, how long it
+//! everybody who sells, asked before each market by whoever holds it: each seller and each buyer is looked up once for all of a day's stalls. How much a house can let stand out in all, how long it
 //! waits and what it asks for that is its own affair, and it says so on the board (`board::TrustLine`).
 //!
 //! * **By trade.** Nobody needs more on trust than he works up or sells on in the time that he is given. Somebody new
@@ -26,7 +26,8 @@ pub struct Buyer {
     /// Whom he owes for goods, how much, and all of it together.
     owes: Vec<(Party, f64)>,
     all: f64,
-    /// Months of his usual trade that he has paid for on the day, and that he has not, with anybody.
+    /// Years for which he has stood where he is, and months of his usual trade that he has paid for on the day, and that he has not, with anybody.
+    years: f64,
     kept: f64,
     late: f64,
     /// The last day on which he could not pay. Elsewhere they hear of it later.
@@ -54,8 +55,8 @@ pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
     let a_month = line.a_month.to_f64();
     if a_month <= 0.0 { return None; }
     let (mut owes, mut all): (Vec<(Party, f64)>, f64) = (Vec::new(), 0.0);
-    for id in look.books.owes(who) {
-        let deal = look.books.deal(id);
+    for id in look.books.on_trust(who)[0] {
+        let deal = look.books.deal(*id);
         let Terms::Trust { owed, .. } = deal.terms else { continue };
         // Word of that gets round, also when he was given time.
         if deal.missed > 0 { return None; }
@@ -66,44 +67,83 @@ pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
         }
     }
     let name = look.books.name(who).copied().unwrap_or_default();
-    Some(Buyer { who, line, owes, all, kept: name.kept.to_f64() / a_month, late: name.late.to_f64() / a_month, failed_on: name.failed_on })
+    Some(Buyer { who, line, owes, all, years: look.day.years_since(line.since).max(0.0), kept: name.kept.to_f64() / a_month, late: name.late.to_f64() / a_month, failed_on: name.failed_on })
 }
 
 impl Buyer {
     /// How far a seller believes him, from nought to 1.
     pub fn believed_by(&self, look: &Look, seller: Party) -> f64 {
         let known = look.books.known(seller, self.who).copied().unwrap_or_default();
-        let talk = look.given(&TALKED_OF);
-        let years = look.day.years_since(self.line.since).max(0.0);
-        let good = known.kept as f64 + talk * (self.kept + years);
+        self.believed(look, known, in_trade(look, seller), [look.given(&TALKED_OF), look.given(&NEW_FACE)])
+    }
+    /// The same for a seller who stands so in trade and has seen so much of him.
+    fn believed(&self, look: &Look, known: books::Known, seller: Option<&TrustLine>, [talk, new_face]: [f64; 2]) -> f64 {
+        let good = known.kept as f64 + talk * (self.kept + self.years);
         // A bad name goes as far as one is known, and no faster than other news.
-        let told = |on: Day| in_trade(look, seller).is_none_or(|s| look.board.has_heard(s.town, board::LivesOn::Business, self.line.town, on));
+        let told = |on: Day| seller.is_none_or(|s| look.board.has_heard(s.town, board::LivesOn::Business, self.line.town, on));
         let bad = known.late as f64 + if self.failed_on.is_none_or(told) { talk * self.late } else { 0.0 };
-        good / (good + look.given(&NEW_FACE) * (1.0 + bad))
+        good / (good + new_face * (1.0 + bad))
     }
 
-    /// How much he would let him have today, beside what he has had already. None: not for anything.
+    /// How much a seller would let him have today, beside what he has had already. None: not for anything.
     ///
-    /// Nobody waits longer for the price of a thing than the thing itself lasts: a drover has his money at the next fair,
+    /// Nobody waits longer for the price of a thing than the thing itself lasts ([`waits_at_most`]): a drover has his money at the next fair,
     /// and a tanner in the summer. `pays` is what the buyer said of coin and trust ([`market::Bid::days`]).
-    pub fn trusted_by(&self, look: &Look, seller: Party, good: GoodId, pays: i32) -> Option<OnTrust> {
-        if seller == self.who { return None; }
+    ///
+    /// Asked some hundred thousand times a day of a grown region, and answered with no by the first thing that says so: what he owes is
+    /// more than he has, or as much as anybody would let him have who believed him wholly.
+    pub fn trusted_by(&self, look: &Look, seller: &Seller, lasts: i32, pays: i32) -> Option<OnTrust> {
+        if seller.who == self.who { return None; }
+        let gives = seller.gives;
         // Stuff for a bench is paid when what is made of it is sold, bread for the table on pay day.
         let to_live = self.line.slate > 0 && pays == market::COIN_FIRST;
-        let gives = in_trade(look, seller).filter(|l| l.lets.is_some())?;
-        let days = if to_live { self.line.slate } else { gives.days.min(keeps(look, good)) };
-        let believed = self.believed_by(look, seller);
-        let first = look.given(&FIRST_TRUST);
-        let has = self.owes.iter().find(|o| o.0 == seller).map_or(0.0, |o| o.1);
-        let others = look.given(&TALKED_OF) * (self.all - has);
-        let by_trade = self.line.a_month.to_f64() * days as f64 / 30.0 * maths::lerp(first, 1.0, believed) - has - others;
+        let days = if to_live { self.line.slate } else { gives.days.min(lasts) };
+        let has = self.owes.iter().find(|o| o.0 == seller.who).map_or(0.0, |o| o.1);
+        let talk = seller.talk;
+        let others = talk * (self.all - has);
         // What he owes is off his worth already, and what he bought with it is on it. All of it stands behind his word where a
         // judge makes him hand it over, and less where none sits. Then people sell on trust to those whom they know.
-        let by_worth = self.line.worth.to_f64() * crate::by_court(look) - has - others;
+        let by_worth = self.line.worth.to_f64() * seller.court - has - others;
+        if by_worth <= 0.0 { return None; }
+        let whole = self.line.a_month.to_f64() * days as f64 / 30.0;
+        if whole * seller.first.max(1.0) * (1.0 + 1e-9) - has - others <= 0.0 { return None; }
+        let known = seller.knows.binary_search_by_key(&self.who, |k| k.0).map_or(books::Known::default(), |at| seller.knows[at].1);
+        let believed = self.believed(look, known, Some(gives), [talk, seller.new_face]);
+        let by_trade = whole * maths::lerp(seller.first, 1.0, believed) - has - others;
         let most = by_trade.min(by_worth).min(gives.lets.to_f64());
         if most <= 0.0 { return None; }
-        let adds = gives.asks as f64 * days as f64 / 365.0 + risk(look, seller, self.who, gives) * (1.5 - believed);
+        let adds = gives.asks as f64 * days as f64 / 365.0 + seller.loses(look, self.who) * (1.5 - believed);
         Some(OnTrust { most: Coin::from_f64(most), adds, days })
+    }
+}
+
+/// Somebody who lets others have goods, as he stands on one morning: looked up once for all who come to him on that day, since at every
+/// stall the same forty shops are asked of the same forty buyers.
+pub struct Seller<'a> {
+    pub who: Party,
+    gives: &'a TrustLine,
+    /// What he has seen of each buyer himself, in the order of their names.
+    knows: &'a [(Party, books::Known)],
+    /// Of a pound, what he reckons never to see again, by what kind of people the buyer is.
+    risks: Vec<(std::mem::Discriminant<Party>, f64)>,
+    talk: f64,
+    new_face: f64,
+    first: f64,
+    /// How much of a debt a judge gets back for him ([`crate::by_court`]).
+    court: f64,
+}
+
+/// None of somebody who lets nobody wait. `buyers` has one of each kind that comes today.
+pub fn seller<'a>(look: &Look<'a>, who: Party, buyers: &[Party]) -> Option<Seller<'a>> {
+    let gives = in_trade(look, who).filter(|l| l.lets.is_some())?;
+    let risks = buyers.iter().map(|b| (std::mem::discriminant(b), risk(look, who, *b, gives))).collect();
+    Some(Seller { who, gives, knows: look.books.knows(who), risks, talk: look.given(&TALKED_OF), new_face: look.given(&NEW_FACE), first: look.given(&FIRST_TRUST), court: crate::by_court(look) })
+}
+
+impl Seller<'_> {
+    fn loses(&self, look: &Look, buyer: Party) -> f64 {
+        let kind = std::mem::discriminant(&buyer);
+        self.risks.iter().find(|r| r.0 == kind).map_or_else(|| risk(look, self.who, buyer, self.gives), |r| r.1)
     }
 }
 
@@ -111,11 +151,11 @@ impl Buyer {
 fn custom(look: &Look, key: Key) -> i32 { (look.given(&TRUST_DAYS) * look.chance.who(key).why("how long it lets people wait").between(0.5, 1.5)) as i32 }
 
 /// The same for one good, for whoever writes down the old debts of a country.
-pub fn waits(look: &Look, key: Key, good: GoodId) -> i32 { custom(look, key).min(keeps(look, good)) }
+pub fn waits(look: &Look, key: Key, good: GoodId) -> i32 { custom(look, key).min(waits_at_most(look, good)) }
 
 /// Days for which a thing is worth waiting for: half of it has spoiled by then, or it has eaten its head off. A week at the least,
 /// since nobody comes to market sooner.
-fn keeps(look: &Look, good: GoodId) -> i32 {
+pub fn waits_at_most(look: &Look, good: GoodId) -> i32 {
     let Some(g) = look.facts.goods.get(good) else { return 7 };
     let spoils = if g.spoils_a_day > 0.0 { maths::ln(2.0) / g.spoils_a_day } else { f64::INFINITY };
     let eats = if g.travels == facts::Travels::OnFoot { look.given(&BEASTS_WAIT) } else { f64::INFINITY };
@@ -157,8 +197,9 @@ const SOON: i32 = 30;
 pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
     let mut sums = [0.0; 4];
     let soon = |d: &books::Deal| d.behind.is_some() || d.until.is_some_and(|u| u - look.day <= SOON);
-    for id in look.books.owes(who) {
-        let d = look.books.deal(id);
+    let [his, theirs] = look.books.on_trust(who);
+    for id in his {
+        let d = look.books.deal(*id);
         if let Terms::Trust { owed, .. } = d.terms
             && purse.is_none_or(|p| p == d.from_purse)
         {
@@ -166,8 +207,8 @@ pub fn both_ways(look: &Look, who: Party, purse: Option<PurseId>) -> [f64; 4] {
             if soon(d) { sums[2] += owed.to_f64(); }
         }
     }
-    for id in look.books.is_owed(who) {
-        let d = look.books.deal(id);
+    for id in theirs {
+        let d = look.books.deal(*id);
         if let Terms::Trust { owed, .. } = d.terms
             && d.behind.is_none()
             && purse.is_none_or(|p| p == d.to_purse)
@@ -250,7 +291,7 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
 /// that he can spare, first what has been waited for longest. And what falls due in the next two weeks and is not in his purse he pays
 /// with what others have promised him, if whoever is to take that believes them.
 pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct> {
-    let mut due: Vec<(bool, Day, DealId, f64)> = look.books.owes(who).into_iter().filter_map(|id| {
+    let mut due: Vec<(bool, Day, DealId, f64)> = look.books.on_trust(who)[0].iter().filter_map(|&id| {
         let d = look.books.deal(id);
         match d.terms {
             Terms::Trust { owed, .. } if owed.is_some() && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= 14)) => Some((d.missed == 0, d.since, id, owed.to_f64())),
@@ -270,7 +311,7 @@ pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct
         if lacks < 0.01 { continue; }
         let to = look.books.deal(deal).to;
         let has = has.get_or_insert_with(|| {
-            let mut all: Vec<(Day, DealId, f64)> = look.books.is_owed(who).into_iter().filter_map(|id| {
+            let mut all: Vec<(Day, DealId, f64)> = look.books.on_trust(who)[1].iter().filter_map(|&id| {
                 let d = look.books.deal(id);
                 match d.terms {
                     Terms::Trust { owed, .. } if d.behind.is_none() && owed.is_some() => Some((d.until?, id, owed.to_f64())),
@@ -301,10 +342,9 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
     let asks = bank.map_or(look.given(&WAITING), |(_, b)| b.asks[0] as f64);
     if bank.is_some() && asks <= 0.0 { return None; }
     let least = crate::least_loan(look, town, facts::LoanKind::Safe);
-    look.books
-        .is_owed(who)
-        .into_iter()
-        .filter_map(|id| {
+    look.books.on_trust(who)[1]
+        .iter()
+        .filter_map(|&id| {
             let d = look.books.deal(id);
             let (Terms::Trust { owed, .. }, Some(until)) = (&d.terms, d.until) else { return None };
             // What is paid next week is not worth the walk.

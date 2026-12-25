@@ -97,10 +97,12 @@ impl People {
 
 /// Cuts a group in two. None if nobody goes.
 fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
-    let was = g.clone();
     let all = g.grown_ups().max(1);
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
+    // What it was like, for those who go on as they did. Its people are gone from it by now, and nobody asks it for them. Whenever a
+    // field changes its market every group of the town is asked, and hardly one has anybody who goes.
+    let was = g.clone();
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
     g.keeps_part(1.0 - share);
     // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
