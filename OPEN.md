@@ -176,7 +176,7 @@ each in the code first: some were done by their owner in the same hour.
   (`--given cost::given::STANDS_OUT=0`) and 100 by the program before it, the mean of four runs each (from run to run it is 75 to 145). In the larger region (`--cut 120,160`) they go from 337 at the end of 1750 to 201, 189 and 257 at the end of 1752, 1755 and 1759. Fewer shops close (484 against 585 in all), above all fewer for want of something to work up (119 against 207), and fewer are opened. What had emptied their purses was something else. Shoemakers had paid
   1.4 times what they sold for to hands who sat there, while thread, tools or leather were not to be had. Small shops pay by the piece now. Of the shops that ended 40 in 100 had ended for want of coin; it was 18 with that alone changed, and 5 when only those are
   counted so who still meant to make something. Of the rest 35 in 100 find nobody to buy what they make, 25 look for something for months in vain, and 25 have an owner
-  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench makes it, though thousands of hours are idle. (b) What nobody buys is mostly made at home for less:
+  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench made it, though thousands of hours were idle (mended for the most part on 25 December, `at_the_bench` below). (b) What nobody buys is mostly made at home for less:
   shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop has no master who works in it himself: all its hands are hired and paid every Saturday. In 1750 he and his sons sat
   at the bench and ate from what was sold.
   **Counted again by the second reader** on the same region, with later beginnings and the mends below merged in, four runs each: 154, 118, 100, 94, 116 works at the end of 1750 to 1754
@@ -829,8 +829,8 @@ well:
   it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
   off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
   year go in the plan, and 0.2 to 0.9 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 103 of the 176 hours that
-  farms want in the plan and for 132 of 178 elsewhere. (e) *Benches* stand at half of their hours at the end of March, most for want of stuff:
-  a chain from fleece to coat has four markets, one a week, and each looks at last month. (f) *Feed.* A farm bids up to
+  farms want in the plan and for 132 of 178 elsewhere. (e) *Benches* stood at half of their hours at the end of March, most for want of stuff:
+  a chain from fleece to coat has four markets, one a week, and each looks at last month. Such hours are lent to other work since 25 December (`at_the_bench`). (f) *Feed.* A farm bids up to
   what a beast is worth to it, so barley went from 3 to 40 pounds a tonne in a hungry August with 3,300 pounds of the farms' coin behind it. People's own horses
   were not looked at, nor ploughs and horses that nobody offers. (g) *Cane* goes bad in days and is cut in one month. The plan of 1900 had a
   fifth of all food from it and not a stalk came to a mill; it is left out of the plan now, and in life nobody can press it either.
