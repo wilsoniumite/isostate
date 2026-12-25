@@ -3,7 +3,7 @@
 //! A mill, a line or a bank begins with other people's coin. Whoever means to begin one says
 //! in a town how much it takes, what it should earn and until when they wait. Every group of
 //! that town thinks about it once, on its own day of the week. It joins with a part of what it
-//! has beyond half a year's income, if the thing should earn more than the group asks for
+//! has beyond what it keeps in the drawer, if the thing should earn more than the group asks for
 //! waiting: the more it should earn, the larger the part, and never all, so what is to spare
 //! is spread over several of those who ask. Whoever joins pays and has its share written down
 //! on the same day.
@@ -67,11 +67,17 @@ impl Town {
     }
 }
 
+/// Pounds that a group has beyond what it keeps in the drawer.
+fn to_spare(g: &Group) -> f64 { g.last_coin.to_f64() - g.drawer as f64 }
+
+/// The most of that which goes into any one thing: the bold put in more.
+pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
+
 /// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
 /// (`least` for each home), and whoever has less keeps out.
 pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {
     if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return 0.0; }
-    let gives = (g.last_coin.to_f64() - g.drawer as f64).max(0.0) * (givens.get(&INTO_ONE) * g.temper.bold).min(1.0);
+    let gives = to_spare(g).max(0.0) * into_one(givens, g);
     if gives < least * g.homes() { 0.0 } else { gives }
 }
 
@@ -82,8 +88,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     }
     // Ground does not fail.
     let (waits, fears) = (g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
-    let into_one = (ctx.given(&INTO_ONE) * g.temper.bold).min(1.0);
-    let mut spare = g.last_coin.to_f64() - g.drawer as f64;
+    let into_one = into_one(ctx.look.givens, g);
+    let mut spare = to_spare(g);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
     let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
