@@ -502,6 +502,38 @@ fn farms_now(world: &World) {
     }
 }
 
+/// How well each want is met, and what an hour's pay is worth to people by that: what they would work for it. In the units of
+/// the head of `facts/people/wants.toml`, where an hour's pay of a labourer of 1750 is worth 0.036.
+fn wants_now(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let mut met = vec![[0.0f64; 2]; facts.wants.len()];
+    let mut by: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
+    let bends = world.givens().get(all_given("people::given::REST_BENDS"));
+    let one = world.givens().get(all_given("people::given::REST")) * world.givens().get(all_given("people::given::TOIL"));
+    for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let heads = (g.women + g.men + g.children) as f64;
+        for (m, x) in met.iter_mut().zip(&g.met) { (m[0], m[1]) = (m[0] + f64::from(*x) * heads, m[1] + heads); }
+        let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
+        let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
+        let poor = of("poor") > 0.0 || of("body") < 1.0;
+        let pay = if of("ln_worth") == 0.0 { 0.0 } else { base::maths::exp(of("ln_worth")) * of("hour") };
+        let hands = of("able.hands");
+        let wish = world.givens().get(all_given("facts::given::YEAR_HOURS")) * base::maths::pow((pay / one).max(1e-6), 1.0 / bends);
+        for k in [g.lives_on as usize, 99] {
+            let row = by.entry(k).or_default();
+            for (a, b) in row.iter_mut().zip([hands, if poor { hands } else { 0.0 }, if poor { 0.0 } else { pay * hands }, if poor { 0.0 } else { wish.min(3755.0) * hands }, of("ln_worth") * hands, of("hour") * hands]) { *a += b; }
+        }
+    }
+    println!("  how well each want is met, 1 being enough: {}", facts.wants.iter().map(|(w, x)| format!("{} {:.2}", x.name, met[w.index()][0] / met[w.index()][1].max(1.0))).collect::<Vec<_>>().join(", "));
+    for (k, r) in by {
+        let name = board::LIVINGS.get(k).map_or("all".to_string(), |l| format!("{l:?}").to_lowercase());
+        let well = (r[0] - r[1]).max(1e-9);
+        println!("    {name:<10} hands {:>8.0}, of them too poor to choose {:.2}; an hour's pay is worth {:.4} to the others, and they would work {:.0} hours a year; pay {:.2} pounds in 1000 hours", r[0], r[1] / r[0].max(1e-9), r[2] / well, r[3] / well, 1e3 * r[5] / r[0].max(1e-9));
+    }
+}
+
+fn all_given(key: &str) -> &'static Given { world::all_givens().into_iter().find(|g| g.key == key).unwrap_or_else(|| panic!("no given {key}")) }
+
 /// Coin that lies with whoever builds, by what is built and how it stands.
 fn sites_now(world: &World) {
     let board = world.board();
@@ -573,6 +605,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let mut world = begin(&setup)?;
     if now {
         hours_now(&world);
+        wants_now(&world);
         farms_now(&world);
         sites_now(&world);
         return Ok(());
