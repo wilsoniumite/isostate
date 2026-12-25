@@ -14,7 +14,6 @@ A game that was saved by an earlier version does not open in this one, and a pla
 - **A law that asks nothing of anybody is no longer broken by nine in a hundred.**
 - **The flat map of a planet goes round,** so a region that lies across its edge is seen whole, and a very small planet offers a region that fits on it.
 - **Cards say what they mean:** how well a want is met is a bar for each way of living and no share of anything, a town is counted in an area by the houses inside the line, and machines that nobody here has ever heard of no longer stand at the door.
-
 - **Each group of people says what it gave up when that grew dear,** once two years are over. The farm hands of Torhaven had 7.7 kilograms of sugar a head, then 1.1, and drank more milk.
 
 Whoever chooses new land or a year after 1890 is told before he begins that these do not hold yet.

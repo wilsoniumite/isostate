@@ -243,5 +243,8 @@ pub(crate) fn count_rooms(me: &mut Towns, look: &Look, tray: &mut Tray) {
     }
     let today = Today::of(me, look);
     me.count(look, &today);
+    // The largest by this count and not by the plan: whoever stands before another only since tonight has
+    // overtaken nobody.
+    me.rank();
     me.live = today.live;
 }
