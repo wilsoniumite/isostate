@@ -307,9 +307,20 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
 /// The place of a dam that somebody has drawn: its river, how far along it stands, and how high the
 /// water will be over the bed there. None where no river runs by it.
 pub fn dam_at(land: &Land, dam: &Ring, level_m: f32) -> Option<(ReachId, f64, f64)> {
-    const LOOKS_M: f64 = 4.0;
+    let (reach, from, to) = goes_under(land, dam)?;
+    let r = &land.reaches[reach];
+    // The wall of water stands a step above the upper side of the bank.
+    let foot = if runs_down(land, &r.line)? { from - LOOKS_M } else { to + LOOKS_M }.clamp(0.0, r.line.length_m());
+    let high = level_m as f64 - land.height(r.line.at(foot)?.0) as f64;
+    (high > 0.5).then_some((reach, foot, high))
+}
+
+/// Every so many metres somebody looks along a river for the wall.
+const LOOKS_M: f64 = 4.0;
+
+/// The river that goes under a wall, and from where to where along its line.
+fn goes_under(land: &Land, dam: &Ring) -> Option<(ReachId, f64, f64)> {
     let around = dam.bounds();
-    // Where each river goes under the wall, from where to where along its line.
     let under = |r: &land::Reach| {
         let long = r.line.length_m();
         let mut found: Option<(f64, f64)> = None;
@@ -320,10 +331,23 @@ pub fn dam_at(land: &Land, dam: &Ring, level_m: f32) -> Option<(ReachId, f64, f6
         }
         found
     };
-    let (reach, from, to) = land.reaches.iter().filter(|(_, r)| r.line.bounds().meets(&around)).filter_map(|(id, r)| under(r).map(|(a, b)| (id, a, b))).max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)).then(b.0.cmp(&a.0)))?;
-    let r = &land.reaches[reach];
-    // The wall of water stands a step above the upper side of the bank.
-    let foot = if runs_down(land, &r.line)? { from - LOOKS_M } else { to + LOOKS_M }.clamp(0.0, r.line.length_m());
-    let high = level_m as f64 - land.height(r.line.at(foot)?.0) as f64;
-    (high > 0.5).then_some((reach, foot, high))
+    land.reaches.iter().filter(|(_, r)| r.line.bounds().meets(&around)).filter_map(|(id, r)| under(r).map(|(a, b)| (id, a, b))).max_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)).then(b.0.cmp(&a.0)))
+}
+
+/// The river behind a wall that stands, and how deep its lake is over the bed: that is how far the water falls. The ground beside the wall says nothing of
+/// it any more, for it was heaped up with it. Asked there every power dam of sixty metres had a fall of one, and burnt oil.
+pub fn fall_behind(land: &Land, dam: &Ring, lake: &Ring, level_m: f32) -> Option<(ReachId, f64)> {
+    let (reach, from, to) = goes_under(land, dam)?;
+    let line = &land.reaches[reach].line;
+    let long = line.length_m();
+    let (mut m, step) = if runs_down(land, line)? { (from, -LOOKS_M) } else { (to, LOOKS_M) };
+    let mut bed = f64::INFINITY;
+    // Up the river until the lake ends. Between the wall and the water there is the foot of the bank.
+    let mut wet = false;
+    while (0.0..=long).contains(&m) {
+        let Some((at, _)) = line.at(m) else { break };
+        if lake.holds(at) { (wet, bed) = (true, bed.min(land.height(at) as f64)); } else if wet { break; }
+        m += step;
+    }
+    Some((reach, level_m as f64 - bed)).filter(|f| f.1 > 0.5 && f.1.is_finite())
 }

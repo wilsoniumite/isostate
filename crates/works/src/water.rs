@@ -17,7 +17,6 @@ use crate::given::*;
 use crate::memory::*;
 use base::*;
 use board::{Look, MillLine, Power, WorksState};
-use facts::BuildKind;
 use land::Reach;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -52,7 +51,7 @@ pub fn one_more(look: &Look, reach: ReachId) -> f64 {
 
 /// Is this a wall across a valley, with turbines in it?
 pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
-    look.facts.builds[build].kind == BuildKind::Water && look.facts.goods[look.facts.recipes[recipe].main()].is_current()
+    cost::is_dam(look.facts, recipe, build)
 }
 
 /// The best valley for one within reach of a spot, if a megawatt hour leaves so much, and nobody
@@ -132,7 +131,7 @@ pub fn valley_by_hand(look: &Look, town: TownId, at: Spot) -> Option<cost::DamSi
 fn behind(look: &Look, w: &Workplace) -> Option<(ReachId, f64)> {
     let site = w.site?;
     let lake = look.land.lakes.iter().find(|(_, l)| l.dam == Some(site)).map(|l| l.1)?;
-    let (reach, _, high) = cost::dam_at(look.land, &look.land.sites.get(site)?.edge, lake.level_m)?;
+    let (reach, high) = cost::fall_behind(look.land, &look.land.sites.get(site)?.edge, &lake.edge, lake.level_m)?;
     // A valley filled to the brim is a third as deep on the whole as at its wall.
     Some((reach, cost::dam_kw(look, look.land.reaches.get(reach)?, high, lake.edge.area_m2() * high / 3.0)))
 }
@@ -171,7 +170,7 @@ fn wants(w: &Workplace, look: &Look) -> f64 {
         .map(|l| {
             let r = &look.facts.recipes[l.recipe];
             let runs = r.runs_a_year * l.size;
-            if look.facts.builds[l.build].kind == BuildKind::Water && look.facts.goods[r.main()].is_current() {
+            if is_dam(look, l.recipe, l.build) {
                 // A dam runs day and night.
                 runs * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0)
             } else if matches!(l.sum.power, Power::Water) || l.sum.gross <= 0.0 {
