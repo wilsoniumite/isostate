@@ -368,8 +368,7 @@ impl Project {
         if let Some(drawn) = self.draw(look) {
             self.bill = drawn.coin + self.ground.pays;
             self.upkeep = drawn.upkeep;
-            self.stages = drawn.stages;
-            self.hire_days = 0;
+            self.stages = drawn.stages.into();
             self.made_of = drawn.made_of;
         }
         // Another line is another sum. Whoever pays for it asks again whether it is worth it, and

@@ -54,7 +54,7 @@ fn at_least_one(wants: f64) -> Amount {
 
 /// Bids for the goods that meet their buyers here today. `free` is the coin that is not
 /// spoken for, `delay` what a week of standing still would cost.
-pub fn goods(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64, delay: f64) {
+pub fn goods<'a>(look: &Look, tray: &mut Tray, by: &Buyer, needs: impl IntoIterator<Item = &'a Need>, free: f64, delay: f64) {
     let mut today: Vec<(WareId, [f64; 4], f64, f64, bool)> = Vec::new();
     for Need { good, soon, whole, weeks_each, holds_up } in needs {
         let ware = look.facts.ware(Ware::Good(*good));
