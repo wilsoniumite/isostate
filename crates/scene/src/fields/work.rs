@@ -378,11 +378,11 @@ impl Crew<'_> {
     fn put(&mut self, what: PieceWhat, turn: u8, at: At, angle: f32, of: Thing) { self.risen(what, turn, at, angle, 1.0, of); }
     fn risen(&mut self, what: PieceWhat, turn: u8, at: At, angle: f32, risen: f32, of: Thing) {
         let piece = self.row(what, turn);
-        self.out.placed.push(Placed { piece, at, turn: angle, size: [LARGER; 3], of, risen, lit: Lit::default() });
+        self.out.placed.push(Placed { piece, at, turn: angle, size: [LARGER; 3], of, risen, lit: Lit::default(), climbs: 0.0 });
     }
     fn go(&mut self, pieces: Vec<u32>, line: Arc<Vec<At>>, pace: f32, begins: f64, back: bool, home: Vec<u32>, of: Thing) {
         if line.len() < 2 { return; }
-        self.out.movers.push(Mover { pieces, line, metres_a_second: pace, begins: begins.rem_euclid(1.0) as f32, back, larger: 1.0, home, of });
+        self.out.movers.push(Mover { pieces, line, metres_a_second: pace, begins: begins.rem_euclid(1.0) as f32, back, larger: 1.0, home, dust: 0.0, of });
     }
     fn person(&self, state: PersonState) -> PieceWhat { PieceWhat::Person { dress: dress(self.year), state } }
     /// Is one of several drawn from as far off as this patch is seen?
@@ -554,7 +554,7 @@ impl Crew<'_> {
                 None => {
                     let (a, b) = acre.band(edge.saturating_sub(1));
                     let at = lerp(along(a, 0.2 + 0.6 * unit(key, 9) as f32), along(b, 0.2 + 0.6 * unit(key, 9) as f32), 0.5);
-                    if begun { self.out.placed.push(Placed { piece: full, at, turn: way_of(a) - std::f32::consts::FRAC_PI_2, size: [LARGER; 3], of, risen: 1.0, lit: Lit::default() }); }
+                    if begun { self.out.placed.push(Placed { piece: full, at, turn: way_of(a) - std::f32::consts::FRAC_PI_2, size: [LARGER; 3], of, risen: 1.0, lit: Lit::default(), climbs: 0.0 }); }
                 }
             }
         }

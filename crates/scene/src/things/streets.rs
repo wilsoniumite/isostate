@@ -15,7 +15,7 @@ use crate::inner::{Bench, Tree};
 use base::geo::Bounds;
 use base::*;
 use board::Thing;
-use kit::{Detail, PieceWhat, Public, Style, WayPart};
+use kit::{Detail, FarmPart, FieldPart, PieceWhat, Public, Style, WayPart};
 use land::{Street, StreetPlan};
 use std::collections::BTreeMap;
 
@@ -175,11 +175,22 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
         }
         let dug = !lawn && own.why("cabbages").happens(if p.built < 1920 { 0.6 } else { 0.3 });
         lay(b, -half + 0.4, half - 0.4, p.body.reach + 2.5, p.deep - 0.4, if dug { GroundInk::Garden } else { GroundInk::Grass });
+        // The drive to a garage, and room to turn before it.
+        let face = here.face(here.sight.land.streets[p.street].town);
+        let garage = houses::garage(b, here, face.as_deref(), p);
+        if let Some(g) = &garage {
+            // Up to its door, or past it as far as one has to go to turn in.
+            let front = if g.aside { g.v + g.size[1] / 2.0 } else { g.v - g.size[1] / 2.0 };
+            let ink = if here.year < 1955 { GroundInk::Gravel } else { GroundInk::Paving };
+            lay(b, half - 4.6, half - 0.4, 0.0, front, ink);
+            if !g.aside { lay(b, g.u - g.size[0] / 2.0, half - 0.4, front - 5.0, front, ink); }
+        }
         // A tree or two at the end of it.
         let trees = own.why("trees").between(if lawn { 1.0 } else { 0.0 }, if lawn { 5.0 } else if gardened { 2.4 } else { 1.3 }) as i64;
         for k in 0..trees {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
+            if let Some(g) = &garage { let [u, v] = f.uv(at); if (u - g.u).abs() < g.size[0] / 2.0 + 1.5 && (v.abs() - g.v).abs() < g.size[1] / 2.0 + 1.5 { continue; } }
             b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 }), larger: 1.0 });
         }
     }
@@ -223,6 +234,8 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             let decks = PieceWhat::Public(Public::CarPark);
             if wide > 45.0 && deep > 30.0 && out < 0.3 && here.year >= 1960 && own.why("on decks").happens(0.55) {
                 Item::new(decks, middle, o.frame.angle - QUARTER, of).turn(turn_of(own)).put(b);
+            } else if out > 0.3 && here.year >= 1954 && own.why("garages in rows").happens(0.6) && lock_ups(b, o, own, of) {
+                // Whoever lives in a row or in a flat has his car behind the houses.
             } else {
                 public::cars_in(b, here, o.frame, inner(1.0), (face.cars as f64 * 1.4).clamp(0.12, 0.85), None, o.key, of, usize::MAX);
             }
@@ -249,6 +262,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
                     lay(Oblong { u0: u + 0.5, u1: u + BED_M - 0.5, v0, v1 }, if own.why("what grows there").happens(0.7) { GroundInk::Garden } else { GroundInk::Dirt });
                 }
             }
+            if here.year >= SHEDS_SINCE { on_the_beds(b, here, o, beds, BED_M, own, of); }
             for k in 0..2 { plant(b, o.ground.u0 + 1.5 + own.why("along").nth(k).unit() * (wide - 3.0), if k == 0 { o.ground.v0 + 1.0 } else { o.ground.v1 - 1.0 }, k, [3.5, 6.0]); }
         } else {
             // A green with trees round it.
@@ -264,6 +278,51 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
             }
         }
     }
+}
+
+/// From when on beds away from the house are let by the year, and people put up what they need there.
+const SHEDS_SINCE: i32 = 1845;
+
+/// Whoever rents a bed has a shed on it before long, with a barrel and a frame of glass, and poles for beans.
+/// Two or three share one. They stand at the outer end, so that the path along the middle stays free.
+fn on_the_beds(b: &mut Bench, here: &Here, o: &places::Open, beds: i64, bed_m: f64, own: Chance, of: Thing) {
+    let (shed, beans) = (PieceWhat::Farm(FarmPart::PlotShed), PieceWhat::Field(FieldPart::Beans));
+    let [_, shed_deep] = takes(b, &shed);
+    let middle = o.ground.middle()[1];
+    let half = o.ground.deep() / 2.0;
+    if half < shed_deep + 6.0 { return; }
+    for k in 0..beds {
+        let u = o.ground.u0 + 1.0 + (k as f64 + 0.5) * bed_m;
+        for side in [-1.0f64, 1.0] {
+            let own = own.why("what stands on a bed").nth(k * 2 + (side > 0.0) as i64);
+            let faces = o.frame.angle - side * QUARTER;
+            if own.why("a shed").happens(0.42) { Item::new(shed.clone(), o.frame.spot(u + own.why("aside").between(-0.6, 0.6), middle + side * (half - 1.5 - shed_deep / 2.0)), faces, of).turn(turn_of(own)).put(b); }
+            else if own.why("beans").happens(0.5) && half > 14.0 { Item::new(beans.clone(), o.frame.spot(u, middle + side * own.why("how far in").between(6.5, half - 6.5)), o.frame.angle, of).turn(turn_of(own)).put(b); }
+        }
+    }
+    if b.detail == Detail::Near { people::about(b, o.frame.spot(o.ground.middle()[0], middle), 1.0, half * 0.6, (beds as usize / 3).clamp(1, 3), kit::PersonState::Digging, o.key, None, of); }
+    let _ = here;
+}
+
+/// Garages in two rows with a yard between them, or in one along a fence. False if there is no room.
+fn lock_ups(b: &mut Bench, o: &places::Open, own: Chance, of: Thing) -> bool {
+    let what = PieceWhat::Farm(FarmPart::Garage { decade: 196 });
+    let [wide, long] = takes(b, &what);
+    let room = o.ground.wide() - 3.0;
+    let many = (room / (wide + 0.1)).floor() as i64;
+    // A car has to turn before them.
+    const TURNS_M: f64 = 13.0;
+    if many < 3 || o.ground.deep() < long + TURNS_M { return false; }
+    let rows: &[f64] = if o.ground.deep() >= 2.0 * long + TURNS_M + 2.0 { &[-1.0, 1.0] } else { &[1.0] };
+    let [u, v] = o.ground.middle();
+    for side in rows {
+        for i in 0..many {
+            // They look at the yard, and whoever put up a row bought all its doors at once.
+            let at = o.frame.spot(u + (i as f64 + 0.5 - many as f64 / 2.0) * (wide + 0.1), v + side * (o.ground.deep() / 2.0 - 1.0 - long / 2.0));
+            Item::new(what.clone(), at, o.frame.angle - side * QUARTER, of).turn(turn_of(own.why("the paint of its doors"))).put(b);
+        }
+    }
+    true
 }
 
 // ---------------------------------------------------------------- the paving

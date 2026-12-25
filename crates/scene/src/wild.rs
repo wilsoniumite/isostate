@@ -61,12 +61,12 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
             p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
         }
         if line.len() > 1 {
-            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, home: Vec::new(), of: b.of };
+            let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, larger: 1.0, home: Vec::new(), dust: 0.0, of: b.of };
             return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
         }
     }
     let size = LARGER * (0.9 + 0.2 * unit(b.own, 6) as f32);
-    let placed = Placed { piece, at: stand(b.at), turn: facing as f32, size: [size; 3], of: b.of, risen: 1.0, lit: Lit::default() };
+    let placed = Placed { piece, at: stand(b.at), turn: facing as f32, size: [size; 3], of: b.of, risen: 1.0, lit: Lit::default(), climbs: 0.0 };
     if b.kept { out.seasonal.push(Seasonal { placed, on: On::Out { tract: b.tract } }) } else { out.patch.placed.push(placed) }
 }
 
@@ -239,7 +239,7 @@ fn overhead(scope: &Scope, out: &mut Laid) {
                 let turn = (unit(own, 1) * 8.0) as u8;
                 let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Animal { key: a.key, male: false, state: AnimalState::Flying }, turn }));
                 let behind = rank as f64 * 2.6 * ALOFT * LARGER as f64 / (maths::TAU * far);
-                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, home: Vec::new(), of: Thing::Animal(id) };
+                let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 12.0 * (far / wide) as f32, begins: (unit(key, 6) + 1.0 - behind).rem_euclid(1.0) as f32, back: false, larger: ALOFT as f32, home: Vec::new(), dust: 0.0, of: Thing::Animal(id) };
                 out.roaming.push((mover, On::Always));
             }
         }

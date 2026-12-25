@@ -27,6 +27,8 @@ pub(crate) fn size(p: &Public) -> [f32; 3] {
         Public::Bandstand => [6.0, 6.0, 5.0],
         Public::Grave => [0.8, 2.0, 1.0],
         Public::Fountain => [6.0, 6.0, 3.0],
+        Public::Goal { .. } => [7.6, 2.2, 2.5],
+        Public::Pavilion => [16.0, 7.0, 3.0],
     }
 }
 
@@ -150,6 +152,11 @@ pub(crate) fn make(b: &mut Blocks, p: &Public, turn: u8) {
             b.drum(o, 0.7, 0.5, t * 0.7, 6, Ink::PaleStone, None);
             b.drum(Vec3::Y * t * 0.6, 0.6, w * 0.4, 0.4, sides, Ink::PaleStone, Some(Ink::Water));
         }
+        Public::Goal { .. } => {
+            for x in [-0.5, 0.5] { b.bar(vec3(x * w, 0.0, 0.0), vec3(x * w, t, 0.0), 0.16, Ink::Limewash); }
+            b.bar(vec3(-w / 2.0, t, 0.0), vec3(w / 2.0, t, 0.0), 0.16, Ink::Limewash);
+        }
+        Public::Pavilion => hall(b, o, [w, d, t], Ink::Limewash, RoofForm::Hip, Ink::RedTile, Rows::of_a_house(1, Ink::Glass)),
     }
 }
 

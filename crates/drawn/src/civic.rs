@@ -30,6 +30,8 @@ pub(crate) fn make(p: &Public, turn: u8, detail: Detail) -> Option<Mesh> {
         Public::Fountain => fountain(&mut h),
         Public::Grave => grave(&mut h),
         Public::Cross => cross(&mut h),
+        Public::Goal { net } => goal(&mut h, *net),
+        Public::Pavilion => pavilion(&mut h),
         _ => return None,
     }
     h.done()
@@ -1213,4 +1215,59 @@ fn grave(h: &mut Hand) {
     if h.turn % 4 == 1 { h.block([lean * 0.4, 0.0, 0.0], [0.2, 0.16, t * 1.35], stone); h.block([lean * 0.4, t * 0.82, 0.0], [0.72, 0.16, 0.2], stone); h.block([0.0, 0.0, 0.0], [0.6, 0.4, 0.18], shade(stone, 0.9)); return; }
     let leaning: Vec<[f32; 2]> = line.iter().map(|q| [q[0] + q[1] * lean * 0.6, q[1]]).collect();
     h.cut(&leaning, -0.09, 0.09, stone, shade(stone, 1.06));
+}
+
+// ---------------------------------------------------------------- a playing field
+
+/// Two posts and a bar, as wide and as high as they have been since there were rules. The net came
+/// in the last ten years of the century.
+fn goal(h: &mut Hand, net: bool) {
+    let p = h.pal;
+    let white = *p.walls.window_frame;
+    let (w, t, d) = (7.32f32, 2.44f32, 1.9f32);
+    let thick = h.by(0.13, 0.2, 0.34);
+    let half = w * 0.5 + thick * 0.5;
+    for s in [-1.0f32, 1.0] { h.bar([s * half, 0.0, 0.0], [s * half, t + thick * 0.5, 0.0], thick, white); }
+    h.bar([-half, t + thick * 0.5, 0.0], [half, t + thick * 0.5, 0.0], thick, white);
+    if !net || h.far() { return; }
+    let (stay, cord) = (h.by(0.07, 0.12, 0.2), shade(white, 0.92));
+    for s in [-1.0f32, 1.0] { h.bars(&[[s * half, t, 0.0], [s * half, t, -0.8], [s * half, 0.0, -d]], stay, cord); }
+    h.bar([-half, 0.05, -d], [half, 0.05, -d], stay, cord);
+    h.bar([-half, t, -0.8], [half, t, -0.8], stay * 0.7, cord);
+    if !h.near() { return; }
+    // The net itself: as few cords as still make one.
+    for i in 1..9 { let x = -half + 2.0 * half * i as f32 / 9.0; h.bars(&[[x, t, 0.0], [x, t, -0.8], [x, 0.0, -d]], 0.035, cord); }
+    for k in 1..4 { let u = k as f32 / 4.0; let (y, z) = (t * (1.0 - u), -0.8 - (d - 0.8) * u); h.bars(&[[-half, y, 0.0], [-half, y, z], [half, y, z], [half, y, 0.0]], 0.035, cord); }
+}
+
+/// Boards painted white under a low roof, a veranda to look on from, and a clock in the gable.
+fn pavilion(h: &mut Hand) {
+    let p = h.pal;
+    let white = *p.walls.window_frame;
+    let green = h.one(&[*p.vehicles.engine, *p.roofs.sheet_iron, h.paint()], 1);
+    let roof = h.one(&[*p.roofs.tile_dark, *p.roofs.tile_orange, *p.slate.house], 2);
+    let (w, d, t) = (13.0f32, 4.6f32, 3.0f32);
+    let floor = 0.55;
+    let doors = [hole(FRONT, 0.0, 0.1, 1.9, 2.3, leaves(green, false))];
+    h.block([0.0, 0.0, 0.9], [w + 0.8, d + 2.6, floor], *p.brick.shed);
+    h.body(&Body { foot: false, ..Body::new([0.0, floor, -0.4], [w, d, t], *p.walls.limewash, white, green).top(Top::Pitched(2.3, HIPS), roof).rows(&[Row { y: 0.8, w: 1.3, h: 1.4, every: 2.3, kind: CASEMENT }]).holes(&doors) });
+    // The roof of the veranda, on posts with a rail between them.
+    let (z0, z1) = (d * 0.5 - 0.4, d * 0.5 + 1.7);
+    h.sheet(&[[-w * 0.5 - 0.4, floor + t - 0.05, z0], [w * 0.5 + 0.4, floor + t - 0.05, z0], [w * 0.5 + 0.4, floor + t - 0.6, z1 + 0.15], [-w * 0.5 - 0.4, floor + t - 0.6, z1 + 0.15]], shade(roof, 1.04), [0.0, 1.0, 0.3]);
+    let posts = 6;
+    for i in 0..=posts {
+        let x = w * (i as f32 / posts as f32 - 0.5);
+        h.bar([x, floor, z1], [x, floor + t - 0.62, z1], h.by(0.13, 0.17, 0.26), white);
+        if i < posts && i != posts / 2 && !(posts % 2 == 0 && i + 1 == posts / 2 + 1) { h.railing(&[[x, floor, z1], [x + w / posts as f32, floor, z1]], 0.9, 0.55, white); }
+    }
+    if h.far() { return; }
+    h.block([0.0, 0.0, z1 + 0.7], [3.0, 0.8, floor * 0.5], *p.stone.sill);
+    // A gable over the door with the clock by which a match ends.
+    let y = floor + t;
+    h.face(&[[-1.5, y - 0.1, z0 + 0.3], [1.5, y - 0.1, z0 + 0.3], [0.0, y + 1.5, z0 + 0.3]], white, [0.0, 0.0, 1.0]);
+    for s in [-1.0f32, 1.0] { h.sheet(&[[s * 1.75, y - 0.2, z0 + 0.5], [0.0, y + 1.62, z0 + 0.5], [0.0, y + 1.62, -0.4], [s * 1.75, y - 0.2, -0.4]], roof, [s, 1.0, 0.0]); }
+    h.disc([0.0, y + 0.5, z0 + 0.36], 0.42, h.by(12, 8, 6), [0.0, 0.0, 1.0], *p.smoke.soot);
+    h.disc([0.0, y + 0.5, z0 + 0.4], 0.36, h.by(12, 8, 6), [0.0, 0.0, 1.0], white);
+    h.flag([w * 0.5 - 0.6, y + 0.9, -0.4], 3.6, *p.vehicles.engine_red);
+    if h.near() { for x in [-4.6f32, 4.6] { bench(h, [x, floor, z0 + 0.9]); } }
 }
