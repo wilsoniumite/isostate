@@ -67,7 +67,7 @@ December: "don't pace yourself at all on this. Go full speed", and wind down onl
 
 ## Versions
 
-**0.13.0** (tag `v0.13.0`, commit `c036c418`, 25 December) is the newest: the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
+**0.14.0** (tag `v0.14.0`, 25 December, afternoon) is the newest: masters in their own shops, and towns that keep their people. 0.13.0 (tag `v0.13.0`, commit `c036c418`, that morning) was the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
 Pushing `main` and putting out versions needs no asking (Stella, 24 December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit that is on GitHub is
 rewritten, and nothing there is deleted.
 
