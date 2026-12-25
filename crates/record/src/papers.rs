@@ -136,7 +136,16 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
 
 /// The size of a piece of news that touches so many: a hundred people one's own street would talk
 /// about (0.8), a thousand are news (1.5), ten thousand stay in a history (2.3).
-fn by_people(many: f64) -> f64 { (0.75 * maths::log10(many.max(1.0)) - 0.7).max(0.0) }
+pub(crate) fn by_people(many: f64) -> f64 { (0.75 * maths::log10(many.max(1.0)) - 0.7).max(0.0) }
+
+/// Of the first of its kind, how much of a first it is. A way is one as far as it leads somewhere: the first railway from town to town
+/// changes a country, and eighty metres of paving before a mill do not.
+fn leads_somewhere(h: &Happening) -> f32 {
+    /// About half a day's walk there and back.
+    const FAR_KM: f64 = 10.0;
+    if !matches!(h.what, What::WayOpened | What::WayBettered) { return 1.0; }
+    h.said.args.iter().find_map(|a| if let Arg::Number(km, Unit::Kilometres) = a { Some((km / FAR_KM).min(1.0) as f32) } else { None }).unwrap_or(1.0)
+}
 
 /// How large a piece of news it is. Ten times the size is not ten times the news, so above
 /// the ordinary it grows with the number of digits.
@@ -150,7 +159,7 @@ pub(crate) fn size(h: &Happening, first: bool) -> f32 {
     let much = if h.what == What::PriceRan && h.of.iter().any(|t| matches!(t, Thing::Town(_))) { much * ONE_TOWN } else { much };
     // Whatever the player does is told, however small, and never pushes aside what the
     // region did by itself.
-    let size = touches(h).map_or(much * w as f32, |(many, hard)| (by_people(many) * hard) as f32) + if first { for_the_first } else { 0.0 };
+    let size = touches(h).map_or(much * w as f32, |(many, hard)| (by_people(many) * hard) as f32) + if first { for_the_first * leads_somewhere(h) } else { 0.0 };
     if h.what == What::ByHand { size.clamp(NEWS, SLIDES * 0.9) } else { size }
 }
 
@@ -225,8 +234,10 @@ fn great_ones(r: &Record, from: i32, to: i32) -> BTreeSet<u32> {
             if taken.len() == GREAT_IN_TEN_YEARS { break; }
             let h = &all[i as usize];
             let alike = taken.iter().filter(|t| t.what == h.what).count();
-            // The same thing twice, such as a hunger that lasts three years, is one event.
-            let same = taken.iter().any(|t| t.what == h.what && t.of.first() == h.of.first());
+            // The same thing twice, such as a hunger that lasts three years, is one event; and so is what the whole region went through and
+            // one of its towns in the same year.
+            let of_all = |h: &Happening| h.of.first() == Some(&Thing::Region);
+            let same = taken.iter().any(|t| t.what == h.what && (t.of.first() == h.of.first() || (of_all(t) || of_all(h)) && (t.day - h.day).abs() < calendar::DAYS_IN_YEAR));
             if alike >= OF_ONE_KIND || same { continue; }
             taken.push(h);
             out.insert(i);
@@ -309,7 +320,9 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     use What::*;
     let first = |is: fn(&Thing) -> bool| h.of.iter().find(|t| is(t)).and_then(|t| arg_of(*t));
     Some(match h.what {
-        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Sickness | Settlers | OnTheRoad | BankFailed | BankShort | BankLost => vec![town(h)?],
+        TownFounded | TownGone | HarvestPoor | HarvestGood | Hunger | Settlers | OnTheRoad | BankFailed | BankShort | BankLost => vec![town(h)?],
+        // By its name: smallpox and famine fever are two things, and neither is the other's news.
+        Sickness => vec![town(h)?, said_arg(h, |a| matches!(a, Arg::Phrase(_)))?],
         // What the river did is one headline; that a wall held it back, or that it took some houses, is
         // said in a few words by whoever tells it.
         Flood if h.said.word.0 == FLOOD => vec![town(h)?],
