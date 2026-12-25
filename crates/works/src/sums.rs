@@ -38,6 +38,12 @@ pub fn expects(look: &Look, mind: &Habit, town: TownId, good: GoodId, own_cost: 
     mind.expects(&w.seen(), own_cost.map(Price::from_f64)).map(Price::to_f64).filter(|p| *p > 0.0)
 }
 
+/// What he reckons a good will cost in a year. What is to lie there is bought by that and not by what it costs these weeks: after a
+/// cheap harvest or two it is cheap for whoever remembers the others ([`judging::Ahead`]).
+pub fn expects_in_a_year(look: &Look, mind: &Habit, town: TownId, good: GoodId) -> Option<f64> {
+    judging::Ahead::of(mind, &good_line(look, town, good).seen(), None).map(|a| a.in_years(look.givens, 1.0)).filter(|p| *p > 0.0)
+}
+
 /// What a good fetched here at the last market; where nobody sold any, the most that somebody
 /// offered who went home without. For what is decided for one week.
 fn fetched(look: &Look, town: TownId, good: GoodId) -> Option<f64> {

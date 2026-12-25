@@ -33,6 +33,8 @@ pub struct Lay {
     pub walks: Vec<f32>,
     /// Hours of common work in a measure of each, about, for a time before any market.
     pub hours_in: Vec<f32>,
+    /// By which recipes each is made out of something else as well, in works and houses: oil, cake, faggots.
+    pub made_by: Vec<Vec<RecipeId>>,
     /// And in taking a tonne a kilometre by cart on a track that carts have worn, driver, horse
     /// and all: that is what it costs. Of the driver alone, for the hands it takes: what his
     /// beasts eat is theirs, and counted when they are fed. In putting a tonne on and off; and
@@ -515,6 +517,10 @@ impl Lay {
     fn first_hours(&mut self, look: &Look) {
         let all = look.facts;
         self.hours_in = vec![f32::INFINITY; self.goods.len()];
+        self.made_by = self.goods.iter().map(|g| {
+            let farms = |r: &facts::Recipe| r.plant.is_some_and(|b| all.builds[b].kind == BuildKind::Farm);
+            all.recipes.iter().filter(|(_, r)| !farms(r) && r.makes.iter().any(|m| m.0 == *g)).map(|(id, _)| id).collect()
+        }).collect();
         let (land, team) = (look.given(&facts::GROUND_HOURS) as f32, look.given(&TEAM_LEAVES) as f32);
         let least = |list: &mut Vec<f32>, k: u16, h: f32| list[k as usize] = list[k as usize].min(h);
         for c in &self.crops {

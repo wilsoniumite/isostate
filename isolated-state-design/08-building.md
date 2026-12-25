@@ -24,7 +24,7 @@ A thing is built when it is worth its cost to whoever pays. Each payer counts on
 | A firm | Works, a siding, sometimes houses for its workers | Its own purse, loans |
 | The state | Trunk roads, motorways, airfields, for the time everybody saves | Taxes |
 
-The builder buys goods and hires hands month by month, in the same markets as everybody else. A cottage takes a season, a canal some years, a nuclear power station ten. The longer the wait, the more the interest decides ([11](11-money-and-banks.md)). If whoever pays for it fails, the work stands half built until somebody takes it on.†
+The builder buys goods and hires hands month by month, in the same markets as everybody else. A cottage takes a season, a canal some years, a nuclear power station ten. The longer the wait, the more the interest decides ([11](11-money-and-banks.md)). If whoever pays for it fails, the work stands half built until somebody takes it on.† So whoever thinks of a house to let asks the joiner first when he could have the doors, and looks at how long the last houses here have taken. If others wait for the same doors he keeps his coin, though rooms are dear.†
 
 ## What the ground costs
 

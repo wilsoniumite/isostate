@@ -224,7 +224,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     // is ground.
     let store = tf.store.map_or(0.0, |s| books.store(s).goods.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.price(k)) * n.to_f64()).sum::<f64>());
     tf.barn_worth = (store * 0.6) as f32;
-    tf.borrow = if coin < reserve * 0.35 { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
+    tf.borrow = if coin < reserve * look.given(&SHORT_OF_COIN) { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
 
     barns(look, lay, town, tf, purse, coin, out);
     estates::month(look, town, tf, out);

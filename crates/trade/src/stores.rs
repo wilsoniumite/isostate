@@ -14,7 +14,7 @@ use crate::house::{House, Shelf};
 use crate::sack::keeping;
 use base::*;
 use board::{Look, WareLine};
-use judging::{Costs, Lacks, Need, Of, REMEMBERS, Short, divides, keeps_at};
+use judging::{Ahead, Costs, Lacks, Need, Of, REMEMBERS, Short, divides, keeps_at};
 use market::Habit;
 
 /// How he thinks of a good that he sells for `fetches` and that costs him `costs`.
@@ -44,7 +44,9 @@ impl House {
     }
     /// Of what stands on one of his shelves: how he thinks of it, what it usually costs there, and what it costs today beside that.
     fn on_shelf(&self, look: &Look, common: &Common, town: TownId, s: &Shelf, line: &WareLine) -> (Option<Stands>, f64, f64) {
-        let usual = line.slow.map_or(s.worth as f64, Price::to_f64);
+        // What he reckons it will cost in a year, and not what it has cost of late: after a cheap harvest or two it is cheap for whoever
+        // remembers the others, and he lays some in.
+        let usual = Ahead::of(&self.habit, &line.seen(), None).map_or(s.worth as f64, |a| a.in_years(look.givens, 1.0));
         let price = line.price.map_or(1.0, |p| p.to_f64() / usual.max(1e-12));
         let paid = if s.paid > 0.0 { s.paid as f64 } else { usual };
         let lacks = look.board.reckons_in_trade(look.givens, town, Of::Good(s.good), &s.short);
@@ -66,7 +68,7 @@ impl House {
 
 /// On its market day: did the town have enough of it this week?
 pub(crate) fn lived(look: &Look, s: &mut Shelf, line: &WareLine) {
-    let (had, dear) = cost::runs_short(line, line.slow.map_or(s.worth as f64, Price::to_f64));
+    let (had, dear) = cost::runs_short(line, line.long.or(line.slow).map_or(s.worth as f64, Price::to_f64));
     s.short.week(look.givens, look.day, look.given(&REMEMBERS), had, dear);
 }
 

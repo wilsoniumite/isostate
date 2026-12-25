@@ -181,6 +181,13 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
     }
 }
 
+/// Goods that go into one house of a kind and a height, as it would be built in a town today. What the builders'
+/// machines wear out is among them.
+pub(crate) fn takes(look: &Look, town: TownId, build: BuildId, storeys: u8) -> Vec<(GoodId, f64)> {
+    let Some(b) = look.facts.builds.get(build) else { return Vec::new() };
+    cost::build(look, town, build, times(b, storeys.max(1) as u32)).map_or_else(Vec::new, |b| b.goods)
+}
+
 /// Years until a house has to be built anew. The walls are written first; when they are
 /// through the house is.
 pub(crate) fn walls_last(all: &Catalogue, b: &Build, wall: Option<MaterialId>) -> f64 {

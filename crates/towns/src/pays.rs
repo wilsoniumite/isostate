@@ -38,6 +38,8 @@ pub struct RoomsPay {
     pub better: f64,
     pub months: f64,
     pub worth: f64,
+    /// What he would wait for longer than he is content to, and for how many months.
+    pub waits: Option<(GoodId, f64)>,
 }
 
 impl Towns {
@@ -63,9 +65,11 @@ impl Towns {
             if let Some(h) = t.homes.iter().min_by(least) {
                 let better = (t.usual_warm - h.warm) as f64 - t.usual_saves as f64;
                 let room = streets::rooms_after(look, &today, id, t, rent, h.rooms as f64);
-                let hope = streets::hope(look.givens, h, room + better, 0.0, 0.0, rate);
+                let months = today.takes_months(id, h);
+                let hope = streets::hope(look.givens, h, months, room + better, 0.0, 0.0, rate);
                 (x.best, x.each, x.costs, x.keep) = (Some(h.build), h.rooms as f64, h.cost as f64 / h.rooms as f64, h.keep as f64 / h.rooms as f64);
-                (x.better, x.months, x.worth) = (better, h.months as f64, hope.worth() / h.rooms as f64);
+                (x.better, x.months, x.worth) = (better, months, hope.worth() / h.rooms as f64);
+                x.waits = streets::waits_for(look, &today, id, h);
             }
             all.push((id, x));
         }

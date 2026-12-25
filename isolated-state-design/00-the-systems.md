@@ -53,7 +53,7 @@ One person can be several of them: a landlord founds a mill and lends to a neigh
 
 ## The judgements
 
-What does it cost, and what will it earn? What price do I reckon with? When do I take up something new? How much do I keep? How likely am I to lose this? What is a thing worth that nobody sells? How do I move my price? Who gains by a law? Perhaps how much to risk, and when to give up. The list is kept on [page 23](23-how-people-judge.md).
+What does it cost, and what will it earn? What price do I reckon with? What will it fetch later? When do I take up something new? How much do I keep? How likely am I to lose this? What is a thing worth that nobody sells? How do I move my price? Who gains by a law? Perhaps how much to risk, and when to give up. The list is kept on [page 23](23-how-people-judge.md).
 
 ## Results: nobody builds these
 

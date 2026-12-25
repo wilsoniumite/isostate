@@ -3,7 +3,7 @@
 
 use crate::given::*;
 use crate::group::Group;
-use crate::making::{Craft, WEEKS_WANTED, hours_of, served, share_of_seats, spare_hours};
+use crate::making::{Craft, WEEKS_WANTED, evenings, first_lot, hours_of, served, spare_hours};
 use crate::town::{Ctx, Town};
 use crate::working::rest;
 use base::*;
@@ -80,20 +80,19 @@ pub(crate) fn ran(good: GoodId, hours: f64, share: f64) {
 
 pub(crate) fn seats(ctx: &Ctx, town: &Town, g: &Group, out: &mut Vec<Seat>) {
     let spare = spare_hours(g);
-    let share = share_of_seats(g, spare);
     let asks = rest(town.times.rest, g);
     let seat = |makes, meant| Seat { town: town.id, group: g.id, lives: g.kind.lives, trade: g.kind.trade, makes, recipe: None, meant, worked: 0.0, rests: 0.0, buyers: 0.0, stuff: 0.0, lacks: None, why: Lacks::NotSold, pays: 0.0, brought: 0.0, rest: asks };
     let mut left = spare;
     for b in &g.benches {
         let Some(first) = b.steps.first() else { continue };
         let main = first.gives[0];
-        let mut s = seat(Some(main.0), b.seats * share);
+        let mut s = seat(Some(main.0), b.meant);
         s.recipe = Some(first.recipe);
         left -= s.meant;
         (s.pays, s.brought) = (b.pays(ctx, town), b.an_hour());
-        let hours = if s.pays < asks { s.meant * maths::pow((s.pays / asks).max(0.0), 1.0 / ctx.given(&REST_BENDS)) } else { s.meant };
+        let hours = s.meant * evenings(ctx, town, g, s.pays);
         s.rests = s.meant - hours;
-        let lot = hours * ctx.given(&FIRST_LOT);
+        let lot = hours * first_lot(ctx, town, main.0);
         let (pace, stock) = b.outs.iter().find(|o| o.good == main.0).map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
         let would = if served(ctx, main.0) { (pace * 1.25 / main.1 * b.run_hours).max(lot) } else { ((pace * (WEEKS_WANTED + 1.0)).max(lot / b.run_hours * main.1) - stock).max(0.0) / main.1 * b.run_hours };
         s.worked = b.hours.min(hours);

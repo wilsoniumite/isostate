@@ -51,6 +51,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
+    Smoke { name: "whoever has corn keeps it in a cheap year and lets it go in a dear one", run: a_barn },
     Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
@@ -68,11 +69,37 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
+    Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// What corn is worth to whoever has a barn, in cheap years and dear ones, and what he asks for each part of it. No world.
+fn a_barn() -> Result<String, String> {
+    use judging::{Ahead, Costs, Lies, Store};
+    let givens = Givens::default();
+    let costs = Costs { waits: 0.1, wastes: 0.2 };
+    // Corn that has always cost three pounds, and as much of it in the town as lasts until the harvest in thirty weeks.
+    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0 });
+    let [cheap, dear] = [1.5, 6.0].map(|now| ahead(now).to_keep(&givens, costs, just));
+    if !(cheap > 1.5 && cheap < 3.0 && dear < 6.0 && dear > 3.0) { return Err(format!("at 1.50 pounds it is worth {cheap:.2} to keep it, and at 6.00 {dear:.2}")); }
+    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0 }));
+    if !(fuller < full && full < ahead(2.5).to_keep(&givens, costs, just)) { return Err(format!("with corn for 80 weeks a sack is worth {full:.2}, and with corn for 200 {fuller:.2}")); }
+    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0 });
+    if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
+    // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
+    let [soon, orchard] = [ahead(6.0).in_years(&givens, 1.0), ahead(6.0).from_then_on(&givens, 6.0, 0.1)];
+    if !(soon > 4.0 && soon < 6.0 && orchard < 3.1 && orchard >= 3.0) { return Err(format!("at 6 pounds today he reckons with {soon:.2} in a year and {orchard:.2} for an orchard")); }
+    let spare = Amount::from_f64(100.0);
+    let all = Store { spare, all: 120.0, a_week: Amount::from_f64(4.0), over: just.over(), kept: cheap, going: 1.5, least: 0.4, pressed: 0.1 }.asks(&givens);
+    let sum: Amount = all.iter().map(|a| a.0).sum();
+    if sum != spare { return Err(format!("he asks something for {} of {}", sum.to_f64(), spare.to_f64())); }
+    let climbs = |a: &[(Amount, f64)]| a.windows(2).all(|w| w[0].1 <= w[1].1);
+    if !(all[0].1 < cheap && climbs(&all[1..5]) && climbs(&all[5..]) && all[8].1 > cheap) { return Err(format!("he asks {:?}", all.map(|a| a.1))); }
+    Ok(format!("three pounds in most years: at 1.50 today a sack is worth {cheap:.2} to keep, at 6.00 {dear:.2}; and with corn for four years in the barns {fuller:.2} at 2.50"))
+}
 
 /// What is kept of thread, leather, milk and corn, by the one sum for all of them and by what somebody has run short of. No world.
 fn a_shortage_is_learnt() -> Result<String, String> {
@@ -1086,6 +1113,31 @@ fn own_roofs() -> Result<String, String> {
     if (line.people + out).abs_diff(all) > all / 8 + 50 { return Err(format!("{} live in the town and {out} in its country, and there are {all}", line.people)); }
     let died: f32 = board.living[town].dead_of[board::DIES_OF.iter().position(|d| *d == "no_roof").ok_or("nobody can die of that")?];
     Ok(format!("{at_first:.0} people had no roof in April and {at_last:.0} in July; {} houses put up by hand; {died:.0} died of the want of one", after - before))
+}
+
+/// Every town gets the stuff for some houses each fortnight, so that nobody waits for a joiner. Then houses are begun
+/// and some of them are finished, and whoever would build counts all rooms that are going up. How many is not asked.
+fn houses_to_let() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let stuff: Vec<(GoodId, f64)> = [("doors_windows", 20.0), ("glass", 5.0), ("sawn_timber", 100.0), ("nails_screws", 4.0), ("timber", 300.0), ("bark", 20.0), ("straw", 100.0), ("lime", 50.0), ("sand_gravel", 200.0), ("clay", 300.0), ("bricks", 200.0), ("roof_tiles", 50.0), ("building_stone", 100.0)]
+        .into_iter().filter_map(|(name, n)| Some((setup.facts.good(name)?, n))).collect();
+    for _ in 0..9 {
+        let day = world.today() + 1;
+        let gives: Vec<Edit> = world.board().towns_alive().flat_map(|(town, _)| stuff.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect();
+        world.day(&gives).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 13, &setup)?;
+    }
+    let (mut begun, mut stand) = (0, 0);
+    for (_, p) in world.board().projects.iter() {
+        let board::ProjectWhat::Homes { count, .. } = p.what else { continue };
+        begun += count;
+        if p.state == board::ProjectState::Finished { stand += count; }
+    }
+    if stand == 0 { return Err(format!("{begun} houses were begun and none was finished")); }
+    let pays = world.rooms_pay();
+    if let Some((town, x)) = pays.iter().find(|(_, x)| x.counted < 0.99 * (x.rising + x.still + x.waiting)) { return Err(format!("in {} {:.0} rooms are going up, and builders count with {:.0}", world.board().towns[*town].name, x.rising + x.still + x.waiting, x.counted)); }
+    Ok(format!("{begun} houses begun in four months, {stand} of them finished"))
 }
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so

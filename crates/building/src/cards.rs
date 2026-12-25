@@ -96,6 +96,7 @@ impl Building {
             number("building.card.return_on_rest", p.return_on_rest(look), Unit::ShareAYear),
         ]);
         if let Some(w) = &p.why { out.push(said("building.card.waits_for", w)); }
+        if p.at_home.is_some() { out.push(number("building.card.at_home", p.at_home.to_f64(), Unit::Pounds)); }
         if let Some(Over::GivenUp(w)) = &p.over { out.push(said("building.card.given_up", w)); }
         if let Some(g) = p.short_of(look) { out.push(fact("building.card.short_of", Value::Thing(Thing::Good(g)))); }
         // The whole work as one bar, in weeks: what is done of each part, and the rest.

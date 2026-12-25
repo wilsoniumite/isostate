@@ -678,6 +678,9 @@ impl Town {
         let step = watch!("act/people/a week of a household/the bench");
         making::week(ctx, self, g, &mut out.tray);
         drop(step);
+        let step = watch!("act/people/a week of a household/what is put by");
+        crate::putting_by::week(ctx, self, g, &mut out.tray);
+        drop(step);
         // Not before its first coin is there: it would take itself for poor.
         let there = g.coin_comes.is_none_or(|day| ctx.day > day);
         if there && ctx.due(g.key, g.reckoned, ctx.given(&RECKONS_DAYS), "reckon") {

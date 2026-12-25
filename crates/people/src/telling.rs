@@ -388,7 +388,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     for (b, first) in benches.into_iter().filter_map(|b| Some((b, b.steps.first()?))) {
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.bench"),
-            value: Value::Said(if b.steps.len() == 1 { Said::new("people.bench.one").with(Arg::Good(first.gives[0].0)) } else { Said::new("people.bench.makes").with(Arg::Good(first.gives[0].0)).with(Arg::Number(b.steps.len() as f64, Unit::Count)) }),
+            value: Value::Said(made(b, first.gives[0].0)),
             parts: vec![(Word::new("people.bench.an_hour"), b.an_hour())],
             measure: None,
         }));
@@ -872,4 +872,16 @@ pub(crate) fn check(me: &People, look: &Look) -> Vec<String> {
         faults.push(format!("people: {noted} groups are noted and {found} live somewhere"));
     }
     faults
+}
+
+/// What is made at a bench, for a card; and where next to nothing is done at it, why it stands idle.
+fn made(b: &crate::making::Bench, good: GoodId) -> Said {
+    // A tenth of the hours of those who sit there is a crumb and no work.
+    let idle = b.hours < 0.1 * b.seats && b.means < 0.5 * b.seats;
+    match (idle, b.lacks) {
+        (true, Some(lacks)) => Said::new("people.bench.waits").with(Arg::Good(good)).with(Arg::Good(lacks)),
+        (true, None) => Said::new("people.bench.unsold").with(Arg::Good(good)),
+        _ if b.steps.len() == 1 => Said::new("people.bench.one").with(Arg::Good(good)),
+        _ => Said::new("people.bench.makes").with(Arg::Good(good)).with(Arg::Number(b.steps.len() as f64, Unit::Count)),
+    }
 }

@@ -76,6 +76,9 @@ base::givens! { pub GIVENS:
     EATS = 1.5, "million kcal", Unchecked, "three quarters of a million is a body's least, facts/people/wants.toml; the rest is beer, horses and loss";
     /// Years that a beast works for which its good names none (`lasts_years`).
     BEAST_WORKS = 6.0, "years", Unchecked, "facts/living/herds.toml: an ox draws for six years and is then sold fat";
+    /// For how long somebody who builds is content to wait for a load. What he could not have by then is not to
+    /// be had for him ([`crate::is_to_be_had`]).
+    SEASON_MONTHS = 3.0, "months", Chosen, "a quarter of a year: walls begun in March want their roof before the leaves fall";
     /// An hour of common work where nobody in the whole region was ever hired. It says how
     /// much a pound is worth on the first day, and nothing after that.
     FIRST_WAGE = 0.0054, "pounds an hour", ReadBefore, "a building labourer in England in 1750, 12.89 pence a day (G. Clark, English prices and wages 1209-1914, Lindert's sheet of 2006); the day of ten hours is assumed. A farm labourer had 11 pence (R. C. Allen 2005, table 11)";
