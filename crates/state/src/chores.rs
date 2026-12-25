@@ -80,15 +80,39 @@ fn add<K: PartialEq>(list: &mut Vec<(K, f64)>, what: K, much: f64) {
     }
 }
 
-/// The cheapest known way to do in a building what it is for.
+/// The cheapest known way to do in a building what it is for, of those for which everything can be had here. Where there is none of
+/// these it is the cheapest by what things would cost: somebody may bring them yet.
 pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<RecipeId> {
     look.facts
         .recipes
         .iter()
         .filter(|(_, r)| r.plant == Some(build) && !r.forbidden && r.knows.iter().all(|i| look.board.knows(town, *i)))
-        .filter_map(|(id, _)| Some((one_run(look, town, id)?.each, id)))
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-        .map(|r| r.1)
+        .filter_map(|(id, _)| { let run = one_run(look, town, id)?; Some((!has_all(look, town, id, &run), run.each, id)) })
+        .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)))
+        .map(|r| r.2)
+}
+
+/// Can everything be had here without which a run stands still? The pumps of 1900 stood for a year for a powder that nobody within
+/// reach made, with a bed of sand beside them that needs none.
+fn has_all(look: &Look, town: TownId, recipe: RecipeId, run: &cost::RunCost) -> bool {
+    run.takes.iter().filter(|(g, _)| cost::needed(look.facts, recipe, *g)).all(|(g, _)| cost::is_to_be_had(look, town, *g))
+}
+
+/// Another way of working in a house that stands still for want of something, where there is one that needs none of that. Once a year a
+/// hall looks for the cheapest; but nobody waits a year with dry taps. What it went to market for week after week and has nothing of
+/// is not to be had, whatever others may say who never asked.
+fn another_way(look: &Look, hall: &Hall, town: TownId, p: &Place) -> Option<RecipeId> {
+    let now = p.recipe?;
+    let chore = hall.chores.iter().find(|c| c.what == Doing::Place(p.site))?;
+    // Half of what it means to do is not standing still.
+    const STILL: f32 = 0.25;
+    if chore.share > STILL || chore.goods.is_empty() { return None; }
+    let lies = |g: GoodId| hall.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
+    let lacks: Vec<GoodId> = chore.goods.iter().filter(|(g, m)| cost::needed(look.facts, now, *g) && lies(*g) < m * 0.01).map(|g| g.0).collect();
+    if lacks.is_empty() { return None; }
+    let ways = look.facts.recipes.iter().filter(|(id, r)| *id != now && r.plant == Some(p.build) && !r.forbidden && r.knows.iter().all(|i| look.board.knows(town, *i)));
+    let there = ways.filter_map(|(id, _)| Some((id, one_run(look, town, id)?))).filter(|(id, run)| !run.takes.iter().any(|(g, _)| lacks.contains(g) && cost::needed(look.facts, *id, *g)) && has_all(look, town, *id, run));
+    there.min_by(|a, b| a.1.each.total_cmp(&b.1.each).then(a.0.cmp(&b.0))).map(|w| w.0)
 }
 
 pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
@@ -112,8 +136,9 @@ pub(crate) fn river_has(look: &Look, hall: &Hall, p: &Place, town: TownId) -> f6
     (cost::town_drinks(look, town).has() / lifts).min(1.0)
 }
 
-/// How much of what a place could do is asked for.
-fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
+/// How much of what a place could do is asked for. `each` is what a measure of it costs the hall.
+#[allow(clippy::too_many_arguments)]
+fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, each: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
     if a_month <= 0.0 { return 0.0; }
     if !sells {
         // As full as there are children for it.
@@ -121,12 +146,19 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     }
     let sold = hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
     // What people went without at the price it had, before it climbed.
-    let lacking = crate::ware(look, town, look.facts.find.good_ware[good]).map_or(0.0, |w| w.lacking().to_f64());
+    let ware = crate::ware(look, town, look.facts.find.good_ware[good]);
+    let lacking = ware.map_or(0.0, |w| w.lacking().to_f64());
+    // And what they buy of others for more than the hall would have for it: whoever pays a carrier for ten pails takes it from the tap. But
+    // only so many as have a main before the door. A hall that looked at nothing but its own sales went on for years giving a twentieth of what it could,
+    // while a town of 35,000 bought its water by the pail at five times the price.
+    let from_others = ware.filter(|w| w.price.is_some_and(|p| p.to_f64() > each)).map_or(0.0, |w| (w.used.to_f64() - sold).max(0.0));
+    let before = s.net.and_then(|b| look.facts.build(b)).map_or(1.0, |pipes| crate::build::lies_before(look, town, pipes));
+    let from_others = from_others * before.clamp(0.0, 1.0);
     /// It offers a little more than it sold, and never less than a twentieth of what it
     /// could, so that somebody may find out.
     const MORE: f64 = 1.15;
     const LEAST: f64 = 0.05;
-    ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
+    ((sold * MORE + from_others + lacking) / a_month).clamp(LEAST, 1.0)
 }
 
 /// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
@@ -153,7 +185,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         // Pumps lift no more than the river has today, and the lake.
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
-        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize).max(size));
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, run.each, reach, force, hall.has(p.service as usize).max(size));
         for (t, h) in &run.hands { add(&mut hands, *t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
@@ -263,6 +295,7 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
         let watch = look.given(&CONSTABLES) * reach.people / 1000.0 * a_day;
         if let Some(t) = services::usual(look.facts, Task::BeingThere) { list.push(simple(Doing::Watch, vec![(t, watch)], 0.0, weekday(-2))); }
     }
+    for n in 0..hall.places.len() { if let Some(way) = another_way(look, hall, town, &hall.places[n]) { hall.places[n].recipe = Some(way); } }
     let places: Vec<Chore> = hall.places.iter().enumerate().map(|(n, p)| place(look, hall, n, p, town, force, reach)).collect();
     hall.in_an_inn = 0.0;
     if government && let Some((size, c)) = in_an_inn(look, hall, town, force, reach, weekday(-6)) {

@@ -444,7 +444,9 @@ impl Hall {
             let missing: f64 = c.goods.iter().filter(|g| helps(g.0) && hands > 0.0).map(|(g, m)| cost::stands_in_for(look, town, *g, (week(*m) - lies(*g)).max(0.0))).sum();
             let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / WEEKS;
             let hands = if missing > 0.0 { hands * there / (there + missing) } else { hands };
-            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
+            // Nor does anybody wait for what only wears out: a pump that wants a new pipe goes on lifting for a while.
+            let waits = |g: GoodId| recipe.is_none_or(|r| cost::needed(look.facts, r, g));
+            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0) && waits(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
             // What is handed over as a thing is never more than what went into it. A school without
             // paper still teaches, half as well, and a nurse without linen still sits by the bed.
             let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);
