@@ -11,7 +11,6 @@ each in the code first: some were done by their owner in the same hour.
 * **people** (asked by works): INTO_ONE (0.3) and the form of `gives` in stakes.rs are now mirrored by works::VENTURE and `found::joins`. Whoever changes one has to change the other. A word beside INTO_ONE would help.
 * **state** (asked by works): Only a comment: the head of state/src/firms.rs says a bought firm `is run as before`. It is, but `works` now holds its price to cost and a fair return, so the chest gets less from it than a monopolist would.
 * **cost** (asked by fields and trade): Wish, not a break: a door such as `pub fn does(look, town, helper: usize) -> f64` that hands out `Sheet::does`. The formula for practice with a machine now stands twice, in cost/src/town.rs and fields/src/tools.rs, and works, building and screens need it too (see also_found). With that door, `does_here` in fields becomes one call.
-* **works** (asked by ui, views, screens and app): works/src/machine.rs:41 reckons the hands' hours a machine saves as wear * life / (1 + upkeep) * h.does_hours, the full rate. The wear comes from `cost::run`, which since D4 divides does_hours by the town's practice (cost/src/hands.rs, `Crew::set`). So where the idea is young, `does`, `instead` and `saves` come out too large, by up to NOVICE (2.5) times and bounded only by `most`, and a works would buy machines that do not pay. It should use the practised rate, as fields/src/tools.rs `does_here` does. Read in the code, not run.
 * **cost** (asked by ui, views, screens and app): A wish, not a fault: a public `cost::does(look, town, helper) -> f64` would give one answer for what a machine does in an hour in a town. cost and fields each have the sum, works and building lack it, and screens now has a third copy because it has no Look.
 
 ## Known to be weak
@@ -46,11 +45,22 @@ each in the code first: some were done by their owner in the same hour.
   the farms' barns. Of 26.4 of fruit picked 16 rotted, of 11.7 of sugar beet 9.6; of milk, meat, butter and tallow 15 in 1750 and 39 in 1751. If nothing rotted 6,500 more
   of 189,000 people would have lived through 1750 and 21,900 more through 1751; if fruit and roots kept, 2,800 and 13,800; if meat and milk did,
   2,100 and 10,100 (all before the mends). Nobody dries, presses, salts or churns at home with idle hours what is over. The plan of the first day knows of the rot of fruit alone.
-  (c) **The plan of 1900 eats sugar and oil** and wants half of the ploughland for it (planet 7). It lives on what `held::sows_the_rest` sows beside the plan. Mills for flour are
-  laid out for a country that hardly eats bread.
-  Of 474,000 and 480,000 people 468,000 and 474,000 are left at the end of 1900 and 437,000 and 459,000 a year later. In 1901 the great farms
-  mean to work with tractors and drills that nobody sells them, and petrol neither (Stenwood in June: 0.95 of the ploughing meant for them and 0.2 done, 55,000 of 59,000
-  hectares waiting), mean to sow 415,000 hectares where 163,000 were sown, and leave 220,000 of them; and hands stand idle beside it.
+  (c) **A country that begins in 1900 lives now** (`first_bread`, 25 December). MEASURED
+  What was wrong, the largest first. *Coin.* Every building site had all of its coin from the first day; 7,400 of them waited for boards and pipes and held 844,000 of 1.3
+  million pounds at the end of 1901 (planet 7), and households 66,000: nobody was left to buy with, and people starved beside corn at a third of its price. *Current.* It counts as a
+  fuel, and the power stations waited for current to heat their boilers with; 176 works stood still for want of it (planet 5). *Hand spinning.* Makers of the plan who had not got the newest
+  way were put back to the oldest, so 23 to 27 in 100 people lived by the wheel and nobody bought their yarn. *Oil.* Four fifths of it came out of cotton seed of which there was a tenth. *Machines.* Farms chose
+  tractors by what one would cost if somebody made it. What is left:
+  **People eat sugar, oil and tins in the plan and corn in life.** A head of 1900 means to eat 0.23 to 0.25 of its 1.1 million kilocalories as oil, 0.19 as sugar, 0.09 to 0.14 out of tins, and
+  0.10 to 0.13 as bread, flour and maize; in Britain flour gave 35 in 100 in 1909-13 and potatoes 6. Fat and sugar are at the most that a whole people has ever eaten (`stirs_in`, wants.toml). It is so in 1750 as well (0.21 oil, 0.14 sugar,
+  where England had 0.03). The purse does what the budgets say; the prices are not those of the budgets. In hours of common work the plan of 1900 has flour as dear as it was in Britain about 1904, but meat at 0.6 of that,
+  sugar at 0.7, tins, fruit and greens at a fifth (my sums from pence a pound, from memory). Fields and works give them so cheap; what the way to the town, the market and the shop took of the price of a cabbage is nowhere in the first prices.
+  And the works that make this food run at a sixth of the plan: on planet 5 38 of 159 thousand million kilocalories of sugar in the first year, 4 of 59 of tins, 4 of 68 of flour. So the country lives on corn that it did not mean to eat.
+  **`held::sows_the_rest` cannot go yet.** On planet 5 nothing changes without it, to the last person: all ploughland of 1900 is sown by the plan there. On planet 7 two fifths of the ploughland rest in the plan (0.49 hectares a head
+  and 0.28 sown), and without that rule 433,100 and 361,800 were left after one year and two (373,400 after one before this piece), with it 470,500 and 468,300. It is the fallow that it ploughs up. The rule could go when the plan's
+  bread is bread, or when `choose::lies_fallow` is asked why a country with sacks of fertiliser rests two fifths of its fields.
+  **The plan of a later year ploughs with horses.** `open.rs`, `guess`, chooses the teams of the plan with `&|_| false`, so no machine that hangs on an idea is in it: in 1990 70 in 100 people are to live from the land (planet 7), and
+  on the first evening the farms have tractors after all. Read in the code, not mended: the towns would have to feed all those people, and their works do not run.
   (d) **Food that is no food yet.** Field beans give fodder and nothing for the table, though peas and beans were the bread of the poor.
   (e) **Relief** needs a council with a purse. Where none stands nobody is fed. Works pay for the ground they stand on and not for what stands
   there. The road to another town, kin and begging are what is left without the law, and begging brings nobody a penny: it is only told.
