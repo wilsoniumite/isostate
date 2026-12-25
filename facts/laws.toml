@@ -11,6 +11,13 @@
 # back to it undoes the one before. The one exception is the length of the day: "as
 # agreed" sets no hours, because any number there would be a limit.
 #
+# `upheld_by` says who has to be there for a law to be heeded: the `clerks` of a town, who give leave
+# and keep the lists, its `watch`, or the `court` at the seat. `without` is how things are where nobody
+# upholds any of the answers, whichever is in force: what people do when nobody minds them. Both are
+# left out where a law only orders what the government itself pays or takes; that goes as far as its own
+# clerks do. Who sees to what is from memory of England: constables and beadles, inspectors of
+# factories, magistrates, the high courts.
+#
 # `mark` is that of the weakest number. A year from memory is `unchecked`; an answer whose
 # size nobody has looked up (how much of a school is paid for) is `chosen`.
 
@@ -195,6 +202,8 @@ wikipedia = "National Health Service"
 [[law]]
 key = "common_land"
 wikipedia = "Enclosure"
+upheld_by = "court"
+without = [{ what = "law.common", to = 1.0 }]
 
   [[law.answers]]
   key = "open"
@@ -205,13 +214,18 @@ wikipedia = "Enclosure"
   [[law.answers]]
   key = "fenced"
   year = 1801
-  effects = [{ what = "law.common", to = 0.0 }]
+  effects = [
+    { what = "law.common", to = 0.0 },
+    { what = "law.common_to_lords", to = 0.7 },
+  ]
   mark = "unchecked"
-  source = "From memory: the general act of 1801. In truth it went parish by parish, most between 1760 and 1820, and this is about the middle of it."
+  source = "From memory: the general act of 1801. In truth it went parish by parish, most between 1760 and 1820, and this is about the middle of it. Seven tenths to the lords: awards went by the land that somebody had already."
 
 [[law]]
 key = "roads"
 wikipedia = "Turnpike trusts"
+upheld_by = "court"
+without = [{ what = "law.roads", to = 0.0 }]
 
   [[law.answers]]
   key = "nobodys"
@@ -236,6 +250,8 @@ wikipedia = "Turnpike trusts"
 [[law]]
 key = "house_in_the_way"
 wikipedia = "Lands Clauses Consolidation Act 1845"
+upheld_by = "court"
+without = [{ what = "law.force_sale", to = 0.0 }]
 
   [[law.answers]]
   key = "if_the_owner_sells"
@@ -253,6 +269,8 @@ wikipedia = "Lands Clauses Consolidation Act 1845"
 [[law]]
 key = "old_buildings"
 wikipedia = "Listed building"
+upheld_by = "clerks"
+without = [{ what = "law.old_buildings", to = 0.0 }]
 
   [[law.answers]]
   key = "like_any_other"
@@ -263,9 +281,9 @@ wikipedia = "Listed building"
   [[law.answers]]
   key = "protected"
   year = 1947
-  effects = [{ what = "law.old_buildings", to = 1.0 }]
-  mark = "unchecked"
-  source = "From memory: the Town and Country Planning Act of 1947."
+  effects = [{ what = "law.old_buildings", to = 100.0 }]
+  mark = "chosen"
+  source = "Year from memory: the Town and Country Planning Act of 1947. From a hundred years on: what most countries protect is older than living memory."
 
 [[law]]
 key = "own_home"
@@ -289,6 +307,8 @@ wikipedia = "Home-ownership in the United Kingdom"
 [[law]]
 key = "child_work"
 wikipedia = "Factory Acts"
+upheld_by = "watch"
+without = [{ what = "law.work_from_age", to = 0.0 }]
 
   [[law.answers]]
   key = "at_any_age"
@@ -392,6 +412,8 @@ wikipedia = "Student financial support in the United Kingdom"
 [[law]]
 key = "working_day"
 wikipedia = "Eight-hour day"
+upheld_by = "watch"
+without = [{ what = "law.day_hours", to = 0.0 }]
 
   [[law.answers]]
   key = "as_agreed"
@@ -417,6 +439,8 @@ wikipedia = "Eight-hour day"
 [[law]]
 key = "holidays"
 wikipedia = "Bank Holidays Act 1871"
+upheld_by = "watch"
+without = [{ what = "law.free_days", to = 0.0 }]
 
   [[law.answers]]
   key = "by_custom"
@@ -448,6 +472,8 @@ wikipedia = "Bank Holidays Act 1871"
 [[law]]
 key = "unions"
 wikipedia = "Trade Union Act 1871"
+upheld_by = "watch"
+without = [{ what = "law.union", to = 1.0 }]
 
   [[law.answers]]
   key = "forbidden"
@@ -471,6 +497,8 @@ wikipedia = "Trade Union Act 1871"
 [[law]]
 key = "learning_a_trade"
 wikipedia = "Statute of Artificers 1562"
+upheld_by = "watch"
+without = [{ what = "law.trade_open", to = 1.0 }]
 
   [[law.answers]]
   key = "whom_members_admit"
@@ -488,6 +516,8 @@ wikipedia = "Statute of Artificers 1562"
 [[law]]
 key = "wives_pay"
 wikipedia = "Married Women's Property Act 1870"
+upheld_by = "court"
+without = [{ what = "law.wife_purse", to = 0.0 }]
 
   [[law.answers]]
   key = "her_husbands"
@@ -505,6 +535,8 @@ wikipedia = "Married Women's Property Act 1870"
 [[law]]
 key = "womens_pay"
 wikipedia = "Equal Pay Act 1970"
+upheld_by = "court"
+without = [{ what = "law.women_pay", to = 0.0 }]
 
   [[law.answers]]
   key = "as_agreed"
@@ -522,6 +554,8 @@ wikipedia = "Equal Pay Act 1970"
 [[law]]
 key = "kept_work"
 wikipedia = "Technological unemployment"
+upheld_by = "watch"
+without = [{ what = "law.kept_work", to = 0.0 }]
 
   [[law.answers]]
   key = "none"
@@ -562,6 +596,8 @@ wikipedia = "Technological unemployment"
 [[law]]
 key = "interest"
 wikipedia = "Usury"
+upheld_by = "court"
+without = [{ what = "law.interest_most", to = 0.0 }]
 
   [[law.answers]]
   key = "five"
@@ -585,6 +621,8 @@ wikipedia = "Usury"
 [[law]]
 key = "what_owners_owe"
 wikipedia = "Limited liability"
+upheld_by = "court"
+without = [{ what = "law.owners_owe", to = 2.0 }]
 
   [[law.answers]]
   key = "all_they_have"
@@ -610,6 +648,8 @@ wikipedia = "Limited liability"
 [[law]]
 key = "no_rival"
 wikipedia = "Monopoly"
+upheld_by = "court"
+without = [{ what = "law.rival", to = 0.0 }]
 
   [[law.answers]]
   key = "left_alone"

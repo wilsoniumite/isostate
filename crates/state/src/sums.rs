@@ -54,10 +54,16 @@ pub(crate) struct TownSum { pub heads: f64, pub income: f64, pub rooms: f64, pub
 pub(crate) struct Sums {
     pub kinds: [Kind; KINDS],
     pub towns: Table<TownId, TownSum>,
+    /// Grown people of each town who live by each trade.
+    pub knows: Table<TownId, Vec<f32>>,
     /// What firms earned in a year, as far as it was above nought.
     pub earned: f64,
     /// Rent of the farmland that sells in each town, pounds a year.
     pub farms: Table<TownId, f64>,
+    /// Hectares of it.
+    pub hectares: Table<TownId, f64>,
+    /// Hectares of the commons.
+    pub commons: f64,
     /// Begun on the first day of a round, so that everybody is in it.
     pub whole: bool,
 }
@@ -93,6 +99,8 @@ impl Kind {
 
 impl Sums {
     pub fn heads(&self) -> f64 { self.kinds.iter().map(|k| k.heads).sum() }
+    /// How many grown people of a town live by a trade, at the last count.
+    pub fn living_by(&self, t: TownId, trade: TradeId) -> f64 { self.knows.get(t).and_then(|l| l.get(trade.index())).map_or(0.0, |n| *n as f64) }
     pub fn town(&self, t: TownId) -> TownSum { self.towns.get(t).copied().unwrap_or_default() }
 
     /// Puts one group's year into the count.
@@ -117,6 +125,13 @@ impl Sums {
             k.ages[i] += grown * (at(i) - more);
         }
         self.towns.grow_to(look.board.towns.len(), TownSum::default());
+        if let Some(trade) = g.trade {
+            self.knows.grow_to(look.board.towns.len(), Vec::new());
+            if let Some(list) = self.knows.get_mut(g.town) {
+                if list.len() <= trade.index() { list.resize(look.facts.trades.len().max(trade.index() + 1), 0.0); }
+                list[trade.index()] += grown as f32;
+            }
+        }
         let Some(t) = self.towns.get_mut(g.town) else { return };
         t.heads += heads;
         t.income += g.income.iter().map(|i| i.max(0.0) as f64).sum::<f64>() * heads;
@@ -174,10 +189,14 @@ pub(crate) struct There {
     /// What a grown person needs to live here for a year, and a room costs.
     pub bare: f64,
     pub room: f64,
+    /// Rent of a hectare of the farmland here for a year.
+    pub hectare: f64,
     pub rate: f64,
 }
 
-pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
+/// `holds` is how many hectares of fields and grass it works for itself.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
     let mut out = Due::default();
     let heads = heads(g);
     let grown = (g.women + g.men) as f64;
@@ -194,7 +213,8 @@ pub(crate) fn due(look: &Look, g: &GroupLine, force: &InForce, level: f64, wide:
         let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + brings(look, force.tax_rent * level) * (rents - by_all);
         out.for_all = by_all * month;
         out.to_state = (taxes + by_all) * month + brings(look, force.tax_sales * level) * bought[0];
-        out.to_town = brings(look, there.rate) * g.rooms.max(0.0) as f64 * there.room * month;
+        // Whoever lives in a room and works a field pays the rate on both.
+        out.to_town = brings(look, there.rate) * (g.rooms.max(0.0) as f64 * there.room + holds * there.hectare) * month;
     }
     if force.pension > 0.0 && force.pension_age > 0.0 {
         out.pension = share_older(g.born, look.day.year(), force.pension_age) * grown * force.pension * wide.labourer * month;

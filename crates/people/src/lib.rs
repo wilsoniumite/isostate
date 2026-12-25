@@ -61,6 +61,7 @@ mod lends;
 mod life;
 mod living;
 mod making;
+mod mortgages;
 mod moving;
 mod news;
 mod opening;
@@ -74,6 +75,7 @@ mod season;
 mod shelf;
 mod sickness;
 mod stakes;
+mod stands;
 mod stores;
 mod studies;
 mod taking;
@@ -102,6 +104,7 @@ use serde::{Deserialize, Serialize};
 use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
+pub use stands::{Lacks, OpenBench, Seat, listen_to_runs};
 pub use usual::Folk;
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
@@ -168,6 +171,7 @@ pub struct People {
     sea: Sea,
     studies: studies::Studies,
     first: living::First,
+    dearer: living::Dearer,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -209,10 +213,30 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
 }
 
 impl People {
+    /// Where the hours go that people mean to give to their benches, group by group ([`stands`]).
+    pub fn seats(&self, look: &Look) -> Vec<Seat> { self.told(look, |ctx, t, out| for g in &t.groups { stands::seats(ctx, t, g, out) }) }
+    /// What hands could make in each town that is asked for there, and who could do it.
+    pub fn open_benches(&self, look: &Look) -> Vec<OpenBench> { self.told(look, stands::open) }
+    fn told<T>(&self, look: &Look, of: impl Fn(&Ctx, &Town, &mut Vec<T>)) -> Vec<T> {
+        let (kit, ages) = (Kit::new(look.facts, look.givens), Ages::new(look.givens));
+        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+        let mut out = Vec::new();
+        for t in self.towns.iter().filter(|t| !t.gone) { of(&ctx, t, &mut out); }
+        out
+    }
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         opening::open(look, opening, tray)
+    }
+
+    /// Hours a week at the benches of a town by what they make: meant, worked, held up, and for want of what.
+    pub fn waiting(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.towns.get(town.index()).map_or(Vec::new(), making::waiting) }
+    /// How a good stands with the benches of a town, for `iso-run wanted`.
+    pub fn at_home(&self, look: &Look, town: TownId, good: GoodId) -> Option<(String, String)> {
+        let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
+        let ages = Ages::new(look.givens);
+        making::at_home(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages), self.towns.get(town.index())?, good)
     }
 
     fn kit(&mut self, look: &Look) -> Arc<Kit> {
@@ -308,6 +332,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let Some(n) = place_of(groups, *who) else { continue };
         let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) else { continue };
         let Some(step) = bench.steps.get_mut(at) else { continue };
+        if step.digs.is_none() { stands::ran(step.gives[0].0, step.pending * step.hours, *share); }
         let runs = std::mem::take(&mut step.pending) * share;
         // Only what the first step makes is for sale; the rest goes into it.
         if at == 0 {
@@ -333,8 +358,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
     // much coin, one line for each seller.
     let mut baskets: Vec<(usize, GoodId, Amount, Coin)> = Vec::new();
+    // They come in the order of the buyers, so whoever bought ten things is looked for once.
+    let mut last: (Party, Option<usize>) = (Party::Nobody, None);
     for t in trades {
         let t = &done.trades[*t as usize];
+        let at = |groups: &[Group], who: Party| if let Party::Group(g) = who { place_of(groups, g) } else { None };
+        if last.0 != t.buyer { last = (t.buyer, at(groups, t.buyer)); }
+        let (buyer, seller) = (last.1, at(groups, t.seller));
         let ware = look.facts.wares[t.ware];
         // Between somebody in the town and somebody in a village lies the carrier's round. It is
         // the villager who pays for it, whether he buys or sells. Of a group with people in
@@ -342,18 +372,15 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         if let Ware::Good(good) = ware {
             let [buys, sells] = [t.buyer, t.seller].map(|who| look.board.out_there(who, look.land));
             let (n, each) = (t.amount.to_f64(), kit::on_a_cart(&look.facts.goods[good]));
-            for (who, tonnes) in [(t.buyer, n * each * buys * (1.0 - sells)), (t.seller, n * each * sells * (1.0 - buys))] {
-                let Party::Group(g) = who else { continue };
-                let Some(at) = place_of(groups, g) else { continue };
+            for (who, at, tonnes) in [(t.buyer, buyer, n * each * buys * (1.0 - sells)), (t.seller, seller, n * each * sells * (1.0 - buys))] {
+                let Some(at) = at else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
                 if who == t.seller && groups[at].benches.iter().any(|b| b.digs(good)) { continue; }
                 groups[at].carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
         }
-        if let Party::Group(g) = t.buyer
-            && let Some(n) = place_of(groups, g)
-        {
+        if let Some(n) = buyer {
             let g = &mut groups[n];
             match ware {
                 Ware::Good(good) => {
@@ -376,9 +403,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                 Ware::Ground(_) | Ware::Loan(_) => {}
             }
         }
-        if let Party::Group(g) = t.seller
-            && let Some(n) = place_of(groups, g)
-        {
+        if let Some(n) = seller {
             let g = &mut groups[n];
             match ware {
                 Ware::Hours(trade) => {
@@ -499,6 +524,9 @@ impl Part for People {
             }
             face.alive &= !town.gone;
         }
+        // Every town adds up its week on a day of its own, and `touched` is that day. Once a year that is the week of its link.
+        let all: f64 = self.faces.iter().filter(|f| f.alive).map(|f| f.people).sum();
+        self.dearer.day(self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone && t.touched == look.day).filter_map(|(t, f)| Some((t.living.moved()?, f.people))), all, look.given(&given::LOOKS_BACK));
         self.first.day(look.day, self.towns.iter().zip(&self.faces).filter(|(t, _)| !t.gone).map(|(t, f)| (t.line.real_wage as f64, f.people)));
     }
 

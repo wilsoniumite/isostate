@@ -58,6 +58,12 @@ fn answer_word(c: &Ctx, law: LawId, answer: usize) -> Word {
     Word::from(l.answers.get(answer).map_or_else(|| "name.unknown".to_string(), |a| format!("law.{}.{}", l.name, a.name)))
 }
 
+/// Among how many people a law is kept, if that is not everybody.
+fn upheld(c: &Ctx, line: &board::LawLine) -> Option<El<Act>> {
+    let word = || if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") };
+    (line.kept < 0.995).then(|| term(word(), TextLook::Bad, tip("law.kept")))
+}
+
 fn laws(c: &Ctx) -> El<Act> {
     let heads = heads(c);
     let rows = c.facts().laws.iter().map(|(id, l)| {
@@ -73,7 +79,8 @@ fn laws(c: &Ctx) -> El<Act> {
                 faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
             ]),
             row(8.0, vec![
-                El::Text { text: c.w(&now.0), look: TextLook::Good },
+                El::Text { text: c.w(&now.0), look: if line.kept > 0.005 { TextLook::Good } else { TextLook::Faint } },
+                upheld(c, &line).unwrap_or(El::Nothing),
                 spring(),
                 wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share))), TextLook::Faint, tip("law.wanted").title(Arg::Phrase(answer_word(c, id, n))).number(s[0], Unit::Share))),
             ]),
@@ -103,6 +110,7 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
             // Who gains from the left, who loses from the right, and in between those to
             // whom it is the same.
             kids.push(El::Bar { parts: vec![(gain as f32, inks::rises(), Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::pale(), Some(tip("law.same"))), (lose as f32, inks::falls(), Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
+            if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) { kids.push(faint(c.say(&Said::new("law.moves").with(Arg::Coin(Coin::from_f64(f64::from(*m))))))); }
             for (l, x) in LIVINGS.iter().zip(w) {
                 let look = if x.abs() < 0.004 { TextLook::Faint } else if *x > 0.0 { TextLook::Good } else { TextLook::Bad };
                 let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::rises(), None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::falls(), None), (0.5, inks::NONE, None)] }, high: 6.0 };
@@ -112,10 +120,20 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
                     wide(84.0, row(0.0, vec![spring(), El::Text { text: c.st.words.change(f64::from(*x), Unit::Pounds), look }])),
                 ]));
             }
+        } else if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) {
+            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(f64::from(*m))))), TextLook::Faint, tip("law.within")));
         } else if !on {
             kids.push(faint(c.w("law.no_sum")));
         }
         out.push(column(3.0, kids));
+    }
+    // A law goes as far as somebody is paid to uphold it.
+    if let Some(el) = upheld(c, line) {
+        out.push(el);
+        if !line.loose.is_empty() && line.kept > 0.005 {
+            out.push(faint(c.w("law.loose")));
+            out.extend(line.loose.iter().filter(|t| c.board().towns.get(**t).is_some_and(|t| t.gone.is_none())).take(12).map(|t| cards::thing_link(c, Thing::Town(*t))));
+        }
     }
     // What brought it, as the news told it.
     let so_far = c.so_far();
@@ -160,21 +178,25 @@ fn the_poor(c: &Ctx) -> El<Act> {
 
 fn coin(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
-    let side = |word: &'static str, mut list: Vec<(String, f64)>| -> El<Act> {
+    // Of what was bought and sold the reader wants to know what it was: silver for the mint, or slates for a roof.
+    let name = |why: &(String, Option<WareId>)| why.1.map_or_else(|| c.w(&format!("why.{}", why.0)), |w| c.arg(Arg::Ware(w)));
+    let side = |word: &'static str, mut list: Vec<((String, Option<WareId>), f64)>| -> El<Act> {
         list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         // Coin of one kind may stand there more than once.
         let whole: f64 = list.iter().map(|x| x.1).sum();
         let mut out = vec![pair(term(c.w(word), TextLook::Heading, tip(word)), body(c.num(whole, Unit::PoundsAYear)))];
-        if whole > 0.0 { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1, inks::part(i), Some(tip(format!("why.{}", x.0)).number(x.1, Unit::PoundsAYear)))).collect(), 11.0)); }
-        out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(c.w(&format!("why.{}", x.0)))]), small(c.num(x.1, Unit::PoundsAYear)))));
+        if whole > 0.0 { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1, inks::part(i), Some(tip(format!("why.{}", x.0.0)).number(x.1, Unit::PoundsAYear)))).collect(), 11.0)); }
+        out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(name(&x.0))]), small(c.num(x.1, Unit::PoundsAYear)))));
         column(3.0, out)
     };
-    let took: Vec<(String, f64)> = t.took.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
-    let spent: Vec<(String, f64)> = t.spent.iter().map(|(w, n)| (why(w), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let took: Vec<((String, Option<WareId>), f64)> = t.took.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let spent: Vec<((String, Option<WareId>), f64)> = t.spent.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
     let mut out = vec![
         pair(term(c.w("government.coin"), TextLook::Body, tip("government.coin").figure(c.figure(figures::TREASURY, At::Region))), El::Text { text: c.num(t.coin.to_f64(), Unit::Pounds), look: TextLook::Number }),
         pair(term(c.w("government.owes"), TextLook::Body, tip("government.owes")), body(c.num(t.owes.to_f64(), Unit::Pounds))),
         pair(term(c.w("government.hands"), TextLook::Body, tip("government.hands")), body(c.num(f64::from(t.hands), Unit::Count))),
+        pair(term(c.w("government.clerks"), TextLook::Body, tip("government.clerks").figure(c.figure(&["state_clerks"], At::Region))), body(c.num(f64::from(t.clerks), Unit::Share))),
+        pair(term(c.w("government.court"), TextLook::Body, tip("government.court").figure(c.figure(&["court"], At::Region))), body(c.num(f64::from(t.court), Unit::Share))),
         side("government.took", took),
         side("government.spent", spent),
     ];
@@ -193,13 +215,13 @@ fn councils(c: &Ctx) -> El<Act> {
     let mut list: Vec<(TownId, &board::CouncilLine)> = b.councils.iter().filter(|(t, x)| x.stands && b.towns.get(*t).is_some_and(|t| t.gone.is_none())).collect();
     list.sort_by_key(|(t, _)| std::cmp::Reverse(b.towns[*t].people));
     if list.is_empty() { return small(c.w("government.no_councils")); }
-    let words = ["council.water", "council.drains", "council.schools", "council.beds"];
+    let words = ["council.order", "council.water", "council.drains", "council.schools", "council.beds"];
     let mut heads = vec![wide(120.0, El::Nothing), wide(50.0, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
     heads.extend(words.iter().map(|w| fill(term(c.w(&format!("{w}.short")), TextLook::Faint, tip(*w)))));
     let mut out = vec![row(6.0, heads)];
     for (t, x) in list.into_iter().take(80) {
         let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];
-        kids.extend([x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
+        kids.extend([x.order, x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
         out.push(row(6.0, kids));
     }
     column(4.0, out)

@@ -478,7 +478,11 @@ fn law(l: &mut raw::Law, lost: &mut Vec<String>) -> Stands {
         effects(&mut a.effects, lost);
         true
     });
-    if l.answers.is_empty() { Err("it has no answer".to_string()) } else { Ok(()) }
+    effects(&mut l.without, lost);
+    if l.answers.is_empty() { return Err("it has no answer".to_string()); }
+    // Whoever says that it has to be upheld says what becomes of it where nobody does.
+    if l.upheld_by.is_some() == l.without.is_empty() { return Err("who upholds it and how things are without them go together".to_string()); }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- ways and land

@@ -51,6 +51,7 @@ pub fn keeps(look: &Look, opening: &Opening) -> Vec<(Vec<PublicHouse>, Vec<(Buil
                 cars: 0.0,
                 streets_m: people * look.given(&STREET_A_HEAD),
                 dues: 0.0,
+                seats: 0.0,
                 know_why: 1.0 - look.board.effects.times(Some(t), "deaths.crowding", None).clamp(0.0, 1.0),
             };
             for s in SERVICES.iter().filter(|s| s.whose == Whose::Town && !matches!(s.size, Size::Clerks) && !services::OF_OLD.contains(&s.key)) {

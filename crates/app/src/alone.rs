@@ -34,7 +34,9 @@ mod real;
 mod run;
 mod same;
 mod schooling;
+mod upheld;
 mod setup;
+mod shops;
 mod sheets;
 mod showroom;
 mod small;
@@ -43,12 +45,15 @@ mod sounds;
 mod stopwatch;
 mod stores;
 mod streams;
+mod stuck;
 mod lives;
 mod hungry;
 mod taking;
 mod towns;
+mod unmade;
 mod view;
 mod walk;
+mod wanted;
 mod water;
 mod who;
 
@@ -75,15 +80,20 @@ static COMMANDS: &[Command] = &[
     food::FOOD,
     founding::FOUNDING,
     gaps::GAPS,
+    shops::SHOPS,
     chains::CHAINS,
     roofs::ROOFS,
     harvests::HARVESTS,
     hears::HEARS,
     same::SAME,
     towns::TOWNS,
+    wanted::WANTED,
+    stuck::STUCK,
+    unmade::UNMADE,
     lives::LIVES,
     hungry::HUNGRY,
     schooling::SCHOOLING,
+    upheld::UPHELD,
     loans::LOANS,
     stores::STORES,
     mine::MINE,

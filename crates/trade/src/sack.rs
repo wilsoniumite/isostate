@@ -227,13 +227,13 @@ impl House {
         let safety = self.safe_on(look, common, town, &s, &line);
         // What lies here has to last until more is here: until they have read there that it runs low, and until the cart
         // has come. A wire takes the first away.
-        let writes = self.comes_from(at, look, common).map_or(0.0, |c| letter_weeks(look, town, c.0));
+        let comes = self.comes_from(at, look, common);
+        let writes = comes.map_or(0.0, |c| letter_weeks(look, town, c.0));
         let every_day = writes + s.lead as f64 + 1.0 + safety;
         let shelf_weeks = lasting(look, every_day + lot, keeps);
         // And where it is bought from those who make it, how long it is until more is made. A
         // town that is served from another keeps no corn for the spring: that lies where it was
         // reaped, and comes when it is sent for.
-        let comes = self.comes_from(at, look, common);
         let refilled = comes.is_some_and(|c| c.1 < line.price.map_or(worth, Price::to_f64));
         // The way may be shut for a part of the year. Then as much is laid in as it pays to have lying,
         // and what lies here when it is shut has to last until it opens.
@@ -301,6 +301,7 @@ impl House {
         } else { ask };
         self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, Price::from_f64((s.paid as f64).min(floor)).max(Price(1))) };
+        let tag = tag.max(look.board.mints(town, s.good).unwrap_or(Price(0)));
         self.shelves[at].tag = tag;
         if have > 0.0 && tag.0 > 0 && !raw {
             out.tray.ask(town, ware, Ask { who: self.party(), purse, store: Some(store), amount: Amount::from_f64(have), least: tag, each: None, what: None });

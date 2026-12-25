@@ -74,7 +74,7 @@ pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
-pub use trust::{Buyer, InHand, OnTrust, both_ways, buyer, card_on_trust, in_trade, pays_late, stand, stood_since, takes_word, turns_to_coin, waits};
+pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
 
 use base::*;
 use board::{CostLine, CostParts, Look};
@@ -683,13 +683,27 @@ pub fn taken_apart(parts: &CostParts) -> Vec<(Word, f64)> {
 
 // ---------------------------------------------------------------- worth
 
+/// How much dearer everything becomes in a year, as people have come to know it.
+///
+/// Ten in a hundred is meant in what coin buys and not in coin. What a mill or a house brings in rises and falls with all prices,
+/// and so does everything else that its owner could have had for his coin. So whoever founds or builds reckons at the prices of
+/// today, and has no need of this figure: a [`Hope`] is in what coin buys, its patience and what it earns alike. (To let its income grow by
+/// this and hold it against the same ten would be ten in coin: with prices that fall by two in a hundred a canal would be worth a sixth
+/// less than it is.) Only a loan is written in coin, and is paid back in as many pounds, whatever they buy by then. That is where
+/// this belongs: [`in_coin`].
+pub fn dearer(look: &Look) -> f64 { look.board.dearer as f64 }
+
+/// The rate of a loan that comes to `asks` a year in what coin buys: whoever lends asks so much, and whoever borrows can bear so
+/// much. What a loan at some rate really costs is that rate less [`dearer`].
+pub fn in_coin(look: &Look, asks: f64) -> f64 { asks + dearer(look) }
+
 /// What somebody thinks something will bring in. The sum is one; what goes in is their
 /// own.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hope {
-    /// Pounds a year once it runs, after everything it takes but before waiting.
+    /// Pounds a year once it runs, after everything it takes but before waiting, at the prices of today.
     pub a_year: f64,
-    /// How that changes from year to year, as a share.
+    /// How that changes from year to year beside all other prices, as a share: more traffic, or less ore.
     pub grows: f64,
     pub years: f64,
     /// Years until it runs.

@@ -97,13 +97,15 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
     if let (Some(chest), true) = (chest, need > 0.0) {
         pays.extend(round.pays);
         if let Some(purse) = look.books.purses_of(Party::Farms(t)).first() {
-            pays.push(Pays { purse: *purse, worth: s.sums.farms.get(t).copied().unwrap_or(0.0), spare: look.books.coin(*purse).to_f64() });
+            pays.push(Pays { purse: *purse, worth: council::great_farm(s, look, t), spare: look.books.coin(*purse).to_f64() });
         }
         pays.retain(|p| p.worth > 0.0 && p.spare > 0.0);
         let (rate, comes) = laid(look, &pays, need);
         let share = (comes / need).min(1.0);
         let me = Party::Council(t);
         for p in &pays { s.slips.pay(tray, look.day, me, [p.purse, chest], pays_at(look, p, rate), Why::Tax, 0.0); }
+        // The council sets its own rate by how much comes in of all that is asked for at its doors, and this is asked for as well.
+        if let Some(c) = s.councils.get_mut(t) { c.hall.asks += comes; }
         for l in &list { s.slips.pay(tray, look.day, me, [chest, l.purse], l.pounds * l.given * share, Why::Relief, 0.0); }
         line.rate = sums::brings(look, rate) as f32;
         line.fed = list.iter().map(|l| l.heads * l.given * share).sum::<f64>() as f32;
@@ -143,7 +145,8 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
             out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force.relief_to, beds), lives: g.lives_on as usize, in_house: given(look, g, 2, 1.0) });
         } else if !hungry {
             // The collector passes by a door behind which people starve.
-            out.pays.push(Pays { purse, worth: g.rooms.max(0.0) as f64 * there.room, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
+            let field = look.board.holds(*id).map_or(0.0, |h| h.ha.max(0.0) as f64);
+            out.pays.push(Pays { purse, worth: g.rooms.max(0.0) as f64 * there.room + field * there.hectare, spare: coin - eats * bread * look.given(&LEFT_WEEKS) });
         }
     }
     out

@@ -47,8 +47,8 @@ pub(crate) fn posted(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -
     SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, trust, luck, None))
 }
 
-pub(crate) fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting {
-    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, OnTrust::default(), luck, Some((most, likes))))
+pub(crate) fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], rooms: &[crate::Room], luck: Chance) -> Meeting {
+    SLATE.with_borrow_mut(|slate| by_the_door(slate, asks, bids, OnTrust::default(), luck, Some((most, likes, rooms))))
 }
 
 pub(crate) fn meet(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting {
@@ -536,11 +536,11 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
 /// Buyers go from door to door, the cheapest first. With `by`, one after another in the order in which the seller likes
 /// them; and else by how much each part of what they came for matters to them. Whoever has no bread in the house
 /// stands there at dawn, and whoever fills his larder comes in the afternoon.
-fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance, by: Option<(Price, &[f64])>) -> Meeting {
+fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance, by: Option<(Price, &[f64], &[crate::Room])>) -> Meeting {
     let law = by;
     let mut out = Meeting::default();
     let offered = line_up(slate, asks, luck.why("among sellers"));
-    if let Some((most, _)) = law { slate.sources.retain(|s| s.0 <= most.0); }
+    if let Some((most, ..)) = law { slate.sources.retain(|s| s.0 <= most.0); }
     out.left = Amount(offered);
     if slate.sources.is_empty() {
         out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
@@ -554,7 +554,8 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     let among = luck.why("among buyers");
     slate.buyers.extend(bids.iter().enumerate().map(|(i, bid)| (among.who(books::key_of_party(bid.who)).draw(), i as u32)));
     slate.buyers.sort_unstable();
-    if let Some((_, likes)) = law {
+    let rooms = law.map_or(&[][..], |l| l.2);
+    if let Some((_, likes, _)) = law {
         // The luck of the draw only among those he likes equally well.
         let like = |i: u32| likes.get(i as usize).copied().unwrap_or(0.0);
         slate.buyers.sort_by(|a, b| like(b.1).total_cmp(&like(a.1)));
@@ -642,7 +643,8 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
             }
             if more <= 0 { break; }
             let [least, most] = asks[ask as usize].each.map_or([0, i64::MAX], |e| [e[0].0, e[1].0]);
-            if more < least {
+            let most = rooms.binary_search_by_key(&(i as usize, ask as usize), |r| (r.bid, r.ask)).map_or(most, |n| most.min(rooms[n].most.0));
+            if more.min(most) < least {
                 door += 1;
                 continue;
             }
