@@ -516,6 +516,7 @@ impl Part for People {
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
         self.studies.look_about(look, &kit, &self.faces);
+        self.students_of_old(look, &kit, tray);
         let outs = {
             let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies).with_old(&self.stood);
             // Towns do not touch one another, so each can have a thread of its own. What

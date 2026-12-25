@@ -47,6 +47,7 @@ impl People {
                 *h += t.hands as f64;
             }
         }
+        let begun: Vec<TownId> = moved.iter().map(|m| m.to).filter(|t| self.towns.get(t.index()).is_some_and(|t| t.groups.is_empty())).collect();
         for m in moved {
             let (from, to) = (m.from, m.to);
             if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
@@ -59,11 +60,14 @@ impl People {
             hands[from.index()] = (hands[from.index()] - m.hands).max(0.0);
             let live_out = |of: &[LivesOn]| -> f64 { self.towns[from.index()].groups.iter().filter(|g| of.contains(&g.kind.lives)).map(|g| g.heads() as f64 * out[g.kind.lives as usize] as f64).sum() };
             let others = ((m.people - live_out(&[LivesOn::Land]) * farms) / live_out(&COME_ALONG).max(1.0)).clamp(0.0, 1.0);
+            // Where a market has begun some of the old town's smiths and bakers go after those who bought of them (`towns`, `hands_for`, has
+            // counted on it).
+            let custom = if begun.contains(&to) { (m.people / self.towns[from.index()].groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0)).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM) } else { 0.0 };
             let mut parts = Vec::new();
             for g in self.towns[from.index()].groups.iter_mut() {
                 let part = match g.kind.lives {
                     LivesOn::Land => farms,
-                    kind if COME_ALONG.contains(&kind) => others * out[kind as usize] as f64,
+                    kind if COME_ALONG.contains(&kind) => { let there = others * out[kind as usize] as f64; there + (1.0 - there) * custom }
                     _ => continue,
                 };
                 if part > 0.0 { parts.extend(cut(look, g, to, part)); }

@@ -378,8 +378,6 @@ pub(crate) struct Town {
     pub times: Times,
     /// The year of work as people here keep it, before the law.
     pub custom: YearOfWork,
-    /// That it is what an old country has come to by its own rule, and not what stood in 1750.
-    pub settled: bool,
     /// How far women have the places and the pay that men have for the same work, 0 to 1. It follows the law on
     /// that over a generation.
     pub open: f32,
@@ -506,7 +504,6 @@ impl Town {
             warmth,
             times: Times::read(ctx, id),
             custom: cost::usual_year(ctx.look.givens),
-            settled: false,
             open: 0.0,
             trades: vec![TradeNow::default(); ctx.kit.trades.len()],
             bound: Vec::new(),
@@ -562,8 +559,9 @@ impl Town {
     /// same measure, and parents expect of their children's lives what they have seen there.
     pub fn follow(&mut self, old: &Town) {
         self.living = old.living.clone();
-        (self.custom, self.settled, self.open) = (old.custom, old.settled, old.open);
+        (self.custom, self.open) = (old.custom, old.open);
         (self.expected_to_live, self.risk, self.wed_at) = (old.expected_to_live, old.risk, old.wed_at);
+        self.fevers = old.fevers.iter().map(|f| crate::sickness::Fever { now: 0.0, told: false, news: None, ..*f }).collect();
     }
 
     /// So many were born to a group of which that part lives in the streets.
@@ -748,7 +746,6 @@ impl Town {
     /// What everybody in the town knows is added up once a week.
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
-        if !self.settled { crate::hours::settle(ctx, self, groups); }
         self.custom = crate::hours::custom(ctx, self, groups);
         Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
         let board = ctx.look.board;
@@ -800,6 +797,7 @@ impl Town {
         self.scholar = crate::patrons::scholar(ctx, self);
         sickness::week(ctx, self, groups, out);
         purse::kin_help(ctx, self, groups, &mut out.tray);
+        purse::bread_for_kin(ctx, groups, &mut out.tray);
         self.add_up(ctx, groups, out);
         self.touched = ctx.day;
     }

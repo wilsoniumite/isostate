@@ -99,7 +99,7 @@ impl Towns {
             villages.push((v.name.clone(), d.next_km, v.people, all, [near(0), near(1)], v.streets.len()));
             if v.ready.is_some() || !crate::villages::reckon(self, look, &today, id).is_some_and(|r| r.pays()) { continue; }
             wanted[1] += 1;
-            if crate::villages::weigh(self, look, &today, id).is_none() { wanted[2] += 1; } else if self.hands_near(look, &today, v.tract) < look.given(&FIRST_HANDS) { wanted[3] += 1; } else if !self.has_founder(look, &today, id) { wanted[4] += 1; }
+            if crate::villages::weigh(self, look, &today, id).is_none() { wanted[2] += 1; } else if self.hands_for(look, &today, v.tract, &d.comes) < look.given(&FIRST_HANDS) { wanted[3] += 1; } else if !self.has_founder(look, &today, id) { wanted[4] += 1; }
         }
         villages.sort_by(|a: &(String, f64, u32, f64, [f64; 2], usize), b| b.3.total_cmp(&a.3).then(a.0.cmp(&b.0)));
         Tally { towns, cart_hours, wanted, villages }

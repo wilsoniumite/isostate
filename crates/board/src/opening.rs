@@ -148,6 +148,9 @@ pub struct LiesYear {
     pub meadow: f64,
     pub grass: f64,
     pub trees: f64,
+    /// Of the fields those that families work for themselves, and pounds that a hectare of all of them leaves.
+    pub own: f64,
+    pub leaves: f64,
     /// Hours of hands in each month, on the fields and with the beasts.
     pub months: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.
@@ -157,9 +160,11 @@ pub struct LiesYear {
 }
 
 impl LiesYear {
+    /// Hectares under the plough, the scythe, the beasts and the trees.
+    pub fn farmed(&self) -> f64 { self.plough + self.meadow + self.grass + self.trees }
     /// So many times another tract like this one.
     pub fn add(&mut self, one: &LiesYear, times: f64) {
-        for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.beasts, one.beasts)] { *a += x * times; }
+        for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.own, one.own), (&mut self.beasts, one.beasts)] { *a += x * times; }
         for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
         for (a, x) in self.jobs.iter_mut().zip(one.jobs) { *a += x * times; }
     }
@@ -207,6 +212,9 @@ pub trait Households: Sync {
     /// Of those hours, the ones that they give for so much an hour in their own trade, in work that anybody can
     /// do and at home, when an hour of rest is worth so much to them ([`Basket::rest`]).
     fn offers(&self, look: &crate::Look, hours: HandHours, pays: [f64; 3], rest: f64) -> HandHours;
+    /// The year of work, before the law, to which the custom of a town has come by the year in which it opens: `hands` are the people who work
+    /// there, by how many they are, what an hour is paid and what an hour of rest is worth to them ([`Basket::rest`]).
+    fn year_by_now(&self, look: &crate::Look, town: TownId, hands: &[(f64, f64, f64)]) -> crate::YearOfWork;
     /// With so many pounds a year, at the prices on the board.
     fn basket(&self, look: &crate::Look, town: TownId, lives: LivesOn, trade: Option<TradeId>, school: f64, pounds: f64) -> Basket;
     /// Of those who live from the land, the part that has ground enough to live from. The others hire
@@ -236,6 +244,9 @@ pub trait Households: Sync {
     fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
+    /// Those who have stopped working, as a share of all people of a town; and pounds a year that a head of them lives on, which those who
+    /// work there give up: the pension that the law promises, and what children do for their parents.
+    fn at_rest(&self, look: &crate::Look, town: TownId) -> [f64; 2];
     /// Landlords, and masters, as a share of the people of a town of which so large a part lives
     /// on the land.
     fn owners(&self, look: &crate::Look, country: f64) -> [f64; 2];
@@ -270,6 +281,9 @@ pub struct TownYear {
     /// What of that nobody can make there, because it asks for a works or a mine, and which part of a year's use of it they have brought:
     /// salt, iron, a bolt of cloth. What comes off a field nobody ships.
     pub brought: Vec<(GoodId, f64)>,
+    /// The year of work by the custom of those who live there, with which all of it was reckoned. Nought in the first year of the calendar,
+    /// when it is as it always was.
+    pub custom: crate::YearOfWork,
     /// What is made by whom.
     pub work: Vec<WorkYear>,
     /// By [`TradeId`]: hours that are wanted here in a year, hours for hire of those who live by
