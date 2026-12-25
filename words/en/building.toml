@@ -92,6 +92,8 @@
 "building.card.return_on_rest" = "Return on the rest"
 "tip.building.card.return_on_rest" = "What it should bring in a year, against what is still to pay. What has been spent is spent, so the nearer the end, the more it pays to go on."
 "building.card.waits_for" = "Waits"
+"building.card.at_home" = "Taken home meanwhile"
+"tip.building.card.at_home" = "Whoever builds pays as the work goes forward. While nobody has the boards or the pipes it waits for, coin is of no use on the site. So the owner has taken this much home again, and brings it when the work goes on."
 "building.card.short_of" = "Short of"
 "building.card.stages" = "Work in weeks"
 "tip.building.card.stages" = "Each part is begun when the one before is nearly done: earth, walls, roof, and what goes inside."
