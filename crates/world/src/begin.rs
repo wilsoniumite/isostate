@@ -301,6 +301,8 @@ impl World {
         }
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
+        // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
+        let was = people::an_hour_was_worth(opening.beginning.as_of() as f64);
         let mut closed = 0;
         for tried in 0..TRIED {
             told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / TRIED as f32)?;
@@ -309,6 +311,11 @@ impl World {
             let asks = self.asks(opening, &mut country, &wanted);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
+            // Rest and a clean house are weighed against an hour's pay in this country, and how much people work and
+            // earn for it goes by that in its turn: so the two are looked for together until they agree.
+            let own = year.an_hour_is_worth(self.givens.get(&cost::FIRST_WAGE), opening).map_or(self.board.measure.hour, |now| now / was);
+            let off = maths::ln(own / self.board.measure.hour);
+            self.board.measure.hour *= maths::exp(off * LAST);
             let last = if tried == 0 && !known { 1.0 } else { LAST };
             wanted.iter_mut().zip(sums(&year)).for_each(|(w, now)| *w += (now - *w) * last);
             let hour = self.givens.get(&cost::FIRST_WAGE);
@@ -339,7 +346,7 @@ impl World {
             // anybody has asked for corn. A country whose fields bear not even half of what it eats is
             // not through.
             let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
-            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth { closed + 1 } else { 0 };
+            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();

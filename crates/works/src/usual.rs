@@ -74,7 +74,8 @@ struct Living {
     school: f64,
     share: f64,
     hours: HandHours,
-    /// Pounds that an hour of rest is worth to them, and what they have for hire and for the bench by that.
+    /// What a pound more is worth to them, pounds that an hour of rest is, and what they have for hire and for the bench by that.
+    worth: f64,
     rest: f64,
     offers: HandHours,
     spent: SpentHours,
@@ -200,7 +201,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), worth: 0.0, rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -233,6 +234,19 @@ impl OldYear {
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
+
+    /// What an hour of common work, paid so many pounds, is worth to those who live by their work: the middle one of them by ratio, for what
+    /// people make of it goes by ratio too. None before anybody has bought anything.
+    pub fn an_hour_is_worth(&self, pounds: f64, opening: &Opening) -> Option<f64> {
+        let (mut sum, mut all) = (0.0, 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk.iter().filter(|w| w.trade.is_some() && w.worth > 0.0) {
+                let n = w.share * (first.people + first.country_people) as f64;
+                (sum, all) = (sum + n * maths::ln(w.worth * pounds), all + n);
+            }
+        }
+        (all > 0.0).then(|| maths::exp(sum / all))
+    }
 
     /// What is asked of the land in a year, by town and good: all that is used and is not made, dug
     /// or left over from anything.
@@ -485,7 +499,7 @@ impl<'a> Plan<'a> {
                     if w.trade.is_none() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
-                    w.rest = basket.rest;
+                    (w.worth, w.rest) = (basket.worth, basket.rest);
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.trade.is_none() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {

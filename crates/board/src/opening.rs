@@ -198,6 +198,8 @@ pub struct Basket {
     pub rent: f64,
     /// Pounds that an hour of rest is worth to somebody who has so much, if he is at work all the year.
     pub rest: f64,
+    /// What a pound more is worth to him, in the units of `facts/people/wants.toml`.
+    pub worth: f64,
 }
 
 /// The households of a country that nobody has moved into yet, for whoever plans it. `people`

@@ -94,7 +94,7 @@ impl Folk {
         let [_, next] = last_and_next(&ctx, town, &g, pounds * n);
         let more: f64 = next.wants.iter().sum::<f64>() + next.put_by;
         set_worth(&ctx, town, &mut g, pounds * n);
-        let hour = maths::exp(g.ln_worth) * crate::working::common_hour(&ctx, town) / ctx.given(&REST);
+        let hour = maths::exp(g.ln_worth) * crate::working::common_hour(&ctx, town) / ctx.taste(&REST);
         let rows = (0..now.wants.len()).map(|w| [town.shelf.aisles[w].more, g.wants[w].plan as f64 / n, now.wants[w] / n, next.wants[w] / more.max(1e-12)]).collect();
         (rows, hour)
     }
@@ -195,7 +195,8 @@ impl Folk {
             }
             heads(&ctx, town, &mut g);
         }
-        out.rest = town.times.rest * maths::exp(-g.ln_worth);
+        out.worth = maths::exp(g.ln_worth);
+        out.rest = town.times.rest / out.worth;
         out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
     }

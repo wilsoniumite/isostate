@@ -104,6 +104,7 @@ use facts::Ware;
 use frontier::Survey;
 pub use cohorts::{Cohorts, Times};
 pub use given::GIVENS;
+pub use hours::an_hour_was_worth;
 use group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use kit::Kit;
 use passing::Will;

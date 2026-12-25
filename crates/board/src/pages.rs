@@ -12,10 +12,23 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use ways::{Detours, Rates, Route, RoutesFrom};
 
+/// What the people of a country hold their lives against: their own ordinary life, and not that of the country of which their tastes
+/// were read. The world finds it with the plan of the first day, and nothing moves it afterwards, so that more to buy and dearer bread
+/// lengthen the year of work, and plenty shortens it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Measure {
+    /// What an hour's pay of common work is worth to those who live by their work, beside what it was worth in the year of the opening
+    /// to those of whom rest and housework were read.
+    pub hour: f64,
+}
+impl Default for Measure { fn default() -> Measure { Measure { hour: 1.0 } } }
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Board {
     /// The night it was written.
     pub day: Day,
+    /// What life is held against in this country. By the world, on the day on which it is laid out.
+    pub measure: Measure,
     /// By `towns`.
     pub towns: Table<TownId, TownLine>,
     pub villages: Table<VillageId, VillageLine>,

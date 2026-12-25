@@ -69,6 +69,10 @@ impl<'a> Ctx<'a> {
     pub fn given(&self, given: &Given) -> f64 {
         self.look.given(given)
     }
+    /// What something is worth to people here that was read of others, by what an hour's pay was worth to them: rest, and a
+    /// clean house. Here an hour buys more or less than there, and so everything that is held against it goes by the country's own
+    /// measure ([`board::Measure::hour`]).
+    pub fn taste(&self, given: &Given) -> f64 { self.look.given(given) * self.look.board.measure.hour }
     pub fn luck(&self, who: Key, why: &str) -> Chance {
         self.look.luck(who, why)
     }

@@ -140,7 +140,8 @@ base::givens! { pub GIVENS:
 
     // Work
     /// What an hour of rest is worth where people work the year of 1750, in the units of worth of
-    /// facts/people/wants.toml.
+    /// facts/people/wants.toml, to those of whom it was read. In the game it is told in the country's own measure (`Ctx::taste`),
+    /// as is HOUSE_WEIGHT.
     REST = 0.012, "worth", WorkedOut, "a third of what an hour's pay is worth to a labourer of 1750 by the reckoning at the head of wants.toml (0.036)";
     /// How much more a further hour of rest is worth as the year of work grows longer.
     REST_BENDS = 5.0, "power", WorkedOut, "by the same reckoning an hour's pay was worth 0.0197 in 1904, when people worked 2,650 hours, 0.0049 in 1950 (2,050) and 0.0018 in 2002 (1,600; comparison/reading/spending.md): each tenth off the year goes with some two fifths off that";

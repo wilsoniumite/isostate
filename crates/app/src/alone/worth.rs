@@ -550,7 +550,8 @@ fn wants_now(world: &World) {
     let mut met = vec![[0.0f64; 2]; facts.wants.len()];
     let mut by: BTreeMap<usize, [f64; 6]> = BTreeMap::new();
     let bends = world.givens().get(all_given("people::given::REST_BENDS"));
-    let one = world.givens().get(all_given("people::given::REST")) * world.givens().get(all_given("people::given::TOIL"));
+    let one = world.givens().get(all_given("people::given::REST")) * world.givens().get(all_given("people::given::TOIL")) * board.measure.hour;
+    println!("  the country's own measure: an hour's pay was worth {:.3} times what it was to those of whom rest and housework were read", board.measure.hour);
     for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
         let heads = (g.women + g.men + g.children) as f64;
         for (m, x) in met.iter_mut().zip(&g.met) { (m[0], m[1]) = (m[0] + f64::from(*x) * heads, m[1] + heads); }
