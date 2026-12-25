@@ -36,6 +36,7 @@ mod same;
 mod schooling;
 mod upheld;
 mod setup;
+mod shops;
 mod sheets;
 mod showroom;
 mod small;
@@ -79,6 +80,7 @@ static COMMANDS: &[Command] = &[
     food::FOOD,
     founding::FOUNDING,
     gaps::GAPS,
+    shops::SHOPS,
     chains::CHAINS,
     roofs::ROOFS,
     harvests::HARVESTS,

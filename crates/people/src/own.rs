@@ -15,7 +15,7 @@
 //! ([`board::Call::Claim`]).
 
 use crate::given::*;
-use crate::group::{Group, SALES};
+use crate::group::{Group, SALES, Worked};
 use crate::town::{Ctx, Town};
 use crate::working::{common_hour, rest};
 use crate::{TAG_USE, enjoy};
@@ -133,10 +133,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f32, f32) {
     let (Some(store), Some(food)) = (g.store, ctx.kit.food) else { return (0.0, 0.0, 0.0) };
     let mut there = 0.0;
+    let worked = g.worked();
     for &(good, amount) in &ctx.look.books.store(store).goods {
         let Some(k) = ctx.kit.place(good).map(|k| &ctx.kit.goods[k]).filter(|k| k.lasts <= 0.0 && !k.fresh) else { continue };
         let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
-        let benched = g.benched(good, amount.to_f64());
+        let benched = g.benched_of(&worked, good, amount.to_f64());
         there += (amount.to_f64() - benched).max(0.0) * much;
     }
     let a_day = (g.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
@@ -188,27 +189,30 @@ pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
 }
 
 /// On the market day of each good: what the ground has borne beyond their own needs.
-pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
+pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], worked: &[std::cell::OnceCell<Worked>], tray: &mut Tray) {
     let food = ctx.kit.food;
-    for g in groups {
+    // What is grown and meets today: three or four things, where sixty lie in a house. In the order in which they lie there.
+    let today: Vec<GoodId> = ctx.look.facts.goods.ids().filter(|g| ctx.kit.grown.get(g.index()).copied().unwrap_or(false) && town.shelf.meets_today(ctx, ctx.look.facts.ware(facts::Ware::Good(*g)))).collect();
+    if today.is_empty() { return; }
+    for (g, worked) in groups.iter().zip(worked) {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
         if ctx.look.board.holds(g.id).is_none() && g.own.over <= 0.0 { continue; }
         // Whoever has less in his purse than a quarter's rent sells quicker.
         let weeks = if g.last_coin.to_f64() < g.rent as f64 / 4.0 { 2.0 } else { ctx.given(&SELLS_WEEKS) };
-        // Each kind of corn in the measure in which it lies there.
-        let part = if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, store).max(1e-9)).min(1.0) / weeks } else { 0.0 };
-        for &(good, amount) in &ctx.look.books.store(store).goods {
-            if !ctx.kit.grown.get(good.index()).copied().unwrap_or(false) { continue; }
+        // Each kind of corn in the measure in which it lies there. That takes a look at the whole larder, and is asked only when there is some of it.
+        let mut part = None;
+        for &good in &today {
             let ware = ctx.look.facts.ware(facts::Ware::Good(good));
-            if !town.shelf.meets_today(ctx, ware) { continue; }
-            let there = amount.to_f64();
-            let there = there - g.benched(good, there);
+            let there = ctx.look.books.has(store, good).to_f64();
+            if there <= 0.0 { continue; }
+            let worked = worked.get_or_init(|| g.worked());
+            let there = there - g.benched_of(worked, good, there);
             let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
                 there
             } else if of_food > 0.0 {
-                there * part
+                there * *part.get_or_insert_with(|| if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, worked, store).max(1e-9)).min(1.0) / weeks } else { 0.0 })
             } else {
                 // Hay for a horse stays; wool and hides are for sale.
                 let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
@@ -233,12 +237,12 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
 const STAIR: [(f64, f64); 4] = [(0.4, 0.6), (0.3, 0.8), (0.2, 0.95), (0.1, 1.15)];
 
 /// Million kilocalories in the larder, of what keeps.
-fn in_all(ctx: &Ctx, g: &Group, store: StoreId) -> f64 {
+fn in_all(ctx: &Ctx, g: &Group, worked: &Worked, store: StoreId) -> f64 {
     let goods = &ctx.look.books.store(store).goods;
     goods.iter().filter_map(|&(good, n)| {
         let k = &ctx.kit.goods[ctx.kit.place(good)?];
         if k.fresh || k.lasts > 0.0 { return None; }
         let (_, much) = k.serves.iter().find(|s| Some(s.0) == ctx.kit.food)?;
-        Some((n.to_f64() - g.benched(good, n.to_f64())).max(0.0) * much)
+        Some((n.to_f64() - g.benched_of(worked, good, n.to_f64())).max(0.0) * much)
     }).sum()
 }
