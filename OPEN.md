@@ -761,7 +761,8 @@ What each mender said of their own work, before anything had been run. Check in 
   guess of his own, and on bankers who would not ride there; its ground was built over while it waited for a court; and its owners were asked for more
   once in twelve months. Held side by side over four years (planet 5 with two kinds of luck, planet 7 with three), twenty lines opened where the program before it, with the farmers' prices mended
   already, opened eight. But on the last evening eight of the twenty carried more than thirty tonnes a day, and seven of the eight had before. A branch of 800 metres into the yard of a works carried 395 tonnes a day
-  two years after it opened, a pipeline 88, a power line 911 megawatt hours.
+  two years after it opened, of which the works itself sends and takes 22: the rest are strangers' loads that change from the rails to the road in its yard, as if that were a station, and nobody asks its owner. A
+  pipeline carried 88, a power line 911 megawatt hours.
   *Why most of them stand empty.* They take in from nothing to a tenth of what they were drawn up on (P3715 of planet 7: hoped 136,254 pounds a year, had none). In the trial everybody has coin, and droves of
   buffaloes and cattle go to and fro between the towns, up to a hundred times the usual trade; the promoters took one month of that for a year of it. They go by a year now (`Board::goes_between`), and hope for
   23,000 pounds a line where it was 40,000 (four of these five trials); still five of the fifteen lines that opened then carry less than a tonne a day. What is left: a promoter counts for a line between two towns whatever passes on the quietest stretch of the way that joins them today,
@@ -777,7 +778,9 @@ What each mender said of their own work, before anything had been run. Check in 
   Eelbridge 39 to 49 tonnes a day. One costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high, and a boat of 1750 wants two metres of water. By 1900 the
   railways have the trade, and hardly anything is landed on either ground.
   (e) *Trams* pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie within 1.4 km of the market, and there a bicycle or a bus is as quick.
-  (f) A council saves for a quay, for rails or for a road round the town beside what the law orders (`Board::town_works`).
+  (f) A council saves for a quay, for rails or for a road round the town beside what the law orders (`Board::town_works`). It was seen once, with the givens set so that no other way
+  was open (planet 5 from 1800, quays worth nothing before the first day, three months to save): Eelbridge began its quay in 1802 and was still paying for it in 1804. No town came to it by itself.
+  (g) *How a quay looks.* The plot lies some metres behind the beach, and so a built quay is drawn as a paved yard with a lighthouse and a store: no wall stands in the water, no crane and no ship at it.
 * A canal and a railway were seen to be given up, six and a half and seven years after they opened. The canal never had any traffic,
   because no road led to its quay (mended since). The railway of 97 km lost its traffic: its £53,141 a year stood on the 400 tonnes and
   400 people a day that the trial sends, and those are on no road or rail any more at the end of 1755, a year after it opened: all along the old
@@ -866,7 +869,9 @@ What each mender said of their own work, before anything had been run. Check in 
   --current` says why, valley by valley. On planet 5 the best give 1,200 to 4,200 kilowatts and a megawatt hour for 0.12 to 0.23 pounds, on planet 7 90 to
   900 kilowatts for 0.16 to 0.86, in the mountains of planet 1 (30,-60) 250 to 1,100 for 0.38 to 0.47; the plan of the first day counts on gas and oil at a tenth of
   that, which nobody raises, and the stations stand empty after a year. Where a dam would pay the town has a third to a half of the coin. The plan asks for a valley
-  now and builds a dam where that is the cheapest (`works::water::fall_for`); that branch has been compiled and never been seen to choose one. The bill of
+  now and builds a dam where that is the cheapest (`works::water::fall_for`); nobody has seen it choose one by itself. Made to choose (the price of all other current taken thirty times),
+  it put up eight on planet 5, and until the evening of 25 December none of them gave anything: beside the heaped wall the water was thought to fall 1.3 metres, and the turbines asked for diesel. Mended:
+  they gave 55 to 802 megawatt hours a week. The figures above are from before that; a megawatt hour of falling water comes to a tenth less now on planet 5 and to a third less on planet 7. The bill of
   14,000 tonnes of cement for ten megawatts at thirty metres is 40,000 cubic metres of concrete, from memory within what real dams of that size took, and was left.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
