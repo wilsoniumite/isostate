@@ -65,11 +65,13 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
+    Smoke { name: "a country that is given what it lacks founds a company, pays for a railway and opens it", run: a_railway },
     Smoke { name: "a law sends children to school, and the school finds its teachers", run: a_school },
     Smoke { name: "a law that nobody is paid to uphold stops working, and every question has its sum", run: a_law_needs_somebody },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
+    Smoke { name: "an old harbour has its quay, and what boats bring goes over it", run: a_quay },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
     Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
@@ -1332,6 +1334,39 @@ fn a_tram() -> Result<String, String> {
     Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
 }
 
+/// A small country knows how to lay rails, has coin, and has something to carry every day (`iso-run ways --trial railway`). The rest it does by
+/// itself: somebody draws up a line, people in several towns sign for it and banks lend on it, the ground is bought, gangs lay it, and
+/// something goes on it. Twice each part of this passed its own test while no line had opened for days: once the ground had
+/// become a thousand times as dear within a summer, and once a promoter counted on coin that no banker may lend.
+fn a_railway() -> Result<String, String> {
+    use super::made_ways::{Asked, Trial, made};
+    const YEARS: i32 = 5;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let asked = Asked::new(&setup.facts, "railway")?;
+    let kind = asked.kind;
+    let mut trial = Trial::new(asked, &world, None)?;
+    let begins = world.today();
+    let (mut founded, mut rising) = (None, None);
+    while world.today() - begins < YEARS * calendar::DAYS_IN_YEAR {
+        let edits = trial.morning(&mut world);
+        world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day()[0] > 1.0);
+        if let Some((_, l)) = line {
+            let on = |d: Option<Day>| d.map_or("nobody saw when".to_string(), written);
+            return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.0} t and {:.0} people a day", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
+        }
+        let ways = || world.board().projects.iter().filter(|(_, p)| matches!(&p.what, board::ProjectWhat::Way { line, .. } if line.kind == kind));
+        if founded.is_none() && ways().next().is_some() { founded = Some(world.today()); }
+        if rising.is_none() && ways().any(|(_, p)| p.state == board::ProjectState::Rising) { rising = Some(world.today()); }
+    }
+    let stand: Vec<String> = world.board().projects.iter().filter_map(|(id, p)| match &p.what {
+        board::ProjectWhat::Way { line, .. } if line.kind == kind => Some(format!("P{} {:.0} km {:?}, {:.0} of a hundred done, bill {:.0}", id.0, line.length_m / 1000.0, p.state, p.share_done * 100.0, p.bill.to_f64())),
+        _ => None,
+    }).collect();
+    Err(format!("no railway carries anything after {YEARS} years: {}. `iso-run ways --trial railway` says more", if stand.is_empty() { "nobody drew one up".to_string() } else { stand.join("; ") }))
+}
+
 /// A school stands and the law sends children to it, in a country that has hardly anybody who could teach
 /// there. Its council takes on whoever reads best, so that more teach there than before, and there are places
 /// that all pay for. How many children come is not asked.
@@ -1478,6 +1513,23 @@ fn old_waters() -> Result<String, String> {
     Ok(format!("{dry:.0} ha drained and {wet:.0} watered; {wells} wells for {} villages; {:.0} t of fish sold in a month in {} towns", villages.len(), sold.iter().map(|s| s.1).sum::<f64>(), sold.len()))
 }
 
+/// Where boats have landed loads for as long as anybody remembers there is a quay on the first day, at the beach before the town and not
+/// where the ground was cheap, and within weeks the loads go over it.
+fn a_quay() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    let water = |l: &ways::Link| l.closed.is_none() && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Sea | facts::Medium::River);
+    let mut stand = 0;
+    for _ in 0..12 {
+        live(&mut world, 10, &setup)?;
+        let quays: Vec<f64> = world.ways().nodes.iter().filter(|(_, n)| n.gone.is_none() && matches!(n.what, ways::NodeWhat::Quay(_))).map(|(_, n)| n.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| water(l)).map(|l| l.a_day()[0]).sum()).collect();
+        let lands: f64 = quays.iter().sum();
+        stand = quays.len();
+        if lands > 1.0 { return Ok(format!("{} quays, and {lands:.0} t a day over them by {}", quays.len(), written(world.today()))); }
+    }
+    Err(format!("{stand} quays stand in a country with an old harbour, and nothing goes over them in four months"))
+}
+
 fn a_flood() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
     for (key, value) in [("fields::given::STORMS", 1.2), ("fields::given::BANKS_HOLD", 0.2), ("cost::given::HOUSE_WET", 0.5), ("building::given::FLOOD_YEARS", 2.0)] { setup.givens.set(key, value); }
@@ -1531,14 +1583,20 @@ fn a_dam() -> Result<String, String> {
             stand[n] = lakes(&world).len() - was;
         }
         if stand[0] > 0 && stand[1] > 0 {
-            let kw = world.board().works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).count();
-            if kw == 0 { return Err("the power dam has a lake and no works".to_string()); }
+            let works = |w: &World| w.board().works.iter().find(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).map(|w| (w.1.site, w.1.power));
+            let Some((Some(site), _)) = works(&world) else { return Err("the power dam has a lake and no works".to_string()) };
             // A month's end, so that the ledgers of the ground are looked through.
             live(&mut world, 35, &setup)?;
+            // The river turns it, by as much as the lake is deep. Until this was asked every dam that stood burnt oil, and none had more than a metre of fall.
+            let land = world.land();
+            let lake = land.lakes.iter().find(|(_, l)| l.dam == Some(site)).ok_or("the lake of the power dam is gone")?.1;
+            let fall = cost::fall_behind(land, &land.sites[site].edge, &lake.edge, lake.level_m).map_or(0.0, |f| f.1);
+            if fall < 3.0 { return Err(format!("the water of the power dam falls {fall:.1} m")); }
+            if let Some((_, by)) = works(&world).filter(|w| w.1 != board::Power::Water) { return Err(format!("a power dam is turned by {by:?}")); }
             // The council's lake lets water down to its works in the dry months.
             let kept = world.board().town_lakes.iter().map(|l| f64::from(l.1)).sum::<f64>();
             if kept <= 0.0 { return Err("a council has a lake, and no water works counts on it".to_string()); }
-            return Ok(format!("lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
+            return Ok(format!("water falls {fall:.0} m; lakes of {} ha", lakes(&world).iter().map(|ha| format!("{ha:.1}")).collect::<Vec<_>>().join(" and ")));
         }
     }
     Err(format!("{} lakes for water and {} for power, whichever town was asked", stand[0], stand[1]))

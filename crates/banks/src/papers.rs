@@ -109,7 +109,7 @@ impl Bank {
         let Terms::Loan { kind, owed, rate, days, against, .. } = deal.terms else { return };
         let patience = self.patience;
         let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
-        let one_name = self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME);
+        let one_name = cost::to_one_name(look, self.counted.own());
         // One year's taxes can be promised only once, whatever they are to pay for.
         let promised = if against == Pledge::Taxes { self.on_taxes(look, deal.from).to_f64() } else { 0.0 };
         let Some(note) = self.loans.get_mut(&id) else { return };

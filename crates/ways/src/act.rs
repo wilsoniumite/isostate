@@ -365,12 +365,7 @@ fn onto_water(w: &mut Ways, quay: NodeId, day: Day) {
     let at = w.nodes[quay].at;
     let already = w.nodes[quay].links.iter().any(|l| w.stands(*l) && w.kinds.get(w.links[*l].kind).is_some_and(|k| is_water(k.medium)));
     if already { return; }
-    let near = w.near().links.nearest(at, QUAY_NEAR_KM.value * 1000.0, |l| {
-        let l = &w.links[l];
-        let wild = l.closed.is_none() && w.kinds.get(l.kind).is_some_and(|k| is_water(k.medium) && k.natural());
-        if wild { l.line.nearest(at).map(|n| n.2) } else { None }
-    });
-    let Some((link, _)) = near else { return };
+    let Some(link) = w.water_beside(at) else { return };
     let l = &w.links[link];
     let (kind, boats, lanes) = (l.kind, l.boats, l.lanes);
     let Some((_, along, _)) = l.line.nearest(at) else { return };

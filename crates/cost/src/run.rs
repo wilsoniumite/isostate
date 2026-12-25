@@ -19,7 +19,7 @@ use board::Look;
 use facts::{Recipe, Task};
 
 /// `built_for` is the fuel that a plant's grate was built for, where it stands already.
-pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Option<RunCost> {
+pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &[GoodId]) -> Option<RunCost> {
     let facts = town.facts();
     let packed = town.packed;
     let r = facts.recipes.get(ask.recipe)?;
@@ -44,7 +44,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     } else {
         flat.runs
     };
-    let by = Reckon { makes: Some(r.main()), ..town.reckon_but(Patience::new(ask.patience), ask.but) };
+    let by = Reckon { makes: Some(r.main()), lacks, ..town.reckon_but(Patience::new(ask.patience), ask.but) };
 
     let mut sum = Sum::default();
     let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);
@@ -93,6 +93,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
         turned.takes(&by, flat.kwh + crew.kwh, &mut crew.goods, &mut crew.hands, None);
         power = Some(turned.by);
     }
+    if r.plant.is_some_and(|b| is_dam(facts, ask.recipe, b)) { power = Some(board::Power::Water); }
 
     if ask.only_run {
         // The machines are there and their money is spent. What their work uses up is not.
@@ -266,6 +267,13 @@ pub(crate) fn office(town: &Town, hands: f64, moves_t: f64, has: [f64; 2]) -> [f
 pub(crate) fn has_office(packed: &Packed, crew: &[Work], grows: f64) -> [f64; 2] {
     let of = |task: Task| crew.iter().filter(|w| packed.kinds[w.kind as usize].task == task).map(|w| w.hours).sum::<f64>() * grows;
     [of(Task::Judging), of(Task::Clerking)]
+}
+
+/// Is this current out of falling water behind a wall? Its turbines stand in the bill of the plant, and whoever has one asks nobody for something to
+/// turn it with. As long as it was reckoned like a mill, every kilowatt hour of a river was charged with waterwheels of eight kilowatts and
+/// those who mind them, 125 of them and six hours of work for a megawatt hour, or it was cheaper to turn the turbines with a diesel engine.
+pub fn is_dam(all: &facts::Catalogue, recipe: RecipeId, build: BuildId) -> bool {
+    all.builds[build].kind == facts::BuildKind::Water && all.goods[all.recipes[recipe].main()].is_current()
 }
 
 /// The hands of a run with whatever turns their machines. How much power there is to pay

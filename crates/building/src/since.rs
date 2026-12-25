@@ -63,6 +63,10 @@ pub struct Since {
     tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
     /// The year in which somebody last thought of a road round a town.
     rounds: BTreeMap<TownId, i32>,
+    /// The year in which its council last thought of a quay.
+    quays: BTreeMap<TownId, i32>,
+    /// Only the watersides are looked at: the country of the first year of the calendar has its roads, and nobody has laid a line in it.
+    only_quays: bool,
     /// The year in which the owners of the lines last thought about what they ask, and how often in it.
     asked: (i32, u8),
     /// The year in which no line between two towns pays any more. A road round a town changes nothing in that.
@@ -81,8 +85,10 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
+    /// Only the quays and docks that old harbours have by then.
+    pub fn quays_alone(self) -> Since { Since { only_quays: true, ..self } }
     /// How many times as much went between the towns in the year that is looked at as on the first day.
     pub fn scale(&self) -> f64 { self.of_year(&self.scale).unwrap_or(1.0) }
     fn of_year<T: Copy>(&self, list: &[T]) -> Option<T> { list.get((self.year - calendar::FIRST_YEAR).max(0) as usize).or(list.last()).copied() }
@@ -135,6 +141,10 @@ impl Building {
         let scale = since.scale() as f32;
         let times = |list: &[Pair]| list.iter().map(|p| Pair { tonnes: p.tonnes * scale, coin: p.coin * scale, ..*p }).collect();
         self.traffic = Traffic { pairs: times(&since.pairs), liquids: times(&since.liquids) };
+        if since.only_quays {
+            if !self.quays_of_old(look, since, tray) { since.done = true; }
+            return true;
+        }
         // Ten years on carting may cost half as much, and whoever has a line asks what people would pay now.
         // The carriers look again before anybody thinks of a new one.
         if since.asked.0 != since.year { since.asked = (since.year, 0); }
@@ -176,6 +186,9 @@ impl Building {
                 since.judged = since.year;
                 if self.give_up_of_old(look, since, tray) { return true; }
             }
+            // And where they lead to the water, and boats come, the council thinks of its waterside.
+            let _step = watch!("ways laid since/lines thought of/quays");
+            if self.quays_of_old(look, since, tray) { return true; }
             if !since.next() { since.done = true; }
             return true;
         }
@@ -220,7 +233,7 @@ impl Building {
                 let line = stretch::in_place(look, &chain, b.to)?;
                 let ends = [*line.line.0.first()?, *line.line.0.last()?];
                 let why = Said::new("building.line.better").with(Arg::WayKind(b.to)).with(Arg::Coin(Coin::from_f64(b.saves)));
-                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
+                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
                 Some((if county { Party::State } else { Party::Council(town) }, leg, why))
             })
             .collect()
@@ -284,6 +297,25 @@ impl Building {
         for t in &towns { since.rounds.insert(*t, year); }
         let county = since.of_year(&since.roads) == Some(2);
         towns.par_iter().with_max_len(1).filter_map(|t| self.round_of_old(look, *t).map(|(leg, why)| (if county { Party::State } else { Party::Council(*t) }, leg, why))).collect()
+    }
+
+    /// The quays, docks and ports that would have paid by the year that is looked at, by the same sum by which a council of any other
+    /// year goes ([`Building::quay_for`]). Each town thinks of one in ten years. True when any is laid.
+    fn quays_of_old(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) -> bool {
+        let year = since.year;
+        let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| since.quays.get(t) != Some(&year)).collect();
+        for t in &towns { since.quays.insert(*t, year); }
+        let drawn: Vec<(TownId, crate::parish::Quay)> = towns.par_iter().with_max_len(1).filter_map(|t| Some((*t, self.quay_for(look, *t).ok()?))).collect();
+        let any = !drawn.is_empty();
+        for (town, q) in drawn {
+            let id = self.new_id();
+            let key = begin::key_of_plan(look, &q.plan).and(id.0 as u64);
+            let mut p = begin::of_old(look, id, key, Plan { for_whom: Party::Council(town), ..q.plan }, begin::Extra { also: q.also, ..begin::Extra::default() });
+            p.go_to_the_ground(look, tray);
+            self.add_project(p);
+            self.leg_towns.insert(id, [town, town]);
+        }
+        any
     }
 
     /// The lines that would pay in the year that is looked at, the best first, and no two at one town.

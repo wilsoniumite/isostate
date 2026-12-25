@@ -358,6 +358,8 @@ pub enum WorkPlace {
     Yard { build: BuildId, size: f64 },
     /// A mine or a quarry over a bed of ore, at this spot.
     Pit { build: BuildId, size: f64, bed: BedId, at: Spot },
+    /// Turbines in a wall across a valley: on which stretch of river, how many metres along its line, and how high.
+    Dam { build: BuildId, size: f64, reach: ReachId, along_m: f32, high_m: f32 },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

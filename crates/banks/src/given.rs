@@ -31,12 +31,6 @@ base::givens! { pub GIVENS:
     AT_RISK_SAFE = 0.1, "share", Chosen, "a guess; country banks held about a tenth";
     /// Of a venture loan, the same.
     AT_RISK_VENTURE = 0.35, "share", Chosen, "a guess: about what a plant loses when it is sold in a hurry";
-    /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country
-    /// bank fell with one good customer.
-    ONE_NAME = 0.25, "share", Unchecked, "from memory: the Basel rule on large exposures, a quarter of a bank's own capital; the American act of 1864 had a tenth. comparison/reading/banks.md: Bristol Old Bank lost 0.79 in a hundred a year, and 0.49 without one bad firm (Gent, pp. 233-234)";
-    /// What a bank asks more for a loan in a town [`NEAR_KM`] away, where it sends somebody with coin for a part of a large plan.
-    /// Twice as far is twice as much.
-    RIDES_THERE = 0.005, "a year", Chosen, "a guess: some days on horseback for a loan of some hundreds, and nobody of its own to look at the walls";
 
     /// Of what a bank owns, what it has to lose in one month before the town hears of it.
     TOLD_FROM = 0.1, "share", Chosen, "a guess: a tenth is talked about at the market";
@@ -117,6 +111,4 @@ base::givens! { pub GIVENS:
     // To other towns
     /// What coin sent to another town's bank costs in letters, guards and worry.
     SENDING = 0.01, "a year", Chosen, "a guess";
-    /// Kilometres at which a banker knows another half as well as one next door.
-    NEAR_KM = 60.0, "km", Chosen, "two days with a cart";
 }

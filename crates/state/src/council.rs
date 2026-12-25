@@ -250,11 +250,12 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // ([`crate::relief`]).
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
-    let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish);
+    let own = build::saving_for_itself(&c.hall, look);
+    let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish) + own;
     let wants = hall::bearable(look, &c.hall, &[(base_of(s, look, t), 1.0)], sums::level(look, &[(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
     // The poor have a rate of their own, and pensions, the sick and the schools are the government's.
-    let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
+    let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish) + own, chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
     c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
@@ -302,6 +303,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     }
     // Laid by out of this month's rate, for as long as there is something to lay it by for.
     c.hall.laid_by = if c.hall.wish.is_none() { 0.0 } else { (c.hall.laid_by + saving * (1.0 - of_wish) * month).min(c.hall.coin(look)) };
+    c.hall.own_laid = if c.hall.own.is_none() { 0.0 } else { (c.hall.own_laid + own * month).min((c.hall.coin(look) - c.hall.laid_by).max(0.0)) };
+    build::start_its_own(&mut c.hall, look, tray);
     show(c, look, t, force, &reach);
     let short = c.hall.cut > 0;
     if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }

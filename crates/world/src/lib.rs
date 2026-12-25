@@ -311,6 +311,17 @@ impl World {
 
     /// Every line that somebody in a town would think of today, and what speaks against it.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.parts.building.why_waits(id) }
+    /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.
+    pub fn bill_of(&self, id: ProjectId) -> Option<(building::BillParts, f64, f64)> { self.parts.building.bill_of(&look!(self), id) }
+    pub fn built_there(&self, site: SiteId) -> Option<(BuildId, f64)> { self.parts.building.built_there(&look!(self), site) }
+    /// What each council saves for ([`state::State::saves_for`]).
+    pub fn councils_save_for(&self) -> Vec<(TownId, String, f64, f64, Day)> { self.parts.state.saves_for(&look!(self)) }
+    pub fn tram_thought(&self, town: TownId) -> building::TramThought { self.parts.building.tram_thought(&look!(self), town) }
+    /// The best valleys for a power dam within reach of a town, by what a megawatt hour fetches there.
+    pub fn valleys(&self, town: TownId) -> Vec<works::Valley> { works::valleys(&look!(self), town) }
+    /// How the water works of the towns stand.
+    pub fn pumps(&self) -> Vec<state::Pumps> { self.parts.state.pumps(&look!(self)) }
+    pub fn quay_thought(&self, town: TownId) -> building::QuayThought { self.parts.building.quay_thought(&look!(self), town) }
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.parts.building.why_laid(link) }
     /// Tonnes a year in and out at the gate of a works, and what a tonne costs it to the middle of its town
     /// and by which links, by the best way there is today.

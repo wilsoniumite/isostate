@@ -48,6 +48,9 @@ struct Way {
     /// something else that is as far as there is enough of that ([`OldYear::fed`]), and the shares of the others are among themselves.
     share: f64,
     hangs: bool,
+    /// Turbines behind a wall: which valley, and measures a year that it gives. No more than that is made so, and as much of it
+    /// as is wanted, for it was only built where it costs less than any other way.
+    dam: Option<(crate::water::Fall, f64)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -470,7 +473,9 @@ impl<'a> Plan<'a> {
                 let all: f64 = list.iter().map(|w| w.share).sum();
                 for w in list.iter_mut() { w.share /= all.max(1e-12); }
             };
-            for list in town.iter_mut() {
+            let mut dams: Vec<(usize, Way)> = Vec::new();
+            for (g, list) in town.iter_mut().enumerate() {
+                dams.extend(list.extract_if(.., |w| w.dam.is_some()).map(|w| (g, w)));
                 for w in list.iter_mut() { w.hangs = made_of(facts, w.recipe).is_some_and(|g| falls_off[g.index()]); }
                 let mut firm: Vec<Way> = if list.iter().any(|w| w.hangs) { list.iter().filter(|w| !w.hangs).cloned().collect() } else { Vec::new() };
                 common(list);
@@ -493,8 +498,10 @@ impl<'a> Plan<'a> {
                 if all > 0.0 { list.iter().map(|w| w.share).sum::<f64>() / all } else { 1.0 }
             }).collect();
             leave_out_rings(facts, town);
+            if !new_land { for (g, w) in dams { town[g].push(w); } }
             here
         }).collect();
+        one_dam_to_a_valley(&mut ways);
         let kept = (0..towns).into_par_iter().map(|t| facts.builds.ids().map(|b| wears(look, TownId::new(t), b)).collect()).collect();
         let at: Vec<Spot> = opening.towns.iter().map(|t| t.at).collect();
         // To the next town, on the middle.
@@ -706,7 +713,7 @@ impl<'a> Plan<'a> {
     /// Measures of a good that can be made in a town in a year: without end in plants and at benches, but
     /// not of what a yard of its farms takes from nature.
     fn could(&self, t: usize, g: usize) -> f64 {
-        if self.ways[t][g].iter().any(|w| !matches!(w.place, Place::Yard(_))) { return f64::INFINITY; }
+        if self.ways[t][g].iter().any(|w| w.dam.is_none() && !matches!(w.place, Place::Yard(_))) { return f64::INFINITY; }
         let gives = |y: &(RecipeId, f64)| { let r = &self.look.facts.recipes[y.0]; if r.main().index() == g { y.1 * r.makes[0].1 } else { 0.0 } };
         self.asks.land[t].yards.iter().map(gives).fold(0.0, f64::max)
     }
@@ -741,7 +748,7 @@ impl<'a> Plan<'a> {
         let mut weights: Vec<f64> = (0..towns)
             .map(|t| if !self.ways[t][g].is_empty() { if near { lacks[t].max(0.0) } else { self.y.need[t][g] * self.y.drawn[t] } } else { 0.0 })
             .collect();
-        let least = |t: usize| self.ways[t][g].iter().map(|w| self.least(w)).fold(f64::INFINITY, f64::min);
+        let least = |t: usize| self.ways[t][g].iter().filter(|w| w.dam.is_none()).map(|w| self.least(w)).fold(f64::INFINITY, f64::min);
         // Where too little of it would be made to keep the smallest plant busy half of the time it
         // comes from a larger town.
         loop {
@@ -765,7 +772,17 @@ impl<'a> Plan<'a> {
     /// What is made of a good in a town, parted among the ways of making it. One that would hardly
     /// keep its plant busy leaves its part to the others: first that which has least of it, and of two alike the dearer.
     fn parts(&self, t: usize, g: usize, much: f64) -> Vec<(&Way, f64)> {
-        let mut list: Vec<&Way> = self.ways[t][g].iter().collect();
+        let (dams, mut list): (Vec<&Way>, Vec<&Way>) = self.ways[t][g].iter().partition(|w| w.dam.is_some());
+        // The river first: it is there day and night.
+        let mut out: Vec<(&Way, f64)> = Vec::new();
+        let mut much = much;
+        for w in dams {
+            let gives = w.dam.as_ref().map_or(0.0, |d| d.1).min(much);
+            if gives < self.least(w) { continue; }
+            much -= gives;
+            out.push((w, gives));
+        }
+        if list.is_empty() || much <= 0.0 { return out; }
         loop {
             let sum = |hangs: bool| list.iter().filter(|w| w.hangs == hangs).map(|w| if hangs { w.share * self.y.fed[w.recipe.index()] } else { w.share }).sum::<f64>();
             let (hang, firm) = (sum(true), sum(false));
@@ -774,7 +791,7 @@ impl<'a> Plan<'a> {
             // The one goes first that has least of it, the dearer of two.
             match (0..list.len()).filter(|n| much * part(list[*n]) < self.least(list[*n])).min_by(|a, b| part(list[*a]).total_cmp(&part(list[*b])).then(b.cmp(a))) {
                 Some(n) if list.len() > 1 => { list.remove(n); }
-                _ => return list.iter().map(|w| (*w, much * part(w))).collect(),
+                _ => { out.extend(list.iter().map(|w| (*w, much * part(w)))); return out; }
             }
         }
     }
@@ -1031,7 +1048,10 @@ impl<'a> Plan<'a> {
                         let size = runs / r.runs_a_year.max(1e-9) * self.look.given(&FIRST_FULL);
                         let place = match way.place {
                             Place::Home => WorkPlace::Home,
-                            Place::Plant(build) => WorkPlace::Plant { build, size },
+                            Place::Plant(build) => match &way.dam {
+                                Some((f, _)) => WorkPlace::Dam { build, size: f.size, reach: f.reach, along_m: f.along_m as f32, high_m: f.high_m as f32 },
+                                None => WorkPlace::Plant { build, size },
+                            },
                             Place::Yard(build) => WorkPlace::Yard { build, size },
                         };
                         work.push(WorkYear { recipe: way.recipe, place, runs, takes: way.takes.clone(), hours: way.hours.clone() });
@@ -1120,6 +1140,7 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
     let facts = look.facts;
     let common = facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map_or(look.given(&FIRST_WAGE), |(id, _)| cost::wage(look, town, id));
     let mut out: Vec<Way> = Vec::new();
+    let mut dams: Vec<(RecipeId, BuildId)> = Vec::new();
     for id in &facts.find.made_by[good] {
         let r = &facts.recipes[*id];
         // Beasts are killed in the yards of the farms, which send meat, hides and tallow.
@@ -1133,6 +1154,8 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
         let place = if asks.folk.at_a_bench(*id) {
             Place::Home
         } else if let Some(b) = plant_of(look, *id).filter(|b| known(look, town, &facts.builds[*b].knows)) {
+            // What a river gives hangs on its valley, and is held against the others below.
+            if crate::water::is_dam(look, *id, b) { dams.push((*id, b)); continue; }
             Place::Plant(b)
         } else if let Some(b) = r.plant.filter(|b| r.runs_a_year > 0.0 && asks.land[town.index()].yards.iter().any(|y| y.0 == *id) && known(look, town, &facts.builds[*b].knows)) {
             Place::Yard(b)
@@ -1170,7 +1193,7 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
             let worth: f64 = run.hands.iter().map(|(t, h)| h * asks.folk.at_home(look, *t, cost::wage(look, town, *t), common)).sum();
             each += (worth - paid) / r.makes[0].1;
         }
-        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0, hangs: false }); }
+        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0, hangs: false, dam: None }); }
     }
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
     // Ways that differ only in what they do without are one: where stainless steel is to be had nobody
@@ -1179,7 +1202,28 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
     out.retain(|w| seen.insert(facts::load::kind_name(&facts.recipes[w.recipe].name)));
     let Some(least) = out.first().map(|w| w.each) else { return out };
     for w in &mut out { w.share = maths::pow(least / w.each, look.given(&SHARPLY)); }
+    for (id, build) in dams {
+        let Some(fall) = crate::water::fall_for(look, town, id, build, least) else { continue };
+        let r = &facts.recipes[id];
+        let gives = fall.size * r.runs_a_year * r.makes[0].1 * look.given(&USE);
+        out.push(Way { recipe: id, place: Place::Plant(build), takes: fall.run.takes.clone(), hours: fall.run.hands.clone(), each: fall.each, share: 0.0, hangs: false, dam: Some((fall, gives)) });
+    }
     out
+}
+
+/// Two towns may have found the same valley. It is the one's for whom it gives the most for its cost.
+fn one_dam_to_a_valley(ways: &mut [Vec<Vec<Way>>]) {
+    /// Nearer than this two walls stand in one another's water.
+    const APART_M: f64 = 3000.0;
+    let mut all: Vec<(f64, usize, usize, Spot, ReachId)> = Vec::new();
+    for (t, town) in ways.iter().enumerate() {
+        for (g, list) in town.iter().enumerate() { all.extend(list.iter().filter_map(|w| w.dam.as_ref().map(|(f, _)| (w.each, t, g, f.gate, f.reach)))); }
+    }
+    all.sort_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
+    let mut kept: Vec<(Spot, ReachId)> = Vec::new();
+    for (_, t, g, gate, reach) in all {
+        if kept.iter().any(|(at, r)| *r == reach || at.far(gate) < APART_M) { ways[t][g].retain(|w| w.dam.is_none()); } else { kept.push((gate, reach)); }
+    }
 }
 
 /// Leaves out every way that takes as much of a thing as it makes, once all that goes into it is

@@ -23,7 +23,6 @@ use board::{Gains, Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
 use land::SiteUse;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use ways::{LineAsk, LinePlan, Rate};
 
 /// What came of looking for a line.
@@ -311,7 +310,6 @@ impl Building {
         ideas.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.to.number().cmp(&b.to.number())).then(a.kind.cmp(&b.kind)));
         ideas.truncate(CLOSELY);
         if ideas.is_empty() { return found; }
-        let savings = company::savings(look);
         let mut walked = 0;
         for idea in &ideas {
             if walked == WALKED { break; }
@@ -327,7 +325,8 @@ impl Building {
                 continue;
             }
             // The purse first: one piece at a time has to be paid for, and not all at once.
-            let bears = self.bears(look, town, idea.of.medium, &payer, &savings, &stops.iter().map(|s| s.town).collect::<Vec<_>>());
+            let earns = self.hope(look, town, idea.score * idea.cost / years, 52.0).earns_on(idea.cost);
+            let bears = self.bears(look, town, idea.of.medium, &payer, earns, &stops.iter().map(|s| s.town).collect::<Vec<_>>());
             if bears < idea.cost * pencil_off / (stops.len() - 1) as f64 {
                 end(idea, EndOfIt::NoPurse, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
                 continue;
@@ -438,8 +437,8 @@ impl Building {
     }
 
     /// The dearest piece of line that whoever would lay it could pay for: what lies in their
-    /// purses, and what a lender puts to it.
-    fn bears(&self, look: &Look, town: TownId, medium: Medium, payer: &Payer, savings: &BTreeMap<TownId, f64>, stops: &[TownId]) -> f64 {
+    /// purses, and what a lender puts to it. `earns` is what a pound in it should bring in a year.
+    fn bears(&self, look: &Look, town: TownId, medium: Medium, payer: &Payer, earns: f64, stops: &[TownId]) -> f64 {
         match payer {
             Payer::State => {
                 let coin = prices::purse_of(look.books, Party::State, town).map_or(0.0, |p| prices::may_spend(look, Party::State, p).to_f64());
@@ -449,7 +448,11 @@ impl Building {
                 // A company that runs there already has coin of its own.
                 let theirs = |c: &&Company| c.medium == medium && stops.contains(&c.town) && c.standing == Standing::Running;
                 let own = self.companies.iter().filter(theirs).filter_map(|c| c.purse).map(|p| look.books.coin(p).to_f64()).fold(0.0, f64::max);
-                company::bears_with(look, company::saved_in(savings, stops) + own, company::lent_here(look, town))
+                // One piece at a time is built, in the larger of its two towns, and lent on there.
+                let lent = stops.windows(2).map(|p| cost::lent_to_one(look, company::builds_in(look, [p[0], p[1]]))).fold(f64::INFINITY, f64::min);
+                let earns = company::stake_earns(look, town, earns, look.given(&given::OWNERS_PUT));
+                let shares = company::saved_in(&company::savings(look, earns), &company::whoever_hears(look, stops));
+                company::bears_with(look, shares + own, if lent.is_finite() { lent } else { cost::lent_to_one(look, town) })
             }
         }
     }
@@ -563,6 +566,7 @@ impl Building {
         if most <= 0.0 { return Err(EndOfIt::BringsTooLittle); }
 
         let hour = case.hour;
+        let uses = [(tonnes * rate.tonne_km + people * rate.person(hour)) * years, tonnes * rate.tonne_m_up * years];
         // A station can be put where no rails get to, among houses that are not for sale. Whoever finds
         // that out looks for another place, further out, and does not give up the line.
         let mut shuns: Vec<Spot> = Vec::new();
@@ -581,8 +585,8 @@ impl Building {
                 from: spots[0],
                 via: Vec::new(),
                 to: spots[1],
-                use_km: (tonnes * rate.tonne_km + people * rate.person(hour)) * years,
-                use_m_up: tonnes * rate.tonne_m_up * years,
+                use_km: uses[0],
+                use_m_up: uses[1],
                 // A line of rails that leads on is gone along like a road: whoever wants to reach a third
                 // place leaves it where the two part.
                 reuse: matches!(k.medium, Medium::Road | Medium::Rail),
@@ -645,7 +649,7 @@ impl Building {
                 a_year: t.tolls - upkeep,
                 toll: t.toll.map(Price::from_f64),
                 instead_of: None,
-                reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0 },
+                reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0, uses },
                 gains,
             })
         };

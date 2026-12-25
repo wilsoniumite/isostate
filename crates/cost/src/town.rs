@@ -30,6 +30,8 @@ pub(crate) struct Reckon<'r> {
     /// What they make. Nothing that turns or is handed about for that is fed with it: a power station has no current before
     /// it runs, and would wait for ever to be sold some.
     pub makes: Option<GoodId>,
+    /// What this one has gone to market for week after week and come home without. He turns no wheel with it.
+    pub lacks: &'r [GoodId],
 }
 
 pub(crate) struct Town<'t> {
@@ -232,12 +234,12 @@ impl<'t> Town<'t> {
     }
 
     pub fn reckon(&self, patience: Patience) -> Reckon<'_> {
-        Reckon { town: self, patience, but: &[], makes: None }
+        Reckon { town: self, patience, but: &[], makes: None, lacks: &[] }
     }
 
     /// For somebody who does without some of what is known here.
     pub fn reckon_but<'r>(&'r self, patience: Patience, but: &'r [IdeaId]) -> Reckon<'r> {
-        Reckon { town: self, patience, but, makes: None }
+        Reckon { town: self, patience, but, makes: None, lacks: &[] }
     }
 
     // ------------------------------------------------------------ people and ideas

@@ -101,7 +101,13 @@ pub(crate) struct Round { pub line: LinePlan, pub ends: [Spot; 2], pub saves: f6
 
 /// Who asks: somebody with a purse today, or whoever laid the roads of old.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Asks { Today, OfOld }
+pub(crate) enum Asks {
+    Today,
+    OfOld,
+    /// What would it be if there were coin for it? And: there is.
+    IfItCould,
+    GoesAhead,
+}
 
 impl Building {
     /// The towns whose day it is look at who only passes through.
@@ -109,9 +115,18 @@ impl Building {
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "who only passes through")).map(|t| t.0).collect();
         for town in today {
             let (round, hoped) = self.round(look, town, Asks::Today, None);
-            if let Some(hoped) = hoped { self.rounds.insert(town, (look.day, hoped as f32)); }
-            let Some(r) = round else { continue };
-            self.pay_for_road(look, tray, town, r.line, 1, r.ends, r.saves, None, Party::Nobody, [Price(0); 2], r.why);
+            // It may be nothing but the coin. Then the council hears of it and can save. Asked before it is written down that somebody was out with a
+            // chain: a purse that would nearly have done sent him out in vain, and for years nobody asked again.
+            let (would, hoped) = match round {
+                Some(r) => {
+                    let bill = (r.cost, Coin::from_f64(r.saves));
+                    (Some(bill).filter(|_| !self.pay_for_road(look, tray, town, r.line, 1, r.ends, r.saves, None, Party::Nobody, [Price(0); 2], r.why)), hoped)
+                }
+                None => { let (round, again) = self.round(look, town, Asks::IfItCould, None); (round.map(|r| (r.cost, Coin::from_f64(r.saves))), again.or(hoped)) }
+            };
+            let Some(hoped) = hoped else { continue };
+            self.rounds.insert(town, (look.day, hoped as f32));
+            self.would_have(look, town, board::TownWorkWhat::Round, would);
         }
     }
 
@@ -128,7 +143,7 @@ impl Building {
         let hour = roads::travellers_hour(look, town);
         let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
         let seen = if asks == Asks::OfOld { cost::Prices::new(*look, town).unasked() } else { cost::Prices::new(*look, town) };
-        let purse = if asks == Asks::OfOld { f64::INFINITY } else { links::dearest_road(look, town) };
+        let purse = if asks == Asks::Today { links::dearest_road(look, town) } else { f64::INFINITY };
         let off = look.given(&given::PENCIL).max(0.01);
         let kinds: Vec<(WayKindId, &WayKind, Rate)> = roads::known_kinds(look, town).into_iter().filter(|(_, k)| k.medium == Medium::Road && !k.worn).filter_map(|(id, k)| Some((id, k, roads::rate(look, town, id)?))).collect();
 
@@ -161,7 +176,7 @@ impl Building {
         let Some((score, n, m, _)) = best.filter(|b| b.0 > off) else { return none };
         // Somebody has been out with a chain not long ago, and not much more passes since.
         let again = |(day, hoped): &(Day, f32)| look.day.years_since(*day) >= look.given(&given::LOOKS_AGAIN) || score > *hoped as f64 * look.given(&given::MORE_GOES);
-        if asks == Asks::Today && !self.rounds.get(&town).is_none_or(again) { return none; }
+        if matches!(asks, Asks::Today | Asks::IfItCould) && !self.rounds.get(&town).is_none_or(again) { return none; }
         let (p, (id, _, rate)) = (&all[n], &kinds[m]);
         let at_it = |x: &crate::project::Project| matches!(&x.plan.what, board::ProjectWhat::Way { line, ends, .. } if !line.in_place && ends.iter().any(|e| p.gates.iter().any(|g| g.at.far(*e) < 60.0)));
         if self.live.iter().any(|x| at_it(x)) { return none; }
@@ -199,7 +214,7 @@ impl Building {
     /// The same as a piece of a line, for the roads that were laid before the first day.
     pub(crate) fn round_of_old(&self, look: &Look, town: TownId) -> Option<(Leg, Said)> {
         let r = self.round(look, town, Asks::OfOld, None).0?;
-        let leg = Leg { towns: [town, town], ends: r.ends, line: r.line, lanes: 1, also: Vec::new(), cost: r.cost, weeks: r.weeks, a_year: r.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0 }, gains: None };
+        let leg = Leg { towns: [town, town], ends: r.ends, line: r.line, lanes: 1, also: Vec::new(), cost: r.cost, weeks: r.weeks, a_year: r.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
         Some((leg, r.why))
     }
 

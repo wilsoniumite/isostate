@@ -31,6 +31,8 @@ pub struct Ground {
     pub forced: bool,
     /// A court has already said that it may.
     pub may_force: bool,
+    /// The plans of a line lie open, and the ground on which nothing stands is staked. Nobody has been paid yet.
+    pub lies_open: bool,
     /// Paid for and staked.
     pub is_had: bool,
     /// Whoever had works or yards there has been paid and has gone.
@@ -98,7 +100,10 @@ impl Project {
         self.ground.pays = pays;
         self.ground.needs_court = court;
         if !self.can_still_pay(look, tray) { return; }
-        if self.waits_for_a_court() && self.walls_in_the_way(look) { return self.go_to_court(look); }
+        if self.waits_for_a_court() && self.walls_in_the_way(look) {
+            self.open_the_plans(look, tray);
+            return self.go_to_court(look);
+        }
         self.phase = Phase::Staking;
         self.asked = look.day;
         self.why = None;
@@ -191,13 +196,36 @@ impl Project {
         !goes.is_empty()
     }
 
+    /// From the day on which the plans of a line lie open nobody builds in its way, whether it waits for its coin or for a court: the
+    /// ground on which nothing stands is staked. Whoever has it is paid when the line is begun, and has it back if it never is. A hundred
+    /// kilometres were once given up after nine months, because a brewery had gone up on them meanwhile, and the next line
+    /// for the same two towns went the same way.
+    pub fn open_the_plans(&mut self, look: &Look, tray: &mut Tray) {
+        if self.ground.lies_open || !matches!(&self.plan.what, ProjectWhat::Way { line, .. } if !line.in_place) { return; }
+        self.ground.lies_open = true;
+        self.note_holders(look);
+        for (i, s) in self.stakes.iter().enumerate().filter(|(_, s)| s.site.is_none() && s.grows.is_none()) {
+            let around = s.edge.bounds().grown(20.0);
+            let walls = look.land.sites_in(&around, look.day).into_iter().filter_map(|id| look.land.sites.get(id)).any(|x| !matches!(x.what, SiteUse::Way(_)) && x.edge.overlaps(&s.edge));
+            if walls || !look.land.streets_in(&around, look.day).is_empty() { continue; }
+            tray.ground(self.party(), tag::STAKE + i as u32, GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town_of_stake(i)) });
+        }
+    }
+
+    /// In whose town a stake stands. A line has a station or a basin at both of its ends, and the one is not the other's: a quay forty kilometres
+    /// off was once entered as Stenwood's, where no water is.
+    fn town_of_stake(&self, i: usize) -> TownId {
+        let first = self.stakes.len() - self.also.len().min(self.stakes.len());
+        i.checked_sub(first).and_then(|n| self.also.get(n)).map_or(self.town, |a| a.town)
+    }
+
     fn ask_for_ground(&mut self, look: &Look, tray: &mut Tray) {
         self.note_holders(look);
         for (i, s) in self.stakes.iter().enumerate() {
             if s.site.is_some() { continue; }
             let act = match s.grows {
                 Some(site) => GroundAct::Grow { site, edge: s.edge.clone() },
-                None => GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town) },
+                None => GroundAct::Take { holder: self.party(), what: s.what, edge: s.edge.clone(), gate: s.gate, level_m: s.level_m, town: Some(self.town_of_stake(i)) },
             };
             tray.ground(self.party(), tag::STAKE + i as u32, act);
         }
@@ -283,6 +311,12 @@ impl Project {
 
     /// One answer to the stakes. What follows from all of them is for [`Project::all_heard`].
     pub fn staked(&mut self, tray: &mut Tray, i: usize, answer: &Result<GroundDone, Refused>) {
+        if let (Phase::Court { .. } | Phase::Gathering, Ok(GroundDone::Site(site)), true) = (self.phase, answer, self.ground.lies_open)
+            && let Some(s) = self.stakes.get_mut(i).filter(|s| s.site.is_none())
+        {
+            s.site = Some(*site);
+            return;
+        }
         if self.phase != Phase::Staking {
             // An answer that came after the place was given up: give the ground back.
             if let Ok(GroundDone::Site(site)) = answer {
@@ -345,7 +379,7 @@ impl Project {
     fn look_elsewhere(&mut self, look: &Look, tray: &mut Tray, why: Said) {
         self.give_back(look, tray);
         self.ground.tries += 1;
-        self.ground.cleared = false;
+        (self.ground.cleared, self.ground.lies_open) = (false, false);
         if self.ground.tries > 3 {
             self.over = Some(Over::GivenUp(why));
             return;

@@ -80,19 +80,45 @@ fn add<K: PartialEq>(list: &mut Vec<(K, f64)>, what: K, much: f64) {
     }
 }
 
-/// The cheapest known way to do in a building what it is for.
-pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<RecipeId> {
+/// The cheapest known way to do in a building what it is for, of those for which everything can be had here. Where there is none of
+/// these it is the cheapest by what things would cost: somebody may bring them yet.
+pub(crate) fn way_known(look: &Look, town: TownId, build: BuildId) -> Option<RecipeId> { way_without(look, town, build, &[]) }
+
+/// The same for a house that has asked for some things in vain.
+fn way_without(look: &Look, town: TownId, build: BuildId, without: &[GoodId]) -> Option<RecipeId> {
+    // Can everything be had without which a run stands still? The pumps of 1900 stood for a year for a powder that nobody within
+    // reach made, with a bed of sand beside them that needs none.
+    // And what it has asked for in vain itself weighs more than what somebody else could not find.
+    let lacks = |id: RecipeId, run: &cost::RunCost| {
+        let needs = || run.takes.iter().map(|t| t.0).filter(|g| cost::needed(look.facts, id, *g));
+        if needs().any(|g| without.contains(&g)) { 2 } else { i32::from(!needs().all(|g| cost::is_to_be_had(look, town, g))) }
+    };
     look.facts
         .recipes
         .iter()
         .filter(|(_, r)| r.plant == Some(build) && !r.forbidden && r.knows.iter().all(|i| look.board.knows(town, *i)))
-        .filter_map(|(id, _)| Some((one_run(look, town, id)?.each, id)))
-        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-        .map(|r| r.1)
+        .filter_map(|(id, _)| { let run = run_without(look, town, id, without)?; Some((lacks(id, &run), run.each, id)) })
+        .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)))
+        .map(|r| r.2)
 }
 
-pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
-    cost::run(look, &cost::RunAsk {
+/// What a house stands still for: things it cannot go without, that it has gone to market for week after week and has nothing of.
+/// Such a thing is not to be had, whatever others may say who never asked. Nobody waits with dry taps until the next yearly look.
+fn asks_in_vain(look: &Look, hall: &Hall, p: &Place) -> Vec<GoodId> {
+    /// Half of what it means to do is not standing still.
+    const STILL: f32 = 0.25;
+    let (Some(now), Some(c)) = (p.recipe, hall.chores.iter().find(|c| c.what == Doing::Place(p.site))) else { return Vec::new() };
+    // Only what is handed over as a thing stands still for want of one ([`Hall::work`]). A school goes on without paper.
+    let is_thing = look.facts.recipes[now].makes.first().is_some_and(|m| look.facts.goods[m.0].travels != facts::Travels::Never);
+    if c.share > STILL || !is_thing { return Vec::new(); }
+    let lies = |g: GoodId| hall.store.map_or(0.0, |s| look.books.has(s, g).to_f64()) + hall.had.iter().find(|h| h.0 == g).map_or(0.0, |h| h.1);
+    c.goods.iter().filter(|(g, m)| *m > 0.0 && !p.without.contains(g) && cost::needed(look.facts, now, *g) && lies(*g) < m * 0.02).map(|g| g.0).collect()
+}
+
+pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> { run_without(look, town, recipe, &[]) }
+
+fn run_without(look: &Look, town: TownId, recipe: RecipeId, without: &[GoodId]) -> Option<cost::RunCost> {
+    let ask = cost::RunAsk {
         recipe,
         town,
         runs_a_year: look.facts.recipes[recipe].runs_a_year,
@@ -102,7 +128,8 @@ pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cos
         river_kw: 0.0,
         ground: None,
         only_run: true,
-    })
+    };
+    cost::run_without(look, &ask, without)
 }
 
 /// Of the water that the works of a town could lift, the part that there is: all works drink of one river.
@@ -112,8 +139,9 @@ pub(crate) fn river_has(look: &Look, hall: &Hall, p: &Place, town: TownId) -> f6
     (cost::town_drinks(look, town).has() / lifts).min(1.0)
 }
 
-/// How much of what a place could do is asked for.
-fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
+/// How much of what a place could do is asked for. `each` is what a measure of it costs the hall.
+#[allow(clippy::too_many_arguments)]
+fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, each: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
     if a_month <= 0.0 { return 0.0; }
     if !sells {
         // As full as there are children for it.
@@ -121,12 +149,19 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     }
     let sold = hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
     // What people went without at the price it had, before it climbed.
-    let lacking = crate::ware(look, town, look.facts.find.good_ware[good]).map_or(0.0, |w| w.lacking().to_f64());
+    let ware = crate::ware(look, town, look.facts.find.good_ware[good]);
+    let lacking = ware.map_or(0.0, |w| w.lacking().to_f64());
+    // And what they buy of others for more than the hall would have for it: whoever pays a carrier for ten pails takes it from the tap. But
+    // only so many as have a main before the door. A hall that looked at nothing but its own sales went on for years giving a twentieth of what it could,
+    // while a town of 35,000 bought its water by the pail at five times the price.
+    let from_others = ware.filter(|w| w.price.is_some_and(|p| p.to_f64() > each)).map_or(0.0, |w| (w.used.to_f64() - sold).max(0.0));
+    let before = s.net.and_then(|b| look.facts.build(b)).map_or(1.0, |pipes| crate::build::lies_before(look, town, pipes));
+    let from_others = from_others * before.clamp(0.0, 1.0);
     /// It offers a little more than it sold, and never less than a twentieth of what it
     /// could, so that somebody may find out.
     const MORE: f64 = 1.15;
     const LEAST: f64 = 0.05;
-    ((sold * MORE + lacking) / a_month).clamp(LEAST, 1.0)
+    ((sold * MORE + from_others + lacking) / a_month).clamp(LEAST, 1.0)
 }
 
 /// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
@@ -158,7 +193,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
     crew(look, p.build, size, &mut hands);
     let mut needs: Vec<TradeId> = Vec::new();
     let days = cost::WORK_DAYS;
-    if let Some((recipe, run)) = p.recipe.and_then(|r| Some((r, one_run(look, town, r)?))) {
+    if let Some((recipe, run)) = p.recipe.and_then(|r| Some((r, run_without(look, town, r, &p.without)?))) {
         let r = &look.facts.recipes[recipe];
         let (good, makes) = r.makes[0];
         // What serves a want is sold in the market. The rest is for whoever it is meant for.
@@ -167,7 +202,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         // Pumps lift no more than the river has today, and the lake.
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
-        let runs = could * asked(look, hall, town, s, good, sells, could * makes, reach, force, hall.has(p.service as usize).max(size));
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, run.each, reach, force, hall.has(p.service as usize).max(size));
         for (t, h) in who_does_it(look, town, r, &run) { add(&mut hands, t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
@@ -276,6 +311,13 @@ pub(crate) fn plan(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach,
     if !government {
         let watch = look.given(&CONSTABLES) * reach.people / 1000.0 * a_day;
         if let Some(t) = services::usual(look.facts, Task::BeingThere) { list.push(simple(Doing::Watch, vec![(t, watch)], 0.0, weekday(-2))); }
+    }
+    for n in 0..hall.places.len() {
+        let lacks = asks_in_vain(look, hall, &hall.places[n]);
+        if lacks.is_empty() { continue; }
+        let p = &mut hall.places[n];
+        p.without.extend(lacks);
+        p.recipe = way_without(look, town, p.build, &p.without).or(p.recipe);
     }
     let places: Vec<Chore> = hall.places.iter().enumerate().map(|(n, p)| place(look, hall, n, p, town, force, reach)).collect();
     hall.in_an_inn = 0.0;
@@ -407,4 +449,50 @@ pub(crate) fn dues(look: &Look, heads: f64, force: &InForce) -> f64 {
     let taxes = [force.tax_pay, force.tax_rent, force.tax_sales, force.rent_to_all, force.pension, force.care_paid];
     let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3);
     heads / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
+}
+
+/// How the water works of a town stands, for whoever follows its pumps.
+#[derive(Clone, Debug)]
+pub struct Pumps {
+    pub town: TownId,
+    /// Sizes of the build, the way it works by, and what it could lift in a month with what the river has.
+    pub size: f64,
+    pub recipe: Option<RecipeId>,
+    pub could: f64,
+    /// Measures that it means to lift in a month, for how little a measure, and what it sold in the last thirty days.
+    pub means: f64,
+    pub least: f64,
+    pub sold: f64,
+    /// Of each good that it burns or uses: what a month takes, and what lies there.
+    pub goods: Vec<(GoodId, f64, f64)>,
+    /// How much of the work is done.
+    pub share: f64,
+}
+
+pub(crate) fn pumps(hall: &Hall, look: &Look) -> Option<Pumps> {
+    let town = hall.town?;
+    let n = Service::find("water")?;
+    let size = hall.has(n);
+    if size <= 0.0 { return None; }
+    let p = hall.places.iter().find(|p| p.service as usize == n)?;
+    let r = p.recipe.map(|r| &look.facts.recipes[r]);
+    let good = r?.makes[0].0;
+    let chores = || hall.chores.iter().filter(|c| hall.places.iter().any(|p| p.service as usize == n && c.what == Doing::Place(p.site)));
+    let mut goods: Vec<(GoodId, f64, f64)> = Vec::new();
+    for (g, m) in chores().flat_map(|c| &c.goods) {
+        let lies = hall.store.map_or(0.0, |s| look.books.has(s, *g).to_f64());
+        match goods.iter_mut().find(|x| x.0 == *g) { Some(x) => x.1 += m, None => goods.push((*g, *m, lies)) }
+    }
+    let gives = || chores().filter_map(|c| c.gives);
+    Some(Pumps {
+        town,
+        size,
+        recipe: p.recipe,
+        could: r?.runs_a_year * size / 12.0 * r?.makes[0].1 * river_has(look, hall, p, town),
+        means: gives().map(|g| g.1).sum(),
+        least: gives().map(|g| g.2).fold(0.0, f64::max),
+        sold: hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1),
+        goods,
+        share: chores().map(|c| c.share as f64).sum::<f64>() / chores().count().max(1) as f64,
+    })
 }
