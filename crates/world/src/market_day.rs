@@ -271,6 +271,10 @@ impl Hall {
             (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, luck.why("market")),
             _ => meet(sq.facts, kind, &self.asks, &self.bids, market::OnTrust { pairs: &self.pairs, lets: &self.lets }, luck.why("market")),
         };
+        if let Ware::Good(good) = kind {
+            let costs = (town.index() < sq.board.costs.rows()).then(|| sq.board.costs[(town, good)].cost).flatten().or(sq.board.wares[(town, ware)].slow);
+            crate::unmet::note(town, ware, sq.day, costs, &self.bids, &meeting.trades);
+        }
         let mut met = Met {
             price: meeting.price,
             sold: Amount::NONE,
