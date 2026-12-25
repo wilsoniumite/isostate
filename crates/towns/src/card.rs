@@ -130,8 +130,7 @@ fn town(me: &Towns, look: &Look, id: TownId) -> Option<Vec<Block>> {
         const LONG: f64 = 120.0;
         let takes = today.takes_months(id, h);
         out.push(if takes < LONG { number("towns.card.takes", takes / 12.0, Unit::Years) } else { fact("towns.card.takes", Value::Said(Said::new("towns.card.takes.long"))) });
-        let waits = homes::takes(look, id, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, id, g, each, today.still_take(look, id, g))));
-        if let Some((good, months)) = waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > look.given(&cost::SEASON_MONTHS)) {
+        if let Some((good, months)) = crate::streets::waits_for(look, &today, id, h) {
             let said = if months < LONG { Said::new("towns.card.waits.years").with(Arg::Good(good)).with(Arg::Number(months / 12.0, Unit::Years)) } else { Said::new("towns.card.waits.long").with(Arg::Good(good)) };
             out.push(fact("towns.card.waits", Value::Said(said)));
         }

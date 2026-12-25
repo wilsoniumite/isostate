@@ -68,7 +68,7 @@ impl Homes {
             let ProjectWhat::Homes { build, count, .. } = p.what else { continue };
             let by = h.by.entry(build).or_default();
             (h.begun, by[0]) = (h.begun + count, by[0] + count);
-            if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && p.share_done < 0.02 { h.paper += count; }
+            if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && !p.has_walls() { h.paper += count; }
             match p.state {
                 ProjectState::Finished => (h.finished, by[1]) = (h.finished + count, by[1] + count),
                 ProjectState::GivenUp => (h.given_up, by[2]) = (h.given_up + count, by[2] + count),
@@ -133,9 +133,9 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
         for (b, [begun, done, left, open]) in &now.by { println!("    {:<28} {begun:>7} begun {done:>7} finished {left:>7} given up {open:>7} open", facts.builds[*b].name); }
     }
     if towns {
-        println!("    town                 rooms  empty lacking |   rent  slow  pays from | costs  keep better months worth | rising  still planned given up counted | best");
+        println!("    town                 rooms  empty lacking |   rent  slow  pays from | costs  keep better months worth | rising  still planned given up counted | best, and what one would wait for");
         for (id, x) in &pays {
-            println!("    {:<18} {:>7.0} {:>6.0} {:>7.0} | {:>6.2} {:>5.2} {:>6.2} | {:>6.2} {:>5.2} {:>6.2} {:>4.1} {:>6.2} | {:>6.0} {:>6.0} {:>6.0} {:>6.0} {:>6.0} | {}", board.towns[*id].name, x.rooms, x.empty, x.lacking, x.rent, x.slow, x.pays_from, x.costs, x.keep, x.better, x.months, x.worth, x.rising, x.still, x.waiting, x.given_up, x.counted, x.best.map_or("-", |b| facts.builds[b].name.as_str()));
+            println!("    {:<18} {:>7.0} {:>6.0} {:>7.0} | {:>6.2} {:>5.2} {:>6.2} | {:>6.2} {:>5.2} {:>6.2} {:>4.1} {:>6.2} | {:>6.0} {:>6.0} {:>6.0} {:>6.0} {:>6.0} | {}{}", board.towns[*id].name, x.rooms, x.empty, x.lacking, x.rent, x.slow, x.pays_from, x.costs, x.keep, x.better, x.months, x.worth, x.rising, x.still, x.waiting, x.given_up, x.counted, x.best.map_or("-", |b| facts.builds[b].name.as_str()), x.waits.map_or(String::new(), |(g, months)| if months < 1200.0 { format!(", {} in {months:.0} months", facts.goods[g].name) } else { format!(", {}: nobody can say when", facts.goods[g].name) }));
         }
     }
     now

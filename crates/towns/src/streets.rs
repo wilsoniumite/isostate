@@ -295,12 +295,12 @@ pub(crate) fn hope(g: &Givens, h: &Home, months: f64, room: f64, shops: f64, pri
 
 /// The best house for a piece of ground, and how many of them. `walls` are rows that somebody left half
 /// built there: of such houses only the rest has to be paid for, and something for the walls.
-#[allow(clippy::too_many_arguments)]
 ///
 /// Two things keep somebody from building though it seems to pay. He knows from the street how long such a house takes here
 /// ([`Today::takes_months`]), and waits so long for the first rent. And he asks the joiner when he could have his
 /// doors: if those who wait for some already are not served within the season, he does not begin, and
 /// walks along again next year.
+#[allow(clippy::too_many_arguments)]
 fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, ground: &Ground, rent: f64, walls: &[board::HalfLine], luck: Chance) -> Option<Pick> {
     let g = look.givens;
     let after = |rooms: f64| rooms_after(look, today, town, t, rent, rooms);
@@ -353,9 +353,19 @@ fn best(look: &Look, today: &Today, town: TownId, t: &Town, who: &Builder, groun
 /// replaces what falls could serve the line in a season. A tenth to seven tenths as many houses were finished, for
 /// with so many orders at the market no line was ever short enough for anybody to begin.)
 pub(crate) fn would_come(look: &Look, today: &Today, town: TownId, h: &Home, houses: f64) -> bool {
-    let waits = look.given(&cost::SEASON_MONTHS).max(h.months as f64);
-    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= waits;
+    let content = content_to_wait(look, h.months as f64);
+    let comes = |(g, each): (GoodId, f64)| cost::months_to_have(look, town, g, each * houses, today.still_take(look, town, g)) <= content;
     homes::takes(look, town, h.build, h.storeys).into_iter().all(comes)
+}
+
+/// Months for which a builder is content to wait for the last load of a house that takes him so many.
+pub(crate) fn content_to_wait(look: &Look, months: f64) -> f64 { look.given(&cost::SEASON_MONTHS).max(months) }
+
+/// The good for which whoever would build one such house today would wait longest, and for how many months, if that
+/// is longer than he would: the reason why nobody begins one here though it seems to pay.
+pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home) -> Option<(GoodId, f64)> {
+    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g))));
+    waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > content_to_wait(look, h.months as f64))
 }
 
 /// Pays whoever holds the plots along a street for so many square metres, unless they are
