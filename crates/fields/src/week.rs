@@ -471,15 +471,16 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
         let a_year = DAYS as f64 / 30.0 / known_for;
         // What somebody would have to lie in his store is no use of a year: he wants it once.
-        let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64()) + (l.lacking() - l.to_keep).at_least_none().to_f64()) * a_year;
+        let lacks = line.map_or(0.0, |l| (l.lacking() - l.to_keep).at_least_none().to_f64()) * a_year;
+        let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64())) * a_year + lacks;
         let brings = line.map_or(0.0, |l| (l.came - l.went).to_f64()) * a_year;
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
         // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, so it counts for no more
         // than a month beside them.
         let begins = tf.goes[k] < 0.0 || known_for < 0.9;
         let year = |was: f32, now: f64| if begins { now } else { was as f64 + (now - was as f64) / (weeks + 4.0).min(DAYS as f64 / 7.0) };
-        let (goes, carts) = (year(tf.goes[k], takes), year(tf.carts[k], brings));
-        (tf.goes[k], tf.carts[k]) = (goes as f32, carts as f32);
+        let (goes, carts, in_vain) = (year(tf.goes[k], takes), year(tf.carts[k], brings), year(tf.in_vain[k], lacks));
+        (tf.goes[k], tf.carts[k], tf.in_vain[k]) = (goes as f32, carts as f32, in_vain as f32);
         // What will still lie there of the last harvest comes to market beside the next.
         let lies = &tf.lies[k];
         let over = if lies.every > 0.0 && lies.weeks.is_finite() { (lies.weeks - lies.until).max(0.0) * 7.0 / DAYS as f64 * goes } else { 0.0 };
@@ -494,7 +495,22 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
             // Of wood, milk and fish more comes from elsewhere than from these fields, and of oil and cake from the mills.
             1.0
         };
+        // The town spends as much on the little there is as on plenty. But what was lacking at a penny is not lacking at a pound: whoever goes without
+        // buys of it only as far as he has offered, and nobody pays more than the keenest of them. As long as all that was asked for
+        // in vain counted as sold, cotton at eight pounds a tonne was reckoned at sixty thousand where one rich buyer would have taken
+        // any amount at eight, and the field was let for what a town is worth. How long the barns last is another question, and there
+        // those who go without count with all that they want: whoever put this figure in the place of that one kept too little corn.
+        let fetches = if share <= 1.0 {
+            share
+        } else {
+            let (sold, now) = ((goes - in_vain).max(0.0), line.and_then(|l| l.price.or(l.slow)).map_or(0.0, Price::to_f64));
+            let buys = |dearer: f64| sold / dearer + line.map_or(0.0, |l| l.lacking_at(Amount::from_f64(in_vain), now * dearer, None));
+            let (mut lo, mut hi) = (1.0, share);
+            for _ in 0..24 { let mid = maths::sqrt(lo * hi); if buys(mid) > goes / share { lo = mid } else { hi = mid } }
+            hi
+        };
         tf.crowd[k] += (share as f32 - tf.crowd[k]) * prices::A_WEEK;
+        tf.fetches[k] += (fetches as f32 - tf.fetches[k]) * prices::A_WEEK;
     }
 }
 

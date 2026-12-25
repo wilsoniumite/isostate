@@ -97,8 +97,8 @@ pub(crate) fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             let road = rows.farms[i].road;
             let share = 1.0 - tf.stays(from);
             let days = (1.0 + road.km as f64 / look.given(&CART_KM_DAY)) * share;
-            let sweet = tf.price(c.from) * tf.crowd[from] as f64 * maths::exp(-good.spoils_a_day * days) - road.tonne as f64 * good.weight_t * share;
-            let sells = |k: u16| crate::week::net(look, lay, tf, k, road.tonne) * tf.crowd[k as usize] as f64;
+            let sweet = tf.price(c.from) * tf.fetches[from] as f64 * maths::exp(-good.spoils_a_day * days) - road.tonne as f64 * good.weight_t * share;
+            let sells = |k: u16| crate::week::net(look, lay, tf, k, road.tonne) * tf.fetches[k as usize] as f64;
             if worth(look, town, c, &sells, tf.wage as f64).is_some_and(|w| w > sweet) { made += gives; }
         }
         let share = if all > 0.0 { (made / all) as f32 } else { 0.0 };
