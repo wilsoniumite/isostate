@@ -336,7 +336,11 @@ impl Works {
             let ways = || w.coming.iter().map(|c| c.recipe).chain(w.lines.iter().map(|l| l.recipe)).chain(w.later.iter().map(|l| l.step.recipe));
             let pits = |g: GoodId| self.firms[w.firm].works.iter().any(|o| *o != id && self.works[*o].good == g && self.works[*o].founded == w.founded);
             let its_own = |g: GoodId| ways().any(|r| look.facts.recipes[r].main() == g) || pits(g);
-            let goes_into = |g: GoodId| ways().any(|r| { let r = &look.facts.recipes[r]; r.main() != g && r.takes.iter().any(|t| t.0 == g) });
+            let takes = |r: RecipeId, g: GoodId| { let r = &look.facts.recipes[r]; r.main() != g && (r.takes.iter().any(|t| t.0 == g) || r.fuels.contains(&g)) };
+            let goes_into = |g: GoodId| ways().any(|r| takes(r, g));
+            // And so is a pit that was begun for the furnace of the same day.
+            let dug_for = w.lode.is_some() && self.firms[w.firm].works.iter().filter(|o| **o != id).map(|o| &self.works[*o]).any(|o| o.founded == w.founded && o.stands_or_rises() && o.coming.iter().map(|c| c.recipe).chain(o.lines.iter().map(|l| l.recipe)).any(|r| takes(r, w.good)));
+            if dug_for { continue; }
             for (n, c) in w.coming.iter().enumerate() {
                 let Some(project) = c.project else { continue };
                 let Some(line) = look.board.projects.get(project) else { continue };

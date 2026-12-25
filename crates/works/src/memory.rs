@@ -564,6 +564,7 @@ impl Workplace {
     /// But a row of small pits lies where the ore is, however few dig there.
     pub fn has_ground(&self) -> bool { !self.small || self.lode.is_some() }
 
+    pub fn stands_or_rises(&self) -> bool { self.state != WorksState::Gone && !self.is_cold() || self.state == WorksState::Rising }
     pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
     /// No fire is lit anywhere in it.
     pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
