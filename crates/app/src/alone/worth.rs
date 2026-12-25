@@ -39,6 +39,9 @@ cost beside the first day; coin and notes a head; works that stand and what they
   --goods N           at each column: the N goods of which homes use most, each by itself (default 40)
   --ways N            at each column: the N things of which most is made, and which share by which way (default 40)
   --works N           at each column: the N trades with most works: how many, what they could do, wish and do (default 40)
+  --now               lives nothing, and says of the evening as it stands where the hours are: ages, the year of work by
+                      custom, and of each way of living what its people could do and what they do with it
+  --show LIST         every month: how it stands with these goods in the market of every town
   --keep-at LIST      puts the world away on the evening before the first day of these years
   --keep NAME         under this name, with the year behind it
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
@@ -435,6 +438,52 @@ fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Mo
     }
 }
 
+/// Where the hours are on an evening.
+fn hours_now(world: &World) {
+    let board = world.board();
+    let people: f64 = board.towns_alive().map(|t| f64::from(t.1.everybody())).sum();
+    let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
+    println!("{}: {people:.0} people", written(world.today()));
+    let of = |f: &dyn Fn(&board::LivingLine) -> f64| board.towns_alive().filter_map(|(t, line)| board.living.get(t).map(|l| f(l) * f64::from(line.everybody()))).sum::<f64>() / people;
+    println!("  the year of work by custom, hours {:.0}: {:.2} a day on {:.0} days, off for the church {:.1}, on Mondays {:.1}, Saturdays {:.1}, holidays {:.1}; as it is {:.0} hours", of(&|l| l.year.all()), of(&|l| l.year.hours as f64), of(&|l| l.year.days()),
+        of(&|l| l.year.church as f64), of(&|l| l.year.mondays as f64), of(&|l| l.year.saturdays as f64), of(&|l| l.year.holidays as f64), of(&|l| l.works.all()));
+    let ages: Vec<f64> = (0..20).map(|k| board.towns_alive().filter_map(|(t, _)| board.living.get(t)).map(|l| (l.ages[k][0] + l.ages[k][1]) as f64).sum::<f64>()).collect();
+    println!("  by age, in 100: {}", ages.iter().enumerate().take(17).map(|(k, n)| format!("{} {:.1}", k * 5, 100.0 * n / people)).collect::<Vec<_>>().join(", "));
+    const WHAT: [&str; 14] = ["able.hands", "able.own", "able.other", "kitchen", "able.house", "hours.own", "hours.other", "own.hours", "bench.hours", "own.idle", "rests", "rest", "own.hour", "bench.an_hour"];
+    println!("  {:<10}{:>8}{:>8}{:>8}{:>8} | hours a head and year:{}", "lives by", "people", "grown", "hands", "looking", WHAT.iter().map(|w| format!("{w:>14}")).collect::<String>());
+    let mut rows: BTreeMap<usize, ([f64; 4], [f64; 14])> = BTreeMap::new();
+    for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
+        let heads = (g.women + g.men + g.children) as f64;
+        for k in [g.lives_on as usize, 99] {
+            let row = rows.entry(k).or_default();
+            for (a, b) in row.0.iter_mut().zip([heads, (g.women + g.men) as f64, (g.at_work + g.looking) as f64, g.looking as f64]) { *a += b; }
+            for (n, (a, w)) in row.1.iter_mut().zip(WHAT).enumerate() {
+                let x = has.get(w).copied().unwrap_or(0.0);
+                *a += if n == 0 { x } else if n >= 10 { x * heads } else if n == 8 { x / books::WORKING_DAYS as f64 * days } else { x * days };
+            }
+        }
+    }
+    for (k, (a, b)) in rows {
+        let name = board::LIVINGS.get(k).map_or("all".to_string(), |l| format!("{l:?}").to_lowercase());
+        println!("  {name:<10}{:>8.0}{:>8.0}{:>8.0}{:>8.0} |                       {}", a[0], a[1], a[2], a[3], b.iter().enumerate().map(|(n, x)| { let x = x / a[0].max(1.0); if n >= 11 { format!("{:>14.3}", 1e3 * x) } else if n == 0 || n == 10 { format!("{x:>14.3}") } else { format!("{x:>14.1}") } }).collect::<String>());
+    }
+}
+
+/// How it stands with some goods in every town that has a market for them.
+fn stalls(world: &World, goods: &[GoodId]) {
+    let (board, facts) = (world.board(), world.facts());
+    let p = |x: Option<Price>| x.map_or("-".to_string(), |p| format!("{:.3}", p.to_f64()));
+    println!("{}: last price, going, of three years, turned away at; a month: offered, sold, unmet, short, given, used, came, went; in all stores; costs", written(world.today()));
+    for g in goods {
+        for (town, line) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
+            let l = &board.wares[(town, facts.ware(Ware::Good(*g)))];
+            println!("  {:<18}{:<14}{:>10}{:>10}{:>10}{:>10} |{} |{:>12.2}{:>10}", facts.goods[*g].name, line.name, p(l.price), p(l.going), p(l.slow), p(l.turned_away),
+                [l.offered, l.sold, l.unmet, l.short, l.made, l.used, l.came, l.went].map(|x| format!("{:>10.2}", x.to_f64())).concat(), l.stored.to_f64(), p(board.costs[(town, *g)].cost));
+        }
+    }
+}
+
 /// The first prices lie beside a world that was put away.
 fn beside(file: &Path) -> PathBuf { file.with_extension("first") }
 
@@ -467,9 +516,12 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let keep = args.text("keep")?;
     if !keep_at.is_empty() && keep.is_none() { return Err("--keep-at wants --keep NAME".to_string()); }
     let sheet = args.text("sheet")?.map(PathBuf::from);
+    let show: Vec<GoodId> = args.text("show")?.map_or(Ok(Vec::new()), |t| t.split(',').map(|n| setup.facts.good(n.trim()).ok_or_else(|| format!("there is no good {n}"))).collect::<Result<_, _>>())?;
     let edits = Edits::from(args)?;
+    let now = args.flag("now");
     args.done()?;
     let mut world = begin(&setup)?;
+    if now { return Ok(hours_now(&world)); }
     let first = prices_of(&world, &setup)?;
     super::streams::begin(&mut world);
     let mut table = Columns::default();
@@ -484,6 +536,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         n += 1;
         this.day(&world);
         if n % 30 == 15 { this.month(&world, &first); }
+        if n % 30 == 15 && !show.is_empty() { stalls(&world, &show); }
         if !world.today().is_year_end() { continue; }
         let year = world.today().year();
         this.goods(&mut world, &first);

@@ -41,7 +41,8 @@ macro_rules! setup_help {
     --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
     --take-up FILE      goes on from a world that a run put away (`iso-run worth --keep-at`), with the
-                        facts and the givens it had. Say the rest as it was said then
+                        facts and the givens it had. Say the rest as it was said then; --luck 2 and more
+                        give the years to come another run of luck
 "
     };
 }

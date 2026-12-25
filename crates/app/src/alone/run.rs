@@ -253,7 +253,10 @@ fn run(args: &mut Args) -> Result<(), String> {
 pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
     if let Some(file) = &setup.take_up {
         let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        return World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()));
+        let mut world = World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        // The same country with other weather and other people's luck from here on.
+        if setup.beginning.seed != 1 { let seed = world.seed().wrapping_add(setup.beginning.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15)); world.turn_the_luck(seed); }
+        return Ok(world);
     }
     let telling = Telling::new(setup.names());
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &telling)
