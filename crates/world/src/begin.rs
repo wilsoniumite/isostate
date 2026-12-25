@@ -273,6 +273,8 @@ impl World {
         // sorted out of.
         let ores = year.ores(&look!(self));
         for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) { r.forbidden = true; } }
+        // Whoever works up what is reaped once a year and goes bad stands still for the rest of it.
+        year.seasons.write_into(&mut here);
         // Yarn that is spun between meals fetches what those hours are worth and not a day's wage. At that a
         // weaver would spin his own, and no spinner found a buyer from the first market day on.
         let at_home = {
