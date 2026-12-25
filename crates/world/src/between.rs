@@ -38,23 +38,45 @@ struct Gone { times: people::Times, fed: f64 }
 
 impl Peopled {
     /// `danger` is how much likelier than in the best conditions of 1750 the small, the grown and the old die on the first
-    /// day, medicine and all. Where that lies years after the calendar began, life has come little by little from what was usual then to what
-    /// it is now. Tells also how many there were in every year, since whoever says how old they are says how many. When only their ages went by
-    /// the dangers of the country, and by how full the land would have been with others, 1990 on planet 7 had the ages of 590,000 people and was laid
-    /// out for 1,119,000.
+    /// day, medicine and all. Tells also how many there were in every year, since whoever says how old they are says how many.
+    ///
+    /// Where the first day lies years after the calendar began its dangers are known, and those of the years between are looked for. Of what medicine and
+    /// ideas could have taken away by then a part has reached the people of this country ([`Reached`]), and in every year before no
+    /// larger a part of what there was. The danger of 1990 divided by what medicine leaves was once laid to all the years before: then a grown man of 1840 died
+    /// nearly three times as often as one of 1750, 56 of 100 children outlived childhood in 1870 where 72 had, nobody saw a reason to plan a family, and a
+    /// woman of 1990 had 3.7 children.
     pub fn with(&self, givens: &Givens, danger: [f64; 3]) -> (people::Cohorts, Vec<f64>) {
         let Some(last) = self.years.last() else { return (people::Cohorts::begin(givens, danger, self.full), vec![self.first]) };
+        let reached: [Reached; 3] = std::array::from_fn(|k| Reached::of(danger[k], last.times.hard[k], last.times.deaths[k]));
         let mut all = people::Cohorts::begin(givens, people::USUAL, self.full);
         let each = self.first / all.heads();
         let mut people = vec![self.first];
         for (n, Gone { times: t, fed }) in self.years.iter().enumerate() {
             let by_now = (n + 1) as f64 / self.years.len() as f64;
-            let hard = std::array::from_fn(|k| maths::lerp(t.hard[k], danger[k] / last.times.deaths[k].max(1e-6), by_now));
+            let hard = std::array::from_fn(|k| reached[k].danger(t.hard[k], t.deaths[k], by_now) / t.deaths[k].max(1e-6));
             all.year(&people::Times { hard, full: how_full(all.heads() * each, *fed, self.full), ..*t });
             people.push(all.heads() * each);
         }
         (all, people)
     }
+}
+
+/// How the dangers of the first day of a later start came about.
+struct Reached {
+    /// Of what medicine and ideas could take away, the part that has come to the people of this country.
+    part: f64,
+    /// And how much harder life is there on the first day than that explains. It has become so little by little.
+    harder: f64,
+}
+
+impl Reached {
+    /// From what is so on the first day: the danger itself, how hard a usual life is by then, and what medicine and ideas could leave of the danger.
+    fn of(danger: f64, hard: f64, leaves: f64) -> Reached {
+        let part = if leaves < 1.0 { ((1.0 - danger / hard.max(1e-6)) / (1.0 - leaves)).clamp(0.0, 1.0) } else { 0.0 };
+        Reached { part, harder: danger / (hard * (1.0 - part * (1.0 - leaves))).max(1e-6) }
+    }
+    /// The danger in a year before, when such a part of all the years has gone by.
+    fn danger(&self, hard: f64, leaves: f64, by_now: f64) -> f64 { hard * maths::lerp(1.0, self.harder, by_now) * (1.0 - self.part * (1.0 - leaves)) }
 }
 
 /// Of those who could be fed, the part that is there; `full` says how near to that the country is as the calendar begins.
