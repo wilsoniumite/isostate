@@ -50,12 +50,14 @@ mod rivals;
 mod sack;
 mod seasons;
 mod sending;
+mod shops;
 mod stalls;
 mod stores;
 mod thieves;
 
 pub use gaps::{Between, Houses, Kind, Says, Yard};
 pub use given::GIVENS;
+pub use shops::Shop;
 
 use base::keep::Unreadable;
 use base::*;
