@@ -320,6 +320,9 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
                 c.hall.as_ever(look, tray);
                 let need = c.hall.need - c.hall.of_law + c.hall.mending(look) - c.hall.mending_of_law(look, force);
                 c.rate = sums::level(look, &[(c.base, 1.0)], need);
+                // Its teachers have taught for years, and the taxes of the first day are as high as that costs. They were set by a
+                // tenth of it, as if every school had opened yesterday.
+                c.grant = c.hall.of_law + c.hall.mending_of_law(look, force) + law_loans(&c, look, force);
                 let brings = sums::brings(look, c.rate) * c.base;
                 c.hall.took.add(Why::Tax, brings);
                 c.hall.asks = brings;

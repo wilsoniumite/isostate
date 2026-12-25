@@ -52,13 +52,16 @@ pub(crate) fn count_all(s: &mut State, look: &Look, opening: &board::Opening) {
     let commons = look.board.tracts.iter().map(|(id, _)| common(look, id)).sum();
     let mut all = Sums { farms, hectares, commons, ..Sums::default() };
     let mut rooms = vec![0.0; towns];
+    let cares: &[GoodId] = look.facts.want(crate::services::CARE).map_or(&[], |w| &look.facts.find.serves[w]);
     for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none()) {
         let folk = opening.year.get(g.town.index()).and_then(|y| y.folk.iter().find(|f| f.lives == g.lives_on && f.trade == g.trade));
         let price = |good: GoodId| crate::hall::price(look, g.town, good).unwrap_or(0.0);
         let bought = folk.map_or(0.0, |f| f.uses.iter().map(|(good, n)| n * price(*good)).sum::<f64>()) * sums::heads(g);
+        // What of it goes to doctors and nurses, for where the law pays that back.
+        let care = folk.map_or(0.0, |f| f.uses.iter().filter(|u| cares.contains(&u.0)).map(|(good, n)| n * price(*good)).sum::<f64>()) * sums::heads(g);
         let there = council::there(s, look, g.town);
         let due = sums::due(look, g, 0.0, &InForce::default(), 0.0, &s.wide, &there, [0.0; 2]);
-        all.count(look, g, &due, [bought, 0.0]);
+        all.count(look, g, &due, [bought, care]);
         rooms[g.town.index()] += folk.map_or(0.0, |f| f.rooms) * sums::heads(g);
     }
     // No more rooms pay than stand.
