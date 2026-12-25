@@ -363,6 +363,18 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
     out.push(format!("   one more at the table costs {:.2} pounds a year, a journeyman's hours of a year {:.2}", sum(&|w| w.keep) / with.len().max(1) as f64, paid / own.max(1e-9) * 2800.0));
     out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.keep).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
+    // Those in which hired hands do what others do at home, and those in rooms that are hired.
+    let mut bench: Vec<(&str, u32)> = Vec::new();
+    for l in there.iter().flat_map(|w| &w.lines).filter(|l| l.cold.is_none()) {
+        let r = &look.facts.recipes[l.recipe];
+        if !r.name.ends_with("+hired_hands") { continue; }
+        let good = look.facts.goods[r.main()].name.as_str();
+        match bench.iter_mut().find(|b| b.0 == good) { Some(b) => b.1 += l.count, None => bench.push((good, l.count)) }
+    }
+    bench.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let many: u32 = bench.iter().map(|b| b.1).sum();
+    out.push(format!("   {many} shops have done by hired hands what others do at home: {}", bench.iter().take(14).map(|b| format!("{} {}", b.0, b.1)).collect::<Vec<_>>().join(", ")));
+    out.push(format!("   {:.0} rooms are hired by them", there.iter().map(|w| w.rents).sum::<f64>()));
     // Of the shops, those whose masters live by the trade, and what the owners live on.
     let mut lives: Vec<(String, f64)> = Vec::new();
     for w in &with {
