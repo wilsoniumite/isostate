@@ -9,6 +9,7 @@
 //! | `{0:bare}` | a number without its unit |
 //! | `{0:low}`, `{0:cap}` | with a small or a large first letter |
 //! | `{0\|person\|people}` | the word that goes with so many |
+//! | `[{0} bridges hurt. ]` | nothing at all, where its first argument is nought or was not given |
 //!
 //! Two things are put right by themselves, as far as the language's own file asks for it.
 //! A common noun loses its capital inside a sentence ("opened, making Wheat" becomes
@@ -16,6 +17,7 @@
 //! a line `one.<word>`.
 
 use base::*;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 /// The files under `words/<language>/`, read into one list: `good.wheat`, `news.head.…`,
@@ -84,6 +86,7 @@ impl Words {
     }
 
     fn fill(&self, phrase: &str, args: &[Arg], named: &dyn Named) -> String {
+        let phrase = &*without_noughts(phrase, args);
         let mut out = String::with_capacity(phrase.len() + 24);
         let mut rest = phrase;
         while let Some(open) = rest.find('{') {
@@ -202,6 +205,26 @@ impl Words {
         text
     }
     pub fn month(&self, month: Month) -> &str { self.get(MONTHS[month.0 as usize % 12]) }
+}
+
+/// The phrase without its parts in square brackets of which there is none to tell, and without the
+/// brackets of the others.
+fn without_noughts<'a>(phrase: &'a str, args: &[Arg]) -> Cow<'a, str> {
+    if !phrase.contains('[') { return Cow::Borrowed(phrase); }
+    let is_some = |part: &str| {
+        let digits: String = part.split_once('{').map_or("", |p| p.1).chars().take_while(char::is_ascii_digit).collect();
+        // Under a half is written as nought.
+        digits.parse::<usize>().ok().and_then(|n| args.get(n)).is_some_and(|a| count_of(a).is_none_or(|n| n.abs() >= 0.5))
+    };
+    let (mut out, mut rest) = (String::with_capacity(phrase.len()), phrase);
+    while let Some((before, (part, after))) = rest.split_once('[').and_then(|(b, r)| Some((b, r.split_once(']')?))) {
+        out.push_str(before);
+        if is_some(part) { out.push_str(part); }
+        rest = after;
+    }
+    out.push_str(rest);
+    out.truncate(out.trim_end().len());
+    Cow::Owned(out)
 }
 
 /// Reads a file's lines, whether written flat or in tables, into one list.

@@ -10,7 +10,7 @@
 //! ones weigh as much as a cold and a warm one. Here snow and palms are multiplied, so a
 //! region without one of them gets nothing for the other.
 
-use super::{Sheet, USUAL_KM, off_the_poles, rectangle, region_at};
+use super::{Sheet, off_the_poles, rectangle, region_at, usual_km};
 use crate::place::{PALMS_ASK_C, SNOW_LIES_C, climate, lat_lon, rain_of, v3, warmth_of};
 use crate::{Climate, LatLon, Planet, Region, Water, Way};
 use base::*;
@@ -50,8 +50,9 @@ struct Seen {
 pub(crate) fn offer(planet: &Planet, all: &Catalogue) -> Region {
     let n = planet.net.len();
     let radius_km = planet.settings.radius_km;
+    let usual = usual_km(radius_km);
     if n == 0 {
-        return rectangle(LatLon { lat: 40.0, lon: 0.0 }, USUAL_KM[0], USUAL_KM[1]);
+        return rectangle(LatLon { lat: 40.0, lon: 0.0 }, usual[0], usual[1]);
     }
     let every = (n / SAMPLE).max(1);
     let seen: Vec<Seen> = (0..n / every).into_par_iter().map(|i| look(planet, i * every)).collect();
@@ -75,7 +76,7 @@ pub(crate) fn offer(planet: &Planet, all: &Catalogue) -> Region {
             let r = maths::sqrt(1.0 - z * z);
             let turn = golden * i as f64;
             let at = lat_lon(Way([(r * maths::cos(turn)) as f32, (r * maths::sin(turn)) as f32, z as f32]));
-            let at = off_the_poles(at, radius_km, USUAL_KM);
+            let at = off_the_poles(at, radius_km, usual);
             (judge(at), at)
         })
         .collect();
@@ -93,7 +94,7 @@ pub(crate) fn offer(planet: &Planet, all: &Catalogue) -> Region {
                 let sheet = Sheet::at(at, radius_km);
                 let mut better = None;
                 for (x, y) in [(step, 0.0), (0.0, step), (-step, 0.0), (0.0, -step)] {
-                    let to = off_the_poles(lat_lon(sheet.way(x, y)), radius_km, USUAL_KM);
+                    let to = off_the_poles(lat_lon(sheet.way(x, y)), radius_km, usual);
                     let w = judge(to);
                     if w > worth + 1e-9 {
                         worth = w;
@@ -147,7 +148,8 @@ fn look(planet: &Planet, p: usize) -> Seen {
 /// How good a region of the usual size round a middle would be, up to a little over 10.
 fn worth(middle: LatLon, radius_km: f64, seen: &[Seen], key: &[(OreId, Vec<[f64; 3]>)], every: usize) -> f64 {
     let sheet = Sheet::at(middle, radius_km);
-    let inside = |w: [f64; 3]| sheet.km(w).is_some_and(|(x, y)| x.abs() * 2.0 <= USUAL_KM[0] && y.abs() * 2.0 <= USUAL_KM[1]);
+    let usual = usual_km(radius_km);
+    let inside = |w: [f64; 3]| sheet.km(w).is_some_and(|(x, y)| x.abs() * 2.0 <= usual[0] && y.abs() * 2.0 <= usual[1]);
     let mut climates = [0u32; 11];
     let (mut points, mut land, mut snow, mut palms, mut level, mut rivers) = (0u32, 0u32, 0u32, 0u32, 0u32, 0u32);
     for s in seen {

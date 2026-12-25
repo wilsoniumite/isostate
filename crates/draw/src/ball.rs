@@ -24,6 +24,9 @@ struct Thread { a: [f32; 4], b: [f32; 4], ink: [f32; 4] }
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct GlobeRow { to_window: [[f32; 4]; 4], middle: [f32; 4], sun: [f32; 4], ahead: [f32; 4], right: [f32; 4], up: [f32; 4], dots: [f32; 4] }
 
+/// The flat map, and the same once more beyond each of its ends (`ball.wgsl`).
+const COPIES: u32 = 3;
+
 const RIVER: [f32; 3] = [0.36, 0.60, 0.80];
 const FRAME: [f32; 3] = [0.93, 0.72, 0.36];
 
@@ -78,7 +81,7 @@ impl Globe {
             run.set_pipeline(&pipes.ball);
             run.set_vertex_buffer(0, k.points.slice(..));
             run.set_index_buffer(k.corners.slice(..), wgpu::IndexFormat::Uint32);
-            run.draw_indexed(0..k.many, 0, 0..1);
+            run.draw_indexed(0..k.many, 0, 0..if k.ball.flat { COPIES } else { 1 });
         }
         if k.all > 0 {
             run.set_pipeline(&pipes.thread);
@@ -105,18 +108,21 @@ fn put_down(card: &Card, ball: &Arc<Ball>) -> OnCard {
     let whole = mesh.corners.len() / 3 * 3;
     let corners = if mesh.corners[..whole].iter().all(|c| *c < last) { &mesh.corners[..whole] } else { &[] };
 
+    // Along the flat map each stands once in every copy of it.
+    let round = ball.radius_km * std::f32::consts::TAU;
+    let beyond: &[f32] = if ball.flat { &[-round, 0.0, round] } else { &[0.0] };
     let mut threads: Vec<Thread> = Vec::new();
-    for (line, wide) in &ball.rivers {
+    for (east, (line, wide)) in beyond.iter().flat_map(|e| ball.rivers.iter().map(move |r| (e, r))) {
         // A spring is thinner than a mouth.
         let n = line.len().saturating_sub(1).max(1) as f32;
         for (k, w) in line.windows(2).enumerate() {
-            let at = |p: [f32; 3], t: f32| [p[0], p[1], p[2], wide * (0.45 + 0.55 * t)];
+            let at = |p: [f32; 3], t: f32| [p[0] + east, p[1], p[2], wide * (0.45 + 0.55 * t)];
             threads.push(Thread { a: at(w[0], k as f32 / n), b: at(w[1], (k + 1) as f32 / n), ink: [RIVER[0], RIVER[1], RIVER[2], 0.7] });
         }
     }
     let rivers = threads.len() as u32;
-    for w in ball.frame.windows(2) {
-        let at = |p: [f32; 3]| [p[0], p[1], p[2], 0.0];
+    for (east, w) in beyond.iter().flat_map(|e| ball.frame.windows(2).map(move |w| (e, w))) {
+        let at = |p: [f32; 3]| [p[0] + east, p[1], p[2], 0.0];
         threads.push(Thread { a: at(w[0]), b: at(w[1]), ink: [FRAME[0], FRAME[1], FRAME[2], 1.8] });
     }
     OnCard {

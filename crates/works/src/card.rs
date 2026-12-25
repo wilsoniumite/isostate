@@ -180,6 +180,11 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.outlay", t.outlay, Unit::Pounds));
         out.push(number("works.back", t.back, Unit::ShareAYear));
         out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
+        // What is told of it: what it has kept since the day on which it was to stand, beside what was promised.
+        if let Some(p) = w.promised.as_ref().filter(|p| p.in_all.1 > 0.25 && p.takes > 0.0) {
+            out.push(number("works.was_to_keep", p.earns, Unit::PoundsAYear));
+            out.push(number("works.has_kept", p.in_all.0 / p.in_all.1, Unit::PoundsAYear));
+        }
     }
     if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);
@@ -306,8 +311,13 @@ fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     kinds.sort_unstable();
     kinds.dedup();
     for kind in kinds {
-        let hopes = f.temper.hopes_of(look.givens, key_of(kind));
-        if (hopes - 1.0).abs() > 0.005 { out.push(fact("works.firm.hopes", Value::Said(Said::new("works.firm.hopes_of").with(Arg::Phrase(Word::from(format!("family.{kind}")))).with(Arg::Number(hopes, Unit::Ratio))))); }
+        let hopes = all.hopes_of(look, &f.temper, f.home, board::LivesOn::Business, Some(id), key_of(kind));
+        if (hopes - 1.0).abs() <= 0.005 { continue; }
+        let came = 1.0 + all.came_of(look, f.home, board::LivesOn::Business, Some(f), key_of(kind));
+        // Of the works of others and of its own it has the one part, and from its founder the other.
+        let parts = if (came - 1.0).abs() > 0.005 { vec![(Word::new("works.firm.temper"), hopes / came.max(1e-9)), (Word::new("works.firm.heard"), came)] } else { Vec::new() };
+        let said = Said::new("works.firm.hopes_of").with(Arg::Phrase(Word::from(format!("family.{kind}")))).with(Arg::Number(hopes, Unit::Ratio));
+        out.push(Block::Fact(Fact { term: Word::new("works.firm.hopes"), value: Value::Said(said), parts, measure: None }));
     }
     // What its works that stand cold have taught it.
     let fears = f.fears(look);

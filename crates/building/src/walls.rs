@@ -106,7 +106,8 @@ impl Building {
         // By the streets it happened to; and what it did to bridges.
         let mut by_side: BTreeMap<Streets, f64> = BTreeMap::new();
         let mut at_bridges: BTreeMap<TownId, f64> = BTreeMap::new();
-        let mut houses = 0u32;
+        // Houses that stood in the water, and those of them that fell.
+        let (mut houses, mut fell) = (0u32, 0u32);
         if !f.held {
             let mut each: BTreeMap<(TownId, BuildId), f64> = BTreeMap::new();
             for low in cost::low_streets(look, f.reach, rise) {
@@ -114,14 +115,17 @@ impl Building {
                 let town = streets.town;
                 if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let (falls, wet) = cost::wet_house(look, low.deep_m);
-                for h in &look.land.streets[low.what].houses {
+                let street = &look.land.streets[low.what];
+                for h in &street.houses {
                     let one = *each.entry((town, h.build)).or_insert_with(|| cost::build(look, town, h.build, 1.0).map_or(0.0, |b| b.coin));
-                    let worth = one * h.count as f64;
+                    let gone = cost::river_takes(look, street, h, falls);
                     houses += h.count;
-                    *by_side.entry(streets).or_default() += worth * (falls + (1.0 - falls) * wet);
+                    fell += gone;
+                    let mended = one * (h.count - gone) as f64 * wet;
+                    *by_side.entry(streets).or_default() += one * gone as f64 + mended;
                     let by = cost::wet_wear(wet);
                     let row = RowToMend { row: h.row(), work: 0.0, by: [by, by] };
-                    self.make_good(look, tray, town, h.owner, h.build, Minded::Houses(low.what, h.owner), worth * (1.0 - falls) * wet, vec![row]);
+                    self.make_good(look, tray, town, h.owner, h.build, Minded::Houses(low.what, h.owner), mended, vec![row]);
                 }
             }
             for low in cost::low_sites(look, f.reach, rise) {
@@ -193,9 +197,10 @@ impl Building {
                 .with(Arg::Number(f.ha as f64, Unit::Hectares))
                 .with(Arg::Number(houses as f64, Unit::Count))
                 .with(Arg::Number(bridges as f64, Unit::Count))
-                .with(Arg::Coin(Coin::from_f64(all))),
+                .with(Arg::Coin(Coin::from_f64(all)))
+                .with(Arg::Number(fell as f64, Unit::Count)),
             because: Some(Said::new("building.flood.water")),
-            // Beside the pay of ten people for a year, like everything built.
+            // What it cost beside the pay of ten people for a year, like everything built.
             weight: if year > 0.0 { maths::sqrt(all / year / 10.0) as f32 } else { 0.5 },
         });
     }

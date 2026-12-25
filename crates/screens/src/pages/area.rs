@@ -28,7 +28,7 @@ type Upto = [Option<Day>; 2];
 
 impl Lines {
     pub fn waits(&self) -> bool { self.0.borrow().coming.is_some() }
-    fn get(&self, c: &Ctx, area: &Arc<Area>) -> Option<Arc<Vec<Points>>> {
+    pub(super) fn get(&self, c: &Ctx, area: &Arc<Area>) -> Option<Arc<Vec<Points>>> {
         let last = [c.record.last(), c.record.last_again()];
         let mut inner = self.0.borrow_mut();
         if let Some((number, to, later)) = &inner.coming {
@@ -48,6 +48,9 @@ impl Lines {
     }
 }
 
+/// The sum of which a line is drawn.
+pub(crate) fn which(c: &Ctx) -> usize { SUMS.iter().position(|s| s.0 == c.st.put("area.sum")).unwrap_or(0) }
+
 pub(crate) fn page(c: &Ctx) -> El<Act> {
     let Some(area) = &c.run.area else { return column(8.0, vec![heading(c.w("area")), small(c.w("area.none")), tipped(c.w("area.draw"), Act::DrawArea, tip("area.draw"))]) };
     let b = c.board();
@@ -60,7 +63,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let ha = km2 * 100.0;
     let used = [("area.fields", sums[2]), ("area.grass", sums[3]), ("area.woods", sums[4]), ("area.else", (ha - sums[2] - sums[3] - sums[4]).max(0.0))];
     out.push(bar(used.iter().enumerate().map(|(i, (w, n))| (*n, inks::part(i), Some(tip(*w).number(n / ha.max(1e-9), Unit::Share)))).collect(), 12.0));
-    let which = SUMS.iter().position(|s| s.0 == c.st.put("area.sum")).unwrap_or(0);
+    let which = which(c);
     for (n, (word, unit)) in SUMS.iter().enumerate() {
         // A click draws its line.
         let name = El::Term { text: c.w(word), look: if n == which { TextLook::Heading } else { TextLook::Body }, tip: tip(*word), act: Some(Act::Put("area.sum".to_string(), word.to_string())) };
@@ -76,11 +79,16 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         None => out.push(faint(c.w("card.asked"))),
     }
 
-    let mut towns: Vec<(TownId, u32)> = b.towns_alive().filter(|(_, t)| area.holds(t.middle)).map(|(id, t)| (id, t.people)).collect();
-    towns.sort_by_key(|t| std::cmp::Reverse(t.1));
+    let mut towns: Vec<(TownId, f64, f64)> = area.towns().filter_map(|(id, share)| Some((id, share, f64::from(b.towns.get(id).filter(|t| t.gone.is_none())?.people) * share))).collect();
+    towns.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
     if !towns.is_empty() {
         out.push(term(c.w("area.towns"), TextLook::Heading, tip("area.towns")));
-        out.extend(towns.iter().take(8).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num(f64::from(*n), Unit::Count)))));
+        out.extend(towns.iter().take(8).map(|(t, share, n)| {
+            let people = Arg::Number(n.round(), Unit::Count);
+            // One that the line cuts through says how much of it is meant.
+            let text = if *share < 0.995 { c.say(&Said::new("area.part_of_town").with(people).with(Arg::Number(*share, Unit::Share))) } else { c.num(n.round(), Unit::Count) };
+            pair(thing_link(c, Thing::Town(*t)), small(text))
+        }));
     }
     let mut works: Vec<(WorksId, f32)> = b
         .works

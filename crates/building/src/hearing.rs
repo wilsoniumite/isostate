@@ -298,6 +298,9 @@ impl Building {
             _ => None,
         };
         if let Some((what, said)) = told {
+            // How far a way goes says how much of a piece of news it is, for whoever weighs it.
+            let metres = |l: &LinkId| look.ways.links.get(*l).map_or(0.0, |l| l.length_m as f64);
+            let km = if p.links.is_empty() { p.link.iter().map(metres).sum::<f64>() } else { p.links.iter().map(metres).sum() } / 1000.0;
             let mut of = vec![Thing::Project(p.id), Thing::Town(p.town)];
             of.extend(p.link.map(Thing::Link));
             of.extend(p.site().map(Thing::Site));
@@ -308,7 +311,7 @@ impl Building {
                 what,
                 of,
                 at: p.at(look),
-                said: said.with(p.what_arg()).with(Arg::Town(p.town)).with(Arg::Coin(p.spent)),
+                said: { let said = said.with(p.what_arg()).with(Arg::Town(p.town)).with(Arg::Coin(p.spent)); if km > 0.0 { said.with(Arg::Number(km, Unit::Kilometres)) } else { said } },
                 because: Some(p.plan.why.clone()),
                 weight: p.weight(look),
             });

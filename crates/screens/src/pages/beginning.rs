@@ -46,6 +46,11 @@ impl Choices {
 /// about the last decades. So it stands on the page itself.
 const AFTER_TODAY: &str = "knowing::given::AFTER_TODAY";
 
+/// From this year on a country opens well and comes apart within two years, and new land goes hungry: known, and not mended yet
+/// (`OPEN.md`, "A later beginning"). Whoever chooses one should know it before he waits for it. These two lines go when
+/// those are mended.
+const DOES_NOT_HOLD_FROM: i32 = 1890;
+
 const STARTS: [(Start, &str); 3] = [(Start::HalfSettled, "begin.half_settled"), (Start::Settled, "begin.settled"), (Start::NewLand, "begin.new_land")];
 
 impl State {
@@ -82,6 +87,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let after = game::all_givens().into_iter().find(|g| g.key == AFTER_TODAY).map_or(1.0, |g| b.givens.get(g));
     let mut kids = vec![
         row(12.0, starts),
+        if b.start == Start::NewLand { small(st.w("begin.new_land.yet")) } else { El::Nothing },
         El::Rule,
         pair(term(st.w("begin.year"), TextLook::Body, tip("begin.year")), body(b.year.to_string())),
         El::Slider {
@@ -93,6 +99,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
             act: |to| Act::BeginSetting("year".to_string(), to),
         },
         small(st.w(if b.year > calendar::FIRST_YEAR { "begin.year.guess" } else { "begin.year.first" })),
+        if b.year >= DOES_NOT_HOLD_FROM { small(st.w("begin.year.late")) } else { El::Nothing },
         pair(term(st.w("begin.full"), TextLook::Body, tip("begin.full").number(b.full, Unit::Ratio)), body(st.words.number(b.full, Unit::Share))),
         // England in 1750 stands at 1, and the mark shows it.
         El::Slider { id: id("begin.full"), lo: 0.2, hi: 2.0, at: b.full, ticks: vec![(1.0, inks::gold())], act: |to| Act::BeginSetting("full".to_string(), to) },
