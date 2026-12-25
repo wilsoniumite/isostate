@@ -876,13 +876,15 @@ impl Shelf {
         let others = self.beside(kit, h, main.0);
         let mut line = WishLine { good: k.good, want: WantId::new(main.0), steps: [WishStep::default(); WISH_STEPS] };
         let mut pounds = all * 4.0;
+        // What of each group is the same at every price.
+        let who: Vec<(&Group, f64, f64, f64)> = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| (g, g.homes(), would_open(kit, g, k), g.wants[main.0].ln_dear())).collect();
         for step in &mut line.steps {
             let among = self.among(ctx, main.0, pounds * own / main.1, (liking, self.most(kit, h)), &others);
             let (mut many, mut homes) = (0.0, 0.0);
-            for g in groups.iter().filter(|g| g.ln_worth != 0.0) {
-                let (measures, share) = self.a_year(kit, g, main, &among, would_open(kit, g, k), g.wants[main.0].ln_dear());
+            for &(g, their, open, ln_dear) in &who {
+                let (measures, share) = self.a_year(kit, g, main, &among, open, ln_dear);
                 many += measures;
-                homes += g.homes() * share;
+                homes += their * share;
             }
             *step = WishStep { pounds: pounds as f32, many: many as f32, homes: homes as f32 };
             pounds /= 2.0;
