@@ -430,6 +430,10 @@ pub struct WareLine {
     /// town (`trade`).
     pub carried: Amount,
     pub to_carry: Amount,
+    /// Of what was sold and of `unmet`, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
+    /// merchant's shelf (`market::TO_KEEP`).
+    pub kept: Amount,
+    pub to_keep: Amount,
     /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
@@ -715,9 +719,9 @@ pub struct GroupLine {
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
-    /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through: lent safely,
-    /// lent on a venture, and put into shares ([`judging::On`]).
-    pub loses: [f32; 3],
+    /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
+    /// lent on a venture, put into shares, and let others have on trust ([`judging::On`]).
+    pub loses: [f32; judging::ON.len()],
 }
 
 /// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
@@ -938,6 +942,26 @@ pub struct LivingLine {
     pub about: About,
     /// The share of all homes that are joined to the pipe or the wire for each such good.
     pub joined: Vec<(GoodId, f32)>,
+    /// By way of living, what the homes have been through, a mean for one of them. Together with what works, banks and merchants
+    /// have been through the town tells it to others ([`crate::Telling`]).
+    pub lived: [judging::Told; LIVINGS.len()],
+    pub larder: Larder,
+}
+
+/// What the homes of a town have in their larders and what they fear, the mean by heads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Larder {
+    /// Weeks' use of corn and flour that lie there, and that they would have at the usual price.
+    pub has: f32,
+    pub would: f32,
+    /// For how many weeks of a year they reckon to go short of bread; and what of that comes of hearing how it went in other
+    /// towns: below nought where those have it easier.
+    pub fears: f32,
+    pub heard: f32,
+    /// Of the weeks that they would have, those that they would not have if they had heard of no town but their own.
+    pub for_hearsay: f32,
+    /// What the old people say of it: how often, for how long, and how dear bread is then.
+    pub said: judging::Lacks,
 }
 
 /// How the people of a town and its country spend the hours in which they are out of the house on the
@@ -1046,6 +1070,8 @@ pub struct WorksLine {
     pub tip_m3: f32,
     /// Pounds a year: sales, less everything it took.
     pub earns: f32,
+    /// How often it had no coin for what it meant to do.
+    pub broke: judging::Short,
 }
 
 impl WorksLine {
@@ -1090,6 +1116,9 @@ pub struct FirmLine {
     /// In the last year, all its works together.
     pub earned: Coin,
     pub owners: Vec<(Party, u32)>,
+    /// What it had in works and lost with them, as far as it still thinks of that, and all it owned before.
+    pub lived: judging::Risked,
+    pub had: f32,
 }
 
 /// A sort of work whose bill nobody knows before it is done.
@@ -1351,6 +1380,9 @@ pub struct BankLine {
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
     pub gone: Option<Day>,
+    /// What it had lent, safely and on ventures, and lost of it, as far as it still thinks of that; and what its owners put in.
+    pub lived: [judging::Risked; 2],
+    pub put_in: Coin,
 }
 
 impl BankLine {

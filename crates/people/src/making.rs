@@ -1284,13 +1284,19 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b
         if most <= 0.0 { continue; }
         // Those at a bench are many, and not all of them go up as far as they could for the week's yarn.
         let week = (per * runs - has).clamp(0.0, want);
-        let upto = |n: usize| week * [0.3, 0.6, 1.0, 1.0][n] + (wants[n] - week).max(0.0);
-        let step = |n: usize| {
-            let before = (0..n).map(upto).fold(0.0, f64::max);
-            (Price::from_f64((price * TIMES[n] * stair).min(most)), Amount::from_f64((upto(n) - before).max(0.0)))
+        let how = if trusted { market::TRUST_FIRST } else { market::NO_TRUST };
+        let mut bid = |upto: &dyn Fn(usize) -> f64, spend: f64, days: i32| {
+            let step = |n: usize| {
+                let before = (0..n).map(upto).fold(0.0, f64::max);
+                (Price::from_f64((price * TIMES[n] * stair).min(most)), Amount::from_f64((upto(n) - before).max(0.0)))
+            };
+            let steps = [step(0), step(1), step(2), step(3)];
+            if steps.iter().any(|s| s.1.is_some()) && (spend > 0.0 || trusted) { tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps, spend: Coin::from_f64(spend), days, pledge: None }); }
         };
-        let steps = [step(0), step(1), step(2), step(3)];
-        tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps, spend: Coin::from_f64(spend), days: if trusted { market::TRUST_FIRST } else { market::NO_TRUST }, pledge: None });
+        // The week that comes, and on a slip of its own what is to lie there beyond that.
+        let first = spend.min(week * price * TIMES[2]);
+        bid(&|n| week * [0.3, 0.6, 1.0, 1.0][n], first, how);
+        bid(&|n| (wants[n] - week).max(0.0), spend - first, how | market::TO_KEEP);
     }
 }
 

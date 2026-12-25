@@ -110,6 +110,8 @@ pub(crate) struct WantNow {
     pub free: f32,
     /// What a week's use of it is worth in the middle of a shortage, beside what it usually costs ([`crate::stores`]).
     pub hurt: f32,
+    /// How often it reckons to run short of it, for how long and at what price, as of its last week: asked at every stall.
+    pub lacks: Option<[f32; 3]>,
 }
 
 impl WantNow {
@@ -129,7 +131,7 @@ impl WantNow {
 
 impl Default for WantNow {
     fn default() -> WantNow {
-        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0 }
+        WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0, lacks: None }
     }
 }
 
@@ -223,6 +225,9 @@ pub(crate) struct Group {
     pub temper: Temper,
     /// What they have lost of coin that was out with others, and what is out now ([`crate::placed`]).
     pub lived: Lived,
+    /// Of a pound that is out for a year, what it believes to be lost before it has lost any itself, by [`judging::On`]; None until it
+    /// first asks ([`crate::placed`]).
+    pub believes: Option<[f32; judging::ON.len()]>,
     pub placed: Vec<Placed>,
     pub put_in: Vec<PutIn>,
     /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
@@ -393,6 +398,7 @@ impl Group {
             phase: who.why("days of its own").draw() as u32,
             temper: Temper::draw(givens, who, givens.get(&cost::WAITING)),
             lived: Lived::default(),
+            believes: None,
             placed: Vec::new(),
             put_in: Vec::new(),
             tight: 0.0,

@@ -193,11 +193,14 @@ impl Trade {
         // All that is on its way to this desk, whether the books have moved it in yet or not.
         let under = |good: GoodId| p.trips.iter().filter(|t| t.good == good && t.to as usize == from).map(|t| t.amount).sum::<Amount>();
         let mut handed = Vec::new();
+        // What goes to the daughter house belongs to the same owners as before, and is no loss of the old one: pounds of it.
+        let mut gave = 0.0;
         for s in self.houses[child].shelves.iter().filter(|s| s.desk as usize == d) {
             let most = look.books.has(store, s.good) - under(s.good) - p.handed_on(store, s.good);
             if most.is_some() {
                 tray.book(p.party(), 0, BookAct::Move { from: store, to: to_store, good: s.good, most, why: Why::Moved });
                 handed.push((store, s.good, most));
+                gave += most.to_f64() * s.held_at();
             }
         }
         if d == 0 {
@@ -206,7 +209,9 @@ impl Trade {
             let (new, old) = (value(&self.houses[child]), value(p));
             let most = look.books.coin(purse).share(new / (new + old).max(1e-9));
             tray.book(p.party(), 0, BookAct::Pay { from: purse, to: to_purse, most, why: Why::Founded });
+            gave += most.to_f64();
         }
+        self.houses[parent].paid_out += gave as f32;
         self.houses[parent].handed.extend(handed);
     }
 
@@ -312,6 +317,8 @@ impl Trade {
             let over = clear(look, me, purse, &others, tray);
             pay_owners(look, me, purse, over, Why::WoundUp, tray);
         }
+        // Goods of which the heir has the custom from now on: how much a week, and pounds for a measure.
+        let mut custom: Vec<(GoodId, f64, f64)> = Vec::new();
         for (n, d) in desks.iter().enumerate() {
             let (Some((_, store)), Some(heir)) = (d.open(), heir) else { continue };
             let there = if d.town == home { town } else { d.town };
@@ -332,11 +339,40 @@ impl Trade {
             goods.dedup();
             for good in goods {
                 let paid = self.houses[at].shelves.iter().find(|s| s.good == good).map_or(0.0, |s| s.paid);
+                let old = self.houses[at].find(good, n as u8).ok().map(|i| self.houses[at].shelves[i]);
                 let h = &mut self.houses[heir];
                 let s = h.shelf_for(look, good, into_desk as u8, &mut events);
                 if h.shelves[s].paid <= 0.0 {
                     h.shelves[s].paid = paid;
                 }
+                // Whoever has always bought it over this counter comes on Monday as ever, and finds another face behind it. But of a shelf that has
+                // stood half empty only half of what it meant to sell was ever sold.
+                let Some(old) = old.filter(|s| into.is_none() && into_desk == desk && s.sells > 0.0 && s.want > 0.0) else { continue };
+                let part = (lies.iter().find(|l| l.0 == good).map_or(0.0, |l| l.1.to_f64()) / old.want as f64).min(1.0);
+                if part <= 0.0 { continue; }
+                let s = &mut h.shelves[s];
+                let new = s.sells <= 0.0;
+                s.sells += (old.sells as f64 * part) as f32;
+                s.want += (old.want as f64 * part) as f32;
+                s.asked += old.want as f64 * part;
+                if s.worth <= 0.0 { s.worth = old.worth; }
+                if new { (s.lead, s.short) = (old.lead, old.short); }
+                s.stirred = look.day;
+                s.is_meant(look.day);
+                custom.push((good, old.sells as f64 * part, paid as f64));
+            }
+        }
+        // And he fetches it from where it was always fetched; where that was several towns, from each a part.
+        if let Some(heir) = heir {
+            let fetched: Vec<Shelf> = self.houses[at].shelves.iter().filter(|s| s.buys).copied().collect();
+            for old in &fetched {
+                let a_week: f64 = custom.iter().filter(|c| c.0 == old.good).map(|c| c.1 * c.2).sum::<f64>() / fetched.iter().filter(|s| s.good == old.good).count() as f64;
+                if a_week <= 0.0 { continue; }
+                let h = &mut self.houses[heir];
+                let desk = h.desk_for(look, &self.common, desks[old.desk as usize].town, tray);
+                let s = h.shelf_for(look, old.good, desk as u8, &mut events);
+                h.shelves[s].buys = true;
+                h.desks[desk].outlay += a_week as f32;
             }
         }
         if let Some(heir) = heir {
@@ -493,14 +529,25 @@ impl House {
         }
     }
 
+    /// Has it stood long enough to be asked what it lives on?
+    pub fn is_tried(&self, look: &Look) -> bool { look.day.years_since(self.since) >= look.given(&TRIED_YEARS) }
+    /// Pounds a year without which it is given up where others deal in the same.
+    pub fn has_to_gain(&self, look: &Look, common: &Common) -> f64 { wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()) * look.given(&LIVES_ON) }
+
     /// Once a year, each on its own day: does everything it does still belong together, and
     /// does it live by it?
     pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
         // What feeds one family for a year at common work.
         let living = |town: TownId| wage(look, common, town, common.labourer) * cost::year_hours(look, town);
+        // What he adds to all that his shelves mean to sell is a hope. An empty shelf goes on meaning to sell what it cannot get, and
+        // houses with four pounds in the purse and nothing in the store thought for fifteen years that they brought in the living of thirty families. What
+        // has come in stands in the books ([`House::reckon`]), and each shelf has its part of that.
         let margin = self.habit.margin.max(0.0);
-        let brings = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
-        let young = look.day.years_since(self.since) < 2.0;
+        let hopes = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
+        let all_hopes: f64 = self.shelves.iter().map(hopes).sum();
+        let came = if all_hopes > 0.0 { self.gains.max(0.0) as f64 / all_hopes } else { 0.0 };
+        let brings = |s: &Shelf| hopes(s) * came;
+        let young = !self.is_tried(look);
         if self.worth <= 0.0 && self.shelves.is_empty() && !young {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.nothing") });
             return;
@@ -514,10 +561,11 @@ impl House {
                 return;
             }
         }
-        // Where others deal in the same, a shop that does not feed a family for years is given up, and they have its customers.
-        let all: f64 = self.shelves.iter().map(brings).sum();
+        // Where others deal in the same, a shop that does not feed a family is given up when it has stood for two years, and they have its customers. The
+        // last months count most in what it gained, and those before the last year for a third of it still ([`House::gains`]).
+        let all = self.gains as f64;
         let others = || self.families.iter().all(|f| common.goods_of(*f).any(|g| common.crowd(self.home(), g).shelves > self.find(g, 0).is_ok() as u16));
-        if !young && self.venture.is_none() && all < living(self.home()) * look.given(&LIVES_ON) && others() {
+        if !young && self.venture.is_none() && all < self.has_to_gain(look, common) && others() {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.little") });
             return;
         }

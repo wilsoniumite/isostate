@@ -42,6 +42,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
                 hole_m3: 0.0,
                 tip_m3: 0.0,
                 earns: 0.0,
+                broke: Default::default(),
             });
         }
         // The board is being written, so the length of a day is asked of it and not of a look.
@@ -77,6 +78,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.hole_m3 = w.lode.map_or(0.0, |l| if l.open { l.hole_m3 as f32 } else { 0.0 });
         line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
         line.earns = w.accounts.earns() as f32;
+        line.broke = w.broke;
     }
     let all_in = |town: TownId| all.works_in(town).iter().map(|id| &all.works[*id]).filter(|w| w.stands() && !w.is_cold());
     for (town, (day, lines)) in all.uses.iter() {
@@ -110,6 +112,8 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             worth: Coin::from_f64(f.worth),
             earned: Coin::from_f64(f.earned),
             owners: f.owners.clone(),
+            lived: f.lived.risked(judging::On::Share),
+            had: f.had(night.givens, night.day, night.books) as f32,
         };
         if new { board.firms.add(line); } else { board.firms[id] = line; }
     }

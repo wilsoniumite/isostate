@@ -85,9 +85,9 @@ impl House {
                     out.tray.book(self.party(), 0, BookAct::Pay { from: purse, to: hauler.purse, most: freight, why: Why::Freight });
                 }
                 if let Ok(s) = self.find(here.good, p.desk) {
+                    let before = self.at_hand(look, s);
                     let s = &mut self.shelves[s];
-                    let before = (s.want as f64).max(amount) - amount;
-                    s.paid = if s.paid > 0.0 { ((s.paid as f64 * before + landed * amount) / (before + amount)) as f32 } else { landed as f32 };
+                    s.takes_in(before, amount, landed);
                     s.lead = (way.weeks + 1.0 / 7.0) as f32;
                     s.road += amount;
                     s.sent += amount;

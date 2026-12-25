@@ -1,6 +1,6 @@
 //! What a bank shows: its line on the board, and its card.
 
-use crate::memory::{Bank, at};
+use crate::memory::{Bank, at, on, told};
 use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
@@ -37,6 +37,8 @@ fn line(b: &Bank) -> BankLine {
         refused: b.refused,
         stopped: c.claims.is_some(),
         gone: b.gone,
+        lived: [judging::On::Safe, judging::On::Venture].map(|on| b.lived.risked(on)),
+        put_in: b.put_in,
     }
 }
 
@@ -118,6 +120,9 @@ impl Bank {
             blocks.push(fact("banks.card.asked_in_vain", c.claims.to_f64(), Unit::Pounds));
             blocks.push(fact("banks.card.may_be_asked", self.restless(), Unit::Pounds));
             blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));
+            for (kind, term) in [(LoanKind::Safe, "banks.card.others_safe"), (LoanKind::Venture, "banks.card.others_venture")] {
+                blocks.push(fact(term, look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind))), Unit::ShareAYear));
+            }
             blocks.push(fact("banks.card.savers_ask", look.given(&given::SAVERS_ASK), Unit::ShareAYear));
         }
 

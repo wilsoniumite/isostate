@@ -49,7 +49,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             rest: 0.0,
             temper: Default::default(),
             stakes: 0.0,
-            loses: [0.0; 3],
+            loses: [0.0; judging::ON.len()],
         };
         board.groups.grow_to(me.places.len(), blank);
     }

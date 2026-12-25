@@ -253,6 +253,71 @@ pub(crate) fn says_hears(asked: &Asked, at: Spot) -> Option<Said> {
     Some(match ear.first { board::By::Told(g) | board::By::Wire(g) => said.with(Arg::Good(g)), _ => said })
 }
 
+/// For each town, the hunger that is most spoken of there: where it was, since when, for how many weeks, and how much of all talk comes from there. Its own,
+/// if it had one as bad; or that of another town.
+fn spoken_of(asked: &Asked) -> Vec<(TownId, board::Tale)> {
+    let board = &asked.sight.board;
+    let Some(food) = asked.sight.facts.want("food") else { return Vec::new() };
+    let tale = |t: TownId| {
+        let l = board.living.get(t)?;
+        // As the most of them live.
+        let lives = board::LIVINGS.into_iter().max_by(|a, b| l.lives[*a as usize].total_cmp(&l.lives[*b as usize]).then(b.cmp(a)))?;
+        let tales = board.tales(t, Some(lives), board::Of::Want(food));
+        let own = tales.iter().find(|x| x.town == t).map_or(0.0, |x| x.weeks);
+        // A week of it at the least, or nobody would speak of it.
+        let worse = |x: &&board::Tale| x.weeks >= 1.0 && (x.town == t || x.weeks > own + 1.0);
+        let most = |x: &board::Tale| if x.town == t { 0.0 } else { x.share * x.weeks };
+        tales.iter().filter(worse).max_by(|a, b| most(a).total_cmp(&most(b)).then(b.town.cmp(&a.town))).map(|x| (t, *x))
+    };
+    board.towns_alive().filter_map(|(t, _)| tale(t)).collect()
+}
+
+/// A fright on its way: a ring round each town that had a hunger, and an arc from there to every town in which that hunger
+/// is the one most spoken of, both the darker the more weeks it was. From week to week the arcs reach further, and in time they fade.
+pub(crate) fn fright(asked: &Asked) -> Laid {
+    let board = &asked.sight.board;
+    let told = spoken_of(asked);
+    if told.is_empty() { return Laid::nothing(asked); }
+    let ends = (0.0, told.iter().map(|t| t.1.weeks as f32).fold(4.0, f32::max));
+    let shades = Shades::new(asked.view().hooks.inks, ends, false);
+    let mut laid = Laid::new(asked, Vec::new());
+    let top = told.iter().filter(|(t, x)| *t != x.town).map(|t| t.1.share as f32).fold(1e-6, f32::max);
+    let closer = nearness(asked);
+    let lines: Vec<FlowLine> = told
+        .iter()
+        .filter(|(t, x)| *t != x.town)
+        .filter_map(|(t, x)| {
+            let ends = vec![board.towns.get(x.town)?.middle, board.towns.get(*t)?.middle];
+            // As wide as they are heard there.
+            let w = wide(x.share as f32, top, closer).max(1.6);
+            Some(FlowLine { line: ends, wide: [w, (w * 0.45).max(0.9)], colour: shades.mark(x.weeks as f32), moving: true, arc: true, of: Some(Thing::Town(x.town)) })
+        })
+        .collect();
+    if !lines.is_empty() { laid.layers.push(Layer::Flows { lines }); }
+    // Wherever a hunger was of which anybody speaks, though they may speak there of a worse one that was elsewhere.
+    let mut there: Vec<(TownId, f64)> = Vec::new();
+    for (_, x) in &told {
+        match there.iter_mut().find(|t| t.0 == x.town) { Some(t) => t.1 = t.1.max(x.weeks), None => there.push((x.town, x.weeks)) }
+    }
+    let ring = |(t, weeks): &(TownId, f64)| Some(Disc { at: board.towns.get(*t)?.middle, across: 24.0, square: false, ring: true, colour: shades.mark(*weeks as f32), of: Some(Thing::Town(*t)) });
+    laid.key.kinds.push((Said::new("view.kind.own_hunger"), shades.mark(ends.1)));
+    laid.layers.push(Layer::Discs { discs: there.iter().filter_map(ring).collect() });
+    key::scale(&mut laid.key, &shades, ends, false, Unit::Weeks);
+    laid.towns = board.towns_alive().map(|(t, _)| (t, board.living.get(t).map_or(0.0, |l| l.larder.fears))).collect();
+    laid
+}
+
+/// Of the town under the pointer: whose hunger they speak of there.
+pub(crate) fn says_fright(asked: &Asked, at: Spot) -> Option<Said> {
+    let there = town_at(asked, at)?;
+    let fears = Arg::Number(asked.sight.board.living.get(there)?.larder.fears as f64, Unit::Weeks);
+    Some(match spoken_of(asked).into_iter().find(|x| x.0 == there) {
+        Some((t, x)) if t == x.town => Said::new("view.says.fright.own").with(Arg::Town(t)).with(fears).with(Arg::Year(x.since.year())),
+        Some((t, x)) => Said::new("view.says.fright.told").with(Arg::Town(t)).with(fears).with(Arg::Town(x.town)).with(Arg::Year(x.since.year())),
+        None => Said::new("view.says.fright.none").with(Arg::Town(there)).with(fears),
+    })
+}
+
 // ---------------------------------------------------------------- works
 
 /// The trades of works in six lots. A family that somebody adds later falls among the rest.

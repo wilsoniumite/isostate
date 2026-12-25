@@ -87,6 +87,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     living("real_wage", &|l, v| l.real_wage = v as f32);
     living("good_life", &|l, v| l.good_life = v as f32);
     living("hungry", &|l, v| l.hungry = v.round() as u32);
+    living("larder", &|l, v| l.larder.has = v as f32);
+    living("fears_hunger", &|l, v| l.larder.fears = v as f32);
+    living("told_of_hunger", &|l, v| l.larder.heard = v as f32);
     living("students", &|l, v| l.students = v.round() as u32);
     living("away", &|l, v| l.away = v.round() as u32);
     living("schooled", &|l, v| l.schooled = v as f32);
@@ -180,7 +183,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     for t in towns {
         for l in b.wares.row_mut(t) {
             (l.price, l.going, l.told, l.slow, l.next, l.turned_away) = (None, None, None, None, None, None);
-            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
+            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
         ware("price", &|l, v| l.price = Some(Price::from_f64(v)));

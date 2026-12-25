@@ -48,7 +48,7 @@ pub(crate) fn nearness(look: &Look, from: TownId, to: TownId) -> Option<f64> {
 fn new_house(look: &Look, key: Key, town: TownId) -> Bank {
     let luck = look.chance.who(key).why("who runs the bank");
     let patience = Temper::draw(look.givens, luck, look.given(&cost::WAITING)).patience();
-    let loses = Ware::LOANS.map(|kind| told(look, kind));
+    let loses = Ware::LOANS.map(|kind| look.board.first_lost(look.givens, town, board::LivesOn::Business, crate::memory::on(kind), told(look, kind), Default::default()));
     Bank::new(key, town, look.day, patience, look.given(&given::UNREST), loses)
 }
 

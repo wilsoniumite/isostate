@@ -292,6 +292,9 @@ impl Hall {
             price: meeting.price,
             sold: Amount::NONE,
             unmet: meeting.unmet,
+            kept: Amount::NONE,
+            // Of hours, rooms and loans the days say for how long, and never what is to lie somewhere.
+            to_keep: if matches!(kind, Ware::Good(_)) { meeting.to_keep } else { Amount::NONE },
             short: meeting.short,
             offered: self.asks.iter().map(|a| a.amount).sum(),
             next: meeting.next,
@@ -311,6 +314,7 @@ impl Hall {
                     if t.later {
                         if !moved.is_some() { continue; }
                         met.sold += moved;
+                        if bid.is_to_keep() { met.kept += moved; }
                         match self.let_out.binary_search_by_key(&ask.who, |l| l.0) {
                             Ok(n) => self.let_out[n].1 += costs,
                             Err(n) => self.let_out.insert(n, (ask.who, costs)),
@@ -334,6 +338,7 @@ impl Hall {
                         continue;
                     }
                     met.sold += moved;
+                    if bid.is_to_keep() { met.kept += moved; }
                     self.trades.push(TradeDone { amount: moved, coin: paid, ..done });
                     self.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coin);
                 }
@@ -561,7 +566,7 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
     if look.board.trust.is_empty() { return Vec::new(); }
     let bid_of = |s: &Slip| &trays[s.tray as usize].bids[s.at as usize].2;
     let ask_of = |s: &Slip| &trays[s.tray as usize].asks[s.at as usize].2;
-    let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).days > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
+    let wants: Vec<&Slip> = bids.iter().filter(|s| matches!(look.facts.wares[s.ware], Ware::Good(_)) && bid_of(s).pays() > 0 && stalls.meets(s.town, s.ware, look.day)).collect();
     // They lie in the order of towns and wares, so those who came to one stall lie together.
     let at_stalls: Vec<&[&Slip]> = wants.chunk_by(|a, b| (a.town, a.ware) == (b.town, b.ware)).collect();
     let everybody = |who: Vec<Party>| { let mut who = who; who.sort_unstable(); who.dedup(); who };
@@ -586,7 +591,7 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
             for s in here {
                 let bid = bid_of(s);
                 let Some(buyer) = buyers.binary_search(&bid.who).ok().and_then(|n| buys[n].as_ref()) else { continue };
-                all.extend(there.iter().filter_map(|(n, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, &gives[*n], lasts, bid.days)?))));
+                all.extend(there.iter().filter_map(|(n, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, &gives[*n], lasts, bid.pays())?))));
             }
             (!all.is_empty()).then_some(Trusts { town, ware, all })
         })
