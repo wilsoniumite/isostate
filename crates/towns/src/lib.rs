@@ -26,6 +26,7 @@
 //! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
 //! | `cottages` | rows that a works far from any rooms puts up for its hands |
 //! | `lofts` | homes in old walls that stand empty |
+//! | `pays` | what a room lets for beside what one costs to build, for whoever asks why so many are begun |
 //! | `carting` | what a tonne takes on the way to market, in the carter's and the horse's own hours |
 //! | `villages` | the villages, who lives where, and raising one of them to a market |
 //! | `founders` | who pays for a market hall, who comes to deal there, and who keeps a market that stands |
@@ -76,6 +77,7 @@ mod lofts;
 mod markets;
 mod memory;
 mod name;
+mod pays;
 mod place;
 mod plan;
 mod premises;
@@ -92,6 +94,7 @@ mod worth;
 
 pub use feeds::Harvest;
 pub use given::{FRONTIER_KM, GIVENS, HEADS_A_HAND, IN_TOWNS};
+pub use pays::RoomsPay;
 pub use premises::Premises;
 pub use sample::{Laidout, Sample, SampleYard, Stands, people_in, sample};
 pub use tally::{Tally, TownTally};
