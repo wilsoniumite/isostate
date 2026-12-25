@@ -634,6 +634,7 @@ impl Building {
         let (project, on_paper, earns) = (p.id, p.phase == Phase::Gathering, p.return_on_rest(look));
         let bill = p.bill;
         let came_out = p.unforeseen.came_out.last().map(|c| c.day);
+        let moved = p.moved;
         let free = c.free(look, self.upkeep_of(c));
         // Work that has begun asks its company by itself when it runs low. A plan does not, so
         // what its company has earned meanwhile goes to it here, before anybody is asked.
@@ -643,7 +644,11 @@ impl Building {
         let crumb = !on_paper && wants <= bill * look.given(&given::DEARER);
         // And whoever has struck water since they were last asked need not wait to say so.
         let news = came_out.is_some_and(|d| d > c.asked);
-        if !crumb && !news && look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
+        // Calls came every two or three months for as long as the work went on. Where the last coin has gone into the line, and everybody
+        // can walk out and see it there, the next is asked for as soon as it is wanted; only where nothing came of it they wait a year. A pipe of five
+        // weeks' work lay open for three years because its company asked once in twelve months.
+        let built = !on_paper && moved > c.asked;
+        if !crumb && !news && !built && look.day.years_since(c.asked) < look.given(&given::ASKS_AGAIN) || free >= wants * 0.5 { return; }
         if on_paper { wants -= free; }
         // What stood still for want of coin turns out dearer once more.
         wants *= 1.0 + look.given(&given::DEARER);

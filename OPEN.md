@@ -815,8 +815,8 @@ What each mender said of their own work, before anything had been run. Check in 
 * **Power dams.** No company has been seen to build one. `iso-run water --current` says why, valley by valley: on planet 7 in 1950 the
   best gives 90 to 900 kilowatts and a megawatt hour for 0.16 to 0.86 pounds, beside 0.02 to 0.2 for one of diesel or gas; on planet 5 up to 4,200
   kilowatts at 0.15 to 0.4. Where it would pay the town has a third to a half of the coin. The plan of a later first day asks for a valley now and
-  builds one where it is the cheapest (`works::water::fall_for`); on these two grounds it never is, as long as the plan counts on fuel that nobody
-  raises (see **late works**), so none has been seen to stand on a first day either. The bill of 14,000 tonnes of cement for ten megawatts at thirty metres is
+  builds one where it is the cheapest (`works::water::fall_for`); on these two grounds it never is, as long as the plan counts on gas and oil
+  that nobody raises, so none has been seen to stand on a first day either. The bill of 14,000 tonnes of cement for ten megawatts at thirty metres is
   40,000 cubic metres of concrete, within what real dams of that size took, and was left.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
