@@ -167,7 +167,12 @@ pub(crate) fn ware<'a>(look: &Look<'a>, t: TownId, ware: WareId) -> Option<&'a W
     if t.index() < wares.rows() { wares.row(t).get(ware.index()) } else { None }
 }
 
+pub use chores::Pumps;
+
 impl State {
+    /// How the water works of the towns stand, those that have one.
+    pub fn pumps(&self, look: &Look) -> Vec<Pumps> { self.councils.iter().filter(|(_, c)| c.stands).filter_map(|(_, c)| chores::pumps(&c.hall, look)).collect() }
+
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {

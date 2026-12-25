@@ -260,6 +260,19 @@ fn nets(world: &World) {
         for l in lines { let t = by_town.entry(l.town).or_default(); (t.0, t.1) = (t.0 + 1, t.1 + f64::from(l.km)); }
         println!("By {what}: {}", if by_town.is_empty() { "nobody".to_string() } else { by_town.iter().map(|(t, (n, km))| format!("{} {km:.0} km a day on {n} ways", board.towns[*t].name)).collect::<Vec<_>>().join(", ") });
     }
+    // What comes out of the taps, and what the pails cost beside it.
+    println!("\nWater works of the councils: what they could lift in a month with what the river has, mean to lift, and sold in the last one; what they ask for a measure; what one fetches at the market, by whom, and how much was wanted in vain");
+    for p in world.pumps() {
+        let name = &board.towns[p.town].name;
+        let good = p.recipe.map(|r| facts.recipes[r].makes[0].0);
+        let ware = good.map(|g| &board.wares[(p.town, facts.ware(facts::Ware::Good(g)))]);
+        let price = |x: Option<Price>| x.map_or("-".to_string(), |p| format!("{:.2}", p.to_f64()));
+        let burns: Vec<String> = p.goods.iter().map(|(g, m, lies)| format!("{} {m:.2} a month, {lies:.2} there at {}", facts.goods[*g].name, price(board.wares[(p.town, facts.ware(facts::Ware::Good(*g)))].price))).collect();
+        println!(
+            "  {name:<18} of {:.2} by {}: could {:.1}, means {:.1}, sold {:.1} at {:.2} or more, {:.0} in 100 of it done; the market {} for {:.1} used, {:.1} in vain; takes {}",
+            p.size, p.recipe.map_or("nothing", |r| facts.recipes[r].name.as_str()), p.could, p.means, p.sold, p.least, p.share * 100.0, price(ware.and_then(|w| w.price)), ware.map_or(0.0, |w| w.used.to_f64()), ware.map_or(0.0, |w| w.lacking().to_f64()), burns.join("; ")
+        );
+    }
     println!("\nWhat lies in the streets");
     if board.nets.is_empty() { println!("  nothing"); }
     for n in &board.nets {

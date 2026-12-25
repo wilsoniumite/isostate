@@ -313,6 +313,8 @@ impl World {
     /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.
     pub fn bill_of(&self, id: ProjectId) -> Option<(building::BillParts, f64, f64)> { self.parts.building.bill_of(&look!(self), id) }
     pub fn built_there(&self, site: SiteId) -> Option<(BuildId, f64)> { self.parts.building.built_there(&look!(self), site) }
+    /// How the water works of the towns stand.
+    pub fn pumps(&self) -> Vec<state::Pumps> { self.parts.state.pumps(&look!(self)) }
     pub fn quay_thought(&self, town: TownId) -> building::QuayThought { self.parts.building.quay_thought(&look!(self), town) }
     pub fn why_laid(&self, link: LinkId) -> Option<&Said> { self.parts.building.why_laid(link) }
     /// Tonnes a year in and out at the gate of a works, and what a tonne costs it to the middle of its town

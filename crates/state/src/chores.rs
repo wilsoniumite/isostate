@@ -394,3 +394,49 @@ pub(crate) fn dues(look: &Look, heads: f64, force: &InForce) -> f64 {
     let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3);
     heads / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
 }
+
+/// How the water works of a town stands, for whoever follows its pumps.
+#[derive(Clone, Debug)]
+pub struct Pumps {
+    pub town: TownId,
+    /// Sizes of the build, the way it works by, and what it could lift in a month with what the river has.
+    pub size: f64,
+    pub recipe: Option<RecipeId>,
+    pub could: f64,
+    /// Measures that it means to lift in a month, for how little a measure, and what it sold in the last thirty days.
+    pub means: f64,
+    pub least: f64,
+    pub sold: f64,
+    /// Of each good that it burns or uses: what a month takes, and what lies there.
+    pub goods: Vec<(GoodId, f64, f64)>,
+    /// How much of the work is done.
+    pub share: f64,
+}
+
+pub(crate) fn pumps(hall: &Hall, look: &Look) -> Option<Pumps> {
+    let town = hall.town?;
+    let n = Service::find("water")?;
+    let size = hall.has(n);
+    if size <= 0.0 { return None; }
+    let p = hall.places.iter().find(|p| p.service as usize == n)?;
+    let r = p.recipe.map(|r| &look.facts.recipes[r]);
+    let good = r?.makes[0].0;
+    let chores = || hall.chores.iter().filter(|c| hall.places.iter().any(|p| p.service as usize == n && c.what == Doing::Place(p.site)));
+    let mut goods: Vec<(GoodId, f64, f64)> = Vec::new();
+    for (g, m) in chores().flat_map(|c| &c.goods) {
+        let lies = hall.store.map_or(0.0, |s| look.books.has(s, *g).to_f64());
+        match goods.iter_mut().find(|x| x.0 == *g) { Some(x) => x.1 += m, None => goods.push((*g, *m, lies)) }
+    }
+    let gives = || chores().filter_map(|c| c.gives);
+    Some(Pumps {
+        town,
+        size,
+        recipe: p.recipe,
+        could: r?.runs_a_year * size / 12.0 * r?.makes[0].1 * river_has(look, hall, p, town),
+        means: gives().map(|g| g.1).sum(),
+        least: gives().map(|g| g.2).fold(0.0, f64::max),
+        sold: hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1),
+        goods,
+        share: chores().map(|c| c.share as f64).sum::<f64>() / chores().count().max(1) as f64,
+    })
+}

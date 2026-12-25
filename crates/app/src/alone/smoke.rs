@@ -64,6 +64,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
     Smoke { name: "rails are laid in a street, and people ride on them", run: a_tram },
+    Smoke { name: "a country that is given what it lacks founds a company, pays for a railway and opens it", run: a_railway },
     Smoke { name: "a law sends children to school, and the school finds its teachers", run: a_school },
     Smoke { name: "a law that nobody is paid to uphold stops working, and every question has its sum", run: a_law_needs_somebody },
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
@@ -1233,6 +1234,39 @@ fn a_tram() -> Result<String, String> {
     if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
     if world.board().carters.get(town).is_none_or(|c| c.rides.is_none()) { return Err("nobody drives the cars, and people ride in them".to_string()); }
     Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
+}
+
+/// A small country knows how to lay rails, has coin, and has something to carry every day (`iso-run ways --trial railway`). The rest it does by
+/// itself: somebody draws up a line, people in several towns sign for it and banks lend on it, the ground is bought, gangs lay it, and
+/// something goes on it. Twice each part of this passed its own test while no line had opened for days: once the ground had
+/// become a thousand times as dear within a summer, and once a promoter counted on coin that no banker may lend.
+fn a_railway() -> Result<String, String> {
+    use super::made_ways::{Asked, Trial, made};
+    const YEARS: i32 = 5;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let asked = Asked::new(&setup.facts, "railway")?;
+    let kind = asked.kind;
+    let mut trial = Trial::new(asked, &world, None)?;
+    let begins = world.today();
+    let (mut founded, mut rising) = (None, None);
+    while world.today() - begins < YEARS * calendar::DAYS_IN_YEAR {
+        let edits = trial.morning(&mut world);
+        world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day()[0] > 1.0);
+        if let Some((_, l)) = line {
+            let on = |d: Option<Day>| d.map_or("nobody saw when".to_string(), written);
+            return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.0} t and {:.0} people a day", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
+        }
+        let ways = || world.board().projects.iter().filter(|(_, p)| matches!(&p.what, board::ProjectWhat::Way { line, .. } if line.kind == kind));
+        if founded.is_none() && ways().next().is_some() { founded = Some(world.today()); }
+        if rising.is_none() && ways().any(|(_, p)| p.state == board::ProjectState::Rising) { rising = Some(world.today()); }
+    }
+    let stand: Vec<String> = world.board().projects.iter().filter_map(|(id, p)| match &p.what {
+        board::ProjectWhat::Way { line, .. } if line.kind == kind => Some(format!("P{} {:.0} km {:?}, {:.0} of a hundred done, bill {:.0}", id.0, line.length_m / 1000.0, p.state, p.share_done * 100.0, p.bill.to_f64())),
+        _ => None,
+    }).collect();
+    Err(format!("no railway carries anything after {YEARS} years: {}. `iso-run ways --trial railway` says more", if stand.is_empty() { "nobody drew one up".to_string() } else { stand.join("; ") }))
 }
 
 /// A school stands and the law sends children to it, in a country that has hardly anybody who could teach
