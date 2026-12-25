@@ -100,7 +100,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
             .fold(1.0, f64::min);
         // Where one trade is missing the others do what they can.
         let anybody = w.posts.iter().any(|p| p.have > 0.0);
-        let hands = if anybody { hands.max(look.given(&HELP)) } else { hands };
+        let hands = if anybody { hands.max(look.given(&WRONG_HAND)) } else { hands };
         w.mends[n].done += hands / weeks;
         if w.mends[n].hours.is_empty() || w.mends[n].done >= 1.0 {
             w.mends[n].done = 1.0;

@@ -69,7 +69,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
-pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
@@ -352,6 +352,14 @@ pub fn run_without(look: &Look, ask: &RunAsk, lacks: &[GoodId]) -> Option<RunCos
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
     with(look, ask.town, |t| run::run(t, ask, Some(fuel), &[]))
 }
+/// Pounds a year for those who mind a plant whatever it makes, and however little.
+pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
+    let Some(b) = look.facts.builds.get(build) else { return 0.0 };
+    let grows = bill::crew_grows(b.kind, &sum::Size::new(size));
+    wages(look, town, |wage| b.crew.iter().map(|h| h.hours * wage(h.trade)).sum::<f64>()) * grows
+}
+/// Every fuel that a run of a recipe could be fired with in a town, in a plant of that size: measures of it for one run, and pounds for those.
+pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64)> { with(look, town, |t| run::fires(t, recipe, size)) }
 
 /// A machine that whoever builds has on the ground for a while. It is hired: they pay what
 /// it costs to have it there, and nothing waits for it. Where nobody has one, hands do the

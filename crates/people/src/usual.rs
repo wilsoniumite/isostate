@@ -37,13 +37,19 @@ pub struct Folk {
     new_land: bool,
 }
 
+/// Pounds a month that a room lets for on the first day: what the plan has put on the board for a later year, where it was asked what a
+/// house costs there (`towns::rooms_bring`), or else as many hours of common work as a room of 1750.
+pub(crate) fn first_rent(ctx: &Ctx, town: TownId) -> f64 {
+    let line = ctx.look.board.wares.cells().get(town.index() * ctx.look.board.wares.columns() + ctx.kit.rooms.index());
+    line.and_then(|l| l.price).map_or_else(|| ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0, Price::to_f64)
+}
+
 impl Folk {
     pub fn of(look: &Look, opening: &Opening) -> Folk {
         let kit = Kit::new(look.facts, look.givens);
         let ages = Ages::new(look.givens);
         let (towns, wanes) = {
             let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
-            let rent = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
             opening
                 .towns
                 .iter()
@@ -53,7 +59,7 @@ impl Folk {
                     let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
                     let mut town = Town::plain(&ctx, id, key_of(&first.name), warmth);
                     let keeps = keeps(&ctx, &warmth);
-                    town.shelf.at_first(&ctx, id, &warmth, rent, &keeps);
+                    town.shelf.at_first(&ctx, id, &warmth, first_rent(&ctx, id), &keeps);
                     // How closely they live, by the plots along its streets.
                     let built = first.streets.iter().map(|s| s.line.length_m() * 2.0 * s.deep_m as f64).sum::<f64>();
                     town.crowd = if built > 0.0 { first.people as f64 / (built / 1e6) } else { 0.0 };

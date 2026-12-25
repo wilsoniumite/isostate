@@ -8,6 +8,10 @@ base::givens! { pub GIVENS:
     /// People to one bank on the first day. Everywhere else an attorney brings lenders and borrowers
     /// together.
     FIRST_BANKS = 500000.0, "people to a bank", ReadBefore, "comparison/reading/banks.md: 12 country banks were at work outside London in 1750 (Hodgson 2021), for some six million people, from memory; 119 in 1784, 280 in 1793 and 707 in 1812";
+    /// The year by which there were as many as there would be.
+    BANKS_BY = 1812.0, "year", ReadBefore, "comparison/reading/banks.md: 707 country banks in 1812 (Hodgson 2021), the last of the four years that are noted there";
+    /// The same in that year, and in every later one. Between the two it falls by the same part every year.
+    LATER_BANKS = 15000.0, "people to a bank", ReadBefore, "comparison/reading/banks.md: 707 country banks in 1812 (Hodgson 2021), for some ten and a half million people, from memory. On the way there it gives 73,000 in 1784 and 44,000 in 1793, where it was 60,000 and 30,000. Later there were fewer houses with more doors, about as near to everybody";
     /// What the owners of such a bank have in it on the first day.
     FIRST_OWN = 10000.0, "pounds", ReadBefore, "comparison/reading/banks.md: a usual country bank's own money, 10,000 or less, about 1800 (Gent, p. 256, from Pressnell)";
     /// How long people are given to make up their minds about putting coin into a bank.

@@ -10,7 +10,7 @@ use crate::memory::*;
 use crate::sums::*;
 use crate::{machine, tag};
 use base::*;
-use board::{Look, Tray};
+use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Why};
 use land::GroundAct;
 
@@ -187,6 +187,48 @@ fn staffed(w: &Workplace, needs: &[f64], help: f64) -> f64 {
     lo
 }
 
+/// The place of a grate in the list of what is being mended: it is none of the parts that the facts write down for a plant.
+const GRATE_PART: usize = usize::MAX;
+
+/// A plant burns what its grate was built for. When there has been none of that for some weeks, and another fuel is to be had here with
+/// which a run would pay, its own hands build it another grate. Whoever had once chosen a fuel was bound to it for life before: a
+/// baker with cold ovens and coal at his door, in a country that had run out of the gas he was built for.
+fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
+    let line = &w.lines[n];
+    let (Some(was), Some(store)) = (line.fuel, w.store) else { return };
+    // Not while the last one is still being built: its hands had half their work or less for want of the old fuel, and nobody has had the time to fetch any of the
+    // new. A bath house of 1950 laid seven grates in four months, one in a week, and had not once been to market for what they burned.
+    if w.mends.iter().any(|m| m.line == n && m.part == GRATE_PART) { return; }
+    let Some(k) = w.shelf(was) else { return };
+    let vain = w.shelves[k].vain;
+    let there = look.books.has(store, was).to_f64() + w.shelves[k].drawn;
+    // None of it for some weeks, or so little that the works has done half of its work or less.
+    let starved = vain as f64 >= look.given(&GRATE_WEEKS) || line.fed < 0.5;
+    if !starved || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
+    let mut other = line.clone();
+    other.fuel = None;
+    let Some((sum, Some(fuel))) = reckon(&other, w, look) else { return };
+    if fuel == was || brings_now(line, w, look) < sum.gross * (1.0 - look.given(&EITHER_WAY)) { return; }
+    // The bars, the doors and the flue, in hours of whoever works there most.
+    let Some(trade) = sum.hands.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0) else { return };
+    let hours = line.paid * look.given(&GRATE) / cost::wage(look, w.town, trade).max(1e-9);
+    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
+    let line = &mut w.lines[n];
+    (line.sum, line.fuel) = (sum, Some(fuel));
+    if !w.small {
+        tray.tell(Happening {
+            day: look.day,
+            what: What::WorksChanged,
+            of: vec![Thing::Works(id), Thing::Town(w.town), Thing::Good(fuel)],
+            at: Some(w.at),
+            said: Said::new("works.another_fire").with(Arg::Works(id)).with(Arg::Good(fuel)),
+            because: Some(Said::new("works.why.no_fuel").with(Arg::Good(was)).with(Arg::Number(vain as f64, Unit::Weeks))),
+            weight: 0.5,
+        });
+    }
+    set_out(w, look);
+}
+
 /// A week's making of one plant, on the market day of what it makes. Tells how many
 /// measures of its main product will be on the shelf this evening.
 pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) -> Option<(GoodId, f64)> {
@@ -206,6 +248,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         fresh += ripe * out;
     }
     let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
+    if w.lines[n].cold.is_none() { another_fire(id, w, n, look, tray); }
     if w.lines[n].cold.is_some() || could <= 0.0 {
         w.lines[n].asked = 0.0;
         w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
@@ -228,7 +271,11 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // Behind a dam no more is made than the river gives, day and night.
     if crate::water::is_dam(look, line.recipe, line.build) { most = most.min(w.river.map_or(0.0, |r| r.1 as f64) * 24.0 * 7.0 / facts.recipes[line.recipe].power_kwh.max(1.0)); }
     let desired = ((wanted(w, s, recipe.days, look) - cheaper) / out).max(0.0);
-    let gross = line.sum.gross;
+    // What a run costs when it makes as much as it would sell. By what it costs at the pace of these weeks a power station that had once gone short of
+    // coal never came back: at a quarter of its pace a kilowatt hour bore four times the crew, so it did not pay to make any more, while the town
+    // around it asked in vain for forty times what it made.
+    let would = (desired.min(most).max(line.wished).max(line.runs) * WEEKS_IN_YEAR).clamp(line.full(facts) * 0.25, line.full(facts).max(1e-6));
+    let gross = line.sum.gross + line.sum.at_pace(would);
     let brings = brings_now(line, w, look);
     let either = look.given(&EITHER_WAY);
     let pays = if gross > 0.0 { maths::ease(1.0 - either, 1.0 + either, brings / gross) } else { 1.0 };
@@ -249,7 +296,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .iter()
         .map(|p| p.want * DAYS + of(&line.sum.hands, p.trade) * (wish - counted).max(0.0))
         .collect();
-    let mut runs = wish * staffed(w, &needs, look.given(&HELP));
+    let mut runs = wish * staffed(w, &needs, look.given(&WRONG_HAND));
 
     // What the scarcest input allows. Worn tools hold back nothing until they have been put
     // off for too long.

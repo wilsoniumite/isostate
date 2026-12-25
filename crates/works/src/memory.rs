@@ -262,14 +262,22 @@ pub struct RunSum {
     pub own: f64,
     /// Pounds for one measure of the main product, by-products and carting counted.
     pub each: f64,
-    /// The same with a return on the plant.
+    /// The same with a return on the plant, at the pace at which such plants usually go.
     pub full: f64,
     pub wages: f64,
+    /// Runs a year at which all of this was reckoned, and pounds a year of it for those who mind the plant however little it makes.
+    pub pace: f64,
+    pub crew: f64,
     pub parts: CostParts,
     pub power: Power,
     /// Machines that would pay here. The hands above are those needed with the ones that are
     /// there.
     pub helps: Vec<Help>,
+}
+
+impl RunSum {
+    /// What it is dearer or cheaper, a run, for so many runs a year: the crew is shared out among more or fewer of them.
+    pub fn at_pace(&self, pace: f64) -> f64 { if self.pace > 0.0 && pace > 0.0 { self.crew * (1.0 / pace - 1.0 / self.pace) } else { 0.0 } }
 }
 
 /// One good as a works sees it.

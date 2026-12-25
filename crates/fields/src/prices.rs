@@ -113,9 +113,13 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         // Nobody brought any last week, and people stood there and offered so much for it in vain.
         // That says more than a price of two years ago. Otherwise a boat would never put out where
         // fish was once a little cheaper than it costs to catch.
-        let in_vain = here.filter(|l| l.price.is_none() && l.lacking().is_some()).and_then(|l| l.turned_away).map(Price::to_f64);
-        let price = price.map(|p| in_vain.map_or(p, |v| p.max(v)));
-        let price = price.or_else(|| here.and_then(|l| l.turned_away).map(Price::to_f64)).or_else(|| like(look, town, good)).unwrap_or(work);
+        // But he sells more than the keenest of them would take, and reckons as everybody does who thinks of making a thing
+        // ([`judging::would_pay`]). A tyre works that lacked nothing but a crumb of rubber offered 23,000 pounds a tonne for it, and all the
+        // farmland round a town of 1,700 people was let, taxed and rated as if it bore rubber at that price.
+        let in_vain = here.filter(|l| l.lacking().is_some()).and_then(|l| judging::would_pay(l.keenest(), l.was(cost::to_have(look, town, good).or((work > 0.0).then_some(work))))).map(|w| w.0);
+        let none_there = in_vain.filter(|_| here.is_some_and(|l| l.price.is_none()));
+        let price = price.map(|p| none_there.map_or(p, |v| p.max(v)));
+        let price = price.or(in_vain).or_else(|| like(look, town, good)).unwrap_or(work);
         // What lies unsold beside him tells a farmer more than last week's price.
         let free = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[k] as f64;
         let sold = here.map_or(0.0, |l| l.sold.to_f64()) / 30.0 / known_for;

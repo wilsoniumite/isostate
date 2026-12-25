@@ -48,7 +48,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let mut town = Town::plain(&ctx, id, key, warmth);
             // What a room is let for in the plan. Nobody has let one yet, and without it everybody would reckon on this evening
             // as if he lived for nothing: in 1900 a fifth of the purse was spent twice.
-            let rent = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
+            let rent = crate::usual::first_rent(&ctx, id);
             (town.shelf.rent, town.shelf.rents) = (rent, [rent; 2]);
             if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
             if let Some(year) = opening.year.get(i) { crate::hours::settle(&ctx, &mut town, year.custom); }
@@ -324,7 +324,7 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
     }).collect();
     let wanted = |rents: [f64; 2]| line.iter().fold([0.0f64; 2], |s, (g, n)| { let part = choice.in_town(look.givens, g.near, rents); [s[0] + n * part, s[1] + n * (1.0 - part)] });
     // Pounds a year. Found by halving, between a tenth of the one and ten times.
-    let usual = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE);
+    let usual = crate::usual::first_rent(ctx, town.id) * 12.0;
     let (mut low, mut high) = (maths::ln(0.1), maths::ln(10.0));
     for _ in 0..30 {
         let middle = (low + high) / 2.0;

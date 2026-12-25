@@ -57,6 +57,9 @@ impl Banks {
         let mut banks = Banks::default();
         let people = |t: &board::FirstTown| (t.people + t.country_people) as f64;
         let largest = opening.towns.iter().enumerate().max_by(|a, b| people(a.1).total_cmp(&people(b.1)).then(b.0.cmp(&a.0))).map(|t| t.0);
+        // How far the years have come from the time when one country bank served half a million people to that when there was one in every town.
+        let on = ((opening.beginning.year - calendar::FIRST_YEAR) as f64 / (look.given(&given::BANKS_BY) - calendar::FIRST_YEAR as f64).max(1.0)).clamp(0.0, 1.0);
+        let to_a_bank = look.given(&given::FIRST_BANKS).max(1.0) * maths::pow(look.given(&given::LATER_BANKS).max(1.0) / look.given(&given::FIRST_BANKS).max(1.0), on);
         for (i, first) in opening.towns.iter().enumerate() {
             // `towns` numbers the first towns in the order in which they were planned.
             let town = TownId::new(i);
@@ -64,7 +67,7 @@ impl Banks {
             let mut bank = new_house(look, key, town);
             // Nobody lands with a bank. The first in the American colonies opened in 1781, a hundred years after Philadelphia was laid out (from
             // memory). With one on the first day the farms borrowed fifteen thousand pounds in a year to dig canals among four thousand people.
-            let has_one = opening.beginning.start != board::Start::NewLand && (Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / look.given(&given::FIRST_BANKS).max(1.0)));
+            let has_one = opening.beginning.start != board::Start::NewLand && (Some(i) == largest || look.chance.who(key).why("is there a bank already").happens(people(first) / to_a_bank));
             if has_one {
                 bank.door = Door::Open;
                 bank.wants = Coin::from_f64(look.given(&given::FIRST_OWN));

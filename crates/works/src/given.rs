@@ -1,10 +1,10 @@
 //! What is given to makers and founders and does not come out: how far they look, how much
 //! they keep, how quickly they change a plan. The player can change any of it.
 //!
-//! How patient people are, how long they work in a year, the first wage and the share of
+//! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for and the share of
 //! whoever holds the ground above a mine are said once for everybody, in `cost`.
 
-pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, YEAR_HOURS};
+pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -61,8 +61,10 @@ base::givens! { pub GIVENS:
     SOLD_OUT = 0.03, "share", Chosen, "a guess: the last loaf is crumbs";
     /// What haggling gives at most for something that is only to fill the shelf.
     HAGGLES = 0.05, "share", Chosen, "a guess: as in building";
-    /// Of an hour of the wrong hand, so much is as good as one of the right hand.
-    HELP = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
+    /// Weeks without the fuel that a grate was built for, after which its owner thinks of another.
+    GRATE_WEEKS = 4.0, "weeks", Chosen, "a guess: a month before cold ovens";
+    /// What another grate costs, of all that the plant has cost.
+    GRATE = 0.03, "share", Chosen, "a guess: the bars, the doors and the flue of an oven or a boiler beside its walls, pans and shafts";
     /// Hours it takes to go to market for one good. With the waiting for the money laid out
     /// it decides how seldom, and how much at a time, something small is bought.
     TO_MARKET = 1.0, "hours", Unchecked, "from memory";
@@ -168,8 +170,6 @@ base::givens! { pub GIVENS:
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
     FIRST_STOCK = 8.0, "weeks", Chosen, "a guess, from when a works kept eight weeks in its purse. By the sum in `works::stores` it keeps two or three, so on the first day of a country this is too much, and what is over goes up to the owners in the first month (OPEN.md, What is kept)";
-    /// What it made lies on its shelf on the first day of the old country.
-    FIRST_SHELF = 2.0, "weeks", Chosen, "a guess: made last week and the week before";
     /// A machine or a part that nobody sells yet needs a maker first, and before that
     /// somebody who sees the order.
     ORDER_SEEN = 3.0, "months", Chosen, "a guess: a founder looks about, finds coin and calls the builders";
@@ -251,6 +251,8 @@ base::givens! { pub GIVENS:
     MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
+    /// Years for which a pit of the first day has been dug, at the pace of that day.
+    OLD_PACE = 16.0, "years", Chosen, "a guess: pits had stood for thirty years on the mean, and dug less when they were young";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.
     OLD_TAKEN = 0.3, "share", Chosen, "a guess: what was nearly spent had been given up";
     /// How large a trade is laid out beside what the first guess asks for.

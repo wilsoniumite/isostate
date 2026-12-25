@@ -651,6 +651,22 @@ pub fn fed(land: &land::Land, all: &facts::Catalogue, year: &Harvest, tracts: &[
 /// kilometres of ground lie between.
 pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<(TractId, f32)> { plan::beyond(land, opening) }
 
+/// Pounds a year that a room has to bring in each town of a country that is being laid out, at the prices on the board: in the house that
+/// whoever builds to let would build there today, standing empty as long as is usual. Any other rent would not have stayed one,
+/// since anybody could build. None where no house can be built.
+pub fn rooms_bring(look: &board::Look, opening: &Opening) -> Vec<Option<f64>> {
+    let g = look.givens;
+    let hour = g.get(&cost::FIRST_WAGE);
+    opening.towns.iter().enumerate().map(|(t, first)| {
+        let id = TownId::new(t);
+        let homes = homes::known(look, id, &homes::Sky::at(look.land, first.at), homes::comfort(look, id, hour));
+        let rate = g.get(&cost::WAITING);
+        // Who lives there pays for his own fire, but he looks at both together.
+        let best = homes.iter().min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)))?;
+        Some((best.a_year(rate) - best.warm as f64) / (1.0 - g.get(&given::EMPTY_USUAL))).filter(|r| r.is_finite() && *r > 0.0)
+    }).collect()
+}
+
 /// The towns of the plan as they stand on the board while the first prices are looked for. Once
 /// this part has opened it writes them itself.
 pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {

@@ -110,6 +110,19 @@ pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
 
 // ---------------------------------------------------------------- one run
 
+/// The fires of a country in which people have long chosen: of each fuel that a recipe can be fired with, measures for one run, pounds for those, and
+/// the part of all runs that burn it. Like ways of making, they are shared out by what they cost. One pays beside the pit and another
+/// beside the wood, and the plan has one price for a town: with the cheapest for all of them, a hundredth part of a pound turned
+/// every furnace of the country of 1950 from coal to stems and in the next round to gas, and the prices of all three ran after it.
+pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64, f64)> {
+    let fires = cost::fires(look, town, recipe, size);
+    let least = fires.iter().map(|f| f.2).fold(f64::INFINITY, f64::min);
+    let part = |pounds: f64| maths::pow(least / pounds.max(1e-12), look.given(&SHARPLY));
+    let fires: Vec<_> = fires.into_iter().map(|(g, n, pounds)| (g, n, pounds, part(pounds))).filter(|f| f.3 >= look.given(&HARDLY)).collect();
+    let all: f64 = fires.iter().map(|f| f.3).sum();
+    fires.into_iter().map(|(g, n, pounds, part)| (g, n, pounds, part / all.max(1e-12))).collect()
+}
+
 /// What a run would take and cost here. With `only_run` for whoever has the plant already.
 /// A plant burns the fuel its grate was built for. The parts are pounds for one measure of
 /// the main product, as on every card; what falls off beside it and is sold pays for a part of
@@ -272,6 +285,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let mut wages: f64 = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
     // What a master does himself costs what an hour is worth to him, and if that is more than a wage he hires somebody.
     let mut own = 0.0;
+    let hired = wages;
     if w.has_masters() {
         let worth = w.own_worth();
         let mut less = 0.0;
@@ -290,11 +304,17 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         parts.wages -= (less / out) as f32;
     }
     let years = look.given(&HORIZON);
+    let crew_costs = if hired > 0.0 { wages / hired } else { 1.0 };
+    // The crew of the plant, at what its hours cost here: never more than all wages of a run.
+    let crew = (cost::crew(look, w.town, line.build, line.size / n) * n * crew_costs).min(wages * pace);
+    // What it asks for its goods goes by what they cost when the plant does what it was built for. By the pace of the day a works with few buyers
+    // put its price up, for its crew stood about, and lost the rest of them.
+    let usual = crew * (1.0 / pace.max(could * look.given(&USE)) - 1.0 / pace) / out;
     let of_plant = line.paid * (w.mind.patience + 1.0 / years) / (could * out * look.given(&USE)).max(1e-9);
     let fuel = line.fuel.or(sum.fuel);
     let power = sum.power.unwrap_or_default();
     let at = sum.takes.iter().map(|(g, _)| (*g, cost::to_have(look, w.town, *g).unwrap_or(0.0))).collect();
-    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full: each + of_plant, wages, parts, power, helps }, fuel))
+    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full: each + usual + of_plant, wages, pace, crew, parts, power, helps }, fuel))
 }
 
 /// Pounds that one run brings in at the prices its owner expects in the long run. For the

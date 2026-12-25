@@ -415,23 +415,65 @@ fn shafts(all: &Works, look: &Look, town: TownId) -> f64 {
     turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>() * WEEKS_IN_MONTH
 }
 
+/// What the works of a town would give for a fuel that nobody sells there yet, where their fires could burn it: as much as the heat costs
+/// them now. Nobody lays a grate for what is not to be had (`cost::run`), so nobody asks for it either, and whoever thinks of the
+/// first gas works or the first oil well has to see for himself whose chimneys smoke. In pounds for a measure, and measures a month at
+/// that or less.
+fn fire_curve(all: &Works, look: &Look, town: TownId, good: GoodId) -> Curve {
+    let facts = look.facts;
+    let Some(mj) = facts.goods[good].burns.as_ref().map(|b| b.mj).filter(|mj| *mj > 0.0 && facts.goods[good].travels != facts::Travels::Wire) else { return Curve::default() };
+    let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none());
+    let mut would: Vec<(f64, f64)> = lines
+        .filter_map(|l| {
+            let now = l.fuel.filter(|f| *f != good && facts.recipes[l.recipe].fuels.contains(&good))?;
+            let heat = of(&l.sum.takes, now) * facts.goods[now].burns.as_ref()?.mj;
+            let each = of(&l.sum.at, now) / facts.goods[now].burns.as_ref()?.mj;
+            // Nobody has his grate torn out to pay the same.
+            let gives = each * mj * (1.0 - look.given(&EITHER_WAY));
+            let month = l.wished.max(l.runs) * WEEKS_IN_MONTH * heat / mj;
+            (gives > 0.0 && month > 0.0).then_some((gives, month))
+        })
+        .collect();
+    would.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    let mut sum = 0.0;
+    let mut steps: Vec<(f64, f64)> = Vec::new();
+    for (gives, month) in would {
+        sum += month;
+        match steps.last_mut().filter(|s| s.0 <= gives) { Some(s) => s.1 = sum, None => steps.push((gives, sum)) }
+    }
+    Curve(steps)
+}
+
 /// The motor and the current that turns it, as one whole, for the works of a town: what they would
-/// give for either is what their power costs them now, less the other.
-///
-/// Other engines need no such sum. Whoever has coal under the boiler in mind can send for it, so a
-/// works that would have an engine asks for both by itself. Current comes from nowhere by asking.
+/// give for either is what their power costs them now, less the other. And so with an engine and its oil, as long as nobody
+/// sells that here. Under a boiler anything burns, and whoever would have one asks for coal by himself.
 fn power_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: TownId, good: GoodId) -> Vec<Whole> {
     let facts = look.facts;
     let is_current = |g: GoodId| facts.goods[g].travels == facts::Travels::Wire;
     let mut out = Vec::new();
-    for (engine, turns) in facts.goods.iter().filter_map(|(id, g)| Some((id, g.turns.as_ref().filter(|t| t.by == facts::TurnsBy::Wire && t.uses > 0.0 && t.kw > 0.0)?))) {
-        let feed = if is_current(good) { good } else if engine == good { match facts.goods.ids().find(|g| is_current(*g)) { Some(g) => g, None => continue } } else { continue };
+    let heat = fire_curve(all, look, town, good);
+    if !heat.0.is_empty() { out.push(Whole { want: None, thing: good, curve: heat, homes: 0.0, lacks: None }); }
+    for (engine, turns) in facts.goods.iter().filter_map(|(id, g)| Some((id, g.turns.as_ref().filter(|t| t.by != facts::TurnsBy::Beast && t.uses > 0.0 && t.kw > 0.0)?))) {
+        let by_wire = turns.by == facts::TurnsBy::Wire;
+        let feeds = |g: GoodId| if by_wire { is_current(g) } else { turns.feed.contains(&g) };
+        let feed = if feeds(good) {
+            good
+        } else if engine == good {
+            // Of several oils the one that would cost least.
+            let cheapest = |list: &mut dyn Iterator<Item = GoodId>| list.filter_map(|g| Some((cost::to_have(look, town, g)?, g))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|x| x.1);
+            match if by_wire { facts.goods.ids().find(|g| is_current(*g)) } else { cheapest(&mut turns.feed.iter().copied()) } { Some(g) => g, None => continue }
+        } else {
+            continue;
+        };
         let kwh = shafts(all, look, town);
         let Some((_, now)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) else { continue };
         // For a kilowatt hour: the part of an engine that it wears out, and the waiting for it;
         // and the current, in megawatt hours.
         let (life, year) = (turns.life_hours.max(1.0) * turns.kw, turns.year_hours.max(1.0) * turns.kw);
-        let (wear, waits, burns) = ((1.0 + turns.upkeep_share) / life, mind.patience / year, 1.0 / turns.uses / 1000.0);
+        // Measures of the feed for a kilowatt hour: megawatt hours, or tonnes of oil by what is in them.
+        let holds = if by_wire { 1000.0 } else { facts.goods[feed].burns.as_ref().map_or(0.0, |b| b.mj) / 3.6 };
+        if holds <= 0.0 { continue; }
+        let (wear, waits, burns) = ((1.0 + turns.upkeep_share) / life, mind.patience / year, 1.0 / turns.uses / holds);
         let minding = facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Tending)).map_or(0.0, |(t, _)| turns.minding * cost::wage(look, town, t) / turns.kw);
         let other = if good == engine { feed } else { engine };
         let Some((each, lacks)) = part_costs(all, look, towns, town, other) else { continue };
@@ -467,6 +509,14 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
     if let Some((_, each)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) {
         let by_wire = facts.goods.iter().filter(|(_, g)| g.travels == facts::Travels::Wire || g.turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wire));
         for (id, _) in by_wire { put(&mut out, id, kwh * each); }
+        for (_, g) in facts.goods.iter() { for feed in g.turns.iter().flat_map(|t| &t.feed) { if good_line(look, town, *feed).price.is_none() { put(&mut out, *feed, kwh * each); } } }
+    }
+    // And the heat under their pans, by whatever could give it that nobody sells here.
+    for l in all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none()) {
+        let Some(now) = l.fuel else { continue };
+        let coin = l.wished.max(l.runs) * WEEKS_IN_YEAR * of(&l.sum.takes, now) * of(&l.sum.at, now);
+        if coin <= 0.0 { continue; }
+        for g in facts.recipes[l.recipe].fuels.iter().filter(|g| **g != now && good_line(look, town, **g).price.is_none()) { put(&mut out, *g, coin); }
     }
     out
 }

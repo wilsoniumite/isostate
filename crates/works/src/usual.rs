@@ -104,6 +104,8 @@ pub struct OldYear {
     beside: Vec<Vec<f64>>,
     /// What each pit gives, in the order of the outcrops of that good.
     digs: Vec<Vec<f64>>,
+    /// Tonnes that are dug in a year at each spot of a bed.
+    dug_at: std::collections::BTreeMap<(BedId, Spot), f64>,
     folk: Vec<Vec<Living>>,
     /// How much of what is made for others each town makes, beside what it uses itself.
     drawn: Vec<f64>,
@@ -118,6 +120,16 @@ pub struct OldYear {
     fed: Vec<f64>,
     /// By good: of what there is of it, the part that somebody takes. 1 where nobody has reckoned yet.
     taken: Vec<f64>,
+    /// By good: does it burn, and is there no way here of making or digging any? Then there is what falls off beside other things, and
+    /// it is as dear as that is scarce ([`OldYear::wanted_over`]).
+    left_to_burn: Vec<bool>,
+    /// Goods that somebody here knows a way to make for their own sake.
+    can_make: Vec<bool>,
+    /// Of everything that can only fall off and is parted among those who would have it: how many times its price they could give before they made
+    /// their thing in another way.
+    rationed: Vec<(GoodId, f64)>,
+    /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
+    could_dig: Vec<f64>,
     pub harvests: Harvests,
 }
 
@@ -232,6 +244,7 @@ impl OldYear {
             make: none(),
             beside: none(),
             digs: Vec::new(),
+            dug_at: Default::default(),
             folk: opening.towns.iter().enumerate().map(living).collect(),
             drawn: vec![1.0; towns],
             country: opening.towns.iter().map(|t| t.country_people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect(),
@@ -240,6 +253,10 @@ impl OldYear {
             pays_rent: 1.0,
             fed: vec![1.0; facts.recipes.len()],
             taken: vec![1.0; facts.goods.len()],
+            left_to_burn: vec![false; facts.goods.len()],
+            can_make: vec![false; facts.goods.len()],
+            rationed: Vec::new(),
+            could_dig: vec![0.0; facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
     }
@@ -258,6 +275,39 @@ impl OldYear {
         });
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
+        // Who makes a thing of what falls off can turn to another way ([`Plan::ration`]). Whoever only wants a fire goes by its price.
+        let burns = |g: usize| look.facts.goods[GoodId::new(g)].burns.is_some();
+        let left_to_burn = plan.falls_off.iter().enumerate().map(|(g, falls)| *falls && burns(g)).collect();
+        let can_make = (0..look.facts.goods.len()).map(|g| plan.ways.iter().any(|t| !t[g].is_empty())).collect();
+        let could_dig = plan.pits.iter().enumerate().map(|(g, pits)| {
+            let tonne = mine::tonnes(look, GoodId::new(g));
+            beds_of(look, pits, tonne).into_iter().map(|(bed, gives)| pits.iter().filter(|p| p.at.bed == bed).map(|p| p.could).sum::<f64>().min(gives)).sum()
+        }).collect();
+        // At what price they would as soon make their thing in another way, beside the one it has.
+        let rationed = (0..plan.falls_off.len()).filter(|g| plan.falls_off[*g] && !burns(*g)).filter_map(|g| {
+            let good = GoodId::new(g);
+            let (mut sum, mut towns, mut fed) = (0.0, 0.0, 0.0f64);
+            for (t, ways) in plan.ways.iter().enumerate() {
+                let price = plan.price(t, good);
+                if price <= 0.0 { continue; }
+                let worth = |list: &Vec<Way>| {
+                    let other = list.iter().filter(|w| !w.hangs).map(|w| w.each).fold(f64::INFINITY, f64::min);
+                    let by = list.iter().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(good) && other.is_finite());
+                    by.filter_map(|w| { let n = of(&w.takes, good); (n > 0.0).then(|| (1.0 + (other - w.each) * look.facts.recipes[w.recipe].makes[0].1 / (n * price), plan.y.fed[w.recipe.index()])) }).max_by(|a, b| a.0.total_cmp(&b.0))
+                };
+                if let Some((times, gets)) = ways.iter().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
+            }
+            (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
+        }).collect();
+        // How deep they have got is asked again in the next round.
+        let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
+            let tonne = mine::tonnes(look, GoodId::new(g));
+            pits.iter().enumerate().map(move |(k, p)| (g, k, (p.at.bed, p.at.at), tonne))
+        }).map(|(g, k, spot, tonne)| (spot, plan.y.digs.get(g).and_then(|d| d.get(k)).copied().unwrap_or(0.0) * tonne)).collect();
+        (self.left_to_burn, self.can_make, self.could_dig, self.rationed) = (left_to_burn, can_make, could_dig, rationed);
+        if opening.beginning.start != board::Start::NewLand {
+            for (spot, tonnes) in dug { let was = self.dug_at.entry(spot).or_insert(0.0); *was += (tonnes - *was) * TOWARDS; }
+        }
         let there = self.there(asks);
         for (g, taken) in self.taken.iter_mut().enumerate() {
             let now = if there[g] > 0.0 { (self.need.iter().map(|t| t[g]).sum::<f64>() / there[g]).min(1.0) } else { 1.0 };
@@ -310,13 +360,18 @@ impl OldYear {
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
-    /// is of it is wanted in the whole country. `ground` are the goods of the land of which there is what the
+    /// is of it is wanted in the whole country. The gas that comes up with a little oil had cost next to nothing in the plan of 1950: half of the
+    /// country's fires, engines and refineries were laid out for 62,000 tonnes a year of it, and there was not one. `ground` are the goods of the land of which there is what the
     /// ground bears for them, and `caught` those of which the water has only so many.
     pub fn wanted_over(&self, asks: &YearAsks, ground: &[GoodId], caught: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
         let mut there = self.there(asks);
         let need = |g: usize| self.need.iter().map(|t| t[g]).sum::<f64>();
         let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
         let made = |g: usize| self.make.iter().any(|t| t[g] > 0.0);
+        // Nobody digs what nobody buys either. As long as it was asked how much was dug there was never more than was wanted, and what had once been
+        // dear for being scarce stayed so: the plan of 1950 wanted three tonnes of coal a head in its first round, the price rose until nobody burned any, and with a
+        // tenth of the pits at work it stood at three times what the digging cost.
+        for (g, could) in self.could_dig.iter().enumerate() { there[g] += (could - self.digs.get(g).map_or(0.0, |d| d.iter().sum())).max(0.0); }
         // Nobody lands what nobody buys, so of fish it is asked what the water would give.
         for (g, n) in caught { there[g.index()] = *n; }
         // Of the woods it is asked together how much of what grows is felled for beams and for the fire.
@@ -324,7 +379,23 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
+        // And what can only fall off beside something else, and is shared out among those who make a thing of it ([`Plan::ration`]), is worth as much
+        // as brings them to go another way. At a fifth of what its oil and its cake came to, cotton seed of
+        // which there was not a pound to be had was the best business in the country of 1950.
+        let shared = self.rationed.iter().filter(|(g, _)| !self.left_to_burn[g.index()]).copied();
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).chain(shared).collect()
+    }
+
+    /// Of each good that somebody could make and that falls off beside something else as well: how many times what falls off is wanted in the whole
+    /// country. What is dug, grown or felled, or can only fall off, is [`OldYear::wanted_over`]'s.
+    pub fn falls_beside(&self, ground: &[GoodId]) -> Vec<(GoodId, f64)> {
+        let goods = self.need.first().map_or(0, Vec::len);
+        let all = |rows: &[Vec<f64>], g: usize| rows.iter().map(|t| t[g]).sum::<f64>();
+        let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
+        (0..goods).filter(|g| self.can_make[*g] && !self.left_to_burn[*g] && !dug(*g) && !ground.contains(&GoodId::new(*g))).filter_map(|g| {
+            let beside = all(&self.beside, g);
+            (beside > 0.0).then(|| (GoodId::new(g), all(&self.need, g) / beside))
+        }).collect()
     }
 
     /// Measures a year of each good that come about in the whole country, by whatever way.
@@ -343,7 +414,7 @@ impl OldYear {
     pub fn not_to_be_had(&self, look: &Look, opening: &Opening, asks: &YearAsks, bears: &[bool]) -> Vec<GoodId> {
         let facts = look.facts;
         let grown = |g: GoodId| bears[g.index()] || asks.land.iter().any(|l| l.felled.iter().any(|f| f.0 == g));
-        let dug = |g: GoodId| !pits_of(look, g, &self.shows).is_empty();
+        let dug = |g: GoodId| !pits_of(look, g, &self.shows, &self.dug_at).is_empty();
         // Left over from something else: rags of worn cloth, tar of a charcoal heap. But not from what is dug where nothing lies: every
         // country without a drop of oil once had gas and diesel to burn, for a well leaves gas over, and in 1900 most of its fires and
         // lamps went by them in the plan. On the first market day there was none.
@@ -382,7 +453,7 @@ impl OldYear {
         let pits: Vec<(GoodId, f64, Vec<(Spot, f64)>)> = facts
             .goods
             .ids()
-            .map(|g| (g, facts.goods[g].weight_t, pits_of(look, g, &self.shows).into_iter().map(|p| (p.at.at, p.each)).collect::<Vec<_>>()))
+            .map(|g| (g, facts.goods[g].weight_t, pits_of(look, g, &self.shows, &self.dug_at).into_iter().map(|p| (p.at.at, p.each)).collect::<Vec<_>>()))
             .filter(|p| !p.2.is_empty())
             .collect();
         let one = |t: &board::FirstTown| pits.iter().map(|(g, weighs, list)| (*g, list.iter().map(|(at, each)| each + at.far(t.at) / 1000.0 * look.given(&WINDS) * weighs * cart).fold(f64::INFINITY, f64::min))).collect();
@@ -411,7 +482,7 @@ impl<'a> Plan<'a> {
         let stands = |w: &Way| !new_land || !matches!(w.place, Place::Plant(_));
         let from_home = |g: GoodId| new_land && facts.goods[g].family != "food" && !fleeting(&facts.goods[g]);
         let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| { let mut all = ways_of(look, asks, TownId::new(t), g, &y.taken, &y.harvests); if !from_home(g) { all.retain(stands); } all }).collect()).collect();
-        let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| if new_land { Vec::new() } else { pits_of(look, g, &y.shows) }).collect();
+        let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| if new_land { Vec::new() } else { pits_of(look, g, &y.shows, &y.dug_at) }).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
         let mut falls_off = vec![false; facts.goods.len()];
@@ -439,9 +510,14 @@ impl<'a> Plan<'a> {
                 common(&mut firm);
                 let most = |list: &[Way]| list.iter().map(|w| w.share).fold(0.0, f64::max);
                 let (of_all, of_firm) = (most(list) * hardly, most(&firm) * hardly);
+                let small: Vec<Way> = if firm.is_empty() { list.clone() } else { firm.clone() };
                 if !firm.is_empty() { list.retain(|w| w.hangs); }
                 list.retain(|w| w.share >= of_all);
                 list.extend(firm.into_iter().filter(|w| w.share >= of_firm));
+                // Where few live the great plants would stand idle. For them the best of the ways stays that does with much less, however
+                // dear it is: four thousand people had a power station for a hundred thousand.
+                let least = list.iter().map(|w| least_of(facts, w)).fold(f64::INFINITY, f64::min);
+                if least.is_finite() && least > 0.0 && let Some(w) = small.into_iter().filter(|w| least_of(facts, w) < least * 0.5).min_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe))) { list.push(w); }
                 list.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
             }
             let here = town.iter_mut().map(|list| {
@@ -719,11 +795,7 @@ impl<'a> Plan<'a> {
 
     /// Measures a year under which the smallest plant for a way would stand idle more than half of
     /// the time.
-    fn least(&self, way: &Way) -> f64 {
-        let Place::Plant(b) = way.place else { return 0.0 };
-        let r = &self.look.facts.recipes[way.recipe];
-        self.look.facts.builds[b].sizes[0] * r.runs_a_year * r.makes[0].1 * 0.5
-    }
+    fn least(&self, way: &Way) -> f64 { least_of(self.look.facts, way) }
 
     /// What is made of a good in a town, parted among the ways of making it. One that would hardly
     /// keep its plant busy leaves its part to the others: first that which has least of it, and of two alike the dearer.
@@ -759,13 +831,7 @@ impl<'a> Plan<'a> {
         let tonne = mine::tonnes(self.look, good);
         let cart = tonne_km(self.look, self.asks) * self.look.given(&WINDS) * tonne / 1000.0;
         let mut left: Vec<f64> = pits.iter().map(|p| p.could).collect();
-        // The spots of one bed draw on the same ore.
-        let mut beds: Vec<(BedId, f64)> = Vec::new();
-        for p in pits {
-            if beds.iter().all(|b| b.0 != p.at.bed) {
-                beds.push((p.at.bed, self.look.land.beds[p.at.bed].bed.tonnes.iter().sum::<f64>() / self.look.given(&HORIZON) / tonne));
-            }
-        }
+        let mut beds = beds_of(self.look, pits, tonne);
         // By what is made elsewhere for the same want, a dear pit is not dug at all.
         for (t, lack) in lacks.iter().enumerate().filter(|l| *l.1 > 0.0) {
             let comes = |k: usize| pits[k].each + pits[k].at.at.far(self.at[t]) * cart;
@@ -1080,6 +1146,13 @@ fn made_of(facts: &facts::Catalogue, recipe: RecipeId) -> Option<GoodId> {
     facts.recipes[recipe].takes.iter().max_by(|a, b| weighs(a).total_cmp(&weighs(b)).then(b.0.cmp(&a.0))).map(|t| t.0)
 }
 
+/// Measures a year under which the smallest plant for a way would stand idle more than half of the time.
+fn least_of(facts: &facts::Catalogue, way: &Way) -> f64 {
+    let Place::Plant(b) = way.place else { return 0.0 };
+    let r = &facts.recipes[way.recipe];
+    facts.builds[b].sizes[0] * r.runs_a_year * r.makes[0].1 * 0.5
+}
+
 /// Pounds for a tonne and a kilometre from town to town.
 fn tonne_km(look: &Look, asks: &YearAsks) -> f64 {
     let goods: f64 = asks.carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum();
@@ -1120,6 +1193,18 @@ fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, taken: &[f6
         let size = match place { Place::Home => 1.0, Place::Plant(b) | Place::Yard(b) => 1.0f64.clamp(facts.builds[b].sizes[0], facts.builds[b].sizes[1].max(facts.builds[b].sizes[0])) };
         let ask = cost::RunAsk { recipe: *id, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
         let Some(mut run) = cost::run(look, &ask) else { continue };
+        if let Some(one) = run.fuel {
+            let fires = crate::sums::fires(look, town, *id, size);
+            if let Some((_, much, pounds, _)) = fires.iter().find(|f| f.0 == one).copied() {
+                if let Some(t) = run.takes.iter_mut().find(|t| t.0 == one) { t.1 = (t.1 - much).max(0.0); }
+                for (g, n, coin, part) in fires {
+                    match run.takes.iter_mut().find(|t| t.0 == g) { Some(t) => t.1 += n * part, None => run.takes.push((g, n * part)) }
+                    run.whole += (coin - pounds) * part;
+                    run.each += (coin - pounds) * part / r.makes[0].1;
+                }
+                run.takes.retain(|t| t.1 > 0.0);
+            }
+        }
         // What is laid in at the harvest, and goes bad before it is worked up.
         let mut rots = 0.0;
         for (g, n) in &mut run.takes {
@@ -1246,18 +1331,21 @@ fn new_and_plain(look: &Look, town: TownId, ways: &mut [Way]) {
 }
 
 /// Every outcrop of a good in the old country with the way that wins it for least.
-fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop]) -> Vec<Pit> {
+fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], dug_at: &std::collections::BTreeMap<(BedId, Spot), f64>) -> Vec<Pit> {
     let facts = look.facts;
     let tonne = mine::tonnes(look, good);
     let one = |s: &Outcrop| {
         let town = TownId::new(s.town);
         let ore = look.land.beds[s.bed].bed.ore;
+        let lode = dug_at.get(&(s.bed, s.at)).and_then(|t| mine::after_years(look, s.bed, s.at, *t)).unwrap_or(s.lode);
+        let s = &Outcrop { lode, ..*s };
         let ways = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].digs == Some(ore) && suits(&facts.recipes[**r], s.lode.depth_m as f64, s.lode.grade as f64));
         let mut ways: Vec<(f64, RecipeId, BuildId, cost::RunCost)> = ways
             .filter_map(|r| {
                 let recipe = &facts.recipes[*r];
                 if !known(look, town, &recipe.knows) { return None; }
-                let build = plant_of(look, *r).filter(|b| known(look, town, &facts.builds[*b].knows))?;
+                // Nor from deeper than the ropes of the year reach.
+                let build = plant_of(look, *r).filter(|b| known(look, town, &facts.builds[*b].knows) && s.lode.depth_m as f64 <= cost::winds_to(look, town, *b))?;
                 let size = 1.0f64.clamp(facts.builds[build].sizes[0], facts.builds[build].sizes[1].max(facts.builds[build].sizes[0]));
                 let ask = cost::RunAsk { recipe: *r, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
                 let run = cost::run(look, &ask)?;
@@ -1274,6 +1362,15 @@ fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop]) -> Vec<Pit> {
         Some(Pit { at: *s, recipe, build, takes: run.takes, hours: run.hands, each, could })
     };
     shows.iter().filter(|s| facts.ores[look.land.beds[s.bed].bed.ore].good == good).filter_map(one).collect()
+}
+
+/// The beds that some pits draw on, and measures a year that each could give for as long as anybody reckons ahead: the spots of one bed draw on the same ore.
+fn beds_of(look: &Look, pits: &[Pit], tonne: f64) -> Vec<(BedId, f64)> {
+    let mut beds: Vec<(BedId, f64)> = Vec::new();
+    for p in pits {
+        if beds.iter().all(|b| b.0 != p.at.bed) { beds.push((p.at.bed, look.land.beds[p.at.bed].bed.tonnes.iter().sum::<f64>() / look.given(&HORIZON) / tonne)); }
+    }
+    beds
 }
 
 /// What a plant of size 1 wears away in a year, each part made anew by what is cheapest to own.

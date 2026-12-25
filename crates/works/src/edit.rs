@@ -141,6 +141,12 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
     line.wished = a_week.map_or(0.6 * line.most(facts), |runs| runs.min(line.most(facts)));
     line.runs = line.wished;
     if a_week.is_some() { line.lies_in(facts, look.day); }
+    if a_week.is_some() {
+        // As many of its kind burn each fuel as the plan has it.
+        let fires = crate::sums::fires(look, w.town, recipe, size);
+        let luck = look.chance.who(w.key).why("what its grate was built for").nth(w.lines.len() as i64);
+        line.fuel = luck.pick(&fires.iter().map(|f| f.3).collect::<Vec<_>>()).map(|n| fires[n].0);
+    }
     w.lines.push(line);
     let n = w.lines.len() - 1;
     // Twice, because only the first sum says which machines belong to it.
@@ -152,15 +158,26 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
         }
     }
     let weeks = look.given(&FIRST_STOCK);
-    let l = &w.lines[n];
-    let runs = l.wished;
-    let gift = w.gift.get_or_insert_with(Gift::default);
-    gift.coin += (l.sum.gross * runs * weeks).max(1.0);
-    for (g, a) in &l.sum.takes {
-        if !quick(&facts.goods[*g]) { put(&mut gift.goods, *g, a * runs * weeks * 0.5); }
-    }
     w.change(WorksState::Running, look.day);
     crate::week::set_out(w, look);
+    // What it would keep by its own sum, which it goes by from the first market on, and something of the last lot that it bought: one has just been to
+    // market and another goes tomorrow. When all of them began with the same four weeks nobody bought anything for a month. The spinners of 1950 sold no yarn for five
+    // weeks, sent their hands home, and stood still in March with everybody who had lived by them.
+    crate::stores::reckon(w, look);
+    w.tight = 0.0;
+    let luck = look.chance.who(w.key).why("when it last went to market").nth(n as i64);
+    let runs = w.lines[n].wished;
+    let takes = w.lines[n].sum.takes.clone();
+    let stock: Vec<(GoodId, f64)> = takes.into_iter().filter(|(g, _)| !quick(&facts.goods[*g])).map(|(g, a)| {
+        let Some(s) = w.shelf(g) else { return (g, a * runs * weeks * 0.5) };
+        let usual = w.shelves[s].usual;
+        let safe = crate::stores::stands(w, s, usual, look).weeks(1.0);
+        (g, a * runs * (1.0 + safe + luck.who(facts.goods[g].key).unit() * crate::market_day::at_a_time(w, a * runs * usual, look)))
+    }).collect();
+    let l = &w.lines[n];
+    let gift = w.gift.get_or_insert_with(Gift::default);
+    gift.coin += (l.sum.gross * runs * weeks).max(1.0);
+    for (g, much) in stock { put(&mut gift.goods, g, much); }
     let (main, sells) = (w.lines[n].main(facts), runs * w.lines[n].out(facts));
     if let Some(s) = w.shelf(main) { w.shelves[s].flow += sells; }
 }

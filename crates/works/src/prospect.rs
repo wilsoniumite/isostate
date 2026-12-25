@@ -885,14 +885,20 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
     let best = plots
         .into_iter()
-        .filter(|plot| mine::is_there(look, p.lode.map(|l| l.bed), p.recipe, plot.gate, eye.all.dug.near_of(look, p.lode, plot.gate)))
         .filter_map(|plot| {
+            let found = match p.lode { Some(l) => Some(mine::under(look, p.town, p.build, p.size, p.recipe, l.bed, plot.gate, &eye.all.dug)?), None => None };
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;
             let cart = mine::cart(look, plot.gate, p.town);
-            Some((ground + cart * load * p.makes * years, ground, cart, plot))
+            Some((ground + found.map_or(0.0, |f| f.1) + cart * load * p.makes * years, ground, cart, plot, found))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.gate.cmp(&b.3.gate)));
-    let Some((_, ground, cart, plot)) = best else { return false };
+    let Some((_, ground, cart, plot, found)) = best else { return false };
+    if let Some((lode, sinks)) = found {
+        // The bill has the shaft of the spot that was thought of.
+        let thought = p.lode.and_then(|l| cost::shaft(look, p.town, p.build, p.size, l.depth_m as f64)).map_or(0.0, |b| b.coin);
+        p.bill += sinks - thought;
+        p.lode = Some(lode);
+    }
     let cartage = cart * load;
     p.earns -= (cartage - p.cartage) * p.makes;
     p.each += cartage - p.cartage;

@@ -44,7 +44,7 @@ pub struct Yard {
 pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: StoreId, out: &mut Tray) {
     for i in 0..tf.yards.len() {
         let kind = &lay.yards[tf.yards[i].kind as usize];
-        let runs = tf.yards[i].runs.max(0.0) * at_hand(tf, &tf.yards[i]) * tf.yards[i].blunt(look);
+        let runs = tf.yards[i].runs.max(0.0) * at_hand(look, tf, &tf.yards[i]) * tf.yards[i].blunt(look);
         if runs <= 0.0 { continue; }
         let y = &mut tf.yards[i];
         let whole = |n: f32| Amount::from_f64((n * runs) as f64);
@@ -78,14 +78,19 @@ impl Yard {
 
 /// Share of a yard's runs for which there are hands. Farm hands do what a farm hand can,
 /// when nothing more pressing waits; other trades are hired for it.
-pub fn at_hand(tf: &TownFarm, y: &Yard) -> f32 {
-    let mut least = 1.0f32;
-    for (trade, _) in &y.hours {
+pub fn at_hand(look: &Look, tf: &TownFarm, y: &Yard) -> f32 {
+    let help = look.given(&cost::WRONG_HAND) as f32;
+    // Whoever does most of the work does what the others would have done as well, though he takes longer for it: a skipper writes
+    // up the catch himself. Not one boat went out where a fleet found nobody to keep its books.
+    let Some(main) = y.hours.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { return 1.0 };
+    let (mut there, mut instead) = (1.0f32, 0.0f32);
+    for (trade, hours) in &y.hours {
         let wants: f32 = tf.yards.iter().flat_map(|y| y.hours.iter().map(move |h| (h, y.runs))).filter(|(h, _)| h.0 == *trade).map(|(h, runs)| h.1 * runs).sum();
         let held = tf.hire.iter().find(|h| h.trade == *trade).map_or(0.0, |h| h.held) * WORKING;
-        least = least.min((held / wants.max(1e-6)).min(1.0));
+        let share = (held / wants.max(1e-6)).min(1.0);
+        if *trade == main.0 { there = share; } else { instead += hours * (1.0 - share) / help; }
     }
-    least
+    there * main.1 / (main.1 + instead).max(1e-9)
 }
 
 /// A plant of this kind has been finished.
@@ -195,10 +200,15 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
                     y.takes = c.takes.iter().map(|(g, a)| (*g, *a as f32)).collect();
                     y.hours = c.hands.iter().map(|(t, h)| (*t, (h * harder) as f32)).collect();
                     offers = (brings / whole.max(1e-9)).max(1.0);
+                    // Whom it would cost more than those who fish need for the same work is left to them. A fleet that wanted one
+                    // overseer to six hundred hands, and shared what the catch left over by each one's wage, bid seven pounds for
+                    // an hour of him in January, had put up the wage by that and bid forty-eight in February.
+                    let main = y.hours.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(f64::INFINITY, |h| cost::wage(look, town, h.0));
+                    let most = main / look.given(&cost::WRONG_HAND).max(0.05);
                     for (t, h) in &y.hours {
                         // Each trade by its own wage. With one wage for all, whoever keeps the accounts of
                         // twenty boats was offered a deckhand's, never came, and not one boat went out.
-                        let pays = (cost::wage(look, town, *t) * offers) as f32;
+                        let pays = (cost::wage(look, town, *t).min(most) * offers) as f32;
                         match asked.iter_mut().find(|a| a.0 == *t) {
                             Some(a) => (a.1, a.2) = (a.1 + h * y.runs, a.2.max(pays)),
                             None => asked.push((*t, h * y.runs, pays)),
@@ -207,7 +217,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
                 }
             }
             if yard.lends == Lends::Fish && tf.yards[n].runs > 0.0 {
-                let share = at_hand(tf, &tf.yards[n]);
+                let share = at_hand(look, tf, &tf.yards[n]);
                 let catch = (tf.yards[n].runs * share * main.1 * 7.0) as f64;
                 for (tract, _) in &sea {
                     let part = rows.lives[*tract as usize].fish as f64 / there;

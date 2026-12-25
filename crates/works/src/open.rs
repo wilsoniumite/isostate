@@ -17,7 +17,6 @@ use crate::memory::*;
 use crate::{mine, roofs};
 use base::*;
 use board::{Look, Opening, Tray, WorkPlace, WorkYear};
-use facts::load::suits;
 use facts::{BuildKind, Catalogue};
 
 /// Rounds in which the hours in one thing find their way into the others. The longest chain
@@ -90,7 +89,9 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                 WorkPlace::Home | WorkPlace::Yard { .. } => continue,
                 WorkPlace::Plant { build, size } => (build, size, None),
                 WorkPlace::Pit { build, size, bed, at } => {
-                    let Some(lode) = mine::next_ore(look, bed, at, 0.0) else { continue };
+                    let r = &look.facts.recipes[work.recipe];
+                    let a_year = if opening.beginning.start == board::Start::NewLand { 0.0 } else { work.runs * r.makes[0].1 * mine::tonnes(look, r.main()) };
+                    let Some(lode) = mine::after_years(look, bed, at, a_year) else { continue };
                     (build, size, Some((Working { open: mine::from_above(look, build), ..lode }, at)))
                 }
                 WorkPlace::Dam { build, size, reach, along_m, high_m } => {
@@ -215,10 +216,12 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
         l.year = (look.day.year() - luck.nth(-1).between(0.0, 60.0) as i32) as i16;
         l.skill = l.skill.max(0.8);
         // Coin and stuff for its first weeks it has. Beside that lies what it made lately.
-        let made = r.makes[0].1 * l.wished * if quick(&facts.goods[good]) { 0.0 } else { look.given(&FIRST_SHELF) };
+        // As much as it likes to have there: with less all of them would make more at first than anybody buys.
+        let made = r.makes[0].1 * l.wished;
+        let made = if quick(&facts.goods[good]) { 0.0 } else { made * w.cover_of(good, look) };
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
-            dug_before(all, id, recipe, size, luck, look, tray);
+            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, look, tray); }
             all.dug = mine::Workings::of(all);
         }
         if all.works[id].has_ground() {
@@ -271,48 +274,32 @@ fn dam_of_old(all: &mut Works, look: &Look, n: usize, work: &WorkYear, (build, s
     tray.ground(Party::Works(id), crate::tag::of(crate::tag::GROUND, 0), land::GroundAct::Take { holder: Party::Works(id), what: land::SiteUse::Works, edge: lake.dam, gate: lake.gate, level_m: lake.level_m, town: Some(town) });
 }
 
-/// People have dug there before: on the first day there is a hole, as large as the years make it
-/// that the place has stood, and the ore out of it is gone.
-#[allow(clippy::too_many_arguments)]
-fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, size: f64, luck: Chance, look: &Look, tray: &mut Tray) {
+/// People have dug there before: on the first day there is a hole, as large as the years make it, and the ore out of it is gone. How deep it is
+/// the plan has said ([`mine::after_years`]); `runs` is what the plan has it do in a year.
+fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: Chance, look: &Look, tray: &mut Tray) {
     let r = &look.facts.recipes[recipe];
     let Some(new) = all.works[id].lode else { return };
-    let dug = mine::Workings::of(all);
+    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at);
     // Whoever dug beside it before has taken his part, and must not be left on dry ground.
-    let beside: Vec<(Spot, RecipeId, f64)> = all.works.iter().filter(|(k, w)| *k != id && w.lode.is_some_and(|l| l.bed == new.bed)).map(|(_, w)| (w.at, w.lines[0].recipe, dug.near(look, new.bed, w.at))).collect();
-    let reach = 2.0 * look.given(&MINE_REACH);
-    let w = &mut all.works[id];
-    let others = dug.near(look, new.bed, w.at);
-    let runs = r.runs_a_year * size;
-    let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN);
-    let mut years = (look.day.year() - w.lines[0].year as i32).max(1) as f64 * luck.nth(-2).between(0.3, 0.8);
-    loop {
-        let ore = (runs * years * r.makes[0].1 * mine::tonnes(look, r.main())).min(most);
-        // Where so much would have led them deeper than they can dig, they came later.
-        let Some(now) = mine::next_ore(look, new.bed, w.at, others + ore).filter(|l| {
-            let there = |(at, recipe, gone): &(Spot, RecipeId, f64)| mine::is_there(look, Some(new.bed), *recipe, *at, gone + ore * (1.0 - at.far(w.at) / reach).max(0.0));
-            suits(r, l.depth_m as f64, l.grade as f64) && beside.iter().all(there)
-        }) else {
-            years *= 0.5;
-            if years < 0.1 { return; }
-            continue;
-        };
-        let mut lode = Working { open: new.open, ..now };
-        // What was dug longer ago has been filled with what came out of the next pit, and is
-        // under the plough again.
-        let seen = (look.given(&OLD_HOLES) / years).min(1.0);
-        mine::brought_up(&mut lode, ore * seen, runs * years * seen * r.waste_t, look);
-        lode.dug_t = ore;
-        w.lode = Some(lode);
-        // The rich ore went first.
-        let (mut from, mut rest) = ([Amount::NONE; 3], Amount::from_f64(ore));
-        for (part, left) in from.iter_mut().zip(&look.land.beds[lode.bed].left) {
-            *part = rest.min(*left);
-            rest -= *part;
-        }
-        tray.ground(Party::Works(id), 0, land::GroundAct::Dig { bed: lode.bed, tonnes: from });
-        return;
+    let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN) - others;
+    // One a little longer than the other.
+    let years = look.given(&OLD_PACE) * luck.nth(-2).between(0.6, 1.4);
+    let ore = (runs * years * r.makes[0].1 * mine::tonnes(look, r.main())).min(most);
+    if ore <= 0.0 { return; }
+    let mut lode = new;
+    // What was dug longer ago has been filled with what came out of the next pit, and is
+    // under the plough again.
+    let seen = (look.given(&OLD_HOLES) / years).min(1.0);
+    mine::brought_up(&mut lode, ore * seen, runs * years * seen * r.waste_t, look);
+    lode.dug_t = ore;
+    all.works[id].lode = Some(lode);
+    // The rich ore went first.
+    let (mut from, mut rest) = ([Amount::NONE; 3], Amount::from_f64(ore));
+    for (part, left) in from.iter_mut().zip(&look.land.beds[lode.bed].left) {
+        *part = rest.min(*left);
+        rest -= *part;
     }
+    tray.ground(Party::Works(id), 0, land::GroundAct::Dig { bed: lode.bed, tonnes: from });
 }
 
 /// A place in the old country where ore comes to the surface, and the town it is nearest to.

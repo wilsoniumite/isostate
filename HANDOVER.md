@@ -32,7 +32,8 @@ builders and readers reported is in `.claude/reports/`.
 |---|---|
 | `under_way.sh` | every copy, its branch, how far it is from `main`, when it was last touched: ask it and no page |
 | `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
-| `prove.sh NAME BEFORE` | builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
+| `prove2.sh NAME BEFORE` | the one to use: builds the merge copy and does all of the next line side by side, with six lucks in the cool country, five on planet 3 and six landings on new land |
+| `prove.sh NAME BEFORE` | the older one, one after another: builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
 | `weigh.py PLACE LUCKS BEFORE AFTER` | lays the runs of `lives.sh` side by side over several kinds of luck and says whether a difference is more than luck; hold a change against the program it goes into |
 | `alike.sh OLD NEW` | for what should change no history: six countries, the same to the last bit or not; two minutes |
 | `eyes.py`, `keep.py`, `number_treaties.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
@@ -58,10 +59,11 @@ a workflow of its own: a builder, then a second pair of eyes that tries to refut
 before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
 their branches are not merged, their brief is.
 
-**State of 25 December, half past four in the afternoon.** The week's usage stood at 87 in 100 (renewed on 31 December, two in the morning), so nothing new is begun and four builders were told to hand in earlier (notes in
-`D:/WS/isostate-work/scratch/NAME/FROM_THE_MANAGER.txt`): `late_works` and `great_works` at 18:00, `first_people` at 19:00, `own_measure` by 23:00, the one that matters most (row 0f). Each still wants a second pair of eyes, then the merge as above. If a
-builder was cut off, its branch holds all that was committed: go on from there with `resume` (see `missing-pieces.js`), or read its last commits and finish by hand. After that, in this order: `true_sums`, the investigation of row 0g (why an hour makes no more in
-1799 than in 1750), `pages_sorted`.
+**State of 25 December, half past ten in the evening.** 0.15.0 is out or about to be (`gh release view v0.15.0`; if it is still a draft and the run of `pack.yml` is green, `gh release edit v0.15.0 --draft=false`). The week's usage stood at some 94 in 100, renewed on 31 December;
+Stella expects some on Sunday, 27 December. **One builder is still at work: `own_measure`** (row 0f, the piece that matters most): copy `D:/WS/isostate-work/copies/own-measure`, branch `piece/own-measure`, tags `ready/own-measure-N`; after it a second reader. If it was cut off, its commits
+stand: read them, take main in, prove with `prove2.sh NAME late1` (all parts side by side, some half an hour), then merge. It touches how everybody lives, so walk through both beginnings after it (`scratch/manager/look014/walk.txt` and `look0141/walk.txt`), and give it a version of its own.
+After that, in this order: towns that hardly grow (G9), the works of a later year that stand idle within a quarter (G3), `true_sums` (G8), the investigation of row 0g (why an hour makes no more in 1799 than in 1750), `pages_sorted` (G7), and the great looking-around (G11) before
+Stella's big playtest, which begins when the features list is done.
 
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
 
@@ -73,7 +75,7 @@ December: "don't pace yourself at all on this. Go full speed", and wind down onl
 
 ## Versions
 
-**0.14.0** (tag `v0.14.0`, commit `a20ead8f`, 25 December, half past three in the afternoon) is the newest: masters in their own shops, and towns that keep their people. 0.13.0 (tag `v0.13.0`, commit `c036c418`, that morning) was the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
+**0.15.0** (tag `v0.15.0`, commit `535b8bc0`, 25 December, late in the evening) is the newest: most people get enough to eat, and new land can be played. **0.14.0** (tag `v0.14.0`, commit `a20ead8f`, that afternoon): masters in their own shops, and towns that keep their people. 0.13.0 (tag `v0.13.0`, commit `c036c418`, that morning) was the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
 Pushing `main` and putting out versions needs no asking (Stella, 24 December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit that is on GitHub is
 rewritten, and nothing there is deleted.
 

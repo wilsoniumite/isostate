@@ -503,15 +503,22 @@ impl Country {
             sum.2 += hands * every as f64;
             out[town].rent += rent * every as f64;
         }
-        let felled = [(lay.ids.timber, look.given(&FELL_HOURS)), (lay.ids.firewood, look.given(&CORD_HOURS)), (lay.ids.bark, look.given(&CORD_HOURS))];
-        // What grows on the waste and in the woods, whether or not anybody fells it.
+        // What grows on the waste and in the woods, whether or not anybody fells it, and pounds to cart a tonne of it to town.
         let mut grows = vec![0.0f64; out.len()];
+        let mut carts = 0.0;
         for i in &self.tracts {
             let (p, g) = (&lay.place[*i], &self.f.ground[*i]);
             let Some(Some((m3, years))) = lay.kinds.get(p.kind as usize) else { continue };
             // As it is before anything is ploughed; the fields are a small part of it wherever wood is no trouble.
-            grows[self.f.town_of[*i] as usize] += g[WILD] as f64 * p.trees as f64 * *m3 as f64 / (*years as f64).max(1.0);
+            let here = g[WILD] as f64 * p.trees as f64 * *m3 as f64 / (*years as f64).max(1.0);
+            grows[self.f.town_of[*i] as usize] += here;
+            carts += here * self.f.farms[*i].road.tonne as f64;
         }
+        // It takes the axe, and the cart as well. By the axe alone a cubic metre of timber cost three hours in the plan of 1950, a third of what the
+        // same heat cost in coal: so the power stations were laid out for stems, and nobody brought them any at that price.
+        let cart = carts / grows.iter().sum::<f64>().max(1e-9) / look.given(&cost::FIRST_WAGE);
+        let by_cart = |k: Option<u16>, hours: f64| (k, hours + k.map_or(0.0, |k| cart * look.facts.goods[lay.goods[k as usize]].weight_t));
+        let felled = [by_cart(lay.ids.timber, look.given(&FELL_HOURS)), by_cart(lay.ids.firewood, look.given(&CORD_HOURS)), by_cart(lay.ids.bark, look.given(&CORD_HOURS))];
         let catch = self.catch(look);
         let yards: Vec<Vec<(RecipeId, f64)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, catch[t] / (y.gives[0].1 as f64).max(1e-6))).collect()).collect();
         for (((((year, (gives, used, hands)), yards), own), tf), grows) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns).zip(grows) {

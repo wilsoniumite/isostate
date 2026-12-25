@@ -9,6 +9,8 @@
 "works.grew" = "{0} in {2} built on, to make more {1}"
 "works.changed" = "{0} in {2} went over to a better way of making {1}"
 "works.slack" = "{0} runs at {1} of what it could"
+"works.another_fire" = "{0} burns {1} now"
+"works.why.no_fuel" = "For {1} there was no {0} to be had"
 "works.machine" = "{0} put in {1}. {3} fewer workers are wanted for the work of a {2}"
 "works.closed" = "{0} in {1} closed. {2} people lost their work"
 "works.reopened" = "{0} in {1} opened again"

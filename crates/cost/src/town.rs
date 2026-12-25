@@ -69,6 +69,7 @@ pub(crate) struct Sheet {
     dug: Slots,
     fetched: Slots,
     hired: Slots,
+    fires: Slots,
     wheels: OnceLock<Option<Wheels>>,
     choices: Box<[OnceLock<Option<Box<Choices>>>]>,
     raised: Box<[OnceLock<Option<Box<Raised>>>]>,
@@ -185,6 +186,7 @@ impl Sheet {
             dug: Slots::new(facts.goods.len()),
             fetched: Slots::new(facts.goods.len()),
             hired: Slots::new(page.packed.kinds.len()),
+            fires: Slots::new(facts.goods.len()),
             wheels: OnceLock::new(),
             choices: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
             raised: (0..facts.builds.len()).map(|_| OnceLock::new()).collect(),
@@ -275,6 +277,21 @@ impl<'t> Town<'t> {
     pub fn lately(&self, good: GoodId) -> Option<f64> {
         let line = self.wares.get(self.facts().find.good_ware[good].index())?;
         if line.price.is_none() && line.sold.is_some() { line.going.or(line.slow).map(Price::to_f64) } else { None }
+    }
+
+    /// What it has gone for here in the last years, on the mean of what was sold. Nought where nobody ever sold any.
+    pub fn for_years(&self, good: GoodId) -> f64 {
+        self.wares.get(self.facts().find.good_ware[good].index()).and_then(|l| l.slow).map_or(0.0, Price::to_f64)
+    }
+
+    /// What whoever has to buy it reckons with where nobody sells any this week, when making it here costs so much. The land and the water give only
+    /// so much of a thing, and what the keeping of a sheep comes to on the best of the grass buys nobody her wool: there it is what it has gone for
+    /// in the last years. A week without a fleece on the market had put wool at 1.4 pounds a tonne where it went for 108, and
+    /// spinning mills were founded by that.
+    pub fn as_ever(&self, good: GoodId, own: f64) -> f64 {
+        let find = &self.facts().find;
+        let of_the_land = find.raw[good] && find.made_by[good].iter().all(|r| self.facts().recipes[*r].digs.is_none());
+        if of_the_land { own.max(self.for_years(good)) } else { own }
     }
 
     /// What somebody asks for it who found no buyer on the last market day: it can be had for
@@ -399,6 +416,11 @@ impl<'t> Town<'t> {
     pub fn sold_or_made(&self, good: GoodId) -> bool {
         self.is_there(good) || (self.costs.get(good.index()).is_some_and(|c| c.soon) && !self.in_vain(good)) || !self.page.has_traded(&self.look)
     }
+
+    /// Is this something to lay a fire with, or to run an engine on? Not what nobody here could lay hands on within a season,
+    /// whatever it would cost if somebody made it: bakers and brass founders of 1901 had chosen diesel by such a sum, in a country
+    /// where nobody sold any, and stood before cold ovens for as long as they lived.
+    pub fn can_burn(&self, good: GoodId) -> bool { self.sheet.fires.get(good.index(), || (if self.soon(good) { 1.0 } else { 0.0 }, 0.0)).0 > 0.5 }
 
     /// Months until somebody who asks for it today would have so much of it: all who went home without any last
     /// week are served before him, or `ahead` if he knows of more who will want it, by what lies unsold on the shelves here or in another town within reach, and
@@ -528,7 +550,7 @@ impl Shelf for Town<'_> {
         if let Some(price) = self.price(good) {
             return Had::here(price);
         }
-        let own = self.own(good);
+        let own = self.as_ever(good, self.own(good));
         let brought = self.brought(good);
         let dug = self.dug_elsewhere(good);
         let from_there = if brought.each <= dug.each { brought } else { dug };

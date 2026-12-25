@@ -112,11 +112,26 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
 
 /// Under this nobody sells: what a run costs in the dearest plant that is still wanted. A
 /// by-product, or what is left of something given up, goes for anything at all.
+///
+/// And what lies there is paid for already. With four times as much on the heap as he likes to have there he takes half of that, as a farmer
+/// does with a full barn, and does not wait for what the next tonne would cost him. An oil well of 1950 had 5,000 tonnes in its tanks and pumped
+/// no more, and sold none under 1.10 pounds, for that was what a tonne came to with the crew of the whole well on it; the town gave 0.65, and half
+/// of its works stood still for want of oil.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
     let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == good);
-    let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(|l| l.sum.each).reduce(f64::max);
+    // With the crew that is there anyway shared out as among the runs of a usual year.
+    let each = |l: &Line| l.sum.each + l.sum.at_pace(l.sum.pace.max(l.full(look.facts) * look.given(&USE))) / l.out(look.facts);
+    let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(each).reduce(f64::max);
     // Where none of them is, the cheapest: what little it makes is only to be seen.
-    Price::from_f64(wanted.or_else(|| warm().map(|l| l.sum.each).reduce(f64::min)).unwrap_or(0.0))
+    let costs = wanted.or_else(|| warm().map(each).reduce(f64::min)).unwrap_or(0.0);
+    let glut = w.shelf(good).map(|s| &w.shelves[s]).map_or(1.0, |s| {
+        let lies = w.store.map_or(0.0, |store| look.books.has(store, good).to_f64()).max(s.offered - s.sold);
+        // As much as he sells and uses while he likes to have it there, and what stands in the window of whoever has sold nothing yet.
+        let window: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum::<f64>() * look.given(&SPARE);
+        let likes = ((s.flow + s.need).max(window) * (1.0 + w.cover_of(good, look)) + w.mending_of(good)).max(1e-9);
+        if lies > likes { maths::sqrt(likes / lies) } else { 1.0 }
+    });
+    Price::from_f64(costs * glut)
 }
 
 /// After the market: what the sales say about the usual week, and what to ask next time.
@@ -231,13 +246,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     } else {
         let keeps = !quick(&facts.goods[good]);
         let how = stands(w, s, later, look);
-        // Something small is bought seldom and much at a time: going to market costs an
-        // hour, and what lies on the shelf costs the waiting. This is where the two meet.
-        let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
-        let a_week = (need * usual).max(1e-9);
-        let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week));
-        // Nobody buys further ahead than a year, and the market meets once a week.
-        let lot = if keeps { 1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR) } else { 1.0 };
+        let lot = if keeps { at_a_time(w, need * usual, look) } else { 1.0 };
         let has = lies + shelf.drawn + shelf.drawing;
         let laid = laid_in(w, good, usual, look);
         let now = (need + once - has).max(0.0);
@@ -286,6 +295,15 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     });
     let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
     bid(steps, Coin::from_f64(left * share), how | market::TO_KEEP);
+}
+
+/// Weeks' use of something that it buys at a time, when a week of it costs so much. Something small is bought seldom and much at a time: going to market
+/// costs an hour, and what lies on the shelf costs the waiting. This is where the two meet.
+pub(crate) fn at_a_time(w: &Workplace, a_week: f64, look: &Look) -> f64 {
+    let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
+    let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week.max(1e-9)));
+    // Nobody buys further ahead than a year, and the market meets once a week.
+    1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR)
 }
 
 /// Prices beside what it reckons with for later at which a works asks itself how much ought to lie there, and up to where the answer to each
@@ -373,7 +391,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
     let Post { trade, usual, have, want, .. } = w.posts[p];
     // Where nobody of a trade is to be had, others are hired who do it less well.
     let instead: f64 = if w.posts.iter().map(|x| x.want).fold(0.0, f64::max) <= want {
-        w.posts.iter().filter(|x| x.trade != trade && x.vain >= 3).map(|x| (x.want - x.have).max(0.0) / look.given(&HELP)).sum()
+        w.posts.iter().filter(|x| x.trade != trade && x.vain >= 3).map(|x| (x.want - x.have).max(0.0) / look.given(&WRONG_HAND)).sum()
     } else {
         0.0
     };
@@ -388,6 +406,10 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .filter(|l| l.cold.is_none() && of(&l.sum.hands, trade) > 0.0)
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
+        // Those who are there anyway would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
+        // without him.
+        let main = w.posts.iter().max_by(|a, b| a.want.total_cmp(&b.want)).filter(|m| m.trade != trade).map(|m| m.usual / look.given(&WRONG_HAND).max(0.05));
+        let most = main.map_or(most, |m| most.min(m));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));

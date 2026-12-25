@@ -100,7 +100,7 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
             let p = s.poor.get(t).map(|p| p.line).unwrap_or_default();
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("base.farms", s.sums.farms.get(t).copied().unwrap_or(0.0)), ("base.works", s.works_ground.get(t).copied().unwrap_or(0.0)), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
         }
         _ => return Vec::new(),
     };
@@ -127,6 +127,10 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         let trade = &look.facts.trades[h.trade].name;
         put(&format!("wants.{trade}"), h.hours);
         put(&format!("has.{trade}"), hall.hired(h.trade));
+        // Pounds for a thousand hours: what it pays those it has, and what it reckons with.
+        let has = hall.hired(h.trade);
+        if has > 0.0 { put(&format!("pays.{trade}"), hall.posts.iter().filter(|p| p.trade == h.trade).map(|p| p.hours * p.wage).sum::<f64>() / has * 1000.0); }
+        if let Some(town) = hall.town { put(&format!("usual.{trade}"), crate::hall::usual_wage(look, town, h.trade) * 1000.0); }
     }
     // What it reckons with for the goods it uses, in pounds a year, the dearest first.
     if let Some(town) = hall.town {
