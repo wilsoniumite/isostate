@@ -32,7 +32,7 @@ impl Works {
         buys.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         buys.truncate(look.given(&MAKES_ITSELF).max(1.0) as usize);
         let paid = |good: GoodId| { let l = &look.board.wares[(w.town, look.facts.find.good_ware[good])]; l.price.and(l.going).or(l.price).map(Price::to_f64) };
-        let sells_cheaply = |f: &Workplace, o: &Origin| paid(f.good).is_some_and(|p| p < o.costs) && f.makes_a_week(f.good, look.facts) >= crate::memory::of(&uses, f.good);
+        let sells_cheaply = |f: &Workplace, o: &Origin| paid(f.good).is_some_and(|p| p < o.costs) && f.makes_a_week(f.good, look.facts) >= crate::memory::of(&uses, f.good).max(1e-9);
         let is_one = |o: &WorksId| {
             let f = &self.works[*o];
             f.stands() && !f.is_cold() && f.founded < w.founded && buys.iter().any(|b| b.0 == f.good) && f.origin.is_some_and(|x| x.daring.against_the_sums() && x.ruined.is_some() && !x.thanked && sells_cheaply(f, &x))
