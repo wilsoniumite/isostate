@@ -71,6 +71,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a river rises over its banks, and people put up a wall", run: a_flood },
     Smoke { name: "rivers freeze, goods go another way, and in the thaw the boats go again", run: a_frost },
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
+    Smoke { name: "an old harbour has its quay, and what boats bring goes over it", run: a_quay },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
     Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
@@ -1471,6 +1472,23 @@ fn old_waters() -> Result<String, String> {
     let sold: Vec<(TownId, f64)> = board.towns_alive().map(|(t, _)| (t, &board.wares[(t, fish)])).filter(|l| l.1.going.is_some()).map(|(t, l)| (t, l.sold.to_f64())).filter(|l| l.1 > 0.0).collect();
     if sold.is_empty() { return Err("no fish is sold in any town".to_string()); }
     Ok(format!("{dry:.0} ha drained and {wet:.0} watered; {wells} wells for {} villages; {:.0} t of fish sold in a month in {} towns", villages.len(), sold.iter().map(|s| s.1).sum::<f64>(), sold.len()))
+}
+
+/// Where boats have landed loads for as long as anybody remembers there is a quay on the first day, at the beach before the town and not
+/// where the ground was cheap, and within weeks the loads go over it.
+fn a_quay() -> Result<String, String> {
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    let water = |l: &ways::Link| l.closed.is_none() && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Sea | facts::Medium::River);
+    let mut stand = 0;
+    for _ in 0..12 {
+        live(&mut world, 10, &setup)?;
+        let quays: Vec<f64> = world.ways().nodes.iter().filter(|(_, n)| n.gone.is_none() && matches!(n.what, ways::NodeWhat::Quay(_))).map(|(_, n)| n.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| water(l)).map(|l| l.a_day()[0]).sum()).collect();
+        let lands: f64 = quays.iter().sum();
+        stand = quays.len();
+        if lands > 1.0 { return Ok(format!("{} quays, and {lands:.0} t a day over them by {}", quays.len(), written(world.today()))); }
+    }
+    Err(format!("{stand} quays stand in a country with an old harbour, and nothing goes over them in four months"))
 }
 
 fn a_flood() -> Result<String, String> {
