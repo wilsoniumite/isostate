@@ -118,6 +118,7 @@ pub(crate) fn blocks(c: &Ctx, card: &Card) -> El<Act> {
             Block::Sum { term: w, lines, beside, unit } => sum(c, w, lines, beside.as_ref(), *unit),
             Block::Links { term: w, to } => links(c, w, to),
             Block::Story => story(c, card.of, 10),
+            Block::Bars { term: w, parts } => bars(c, w, parts),
         });
     }
     column(5.0, out)
@@ -210,6 +211,20 @@ fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
         let rest = parts.iter().enumerate().skip(5).map(|(i, p)| row_of(i, p)).collect();
         out.push(fold(&format!("shares {} {n}", w.0), faint(c.say(&Said::new("and_more").with(Arg::Number((parts.len() - 5) as f64, Unit::Count)))), false, column(2.0, rest)));
     }
+    column(3.0, out)
+}
+
+/// A bar for each figure, full where it is 1. What is more than that fills no more than its bar.
+fn bars(c: &Ctx, w: &Word, parts: &[(Said, f64)]) -> El<Act> {
+    let mut out = vec![term(name(c, w), TextLook::Body, tip(w.clone()))];
+    out.extend(parts.iter().map(|(s, n)| {
+        let low = *n < 0.5;
+        row(8.0, vec![
+            wide(130.0, said(c, s)),
+            fill(gauge(*n, if low { inks::falls() } else { inks::part(2) }, 8.0)),
+            wide(54.0, row(0.0, vec![spring(), El::Text { text: c.num(*n, Unit::Share), look: if low { TextLook::Bad } else { TextLook::Number } }])),
+        ])
+    }));
     column(3.0, out)
 }
 
