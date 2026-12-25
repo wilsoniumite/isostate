@@ -380,6 +380,17 @@ fn concern(world: &World, setup: &Setup, first: &First) {
     let mut rising: Vec<_> = rising.into_iter().collect();
     rising.sort_by(|a, b| b.1[3].total_cmp(&a.1[3]).then(a.0.cmp(&b.0)));
     println!("  being built (how many, bills, spent, coin that waits, hands): {}", rising.iter().take(14).map(|(k, [a, b, c, d, e])| format!("{k} {a:.0} {} {} {} {e:.0}", n(*b), n(*c), n(*d))).collect::<Vec<_>>().join("; "));
+    // And how far they are: on paper, at work or at a stand, and for want of what.
+    let mut stands: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+    for (id, p) in board.projects.iter().filter(|(_, p)| !matches!(p.state, board::ProjectState::Finished | board::ProjectState::GivenUp)) {
+        let lies: f64 = world.books().purses_of(Party::Project(id)).into_iter().map(|q| world.books().coin(q).to_f64()).sum();
+        let why = world.why_waits(id).map_or(String::new(), |w| format!(" for {}", w.args.iter().find_map(|a| if let Arg::Good(g) = a { Some(facts.goods[*g].name.clone()) } else { None }).unwrap_or_else(|| w.word.0.to_string())));
+        let row = stands.entry(format!("{}{why}", format!("{:?}", p.state).to_lowercase())).or_default();
+        for (a, x) in row.iter_mut().zip([1.0, lies]) { *a += x; }
+    }
+    let mut stands: Vec<_> = stands.into_iter().collect();
+    stands.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]).then(a.0.cmp(&b.0)));
+    println!("  how far they are (how many, coin that waits): {}", stands.iter().take(16).map(|(k, [a, b])| format!("{k} {a:.0} {}", n(*b))).collect::<Vec<_>>().join("; "));
     println!("  {:<22}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "hands", "coin", "stock", "owe", "rent a year");
     // What households have in a year, a head, by how they live.
     let mut lives: BTreeMap<String, ([f64; 5], f64, f64)> = BTreeMap::new();

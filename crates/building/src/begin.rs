@@ -342,6 +342,8 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         spent: Coin::NONE,
         unforeseen: Default::default(),
         paid_in: Coin::NONE,
+        at_home: Coin::NONE,
+        risen: None,
         low_since: None,
         used: Vec::new(),
         hours: 0.0,
