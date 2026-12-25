@@ -871,7 +871,9 @@ What each mender said of their own work, before anything had been run. Check in 
   that, which nobody raises, and the stations stand empty after a year. Where a dam would pay the town has a third to a half of the coin. The plan asks for a valley
   now and builds a dam where that is the cheapest (`works::water::fall_for`); nobody has seen it choose one by itself. Made to choose (the price of all other current taken thirty times),
   it put up eight on planet 5, and until the evening of 25 December none of them gave anything: beside the heaped wall the water was thought to fall 1.3 metres, and the turbines asked for diesel. Mended:
-  they gave 55 to 802 megawatt hours a week. The figures above are from before that; a megawatt hour of falling water comes to a tenth less now on planet 5 and to a third less on planet 7. The bill of
+  they gave 55 to 802 megawatt hours a week. The figures above are from before that: a megawatt hour of falling water comes to a tenth less now in 1950 on planet 5 and to a third less on planet 7, and in 1900, when
+  wheels and those who mind them were dear, to a fifth of what it did (0.07 to 0.17 pounds where it was 0.41 to 0.89). So **the first day of 1900 on planet 5 has two power dams** by its own choice, 350 and 265 megawatt
+  hours a week at the end of the year. Weighed over five kinds of luck, two years from 1900: 1,500 fewer of 690,000 alive (t -1.5; -3,900, -4,000, +1,000, -400, -400), a suspicion and no proof. The bill of
   14,000 tonnes of cement for ten megawatts at thirty metres is 40,000 cubic metres of concrete, from memory within what real dams of that size took, and was left.
 * Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
   no current goes on running.
