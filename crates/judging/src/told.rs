@@ -15,8 +15,8 @@
 //!
 //! **Told is what was lived through, and not what is feared.** The other way was tried on paper and in towns in a row
 //! (`comparison/toys/fear-told.py`). When people tell what they expect, with what they were told in it, every word
-//! comes back to them after some weeks and is counted again: a valley where all is well for half a year fears nothing at
-//! all any more, and after one bad week a new town reckons with seven times as many hungers as the old people do. What was believed at
+//! comes back to them after some weeks and is counted again: a valley where all is well for a year fears next to
+//! nothing any more, and after one bad week a new town reckons with seven times as many hungers as the old people do. What was believed at
 //! first, which holds a judgement steady, is talked away. It takes a further figure to stop that, and this takes
 //! none. A fright then goes to those who hear the ones who lived through it, and no further.
 //!
