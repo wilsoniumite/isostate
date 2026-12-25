@@ -196,7 +196,11 @@ fn date(c: &Ctx) -> El<Act> {
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
-    let (people, towns) = c.board().towns_alive().fold((0u32, 0u32), |s, (_, t)| (s.0 + t.everybody(), s.1 + t.people));
+    // By the people and not by their towns: those of a market that was given up yesterday are still somewhere.
+    let [people, towns] = *run.worked.heads.get(c.number, 0, || {
+        let all = c.board().groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| g.women + g.men + g.children).sum();
+        [all, c.board().towns_alive().map(|(_, t)| t.people).sum::<u32>().min(all)]
+    });
     let mut kids = vec![
         row(8.0, vec![
             fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date"), act: None }),

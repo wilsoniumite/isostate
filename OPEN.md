@@ -712,9 +712,16 @@ What each mender said of their own work, before anything had been run. Check in 
   of the year, and the line over the panel says so. `NOT_PUT_BACK` in `record/src/then.rs` lists the figures.
 * A month looked at in a year long gone (more than ten years back) is held only while somebody looks back. The map of
   another year beside the one on show is always told from the record alone.
-* What a group itself gave up when something grew dear is written down nowhere: the books know what a town used of each
-  good, and not who bought it. So the card tells what its town gave up (`record/src/turned.rs`). For the group itself
-  `people` would have to keep the goods of each want for a year or two.
+* What a group gave up when it grew dear stands on its card (`people/table.rs`), a head, by whole years: not before two are over, and nothing of
+  the year that goes on. Whoever comes to a group eats at its table, and what he had before is not mixed in; a group of a kind that a town did not have begins an empty one.
+* **What a town is known for** (`record/known.rs`) is what it sends to other towns of the region, by worth at prices of three years. Nothing here goes overseas, and
+  a town that lives by its court, its garrison or its scholars is known for some good all the same. In a country with a horse at a mad price for years three towns of six
+  are known for horses. On the first evening it is what the plan lets go to and fro, on planet 5 clothes, groundnuts and sugar beet.
+* **How large a run of a price is** (`marks::price_matters`) hangs on one guess: that it is as hard as hunger where half of a living is gone, and less by the root of it. Nothing was fitted.
+* Fevers are told together, with the names of those that went about, since nobody counts which of them killed whom (`board::DIES_OF`).
+* The reason of a hunger is looked for in an order (`people/sickness.rs`, `why_hungry`): stores that would last less than six weeks, then dear food, then no work, then no
+  coin. The six weeks are a guess, and what lies in the stores is counted with the seed corn.
+* **A flood below some 45 years of pay is no headline.** Of five in the first year of planet 7 none cost more than 170 pounds, and they stand on the card of their town.
 * What became of the children of a group is counted by the trade they left home with (`Group::sent`). Where they are now, and
   whether they still have that trade, is written down nowhere.
 * Where a coin history has the town but no figure for some month, that month's shade is made of the histories that have one, as before.
@@ -729,7 +736,7 @@ What each mender said of their own work, before anything had been run. Check in 
   less than that.
 * A film takes about a second for each year at 1280 by 720, so one of three hundred years takes some minutes, in which the
   window answers slowly.
-* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. In the list and in `nearest_machine` an unknown machine can therefore stand before a known one. The tooltip gives the reason.
+* A machine nobody knows is shown at its full rate and one just learnt at its practised rate, so the figure jumps up on the day the idea arrives. The two stand apart on the page.
 * The outline has the panels' orange (201, 96, 42), while draw marks pieces in a lighter orange of its own (0.93, 0.50, 0.16). A chosen street or site can show both at once.
 
 **pipes, water and floods** (23 and 24 December 2026)
@@ -1199,6 +1206,8 @@ the best patch there is shows in each square, and what the eye goes to is made f
 
 **A later beginning** (24 December, planet 7 quick, 120 by 160 km, a quarter of a year lived in 1750, 1800, 1850, 1900,
 1950 and 1990; `iso-run morning --from 1950 --plan --days 0,30,90` says all of it)
+* The page of beginnings says since 25 December that a country from 1890 on and new land do not hold yet (`beginning.rs`, `DOES_NOT_HOLD_FROM`, `begin.new_land.yet`).
+  **Whoever mends one of them takes its line away.**
 * **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
   were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
   field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is

@@ -480,6 +480,7 @@
 # ------------------------------------------------------------------ what the record noticed itself
 
 "record.begins.people" = "{0} people live here, {2} of them in {1} towns"
+"record.begins.landed" = "{0} people live here, in and round {1}"
 "record.begins.land" = "{0} of all live off the land"
 "record.begins.largest" = "{0}, the largest town, is known for its {1}"
 "record.begins.known" = "{0} is known for its {1}"
