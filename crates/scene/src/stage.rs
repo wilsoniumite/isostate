@@ -41,6 +41,8 @@ const CHECK_EVERY: u64 = 24;
 const A_PICTURE: usize = 8;
 /// Steps of a year in which seasons are drawn.
 const SEASONS: f32 = 48.0;
+/// The smallest patch in which no fields are told apart. It is made in a fifth of the time of the next finer one.
+const FAR: u8 = crate::ground::net::LAST_FINE + 1;
 
 /// What is worked out once for a region, by whichever thread needs it first.
 type Lasting = Arc<OnceLock<Relief>>;
@@ -73,7 +75,7 @@ pub(crate) struct Inside {
     ahead: Vec<PatchKey>,
     pub stands: Stands,
     /// All of these together, for whoever begins on one after a while and asks if it is still wanted.
-    still: Arc<Mutex<BTreeSet<PatchKey>>>,
+    still: Arc<Mutex<Vec<PatchKey>>>,
     /// Larger ones that hold them, to fall back on.
     behind: Vec<PatchKey>,
     showing: BTreeSet<PatchKey>,
@@ -220,7 +222,12 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
             all.sort_by_cached_key(|k| (watch.urgent(*k), *k));
             all
         });
-        if let Ok(mut still) = inside.still.lock() { *still = inside.roots.iter().chain(&inside.wanted).chain(&inside.ahead).chain(&inside.behind).copied().collect(); }
+        if let Ok(mut still) = inside.still.lock() {
+            still.clear();
+            for list in [&inside.roots, &inside.wanted, &inside.ahead, &inside.behind] { still.extend(list); }
+            still.extend(inside.ahead.iter().filter(|k| k.size <= FAR).map(|k| tree::holder(*k, FAR)));
+            still.sort_unstable();
+        }
         inside.last = Some(Last { sight: sight.clone(), eye: *eye, when, watch, hills: inside.hills });
     }
     let came = take_in(stage, A_PICTURE);
@@ -300,9 +307,8 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     let first = inside.roots.iter().filter(|r| last.watch.sees(**r));
     // Where nothing but the coarsest is there, a patch of the size from which on one sees no fields is made
     // before the finer ones on it: it takes a fifth of the time of one of them and stands for four and more.
-    let far = crate::ground::net::LAST_FINE + 1;
-    let bare = |k: &&PatchKey| k.size < far && !inside.ready.contains_key(*k) && (k.size + 1..=far).all(|s| !inside.ready.contains_key(&tree::holder(**k, s)));
-    let coarse: Vec<PatchKey> = if at_once { Vec::new() } else { inside.ahead.iter().chain(inside.wanted.iter().filter(|k| last.watch.sees(**k))).filter(bare).map(|k| tree::holder(*k, far)).collect() };
+    let bare = |k: &&PatchKey| k.size < FAR && !inside.ready.contains_key(*k) && (k.size + 1..=FAR).all(|s| !inside.ready.contains_key(&tree::holder(**k, s)));
+    let coarse: Vec<PatchKey> = if at_once { Vec::new() } else { inside.ahead.iter().chain(inside.wanted.iter().filter(|k| last.watch.sees(**k))).filter(bare).map(|k| tree::holder(*k, FAR)).collect() };
     let (ahead, later): (&[PatchKey], &[PatchKey]) = if at_once { (&[], &[]) } else { (&inside.ahead, &inside.behind) };
     for k in first.chain(&coarse).chain(ahead).chain(&inside.wanted).chain(later) {
         if free == 0 { break; }
@@ -343,7 +349,7 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
         let task = move || {
             let (key, region, news) = (job.key, job.region, job.news);
             // One patch that cannot be made must not take the picture down with it.
-            let dropped = job.old.is_none() && job.still.as_ref().is_some_and(|s| s.lock().is_ok_and(|s| !s.contains(&key)));
+            let dropped = job.old.is_none() && job.still.as_ref().is_some_and(|s| s.lock().is_ok_and(|s| s.binary_search(&key).is_err()));
             let what = if dropped { Outcome::Dropped } else { catch_unwind(AssertUnwindSafe(|| make(&job))).unwrap_or(Outcome::Failed) };
             if let Ok(mut box_) = inbox.lock() { box_.push(Finished { key, region, news, what }); }
         };
@@ -427,7 +433,7 @@ struct Job {
     kit: Arc<dyn Kit>,
     old: Option<(Arc<Laid>, Marks)>,
     /// What is wanted by the time somebody begins on it.
-    still: Option<Arc<Mutex<BTreeSet<PatchKey>>>>,
+    still: Option<Arc<Mutex<Vec<PatchKey>>>>,
 }
 
 fn make(job: &Job) -> Outcome {

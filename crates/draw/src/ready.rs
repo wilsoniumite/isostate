@@ -7,12 +7,12 @@ use crate::digest::Digest;
 use crate::eye::View;
 use crate::face::{self, Face};
 use crate::inks::{Palette, light as to_light};
-use crate::inside::{CELLS_BYTES, FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group};
+use crate::inside::{FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group};
 use crate::letters::PAINTED;
 use crate::lists::Orders;
 use crate::marks::{Mark, Marks};
 use crate::names::Names;
-use crate::patches::SLOTS;
+use crate::patches::{CELLS, SLOTS};
 use crate::pipes::{CHOSEN, bound};
 use crate::sun::{self, SHADES};
 use crate::told::{self, LookRow};
@@ -141,13 +141,19 @@ impl Inside {
         // seen the card is told which part.
         let mut slots = vec![[0f32; 4]; SLOTS as usize + 1];
         let mut last = 0;
+        let mut cells: Vec<[u32; CELLS * CELLS]> = Vec::new();
         for o in &self.patches.on_card {
             let at = o.corner(&view);
             slots[o.slot as usize] = [at.x, at.y, at.z, o.patch.wide_m.max(1.0)];
-            if o.is_in_part() { self.card.queue.write_buffer(&self.cells, o.slot as u64 * CELLS_BYTES, bytemuck::cast_slice(&o.cells())); }
+            if o.is_in_part() {
+                let slot = o.slot as usize;
+                if cells.len() <= slot { cells.resize(slot + 1, [0; CELLS * CELLS]); }
+                cells[slot] = o.cells();
+            }
             last = last.max(o.slot as usize + 1);
         }
         if last > 0 { self.card.queue.write_buffer(&self.slots, 0, bytemuck::cast_slice(&slots[..last])); }
+        if !cells.is_empty() { self.card.queue.write_buffer(&self.cells, 0, bytemuck::cast_slice(&cells)); }
         if let Some(f) = &self.face {
             let at = f.corner(&view);
             self.card.queue.write_buffer(&self.slots, SLOTS as u64 * 16, bytemuck::cast_slice(&[at.x, at.y, at.z, 0.0]));
