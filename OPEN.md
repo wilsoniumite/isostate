@@ -177,7 +177,7 @@ each in the code first: some were done by their owner in the same hour.
   (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
   middle one, but each town's own frights still weigh most. (Nor is it, by now, for the fear of losing coin: *What others have been through*, h.) (j) A harvest that failed in the largest town of a region of 1850
   moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
-  A second pair of eyes added: (k) still known everywhere on the same day: how many merchants have a shelf in a town (`Common::crowd`; what is on the road to it goes by the news now), what each market
+  A second pair of eyes added: (k) still known everywhere on the same day: what each market
   in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
   (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
   other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any

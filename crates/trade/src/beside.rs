@@ -54,13 +54,14 @@ impl Beside {
 }
 
 impl Common {
-    /// How much more of a good is bought in a town for each part by which it grows cheaper there: a little by [`BEND`], and by as much again as
-    /// people leave the others for it, of whom there are the more the less of the want it serves by now. `uses` is what goes of it in a month.
+    /// How much more of a good is bought in a town for each part by which it grows cheaper there. People leave the others for it, the more of
+    /// them the less of the want it serves by now; and all together that serves the want grows cheaper by no more than this one weighs in it, and a
+    /// little more of that is bought ([`BEND`]). `uses` is what goes of it in a month.
     pub fn bends(&self, look: &Look, town: TownId, good: GoodId, uses: f64) -> f64 {
         let bend = look.given(&BEND);
         let Some((want, much, swaps)) = self.beside.of.get(good).copied().flatten() else { return bend };
         let all = if town.index() < self.used.rows() { self.used[(town, want)] as f64 } else { 0.0 };
         if all <= 0.0 { return bend; }
-        bend + swaps as f64 * (1.0 - uses * much as f64 / all).clamp(0.0, 1.0)
+        maths::lerp(swaps as f64, bend, (uses * much as f64 / all).clamp(0.0, 1.0))
     }
 }

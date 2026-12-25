@@ -90,7 +90,7 @@ impl House {
         let s = self.shelves[at];
         if s.sells <= 0.0 { return; }
         // Whoever has not half of what he means to have there gets nothing for meaning to have more: it is coin, carts or the thing itself that he lacks.
-        if self.lies(look, at) + s.road < 0.5 * (s.want - s.season).max(0.0) as f64 { return; }
+        if self.lies(look, at) + s.road < look.given(&HALF_THERE) * (s.want - s.season).max(0.0) as f64 { return; }
         let to = self.desks[s.desk as usize].town;
         let home = self.home();
         let price = |t: TownId| heard(look, home, t, look.facts.ware(Ware::Good(s.good)));

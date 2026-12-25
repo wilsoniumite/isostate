@@ -283,33 +283,37 @@ impl Common {
     ///
     /// Of his own town he knows what left it this morning. Of any other he knows what the last letter from there told, so two who see one gap
     /// from two sides both send, and in some weeks too much comes. What has come in by the day on which the price was written that he goes by is in
-    /// that price already.
+    /// that price already. Of the days for which no letter can have told him yet what comes from a town he takes it that as much comes as usual:
+    /// that he has heard of no cart is no sign that none is on the way.
     pub fn coming(&self, look: &Look, home: TownId, me: MerchantId, to: TownId, good: GoodId, weeks: f64) -> Coming {
         let knows = |t: TownId| if t == home { look.day } else { letters_until(look, t, home) };
         let written = knows(to);
-        // Before there has been a week of trade nobody can say what usually comes.
         let month = (written - self.begun).clamp(0, MONTH);
-        if month < 7 { return Coming { more: 0.0, part: 1.0 } }
         let there = look.day + (weeks * 7.0).ceil() as i32;
         let mut others: Vec<MerchantId> = Vec::new();
         let mut of = |good: GoodId, count: bool| {
-            let (mut usual, mut comes) = (0.0, 0.0);
-            let at = self.loads.partition_point(|l| (l.to, l.good) < (to, good));
-            let mut last = None;
-            for l in self.loads[at..].iter().take_while(|l| l.to == to && l.good == good) {
-                let known = match last { Some((from, day)) if from == l.from => day, _ => knows(l.from) };
-                last = Some((l.from, known));
-                if l.sent > known || written - l.comes >= month { continue; }
-                if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
-                if count && l.by != me && !others.contains(&l.by) { others.push(l.by); }
+            let all = &self.loads[self.loads.partition_point(|l| (l.to, l.good) < (to, good))..];
+            let all = &all[..all.partition_point(|l| (l.to, l.good) == (to, good))];
+            let mut more = 0.0;
+            for from in all.chunk_by(|a, b| a.from == b.from) {
+                let known = knows(from[0].from);
+                let (mut usual, mut comes, mut way) = (0.0, 0.0, 0);
+                for l in from.iter().filter(|l| l.sent <= known && written - l.comes < month) {
+                    way = way.max(l.comes - l.sent);
+                    if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
+                    if count && l.by != me && !others.contains(&l.by) { others.push(l.by); }
+                }
+                // So many days after that price was written he can overlook: what left there last, as far as he has heard, is in by then.
+                let sees = ((known + way).min(there) - written).max(0) as f64;
+                more += comes - usual * sees / month.max(7) as f64;
             }
-            let a_week = |much: f64, days: i32| much * 7.0 / days.max(7) as f64;
-            a_week(comes, there - written) - a_week(usual, month)
+            more * 7.0 / (there - written).max(7) as f64
         };
         let mut more = of(good, true);
         // Whatever else is to stand beside it fills the same want.
         for (other, as_good) in self.beside.others(good) { more += of(other, false) * as_good; }
-        Coming { more: more.max(0.0), part: 1.0 / (others.len() + 1) as f64 }
+        // Before there has been a week of trade nobody can say what usually comes.
+        Coming { more: if month < 7 { 0.0 } else { more.max(0.0) }, part: 1.0 / (others.len() + 1) as f64 }
     }
     /// Of all that is on its way to a town today, how much somebody has heard of who is at home in another; and all of it.
     pub fn heard_of(&self, look: &Look, home: TownId, to: TownId, good: GoodId) -> [f64; 2] {
