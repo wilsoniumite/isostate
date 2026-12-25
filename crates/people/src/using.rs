@@ -25,6 +25,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     // What is there for the household itself, beside what lies on its bench.
     let mut stock = vec![0.0f64; kit.goods.len()];
+    // And what lies there for the bench and could be eaten.
+    let mut at_bench: Vec<(usize, f64)> = Vec::new();
     let worked = g.worked();
     // Of two hundred things that a home could have, the forty that it has, in their order.
     let mut there: Vec<usize> = Vec::new();
@@ -34,6 +36,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             let benched = g.benched_of(&worked, good, amount.to_f64());
             // A night's spoiling comes before anything can be taken out again.
             stock[h] = ((amount.to_f64() - benched) * (1.0 - kit.goods[h].spoils)).max(0.0) * 0.999;
+            if benched > 0.0 && kit.goods[h].eaten { at_bench.push((h, benched * (1.0 - kit.goods[h].spoils) * 0.999)); }
         }
     }
     // Milk from their own cow they drink day by day ([`crate::own::fresh`]).
@@ -139,7 +142,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         had[w] += given + fresh + there * share;
     }
     // Nobody starves beside a flitch of bacon that was meant for Sundays: what is bought because it is liked
-    // fills as well, and where there is too little bread it is eaten for that.
+    // fills as well, and where there is too little bread it is eaten for that. Nor beside the flour that was to be baked
+    // for others: when nothing else is left the bench goes without.
     if let Some(food) = kit.food.filter(|f| had[*f] < keeps_alive) {
         let beside: Vec<(usize, f64)> = kit.wants[food].goods.iter().map(|h| *h as usize).filter(|h| kit.goods[*h].lasts <= 0.0).filter_map(|h| Some((h, kit.goods[h].serves.iter().find(|s| s.0 == food)?.1))).collect();
         let there: f64 = beside.iter().map(|(h, n)| (stock[*h] - taken[*h]).max(0.0) * n).sum();
@@ -151,6 +155,13 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
                 had[b] += much * n;
                 if kit.goods[h].spares && Some(b) == kit.home_things { spared += much * n / WEEK; }
             }
+        }
+        let fills = |h: usize| kit.goods[h].serves.iter().find(|s| s.0 == food).map_or(0.0, |s| s.1);
+        let there: f64 = at_bench.iter().map(|(h, much)| much * fills(*h)).sum();
+        let share = if there > 0.0 { ((keeps_alive - had[food]) / there).clamp(0.0, 1.0) } else { 0.0 };
+        for (h, much) in at_bench.iter().filter(|_| share > 0.0) {
+            taken[*h] += much * share;
+            had[food] += much * share * fills(*h);
         }
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
