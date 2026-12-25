@@ -91,7 +91,7 @@ impl Plot {
 pub(super) struct Open { pub key: Key, pub street: StreetId, pub frame: Frame, pub ground: Oblong }
 
 /// Streets that lie together, and the houses along them.
-pub(super) struct Place { pub plots: Vec<Plot>, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, Arc<Seen>>> }
+pub(super) struct Place { pub plots: Vec<Plot>, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, (u64, Arc<Seen>)>> }
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
