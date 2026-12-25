@@ -66,7 +66,7 @@ fn no_coal(s: &Sight, _: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>)> {
     Some((dug.iter().map(|g| EditWhat::Forbid { good: Some(*g), recipe: None, forbid: true }).collect(), vec![Arg::Good(coal)]))
 }
 
-/// What the largest town makes most of, by value.
+/// What the largest town is known for.
 fn main_trade(s: &Sight, _: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>)> {
     let town = *towns(s).first()?;
     let good = super::towns::main_trade(s, town)?;

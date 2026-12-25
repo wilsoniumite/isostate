@@ -26,22 +26,35 @@ pub(crate) struct TownRow {
 /// it went about as the whole region does. By pounds alone it was clothes nearly everywhere: in winter more hours go into them than into
 /// anything else, and in every town, for its own people. What falls off beside something else, like dung, is nobody's trade, and what cannot be
 /// carried away, like a shave, makes no town known.
-pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> {
-    let b = &s.board;
-    if town.index() >= b.wares.rows() { return None; }
-    let find = &s.facts.find;
-    let value = |t: TownId, w: WareId| {
-        let l = &b.wares[(t, w)];
-        l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())
-    };
-    let goods: Vec<(GoodId, WareId)> = find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| s.facts.goods[*g].weight_t > 0.0 && find.made_by[*g].iter().any(|r| s.facts.recipes[*r].main() == *g)).collect();
-    let here: Vec<f64> = goods.iter().map(|(_, w)| value(town, *w)).collect();
-    let everywhere: Vec<f64> = goods.iter().map(|(_, w)| b.towns_alive().map(|(t, _)| value(t, *w)).sum()).collect();
-    let part = here.iter().sum::<f64>() / everywhere.iter().sum::<f64>().max(1e-9);
-    // Where there is one town alone it is what that makes most of.
-    let alone = b.towns_alive().count() < 2;
-    let beyond = |n: usize| if alone { here[n] } else { here[n] - everywhere[n] * part };
-    (0..goods.len()).filter(|n| here[*n] > 0.0 && beyond(*n) > 0.0).max_by(|x, y| beyond(*x).total_cmp(&beyond(*y)).then(goods[*y].0.cmp(&goods[*x].0))).map(|n| goods[n].0)
+pub(crate) fn main_trade(s: &Sight, town: TownId) -> Option<GoodId> { Made::of(s).most_beyond(s, town) }
+
+/// What all towns together make of each good that can be anybody's trade. Added up once for a list of all towns: for each of them anew it would be
+/// four hundred times the board of four hundred towns.
+struct Made { goods: Vec<(GoodId, WareId, f64)>, all: f64, towns: usize }
+
+/// Pounds a month that a good is worth as it is made in a town.
+fn worth_made(s: &Sight, town: TownId, ware: WareId) -> f64 {
+    let l = &s.board.wares[(town, ware)];
+    l.made.to_f64() * l.going.or(l.price).map_or(0.0, |p| p.to_f64())
+}
+
+impl Made {
+    fn of(s: &Sight) -> Made {
+        let (b, find) = (&s.board, &s.facts.find);
+        let towns: Vec<TownId> = b.towns_alive().map(|t| t.0).filter(|t| t.index() < b.wares.rows()).collect();
+        let is_a_trade = |g: GoodId| s.facts.goods[g].weight_t > 0.0 && find.made_by[g].iter().any(|r| s.facts.recipes[*r].main() == g);
+        let goods: Vec<(GoodId, WareId, f64)> = find.good_ware.iter().filter(|(g, _)| is_a_trade(*g)).map(|(g, w)| (g, *w, towns.iter().map(|t| worth_made(s, *t, *w)).sum())).collect();
+        let all = goods.iter().map(|g| g.2).sum();
+        Made { goods, all, towns: towns.len() }
+    }
+    fn most_beyond(&self, s: &Sight, town: TownId) -> Option<GoodId> {
+        if town.index() >= s.board.wares.rows() { return None; }
+        let here: Vec<f64> = self.goods.iter().map(|(_, w, _)| worth_made(s, town, *w)).collect();
+        // Where there is one town alone it is what that makes most of.
+        let part = if self.towns < 2 { 0.0 } else { here.iter().sum::<f64>() / self.all.max(1e-9) };
+        let beyond = |n: usize| here[n] - self.goods[n].2 * part;
+        (0..here.len()).filter(|n| here[*n] > 0.0 && beyond(*n) > 0.0).max_by(|x, y| beyond(*x).total_cmp(&beyond(*y)).then(self.goods[*y].0.cmp(&self.goods[*x].0))).map(|n| self.goods[n].0)
+    }
 }
 
 fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
@@ -53,6 +66,7 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
             .filter(|_| c.record.first().is_some_and(|f| f <= then))
             .map(|m| c.record.everywhere(m, At::Region, then).into_iter().filter_map(|(at, v)| if let At::Town(t) = at { Some((t, f64::from(v))) } else { None }).collect())
             .unwrap_or_default();
+        let made = Made::of(c.sight);
         // A post is a market and no town: the map shows it, and it is not ranked with them.
         b.towns_alive()
             .filter(|(_, t)| t.is_town())
@@ -61,7 +75,7 @@ fn rows(c: &Ctx) -> std::sync::Arc<Vec<TownRow>> {
                 people: f64::from(t.people),
                 real_wage: b.living.get(id).map_or(0.0, |l| f64::from(l.real_wage)),
                 was: was.get(&id).copied(),
-                trade: main_trade(c.sight, id),
+                trade: made.most_beyond(c.sight, id),
             })
             .collect()
     })
