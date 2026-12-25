@@ -1126,6 +1126,9 @@ the best patch there is shows in each square, and what the eye goes to is made f
   roundabout, and over the bridge at a crossing.
 * A road that meets a motorway at a flat angle would need a bridge of more than 180 metres, and one that runs among houses a bank where they stand. Both still cross it on
   the level, and so does a road of which only one side reaches the node.
+* **A motorway can end in the sea.** Its last node lies in the water off a town and so does the end of its bridge (planet 5, `--quick --cut 120,160 --from 2015`, near
+  46.6,50.7). In the same country one runs along the bed of a stream for some hundred metres (22.1,-5.9), and the water stops square at the tar. Both are how `ways` lays
+  the line, and both were there before junctions were drawn.
 * A junction is found once for a sight and is part of no page of the board: nobody pays for its bridge.
 * The board over a motorway shows lines and arrows and no names.
 * Coal drops stand in the goods yard of a station, or beside the line before one that has none (under 6,500 m2, as most have). The ground there is nobody's in the books,

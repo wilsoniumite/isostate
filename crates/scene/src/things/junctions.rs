@@ -222,7 +222,7 @@ impl Junctions {
                 (x.toward(y, t), level + (a.level(long) - level) * down)
             }).collect();
             let around = Around::bare(here, &Bounds::of(&line.iter().map(|s| s.0).collect::<Vec<_>>()).grown(30.0));
-            let keeps = |s: &super::around::Strip| match s.of { Runs::Link(l) if mine.contains(&l) => 0.0, _ => all_of(s) + SLIP_M + 3.0 };
+            let keeps = |s: &super::around::Strip| match s.of { Runs::Link(l) if mine.contains(&l) || is_buried(here, l) => 0.0, _ => all_of(s) + SLIP_M + 3.0 };
             if !line.windows(2).all(|w| around.is_free(sight, w[0].0, w[1].0, &keeps)) { continue; }
             slips.push(Slip { line, of: a.id });
             self.board(a, long + 110.0);
@@ -403,12 +403,15 @@ fn lies(here: &Here, middle: Spot, radius: f64, wide: f64, level: f32) -> bool {
     [radius, radius - wide].iter().all(|r| (0..16).all(|k| (here.sight.land.height(middle.step(maths::TAU * k as f64 / 16.0, *r)) - level).abs() < super::given::LIES_M.value as f32))
 }
 
+/// A pipe lies in the ground, often beside a road for all its length, and a road may be laid over it.
+fn is_buried(here: &Here, id: LinkId) -> bool { here.sight.facts.way_kinds.get(here.sight.ways.links[id].kind).is_some_and(|k| k.medium == Medium::Pipe) }
+
 /// Is there room for a ring, but for the roads that end there? Fields give way to it, and other roads as well.
 fn has_room(here: &Here, at: Spot, radius: f64, mine: &[LinkId]) -> bool {
     let around = Around::bare(here, &Bounds::of(&[at]).grown(radius + 60.0));
     let ring = Ring((0..12).map(|k| at.step(maths::TAU * k as f64 / 12.0, radius)).collect());
     let own = |s: &super::around::Strip| match s.of {
-        Runs::Link(l) if mine.contains(&l) => 0.0,
+        Runs::Link(l) if mine.contains(&l) || is_buried(here, l) => 0.0,
         // The banks of a river, and all else as it stands.
         _ => all_of(s),
     };
