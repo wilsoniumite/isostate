@@ -10,6 +10,7 @@
 
 use super::given;
 use super::index::Here;
+use super::junctions::EVENS_M;
 use super::put::{QUARTER, toward};
 use base::*;
 use facts::{Medium, WayKind};
@@ -34,6 +35,8 @@ pub(super) struct Course {
     pub spans: Vec<Span>,
     /// Where it has a bed at its own height, however near that is to the ground: it ends on something that has.
     pub formed: Vec<[f64; 2]>,
+    /// Which link it is, if it is one that the ways have.
+    pub of: Option<LinkId>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -50,9 +53,9 @@ impl Course {
         if course.medium == Medium::Road {
             let junctions = here.ix.junctions(here);
             for o in junctions.over(id) { course.goes_over(o); }
-            for (at, radius, level, lies) in junctions.rings(id) {
-                course.evens_out(at, radius, level);
-                if !lies { course.formed.push([at - radius - 45.0, at + radius + 45.0]); }
+            for (middle, radius, level, lies) in junctions.rings(id) {
+                course.evens_out(&here.sight.land, middle, radius, level);
+                if !lies { course.formed.extend(course.within(middle, radius + EVENS_M)); }
             }
         }
         Some(course)
@@ -68,20 +71,47 @@ impl Course {
             spots.push((s.0, sum));
         }
         let levels = spots.iter().zip(line).map(|(s, l)| (s.1, l.1)).collect();
-        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new(), formed: Vec::new() })
+        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new(), formed: Vec::new(), of: None })
     }
 
-    /// A roundabout is level, on whatever slope it lies: a road comes to its height before it.
-    fn evens_out(&mut self, at: f64, radius: f64, level: f32) {
-        const WITHIN_M: f64 = 80.0;
-        const STEPS: i32 = 6;
-        let (lo, hi) = (at - radius - WITHIN_M, at + radius + WITHIN_M);
-        let height = |m: f64| {
-            let own = self.natural_level(m);
-            (m, own + (level - own) * (1.0 - maths::ease(0.0, WITHIN_M, (m - at).abs() - radius)) as f32)
+    /// How far along it comes nearest to a spot.
+    pub fn nearest(&self, spot: Spot) -> f64 {
+        let off = |m: f64| self.at(m).0.far(spot);
+        let on = |w: &[(Spot, f64)]| {
+            let ((ax, ay), (bx, by), (x, y)) = (w[0].0.m(), w[1].0.m(), spot.m());
+            let (dx, dy) = (bx - ax, by - ay);
+            maths::lerp(w[0].1, w[1].1, (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1e-6)).clamp(0.0, 1.0))
         };
-        let knots = (0..=STEPS).flat_map(|k| [-1.0, 1.0].map(|side| at + side * (radius + WITHIN_M * k as f64 / STEPS as f64)));
-        let new: Vec<(f64, f32)> = knots.chain([0.0, self.long]).filter(|m| (0.0..=self.long).contains(m) && (lo..=hi).contains(m)).map(height).collect();
+        self.spots.windows(2).map(on).min_by(|a, b| off(*a).total_cmp(&off(*b))).unwrap_or(0.0)
+    }
+
+    /// From where to where it runs within so many metres of a spot, where it comes nearest to that. None if it stays
+    /// further off.
+    pub fn within(&self, spot: Spot, far_m: f64) -> Option<[f64; 2]> {
+        const STEP_M: f64 = 1.0;
+        let m = self.nearest(spot);
+        let is_near = |m: f64| self.at(m).0.far(spot) < far_m;
+        if !is_near(m) { return None; }
+        let (mut lo, mut hi) = (m, m);
+        while lo > 0.0 && is_near(lo) { lo = (lo - STEP_M).max(0.0); }
+        while hi < self.long && is_near(hi) { hi = (hi + STEP_M).min(self.long); }
+        Some([lo, hi])
+    }
+
+    /// A roundabout is level, on whatever slope it lies: a road comes to its height before it. How near a spot is to
+    /// that height goes by where it lies and not by the road, so where two roads meet they are as high as one another.
+    /// Where it lies on the land it leaves it from the height of the land, or there would be a step across the road.
+    fn evens_out(&mut self, land: &land::Land, middle: Spot, radius: f64, level: f32) {
+        const STEP_M: f64 = 10.0;
+        let Some([lo, hi]) = self.within(middle, radius + EVENS_M) else { return };
+        let steps = ((hi - lo) / STEP_M).ceil().max(1.0) as usize;
+        let new: Vec<(f64, f32)> = (0..=steps).map(|k| {
+            let m = lo + (hi - lo) * k as f64 / steps as f64;
+            let (own, at) = (self.natural_level(m), self.at(m).0);
+            let ground = land.height(at);
+            let own = if (own - ground).abs() < given::LIES_M.value as f32 { ground } else { own };
+            (m, own + (level - own) * (1.0 - maths::ease(0.0, EVENS_M, at.far(middle) - radius)) as f32)
+        }).collect();
         self.levels.retain(|l| l.0 < lo || l.0 > hi);
         self.levels.extend(new);
         self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -121,6 +151,7 @@ impl Course {
         let link = sight.ways.links.get(id)?;
         let kind = sight.facts.way_kinds.get(link.kind)?;
         let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
+        course.of = Some(id);
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
         course.to_the_banks(&sight.land, super::around::half_way(sight, id));
@@ -210,7 +241,7 @@ impl Course {
         }
         if sum < 1.0 { return None; }
         let levels = along.iter().enumerate().map(|(i, m)| (*m, level_m.get(i).or(level_m.last()).copied().unwrap_or(0.0))).collect();
-        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum), formed: Vec::new() })
+        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum), formed: Vec::new(), of: None })
     }
 
     /// The spot so many metres along, and the direction there.
