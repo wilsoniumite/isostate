@@ -655,6 +655,7 @@ impl Cutting<'_, '_> {
         self.spread.open(piece, woods, &mut |p, ink| {
             // From so high no ground shows between the trees of a wood.
             let ink = if from_afar && ink == GroundInk::ForestFloor { GroundInk::Woods } else { ink };
+            if ink == GroundInk::Glacier && self.scope.size <= 2 { return self.torn(p, tract, out); }
             // Open country is not of one shade from hill to hill. Somebody's pasture is.
             let varies = own == [0; 2] && matches!(ink, GroundInk::Grass | GroundInk::DryGrass | GroundInk::Heath | GroundInk::Tundra | GroundInk::Sand | GroundInk::RedEarth);
             if !varies { return self.put(&p, Cloth::Plain(ink), tract, out); }
@@ -674,6 +675,32 @@ impl Cutting<'_, '_> {
     /// From high up one field cannot be told from the next, but farmed country from wild
     /// can, and where most of the corn is ripe. So a square of the net is one field, as large
     /// as one can still see, with a crop of the farms round it.
+    /// Ice that flows over a step in its bed tears open across the way it goes: crevasses, along lines of one
+    /// height, for the ice goes straight down. On level ice there are none.
+    fn torn(&self, piece: Poly, tract: TractId, out: &mut Laid) {
+        /// Metres of height from one to the next, and how much of that is open.
+        const EACH_M: f64 = 9.0;
+        const OPEN_M: f64 = 1.9;
+        let steep = self.up.steep();
+        let (torn, whole) = if steep > 0.07 && self.spread.touches(TORN) { piece.cut(&self.spread.lean(TORN), Side::Zone) } else { (None, Some(piece)) };
+        let ice = Cloth::Plain(GroundInk::Glacier);
+        if let Some(p) = whole { self.put(&p, ice, tract, out); }
+        let Some(mut rest) = torn else { return };
+        let [low, high] = rest.corners().iter().map(|c| self.up.at(*c)).fold([f64::INFINITY, f64::NEG_INFINITY], |[lo, hi], z| [lo.min(z), hi.max(z)]);
+        // From the lowest up, one step of height after the other: a crack, and the ice as far as the next.
+        let mut base = (low / EACH_M).floor() * EACH_M;
+        loop {
+            for (edge, ink) in [(base + OPEN_M, Cloth::Plain(GroundInk::River)), (base + EACH_M, ice)] {
+                if high <= edge { return self.put(&rest, ink, tract, out); }
+                let (above, below) = rest.cut(&self.up.plus(-edge), Side::Zone);
+                if let Some(b) = below { self.put(&b, ink, tract, out); }
+                let Some(a) = above else { return };
+                rest = a;
+            }
+            base += EACH_M;
+        }
+    }
+
     fn from_afar(&self, piece: Poly, out: &mut Laid) {
         let mut rest = Some(piece);
         if self.spread.touches(COUNTRY) {
