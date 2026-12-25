@@ -8,7 +8,8 @@
 //! the till it sends for some. That is cheap, and it ties the small house to the large one: when that one
 //! shuts its doors, the coin of all the others is behind them. They have not lost it all, but they cannot fetch any of it, and what the
 //! house that is shut cannot pay is lost to them from that week on. Everybody who has savings with them knows where they kept it (`cost::fear_for`).
-//! So it was in December 1825, when Pole, Thornton and Company in London shut and the country banks that kept their balance there after it.
+//! In England from 1825 to 1827 nineteen in a hundred country houses failed whose agent in London stood, and thirty-one of those whose agent
+//! fell (`comparison/reading/banks.md`).
 //!
 //! # What keeps the coin from sloshing
 //!

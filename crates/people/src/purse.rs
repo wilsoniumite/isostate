@@ -60,10 +60,11 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                 g.saved += owed;
                 // Whoever hears that the bank has lost much comes for what they have there, and
                 // stands in line with the others. If the till is empty they come again.
-                // So does whoever has seen or heard of so many that lost theirs with a bank that this one does not pay him for the fear.
+                // So does whoever has seen or heard of so many that lost theirs with a bank that this one does not pay him for the fear
+                // ([`Group::keeps_at_bank`]).
                 if let Party::Bank(bank) = deal.from
                     && owed.is_some()
-                    && (ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank)) || !g.keeps_at_bank(&ctx.look, pays(ctx, bank)))
+                    && (ctx.look.luck(g.key, "is it safe at the bank").happens(fear_for(&ctx.look, bank)) || !g.keeps_at_bank(&ctx.look, pays(ctx, bank), owed))
                 {
                     // And no paper of that house, but coin.
                     tray.book(who, TAG_BANK, BookAct::Settle { deal: id, coin: -owed });
@@ -497,7 +498,8 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     } else if coin > 1.5 * wish && wish > 0.0 {
         // A promise with something owed in it is opened by paying that in, and joined to the
         // book the group already has at that bank.
-        let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0 && g.keeps_at_bank(&ctx.look, pays(ctx, b.0))) else { return };
+        let brings = Coin::from_f64(coin - wish);
+        let Some((bank, till)) = town.bank.filter(|b| fear_for(&ctx.look, b.0) <= 0.0 && g.keeps_at_bank(&ctx.look, pays(ctx, b.0), g.saved + brings)) else { return };
         // A bank opens no book for shillings, until there is one that is meant for them.
         let least = ctx.look.board.effects.to(Some(town.id), "save.least", None).unwrap_or(ctx.given(&SAVES_LEAST));
         if (coin - wish) < least * g.homes() && g.savings.is_empty() { return; }
