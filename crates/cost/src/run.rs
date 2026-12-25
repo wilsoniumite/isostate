@@ -19,7 +19,7 @@ use board::Look;
 use facts::{Recipe, Task};
 
 /// `built_for` is the fuel that a plant's grate was built for, where it stands already.
-pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Option<RunCost> {
+pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &[GoodId]) -> Option<RunCost> {
     let facts = town.facts();
     let packed = town.packed;
     let r = facts.recipes.get(ask.recipe)?;
@@ -44,7 +44,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     } else {
         flat.runs
     };
-    let by = Reckon { makes: Some(r.main()), ..town.reckon_but(Patience::new(ask.patience), ask.but) };
+    let by = Reckon { makes: Some(r.main()), lacks, ..town.reckon_but(Patience::new(ask.patience), ask.but) };
 
     let mut sum = Sum::default();
     let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);

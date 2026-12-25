@@ -75,6 +75,8 @@ pub(crate) struct Place {
     pub upkeep: f64,
     /// By which recipe it does what it is for.
     pub recipe: Option<RecipeId>,
+    /// What it has gone to market for since the last yearly look and has nothing of. It is worked without.
+    pub without: Vec<GoodId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

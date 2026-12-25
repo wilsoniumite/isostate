@@ -341,12 +341,16 @@ pub struct RunCost {
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None))
+    with(look, ask.town, |t| run::run(t, ask, None, &[]))
+}
+/// The same for somebody who has asked for some things in vain, and turns his wheels with something else.
+pub fn run_without(look: &Look, ask: &RunAsk, lacks: &[GoodId]) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, None, lacks))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel), &[]))
 }
 
 /// A machine that whoever builds has on the ground for a while. It is hired: they pay what

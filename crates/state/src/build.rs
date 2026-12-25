@@ -207,7 +207,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     let own = spare.min(cost);
     let runs = match wish.what {
         Wished::House { service, build, size } if wish.paid > 0.0 => {
-            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, recipe: chores::way_known(look, town, build) };
+            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, without: Vec::new(), recipe: chores::way_known(look, town, build) };
             chores::place(look, hall, usize::MAX, &house, town, force, reach).cost
         }
         _ => 0.0,
@@ -303,7 +303,7 @@ pub(crate) fn seats_in_villages(look: &Look, town: TownId, parish: &[(BuildId, S
 pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64, site: SiteId, built: i16, cost: f64) {
     let Some(service) = Service::of_build(look.facts, build) else { return };
     if hall.places.iter().any(|p| p.site == site) { return; }
-    let mut p = Place { service: service as u8, build, site, size, built, cost, upkeep: 0.0, recipe: None };
+    let mut p = Place { service: service as u8, build, site, size, built, cost, upkeep: 0.0, recipe: None, without: Vec::new() };
     if let Some(t) = hall.town { look_after(&mut p, look, t); }
     hall.places.push(p);
 }
@@ -333,6 +333,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
         p.upkeep = bill.upkeep;
         if p.cost <= 0.0 { p.cost = bill.coin; }
     }
+    // Somebody may sell this year what nobody had in the last.
+    p.without.clear();
     p.recipe = chores::way_known(look, town, p.build);
 }
 
