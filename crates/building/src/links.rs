@@ -605,7 +605,7 @@ impl Building {
         let what = ProjectWhat::Way { line: Box::new(line), lanes, ends };
         let mut plan = Plan { for_whom: owner, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
         let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
-        let own = Coin::from_f64(cost).min(look.books.coin(purse).share(look.given(&given::LINE_PUTS)));
+        let own = Coin::from_f64(cost).min(look.books.can_pay(purse).share(look.given(&given::LINE_PUTS)));
         if own.to_f64() < cost * look.given(&given::OWNERS_PUT) { return false; }
         plan.cost = Coin::from_f64(cost);
         plan.own = own;

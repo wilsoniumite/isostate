@@ -851,7 +851,7 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     // for the hands of the coming harvest: a farm that spends its purse on new hedges in spring
     // stands before ripe corn in August and can hire nobody.
     let harvest = hours / WORKING * tf.wage * books::WORKING_DAYS as f32 * look.given(&KEEP_WEEKS) as f32;
-    let coin = tf.purse.map_or(0.0, |p| look.books.coin(p).to_f64() as f32);
+    let coin = tf.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64() as f32);
     let paid = (coin - harvest).max(0.0) / (tf.wage.max(1e-6) * 40.0);
     w.coming.push((tf.cleared_at * 1.15, (tf.backlog / 40.0).min(paid)));
 

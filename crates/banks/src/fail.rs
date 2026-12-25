@@ -121,7 +121,7 @@ fn can_spare(look: &Look, who: Party) -> Option<(PurseId, Coin)> {
             has - Coin::from_f64(a_year * look.given(&given::LEFT_TO_LIVE) / 12.0)
         }
         Party::Bank(b) => look.board.banks.get(b).map_or(Coin::NONE, |b| b.own).min(look.books.coin(purse)),
-        _ => look.books.coin(purse),
+        _ => has,
     };
     Some((purse, spares.at_least_none()))
 }

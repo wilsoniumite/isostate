@@ -664,7 +664,7 @@ impl Workplace {
 
     /// Coin that is not spoken for.
     pub fn free(&self, look: &Look) -> f64 {
-        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+        self.purse.map_or(0.0, |p| (look.books.can_pay(p) - self.pledged).to_f64().max(0.0))
     }
 
     /// The part of it that can be laid out: not what has to go to others within the month for goods that were had on trust.
@@ -692,13 +692,13 @@ impl Firm {
 
     /// All it was worth before it lost any of it.
     pub(crate) fn had(&self, givens: &Givens, day: Day, books: &books::Books) -> f64 {
-        let free = self.purse.map_or(0.0, |p| (books.coin(p) - self.pledged).to_f64().max(0.0));
+        let free = self.purse.map_or(0.0, |p| (books.can_pay(p) - self.pledged).to_f64().max(0.0));
         self.worth.max(free) + self.lived.lost_in_all(givens, day)
     }
 
     /// Coin that is not promised to a plan.
     pub fn free(&self, look: &Look) -> f64 {
-        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+        self.purse.map_or(0.0, |p| (look.books.can_pay(p) - self.pledged).to_f64().max(0.0))
     }
 }
 

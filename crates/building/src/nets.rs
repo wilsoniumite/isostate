@@ -336,7 +336,7 @@ impl Building {
         if lain.is_some() && sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
         let Some(metre) = metre_a_year(look, town, build, owner) else { return };
         // As far as the owner's purse and a lender go.
-        let own = look.books.coin(purse).to_f64() * look.given(&given::NET_PUTS);
+        let own = look.books.can_pay(purse).to_f64() * look.given(&given::NET_PUTS);
         let most_m = own / look.given(&given::NET_LEAST).max(0.05) / metre.coin.max(1e-9);
         // Nobody walks out to villages half a day away to ask who wants a pipe.
         let far = look.given(&given::NET_FAR_M);

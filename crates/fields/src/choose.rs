@@ -1185,7 +1185,7 @@ impl Eye<'_> {
             if order.over > 0.0 && best.as_ref().is_none_or(|b| order.over > b.over) { best = Some(order); }
         }
         let Some(b) = best else { return };
-        let own = look.books.coin(purse).to_f64() * 0.05;
+        let own = look.books.can_pay(purse).to_f64() * 0.05;
         v.takes_water = b.takes as f32;
         v.build = Some(Box::new(Plan {
             for_whom: Party::Farms(gate.town),

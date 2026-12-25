@@ -131,7 +131,7 @@ impl crate::Building {
             let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
             let a_year = t.a_year as f64 - upkeep;
             if a_year * years < costs { continue; }
-            let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
+            let own = look.books.can_pay(purse).to_f64() * look.given(&given::WALL_PUTS);
             if own < costs * look.given(&given::WALL_LEAST) { continue; }
             (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(costs), Coin::from_f64(a_year), Coin::from_f64(own.min(costs)));
             let Some(project) = self.begin(look, plan, begin::Extra::default(), tray) else { continue };

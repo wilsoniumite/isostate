@@ -285,7 +285,7 @@ impl Building {
         let lasts = bill::life(look, build, &[], years).unwrap_or(years);
         let a_year = bill.coin / maths::annuity(patience, lasts).max(1e-6) + bill.upkeep;
         if r.a_year <= a_year { return; }
-        let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
+        let own = look.books.can_pay(purse).to_f64() * look.given(&given::WALL_PUTS);
         if own < bill.coin * look.given(&given::WALL_LEAST) { return; }
         let Some(tract) = line.at(line.length_m() / 2.0).and_then(|m| look.land.tract_at(m.0)) else { return };
         // A bank is staked by its foot: metres of it times the width of that.

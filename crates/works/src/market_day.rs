@@ -444,7 +444,7 @@ pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
         let hours = Amount::from_f64(p.want - p.have);
         if p.want - p.have < 0.05 || !hours.is_some() { continue; }
         let steps = [(Price::from_f64(p.usual), hours), none, none, none];
-        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
+        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
     }
 }
 

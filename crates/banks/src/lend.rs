@@ -128,7 +128,7 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
             let cargo = match against {
                 // What is on its way is not on the shelf. The coin that will buy it lies in the purse, and so will
                 // what is lent for it.
-                Pledge::Goods(_) => look.books.purses_of(who).first().map_or(0.0, |p| look.books.coin(*p).to_f64()) + asks,
+                Pledge::Goods(_) => look.books.purses_of(who).first().map_or(0.0, |p| look.books.can_pay(*p).to_f64()) + asks,
                 _ => 0.0,
             };
             worth * (1.0 - haste) * if against == Pledge::Taxes { 1.0 } else { less } + cargo

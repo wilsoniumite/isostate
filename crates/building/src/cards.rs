@@ -127,7 +127,7 @@ impl Building {
                 beside: None,
                 unit: Unit::PoundsAYear,
             },
-            number("building.card.coin", c.purse.map_or(0.0, |p| look.books.coin(p).to_f64()), Unit::Pounds),
+            number("building.card.coin", c.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
             number("building.card.laid_out", c.laid_out, Unit::Pounds),
             Block::Links { term: Word::new("building.card.lines"), to: c.links.iter().map(|l| (Thing::Link(*l), None)).collect() },
         ];

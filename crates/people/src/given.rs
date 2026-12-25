@@ -7,12 +7,12 @@
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
+pub use cost::given::{RECKONS_DAYS, SAVES_LEAST};
+
 base::givens! { pub GIVENS:
     /// Of what a family earns until pay day or the harvest, the part for which shops let it have bread, fuel and shoes before.
     ON_THE_SLATE = 0.5, "share", Chosen, "a guess: the rest is rent, and what has to be bought where nobody chalks up anything";
     // Days of their own
-    /// Days between two times that a group works out what a coin is worth to it.
-    RECKONS_DAYS = 30.0, "days", Chosen, "a household looks at its purse about once a month";
     /// Days between two counts of a group's people.
     COUNTS_DAYS = 56.0, "days", Chosen, "short beside the years over which ages and families change";
     /// Days between two looks at other towns.
@@ -205,11 +205,7 @@ base::givens! { pub GIVENS:
     THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";
     /// Years over which people have come to know how much dearer or cheaper everything becomes.
     LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
-    /// Hours that it takes to go to the bank, stand in line and come home with the coin, out of the time in which they earn.
-    TO_THE_BANK = 1.0, "hours", Chosen, "a guess: the bank stands in the town where they come to market, so the way is made already";
-    /// The least that a bank opens a book for, for one home, before savings banks; and the least that a partner puts into a
-    /// firm before it is cut into shares.
-    SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
+    /// The least that a partner puts into a firm before it is cut into shares.
     SHARE_LEAST = 5.0, "pounds", Chosen, "a guess: a share in a canal was a hundred pounds, one in a ship or a shop a few";
     /// The part of the people of ninety and more who cannot get through a day without somebody, none of whom is younger than
     /// seventy; and hours a day that such a one takes of whoever looks after him.

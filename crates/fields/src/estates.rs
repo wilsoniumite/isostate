@@ -77,7 +77,7 @@ fn who_sells(look: &Look, town: TownId, tf: &TownFarm, leases: &[Lease]) -> Opti
     if let Some(l) = leases.iter().filter(|l| matches!(l.to, Party::Bank(_)) && l.m2 > 0).max_by_key(|l| (l.m2, l.id)) { return Some((l.to, l.to_purse, l.m2, Seller::Taken)); }
     // The farmers themselves, when neither the purse nor a loan brings them to the next harvest.
     let purse = tf.purse?;
-    let coin = look.books.coin(purse).to_f64();
+    let coin = look.books.can_pay(purse).to_f64();
     let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS);
     let theirs = unlet(tf, leases);
     let price = tf.land_m2();

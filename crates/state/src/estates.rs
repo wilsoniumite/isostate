@@ -82,12 +82,12 @@ fn falls_to_all(look: &Look, tray: &mut Tray, who: Party) {
     let owed = |d: &DealId| match look.books.deal(*d).terms { Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some() => Some(owed), _ => None };
     let debts: Vec<(DealId, Coin)> = look.books.owes(who).into_iter().filter_map(|d| Some((d, owed(&d)?))).collect();
     if !debts.is_empty() {
-        let coin: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p)).sum();
+        let coin: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p)).sum();
         let all: Coin = debts.iter().map(|d| d.1).sum();
         if !coin.is_some() { return; }
         // It lies in one purse, so that every lender can be paid from it.
         let Some(purse) = look.books.purses_of(who).first().copied() else { return };
-        for p in look.books.purses_of(who).into_iter().skip(1) { tray.book(who, NO_ANSWER, BookAct::Pay { from: p, to: purse, most: look.books.coin(p), why: books::Why::Moved }); }
+        for p in look.books.purses_of(who).into_iter().skip(1) { tray.book(who, NO_ANSWER, BookAct::Pay { from: p, to: purse, most: look.books.can_pay(p), why: books::Why::Moved }); }
         let shares = share_out(coin.min(all).0, &debts.iter().map(|d| d.1.to_f64()).collect::<Vec<_>>());
         for ((deal, _), share) in debts.iter().zip(shares) {
             if share > 0 { tray.book(who, NO_ANSWER, BookAct::Settle { deal: *deal, coin: Coin(share) }); }

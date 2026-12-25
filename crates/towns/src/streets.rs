@@ -268,7 +268,7 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
     };
     let (rate, own_share) = loan.map_or((patient, 1.0), |l| (own * patient + (1.0 - own) * l, own));
     // What houses of theirs will still cost that are going up here is spoken for.
-    let spare = spare.min(look.books.coin(purse).to_f64()) - today.has_to_pay(look, town, who) * own;
+    let spare = spare.min(look.books.can_pay(purse).to_f64()) - today.has_to_pay(look, town, who) * own;
     (spare > 0.0).then_some(Builder { who, purse, spare, rate: rate.max(0.001), own_share })
 }
 
@@ -418,7 +418,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
         let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
         let Some(purse) = today::purse_in(look, h.owner, a.town) else { continue };
-        let Some(who) = as_builder(look, today, a.town, h.owner, look.books.coin(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };
+        let Some(who) = as_builder(look, today, a.town, h.owner, look.books.can_pay(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };
         let floors = b.floor_m2 * h.storeys.max(1) as f64;
         let down = floors * look.given(&DOWN_HOURS_M2) * hour / plot;
         // The ground is theirs already, so it costs them nothing more; but it is what the

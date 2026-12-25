@@ -58,7 +58,7 @@ pub fn purse_of(books: &Books, who: Party, town: TownId) -> Option<PurseId> {
         .purses_of(who)
         .into_iter()
         .filter(|p| !books.purse(*p).closed)
-        .max_by_key(|p| (books.purse(*p).home == town, books.coin(*p), std::cmp::Reverse(*p)))
+        .max_by_key(|p| (books.purse(*p).home == town, books.can_pay(*p), std::cmp::Reverse(*p)))
 }
 
 /// Is this town still there?

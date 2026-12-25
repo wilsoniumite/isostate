@@ -445,7 +445,7 @@ impl Part for State {
         // What nobody upholds in a town stands on its own page, which is read before that of the region.
         for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], order::posted(&c.order, night.facts)); }
 
-        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.coin(p));
+        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.can_pay(p));
         board.treasury = TreasuryLine {
             coin: coin(&self.hall),
             free: Coin::from_f64(self.hall.for_others(night.books, night.givens)),

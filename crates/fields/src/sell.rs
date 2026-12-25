@@ -72,7 +72,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         // There were always farms.
         since: Day(look.day.0.min(0) - 30 * 365),
         town,
-        coin: look.books.coin(purse).to_f64(),
+        coin: look.books.can_pay(purse).to_f64(),
         stock: tf.barn_worth as f64,
         plant: 0.0,
         a_month: quarter / 3.0,
@@ -80,7 +80,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         patience: prices::patience(look, tf.key),
         slate: 0,
     });
-    for act in cost::pays_late(look, Party::Farms(town), look.books.coin(purse).to_f64() / 2.0) { out.book(Party::Farms(town), 0, act); }
+    for act in cost::pays_late(look, Party::Farms(town), look.books.can_pay(purse).to_f64() / 2.0) { out.book(Party::Farms(town), 0, act); }
     tf.trust = line;
     tf.bound = (soon - comes).max(0.0) as f32;
 }
@@ -90,7 +90,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
     // What lacks in the purse to come through the next weeks, beside all that lies in the barn.
-    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * look.given(&SHORT_OF_COIN) - look.books.coin(purse).to_f64();
+    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * look.given(&SHORT_OF_COIN) - look.books.can_pay(purse).to_f64();
     let pressed = if lacks > 0.0 { (lacks / (tf.barn_worth as f64).max(1e-9)).min(1.0) } else { 0.0 };
     for (good, there) in &look.books.store(store).goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
@@ -168,7 +168,7 @@ fn otherwise(lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
 }
 
 fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
-    let coin = (look.books.coin(purse) - Coin::from_f64(tf.bound as f64)).at_least_none();
+    let coin = (look.books.can_pay(purse) - Coin::from_f64(tf.bound as f64)).at_least_none();
     // A farm has its plough of the smith and pays when the corn is sold.
     let how = if !tf.trust.a_month.is_some() { market::NO_TRUST } else if coin.to_f64() > tf.outlay as f64 * look.given(&KEEP_WEEKS) { market::COIN_FIRST } else { market::TRUST_FIRST };
     for w in tf.wants.iter().filter(|w| w.day == weekday && w.worth > 0.0) {
@@ -194,7 +194,7 @@ fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId
 fn hires(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
     // No more hands than can be paid until the coin of the next weeks is in; in corn, if there is
     // more of that than of coin ([`crate::hands`]).
-    let has = look.books.coin(purse).to_f64() + crate::hands::corn_for_wages(look, lay, tf);
+    let has = look.books.can_pay(purse).to_f64() + crate::hands::corn_for_wages(look, lay, tf);
     let a_day = Coin::from_f64(has / look.given(&PAID_AHEAD_DAYS));
     for h in &tf.hire {
         let ware = look.facts.ware(Ware::Hours(h.trade));
@@ -245,7 +245,7 @@ pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
                 let (hours, none) = (Amount::from_f64(hours as f64), (Price::default(), Amount::NONE));
                 if hours.is_none() { continue; }
                 let steps = [(Price::from_f64(wage as f64), hours), none, none, none];
-                out.bid(town, look.facts.ware(Ware::Hours(h.trade)), Bid { who: Party::Farms(town), purse, store: None, steps, spend: look.books.coin(purse), days: days as i32, pledge: None });
+                out.bid(town, look.facts.ware(Ware::Hours(h.trade)), Bid { who: Party::Farms(town), purse, store: None, steps, spend: look.books.can_pay(purse), days: days as i32, pledge: None });
             }
         }
     }

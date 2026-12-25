@@ -771,7 +771,7 @@ impl Project {
         if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) || self.plan.purse == purse { return; }
         // Once a month: some of it may be on its way.
         if (look.day - self.since) / 7 % (MONTH / 7) != MONTH / 7 - 1 { return; }
-        let over = Coin::from_f64(look.books.coin(purse).to_f64() - keeps);
+        let over = Coin::from_f64(look.books.can_pay(purse).to_f64() - keeps);
         // Nobody walks across the town for less than a tenth of it.
         if over.to_f64() < 1.0f64.max(0.1 * keeps) { return; }
         let mut left = over;

@@ -496,10 +496,10 @@ impl House {
     /// What the coin at a desk can still buy: not what is due to others soon.
     pub fn spare(&self, look: &Look, desk: usize) -> Coin {
         let d = &self.desks[desk];
-        d.purse.map_or(Coin::NONE, |p| (look.books.coin(p) - Coin::from_f64(d.bound as f64)).at_least_none())
+        d.purse.map_or(Coin::NONE, |p| (look.books.can_pay(p) - Coin::from_f64(d.bound as f64)).at_least_none())
     }
     /// Coin in all its purses.
-    pub fn coin(&self, look: &Look) -> Coin { self.desks.iter().filter_map(|d| d.purse).map(|p| look.books.coin(p)).sum() }
+    pub fn coin(&self, look: &Look) -> Coin { self.desks.iter().filter_map(|d| d.purse).map(|p| look.books.can_pay(p)).sum() }
     /// What lies on its shelves and is under way, at what was paid for it.
     pub fn stock(&self, look: &Look) -> f64 {
         self.shelves

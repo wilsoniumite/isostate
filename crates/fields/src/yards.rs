@@ -284,7 +284,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     let hope = cost::Hope { a_year, grows: 0.0, years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
     if hope.worth() <= bill.coin { return; }
     let Some(purse) = tf.purse else { return };
-    let own = (look.books.coin(purse).to_f64() * 0.1).min(bill.coin);
+    let own = (look.books.can_pay(purse).to_f64() * 0.1).min(bill.coin);
     place(tf, kind).rising = new as f32;
     out.call(Call::Build(Box::new(Plan {
         for_whom: Party::Farms(town),

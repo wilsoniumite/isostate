@@ -85,7 +85,7 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let Some(rent) = rent(&ware_line(look.board, w.town, ware)).filter(|_| lacks >= 1.0) else { return };
     // Without a room the whole outfit stands in the street, so he goes up to what a run bears; and that is far more than a rent.
     let steps = list(look, rent * 2.0, rent, lacks);
-    let spend = Coin::from_f64(rent * 2.0 * lacks).min(look.books.coin(purse));
+    let spend = Coin::from_f64(rent * 2.0 * lacks).min(look.books.can_pay(purse));
     let days = 365.0 * look.luck(w.key, "rented for").between(0.7, 1.3) * look.given(&ROOMS_FOR_YEARS);
     if spend.is_some() { tray.bid(w.town, ware, Bid { who, purse, store: None, steps, spend, days: days as i32, pledge: None }); }
 }

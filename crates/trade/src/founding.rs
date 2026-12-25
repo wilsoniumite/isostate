@@ -207,7 +207,7 @@ impl Trade {
             // As much of the coin as it has of the business.
             let value = |h: &House| h.shelves.iter().map(|s| (s.sells * s.worth) as f64).sum::<f64>();
             let (new, old) = (value(&self.houses[child]), value(p));
-            let most = look.books.coin(purse).share(new / (new + old).max(1e-9));
+            let most = look.books.can_pay(purse).share(new / (new + old).max(1e-9));
             tray.book(p.party(), 0, BookAct::Pay { from: purse, to: to_purse, most, why: Why::Founded });
             gave += most.to_f64();
         }
@@ -408,7 +408,7 @@ impl Trade {
             return;
         }
         let from = near.iter().find_map(|(_, t)| self.carriers.iter().position(|c| c.town == *t && c.stands()));
-        let coin = from.and_then(|p| self.carriers[p].purse).map_or(Coin::NONE, |p| look.books.coin(p).share(look.given(&SETS_UP)));
+        let coin = from.and_then(|p| self.carriers[p].purse).map_or(Coin::NONE, |p| look.books.can_pay(p).share(look.given(&SETS_UP)));
         let parent = from.map(|p| self.carriers[p].id);
         self.new_carrier(look, town, line.key, coin, parent, tray);
     }
@@ -434,7 +434,7 @@ impl Trade {
             for j in &self.carriers[old].jobs {
                 tray.book(me, 0, BookAct::End { deal: j.deal });
             }
-            tray.book(me, 0, BookAct::Pay { from, to: purse, most: look.books.coin(from), why: Why::Moved });
+            tray.book(me, 0, BookAct::Pay { from, to: purse, most: look.books.can_pay(from), why: Why::Moved });
             for (good, amount) in &look.books.store(from_store).goods {
                 tray.book(me, 0, BookAct::Move { from: from_store, to: store, good: *good, most: *amount, why: Why::Moved });
             }
@@ -514,7 +514,7 @@ impl House {
         }
         let Some(purse) = self.desks[0].purse else { return };
         let others: Vec<PurseId> = self.desks[1..].iter().filter_map(|d| d.purse).collect();
-        let had = look.books.coin(purse).is_some() || others.iter().any(|p| look.books.coin(*p).is_some());
+        let had = look.books.can_pay(purse).is_some() || others.iter().any(|p| look.books.can_pay(*p).is_some());
         let over = clear(look, me, purse, &others, &mut out.tray);
         if !look.books.owners(me).is_empty() {
             pay_owners(look, me, purse, over, Why::WoundUp, &mut out.tray);

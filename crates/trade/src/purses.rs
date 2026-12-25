@@ -40,14 +40,14 @@ impl House {
         }
         let Some(home) = self.desks[0].purse else { return };
         let me = self.party();
-        let mut left = look.books.coin(home).to_f64();
+        let mut left = look.books.can_pay(home).to_f64();
         let mut whole = left;
         for act in cost::pays_late(look, me, left) { out.tray.book(me, 0, act); }
         // From the desks home first, then from home to the desks that run short.
         let mut short: Vec<(PurseId, f64)> = Vec::new();
         for d in &self.desks[1..] {
             let Some(purse) = d.purse else { continue };
-            let coin = look.books.coin(purse).to_f64();
+            let coin = look.books.can_pay(purse).to_f64();
             let needs = d.outlay as f64 * weeks + d.bound as f64;
             whole += coin;
             if coin > needs * 1.25 + 1.0 {
@@ -200,7 +200,7 @@ impl House {
             }
             let Some((purse, store)) = self.desks[d].open() else { continue };
             let town = self.desks[d].town;
-            let coin = look.books.coin(purse);
+            let coin = look.books.can_pay(purse);
             for (i, good) in common.services.iter().enumerate() {
                 let due = self.desks[d].due[i] as f64;
                 let Some(good) = good.filter(|_| days[i] == today && due > 0.0) else { continue };
@@ -279,7 +279,7 @@ impl House {
             return;
         }
         let steps = market::steps(price, Amount::from_f64(lacks), look.given(&PUTS_OFF));
-        let spend = look.books.coin(purse).share(look.given(&FOR_SERVICES));
+        let spend = look.books.can_pay(purse).share(look.given(&FOR_SERVICES));
         // For about a year, and for each room a time of its own.
         let long = 365.0 * look.luck(self.key, "rented for").nth(d as i64).between(0.7, 1.3);
         out.tray.bid(desk.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend, days: long as i32, pledge: None });
@@ -319,9 +319,9 @@ pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, why:
 /// off. Says what is over: that is the owners', who own what is left when everybody else has
 /// been paid.
 pub(crate) fn clear(look: &Look, me: Party, home: PurseId, others: &[PurseId], tray: &mut Tray) -> Coin {
-    let mut has = look.books.coin(home).to_f64();
+    let mut has = look.books.can_pay(home).to_f64();
     for from in others {
-        let coin = look.books.coin(*from);
+        let coin = look.books.can_pay(*from);
         if coin.is_some() {
             tray.book(me, 0, BookAct::Pay { from: *from, to: home, most: coin, why: Why::Moved });
             has += coin.to_f64();

@@ -27,6 +27,7 @@
 //! | once a month, with its doors shut | calls in what it can and shares it out | `fail` |
 //! | once a month, while it lacks coin of its own | asks people to put some in | `found` |
 //! | once a year, each attorney | asks himself whether there is enough to do for a bank | `found` |
+//! | once a week, each purse | takes what lay idle for months to the bank, but for families', who do it at home | `savers` |
 //! | once a year, each plan | reads it again, on what is still to pay | `papers` |
 //!
 //! Everything happens by promises in the books: savings are owed by the bank to the saver, and notes to whoever has them;
@@ -41,6 +42,7 @@ mod lend;
 mod memory;
 mod on_trust;
 mod papers;
+mod savers;
 mod say;
 mod till;
 mod together;
@@ -207,6 +209,7 @@ impl Part for Banks {
         for t in trays {
             tray.join(t);
         }
+        savers::come(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

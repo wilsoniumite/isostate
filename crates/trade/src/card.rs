@@ -113,7 +113,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
             for (k, x) in [("house.worth", h.worth), ("house.gains", h.gains), ("house.borrows", h.borrows), ("house.pinch", h.pinch), ("house.margin", h.habit.margin as f32), ("house.patience", h.habit.patience as f32)] { out.push((k.to_string(), x as f64)); }
             for (n, d) in h.desks.iter().enumerate() {
                 let desk = format!("desk@{}", name(n as u8));
-                out.push((format!("{desk}.coin"), d.purse.map_or(0.0, |p| look.books.coin(p).to_f64())));
+                out.push((format!("{desk}.coin"), d.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64())));
                 out.push((format!("{desk}.outlay"), d.outlay as f64));
             }
             for (i, s) in h.shelves.iter().enumerate() {
