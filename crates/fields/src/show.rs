@@ -212,7 +212,9 @@ fn town(f: &Fields, look: &Look, id: TownId) -> Option<Vec<Block>> {
 
 /// The corn that lies in a town and what it is worth to keep it, the kinds of which most lies there first.
 fn barns(lay: &Lay, look: &Look, id: TownId, tf: &TownFarm) -> Option<Block> {
-    let mut there: Vec<(f64, usize)> = lay.corn.iter().map(|(k, _)| *k as usize).filter_map(|k| {
+    // What people live on, and not what only a beast would eat.
+    let bread = |k: usize| lay.crops.iter().zip(&lay.feeds).any(|(c, feeds)| *feeds > 0.0 && c.gives[0].0 as usize == k);
+    let mut there: Vec<(f64, usize)> = lay.corn.iter().map(|(k, _)| *k as usize).filter(|k| bread(*k)).filter_map(|k| {
         let line = look.board.wares.row(id).get(look.facts.ware(facts::Ware::Good(lay.goods[k])).index())?;
         let lies = tf.lies.get(k).filter(|l| l.every > 0.0 && l.weeks >= 1.0 && l.weeks.is_finite())?;
         Some((lies.weeks * line.used.to_f64() * tf.keeps[k] as f64, k)).filter(|x| x.0 > 0.0)
