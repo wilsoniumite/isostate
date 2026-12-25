@@ -94,6 +94,10 @@ A failure changes the owner and leaves the thing. A shop opens the next day, a w
 
 A bank that owes more than it has asks its partners first, and they put in what is lacking for as long as they can. When they cannot, or when it has had no coin for its customers for some weeks, it shuts its doors. Its notes are waste paper from that morning, and a claim like a savings book. Nobody draws. What borrowers pay and what its partners are called on for is shared out from time to time, to everybody by one share, and after some six years the rest is sold and the house is gone. One that was only short of coin may open again. Meanwhile plants stand half built, builders and brickmakers lose their work, and whoever had a hundred pounds there has nothing to pay the harvesters with.
 
+**It takes others with it by what they kept there.** A small bank keeps most of its coin with a larger one. When that one shuts, the coin is behind its doors. What the house that shut cannot pay is lost to the small one from that week, and the rest it cannot fetch. Everybody can see that, and its own savers come. In England from 1825 to 1827 nineteen in a hundred country banks failed whose agent in London stood, and thirty-one whose agent fell (`comparison/reading/banks.md`). In a history of 1850 in which somebody robbed the largest bank of a region week after week, it shut within seven days, the next one two days later and the third after six (built on 25 December 2026).
+
+**Whoever hears of it asks himself whether to fetch his own.** Savers remember what a bank has cost them, and tell it ([22](22-who-hears-whom.md)). A family leaves its savings where they are unless what it fears to lose beyond the interest is worth the walk, so whoever has much there goes first; and they go a few at a time, three in a hundred of the coin in a week, as in the runs of 1854 and 1857 in New York. That alone breaks nobody. What would stop a bank from falling that has lost nothing and is only short of coin is not there yet: another bank that lends to it on that day, or a central bank, or savings that the state is good for.
+
 In good years plans look good, much is lent and much is built. No rule is written for a boom or a crash, and both can come out.
 
 ## What a pound is worth
@@ -103,7 +107,7 @@ A pound buys less when coin grows faster than goods, and more when goods grow fa
 ## Later
 
 - **Shares** that anybody can buy, with a price of their own, and companies that grow by buying others.
-- **Insured savings, a central bank.**
+- **Insured savings, a central bank,** or before either a neighbour who lends to a sound bank on the day it needs it.
 
 ## Signs that it works
 
