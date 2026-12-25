@@ -172,6 +172,12 @@ pub(crate) struct Let { pub deal: DealId, pub street: StreetId, pub rooms: f32, 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct Called { pub since: Day, pub town: TownId, pub street: StreetId, pub rooms: f32, pub m2: f32 }
 
+/// Houses that were finished in a town these last years, or given up half built, and how many months it took from
+/// the day they were ordered. It is from these, and from those that still stand open, that people know how long
+/// a house takes here.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Stood { pub day: Day, pub town: TownId, pub build: BuildId, pub count: u32, pub months: f32, pub done: bool }
+
 /// What is remembered of a street beside what the land holds.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Along {

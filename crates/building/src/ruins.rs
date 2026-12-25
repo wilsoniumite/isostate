@@ -108,7 +108,7 @@ impl Building {
         // Ground that nobody has been paid for goes back to those who had it.
         if !p.ground.is_had { p.give_back(look, tray); }
         // Where hardly a stone was laid, the ground is ground again.
-        let stands = p.share_done() > 0.02;
+        let stands = p.has_walls();
         for s in &p.stakes {
             let Some(site) = s.site else { continue };
             if s.grows.is_some() { continue; }
@@ -148,7 +148,7 @@ impl Building {
                 let stands = (1.0 - day.years_since(r.since) / givens.get(&given::RUIN_YEARS)).max(0.0);
                 let weeks: f64 = r.stages.iter().map(|s| s.weeks).sum();
                 let done = r.stages.iter().map(|s| s.weeks * s.done.clamp(0.0, 1.0)).sum::<f64>() / weeks.max(1e-9) * stands;
-                (count > 0 && done > 0.0).then(|| board::HalfLine { street, build, storeys, count, done: done as f32, price: (r.spent * stands * givens.get(&given::RUIN_PRICE) / count as f64) as f32 })
+                (count > 0 && done > 0.0).then(|| board::HalfLine { project: r.project, street, build, storeys, count, done: done as f32, price: (r.spent * stands * givens.get(&given::RUIN_PRICE) / count as f64) as f32 })
             })
             .collect();
         all.sort_by(|a, b| a.street.cmp(&b.street).then(b.done.total_cmp(&a.done)));

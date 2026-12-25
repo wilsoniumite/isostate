@@ -12,7 +12,7 @@
 
 use crate::given::*;
 use crate::memory::*;
-use crate::streets::{Builder, builder, call, rooms_after, rent_of_a_room};
+use crate::streets::{Builder, builder, call, content_to_wait, rooms_after, rent_of_a_room};
 use crate::today::{self, Today};
 use crate::{Towns, homes};
 use base::*;
@@ -67,7 +67,8 @@ impl Towns {
             let a_year = rooms_after(look, today, w.town, t, rent, n * b.rooms) * b.rooms * let_out - bill.upkeep;
             let worth = Hope { a_year, grows: 0.0, years: look.given(&OLD_WALLS), wait: b.months / 12.0, scrap: 0.0, patience: who.rate }.worth() * n;
             let cost = bill.coin * n;
-            if worth > cost + asked {
+            let there = || bill.goods.iter().all(|(g, each)| cost::months_to_have(look, w.town, *g, each * n, today.still_take(look, w.town, *g)) <= content_to_wait(look, b.months));
+            if worth > cost + asked && there() {
                 if let Some(to) = look.books.purses_of(Party::Firm(w.firm)).into_iter().find(|p| !look.books.purse(*p).closed) {
                     tray.book(who.who, NO_ANSWER, BookAct::Pay { from: who.purse, to, most: Coin::from_f64(asked), why: Why::Sold });
                 }

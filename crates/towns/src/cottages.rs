@@ -5,7 +5,7 @@
 //! that somebody walks an hour and a half each way for it, and as much more to all who are there already.
 //! Or it can build where it stands. It asks for rooms ([`board::Call::NeedsRooms`]), and here both are held
 //! against each other: a row of houses that brings its rent, and beside the rent what the longer way of all
-//! its hands would cost in wages. A landlord who thinks of the same lane counts only the way of those who will live in it,
+//! its hands would cost in wages. A landlord who thinks of the same lane counts nothing but the rent of a room so far from the market place,
 //! so a works builds where nobody else would.
 //!
 //! The houses are the firm's, and stand to let like any others. When the works closes, those who live in them

@@ -1160,6 +1160,7 @@ pub struct ProjectLine {
     pub since: Day,
     /// When it should be ready, as far as anybody can see.
     pub ready: Day,
+    /// How far the work has come, 0 to 1; of what was given up, how far it had come by then.
     pub share_done: f32,
     pub bill: Coin,
     /// What has been paid out for it so far: ground, wages, and goods, those in its yard among them.
@@ -1173,9 +1174,19 @@ pub struct ProjectLine {
     pub state: ProjectState,
 }
 
+impl ProjectLine {
+    /// Has it left the paper? Where hardly a stone was laid there is nothing to be seen, nothing to be sold and nothing to be learnt from.
+    pub fn has_walls(&self) -> bool { self.share_done > A_WALL }
+}
+
+/// The part of a work from which on something of it stands.
+pub const A_WALL: f32 = 0.02;
+
 /// Houses that somebody began and did not finish. Whoever builds the same on goes on from the walls.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct HalfLine {
+    /// The work that was given up, for whoever would look at it.
+    pub project: ProjectId,
     pub street: StreetId,
     pub build: BuildId,
     pub storeys: u8,

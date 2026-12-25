@@ -28,6 +28,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
   --every N           months from one count to the next (default 6)
   --towns             a line for every town
   --kinds             a line for every kind of house: begun, finished, given up and open since the first day
+  --rows N            the N rows that have stood open longest: how far they are, what they wait for and what is in the purse
   --edits FILE        changes made on the way
 ",
         setup_help!()
@@ -36,7 +37,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
         let setup = Setup::from(args)?;
         let to: i32 = args.number("to", 1753)?;
         let every: u32 = args.number("every", 6)?.max(1);
-        let (towns, kinds) = (args.flag("towns"), args.flag("kinds"));
+        let (towns, kinds, rows): (bool, bool, usize) = (args.flag("towns"), args.flag("kinds"), args.number("rows", 0)?);
         let edits = Edits::from(args)?;
         args.done()?;
         let mut world = begin(&setup)?;
@@ -50,7 +51,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
             days += 1;
             if world.today().is_month_end() { months += 1; }
             let counts = days == 14 || world.today().is_month_end() && months % every == 0 || world.today() + 1 >= last;
-            if counts { was = tell(&world, &was, towns, kinds); }
+            if counts { was = tell(&world, &was, towns, kinds); oldest(&world, rows); }
         }
         Ok(())
     },
@@ -58,7 +59,7 @@ coin at sites and in plans; and how many people have no roof. Means over towns a
 
 /// Houses in streets by what has become of them, since the first day.
 #[derive(Clone, Default)]
-struct Homes { day: Option<Day>, begun: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)> }
+struct Homes { day: Option<Day>, begun: u32, paper: u32, finished: u32, given_up: u32, by: BTreeMap<BuildId, [u32; 4]>, open: Vec<(i32, u32)> }
 
 impl Homes {
     fn of(world: &World) -> Homes {
@@ -67,6 +68,7 @@ impl Homes {
             let ProjectWhat::Homes { build, count, .. } = p.what else { continue };
             let by = h.by.entry(build).or_default();
             (h.begun, by[0]) = (h.begun + count, by[0] + count);
+            if p.state == ProjectState::Waiting || p.state == ProjectState::GivenUp && !p.has_walls() { h.paper += count; }
             match p.state {
                 ProjectState::Finished => (h.finished, by[1]) = (h.finished + count, by[1] + count),
                 ProjectState::GivenUp => (h.given_up, by[2]) = (h.given_up + count, by[2] + count),
@@ -87,6 +89,20 @@ impl Homes {
     }
 }
 
+/// The rows that have stood open longest.
+fn oldest(world: &World, many: usize) {
+    if many == 0 { return; }
+    let (board, facts) = (world.board(), world.facts());
+    let mut rows: Vec<_> = world.sites_wait().into_iter().filter_map(|w| { let p = board.projects.get(w.0)?; if let ProjectWhat::Homes { build, count, street, .. } = p.what { Some((p, w, build, count, street)) } else { None } }).collect();
+    rows.sort_by_key(|r| (r.0.since, r.1.0));
+    println!("    ordered      town              houses                         done  spent   to pay   purse  hands  state     waits for");
+    for (p, w, build, count, street) in rows.into_iter().take(many) {
+        let has: f64 = world.books().purses_of(Party::Project(w.0)).iter().map(|p| world.books().coin(*p).to_f64()).sum();
+        let at = street.map_or(String::new(), |s| format!("street {}", s.0));
+        println!("    {:<12} {:<17} {:>3} {:<25} {:>5.0}% {:>6.0} {:>7.0} {:>8.0} {:>6.1}  {:<9} {} {at}", written(p.since), board.towns[w.1].name, count, facts.builds[build].name, 100.0 * p.share_done, p.spent.to_f64(), w.3, has, p.hands, format!("{:?}", p.state), w.2.map_or("-", |g| facts.goods[g].name.as_str()));
+    }
+}
+
 fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let (board, facts, now) = (world.board(), world.facts(), Homes::of(world));
     let pays = world.rooms_pay();
@@ -103,7 +119,7 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let a_year = |n: u32| 100.0 * n as f64 / years / f64::from(stand.max(1));
     let (begun, finished, given_up) = (now.begun - was.begun, now.finished - was.finished, now.given_up - was.given_up);
     println!("  houses since the last count: {begun} begun, {finished} finished, {given_up} given up; in a year and for 100 of the {stand} that stand {:.1}, {:.1} and {:.1}", a_year(begun), a_year(finished), a_year(given_up));
-    println!("  since the first day: {} begun, {} finished, {} given up, {} open, half of them for more than {:.0} months", now.begun, now.finished, now.given_up, now.stand_open(), now.half_open_for());
+    println!("  since the first day: {} begun, {} finished, {} given up, {} open, half of them for more than {:.0} months; {} of them never left the paper", now.begun, now.finished, now.given_up, now.stand_open(), now.half_open_for(), now.paper);
     let (mut coin, mut sites, mut plans) = (0.0, 0.0, 0.0);
     for (_, p) in world.books().purses() {
         let has = p.coin.to_f64();
@@ -117,9 +133,9 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
         for (b, [begun, done, left, open]) in &now.by { println!("    {:<28} {begun:>7} begun {done:>7} finished {left:>7} given up {open:>7} open", facts.builds[*b].name); }
     }
     if towns {
-        println!("    town                 rooms  empty lacking |   rent  slow  pays from | costs  keep better months worth | rising  still planned given up counted | best");
+        println!("    town                 rooms  empty lacking |   rent  slow  pays from | costs  keep better months worth | rising  still planned given up counted | best, and what one would wait for");
         for (id, x) in &pays {
-            println!("    {:<18} {:>7.0} {:>6.0} {:>7.0} | {:>6.2} {:>5.2} {:>6.2} | {:>6.2} {:>5.2} {:>6.2} {:>4.1} {:>6.2} | {:>6.0} {:>6.0} {:>6.0} {:>6.0} {:>6.0} | {}", board.towns[*id].name, x.rooms, x.empty, x.lacking, x.rent, x.slow, x.pays_from, x.costs, x.keep, x.better, x.months, x.worth, x.rising, x.still, x.waiting, x.given_up, x.counted, x.best.map_or("-", |b| facts.builds[b].name.as_str()));
+            println!("    {:<18} {:>7.0} {:>6.0} {:>7.0} | {:>6.2} {:>5.2} {:>6.2} | {:>6.2} {:>5.2} {:>6.2} {:>4.1} {:>6.2} | {:>6.0} {:>6.0} {:>6.0} {:>6.0} {:>6.0} | {}{}", board.towns[*id].name, x.rooms, x.empty, x.lacking, x.rent, x.slow, x.pays_from, x.costs, x.keep, x.better, x.months, x.worth, x.rising, x.still, x.waiting, x.given_up, x.counted, x.best.map_or("-", |b| facts.builds[b].name.as_str()), x.waits.map_or(String::new(), |(g, months)| if months < 1200.0 { format!(", {} in {months:.0} months", facts.goods[g].name) } else { format!(", {}: nobody can say when", facts.goods[g].name) }));
         }
     }
     now

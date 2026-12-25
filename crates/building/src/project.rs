@@ -250,6 +250,9 @@ impl Project {
         if all <= 0.0 { 1.0 } else { 1.0 - rest / all }
     }
 
+    /// Would anybody see that something was begun there?
+    pub fn has_walls(&self) -> bool { self.share_done() > board::A_WALL as f64 }
+
     /// Pounds that the work of the next so many weeks will take, beyond what lies in the
     /// yard. A good that nobody can price is left out: it cannot be paid for either.
     pub fn takes(&self, look: &Look, weeks: f64) -> f64 { self.stages.takes(weeks, |takes| self.costs(look, takes)) }
@@ -474,14 +477,16 @@ impl Project {
     /// Does it wait for somebody to lend what its owner had not?
     pub fn wants_coin(&self) -> bool { self.over.is_none() && self.phase == Phase::Gathering && self.low_since.is_some() }
 
-    /// Goods without which the work would stop and that nobody here sells, brings or could soon make:
-    /// how much of each, and what one would cost.
+    /// Goods without which the work would stop, which it has not got and nobody here sells, brings or could make in
+    /// time: how much of each, and what it would give for one. That is the usual price and a little, and
+    /// more the longer it has waited, or no joiner would hear that his doors are wanted: a share of what the weeks have cost for
+    /// which it has waited, and never so much that the house would be worth less than it costs.
     fn nowhere(&self, look: &Look, today: &Today) -> Vec<(GoodId, f64, f64)> {
-        let mut out: Vec<(GoodId, f64)> = Vec::new();
-        for (g, n) in self.stages.iter().flat_map(|s| &s.goods) {
-            if !today.has(look, self.town, *g) { put(&mut out, *g, *n); }
-        }
-        out.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES))))).collect()
+        let far: Vec<(GoodId, f64)> = self.still_lacks(look).into_iter().filter(|(g, _)| !today.has(look, self.town, *g)).collect();
+        if far.is_empty() { return Vec::new(); }
+        let waited = (look.day - self.moved.max(self.since)) as f64 / 7.0;
+        let over = (self.week_lost(look) * waited).min((self.worth_to_owners(look) - self.still_to_pay(look)) / 2.0).max(0.0) / far.len() as f64;
+        far.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES)) + over / n))).collect()
     }
 
     fn borrow(&self, look: &Look, tray: &mut Tray, now: f64) {

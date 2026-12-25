@@ -69,6 +69,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "an old country has its ditches and wells, and boats land fish that is sold", run: old_waters },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
+    Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
     Smoke { name: "an earlier day is told alike on card, tooltip, line and map", run: an_earlier_day },
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
@@ -1112,6 +1113,31 @@ fn own_roofs() -> Result<String, String> {
     if (line.people + out).abs_diff(all) > all / 8 + 50 { return Err(format!("{} live in the town and {out} in its country, and there are {all}", line.people)); }
     let died: f32 = board.living[town].dead_of[board::DIES_OF.iter().position(|d| *d == "no_roof").ok_or("nobody can die of that")?];
     Ok(format!("{at_first:.0} people had no roof in April and {at_last:.0} in July; {} houses put up by hand; {died:.0} died of the want of one", after - before))
+}
+
+/// Every town gets the stuff for some houses each fortnight, so that nobody waits for a joiner. Then houses are begun
+/// and some of them are finished, and whoever would build counts all rooms that are going up. How many is not asked.
+fn houses_to_let() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let stuff: Vec<(GoodId, f64)> = [("doors_windows", 20.0), ("glass", 5.0), ("sawn_timber", 100.0), ("nails_screws", 4.0), ("timber", 300.0), ("bark", 20.0), ("straw", 100.0), ("lime", 50.0), ("sand_gravel", 200.0), ("clay", 300.0), ("bricks", 200.0), ("roof_tiles", 50.0), ("building_stone", 100.0)]
+        .into_iter().filter_map(|(name, n)| Some((setup.facts.good(name)?, n))).collect();
+    for _ in 0..9 {
+        let day = world.today() + 1;
+        let gives: Vec<Edit> = world.board().towns_alive().flat_map(|(town, _)| stuff.iter().map(move |(good, n)| Edit { day, what: EditWhat::GiveGoods { town, good: *good, amount: Amount::from_f64(*n) }, off: false })).collect();
+        world.day(&gives).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 13, &setup)?;
+    }
+    let (mut begun, mut stand) = (0, 0);
+    for (_, p) in world.board().projects.iter() {
+        let board::ProjectWhat::Homes { count, .. } = p.what else { continue };
+        begun += count;
+        if p.state == board::ProjectState::Finished { stand += count; }
+    }
+    if stand == 0 { return Err(format!("{begun} houses were begun and none was finished")); }
+    let pays = world.rooms_pay();
+    if let Some((town, x)) = pays.iter().find(|(_, x)| x.counted < 0.99 * (x.rising + x.still + x.waiting)) { return Err(format!("in {} {:.0} rooms are going up, and builders count with {:.0}", world.board().towns[*town].name, x.rising + x.still + x.waiting, x.counted)); }
+    Ok(format!("{begun} houses begun in four months, {stand} of them finished"))
 }
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so

@@ -25,6 +25,7 @@
 "building.why.not_known" = "Nobody here knows how to build it, or something it needs cannot be had"
 "building.why.no_lender" = "Nobody would lend enough to begin"
 "building.why.too_dear" = "What is still to pay, {0}, is more than it would be worth"
+"building.why.sold_as_it_stands" = "To finish it would take {0} and too long: it is for sale as it stands"
 "building.why.no_hope" = "Stood still for years"
 "building.why.owes_too_much" = "It owes {0}, more than it would ever be worth"
 "building.why.no_town" = "The town is gone"

@@ -22,7 +22,9 @@ pub(super) struct Index {
     pub works_on: BTreeMap<SiteId, Vec<WorksId>>,
     /// What is being built: on a site, along a street, as a way.
     pub rising_on: BTreeMap<SiteId, Vec<ProjectId>>,
-    pub rising_in: BTreeMap<StreetId, Vec<ProjectId>>,
+    /// Along a street with how many houses. Rows that were given up stand there as far as they had come, until
+    /// somebody goes on from their walls or the frost has them.
+    pub rising_in: BTreeMap<StreetId, Vec<(ProjectId, u32)>>,
     pub rising_ways: Vec<ProjectId>,
     /// Which build stands on a site, how much of it and since when, where nobody but its
     /// builders ever said so.
@@ -82,7 +84,7 @@ impl Index {
             let alive = matches!(p.state, ProjectState::Rising | ProjectState::Stopped);
             if alive {
                 match &p.what {
-                    ProjectWhat::Homes { street: Some(s), .. } => ix.rising_in.entry(*s).or_default().push(id),
+                    ProjectWhat::Homes { street: Some(s), count, .. } => ix.rising_in.entry(*s).or_default().push((id, *count)),
                     ProjectWhat::Way { .. } => ix.rising_ways.push(id),
                     _ => {}
                 }
@@ -93,6 +95,7 @@ impl Index {
                 }
             }
         }
+        for w in &board.half_built { ix.rising_in.entry(w.street).or_default().push((w.project, w.count)); }
         for (id, s) in land.streets.iter() {
             if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
         }

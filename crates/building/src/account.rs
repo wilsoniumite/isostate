@@ -19,6 +19,8 @@ pub struct Account {
     pub since: Day,
     pub ended: Day,
     pub state: ProjectState,
+    /// How far it had come by then.
+    pub done: f32,
     /// What it was one of, if its bill could have gone far wrong.
     pub sort: Option<WorkSort>,
     /// What it was to cost when the first spade went in, and what came to light since.
@@ -53,6 +55,7 @@ impl Account {
             since: p.since,
             ended: day,
             state,
+            done: if state == ProjectState::Finished { 1.0 } else { p.share_done() as f32 },
             sort: p.unforeseen.sort,
             thought: Coin::from_f64(p.unforeseen.thought),
             came_out: p.unforeseen.came_out.clone(),
@@ -80,6 +83,7 @@ impl Account {
             since: day,
             ended: day,
             state: ProjectState::GivenUp,
+            done: 0.0,
             sort: None,
             thought: Coin::NONE,
             came_out: Vec::new(),
@@ -104,7 +108,7 @@ impl Account {
             site: self.site,
             since: self.since,
             ready: self.ended,
-            share_done: if self.state == ProjectState::Finished { 1.0 } else { 0.0 },
+            share_done: self.done,
             bill: if self.cost.is_some() { self.cost } else { self.bill },
             spent: self.cost,
             a_year: Coin::NONE,
