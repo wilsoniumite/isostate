@@ -31,8 +31,14 @@ pub fn becomes_a_road(look: &Look, plan: &ways::LinePlan) -> bool {
 /// Does it need a line of its own, or lie down where a lesser one lies already?
 pub fn is_own_line(kind: &WayKind) -> bool { kind.betters.is_empty() || kind.medium != Medium::Road }
 
-/// Whose business roads are: 0 nobody's, 1 toll companies', 2 the county's.
-pub fn law(look: &Look, town: TownId) -> u8 { prices::setting(look, town, "law.roads", 0.0) as u8 }
+/// Whose business roads are: 0 nobody's, 1 toll companies', 2 the county's. A law that lets companies have them
+/// gives a town none where nobody has heard yet how neighbours borrow against a toll.
+pub fn law(look: &Look, town: TownId) -> u8 {
+    match prices::setting(look, town, "law.roads", 0.0) as u8 {
+        1 if prices::setting(look, town, "road.trusts", 0.0) < 1.0 => 0,
+        law => law,
+    }
+}
 
 /// The best way that wheels wear by themselves.
 pub fn cart_kind(look: &Look) -> Option<WayKindId> {

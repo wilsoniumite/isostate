@@ -436,6 +436,9 @@ pub(crate) struct Town {
     pub smoke: f64,
     /// By trade: how likely somebody is killed at it here, beside the time from which the figures are.
     pub safe: Vec<f64>,
+    /// Hours a day that each home gives to somebody old who cannot do without it: his children, as a rule. Less where
+    /// others are paid for that, at his bed or in a care home.
+    pub tends: f64,
     /// How many children of a hundred live to grow up, as parents here have come to expect.
     pub expected_to_live: f64,
     /// The usual dangers here, for the length of a life: young, grown, old, and any age.
@@ -526,6 +529,7 @@ impl Town {
             burnt: 0.0,
             smoke: 0.0,
             safe: vec![1.0; ctx.kit.trades.len()],
+            tends: 0.0,
             expected_to_live: ctx.given(&LIVED_BEFORE),
             risk: [1.0, 1.0, 1.0, 0.0],
             living: Living::default(),
@@ -612,6 +616,7 @@ impl Town {
         let step = watch!("act/people/coin they lend");
         lends::offer(ctx, self, &groups, &mut out.tray);
         crate::roofs::borrow_on_them(ctx, self, &groups, &mut out.tray);
+        crate::mortgages::on_a_field(ctx, self, &groups, &mut out.tray);
         drop(step);
         self.groups = groups;
         out
@@ -719,6 +724,7 @@ impl Town {
         (self.water, self.drains, self.schools) = board.councils.get(self.id).map_or((0.0, 0.0, 0.0), |c| (of(c.water), of(c.drains), of(c.schools)));
         self.cures = cures::known(ctx, self.id);
         self.matches = couples::matches(ctx, groups);
+        self.tends = crate::hours::tends(ctx, self.id, groups);
         self.heard = crate::moving::hears_of(ctx, self.id);
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
@@ -802,6 +808,7 @@ impl Town {
         let mut ages = [[0u32; 2]; 20];
         let mut lives = [0.0f32; board::LIVINGS.len()];
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
+        let (mut wages, mut hers) = (0.0, 0.0);
         let (mut coin, mut asks) = (0.0, 0.0);
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
@@ -816,6 +823,9 @@ impl Town {
             lives[g.kind.lives as usize] += n as f32;
             life += g.life as f64 * n as f64;
             grown += ups;
+            let (paid, a) = (g.income[0].max(0.0) as f64, &g.able);
+            wages += paid;
+            if a.own + a.other > 0.0 { hers += paid * ((a.own * a.her_part_own + a.other * a.her_part) / (a.own + a.other)) as f64; }
             // Four years at school make somebody who reads; most of it is learnt in two.
             schooled += maths::ease(0.0, 4.0, g.school as f64) * ups;
             if g.hungry_months > 0.0 {
@@ -860,6 +870,8 @@ impl Town {
             ages,
             lives_to: dying::lives_to(ctx, self.risk) as f32,
             real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
+            hers: if wages > 0.0 { (hers / wages) as f32 } else { 0.0 },
+            her_pay: crate::hours::let_do(ctx, self, 30.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
             hungry,
             roofless: groups.iter().map(|g| g.roofs.out).sum::<f32>().round() as u32,

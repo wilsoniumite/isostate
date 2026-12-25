@@ -79,6 +79,7 @@ impl Bank {
                     (Word::new("banks.card.for_losses"), rate.losses),
                     (Word::new("banks.card.for_clerks"), rate.clerks),
                     (Word::new("banks.card.empty_till"), rate.empty_till),
+                    (Word::new("banks.card.dearer"), rate.dearer),
                     (Word::new("banks.card.in_all"), rate.whole()),
                 ],
                 beside: None,

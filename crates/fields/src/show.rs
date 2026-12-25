@@ -558,6 +558,20 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("woods.state", sum(&|i| if f.woods[i].keeper == Keeper::State { f.ground[i][WOOD] + f.ground[i][PLANTED] } else { 0.0 })),
         ("woods.stumpage", tf.stumpage as f64),
     ].map(|(n, x)| (n.to_string(), x)));
+    // Tonnes of wood that stand round the town by the age of the trees: all of them, and those that whoever holds the wood would part with today.
+    let mut stands = [[0.0f64; 2]; AGES];
+    for i in (0..f.town_of.len()).filter(on) {
+        let w = &f.woods[i];
+        for (planted, kind, ages) in [(false, w.kind, &w.ages), (true, w.plant, &w.rows)] {
+            let Some(Some((m3, years))) = lay.kinds.get(kind as usize) else { continue };
+            for a in 0..AGES {
+                let t = (ages[a] * m3 * GROWN[a] * crate::choose::WOOD_T_M3) as f64;
+                stands[a][0] += t;
+                stands[a][1] += t * crate::forest::may_fell(w, &f.ground[i], planted, a, *years as f64)[0];
+            }
+        }
+    }
+    for (a, [all, goes]) in stands.iter().enumerate() { out.extend([(format!("woods.tonnes.{a}"), *all), (format!("woods.tonnes.{a}.goes"), *goes)]); }
     let w = &tf.winters;
     out.extend([("winter.lent", w.lent), ("winter.carries", w.carries), ("winter.bare", w.bare), ("winter.finds", w.finds), ("winter.moves", w.moves() as f32)].map(|(n, x)| (n.to_string(), x as f64)));
     for (n, c) in lay.churns.iter().enumerate() {

@@ -76,6 +76,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     if night.day.is_month_end() {
         for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
     }
+    board.dearer = me.dearer.a_year as f32;
     board.living.grow_to(me.towns.len(), LivingLine::default());
     board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {

@@ -331,7 +331,14 @@ pub fn posted(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeti
 /// The same for loans, which a lender does not give to whoever is keenest: that is mostly somebody who will not pay. Those
 /// come first whom he likes best, by `likes`, one number for each bid. Nobody may take more than `most`, by law; whoever would ask
 /// more brings nothing.
-pub fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], luck: Chance) -> Meeting { meet::chosen(asks, bids, most, likes, luck) }
+///
+/// `rooms` says of those who owe to a lender already how much more he lets them have, in the order of the bids and of the asks among them:
+/// whoever has all that one house lends to one name goes on to the next door.
+pub fn chosen(asks: &[Ask], bids: &[Bid], most: Price, likes: &[f64], rooms: &[Room], luck: Chance) -> Meeting { meet::chosen(asks, bids, most, likes, rooms, luck) }
+
+/// What a lender still lets one borrower have. `bid` and `ask` are places in the two lists.
+#[derive(Clone, Copy, Debug)]
+pub struct Room { pub bid: usize, pub ask: usize, pub most: Amount }
 
 /// How many times the usual margin somebody adds who sells so large a part of all that is sold of a thing in a
 /// town, between nought and 1.

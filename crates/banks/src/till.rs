@@ -108,6 +108,8 @@ impl Bank {
         self.lost_there += lost.to_f64();
         self.stakes.retain(|s| stakes.contains(&s.0));
         now.to_banks += self.stakes.iter().map(|s| s.1).sum::<Coin>();
+        now.away = self.away(look, me);
+        now.to_banks += now.away;
 
         for id in look.books.owes(who) {
             let deal = look.books.deal(id);
@@ -409,8 +411,16 @@ impl Bank {
             .and_then(|(id, _)| Some((id, look.books.purses_of(Party::Bank(id)).first().copied()?)))
     }
 
-    /// Sends for coin that lies at other banks, at the one that has most of it first.
+    /// Sends for coin that lies at other banks, at the one that has most of it first. Before that whoever is out with some to lend
+    /// comes home with it.
     fn fetch(&self, look: &Look, me: BankId, mut lacks: Coin, tray: &mut Tray) {
+        for (purse, _) in self.purses_away(look, me) {
+            let coin = lacks.min(look.books.coin(purse));
+            if let (true, Some(till)) = (coin.is_some(), self.purse) {
+                tray.book(Party::Bank(me), 0, BookAct::Pay { from: purse, to: till, most: coin, why: Why::Moved });
+                lacks -= coin;
+            }
+        }
         let mut there: Vec<(Coin, DealId)> = look.books.is_owed(Party::Bank(me)).into_iter().filter_map(|id| match look.books.deal(id).terms {
             Terms::Savings { owed } if owed.is_some() => Some((owed, id)),
             _ => None,

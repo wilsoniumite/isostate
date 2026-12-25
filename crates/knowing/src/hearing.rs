@@ -44,6 +44,8 @@ struct Pair {
     meets: [f64; 3],
     /// Days until somebody is there who has set out from the other, if one can go there at all.
     way: Option<f64>,
+    /// Can a wire be hung beside a way from one to the other? Not where every way goes over the sea.
+    by_land: bool,
     /// Of all letters and calls that leave this town, the share that goes there, and of all that a paper tells
     /// of others the share that is about them.
     writes: f64,
@@ -184,13 +186,16 @@ fn pairs(k: &Knowing, look: &Look, t: TownId, trade: &[f64]) -> Vec<Pair> {
     for (s, line) in look.board.towns_alive() {
         if s == t || s.index() >= k.known.rows() { continue; }
         let came = k.came.get(t).and_then(|c| c.iter().find(|c| c.0 == s)).map_or(0.0, |c| c.1 as f64);
-        let hours = [look.board.person_goes(t, s), look.board.load_goes(t, s)].into_iter().flatten().map(|r| r.hours as f64).min_by(f64::total_cmp);
+        let routes = [look.board.person_goes(t, s), look.board.load_goes(t, s)];
+        let hours = routes.into_iter().flatten().map(|r| r.hours as f64).min_by(f64::total_cmp);
+        let at_sea = |l: LinkId| look.ways.links.get(l).is_some_and(|l| look.facts.way_kinds[l.kind].medium == facts::Medium::Sea);
+        let by_land = routes.into_iter().flatten().any(|r| !r.links.iter().any(|(l, _)| at_sea(*l)));
         // Larger towns are visited more, though not in step with their size.
         let road = hours.map_or(0.0, |h| maths::sqrt(line.people as f64 / 10_000.0) * maths::exp(-h / look.given(&VISIT_HOURS).max(1e-6)));
         let meets = [look.given(&TALK_ROAD) * road, look.given(&TALK_TRADE) * trade.get(s.index()).copied().unwrap_or(0.0) / turnover, look.given(&TALK_MOVERS) * came / people];
         let friends = kin.iter().find(|x| x.0 == s).map_or(0.0, |x| x.1 as f64);
         let writes = meets.iter().sum::<f64>() + look.given(&TALK_KIN) * friends / people;
-        out.push(Pair { town: s, meets, way: hours.map(|h| h / day), writes, is_told_of: line.everybody() as f64 });
+        out.push(Pair { town: s, meets, way: hours.map(|h| h / day), by_land, writes, is_told_of: line.everybody() as f64 });
     }
     let (writes, all) = out.iter().fold((0.0, 0.0), |a, p| (a.0 + p.writes, a.1 + p.is_told_of));
     for p in &mut out {
@@ -240,6 +245,9 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
         let split = if w.tells.to_all { p.is_told_of } else { p.writes };
         let other = if !w.tells.both { 1.0 } else if look.facts.goods[w.good].lasts_years > 0.0 { have_one(look, p.town, w.good) } else if made.has(p.town, w.good, w.tells) { 1.0 } else { 0.0 };
         if !w.tells.by_wire && p.way.is_none() { return 0.0; }
+        // Over the sea a wire is laid as a cable, or done without. What is sent out to everybody needs neither.
+        let over_sea = |t: TownId| look.board.effects.to(Some(t), "wire.over_sea", None).is_some_and(|x| x >= 1.0);
+        if w.tells.by_wire && !w.tells.to_all && !p.by_land && !(over_sea(t) && over_sea(p.town)) { return 0.0; }
         w.share * w.tells.afar * split * other
     };
     let parts: Vec<Vec<f64>> = ways.iter().map(|(_, w)| pairs.iter().map(|p| part(w, p)).collect()).collect();

@@ -136,6 +136,8 @@ pub struct TownFarm {
     pub back: f32,
     pub grows: f32,
     pub common_open: bool,
+    /// Hectares of common that were shared out the last time the law had it fenced.
+    pub shared_out: f32,
 
     // From day to day
     pub need: [f32; JOBS],
@@ -183,6 +185,8 @@ pub struct TownFarm {
     /// Pounds that an hour of this week's felling brings, the way to town paid.
     pub fell_pays: f32,
     pub cords: f32,
+    /// And the hours a day that those cords take, which are more for a grown tree than for a small one.
+    pub cord_hours: f32,
     pub game: f32,
     /// Pounds that this week's felling leaves in the state's forests, and hectares that the state has
     /// taken into keeping round here since it was last told of.
@@ -304,6 +308,7 @@ impl TownFarm {
             back: 1.0,
             grows: 1.0,
             common_open: true,
+            shared_out: 0.0,
             got: [1.0; JOBS],
             parts: [1.0; JOBS],
             drawn: [1.0; JOBS],
@@ -685,7 +690,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
 
     // Out of the woods
     if tf.felling + tf.cords > 0.0 {
-        work(tf, FELLING, tf.felling * look.given(&FELL_HOURS) as f32 + tf.cords * look.given(&CORD_HOURS) as f32, 0.8);
+        work(tf, FELLING, tf.felling * look.given(&FELL_HOURS) as f32 + tf.cord_hours, 0.8);
         let done = tf.felling * tf.got[FELLING];
         if let Some(k) = lay.ids.firewood { comes[k as usize] += tf.cords * tf.got[FELLING]; }
         if let Some(k) = lay.ids.timber { comes[k as usize] += done; }

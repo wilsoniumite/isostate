@@ -54,7 +54,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev pkg-config
+      # The last two draw without a graphics card, for the tests that take pictures.
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev pkg-config libvulkan1 mesa-vulkan-drivers
       - run: rustup toolchain install stable --profile minimal
       - run: sh packing/linux.sh ${{ inputs.planets && '--planets' || '' }}
       - uses: actions/upload-artifact@v4

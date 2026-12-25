@@ -48,21 +48,23 @@ pub(crate) struct Service {
     /// Whoever serves there beside the crew of the house, where no recipe says it: a trade,
     /// and hours a year for each room.
     pub staff: Option<(&'static str, &'static Given)>,
+    /// What it buys beside, for each hour of those: a good, and how much of it.
+    pub buys: Option<(&'static str, &'static Given)>,
     /// Where a town puts it that has room to choose.
     pub stands: Stands,
 }
 
 const fn plain(key: &'static str, build: &'static str, size: Size, worth: &'static Given) -> Service {
-    Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None, stands: Stands::Middle }
+    Service { key, build, net: None, whose: Whose::Town, size, worth: Some(worth), healthy: false, staff: None, buys: None, stands: Stands::Middle }
 }
 
 const fn at(stands: Stands, s: Service) -> Service { Service { stands, ..s } }
 
 pub(crate) static SERVICES: [Service; 16] = [
     // What the law asks for comes first. Where the law asks for nothing, nothing is wanted.
-    Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None, stands: Stands::Quarter },
-    Service { key: "high_school", build: "high_school", net: None, whose: Whose::Town, size: Size::Older, worth: None, healthy: false, staff: None, stands: Stands::Quarter },
-    Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None, stands: Stands::Edge },
+    Service { key: "school", build: "school", net: None, whose: Whose::Town, size: Size::Pupils, worth: None, healthy: false, staff: None, buys: None, stands: Stands::Quarter },
+    Service { key: "high_school", build: "high_school", net: None, whose: Whose::Town, size: Size::Older, worth: None, healthy: false, staff: None, buys: None, stands: Stands::Quarter },
+    Service { key: "workhouse", build: "workhouse", net: None, whose: Whose::Town, size: Size::Paupers, worth: None, healthy: false, staff: None, buys: None, stands: Stands::Edge },
     Service {
         key: "university",
         build: "university",
@@ -72,6 +74,7 @@ pub(crate) static SERVICES: [Service; 16] = [
         worth: Some(&WORTH_STUDY),
         healthy: false,
         staff: None,
+        buys: None,
         stands: Stands::Edge,
     },
     Service { key: "water", build: "water_works", net: Some("water_main_metre"), healthy: true, stands: Stands::Water, ..plain("", "", Size::Heads(&WATER_SIZE), &WORTH_WATER) },
@@ -86,7 +89,7 @@ pub(crate) static SERVICES: [Service; 16] = [
     at(Stands::Edge, plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK)),
     plain("library", "library", Size::Heads(&READERS), &WORTH_LIBRARY),
     // What a place to stand is worth goes by the cars and not by what everybody lives on ([`Service::is_worth`]).
-    Service { key: "parking", build: "car_park", net: None, whose: Whose::Town, size: Size::Cars(&STAND_IN_TOWN), worth: Some(&WORTH_PARKING), healthy: false, staff: None, stands: Stands::Middle },
+    Service { key: "parking", build: "car_park", net: None, whose: Whose::Town, size: Size::Cars(&STAND_IN_TOWN), worth: Some(&WORTH_PARKING), healthy: false, staff: None, buys: None, stands: Stands::Middle },
     Service {
         key: "court",
         build: "court",
@@ -96,6 +99,7 @@ pub(crate) static SERVICES: [Service; 16] = [
         worth: Some(&WORTH_COURT),
         healthy: false,
         staff: Some(("manager", &JUDGING_A_SEAT)),
+        buys: Some((crate::deeds::LAW, &COUNSEL)),
         stands: Stands::Middle,
     },
 ];
@@ -137,6 +141,8 @@ impl Service {
             _ => "",
         }
     }
+    /// Water, drains and schools: what the government lends to a town for.
+    pub fn is_for_health_or_school(&self) -> bool { self.healthy || matches!(self.size, Size::Pupils | Size::Older | Size::Students) }
     pub fn find(key: &str) -> Option<usize> { SERVICES.iter().position(|s| s.key == key) }
     pub fn of_build(all: &Catalogue, build: BuildId) -> Option<usize> {
         let name = &all.builds.get(build)?.name;

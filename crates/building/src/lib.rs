@@ -204,6 +204,22 @@ impl Building {
         me
     }
 
+    /// The menders' yards: their purse, what it would take to work off all that they have been paid for, and what they are paid in a year.
+    pub fn yards_wait(&self, look: &Look) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> {
+        self.menders.iter().map(|m| {
+            let has = |g: GoodId| m.yard.map_or(0.0, |y| look.books.has(y, g).to_f64());
+            let each = |g: &(GoodId, f64)| prices::good(look, m.town, g.0).unwrap_or(0.0) * (g.1 - has(g.0)).max(0.0);
+            (m.town, m.purse, m.goods.iter().map(each).sum::<f64>(), m.a_year, m.goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
+        }).collect()
+    }
+    /// What each site waits for: the good that holds it up, the pounds that it has still to lay out, whether it stands still, and whether
+    /// its purse could pay for the next two weeks. For `iso-run stuck`.
+    pub fn waiting(&self, look: &Look) -> Vec<(ProjectId, TownId, Option<GoodId>, f64, bool, bool)> {
+        self.live.iter().filter(|p| matches!(p.phase, project::Phase::Rising | project::Phase::Stopped)).map(|p| {
+            let coin = p.purse.map_or(0.0, |x| look.books.can_pay(x).to_f64());
+            (p.id, p.town, p.short_of(look), (p.bill - p.spent.to_f64()).max(0.0), matches!(p.phase, project::Phase::Stopped), coin >= p.takes(look, 2.0))
+        }).collect()
+    }
     /// Every line that somebody in a town would think of today, with the sum they would do and
     /// what would speak against it. Changes nothing: for whoever asks why there is no railway.
     pub fn thoughts(&self, look: &Look, town: TownId) -> Vec<Thought> {
@@ -260,7 +276,7 @@ impl Building {
                 // The county puts some of its coin into one great road, and borrows the rest
                 // on its taxes.
                 let leg = venture.leg;
-                let own = Coin::from_f64(leg.cost).min(look.books.coin(purse).share(look.given(&given::COUNTY_ROAD)));
+                let own = Coin::from_f64(leg.cost).min(prices::may_spend(look, Party::State, purse).share(look.given(&given::COUNTY_ROAD)));
                 if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { return false; }
                 let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
                 let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
