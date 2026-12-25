@@ -3,7 +3,8 @@
 //! Somebody opens a pit against all sums. It sells too little at too low a price and ruins him, and goes on under somebody who had it for
 //! nothing. Now coal is cheap, and a furnace pays that nobody would have built before. Nothing here makes that happen. It only notices it
 //! once, a year or more after the second works was begun, and tells it. Cheap is what sells for less than it would cost to make, plant and
-//! all, by the sum of whoever built it: nobody would build it for that.
+//! all, by the sum of whoever built it: nobody would build it for that. And it has to make as much as the other uses, or that one lives on
+//! somebody else.
 
 use crate::Works;
 use crate::begin::weight;
@@ -20,14 +21,18 @@ impl Works {
     pub(crate) fn lives_on_a_folly(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
         let w = &self.works[id];
         if !w.stands() || w.is_cold() || look.day - w.founded < base::calendar::DAYS_IN_YEAR || w.accounts.earns() <= w.standing() * w.mind.patience { return; }
-        let mut buys: Vec<(GoodId, f64)> = Vec::new();
+        // Pounds a week, and measures.
+        let (mut buys, mut uses): (Vec<(GoodId, f64)>, Vec<(GoodId, f64)>) = Default::default();
         for l in w.lines.iter().filter(|l| l.cold.is_none()) {
-            for (good, much) in &l.sum.takes { crate::memory::put(&mut buys, *good, l.runs * much * crate::memory::of(&l.sum.at, *good)); }
+            for (good, much) in &l.sum.takes {
+                crate::memory::put(&mut buys, *good, l.runs * much * crate::memory::of(&l.sum.at, *good));
+                crate::memory::put(&mut uses, *good, l.runs * much);
+            }
         }
         buys.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         buys.truncate(look.given(&MAKES_ITSELF).max(1.0) as usize);
         let paid = |good: GoodId| { let l = &look.board.wares[(w.town, look.facts.find.good_ware[good])]; l.price.and(l.going).or(l.price).map(Price::to_f64) };
-        let sells_cheaply = |f: &Workplace, o: &Origin| f.makes_a_week(f.good, look.facts) > 0.0 && paid(f.good).is_some_and(|p| p < o.costs);
+        let sells_cheaply = |f: &Workplace, o: &Origin| paid(f.good).is_some_and(|p| p < o.costs) && f.makes_a_week(f.good, look.facts) >= crate::memory::of(&uses, f.good);
         let is_one = |o: &WorksId| {
             let f = &self.works[*o];
             f.stands() && !f.is_cold() && f.founded < w.founded && buys.iter().any(|b| b.0 == f.good) && f.origin.is_some_and(|x| x.daring.against_the_sums() && x.ruined.is_some() && !x.thanked && sells_cheaply(f, &x))
