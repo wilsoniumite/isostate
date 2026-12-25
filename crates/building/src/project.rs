@@ -199,10 +199,11 @@ impl Today {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Nap {
     sleeps: bool,
-    weekday: u8,
-    lends: u8,
+    /// The days of a week on which there may be something to do, a bit for each: in any case, and if there is more in its purse than what is
+    /// spoken for.
+    days: u8,
+    markets: u8,
     key: Key,
-    /// For whoever would go to market if there were more in his purse than what is spoken for.
     purse: Option<PurseId>,
     spoken: f64,
 }
@@ -211,8 +212,9 @@ impl Nap {
     pub fn sleeps(&self) -> bool { self.sleeps }
     /// Is there nothing for it to do today either?
     pub fn goes_on(&self, look: &Look, today: &Today) -> bool {
-        let day = look.day.of_week() as u8;
-        self.sleeps && day != self.weekday && day != self.lends && !today.owes.is(self.key) && !today.reads.is(self.key) && self.purse.is_none_or(|p| look.books.can_pay(p).to_f64() <= self.spoken)
+        let today_in = |days: u8| days >> look.day.of_week() & 1 == 1;
+        self.sleeps && !today_in(self.days) && !today.owes.is(self.key) && !today.reads.is(self.key)
+            && (!today_in(self.markets) || self.purse.is_none_or(|p| look.books.can_pay(p).to_f64() <= self.spoken))
     }
 }
 
@@ -383,8 +385,10 @@ impl Project {
             _ => return Nap::default(),
         };
         if self.over.is_some() || self.fresh { return Nap::default(); }
-        let lends = look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0))) as u8;
-        Nap { sleeps: true, weekday: (self.key.0 % 7) as u8, lends, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
+        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0)));
+        // Whoever would rather have something else asks for it every day ([`Project::ask_round`]).
+        let markets = if purse.is_none() { 0 } else if self.asks_round() { !0 } else { self.stages.market_days(look, self.town) };
+        Nap { sleeps: true, days, markets, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
     }
 
     /// For the lines of old, which are laid on one evening: what was asked for was asked for a day sooner,
@@ -627,7 +631,7 @@ impl Project {
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
         let lost = self.week_lost(look) * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town).iter().map(|n| &n.1), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost); }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
@@ -784,7 +788,6 @@ impl Project {
         let yard = self.yard?;
         self.stages.needs(look, self.town)
             .iter()
-            .map(|n| n.1)
             .filter(|n| n.holds_up && n.soon[0] > UNIT)
             .map(|n| (n.good, look.books.has(yard, n.good).to_f64() / n.soon[0]))
             .filter(|g| g.1 < 0.3)
@@ -843,10 +846,11 @@ impl Project {
         self.fresh = true;
     }
 
+    fn asks_round(&self) -> bool { !self.rather.is_empty() && self.share_done() <= 0.5 }
     /// Asks at the market for what it would rather be built of and nobody here sells. If somebody
     /// has it after all, the rest of the plan is drawn up again with that.
     fn ask_round(&mut self, look: &Look, tray: &mut Tray, free: f64) {
-        if self.rather.is_empty() || self.share_done() > 0.5 { return; }
+        if !self.asks_round() { return; }
         if self.is_weekday(look.day) && self.rather.iter().any(|r| cost::is_to_be_had(look, self.town, r.0)) { return self.draw_again(look); }
         if let Some(by) = self.buyer() { buying::wishes(look, tray, &by, &self.rather, free); }
     }
