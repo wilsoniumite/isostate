@@ -173,7 +173,7 @@ impl Trade {
             match e {
                 Event::Sent { load, way, tonnes } => {
                     let (from, to, good) = (load.from, load.to, load.good);
-                    self.common.loads.push(load);
+                    self.common.is_sent(load);
                     let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
                     if let Some(leg) = self.common.as_reckoned(look, from, to, way.by, good) {
                         let (out, there) = if way.by == from { (true, to) } else { (false, from) };

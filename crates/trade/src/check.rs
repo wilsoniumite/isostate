@@ -57,6 +57,7 @@ pub(crate) fn check(trade: &Trade, look: &Look) -> Vec<String> {
             }
         }
     }
+    if !trade.common.loads.is_sorted_by_key(|l| l.key()) { faults.push("the loads on the road are out of order".to_string()); }
     for l in trade.common.loads.iter().filter(|l| !(l.much.is_finite() && l.much >= 0.0) || l.comes <= l.sent || l.from == l.to) {
         faults.push(format!("a load of good {} from town {} to town {}: {} of it left on {:?} and is due on {:?}", l.good.0, l.from.0, l.to.0, l.much, l.sent, l.comes));
     }

@@ -46,6 +46,11 @@ pub(crate) struct Crowd {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Load { pub to: TownId, pub good: GoodId, pub from: TownId, pub sent: Day, pub comes: Day, pub by: MerchantId, pub trip: u32, pub much: f32 }
 
+impl Load {
+    /// The order in which they are kept: whoever asks for those of one good to one town finds them side by side.
+    pub fn key(&self) -> (TownId, GoodId, TownId, Day, MerchantId, u32) { (self.to, self.good, self.from, self.sent, self.by, self.trip) }
+}
+
 /// What a merchant has heard of the loads of all merchants that go to a town.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Coming {
@@ -245,7 +250,6 @@ impl Common {
         // So long as somebody may still hear of it, and a month beyond that.
         let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
         self.loads.retain(|l| l.comes > old);
-        self.loads.sort_by_key(|l| (l.to, l.good, l.from, l.sent, l.by, l.trip));
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
@@ -272,6 +276,8 @@ impl Common {
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
     }
+    /// A load that has been handed to the carriers takes its place among the others at once: the page of a good asks for them in the evening too.
+    pub fn is_sent(&mut self, load: Load) { let at = self.loads.partition_point(|l| l.key() < load.key()); self.loads.insert(at, load); }
     /// What a merchant who is at home in one town has heard of the loads that go to another, he who would send one that is so many weeks
     /// under way.
     ///
