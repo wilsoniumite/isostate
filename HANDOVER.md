@@ -62,7 +62,7 @@ A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` 
 ## The order
 
 Stella, 24 December: hunger and merchants "after those are like properly investigated and built and in"; the systems she talked about (judgements, who hears whom, storing, hope and fear, bold founders) "should take priority, really."
-All of these are in but `heard_hope`. What comes next is in the table G1 to G7 at the head of the zoom-outs in `ROADMAP.md`. As many at a time as the processors carry and the files allow; usage is no reason to start fewer (Stella, 24
+All of these are in since 25 December, noon. What comes next is in the table G1 to G8 at the head of the zoom-outs in `ROADMAP.md`. As many at a time as the processors carry and the files allow; usage is no reason to start fewer (Stella, 24
 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
 
 ## Versions
