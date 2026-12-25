@@ -451,6 +451,8 @@ impl Part for Works {
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
+        // From the first morning on nobody is given a shop for nothing.
+        self.laid_out = false;
         self.sort_by_town(look.board.towns.len());
         self.read_projects(look, tray);
         {
