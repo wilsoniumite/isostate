@@ -39,6 +39,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.savings.clear();
     g.lets.clear();
     (g.saved, g.lends, g.lent, g.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
+    let mut firms: Vec<(DealId, FirmId, u32)> = Vec::new();
     for id in books.is_owed(who) {
         let deal = books.deal(id);
         if deal.ended.is_some() {
@@ -77,7 +78,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
                     g.lets.push(street);
                 }
             }
-            Terms::Owned { .. } => g.owns = true,
+            Terms::Owned { of, parts } => {
+                g.owns = true;
+                if let Party::Firm(firm) = of { firms.push((id, firm, parts)); }
+            }
             // A promise of others for goods, bought of whoever had it. It is paid in one sum.
             Terms::Trust { owed, .. } => g.lent += owed,
             // A debtor who is behind brings no interest.
@@ -88,6 +92,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
+    crate::shop::reads(ctx, g, &firms);
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
     for act in cost::wants_coin(&ctx.look, g.key, purse) { tray.book(who, TAG_BANK, act); }

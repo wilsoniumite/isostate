@@ -497,6 +497,7 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
         return;
     }
     let share = part_of(&grown, g);
+    crate::shop::left_behind(ctx, g, share, "rests", out);
     let coin = g.last_coin.at_least_none().share(share);
     g.last_coin -= coin;
     // Their wages end with their work. What the parish or their children gave them goes on.

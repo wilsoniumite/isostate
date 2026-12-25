@@ -94,6 +94,15 @@ impl Group {
         self.lived.risks(look.givens, look.day, on, 0.0, -coin.to_f64());
     }
 
+    /// So large a part of a share goes to somebody else, and as much of the coin that stands in it.
+    pub fn gives_share(&mut self, deal: DealId, part: f64) -> Coin {
+        if part >= 1.0 { return self.hands_share(deal); }
+        let Some(p) = self.placed.iter_mut().find(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };
+        let gone = p.coin.share(part);
+        p.coin -= gone;
+        gone
+    }
+
     /// A share goes to somebody else, and the coin that stands in it with it.
     pub fn hands_share(&mut self, deal: DealId) -> Coin {
         let Some(n) = self.placed.iter().position(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };

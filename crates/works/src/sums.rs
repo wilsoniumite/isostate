@@ -269,13 +269,27 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
         parts.carriage += (cart / out) as f32;
     }
     hands.retain(|h| h.1 > 0.0);
-    let wages = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
+    let mut wages: f64 = hands.iter().map(|(t, h)| h * cost::wage(look, w.town, *t)).sum();
+    // What a master does himself costs what an hour is worth to him, and if that is more than a wage he hires somebody.
+    let mut own = 0.0;
+    if w.has_masters() {
+        let worth = w.own_worth();
+        let mut less = 0.0;
+        for (t, h) in &hands {
+            let (wage, part) = (cost::wage(look, w.town, *t), w.own_part(*t));
+            let his = worth.min(wage);
+            own += h * part * his;
+            less += h * part * (wage - his);
+        }
+        (gross, wages, each) = (gross - less, wages - less, each - less / out);
+        parts.wages -= (less / out) as f32;
+    }
     let years = look.given(&HORIZON);
     let of_plant = line.paid * (w.mind.patience + 1.0 / years) / (could * out * look.given(&USE)).max(1e-9);
     let fuel = line.fuel.or(sum.fuel);
     let power = sum.power.unwrap_or_default();
     let at = sum.takes.iter().map(|(g, _)| (*g, cost::to_have(look, w.town, *g).unwrap_or(0.0))).collect();
-    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, each, full: each + of_plant, wages, parts, power, helps }, fuel))
+    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full: each + of_plant, wages, parts, power, helps }, fuel))
 }
 
 /// Pounds that one run brings in at the prices its owner expects in the long run. For the

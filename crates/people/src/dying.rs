@@ -140,7 +140,7 @@ fn at_work(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
         let k = ctx.kit.trade(j.trade);
         add(j.hours as f64, k.killed.unwrap_or(usual) * town.safe[j.trade.index()], Some(j.trade) == g.kind.trade);
     }
-    let own = g.at_benches() / books::WORKING_DAYS as f64 + g.on_ground().iter().sum::<f64>();
+    let own = g.at_benches() / books::WORKING_DAYS as f64 + g.in_shops().iter().sum::<f32>() as f64 + g.on_ground().iter().sum::<f64>();
     let safe = ctx.kit.common.map_or(1.0, |t| town.safe[t.index()]);
     add(own, usual * safe, false);
     [dead[WOMEN] / women.max(1.0), dead[MEN] / men.max(1.0)]

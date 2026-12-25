@@ -1093,6 +1093,29 @@ pub struct WorksLine {
     pub earns: f32,
     /// How often it had no coin for what it meant to do.
     pub broke: judging::Short,
+    /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
+    pub own: OwnShop,
+}
+
+/// A small shop as those see it whose own it is (`works/masters.rs`, `people/shop.rs`). All the small ones of a kind in one town
+/// are counted together, and so are their masters.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OwnShop {
+    /// Shops at work, each of them some family's.
+    pub shops: f32,
+    /// Hours of a working day for which there is something to do in all of them together, and pounds that an hour of the hands costs who
+    /// would have to be hired for what their masters do not do themselves.
+    pub wants: f32,
+    pub saves: f32,
+    /// Of these hours, those that the masters and their families give, and those of hands who are paid.
+    pub sits: f32,
+    pub hired: f32,
+    /// Pounds that are lacking for the stuff and the hired hands of the weeks that come.
+    pub lacks: f32,
+    /// Pounds that all of the benches and tools in them would fetch if they were sold.
+    pub fetches: f32,
+    /// Pounds that their masters have taken home in the last year.
+    pub leaves: f32,
 }
 
 impl WorksLine {

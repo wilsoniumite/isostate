@@ -473,6 +473,8 @@ pub(crate) struct Out {
     pub folds: Vec<GroupId>,
     /// Which sickness has come to which town, and how bad.
     pub fevers: Vec<(TownId, usize, f64)>,
+    /// Shops whose masters leave them.
+    pub shops: Vec<crate::shop::Handed>,
     /// People who took ship.
     pub sailed: u32,
 }
@@ -674,6 +676,10 @@ impl Town {
         working::week(ctx, self, g, &mut out.tray);
         crate::journeys::week(ctx, self, g, &mut out.tray);
         season::week(ctx, self, g, &mut out.tray);
+        drop(step);
+        let step = watch!("act/people/a week of a household/a shop of their own");
+        crate::shop::week(ctx, self, g, &mut out.tray);
+        crate::shop::whether_to_go_on(ctx, g, out);
         drop(step);
         let step = watch!("act/people/a week of a household/the bench");
         making::week(ctx, self, g, &mut out.tray);

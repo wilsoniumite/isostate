@@ -20,6 +20,7 @@
 //!   `water`: mills that share a river.
 //!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
+//!   `masters`: small shops, and those whose own they are.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
@@ -68,6 +69,7 @@ mod given;
 mod hear;
 mod machine;
 mod market_day;
+mod masters;
 mod memory;
 mod mend;
 mod mine;
@@ -139,6 +141,8 @@ pub struct Works {
     pub(crate) firms: Table<FirmId, Firm>,
     /// Plans between the sum and the builders.
     pub(crate) begun: Vec<Founding>,
+    /// A country has just been laid out, and nobody is named yet whose the small shops are ([`masters`]).
+    pub(crate) laid_out: bool,
     /// Goods that some works has made before.
     pub(crate) made: Table<GoodId, bool>,
     /// Works that are no more, and the day their last things are passed on.
@@ -473,6 +477,9 @@ impl Part for Works {
         }
         self.dug = dug;
         for id in months { self.hand_up(id, look, tray); }
+        let today = look.day.of_week() as u64;
+        let shops: Vec<WorksId> = self.works.iter().filter(|(_, w)| w.has_masters() && w.key.0 % 7 == today).map(|(id, _)| id).collect();
+        for id in shops { self.takes_home(id, look, tray); }
 
         // The few whose day it is look at everybody else, and only then does any of them do
         // anything.

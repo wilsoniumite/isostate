@@ -115,6 +115,13 @@ pub enum Call {
     /// hours a year can keep. `fields` finds the place, in the country round this town.
     Claim { by: GroupId, town: TownId, hours: f32 },
 
+    /// Those of a group who have a small shop of their own will be in it for so many hours of each working day until they say something
+    /// else, hours of somebody who knows the trade; and for less than so many pounds they would sooner do something else in an hour.
+    Sits { by: GroupId, works: WorksId, hours: f32, worth: f32 },
+    /// So many of the shops in a row that belonged to families of a group are theirs no more: others of the town have them now, who
+    /// are named, or nobody wanted them and they are shut.
+    ShopsPass { from: GroupId, to: Option<GroupId>, works: WorksId, shops: u32, why: Word },
+
     // From `state`
     LawChanged { law: LawId, answer: u8 },
     /// A court lets somebody buy ground against its owner's will.

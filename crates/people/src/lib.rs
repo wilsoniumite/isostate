@@ -23,6 +23,7 @@
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `shop` | a small shop of one's own: whose hours go there, what it lives from and leaves, who comes after |
 //! | `putting_by` | what is dried, pressed and salted at home before it spoils |
 //! | `season` | hours for hire in another town, for some weeks |
 //! | `stakes` | coin for somebody who means to begin something |
@@ -89,6 +90,7 @@ mod usual;
 mod using;
 mod patrons;
 mod servants;
+mod shop;
 mod working;
 
 use base::keep::Unreadable;
@@ -174,6 +176,8 @@ pub struct People {
     studies: studies::Studies,
     first: living::First,
     dearer: living::Dearer,
+    /// A country has just been laid out, and the masters of its small shops have not said yet that they are there.
+    laid_out: bool,
     #[serde(skip)]
     kit: Option<Arc<Kit>>,
 }
@@ -181,6 +185,8 @@ pub struct People {
 /// Something that happened to the purse of one group, as far as it is income or a loss of it.
 enum Flow {
     Came(usize, Coin),
+    /// Out of a shop of its own.
+    Shop(WorksId, Coin),
     Rent(Coin),
     /// Taxes, and what is given to kin.
     Gave(Coin),
@@ -204,7 +210,7 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
             Ware::Room(_) => Some(RENTS),
             Ware::Ground(_) | Ware::Loan(_) => None,
         },
-        Why::Sold | Why::Freight | Why::Toll => Some(SALES),
+        Why::Sold | Why::Freight | Why::Toll | Why::OwnShop => Some(SALES),
         Why::Rent => Some(RENTS),
         Why::Share | Why::Interest => Some(SHARES),
         Why::Relief | Why::Pension | Why::PublicPay => Some(RELIEF),
@@ -274,7 +280,10 @@ impl People {
             .flat_map_iter(move |some| {
                 some.iter().filter(|r| r.from != r.to).flat_map(move |r| {
                     let came = match r.to {
-                        Party::Group(g) => income_of(look, r.why).map(|kind| (g, Flow::Came(kind, r.coin))),
+                        Party::Group(g) => match (r.from, r.why) {
+                            (Party::Works(w), Why::OwnShop) => Some((g, Flow::Shop(w, r.coin))),
+                            _ => income_of(look, r.why).map(|kind| (g, Flow::Came(kind, r.coin))),
+                        },
                         _ => None,
                     };
                     let went = match (r.from, r.why) {
@@ -322,6 +331,10 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let g = &mut groups[n];
         match flow {
             Flow::Came(kind, coin) => g.week.came[*kind] += *coin,
+            Flow::Shop(works, coin) => {
+                g.week.came[SALES] += *coin;
+                if let Some(s) = g.shops.iter_mut().find(|s| s.works == *works) { s.came += *coin; }
+            }
             Flow::Rent(coin) => g.week.rent += *coin,
             Flow::Gave(coin) => g.week.gave += *coin,
             Flow::Back(from, coin) => g.has_back(*from, *coin),
@@ -490,6 +503,7 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
         self.gone.clear();
+        self.laid_out = false;
         self.meet_new_towns(look, &kit, &ages);
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
@@ -596,6 +610,14 @@ impl Part for People {
         }
 
         self.meet_new_towns(look, &kit, &ages);
+        if self.laid_out {
+            let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
+            for town in &mut self.towns {
+                let mut groups = std::mem::take(&mut town.groups);
+                for g in &mut groups { if shop::as_ever(&ctx, town, g, tray) { self.laid_out = false; } }
+                town.groups = groups;
+            }
+        }
         let mut moved: Vec<passing::Moved> = std::mem::take(&mut self.later);
         let mut ended: Vec<(TownId, Option<TownId>)> = Vec::new();
         for call in &done.calls {

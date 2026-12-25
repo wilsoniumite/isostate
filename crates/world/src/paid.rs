@@ -34,9 +34,9 @@ const WHO: [Who; 15] = [
 const KINDS: usize = WHO.len();
 
 /// Every reason but the buying of a ware, which has a row for each ware behind these.
-const WHY: [Why; 34] = [
+const WHY: [Why; 35] = [
     Why::Wages, Why::Rent, Why::Interest, Why::Repaid, Why::Lent, Why::Saved, Why::Drawn, Why::Share, Why::Tax, Why::Relief, Why::Pension,
-    Why::PublicPay, Why::Toll, Why::Freight, Why::Compensation, Why::Inherited, Why::Moved, Why::Founded, Why::WoundUp, Why::ByHand, Why::Called, Why::OnTrust,
+    Why::PublicPay, Why::Toll, Why::Freight, Why::Compensation, Why::Inherited, Why::Moved, Why::Founded, Why::WoundUp, Why::ByHand, Why::Called, Why::OnTrust, Why::OwnShop,
     Why::Grown, Why::Dug, Why::Made, Why::UsedUp, Why::Eaten, Why::Burnt, Why::Built, Why::Spoiled, Why::Lost, Why::Shipped, Why::Sold,
     Why::Scrapped,
 ];

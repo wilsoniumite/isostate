@@ -43,6 +43,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
                 tip_m3: 0.0,
                 earns: 0.0,
                 broke: Default::default(),
+                own: Default::default(),
             });
         }
         // The board is being written, so the length of a day is asked of it and not of a look.
@@ -67,7 +68,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.parts.sort_by_key(|p| p.1);
         line.walls.clear();
         line.walls.extend(w.walls.iter().map(|x| (x.build, x.year, x.size as f32)));
-        line.hands = (w.hours() / full) as f32;
+        line.hands = ((w.hours() + w.told_own.sits as f64) / full) as f32;
         line.busy = w.busy(facts) as f32;
         line.heap.clear();
         if w.has_ground() && let Some(store) = w.store { line.heap.extend(night.books.store(store).goods.iter().map(|(g, a)| (*g, a.to_f64() as f32))); }
@@ -79,6 +80,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
         line.earns = w.accounts.earns() as f32;
         line.broke = w.broke;
+        line.own = w.told_own;
     }
     let all_in = |town: TownId| all.works_in(town).iter().map(|id| &all.works[*id]).filter(|w| w.stands() && !w.is_cold());
     for (town, (day, lines)) in all.uses.iter() {
@@ -120,4 +122,4 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
 }
 
 /// Hands at work, in heads.
-pub fn hands(w: &Workplace, look: &Look) -> f64 { w.hours() / day_hours(look, w.town) }
+pub fn hands(w: &Workplace, look: &Look) -> f64 { (w.hours() + w.posts.iter().map(|p| p.own).sum::<f64>()) / day_hours(look, w.town) }

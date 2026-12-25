@@ -84,6 +84,15 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         let brings = brings(l, w, look);
         let gross = l.sum.gross.max(1e-9);
         match l.cold {
+            // Whether a shop is worth going on with, and who has it when its master is dead, is a matter for his family (`people/shop.rs`). Here
+            // it is only seen that a kiln has fallen in.
+            None if w.has_masters() => {
+                if l.fit() <= 0.05 && !w.mends.iter().any(|m| m.line == n) && worth_mending(w, n, look).is_none() {
+                    steps.push(Step::Cold { line: n, why: Said::new("works.closed.worn_out") });
+                } else {
+                    warm += 1;
+                }
+            }
             None => {
                 if w.small && l.count > 1 {
                     let idle = 1.0 - l.runs / l.most(facts).max(1e-9);
@@ -563,13 +572,43 @@ impl Works {
     /// Some of the small ones shut their doors, and what stood in them is sold for scrap.
     /// Tells whether that was the last of them.
     fn fewer(&mut self, id: WorksId, line: usize, share: f64, look: &Look, tray: &mut Tray) -> bool {
-        let w = &mut self.works[id];
-        let l = &mut w.lines[line];
+        let w = &self.works[id];
         // Whole shops close, never a quarter of one. Where a quarter would, one in four
         // years sees one go.
-        let some = l.count as f64 * share.clamp(0.0, 1.0);
+        let some = w.lines[line].count as f64 * share.clamp(0.0, 1.0);
         let odd = look.luck(w.key, "one more gives up").happens(some - some.floor());
-        let many = (some.floor() + if odd { 1.0 } else { 0.0 }).min(l.count as f64);
+        self.fewer_of(id, line, some.floor() as u32 + u32::from(odd), look, tray)
+    }
+
+    /// So many shops of a row whose masters nobody comes after, those first of a kind of which a run pays worst.
+    pub(crate) fn fewer_by(&mut self, id: WorksId, shops: u32, why: &Word, look: &Look, tray: &mut Tray) {
+        let w = &self.works[id];
+        let mut order: Vec<usize> = (0..w.lines.len()).filter(|n| w.lines[*n].cold.is_none() && w.lines[*n].count > 0).collect();
+        order.sort_by(|a, b| w.lines[*b].poor.cmp(&w.lines[*a].poor).then(a.cmp(b)));
+        let (mut left, mut gone) = (shops, Vec::new());
+        for line in order {
+            let many = left.min(self.works[id].lines[line].count);
+            if many == 0 { break; }
+            left -= many;
+            if self.fewer_of(id, line, many, look, tray) { gone.push(line); }
+        }
+        let last = self.works[id].lines.iter().all(|l| l.count == 0 || l.cold.is_some());
+        if left < shops { self.ended(look.day, true, why.clone(), u32::from(last), shops - left); }
+        gone.sort_unstable();
+        for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
+        let w = &mut self.works[id];
+        if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
+        // The last shutters are closed. What still lies there goes to whoever was the master.
+        if last && self.works[id].coming.is_empty() && !self.begun.iter().any(|b| b.works == id) { self.fold(id, None, look, tray); }
+    }
+
+    /// Shops that were handed to somebody else, for whoever counts what becomes of them.
+    pub(crate) fn handed_on(&mut self, day: Day, shops: u32) { self.ended(day, true, Word::new("works.handed_on"), 0, shops); }
+
+    fn fewer_of(&mut self, id: WorksId, line: usize, many: u32, look: &Look, tray: &mut Tray) -> bool {
+        let w = &mut self.works[id];
+        let l = &mut w.lines[line];
+        let many = many.min(l.count) as f64;
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };

@@ -574,6 +574,8 @@ impl Works {
             lacks: None,
             old: Vec::new(),
             short: 0,
+            sits: Vec::new(),
+            told_own: Default::default(),
             touched: look.day,
         };
         let id = self.works.add(w);

@@ -32,6 +32,12 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         }
     }
     for call in &done.calls { heard(all, look, call, tray); }
+    // On the evenings on which an old country is laid out nobody has acted yet.
+    if all.laid_out && look.board.groups.rows().iter().any(|g| g.gone.is_none()) && all.firms.rows().iter().all(|f| f.purse.is_some()) {
+        all.laid_out = false;
+        all.first_masters(look, tray);
+    }
+    for (id, w) in all.works.iter_mut().filter(|(_, w)| w.small && w.touched == look.day) { w.told_own = crate::masters::line(id, w, look); }
 }
 
 // ---------------------------------------------------------------- answers
@@ -306,6 +312,10 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Built { what: ProjectWhat::Way { .. }, town, .. } => {
             for w in all.works.rows_mut().iter_mut().filter(|w| w.has_ground() && w.town == *town) { w.road.on = None; }
         }
+        Call::Sits { by, works, hours, worth } => {
+            if let Some(w) = all.works.get_mut(*works) { crate::masters::sits(w, *by, *hours as f64, *worth as f64, look); }
+        }
+        Call::ShopsPass { from, to, works, shops, why } => all.shops_pass(*works, *from, *to, *shops, why, look, tray),
         Call::Opened { owner: Party::Works(id), purse, store } => {
             // Heard already on the evening it was opened, unless somebody else asked for it.
             if all.works.get(*id).is_some_and(|w| w.purse.is_none() && w.state != WorksState::Gone) { opened(all, *id, *purse, *store, look, tray); }

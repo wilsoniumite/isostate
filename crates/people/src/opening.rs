@@ -34,7 +34,7 @@ struct Way<'a> {
 
 pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
     let kit = Kit::new(look.facts, look.givens);
-    let mut me = People { sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
+    let mut me = People { laid_out: true, sea: crate::Sea { open: opening.beginning.settlers, ..Default::default() }, ..People::default() };
     let ages = Ages::new(look.givens);
     {
         let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
@@ -215,7 +215,9 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
         }
         let Some(purse) = g.purse else { continue };
         let taken = bench(g) + ground(g);
-        let (own, other) = (g.able.own as f64, g.able.other as f64);
+        // Those who have a shop of their own are in it.
+        let shop = g.in_shops();
+        let (own, other) = ((g.able.own - shop[0]) as f64, (g.able.other - shop[1]) as f64);
         let stays = 1.0 - (taken / (own + other).max(1e-9)).min(1.0);
         for (trade, hours) in [(g.kind.trade, own * stays), (g.other, other * stays)] {
             let (Some(trade), amount) = (trade, Amount::from_f64(hours)) else { continue };
