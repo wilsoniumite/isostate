@@ -39,6 +39,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             hearths: 0.0,
             roofless: 0,
             roofless_since: None,
+            serves: 0.0,
             income: [0.0; 5],
             coin: Coin::NONE,
             met: Vec::new(),
@@ -59,12 +60,13 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     // joined it: a few thousand of thirty on any day.
     let (seen, effects) = (&board.groups, &board.effects);
     let least = |town: TownId| effects.to(Some(town), "share.least", None).unwrap_or(night.givens.get(&SHARE_LEAST));
+    let serves = me.kit.as_ref().and_then(|k| k.serves);
     let lines: Vec<(GroupId, GroupLine)> = me
         .towns
         .par_iter()
         .flat_map_iter(|t| {
             let (enough, least) = (&enough, least(t.id));
-            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least)))
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves)))
         })
         .collect();
     for (id, line) in lines {
@@ -90,7 +92,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
 }
 
-fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
@@ -120,6 +122,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64) -> Grou
         hearths: g.hearths() as f32 * (1.0 - g.roofs.serves),
         roofless: (g.roofs.out.round() as u32).min(women + men + children),
         roofless_since: g.roofs.since,
+        serves: crate::servants::sleeps_there(night.books, serves, g) as f32,
         income: g.income.map(|x| x / heads),
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),

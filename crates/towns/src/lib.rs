@@ -204,7 +204,8 @@ impl Towns {
             t.people = all;
             if let Some(o) = today.out.get(id.index()) { t.out = *o; }
             t.country = today.country.get(id.index()).map_or(0, |n| (n.round() as u32).min(all));
-            if all > t.most.0 { t.most = (all, look.day); }
+            // Of the town itself, as it is told everywhere: those on its land are no part of its size.
+            if t.counted && t.own() > t.most.0 { t.most = (t.own(), look.day); }
         }
     }
 

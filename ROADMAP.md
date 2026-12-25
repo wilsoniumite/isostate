@@ -20,6 +20,28 @@ below, newest first.
 
 ## Zoom-outs
 
+### 4. 25 December 2026, ten in the morning
+
+**Tuning? No.** Matter with the planet and what the player has could be fitted; people, works, land and the later centuries not yet. 245 pieces were looked at: **164 are full implementations** (126 of 225 the last time), 46 thin,
+25 broken, 4 missing, 6 belong after the first release. All of it, piece by piece with the lines of code, is in `.claude/reports/zoomout4.json`. An old country of 1750 is real and lives; what is broken now lies in the later centuries,
+on new land, and wherever something large should be built.
+
+What is new on the list, the first first. Each has its brief in `.claude/workflows/missing-pieces.js`:
+
+| | Gap | Brief | State |
+|---|---|---|---|
+| **G1** | The spinning jenny and the hand loom have one recipe each, for a kitchen, so no works can ever have one: at the end of 1799 105 spinning works of planet 5 wait for a jenny and 88 stand idle for it, though it pays 27 times over. Nobody sells machines or lends for them | the recipes at once, by the manager; the rest with what the judge of the fifty years says (0f) | 25 Dec |
+| **G2** | The people of the first day are not those who live there afterwards: a start on new land starves; the plan of a later year counts 2,668 hours of work and people work 1,576 to 2,051; it ploughs with horses in 1990 | `first_people` | |
+| **G3** | The later centuries open well and stop within two years: a works keeps one fuel for life though nobody sells it, a clerk's program that nobody sells stops a power station, one month's price makes the state owe four times all coin | `late_works`, its first part | |
+| **G4** | Nothing large is built in a live year: no railway, canal, quay, dam or lake; the promoter counts the whole till of the bank, and the bank gives one name a quarter of what it owns | `great_works` | |
+| **G5** | What a player reads first says what is not so (houses 'lost' that got wet), the chronicle tells of vegetables and not of smallpox, snow falls in June without a word | `first_evening`, for 0.13.1 | |
+| **G6** | Nine small things nobody has drawn, cars that vanish from the streets, a dearer picture while the eye moves | `drawn_rest` | |
+| **G7** | Our own pages have grown past what anybody can read | `pages_sorted`, when no other builder is at work | |
+
+**How the work goes** (one reader looked at that alone). A piece takes four to seven hours, second reader included. To do otherwise: figures in this file come from the merged program and never from a branch; an investigation is given
+one commit and stays on it, and the tool that all its sides need is built once before they begin (four of them each built the same one in half an hour); before a piece starts its files are held against those of every running branch.
+
+
 ### A short look, 25 December 2026, seven in the morning
 
 By the manager alone. Twelve pieces came in since the last one: everybody eats what he pays for, one rule for stores, who hears whom, what others fear, bold founders, carts and second shops, laws that need

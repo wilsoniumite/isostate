@@ -1,0 +1,2402 @@
+[
+ {
+  "label": "matter, planet and ores",
+  "pieces": [
+   {
+    "piece": "Nature: elements, compounds, minerals, processes and the chain from ore to metal",
+    "page": "6",
+    "state": "full",
+    "seen": "facts/nature holds 92 elements, 163 compounds, 156 minerals, 105 materials, 37 processes, 22 rocks and 55 ores. matter-all.txt: 3,218 recipes (2,943 last time). None is out of balance, none gives more metal than its ore holds, no good is without a way, and only ward_care cannot be begun in 1750. The page speaks of some 300 compounds and 230 minerals, so the list is shorter than promised, but I found nothing hanging on it.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Recipes by property (walls, beams, boilers, ropes, wires, linings)",
+    "page": "6",
+    "state": "full",
+    "seen": "facts/ask/parts.toml has 256 asks. matter-real.txt: 32 of 32 real things come out within three times, among them the Golden Gate's cables 0.91, a rail of 1900 1.18 and Chaumont's masonry 0.82. The same boiler or crane is listed with stainless, titanium, nickel or platinum plate as each becomes known. No change since the last round.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Recipes by hand, and every good of page 7",
+    "page": "7, 6",
+    "state": "full",
+    "seen": "I held page 7 against the good keys in facts/goods: 408 goods, 1,111 hand recipes, every row has its good or is a recipe of one. 332 goods have more than one way, 76 have one (mostly crops, beasts and single machines). It lives, too: I ran `worth` on planet 5 small. From 1750 it shows 282 lines of ways in use, and 419 from 1950 (basic steel, ring yarn, pressed polyethylene, valve radio). 176 and 193 kinds of goods moved in the two fifty-year runs. Better: 12 more goods. The outcome is poor: iron furnaces did 26 in 100 of what they could in 1750 and 2.5 in 1752-53, and works of 1950 gave 0.42 pounds a head in the first year and 0.03 in the second.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Several goods from one run, bones, and by-products that find a use",
+    "page": "6, 7",
+    "state": "full",
+    "seen": "Bones were missing last round and are there now: `matter --good bones` shows them beside meat in every slaughter recipe I looked at, and glue.bones and matches without phosphorite use them. In `worth` silver comes with lead, and wrought iron and copper come almost wholly from scrap. Phosphorite now hangs nothing but itself.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A second way round one missing ore",
+    "page": "6",
+    "state": "full",
+    "seen": "Was thin. `matter --hangs-on`: a land without chromite and platinum sand lacked 57 goods and now lacks 5; without any coal or peat it lacks 7, which are the coals, peat and coke themselves. Three stuffs still carry the rest: clay 253 goods, limestone 188, building stone 184. The three offered regions I counted hold all three; a region picked by hand can lack one (OPEN.md, every_need).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Ash, gypsum and warm water of power stations",
+    "page": "7",
+    "state": "full",
+    "seen": "Was thin. electricity.pulverised_washed gives gypsum, and warm_water has five ways. In planet 7 of 1950 warm mains lie in 5 of 8 towns: 12.8 km in Stenwood, 78 in 100 homes joined. Nobody washes smoke, since it costs more than the gypsum brings and no law asks for it (OPEN.md says so).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Open fire and stove as two ways to be warm",
+    "page": "6, 7",
+    "state": "full",
+    "seen": "Was thin. facts/goods/house.toml has room stove, tiled stove, narrow fireplace and hearth, and a room stove keeps about half the heat of coal where a grate keeps a ninth. In planet 5's `worth` run stoves and tiled stoves are among the goods given in 1752-53. In fifty-5.txt homes of nearly every town in 1799 still wanted room stoves they could not get.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Digging by depth, richness and method",
+    "page": "3, 6",
+    "state": "full",
+    "seen": "Read spine/lodes.rs in outline and saw it in runs: open diggings to 10 and 30 m, quarries to 100 m, shafts by steps, a flooded oil field at 900 to 2,500 m in 1950. Better than last time, when no deep shaft worked by 1754: fifty-5.txt has 847 mines and pits, 188 at work, the deepest a black coal shaft of 340 m.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Machines that take over work, by kind of work",
+    "page": "6, 7",
+    "state": "full",
+    "seen": "96 helpers (48 tending, 31 hauling, 10 clerking, 7 judging). Read works/machine.rs: whole machines are bought, hands do the work until they come. Last round next to none were sold. Now, in 1799, seed drills do 83 in 100 of the drilling on small farms of planet 5 and 62 on planet 7, and jennies 12 to 13 in 100 of spinning at home. In a country of 1950 power looms do 90 in 100, sewing machines 60 at home, tractors 38. The threshing machine is known in nine towns by 1799 and nobody uses one (too dear), and no mill of jennies runs: 281 of 294 hands in works still wait.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Saltpetre and explosives (the designer's own entries)",
+    "page": "7",
+    "state": "full",
+    "seen": "Only counted. Explosives are worn by 72 recipes, for which matter writes ways without; three tunnel builds and the open pit have an instead, and four ideas name them. Saltpetre goes into 9 recipes, 8 with a way round. In the runs a want of explosives stops few building sites (8 lines in seven years of small5.txt).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Numbers with sources and marks",
+    "page": "6",
+    "state": "thin",
+    "seen": "matter-all.txt: 7 read, 248 read before, 1,763 worked out, 31,929 unchecked, 1,887 chosen. A little better than last round (2 read, 192 read before). Real things check well.",
+    "needs": "Reading, good by good, for as long as anybody likes. It blocks nothing.",
+    "economy": false,
+    "size": "weeks"
+   },
+   {
+    "piece": "The planet and its ten ages: plates, ranges, rivers, ice",
+    "page": "3",
+    "state": "full",
+    "seen": "Read beds/places.rs, shape.rs, sky.rs, parts of region.rs. Counted Averil (3.6 million points) and planets 5 and 7, and made five coarse ones in about 12 to 35 s. Each tells its ages apart. A picture of Averil shows ragged coasts, gulfs, lakes, dry belts and ice, and is beautiful. On its flat maps much of today's brown coal lies on or near the swamps of ages 6 and 9.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Every ore of page 3 where its history put it, at its depths and grades",
+    "page": "3",
+    "state": "full",
+    "seen": "I decoded the three kept planets and counted each bed by ore, depth, form and grade. 54 of 55 ores lie on each; only nitratine is missing there, and it lies on 4 of 5 more I looked at. Planet 7 has 54,284 beds. Depths follow the page: gold to 2,956 m, oil to 3,948, gas to 4,877, copper to 1,500, brown coal to 424, bauxite in the top 25, peat at 0. Tin is 653 beds in granite and 519 in gravel, chalcopyrite comes in four forms. About half of the beds of many ores never show. Numbers only: black and coking coal together are 21 to 33 beds a planet, coal of all kinds 1.8 to 2.8 in 100 of the land where the page says 4, veins two to ten times too common.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What a usual region holds, its card, and the region offered",
+    "page": "3",
+    "state": "full",
+    "seen": "Beds with their middle in the offered region: planet 7 48 of 55 ores, planet 5 50, Averil 50. The card names 5, 2 and 6 goods that can never be made, and since every_need they are only the ores themselves. Coal is scarce in them: planet 7's region has neither black nor coking coal and says so in large letters, planet 5's has one bed of each, Averil's two of each.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Rock under the land",
+    "page": "3",
+    "state": "full",
+    "seen": "`look --at` gives the column of layers and the beds under a place, `look --counts` the shares. Granite and gneiss lie open on 44, 54 and 46 in 100 of the land where the Earth has 15, and half of all places have no soft rock. So slate is 0.1 to 0.2 in 100 where 3 is hoped for, and two of three offered regions have none. Unchanged; a matter of numbers.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Plateaus, canyons, and level ground beside steep",
+    "page": "3",
+    "state": "thin",
+    "seen": "The page wants dry uplands with canyons cut into them. `look --counts` finds 6 km of canyon on Averil and none on planets 5 and 7, and high level ground on 4 to 5.5 in 100 of the land. Level ground is 9 to 14 in 100, steep ground 14 to 21. The page itself lists this as open after five attempts. The last round did not name it.",
+    "needs": "Uplifted dry blocks that keep their flat top while one river saws down.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Settings of a planet, and strange planets",
+    "page": "3",
+    "state": "thin",
+    "seen": "26 settings, each with its ends. A planet of 200 km with twelve ages, eight cold spells, half the warmth and triple wear opened in 12 s. But I found a fault that the last round missed: below about 209 km of radius (the slider goes to 175) the usual region is too long for the flat sheet, so the region the planet itself offers is refused (`look --set radius_km=180`: 'Too long for a flat map') and planet_card.rs turns the start button off. The runner plays it all the same. A player has to draw a smaller one by hand. Seven settings still have no row of small pictures (drawn/globes.rs lists 19).",
+    "needs": "region_at and offer in planet/region.rs must shrink the usual size to what the sheet reaches; seven more strips.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The flat map of a planet",
+    "page": "3",
+    "state": "thin",
+    "seen": "scene/ball draws the flat map from -180 to 180 degrees and stops there, and picking answers nothing beyond. Averil, the first of the ready planets, offers a region at longitude -178.94, so its frame stands half over black and the land on the other side is missing. I saw it with `look --flat`; the game uses the same drawing code, but I did not see its screen.",
+    "needs": "Draw the sheet from the middle of the region or of the view, or a second time beyond its edge.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Naming, keeping, going back to an age, picking any rectangle",
+    "page": "3",
+    "state": "full",
+    "seen": "I took two regions by hand with --region (a cold one on planet 7, a high one on planet 1) and both were settled and lived. That a change to the ground keeps the land I take from the last round. The screens for it belong to another reader.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Climate: warmth, rain, wind, currents, seasons",
+    "page": "4",
+    "state": "full",
+    "seen": "Read planet/sky.rs: belts that follow the sun, moisture carried and dropped on the windward side, cold and warm currents, months turned round in the south. Offered regions cross 8 to 11 climates, from tundra to rainforest.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Weather from year to year, with good years and a fear for each crop",
+    "page": "4",
+    "state": "full",
+    "seen": "Better: last round harvests could only be worse than usual. `harvests` over sixty years: wheat of the region between 0.82 and 1.23, one district swings by 0.127 where Saxony had 0.14, two districts are alike by 0.52 where Saxony had 0.5, and each bad year names its cause (wheat wet, hay dry).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Snow and the turn of the year",
+    "page": "4",
+    "state": "full",
+    "seen": "In a cold region of planet 7 rivers carry 16 in 100 of a boat's load in January and 87 in June, and the floods of 1750 come with the melt in May and June. I took no picture of the snow line this time; the last round did.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Rivers and lakes",
+    "page": "4",
+    "state": "full",
+    "seen": "The cold region has 398 stretches, 2,400 km, and boats load by month and stretch. Averil has 2,081 lakes and a largest river of 303 cubic metres a second. No change.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Ice and low water that stop boats",
+    "page": "4",
+    "state": "full",
+    "seen": "Was a stand-in, and it works now. Read Ways::feels in ways/net.rs: a cost for the usual year and one for today, shut under ice. `water --ice` in the cold region: 1,626 to 1,879 km of sea lane under ice from January to May 1750, 16 ways between towns led round it, sea traffic fell from 745 to 275 t km a day while roads rose from 1,193 to 3,607. Stores meant for the shut months are small (0 to 1.7 weeks).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Floods and river walls",
+    "page": "4",
+    "state": "full",
+    "seen": "Floods by the dozen each spring in the cold region, with height, days, hectares and pounds. Better: walls get finished by councils without a hand. Broadholt built 1.6 km for 8,450 pounds in April 1788 after 22 floods, Crossgarth 180 m, and Torhaven on planet 7 1.2 km in 1786.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Water mills that share a stream",
+    "page": "4",
+    "state": "full",
+    "seen": "In the cold region of 1750 mills use 1,533 of 19,792 kW. In planet 7 of 1950 nobody uses any of 29,054 kW, which may be right for mills.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Dams and lakes that water fields",
+    "page": "4",
+    "state": "full",
+    "seen": "Was broken. In fifty-7.txt farmers finished six, the first at Swallowcote in August 1759, each saying how many hectares it waters and what they bear; fifty-5.txt has one, in 1797. Some still stop for want of iron or cost more than they are worth.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Lakes for a town's water and for canals",
+    "page": "4",
+    "state": "broken",
+    "seen": "building/water.rs and cost::best_dam are written, but no run I read has one: 'Lakes of towns: none' after three years in the cold region and after a year from 1950. The builder saw three towns want one, each building the school first (water_rest.md). No canal was built in either fifty-year run.",
+    "needs": "Somebody has to find why a council that would gain never comes to it, and watch one be built and used.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Electricity from falling water",
+    "page": "4, 7",
+    "state": "broken",
+    "seen": "The recipe, the plant and the search for a valley are there (works/water.rs), and OPEN.md says no company ever built one. In my two starts of 1950 none stands: planet 5 makes current from diesel, gas and coal dust, and planet 7, which has no black coal, uses 0 of 29,054 kW. A mountain country of 1930 on planet 1 showed none either, but I lived no day there. Matter puts it at 7.6 hours a megawatt hour beside 2.75 for coal dust, so it may be the number and not the rule. On no brief.",
+    "needs": "Place power dams in the plan of a late first day where a valley pays, check the bill of 14,000 t of cement for ten megawatts, and watch a company build one.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Old ditches, banks and terraces on the first day",
+    "page": "4, 15",
+    "state": "full",
+    "seen": "Was missing. The cold region opens with 148,966 of 149,052 ploughed hectares drained, 29,114 of them behind banks, 3,331 watered and 27 ha of terraces.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Drainage by pumps",
+    "page": "4",
+    "state": "full",
+    "seen": "Was missing. Bank with windmill and bank with pumps are builds of their own. 0 ha are pumped in 1750, and 2,502 of 37,777 low hectares in a country of 1930.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Irrigation, and farms that follow the rivers",
+    "page": "4",
+    "state": "full",
+    "seen": "In 1930 25,698 ha are watered, 4,519 of them by a main ditch far from the river. After a year of 1950 planet 7's farmers would water 27,534 ha more, but the rivers have no water for it in summer, and the tool says what that costs. In the starts of 1950 ditches often stop for want of nails.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Town water and sewers",
+    "page": "4",
+    "state": "full",
+    "seen": "In 1950 mains and sewers lie before all streets of eight towns and 54 in 100 people have both (figures piped_water and drains). `iso-run water` prints '0% of all homes joined' for them, which is wrong: it looks for a good that homes buy, and councils give this one. In the fifty years councils opened water works from 1759 on.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Ground won from a river, and loops cut off",
+    "page": "4",
+    "state": "missing",
+    "seen": "Unchanged. water_rest.md says it was not begun, and OPEN.md says why: a town builds on flooded ground as on any other, so a wall opens nothing to it, and a river whose line changes has to be followed in land, ways and walls. Marked as Claude's own addition on the page.",
+    "needs": "Flood risk in the price of a plot, a wall that sells the ground behind it, and a river that gets a new line.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Builds that somebody raises: bridges by span, wells, car parks",
+    "page": "8, 6",
+    "state": "full",
+    "seen": "Was thin. matter.txt: 'Builds that nobody ever raises: none'. A country of 1950 has timber, stone, iron, steel and concrete bridges, the longest 500 m, and no village is without a well. Nobody has seen a car park.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Other physics: gravity, air, how common an element is",
+    "page": "3, 6",
+    "state": "later",
+    "seen": "Page 1 puts the screen last of all. The door is open: `common`, gravity and air go through beds.rs and matter, and no setting offers them.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "The chain of matter: 408 goods, 3,218 recipes, all balanced, and a land without chromium or without coal now finds a way round for nearly everything.",
+   "The ores. I counted 54,284 beds on planet 7 one by one: 27 ways of forming, each at the depths and grades page 3 gives it, and the coal lies near old swamps.",
+   "The same few sums give the Golden Gate's cables, a rail of 1900 and Chaumont's viaduct within a quarter.",
+   "Winter: ice shuts the sea lanes, 16 ways between towns lead round it, and the carts take over until the thaw. Two days ago the boats sailed over it.",
+   "Farmers who dam a valley by themselves in 1759 and say how many hectares it waters.",
+   "Machines that spread: by 1799 the seed drill does most of the drilling on small farms, and the jenny has come to one spinning home in eight.",
+   "Weather that swings as Saxony's and France's harvests did.",
+   "Averil from afar."
+  ],
+  "largest_gap": "Falling water never makes current. The plant, the recipe and the search for a valley are written, but no company has ever been seen to build a power dam. Two countries that open in 1950 have none, one of them without black coal and with 29,054 kW in its rivers. Lakes for towns are the same story: written, wanted, never built. It may only be the cost (matter reckons water at nearly three times coal dust), but no brief has it, and it decides where works settle after 1890 in every land without coal. Beside it two small faults a player can meet: a planet under about 209 km of radius refuses the region it offers itself, and the flat map ends at the date line, where the region of Averil lies.",
+  "ready_to_tune": true,
+  "why": "Ten pieces of my part that were thin, missing, broken or a stand-in on 24 December are there now, and I saw each one act or counted it: bones, ways round chromium, warm water, stoves, ice on the boats, farm dams, old ditches, pumps, builds nobody raised, good years. I found nothing that got worse, but three faults the last round did not name (small planets, the date line, canyons). Shares of ores, depth of soft rock, hours in a good and the bill of a power dam can be fitted now without being thrown away. What works make of it all is another matter: in planet 5's third and fourth year most trades do under a tenth of what they could, and a country begun in 1950 loses nine tenths of its works' output in a year. That is the economy's part and I did not look for the cause.\n\nWhat a player who begins this evening stumbles over first, as far as I can see it from here. (1) Time: a year of the usual region took 244, 123, 78 and 65 s on four threads with others at work (whole7.txt). (2) News of building sites at a stand: in seven years of the small region of planet 5 105 times for want of doors, 97 of glass, 27 of cast iron; over fifty years 1,351, 787 and 92, and 838 of lime. (3) On Averil, the flat map with half its region in the dark. The list of 'first bread ever made here' that the runner prints for January 1750 is held back from the paper by record/told.rs, so players should not see it.\n\nNot seen: the game's own screens and timeline, a mill full of machines before 1800, anything lived between 1800 and 1950, a canal fed by a lake, smoke being washed.\n\nOne slip of mine: at 09:28 I deleted C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/shelf, taking it for my own alone. The scratchpad is shared, and another reader's `schooling` run (planet 7, started 09:28:25) names that folder. I put the three common planets back within a minute or so and the run went on; planets that anybody had made there besides will be made anew from their number. If that run shows something odd, repeat it."
+ },
+ {
+  "label": "people and what they want",
+  "pieces": [
+   {
+    "piece": "People in groups by town, living, trade and ten years of birth, one purse each",
+    "page": "09-people.md, Groups",
+    "state": "full",
+    "seen": "Read group.rs, passing.rs, learning.rs. The People page of the small region of planet 7 showed 26 kinds of people in January 1750 and as many in Greyclearing in July 1753, each with number, wage, what it buys, income a head and idle share. I followed every group of Greyclearing for 18 months: purse, larder, body, hours, what each bought, sold, ate and wore. Full last round, and richer now.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ages and sexes, growing old, and dying by causes",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read dying.rs: food, cold, crowd, water, smoke, fever, tobacco, childbed, work, no roof, each taken away by something of its own. iso-run lives prints them by the year: 24.0 dead in a thousand in 1750, 8.6 of age, 5.5 of sickness, 3.9 small, 2.4 of hunger, 1.6 of crowding. The Lives tab says the same to a player. New since the last round: causes, widows, childbed.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Marriage and births that follow opportunity, land, rooms, school and the children who live",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read couples.rs whole. In 1750 women marry at 25.3 and have 5.2 to 6.4 children, births 35 to 44 in a thousand. In a country opened in 1990 99% of couples plan, 2.6 children, 16 births. A bad year puts births off (61% on starving new land) and they come later. Marriage was missing at the last round. A figure and no gap: births outrun deaths by a third on the first day, where page 15 has them about equal.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Children who help, earn from about ten, learn, and leave home when their pay covers a room",
+    "page": "09-people.md, Groups; Birth, age and death",
+    "state": "full",
+    "seen": "Read hours.rs hands (pupils help, small ones cost hours, the law's age holds) and life.rs leave_home (into service, by own pay, or to marry; here or in another town, with a dowry). Trades fill from them: clerks learning went from 38 to 451 in five years.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Wants and budgets: the least first in its cheapest form, then each coin where it does most good",
+    "page": "09-people.md, What a household wants",
+    "state": "full",
+    "seen": "Read purse.rs and much of shelf.rs. iso-run purse on day 0: at 2.88 pounds a head food and table take 56 in 100, clothes 15, rooms 14; at 92 pounds 13 in all. A group's card says where the last shilling went and where one more would go. Better than last time: a good table is a want of its own, bacon fills as well as pleases, and all that is eaten leaves a larder.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A small liking for new things",
+    "page": "09-people.md, A liking for new things",
+    "state": "full",
+    "seen": "Read last round in shelf.rs and still there. I did not see its effect apart from the rest, now or then.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Making at home, from the ore up if need be",
+    "page": "09-people.md; 10-work-and-prices.md, How a new good begins",
+    "state": "full",
+    "seen": "Read a good part of making.rs, and stands.rs. An artists' household of 34 in Greyclearing dug limestone and zinc ore, burnt charcoal and made brass, a water wheel and cotton cloth, on trust from merchants. Hours without yarn are lent to other work now, and a card says 'idle: no buyers'. Two marks against it: the limit on benches to a group decided 115,764 times in seven years (small7.txt), and the card of a farm hands' group of 1901 lists over thirty lines 'Makes at home', machinery and cast iron among them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Families on ground of their own, and hired hands who clear free land",
+    "page": "09-people.md, Work, the house and rest; 14-towns-and-land.md",
+    "state": "full",
+    "seen": "Read frontier.rs and followed families of the land. Of 28,000 who live from their own ground 69 were hungry in June 1751. The card says how much a family holds, what comes from it, how long it lasts. On starving new land those with over 3 ha come through best.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a bare living costs, and what is measured by it",
+    "page": "10-work-and-prices.md, Stocks and seasons; 09-people.md",
+    "state": "full",
+    "seen": "Broken at the last round (maize at a millionth of a pound), and mended. The real wage of the region stands between 0.97 and 1.32 bare livings from 1750 to 1756 where a labourer's wage bought 106 to 177. Relief, kin and marriage are measured by a plain living that holds (living.rs, shelf.bare).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "School that families buy",
+    "page": "09-people.md, Learning a trade",
+    "state": "full",
+    "seen": "Broken at the last round (lessons ended on 17 February 1750), and it lives now. iso-run schooling without a law: 3,212 pupil months in thirty days on the first day, 10,952 at the end of 1750, 15,354 at the end of 1754, hardly any asked for in vain. High schooling went from 12 to 786. Teachers 26 to 363. Over fifty years those who can read went from 17 to 64 in 100 without a law. It is the largest change for the better in this part.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "School that the law adds, with its teachers",
+    "page": "09-people.md, Learning a trade; 12-government.md",
+    "state": "full",
+    "seen": "Thin last time, since no first teacher could ever come. I set free_to_fourteen on 1 February 1750: 654 teachers at work by July, 2,096 after five years, places for 44 in 100 town children, high schooling at 2,053 months. The school houses themselves stop for want of glass, and after five years 18.6 in 100 can read where it is 18.1 without the act.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Office work, teaching, nursing and the professions as ways to live",
+    "page": "09-people.md, Groups; Learning a trade",
+    "state": "thin",
+    "seen": "Clerks, managers, teachers, printers and nurses hold and grow from 1750 to 1754 (clerks 171 to 647, managers 258 to 725). Doctors fell from 128 to 68 with 194 learning. No engineer or chemist exists in 1750. In a country opened in 1990 the learned half melts in two years: chemists 126 to 69, engineers 80 to 11, doctors 1,951 to 1,240, nurses 8,295 to 5,920, and lessons in thirty days fall from 60,454 to 4,305.",
+    "needs": "Whoever hires learned people in a later start has to go on hiring them. Look first at the year of work and the plan of the land named below, which starve the towns of 1990.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "A university that draws young people from other towns",
+    "page": "13-ideas.md; 12-government.md",
+    "state": "thin",
+    "seen": "Broken last time, for nobody could come. Now somebody goes: 28 students among 849,000 people two years after a game opens in 1990, buying 14 months of study in thirty days. Nobody has a place at the opening, and none was there in 1750 to 1754. Read studies.rs: the piece itself is whole.",
+    "needs": "Students and universities on the first day of a later start, and works or halls that want what they learn.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Choosing a trade by looking ahead, counting those already learning it",
+    "page": "09-people.md, Learning a trade",
+    "state": "full",
+    "seen": "Thin last time, since learners were not counted at a bench. working.rs town_trades counts them for hire and for benches, and whoever will have died or rested by then. Weavers of Greyclearing in July 1753: 730 can do it, 466 learn it, 926 places, where it was 1,619 learners for 62 places. Doctors still draw too many: 148 learning for 23 places.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Skill that grows at work and fades without it",
+    "page": "09-people.md, Learning a trade; 13-ideas.md",
+    "state": "full",
+    "seen": "Read learning.rs grow and hours.rs grade: a beginner does a third of an hour, a bench of one's own counts, a library quickens it, and whoever reads best is called to a schooled trade that nobody has. Unchanged and good.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The fuller version of skill: a job as a mix of tasks, and people who differ in how fast they learn",
+    "page": "09-people.md, How far to go",
+    "state": "thin",
+    "seen": "As at the last round. facts/people/trades.toml has the five tasks and machines take them. Every child of a group is alike. The page says both versions are tried; no trial was made, and neither OPEN.md nor a brief names it.",
+    "needs": "One trial with children who differ, or one sentence in the page that the simple version is settled.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Hours offered: the house, children, women's work, the day by custom and law",
+    "page": "09-people.md, Work, the house and rest",
+    "state": "full",
+    "seen": "Read hours.rs whole. The house is a want served by hours (5.0 a day in 1750, 7.1 in 1904, 7.0 in 2002, beside what was read), strength and closed doors part her pay from his, and the hours between meals go to the bench. The page gives the year for the first release; here people already move it, which is more than was asked.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The year of work of a country that opens later than 1750",
+    "page": "15-three-hundred-years.md, A later beginning; 09-people.md",
+    "state": "broken",
+    "seen": "The plan of the first day reckons with 2,668 hours a hand (iso-run purse, day 0, in every year). In the first week hours.rs settle lets the custom of all the years since happen at once, by the wishes of that one day. On day 14 it is 2,051 hours in 1850, 1,905 in 1900 (planet 5) and 1,576 in 1990; the program's own table has 2,869, 2,670 and about 1,800. So such a country works 23 to 41 in 100 less than its plan needs. A trade's card of January 1901 says 5.9 hours a day. OPEN.md still says that the custom has not moved.",
+    "needs": "Settle the custom before the plan is drawn and let the plan count those hours; wish by the pay of the years between and not by the purse of the first evening.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "A wage for each kind of work in each town, found like a price",
+    "page": "10-work-and-prices.md, Wages, rent and profit",
+    "state": "full",
+    "seen": "Read working.rs offer and least: rest, the bench, one's own field and other work stand behind each ask, and whoever is idle gives way by weeks. In 1750 a labourer has 0.52p, a carpenter 0.81p, a manager 1.9p, a doctor 2.6p. Hands idle fell from 16 to 6 in 100 between 1750 and 1756. Thin stalls still run wild: a seaman at 0.62 pounds an hour at the end of 1990 beside a farm hand at 1.1p.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The old: less work, savings, pension, parish, help from their children",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Read learning.rs rest_at_last and purse.rs kin_help. At rest: 19 people on the second day, 430 in April 1750, 2,702 in June 1751; in a country of 1990 with a pension 342 to 41,900 within the year at 7 pounds a head. In July 1750 they had food at 60% and warmth at 8%, in July 1753 87% and 38%.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Looking after the old and the sick at home",
+    "page": "09-people.md, Birth, age and death",
+    "state": "thin",
+    "seen": "Better than last time: hours.rs tends takes hours of every home for those over about seventy, less the care that is bought, and calls it a part of the house. I read it and did not see it apart. The sick cost no hours, and nobody old moves in with a child: a home is still a number of grown people.",
+    "needs": "Hours for the sick, and old people with little who share rooms and table with the generation after them.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Moving between towns with skill, savings and kin, for good or for a season",
+    "page": "09-people.md, Moving",
+    "state": "full",
+    "seen": "Read moving.rs and season.rs. Each year 3 to 5 in a thousand move, some go home again, some walk for bread, and 206 to 1,573 people are away for the season's work. The map of moving shows 1,214 more in Greyclearing in 1753 and who sent them. Season work, going home and hearing of a town by post are new since the last round.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Settlers from over the sea, and a switch for them",
+    "page": "09-people.md, Moving; 15-three-hundred-years.md",
+    "state": "full",
+    "seen": "Read passing.rs sea. On new land 9 to 33 in a thousand came in 1750 over seven runs, and next to none in the year after, since the news of hunger went abroad: the rule works. Page 0 means to do without them once empty land fills by itself, and it does not yet.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Inheritance",
+    "page": "09-people.md, Groups",
+    "state": "full",
+    "seen": "Thin last time, since loans stayed behind. can_pass takes loans now, beside shares, houses, farm leases and ground. Groups of Greyclearing were paid 'inherited' in 602 lines of my printout, an artists' household 45 pounds in one quarter.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Savings, the bank, lending to neighbours and shares in new ventures",
+    "page": "09-people.md, Groups; 11-money-and-banks.md",
+    "state": "full",
+    "seen": "Read lends.rs and purse.rs bank. A card says what a family has out with others, what it asks of a new works (17% a year), what it hopes and what it reckons to lose. iso-run loans: neighbours lent 590 to 2,900 pounds a month in 1752 at 4.2 to 4.7%, beside one bank. Fear that is learnt is new.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A family that is short and borrows",
+    "page": "11-money-and-banks.md",
+    "state": "full",
+    "seen": "Missing last time. Read trust.rs and mortgages.rs: the slate until pay day or harvest, a loan on a house, a loan on a field until the corn is in, and the field lost if it is not paid. In my run families pay for goods had on trust in 704 lines, and a farming group owes the bank 191 pounds on its houses. I did not see a loan on a field.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Hunger: the cheapest food, savings, relief, the road, the port, then death, and the reason told",
+    "page": "09-people.md, Hunger",
+    "state": "thin",
+    "seen": "Relief was next to nothing and acts now: Greyclearing in July 1750 had 268 who could not buy bread and 268 fed, for 1.88 pounds a week at a rate of 0.1%. People walk to where bread is, and famine fever goes with them. What is left is the reason. On new land, with 2,051 of 3,764 hungry, card and News say 'The price of tallow is 2.2 times the usual'. sickness.rs hunger_news names the food for which most coin was paid, and so whatever has a mad price.",
+    "needs": "The reason by what is lacking: weeks of food in all stores until the harvest, and then dear bread or no pay. One notice and not two when the region is one town.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Sicknesses that break out and travel the roads, and cures that work through their good",
+    "page": "09-people.md, Birth, age and death",
+    "state": "full",
+    "seen": "Seen at work for the first time, in fifty-7.txt: bowel fever in 1776 ('foul water'), famine fever in 1779 ('along the road, with those who look for bread'), throat fever in 1793, vaccine known in 1796. Fever took 1.8 of 28.4 in a thousand in 1754. Vaccines and drains lowering deaths I only read.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Who is there on the first day: the old at rest, as many girls as boys",
+    "page": "15-three-hundred-years.md, The first day",
+    "state": "thin",
+    "seen": "Named last round and untouched. (1) The plan has no row for people at rest: 19 of 187,700 in 1750, 47 of 474,400 in 1900, 342 of 870,200 in 1990, where 41,900 have stopped working by December; the plan had counted them as hands. (2) opening.rs lines 100 and 142 give the odd child of every household and year to the boys: about 90 girls to 100 boys under twenty in 1750, and on new land 47 to 100 between ten and fourteen, plain to see on the Ages tab.",
+    "needs": "A row of people at rest in the plan with what they live on, and the odd child by luck.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Jobs, servants, rooms and leases that stand on the first morning",
+    "page": "15-three-hundred-years.md, The first day",
+    "state": "full",
+    "seen": "Thin last time, when nobody held a job. On 2 January 1750 spinners are idle for 11 in 100, labourers 10, servants 9, weavers 9, carters 4; farm hands 66, in January. Landlords have their servants and tenants. 146,000 of 189,000 people live in families where nobody went short in the first year.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Half settled and settled starts, how full the country is, and where old and new meet",
+    "page": "15-three-hundred-years.md, How a game begins",
+    "state": "full",
+    "seen": "Half settled: 189,800 to 208,700 people from 1750 to 1756 (planet 7), 296,300 to 325,000 (planet 5), 1.18 to 1.20 million in the whole region, 340,700 after fifty years. Settled: 332,100 and 332,400 of 338,800 after a year under two kinds of luck. At the last round both lost people every year. Whether the new half pays better I did not measure.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "New land as a start",
+    "page": "15-three-hundred-years.md, How a game begins; The first day",
+    "state": "broken",
+    "seen": "Lived seven times. Of some 4,000 who land there are left: on Averil, the planet that comes with the game, 2,205 after two years (luck 1) and 4,056 (luck 2); planet 7 whole 1,107; planet 7 small 3,758 and 2,874; planet 5 3,926 and 2,652. Nearly all die of hunger. iso-run hungry shows why: seven weeks of food in March and one at the end of April, no corn before autumn, and more than half are labourers, spinners, masons, weavers and landlords without a field; labourers go from 1,118 to 137. No parish feeds them. It was noted last time as 'peopled like an old country' and is worse now that people really eat. OPEN.md has one line on it, the gap table none.",
+    "needs": "Settlers who are settlers: young, nearly all farming families, with food until the first harvest is in, and craftsmen who can take up ground within weeks. Until then the button should say what happens or be left out.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "The people of a later start (1800 to 2020)",
+    "page": "15-three-hundred-years.md, A later beginning",
+    "state": "broken",
+    "seen": "New since the last round: any year opens and lives, and its towns look right. Its people do not. In 1990 624,000 of 870,000 live on the land (406,000 farm hands, 87% idle) at 4.54 pounds a head, less than in 1750, because the plan ploughs with horses (OPEN.md). In 1900 a wage buys 1.0 bare living and 37 in 100 can read. Within the year warmth falls from 97 to 4 in 100 for those in works, light from 41 to 1, and no coal is dug at all (planet 7). Hunger is no longer the trouble: 5 in a thousand and less.",
+    "needs": "A plan that farms with the machines of its year, counts the hours people will work and has people at rest; then one look at whether what it means to burn and wear is really made.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "The six households",
+    "page": "09-people.md, Six households",
+    "state": "thin",
+    "seen": "Both of 1750 are there now. Poor: farm hands with 0.85 rooms and 3.95 pounds a head, food at 115%, warmth 73%, light 0.4%. Rich: landlords with 3.8 rooms a head, so twelve to a house, paying 369 pounds in a quarter to servants of 64 people, buying lamp oil, horses, a coach and letters. 1900 is not: a mill hand has 23% of the room he would like and no fire, a mill owner's kind has four rooms a head and no light. 1990 is a country of farm hands.",
+    "needs": "Comes with the people of a later start; then one look at each of the four beside the page.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Click a town and see how its people live",
+    "page": "09-people.md, Signs that it works; 18-the-screens.md",
+    "state": "thin",
+    "seen": "Five tabs now with Lives, and cards one can read for ten minutes. Plain faults a player meets in the first hour: the card of a want says 'How well it is met: the land 21%' where it is 120% (cards.rs shares divides percentages by their sum); on the first days Room stands at 1% for everybody; 'Machines at the door' in 1750 offers clerks punched cards with a full red bar, and only a tooltip says that nobody knows them; 'What Greyclearing gave up: Lodging and meals 0.024 km a year' ('amount.journeys' is '{0} km').",
+    "needs": "A block of bars that are not shares; rooms counted on the first evening; unknown machines set apart with their word on the page; guests instead of kilometres.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Following what becomes of a trade that a machine has taken, and of its children",
+    "page": "09-people.md, Groups; Signs that it works",
+    "state": "thin",
+    "seen": "Much better. A trade's card has a line of how many work in it, the most ever, the machine nearest to it, and a story: 'Undergate put in automatic machine tools. 111 fewer workers are wanted for the work of a machine hand' (1900). A group that ended links to its heir, and by the code a card says what became of its children. Where the grown went who changed trades is counted nowhere, and no run has shown a trade die: weavers held at some 200 in Greyclearing.",
+    "needs": "Count the passes from trade to trade as moves between towns are, and watch the weavers once in a start of 1820.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Households that choose each further hour, with work and children as one decision",
+    "page": "09-people.md, Work, the house and rest",
+    "state": "later",
+    "seen": "The page puts it after the first release. Half of it is there: the year of work follows what people would like, and how many children and how long at school is one choice for those who plan (couples.rs plan).",
+    "needs": "",
+    "economy": true,
+    "size": "weeks"
+   }
+  ],
+  "proud_of": [
+   "The purse still: one number, what a coin more is worth, and from it hunger, luxury, saving, stoves and what a family will pay at any stall. It now also says where the last shilling went and where one more would go, and a player can read it.",
+   "Marriage and children by causes: homes that can be kept, couples who wait in a bad year and have the child later, planning that spreads. The same rules give six children in 1750 and 2.6 in 1990.",
+   "School that came back to life. It ended after six weeks at the last round; now a dame's lessons, tutors, teachers called to their desk and an act that finds two thousand of them are all there, and two thirds can read after fifty years.",
+   "Death with a reason: a dozen causes, each taken away by something of its own, and famine fever that walks the road with those who look for bread.",
+   "The rich house of 1750: twelve rooms, five or six servants, a coach, lamp oil and letters, and nobody wrote that down for them.",
+   "The three uses of an hour, with the house, rest and work in another town beside them, all in one short file one can read.",
+   "The card of a group: work, wants, ground, larder, fears, debts, hopes and children of some thousand people on one page."
+  ],
+  "largest_gap": "The people of the first day are not the people who live afterwards, except in an old country of 1750. (1) New land, one of three buttons on the page where a game begins, starves: on the planet that ships with the game 2,205 of 4,000 are left after two years, on the whole of planet 7 1,107. It has food for some weeks, no harvest before autumn, and more than half its people have no field. (2) In every later start the plan counts 2,668 hours of work a hand, and within two weeks custom gives 2,051 in 1850, 1,905 in 1900 and 1,576 in 1990; nobody had noticed. (3) That plan also puts 72 in 100 people of 1990 on the land and hardly anybody at rest. Points 1 and 2 are hours to a day each and touch more than anything else in this part. Who begins this evening should take the half settled 1750, which is good. He would stumble first over New land, and in the old country over a want card with nonsense shares, Room at 1% in the first week, punched cards at the door of 1750, and a famine explained by the price of tallow.",
+  "ready_to_tune": false,
+  "why": "Nearly. For an old country from 1750 on the pieces of page 9 are real implementations I would be proud of: of the four that were broken or missing at the last round (school, the price of a bare living, the university, a family that borrows) three are full and one is thin, and eight more moved from thin to full. Marriage, births, deaths and schooling between 1750 and 1800 could be fitted now without being thrown away.\n\nThe rest could not. Whatever is fitted to a later start would be fitted to people who work a quarter to two fifths less than their plan and mostly plough with horses. The numbers of the working year (TOIL, REST_BENDS) decide that and are themselves only drawn from three points. And why a head makes no more after fifty years is being looked into until 16:30; what I see of it from here is that people read four times as often, are idle for 15 to 18 in 100 hours and earn the same, so the cause does not lie in schooling or in want of hands.\n\nForgotten so far, by no gap table: new land that starves, the year of work in a later plan, the old at rest and the missing girls (both named last round), the trial of the fuller version of skill, and the reason given for a hunger.\n\nWhat I could not see: a power loom taking a trade, a loan on a field, vaccines and drains lowering deaths, whether the new half of a half settled region pays better, and any year after 1991. My own runs were small regions of planets 5 and 7, with new land also on whole ones and on Averil, one to five years long, mostly with one kind of luck. The figures of the fifty years I read from the printouts that were there. The effect of the shorter year on what a later start makes is my inference: I saw the hours part, and did not run it with them mended."
+ },
+ {
+  "label": "works, markets, trade and money",
+  "pieces": [
+   {
+    "piece": "A hand for every recipe: the whole span counted",
+    "page": "6, 7, 10",
+    "state": "full",
+    "seen": "I ran `matter --who --all` and read the rules behind it (world::who_could_run asks people, works, fields and state). 3,218 recipes, which are 2,124 ways. By hand (ways, and those known by 1750): homes at a bench 206 (195), homes digging 49 (49), rows of small works digging 50 (50), mines, quarries and wells 193 (94), works, shops and offices founded by somebody 1,589 (208), farm yards 10 (5), councils and government 28 (14), waits for ever 0, nobody 0. Builds that nobody raises: none. My own count from the 1,111 recipes written in facts/: 733 in a plant, 224 at home, 105 in a mine, 17 public, 13 office, 9 shop, 9 farm, 1 water, none without an owner. Last round: 2,943 recipes, 1,849 ways, and four builds that nobody raised. Kinds of goods that really came: 175 on planet 7 in seven years; 176 and 193 on planets 7 and 5 in fifty; 296 of 408 in the country of 1950.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Machines that works must have and only a kitchen can make (spinning jenny, hand loom)",
+    "page": "6, 10, 13",
+    "state": "broken",
+    "seen": "NOT ON ANY LIST. By my count from the facts these are the only two machines whose single recipe is `at_home = true` though a works needs them, so no founder can ever set up a shop for them; `run --first spinning_jenny` lists no way at all. In prospect.rs `makers_first` a founder supposes 'kitchens and yards make it as soon as somebody asks'. They do not. Planet 5 at the end of 1799: 204 works were opened for wool yarn, 105 mean to spin by jenny, 0 in 100 of their work is done with one, 281 of 294 hands 'Wait', and 88 works stand idle for want of one, some with 300 pounds in the purse. Yarn sells at 1,047 pounds a tonne and would cost them about 535. No first jenny from a works was ever told in 35 years. That run is a few hours older than the program, so I taught the jenny to all of planet 5 in February 1750 with today's: after three years nobody uses one, though it would pay 27 to 32 times over ('TooDear' for all 295 hands). Benches offer crumbs of a machine, 0.0002 jennies in a week.",
+    "needs": "A second recipe for jenny and loom in a joiner's or millwright's shop, so that founders see the orders; a bench that finishes whole machines; a family that borrows for something that pays 27 times over. The first of these is an hour.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Machines that take over work, and somebody who makes them",
+    "page": "6, 10",
+    "state": "thin",
+    "seen": "Better than last round, when farms bid for 3,200 seed drills and got 1.2. At the end of 1799 drills do 83 in 100 of that work on small farms of planet 5 and 62 on planet 7. Rotary engines turn 57 of 161 small works on planet 5. Three makers of machinery opened there in fifty years. Still missing: no threshing machine on 40,460 farms, a machine shop in 1 of 82 works, and water frame, mule and spinning mill known in one to four towns with nobody at work by them. Read machine.rs: whole machines are bought, wear out, and hands do the work until they come.",
+    "needs": "Makers of textile and farm machines who see what is asked for in other towns too, and credit for a machine. ROADMAP row 19 has it as 'after money and households', and both of those are in.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Late chains whose ores lie under different towns",
+    "page": "10, 6",
+    "state": "full",
+    "seen": "Was thin. Read steps_beside, own_step and step_for in prospect.rs and the head of cost/whole.rs: an ore nobody sells has a cost by the page of the town it lies under plus the cart, and the founder's firm opens the pit there, three steps deep. In my trial with every idea taught on planet 7 lithium, nickel and uranium still say 'Lacks', and rightly, since that small region has none of those ores. The country of 1950 has an aluminium works with its own electrodes and 22 more set up for it. I did not see a pit opened under another town myself; .claude/reports/every_need.md tells of ten.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Bakeries, glasshouses and potters without fireclay",
+    "page": "6",
+    "state": "full",
+    "seen": "Was thin: no bakery could be founded in the usual test region. `--first bread` now says PAYS in Swallowcote (bill 402 pounds, 22 hands) and Dunerwood (118 pounds, 10 hands). 14 bakeries and 42 glassworks opened on planet 5 in fifty years, and works carry names such as `glass.crown+without_fireclay`.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Founding a works",
+    "page": "10",
+    "state": "full",
+    "seen": "Far better: one works opened in two years last round. Now in fifty years 1,655 firms set up and 2,032 openings on planet 5, 563 and 765 on planet 7, each with its price, cost and reason. Read found.rs, demand.rs and prospect.rs: what catches the eye, some places, rivals and those rising, old walls and old works beside new ones, own coin and that of the town, what only works together (telephone and line for 14,887 homes). What gets founded is narrow: clothes, shoes, cloth, yarn, lime, paper.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Make or buy before the first stone, and going against the sums",
+    "page": "10, 23",
+    "state": "full",
+    "seen": "New since last round. Read gaps, in_earnest and otherwise. In the news: 'preserved_meat would pay in Greyclearing if somebody made meat in earnest', and 511 lines on planet 5 of founders who hope against the prices of the day. In fifty years half as many works again stand with it and more founders are ruined (fifty_years.md, one kind of luck).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The works and mines of the first day",
+    "page": "10, 15",
+    "state": "thin",
+    "seen": "I opened planet 5 for three days: 240 rows of small works with 490 shops, and 3 works with ground of their own, for 294,614 people. 90 pits, the deepest at 9 metres. No works has more than one step under its roof. Last round the same, though now they have work, stock and coin and live on (310 works after a year on planet 7, 820 after seven). England of 1750 had collieries over 100 metres deep and ironworks of several steps.",
+    "needs": "Deposits of an old country that were followed down before 1750, so that some shafts stand; rows of small works that may share a roof (roofs::host leaves them out).",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Growing, a better way, renewing, second works",
+    "page": "10",
+    "state": "full",
+    "seen": "Seen acting for the first time: 488 works built on in planet 5 and 116 in planet 7, among them a cattle hall beside a curing house and a frame saw beside saw pits. Read year.rs and mend.rs: each works on its own day, through the founder's own sum, a new plant beside the old one until a run in the old one costs more.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Closing, standing cold, sale, old walls, ruin",
+    "page": "10, 14",
+    "state": "full",
+    "seen": "Only read last round, now seen. Planet 5 in fifty years: 1,450 works bought by somebody else, 435 old walls cleared out for a new use, and a count of why large works ended: no stuff 1,861, no coin 1,098, stuff too dear 318, no heir 255, price fell 203, ground too dear 173, no buyers 141, wages 74, a step cheaper bought 61, too deep 23. Most ends are for want of something to work up.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Mines that follow the ore down, spend it, and remember",
+    "page": "10, 14, 6",
+    "state": "full",
+    "seen": "I lived the middle of planet 5 for 32 years with `mine --list`: 1,229 mines and rows of pits. Silver pits went from 7 to 24 and 15 to 25 metres over 23 years, a gold digging from 109 to 131. At the end of fifty years a coal shaft stands at 340 metres. In the country of 1950: oil at 1,254 metres, gypsum at 867, anthracite at 827. Last round no run was long enough to see this. Few are at work: 188 of 847 on planet 5, 78 of 377 on planet 7.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Small pits on a coal bed that dips",
+    "page": "10, 14",
+    "state": "broken",
+    "seen": "NOT ON ANY LIST. In those 32 years 48 rows of coal pits are listed at more than 150 metres, and 44 of them worked for a year at most. I followed one with `mine --name 229`: planned as diggings at the outcrop 0.1 metres down in 1750, opened in 1751, found its ore 335.7 metres down, dug four kilograms and never worked again. Two of the 48 brought up 1,785 of the 1,884 tonnes. The same thing is founded again and again. A silver mine called Tarnbourne went from 16 to 268 metres after 0.2 tonnes.",
+    "needs": "Find why mine::follow puts the ore so much deeper once the pit stands than prospect::stake did (the plot, or what the villages dug near by). I did not trace the cause.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "What a deep shaft costs and how deep a rope reaches",
+    "page": "10, 14",
+    "state": "full",
+    "seen": "Read cost::shaft, bill::shaft and cost::winds_to. In runs now: shafts that cost more than thought ('Water broke in', 'The ground gave way under it', 'Harder rock than anybody had looked for'), some that wait for rope, and the steam winder known from 1769. Of the shafts whose names are told most stop for coin, bricks or lime.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "One roof or several",
+    "page": "10",
+    "state": "thin",
+    "seen": "Better: steps now join and part. 631 works of planet 5 have more than one plant in 1799, 230 on planet 7, and 9 of the first 12 printed on planet 5 join different trades (barrels, sawmill and two bloomeries; pots with a furnace). 61 large works gave up a step because it was cheaper bought. Still missing, as last round: no sum knows that metal goes on hot (no such field in the facts), and roofs::host never acts on the first day (0 works with two steps).",
+    "needs": "One field for a charge that comes hot from the plant beside it and one line in cost::run. Rows that share a roof on the first day.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Few and large",
+    "page": "10, 6",
+    "state": "full",
+    "seen": "Read: every build has its least and greatest size, walls grow with the skin and content with the volume, crews by the skin, and founders try sizes against what the market still takes. In runs nothing becomes large: the largest works of June 1751 has 25 workers and is a third in use, and a named works of 1799 has a dozen. Whether steel ends in a few mills I could not see, since no run lived beyond 1800.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Firms, owners, shares and stakes",
+    "page": "10, 11",
+    "state": "full",
+    "seen": "Read firm.rs, begin.rs and people/stakes.rs. In December 1799 on planet 7 families put about 6,000 pounds into works and 16,000 into projects, and works paid out shares. New: an owner of a small shop hands it on and others buy his part. The card names owners by part.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a firm is worth, and the state that buys firms without a rival",
+    "page": "10, 11, 12",
+    "state": "broken",
+    "seen": "NOT ON ANY LIST. From 1950 on planet 5 the state buys a firm called Thornman on 3 July 1950 for 927,814 pounds, a third of all coin in the country. I followed it: a diesel works with 78 pounds in the purse, 0.4 hands and 728 tonnes of diesel for which it asks 1,330 to 1,513 pounds a tonne and sells none; a year later diesel goes for about a pound elsewhere. trust::week counts what a works has made at its own cost or its own ask, never at what it fetches, and Firm::worth adds that. The state owes a million at 9 in 100 from that day, has missed six payments on it by the end of 1951, and taxes bring 62,000 a month. Another diesel works stands at 310,569 pounds in the same way. The same figure says how much a works may let stand out with customers. And the law buys everybody: 88 firms in two years, one for 10.69 pounds.",
+    "needs": "Stock counted at the lesser of its cost and what it fetches in the town. A least size for a firm the state buys, and a most for what it promises in one year.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "How a price comes about",
+    "page": "10",
+    "state": "full",
+    "seen": "I ran `iso-run market`. With prices on the door the three towns stand at 1.30, 1.31 and 1.69 for costs of 1.00, 1.25 and 1.60, without a swing. A failed harvest takes Ambry from 1.27 to 2.20 and back in 125 weeks; in a crowd, as corn is sold, to 6.30 with carts from the next town. Weak: with a price on the door nothing was carted in although 2.20 is far above 1.31 and the cart at 0.25.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Nobody plans on a price at which nothing is to be had",
+    "page": "10",
+    "state": "thin",
+    "seen": "Better from 1750 on: prices are weighed by how much is sold, and cloth now fetches 302 to 398 where it costs 247 to 354 (last round 10,018 against 88). In the country of 1950 sham prices are back: diesel that costs 391 pounds to make in one town and fetches 0.69 there, current at 53 and at 0 in neighbouring towns, silver bid for at 8,797. Works stand still on them and are bought at them.",
+    "needs": "In late countries: a good that nobody has bought for a season loses its price in every sum, also as an input. Look at natural gas first, on which the diesel hangs.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "When only the current fails, hands go on",
+    "page": "10",
+    "state": "full",
+    "seen": "Was missing. Read run_line in week.rs: what only drives a machine is set apart from what is needed, the share that is short is done by hand and slower, and nobody is kept at the crank whose wage is more than he turns out. every_need.md measured post offices without current at 0.26 before and 0.55 after. I did not see one by itself; shops and offices still stop (OPEN.md).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Stocks and seasons",
+    "page": "10",
+    "state": "full",
+    "seen": "New rule since last round. Read judging/ahead.rs: corn is worth what it will fetch on the day it is sold, less wait, rot and room, one sum for farmers, merchants and homes. By the second reader's table in OPEN.md the highest corn price fell from 7.29 to 1.85 on planet 5 and from 28.48 to 5.03 in the cool country. The works card shows it: 'Clay for 27 weeks, since it ran short in 1751'. Known hole: works lay nothing in that rots, so sugar and tins give out in spring. I did not live a food year myself.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "How a new good begins",
+    "page": "10",
+    "state": "full",
+    "seen": "Bottles for 8,957 homes 'where nobody sells any' in April 1750; telephones with their line counted for 14,887 homes and 518 pounds at most once the idea is taught. One wish stays unmet for fifty years: 2,479 homes round Stenwood would give 4.23 pounds a year for a room stove that costs a third of a pound. It burns coal only, and that country has none.",
+    "needs": "A room stove that burns wood, as Franklin's did: one line in facts/goods/house.toml.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Merchants, and second houses across the street",
+    "page": "10",
+    "state": "full",
+    "seen": "Last round new houses came only out of old ones. Now clerks, carriers and drovers set up. I ran `shops` for four years on planet 7: 111 to 141 houses, 26 to 56 new ones a year, 54 given up in 1752 because they earned too little. The middle second house gains less than nothing in its first year, so many are founded on hope. After fifty years 870 on planet 7 and 1,596 on planet 5, those that have ended among them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Carriers and freight",
+    "page": "10, 8",
+    "state": "full",
+    "seen": "Read carrier.rs, rivals.rs and the heads of fares.rs and legs.rs: hands, feed, vehicles, tolls, loads that wait, a round through the villages, by the same rule for carts, barges, trains and lorries. Freight stands among the largest payments of the month in every run. I measured no tonne-kilometres, and saw no train or lorry at work by itself.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A works that has no rival, held to cost and a fair return",
+    "page": "10, 12",
+    "state": "full",
+    "seen": "Read held_to in works and firms.rs in state. Seen acting for the first time, in 1950, by its harshest answer; its faults are under 'What a firm is worth'. The milder answer, a price that is set, I did not see in a run.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Goods on trust, bills passed on, bread on the slate",
+    "page": "11",
+    "state": "full",
+    "seen": "New since last round. At the end of 1799 on planet 5 thirteen kinds of debtor and creditor owe one another for goods, and 15,882 pounds of that was passed on to somebody else. Families pay 75 in 100 on the day, works 92, merchants 87, farms 98. A new shop gets a fifth of what an old one does (cost/trust.rs). The News tells of a merchant of Dunerwood with 8,082 pounds of debts who takes eight sellers along.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a merchant house that has ended still owes",
+    "page": "11",
+    "state": "broken",
+    "seen": "NOT ON ANY LIST. Of the sixteen largest unpaid debts on planet 5 at the end of 1799 seven are from spring 1769, each asked for some 122 times, owed by merchants with 0.00 in the purse. A town, Eadbury, gave up its market in July 1769. books::close refuses to close whoever is still owed something, and these houses are owed by other dead houses; and banks::on_trust asks the attorney of a town that has none any more. On planet 7 two of the oldest go with Otterforce, which went in December 1781; two from 1763 I cannot place. Living works count such claims as worth.",
+    "needs": "An ended house strikes what it is owed by others that have ended, and the attorney of the next town judges for a town that is gone.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Purses and books that always add up",
+    "page": "11, 2",
+    "state": "full",
+    "seen": "Every run I read and made ends with 'they balance, or the run would have stopped', among them planet 5 in 1799 with 283,283 promises standing and coin of 8.66 million pounds.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Attorneys, banks, savings, notes and lending",
+    "page": "11",
+    "state": "full",
+    "seen": "Better: notes are in, attorneys mind neighbours' loans, and one has become a banker: 'A bank opens in Crossgarth with 7,146 pounds of its partners' money', June 1794. The page of the bank of Greyclearing balances (6,361 lent and 21,648 in the till against 7,934 of savings and 10,762 of notes), shows of what its rate is made, and names the best plan it turned away. What comes of it is thin: one new bank in two countries in fifty years, and in 1799 the bank of Eelbridge has 195,296 pounds in the till and 12,781 lent under a law of five in a hundred.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The law on interest, kept by everybody but the government",
+    "page": "11, 12",
+    "state": "thin",
+    "seen": "Banks and neighbours of 1799 lend at 5.0 and less. The government lends to towns at 6.06 on the mean of 17 loans, and to the council of Highfork at 10.3 since 1773. treasury.rs `lend` takes its own rate or what a public body asks plus how much dearer things get, and never asks cost::interest_most.",
+    "needs": "One `min` with cost::interest_most in state/treasury.rs.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Paying for what takes years to build",
+    "page": "11",
+    "state": "full",
+    "seen": "Was thin: loans ran at 220 to 524 in 100 a year. Now the dearest among the largest is 5.0 in 1756 and 12.6 in 1951. Read banks/together.rs: banks send a man with coin to a town whose plan is too large for its own bank, dearer the longer the ride. law_and_offices.md counted 18 borrowers with loans of two banks from 1960. While the law caps interest at five nobody rides, so it cannot show before 1854.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "When a loan fails",
+    "page": "11",
+    "state": "full",
+    "seen": "Was thin: 85 failures of 24 firms in two years. In fifty years 38 on planet 7 and 9 on planet 5 are told, the worst firm 14 times. Read fail.rs: more than he owes gives him time, less is shared by one share, wages first, owners called on for some years, somebody of the town takes over next day. He still brings no coin along (OPEN.md).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "When a bank fails",
+    "page": "11",
+    "state": "full",
+    "seen": "Seen twice on planet 7: the bank of Greyclearing shuts in September 1752 and in January 1765, sound but with nothing in the till, and opens again after some four months. In 1950 the bank of Eelbridge gives up loan after loan for lost, naming the worst borrower, and its doors are shut at the end of 1951.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What a pound is worth: silver and the mint",
+    "page": "11",
+    "state": "full",
+    "seen": "Planet 5 has silver: 57 silver works opened, the mint buys some 9,000 pounds of it a month in 1799, and coin went from 0.80 to 8.66 million in fifty years with prices four to six times as high. Planet 7 has next to none: 511,000 to 521,000 pounds, and prices halved. Both follow from the ground.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ten in a hundred in what coin buys, and fear that is learnt",
+    "page": "11, 23",
+    "state": "full",
+    "seen": "Was missing. cost::dearer and cost::in_coin: one slow figure on the board, added to loans only, with the reason why a mill needs no such sum. Everybody who lends, founds or buys a share asks his patience and what he has seen lost (crates/judging). The bank's page shows both as lines of its rate.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Matter: nature, things asked for by property, recipes by hand",
+    "page": "6",
+    "state": "full",
+    "seen": "`matter`: 408 goods, no good that nothing makes, no recipe out of balance, none that gives more metal than its ore holds; only nursing in wards cannot be begun in 1750. 32 of 32 real things within three times (the Golden Gate's cables 7.56 t a metre here, 8.30 really). 76 goods have a single way, mostly crops, beasts and machines. By 1750 a land without clay lacks 83 goods, and OPEN.md knows it.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Where the numbers come from, for the player to see",
+    "page": "6",
+    "state": "full",
+    "seen": "Was thin. good_card.rs now writes under each way how sure its numbers are, with the mark and the note. 31,929 numbers are unchecked, 1,763 worked out, 1,887 chosen, 255 read. I read the code and did not photograph that card.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Adding a metal by its facts alone",
+    "page": "6",
+    "state": "thin",
+    "seen": "Unchanged: METALS in matter/nature/table.rs still lists by hand under which name each metal is sold, so an invented metal is chosen by its properties and none of its ore can be smelted.",
+    "needs": "A field on the good that says of which element it is. Can wait for the physics screen.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The works of a country begun in 1950",
+    "page": "10, 15",
+    "state": "broken",
+    "seen": "Known in ROADMAP and still so. Planet 5 after two years: 281 of 298 works with ground of their own and 432 of 573 small shops are idle, 192 of the first for want of stuff: fuel oil 40, petrol 28, diesel 20, current 18. 229 large works ended in 1951 because they lacked something. 524 firms were set up and 10 opened. The one oil well I found stands still for want of fuel oil. 973,000 people live all the same.",
+    "needs": "Follow oil and gas back from the first day with `iso-run stuck --from 1950`: wells that burn what they raise, and stocks for the first months. The brief `late_works` is waiting.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Work given out to homes, shares with a price of their own, grain contracts, insured savings",
+    "page": "10, 11",
+    "state": "later",
+    "seen": "Left out on purpose (ROADMAP) or put later by the pages themselves. Nobody insures anything yet.",
+    "needs": "",
+    "economy": true,
+    "size": "weeks"
+   }
+  ],
+  "proud_of": [
+   "Every one of 3,218 recipes has somebody who could run it, by the rules the parts go by themselves, and my own count from the facts agrees.",
+   "Founders. Last round one works opened in two years; now 2,032 openings in fifty years on planet 5, each with a price, a cost and a reason, some against the sums, and old walls and old works weighed beside new ones.",
+   "What was only code last round acts now: works bought and sold, 435 old walls put to a new use, steps that join one roof and leave it because they are cheaper bought, a coal shaft at 340 metres.",
+   "Credit as the 18th century had it: goods on trust, bills passed on, a slate for bread, one house taking another along, and all of it balanced with 283,283 promises standing.",
+   "Two countries with one set of rules: silver under planet 5 makes its coin ten times as much and its prices five times as high, and planet 7 without silver sees prices halve.",
+   "The cards of a works and a bank. One reads what a run brings and takes, why there is clay for 27 weeks, and of what five parts the bank's rate is made."
+  ],
+  "largest_gap": "The first machine of the factory age cannot reach a works, and nobody has it on a list. The spinning jenny has one recipe, and it is for a kitchen: no founder can set up a shop for it, though founders count on kitchens making it as soon as somebody asks. At the end of 1799 on planet 5 105 spinning works wait for jennies, not one has any, and 88 stand idle for it, some with 300 pounds in the purse. With today's program and the idea taught in 1750 nobody uses one after three years, though it would pay 27 times over. That is surely one part of why a head makes no more after fifty years; the investigators under row 0f should have it today. A second recipe in a joiner's shop is an hour's work, and somebody who sells machines and lends for them some days.\n\nThree smaller faults on no list, each about an hour or two: the state of 1950 pays 927,814 pounds, a third of all coin, for a dead diesel works because its unsold stock is counted at its own asking price; small coal pits planned at the surface find their ore 250 to 400 metres down once they stand (44 of 48 worked a year at most); merchant houses that have ended owe one another for thirty years.",
+  "ready_to_tune": false,
+  "why": "The parts themselves are full: founding, closing, prices, trust, banks, mines and matter are implementations I would stand behind, and of last round's thin or missing pieces in this part eight are now really there (ores under other towns, linings without fireclay, hands when the current fails, interest in what coin buys, loans that end, dear loans, marks for the player, builds that nobody raised). But numbers fitted now would be fitted to a country in which between half and nine tenths of the works stand idle, mostly for want of stuff, where no textile machine is ever sold, and whose late years rest on sham prices for oil and gas. Matter alone could go on being checked against sources.\n\nWhat a player who begins this evening stumbles over first, seen from this part. In 1750 little: the pages are clean and the paper is readable. He clicks on the largest works and finds a clothier with 25 workers that is a third in use, the News of eighteen months holds four items, one of them about '9.9 houses', and on the page of goods the line 'Care 11,098 months' runs into the row below. If he begins in 1950 it is much worse: nearly every works stands still within two years and the state is ruined on 3 July 1950. For 0.13.0 I would value stock at what it fetches, which is a small change, and say on the page where a game is begun that late years are for looking at.\n\nWhat I could not see: anything lived from 1800 to 1950, a railway or lorry at work, a pit opened under another town, a loan carried by two banks. The fifty-year runs are some hours older than the program. My own runs were small regions of planets 5 and 7, the longest 32 years; their printouts lie in C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/works4."
+ },
+ {
+  "label": "land, farms, towns, building and ways",
+  "pieces": [
+   {
+    "piece": "Tracts that follow streams and ridges, and are cut in two when a town or works grows over them",
+    "page": "14, ARCHITECTURE",
+    "state": "full",
+    "seen": "Read land/split.rs and Towns::catch_up. Four years of the small region of planet 5: 11,537 tracts on the list, 11,281 of them standing, so 256 had been cut. Last time full by the code only; now seen.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Soil: goodness taken by harvests, given back by rest, dung, clover, lime, with a slow store in the mould",
+    "page": "5",
+    "state": "full",
+    "seen": "Read fields/soil.rs. The mean soil of planet 5 went 0.410, 0.428, 0.428, 0.424 in 1750 to 1753. Better than last time: the slow store of dung is in.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Crops: each farmer grows what pays after the road, and changes when prices do",
+    "page": "5, 14",
+    "state": "full",
+    "seen": "Some 35 crops in the tables of 1753 and 1799. They really shift: sugar beet is the largest crop of the first morning on planet 5 (36,190 ha, odd for 1750) and has 589 ha seven years later. I looked for rings round Eelbridge on the rent map and saw soil and valleys, no ring; whether one is in the figures I did not work out.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Weather that differs by year and district, with good years and bad ones that have a cause",
+    "page": "4",
+    "state": "full",
+    "seen": "Better: it was thin, now there are good years. In the news: 142% of a usual year round Greymoor (1778), 128% round Broadholt (1775), 55% round Swallowcote (too much rain), 72% round Aldwinfield (a summer too hot), 61% (rust and flies).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Herds that give many things at once, on grass and winter hay",
+    "page": "5",
+    "state": "full",
+    "seen": "Seen at work: round Stenwood in July 1778 the hay will not carry 78% of cattle and sheep through the winter and they go to the butcher. The grass is stocked now (1.8 to 2.2 t a hectare eaten). A number is off: goats go from 581,000 to 1.34 million in seven years on planet 5 and are most of all beasts.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "The farm's year and its machines, taken up farm by farm",
+    "page": "5",
+    "state": "full",
+    "seen": "Better: it was thin, all farms of a town changed on one day. Read fields/taking.rs and tools.rs. After fifty years on planet 5 the seed drill does 83% of its work on small farms and 79% on large, selective breeding 42 and 35%, the threshing machine nothing (too dear). Large farms are not ahead of small ones, as the file says they should be.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Woods: nearest felled first, ages of trees, owners who can wait, grown trees burnt when nobody wants the timber",
+    "page": "5",
+    "state": "full",
+    "seen": "Read forest.rs and gather.rs. Standing timber of planet 5 falls from 89.3 to 84.9 million cubic metres in four years. Woods inside the settled land nearly go: 4,483 ha held on the first day, 2,299 after seven years; the great woods of the empty half still stand in the picture. The investigators have the fifty years.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Fishing: boats that live from the sea and can empty it",
+    "page": "5",
+    "state": "full",
+    "seen": "Better: it was broken, no fish was ever sold. Now 38,073 t came in and were used in seven years on planet 7, and 253,774 t in fifty. Prices form, and leap often (£20.68 where people were used to £10.25). I followed no single harbour.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What grows wild, wild animals and hunting",
+    "page": "5",
+    "state": "full",
+    "seen": "Not looked into again beyond the pictures, where pine, broad woods, palms and scrub stand where the climate has them. Full last time by reading grow.rs, gather.rs and scene/wild.rs.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "The frontier of a half settled country: free land taken up year by year",
+    "page": "14, 5",
+    "state": "full",
+    "seen": "Ground in use on planet 5 went from 770,000 ha on the first day to 1,130,000 after fifty years, and posts began at Streetbury, Mangofell and Aldwinfield, each some 48 km from any other market.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A start on new land: one landing that spreads over an empty region",
+    "page": "14, 1, 15",
+    "state": "broken",
+    "seen": "Worse: it was thin and held its 4,000 people. Three runs of `run --start new --settlers`. Planet 5: 4,000, then 2,652 at the end of 1751 (1,350 died in that year), 1,514 after 25 years; one town of 788, no second market; works fall from 12 to none within three years. Planet 7: 2,781 after eight years. Planet 5 with luck 2: up to 5,125, then 4,659. The first morning has 1,122 ha of hay, 671 of olive trees, 320 of beet, 312 of oranges, 127 of vines and some 140 of corn and groundnuts. In June larders are empty of corn and 505 are hungry, in September 1,072, all of them people who do not farm, with coin in their purses. OPEN.md knows that it does not grow, and says it is luck.",
+    "needs": "A first morning for people who have just landed: farmers with seed, a year of bread, cabins, no orchards, no 200 miners and no 227 spinners; craftsmen who go onto free land when they are hungry and not months later; a second place that can begin where all farm. Then 30 years read by eye.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Land that is owned, let, bought, sold, borrowed on and lost",
+    "page": "14, 11",
+    "state": "full",
+    "seen": "Better: families borrow on their land now. February 1751: a group loses 0.13 ha round Camaneholt for £5.58 it could not pay and works it on as tenants. A lender took 131 ha round Tidewick. The part of the fields in families' own hands falls from 48 to 39% in four years on planet 5.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Commons and their fencing",
+    "page": "14, 12",
+    "state": "full",
+    "seen": "Better: nobody had seen it, I did. I set the law common_land to fenced in March 1750: common land goes from 293,700 to 211,800 ha by the end of 1751, pasture and plough grow, and families hold 43.1% of the fields where it is 45.0% without. By itself the law comes in 1801, which no run has reached.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Market areas: every tract sells where it gets most, and borders move",
+    "page": "14",
+    "state": "full",
+    "seen": "In three years the area of Highfork went from 2,307 to 2,874 km2 and that of Swallowton from 1,519 to 2,670. The card of a village says what a market there would save (210,000 hours a year) and what it would take to keep (1 million).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "An old country laid out by one sum: few towns, posts and thousands of villages",
+    "page": "14, TOY.md",
+    "state": "full",
+    "seen": "The whole region of planet 7 opens with 24 markets for 1,178,000 people, the small one of planet 5 with six. Each has a name, a year and a reason (Eelbridge: a ford through the River Tarive).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Towns that stay few enough to know by name",
+    "page": "14, TOY.md",
+    "state": "full",
+    "seen": "Better: it was broken, 18 markets became 49 in four years. Now six become seven in seven years on planet 5 and ten in fifty, and five become six in fifty on planet 7. Carting is reckoned in hours and not in a fallen wage (towns/carting.rs).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Somebody who keeps a market: founders with coin, a hall, dealers who say they will come",
+    "page": "14, TOY.md",
+    "state": "full",
+    "seen": "Better: it was a stand-in. Read towns/founders.rs. In the runs a post begins (Streetbury 1753), becomes a town when 394 hands live from trade there (Lianagrove 1752) or 769 (Hildheath 1795), and gives its market up when a better one is in reach (Eadbury 1769, Otterforce 1781).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A new market that grows into a place with streets, and towns that grow with their country",
+    "page": "14",
+    "state": "thin",
+    "seen": "After 44 to 46 years Streetbury has 1 person in the place, Mangofell 36 and Aldwinfield 250, each the market of 1,200 to 1,900 km2; their works count as theirs, their hands live in villages. Old towns shrink from the first week: 14.2 in 100 live in the towns of planet 5 on the first day, 10.3 after four years, 9.4 after fifty, and the largest is smaller in 1799 (11,697) than in 1750 (12,797). OPEN.md has both.",
+    "needs": "Whoever deals, bakes or works in a new market wants to live there, and rooms are built for them; and the reason why town trades lose their people to the land is found. Without it nothing in this game can become a city.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Large towns that sell what is bought once a year, so that people come from further away",
+    "page": "14",
+    "state": "thin",
+    "seen": "Better: it was missing. Read people/journeys.rs: a home weighs what a year's clocks, coats and ploughs would save against one journey. Its second reader counted that 8 of 18 markets send people to a smaller town. I did not follow a journey myself.",
+    "needs": "What makes dear and rare things gather in the largest town, so that size draws.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Towns that become known for one trade",
+    "page": "14",
+    "state": "full",
+    "seen": "In the fifty years: Greyclearing makes or uses 64% of the region's yarn in 1791 where it was 42% in 1767, Dunerwood 43% of building stone, Greymoor 45% of machinery, Highfork 39% of cotton cloth. I did not follow a town whose one works closed.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Names of towns, works, rivers and hills, and renaming them",
+    "page": "14",
+    "state": "full",
+    "seen": "Better: rivers and hills could not be renamed. Names follow the place (River Ala, Wen Mountains, Sten Bay). The renaming of whatever else has a name is in world/edits.rs; read, not tried.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Rent arranges the town: dear middle, tall houses, works pushed out when their lease ends",
+    "page": "14",
+    "state": "full",
+    "seen": "Better: a works leaving for its ground has now been seen. January 1784: Bradman in Crossgarth closed, 21 people lost their work, the rent of its ground is more than it earns. In the picture of 1990 Eelbridge has towers in the middle, rows round them and large works outside.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Houses and rooms chosen by climate, material and ground, let by the room",
+    "page": "8, 14",
+    "state": "full",
+    "seen": "Better: far fewer rows are begun that nobody can finish (7,165 begun and 1,312 finished in two years on planet 5). Of the 53,300 houses finished there in fifty years 86 in 100 are of turf, put up by landlords; in town streets hardly any house is finished. That follows from doors and glass that are not made, and is on the list.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Houses that wear, are mended, and fall when nobody pays",
+    "page": "8, 14",
+    "state": "full",
+    "seen": "In fifty years 1,037 houses fell on planet 5 and 954 on planet 7, for instance twelve in Broadholt in 1766: nobody had lived there for a year and nobody mended them. Last time none had fallen.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "A works that builds houses for its hands",
+    "page": "8, 14",
+    "state": "thin",
+    "seen": "Better: it was missing. Read towns/cottages.rs. Rows were ordered seven times in fifty years on planet 5, once on planet 7, never in the runs of seven years. Nobody has seen one finished or lived in.",
+    "needs": "One row that is finished, let and lost with the job, watched to its end.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Finding ores by living there, digging and boring, with dry holes remembered",
+    "page": "14",
+    "state": "full",
+    "seen": "Better: dry holes are remembered now and peat is no longer bored for (it was 212 dry holes). Ore is found where it shows, by headings, and by bores of 23, 47 and 70 m (fireclay 1758, hematite 1790). Still 390 holes of 23 m for gold were dry in four years on planet 5 and the price that draws them does not fall: a number, and they fill the news.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Mines, pits, quarries and wells that follow the ore down, close with ore left and open again",
+    "page": "14, 3",
+    "state": "full",
+    "seen": "Better: reopening is seen. Langbridge opens again in 1788 as limonite fetches £3.60 for £0.53 of cost, Selbourne for coking coal in 1766. Listed after three years on planet 5, all but some eight of about 130 pits stand slack or cold; most ore comes from villages that dig for themselves (works/commons.rs), 324,000 t of coking coal in fifty years.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Projects of every kind, paid month by month from goods and hours",
+    "page": "8",
+    "state": "full",
+    "seen": "1,540 projects stand after four years on planet 5, 810 of them rising and 553 at a stand, each with its reason in words. Better: bills are wrong as in life (roads come to 1.5 times what was thought, mines to 1.4) and a site takes coin only as the work goes.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Half-built houses that somebody takes on",
+    "page": "8",
+    "state": "full",
+    "seen": "Better: only plants could be taken on before. Read building/ruins.rs: rows are kept with their street and offered to the next builder. 849 and then 2,084 half built rooms stood on that list in 1750 and 1751. I did not see one being taken.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "One bill for everything, several ways to build, size that changes the amounts",
+    "page": "8",
+    "state": "full",
+    "seen": "Read building/bill.rs. Bridges of 1900 are of iron (24), steel (44), stone (33) and timber (11), each the cheapest for its span and place.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "One reckoning of ground, and lines that go round, cut, bank, bridge, tunnel or use an old bed",
+    "page": "8",
+    "state": "full",
+    "seen": "Ran `iso-run lines`: twelve small landscapes, all sensible; a railway laid again keeps wholly to its old bed. One bad line on real ground stands under motorways.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Tracks and dirt roads, worn by carts, mended and grown over",
+    "page": "8",
+    "state": "full",
+    "seen": "3,268 km on the first day and 3,591 km three years later on planet 5. Better: a line that is given up leaves a path (31 km of path in the opening of 1850, 2 km left in 1853).",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Made roads and turnpikes that somebody decides to build",
+    "page": "8",
+    "state": "thin",
+    "seen": "Better: they come by themselves now, 28 roads made into stone or opened between 1765 and 1799 on planet 5, and from 1850 to 1853 gravel went from 16 to 45 km. But they come in crumbs that touch nothing: the first two of planet 5 are under 50 m long and save £10 and £5 a year, and the paper tells of the region's first stone road. No toll company was founded between two towns in either of the fifty years.",
+    "needs": "A stretch that goes on to the next town or junction (stretch::along stops where half of the load turns off), and no road of thirty metres.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Railways, canals and other large lines by companies that raise their coin",
+    "page": "8",
+    "state": "broken",
+    "seen": "Worse: yesterday's builder and reader saw railways open in the trial that gives a country all it lacks. Today I ran it three times (planet 5 and 7 for six years, planet 7 with luck 2 for eleven): companies are founded, wait up to two years at 0% and give up, 'Nobody would lend enough to begin' or the bill has grown tenfold. One began to rise in the eleventh year, none opened. Left alone from 1850 to 1853 nobody begins any. A likely cause, read and not tried: the promoter counts all coin in the till of the banks (company.rs, lent_here), and a bank lends one name at most a quarter of what it owns (papers.rs, ONE_NAME), a few thousand pounds beside bills of 400,000. They stand only in openings: 80 km in 1850, 52 km and 177 km electric in 1900.",
+    "needs": "Promoter and banker who go by the same sum, and a way in which hundreds of thousands are really raised: shares in many towns, the state, a list that fills as the line grows. A smoke test that a railway opens in the trial, or the next merge breaks it again.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "A siding or branch into the yard of a works or pit",
+    "page": "8, 14",
+    "state": "thin",
+    "seen": "Better on paper: the reader of ways_rest watched two branches carry 60 to 220 t a day on 24 December. I could see none, since no railway opens any more to join one to.",
+    "needs": "The piece above, then one look again.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Roads that go round a town, and rings made of them",
+    "page": "8",
+    "state": "thin",
+    "seen": "Better: it was missing. Read building/round.rs. In 1853 Torcote weighs a road of 1.7 km round itself, which would bring £82 a year for £550 and has no purse. None was laid in a live year I saw, and no ring exists.",
+    "needs": "One that is laid in a live year and carries what passes through.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Motorways, airfields, car parks",
+    "page": "8, 12",
+    "state": "thin",
+    "seen": "In the opening of 1990 on planet 5 lie 481 km of motorway with up to 4,089 t a day, and five airways of 528 km with nobody on them, though OPEN.md says nobody lays an airfield. South of Eelbridge a motorway of 1930 runs out over the bay on a red suspension bridge and ends in open water, with no traffic (picture C:\\\\Users\\\\wilso\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\788085012346\\\\scratchpad\\\\p\\\\br\\\\br.png). Grass pokes through the surface of motorways. Car parks have a council service now; I saw none.",
+    "needs": "No line that ends in water or carries nothing for sixty years; airways by the count of who really flies, in the openings as well.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Pipelines and power lines between towns",
+    "page": "8",
+    "state": "thin",
+    "seen": "A pipeline of 30 km lies in 1900 and six of 222 km in 1990, all with 0 t a day. No power line stands in 1900 or 1990 (km_wires 0).",
+    "needs": "Somebody finds out why nothing flows; a power line where a station serves two towns.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Bridges by the width of the water, ferries and wells",
+    "page": "8, 4",
+    "state": "full",
+    "seen": "Better: it was thin. Dozens of bridges open in live years, each with its reason (176 travellers a day and 16,905 t a year wait at the water, Camaneholt 1752). All 1,784 villages of 1900 have a well; wells wear out and fall to ruin in the 1790s.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Wagons on a rope up a slope too steep for a train",
+    "page": "8",
+    "state": "full",
+    "seen": "Better: it was missing. In `iso-run lines` a branch climbs 150 m to a pit with a rope of 500 m; two railways of 1820 in the 1990 opening had one. The rope itself is not drawn, which is on the list.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Quays, docks, cranes and container ports",
+    "page": "8",
+    "state": "broken",
+    "seen": "Full last time by reading parish.rs, and it does not act. No quay, dock or port stands among all public buildings of 1900 or 1990, though most trade between the halves of planet 5 goes 132 km by sea. In a hundred years of the two long runs one quay was begun (Dunerwood, 1774), stopped for coin and bricks, and was given up in 1783. The openings of later years lay none. The walls and boats in the picture of Eelbridge are drawn, not built.",
+    "needs": "Quays and docks in the plan of an old harbour and of later years (since.rs), and the council's sum looked at where thousands of tonnes land in a year.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Trams that draw a town out, and buses",
+    "page": "8, 14",
+    "state": "thin",
+    "seen": "Better: buses run by themselves (Eelbridge 1950, 1,617 rides a day; four towns in 1900). Trams: nobody rides any in 1900 or 1990 and no council has ever laid one.",
+    "needs": "A town of 1900 whose council lays a line, in a live year or in the opening.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Gas, current and telephones street by street from the works outward",
+    "page": "8, 4",
+    "state": "thin",
+    "seen": "Better: nets grow by themselves in live years. From 1900 firms lengthened their wires in Redwath, Lianagrove and Swallowton until every home had one before it; 58 to 95 in 100 homes are joined. But in the opening of 1990 no street of ten towns has a wire and homes use no current at all, where nine of ten had some in 1900 or got it in 1901. Works, shops and farms still buy anywhere in the town.",
+    "needs": "Wires in the later openings, and shops and works held to the net.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "Town water and drains that people really get",
+    "page": "4, 8",
+    "state": "broken",
+    "seen": "Better in part: water works now open by themselves, six on planet 5 and six on planet 7 between 1759 and 1799. But hardly any water comes. In 1900 mains pass every home of nine towns and 1.1 in 100 people have piped water, 0.7 a year later, and none in 1990; drains reach 37 to 43. The council of Eelbridge gives 2,000 cubic metres a month to 35,000 people while they sell each other pails at five times its price. Read state/chores.rs: a hall offers a little more than it sold and at least a twentieth, and its pumps got 1.4 of the 140 units of current it bid for.",
+    "needs": "Water works of an opening that run at what the town drinks, a hall that sees what people pay for carried water, and steam or a wheel where there is no current.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Irrigation, field drains, banks with mills and pumps, terraces",
+    "page": "4, 5",
+    "state": "full",
+    "seen": "Better: it was thin. The cool country of planet 5 opens in 1750 with 84,400 ha drained, 15,600 behind banks. In 1900 27,000 ha are drained, 1,900 pumped, 16,600 watered, 1,070 of them far from the river, and in two live years watered land grows to 19,350 ha.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Dams and lakes for towns, fields and power",
+    "page": "4",
+    "state": "thin",
+    "seen": "Better: nobody had ever built one alone. On planet 7 farmers finished six dams between 1759 and 1796, for instance at Stenwood, where water in summer lets 31 ha more be watered for £1,414 a year. No town has a lake, no power dam exists, the openings of 1900 and 1990 have no lake at all, and in 1990 none of 429,000 kW of falling water is used where it was 46,600 in 1900.",
+    "needs": "Power dams and town lakes in later years, live and in the openings.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Floods, and walls against them",
+    "page": "4",
+    "state": "full",
+    "seen": "Walls come by themselves: Broadholt 1788, 1.6 km for £8,450 after 22 floods; Torhaven 1786; four in 1901. Bridges are hit too. The paper says '861 houses lost' at Camaneholt in 1752 where they were only damaged for some shillings each: a wrong word in words/en/record.toml.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Winning ground from a river: walling it in, straightening a loop, selling the land behind",
+    "page": "4",
+    "state": "missing",
+    "seen": "As last time. ROADMAP row F says water_rest is in 'but for won ground', and a search of building finds nothing.",
+    "needs": "Whoever sees dear ground by the water weighs the wall and the cut against what the land would sell for, and the river runs in its new bed.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Ice and dry months on rivers, lakes and the sea",
+    "page": "4",
+    "state": "full",
+    "seen": "Better: it was thin. In the cool country 346 km of river lie under ice in January 1750 and none in July, lake lanes load 1 in 100 in January and 100 in September, and up to 42 ways between towns go round the ice. Boats carry next to nothing there anyway (3 to 19 t km a day beside 12,000 by road), so nobody lays in for winter.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Upkeep and ruin of ways, halls and works",
+    "page": "8",
+    "state": "full",
+    "seen": "Seen now over decades: the water works of Crossgarth fell to ruin in 1779, a church in Swallowton in 1798, 16 wells in Greymoor. A railway of the years before 1850 closed on £363 of tolls against £461 of repairs.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "What stands there already: going round, buying out, and the court",
+    "page": "8",
+    "state": "full",
+    "seen": "Read cost/ground.rs and building/ground.rs last time; not looked into again. In the trial a railway was given up because somebody else had built on its ground first.",
+    "needs": "",
+    "economy": true,
+    "size": "none"
+   },
+   {
+    "piece": "Kinds of plants and animals that descend from one another",
+    "page": "5",
+    "state": "later",
+    "seen": "Page 5 and page 1 put it after 1.0.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "Markets: 18 became 49 in four years at the last round, now six become seven and each village says on its card what a market there would save and cost",
+   "Water: rivers that freeze by the weather of the day, boats that wait, goods that go round, floods that a place remembers until it builds a wall, and farmers who dam a stream for their fields without being told",
+   "The farmer's sum in fields, which now has good years, dung that works for a generation, machines taken up farm by farm, and hay that sends the herd to the butcher in time",
+   "Mines that close with ore in them and open again thirty years later, with the price that brought them back in the news",
+   "The line finder: twelve small landscapes, a rope up a hill, an old bed used again, and a reason kept for every line nobody laid",
+   "A town's rent that pushes a works out when its lease ends, seen in 1784 for the first time",
+   "The country itself on the screen: Eelbridge at its river mouth in 1751 and the same town with towers in 1990 are places one wants to look at"
+  ],
+  "largest_gap": "Nothing large gets built in a live year. No canal, railway or quay was opened in the two fifty years, and in the trial that hands a country everything it lacks no railway opened on planet 5 or 7 in three runs of six to eleven years, where two or three did yesterday. Companies are founded, wait and give up because nobody lends enough. I think the promoter counts the whole till of the banks while a bank gives one name a quarter of what it owns; that is read in the code and not tried. Railways, branches, docks and all that towns gain by them hang on it, so 1750 to 2050 cannot be told yet. The second gap is the start on new land, one of the three a player can choose: 4,000 settlers land with olive groves, vines and hardly any corn, and a third to two thirds of them are gone within a generation.",
+  "ready_to_tune": false,
+  "why": "Of the 52 pieces 36 are full, 11 thin, 4 broken, 1 missing, and 1 belongs after the first release. Farming, herds, woods, weather, ditches, floods, land that is owned, markets and mines are real and could be fitted. Since the last round some twenty pieces got better: markets stay few and need a keeper, fish is sold, years can be good, farms take up machines one by one, dams and water works come by themselves, ice stops boats, works build cottages, dry holes are remembered. Three got worse or proved not to act: railways no longer open in their trial, a start on new land now starves, and quays never stand anywhere.\n\nNumbers fitted now would be thrown away with the ways and the towns. As long as no line is laid, carriage stays what a cart costs, and as long as towns lose their people to the land (14 in 100 on the first day, 9 to 10 later) rents, storeys, trams and mains have nothing to act on. Both are rules and not numbers. The railway and the new land come first, each about a day or a few; quays, town water and wires in later openings are a day or hours each.\n\nWhat a player stumbles over first this evening:\n1. New land, if he picks it. It is one of the three starts, and within two years a third may be dead in a single town. I would hide it or mend its first morning before 0.13.0 goes out.\n2. In an old country the land looks lovely, and then nothing large happens: hundreds of notes on stopped work, dry gold holes and doubled prices, no road longer than a few hundred metres, and the largest town smaller each year.\n3. The news says 861 houses were lost in a flood that only wetted them.\n4. Whoever opens 1990 near Eelbridge on planet 5 sees a motorway bridge that ends in the sea.\n\nWhat I ran, one at a time on the program in zoom4: planet 5 for three and four years, new land three times, the railway trial three times, 1850 to 1853, 1900, 1990, a cool country for ice, the fenced common, pictures and pages. The fifty years, small5, small7, small5-1950 and whole7 I read from the printouts that were there. The fifty years come from a main some hours older.\n\nWhat I could not see: a branch, a quay or a tram at work, cottages lived in, a town after its one works closed, somebody taking on a half built row, any live year between 1800 and 1850 or after 1951, and the cause of the railway fault, which I only infer. Everything rests on one or two kinds of luck."
+ },
+ {
+  "label": "government, ideas and three hundred years",
+  "pieces": [
+   {
+    "piece": "The book of laws: 24 questions, each answer comes in its year or by hand",
+    "page": "12, The book of laws",
+    "state": "full",
+    "seen": "Read facts/laws.toml and state/laws.rs, and searched for who reads each effect: every effect has a reader in another crate but `law.voice`. I set six laws by hand on 1 February 1750 (planet 7) and all six held for two years. 'roads: toll companies'. Its year had come' came by itself on 18 January 1751. Since the last round there are 24 questions where there were 19: holidays, women's pay, loans for a home, interest and what owners owe are in.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A law holds as far as somebody is paid to uphold it, and new land has none",
+    "page": "12, Where no government reaches",
+    "state": "full",
+    "seen": "Missing in the last round, there now. Read state/order.rs: clerks, constables and judges, town by town, each law with a threshold of its own. New land lived for three years: no government, and all 23 laws that need somebody are kept among 0.00 of the people. On planet 7 the law on roads lapsed on 23 June 1781, 'There are too few judges to hear a case'. New land never got a council in my run (4,000 people became 3,578), as OPEN.md says.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Who pays and who gets, for every answer",
+    "page": "12, Who pays and who gets",
+    "state": "full",
+    "seen": "Thin in the last round (ten of 19 without a sum). Read state/would.rs and printed it: rent of the land to everybody moves 130,897 pounds a year and costs each who lives on rents 31; closed trades move 67,287, unions 34,292, commons 2,450. Kept work, interest and holidays show nought in 1750, when there is nothing to count. The law's card shows it as bars (seen in a picture).",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "How far a law is kept, as the page of laws tells it",
+    "page": "12; 18 (Government)",
+    "state": "broken",
+    "seen": "Picture of 15 February 1750: 'The old: Their families keep them. Kept among 91%' in red, and the same beside 'Landowners' and 'Left to lenders'. These answers order nobody to do anything. state/order.rs `kept` gives the share that the government's clerks see to for every law without an upholder, whatever its answer says. In every new game it is on the first page of laws until the clerks are complete, some nine months in my run. New since law_and_offices; not in OPEN.md.",
+    "needs": "Say it only where the answer in force has the government take or pay something. `Book::differs` asks nearly the same already.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Treasury: taxes, loans, cuts, a seat, minting",
+    "page": "12, One more purse",
+    "state": "full",
+    "seen": "Read treasury.rs, visits.rs and hall.rs. Planet 7 with six laws set: taxes 152 pounds a month at first and 13,138 at the end of 1751, clerks see to 0.51, then 1.00 of its dues, and it borrowed 67.84 at 4.6%, 'Its chest would not last the month'. In fifty years the News says why taxes rose ('to 1.57 times what they were. Its chest is empty').",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What the government owes a town for its schools",
+    "page": "12, One more purse; Towns",
+    "state": "broken",
+    "seen": "New and worse. Planet 7 from 1950: in one month of February the lessons of Grasskopje (6,638 people) are reckoned at 114.9 million pounds a year, some price having jumped. state/council.rs lines 290 to 292 book what was not paid as owed for good: 9.44 million pounds, four times all coin of the country. treasury.rs line 189 counts that among the needs. By December taxes went from 29,000 to 57,000 pounds a month, the government owed 162,000, and 240,600 pounds, a tenth of all coin, lay in that one town's chest. All councils together went from 6,000 to 417,000, and families with less than a month's bread and rent from 0.22 to 0.89. It came with d5d12676 on 25 December; on no list.",
+    "needs": "Owe for the teachers who really taught at what they were really paid, and not a part of a year's estimate. Look for the price that did it, for the same hole was mended once before ('Nobody heats a church for lessons').",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "The government lends to towns, and the News says why it taxed, borrowed or cut",
+    "page": "12, One more purse",
+    "state": "full",
+    "seen": "Thin in the last round. In fifty years on planet 7 the government borrowed 14 times for towns ('Towns ask it for a loan to build water works, drains and schools'), and six water works were opened there and six on planet 5. The second reader had never seen one finished.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Bread for whoever cannot buy it: overseers, a weekly rate, the workhouse",
+    "page": "12, Bread for whoever cannot buy it",
+    "state": "full",
+    "seen": "Read state/relief.rs line by line: once a week, by the cheapest food that is really on sale, less what lies in the larder and what the landlord fetches, laid on houses, farms and works on the same day. It is new since the last round and does what the page says. In 2023 it gives 4,556 pounds a month. I did not compare it with the 0.11 pounds a head of the page.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Pensions, care of the sick, rent of the land by head",
+    "page": "12",
+    "state": "full",
+    "seen": "With a pension at 65 and rent to everybody set by hand: 4,271 pounds of pensions and 5,844 by head in the last month of 1751. In 2023 pensions are the largest thing the state pays, 24,461 a month.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Town councils: rate, clerks, watch, water, drains, lamps, halls",
+    "page": "12, Towns",
+    "state": "full",
+    "seen": "Read council.rs and services.rs (16 services). In fifty years on planet 7 councils opened six water works, four town halls, a market hall and lamps, three water works fell to ruin for want of repair, and the council of Stenwood failed twice and its lenders lost 1,067 and 1,549 pounds. In the last round nobody had seen a council build by itself.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Lessons before any school law",
+    "page": "15; 13; 9",
+    "state": "full",
+    "seen": "Broken in the last round, when lessons ended within five months. Now they are sold every month I looked at, and in fifty years without an act those who can read go from 0.17 to 0.64 on planet 7 and to 0.64 on planet 5.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A school act that brings teachers and desks",
+    "page": "12, School; signs that it works",
+    "state": "full",
+    "seen": "Broken in the last round. I set school free to fourteen in February 1750 and lived eight years: places for town children 0, 0.28 after a year, 0.48 in 1756; those who live by teaching 338 to 2,213; high-school months 12 to 2,244 in thirty days; readers 16.8 to 22.1 in 100. Children are taught in the church from the first month. The second sign, clerks who learnt there, needs a longer run than mine.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A university that draws the young and keeps them",
+    "page": "13; 12",
+    "state": "thin",
+    "seen": "Read people/studies.rs. With all places paid by law from 1750 there was no student in eight years, and no graduate is told of in fifty years on two planets. Better in late years: from 1990 there are 16 students in the second year and 28 at its end, by themselves and with the real learning times, which nobody had seen before.",
+    "needs": "Find why nobody goes in 1750 to 1800 even where all is paid, and see one year of students through to their work.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "The learned trades of a late country: teachers' pupils, doctors, engineers, programmers",
+    "page": "15, 1950 to 2050; 9",
+    "state": "broken",
+    "seen": "Planet 7 from 1990, two years: lessons in thirty days 60,454 by the plan, 6,349 after a quarter and 4,305 at the end, with 40,000 wished for; one town child in three has a place under a law that sends all to sixteen. Engineers 80 to 11, doctors 1,951 to 1,240, nurses 8,295 to 5,920. Not one programmer lives there on any day, though every data hall asks for their hours. The programmers are on no list.",
+    "needs": "Programmers, and whoever else late recipes ask for, in the plan of the first day; then follow why learned people leave their trade in the first quarter.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Study that somebody pays for: engineers in works, a scholar in a rich house, evenings",
+    "page": "13, What hurries it and what holds it back",
+    "state": "thin",
+    "seen": "Hardly there in the last round, built now. Read works/study.rs and people/patrons.rs, both by a sum of their own. Rich houses keep scholars for 4 to 9 hours a day now and then in the 1750s and 100 to 360 in 1990, evenings count a fifth of all study, and an idea's card shows who looks for it. But one to four works of 1990 want an engineer for 4 to 13 hours a day and never have one, while engineers dwindle.",
+    "needs": "See why the engineer who is there is not hired by the works that asks for him.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "The list of ideas, 1645 to 2050, and none that changes nothing",
+    "page": "13, A first list",
+    "state": "full",
+    "seen": "268 ideas. A script over all facts finds none without a recipe, build, way or effect but the voltaic pile, which leads on. In the last round five did nothing; savings bank, turnpike trust, joint stock, sea cable and wireless now have a reader in the code. Nobody has seen the last two act, for no trial region has two towns that only the sea joins.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "How an idea comes and spreads: year, forerunners, goods in use, a town, and why there",
+    "page": "13",
+    "state": "full",
+    "seen": "Read coming.rs, seen.rs and hearing.rs. In fifty years 25 ideas came on planet 7, each with a reason: 'spinning_jenny: first in Greyclearing. Greyclearing makes or uses 42% of the region's yarn', 'steam_winder: first in Swallowcote, 20% of the region's rope'. On planet 5 the engine that turns a wheel came to Lianagrove in 1785 and all ten towns know it by 1799. The last round saw one idea in twenty years.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "From knowing to using, in the works",
+    "page": "13, From knowing to using",
+    "state": "thin",
+    "seen": "The rule is built and tells why not. In 1799 on planet 5 57 of 161 works go by the wheel engine and 17 of 25 by coke iron. But 0 of 105 works use a jenny (281 hands' work 'waits' for one, 25 has old plant that still stands), and the spinning mill and mule are known there and in no use; on planet 7 coke iron is used by none of 16. The four investigators are at this, so I stop here.",
+    "needs": "What the investigation of 16:30 says. Somebody has to make and sell the machines.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "The player's hand on ideas, and the card that shows who knows and who uses",
+    "page": "13, What the player sees and does; 18",
+    "state": "full",
+    "seen": "idea_year and teach, set in a file, did it on their day ('2020-01-11 ai_models: first in Eelbridge'). Pictures of the tree of 1750 and of 2021 and of three cards: what it waits for, who looks for it, what it leads to. uptake.rs draws both curves with the reasons why not.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Machines that get better by generations after 1990",
+    "page": "13, What an idea gives; 15",
+    "state": "full",
+    "seen": "Thin in the last round. Hours of common work by `matter --costs`, 1990, 2025, 2050: processor 2.9, 1.25, 0.34; memory chip 0.148, 0.041, 0.013; solar panel 2.18, 1.04, 0.34; server 33, 13.5, 3.3; current 0.69, 0.46, 0.09; lithium battery 0.31 in 2025 and 0.14. Fine chips, wide wafers, short light, thin cells and taller turbines are ideas with recipes of their own.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "What may be known after today, as a guess and a setting",
+    "page": "15, What the last decades are about",
+    "state": "full",
+    "seen": "Thin in the last round. AI models of 2022, then 2028, 2033 and 2040, a robot of all work 2032, layered cells, stacked chips. An hour of AI work costs 0.016 hours of labour in 2025 and 0.001 in 2035. The setting 'What nobody has seen yet' is a slider on the page where a game is begun (read in beginning.rs), and `coming::year_of` goes by it.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A works that stops for want of a clerk's program",
+    "page": "10 (its hands go on with what hands can do); 15, 2000 and 2025",
+    "state": "broken",
+    "seen": "Found now, on no list. Planet 5 from 2020: after sixty days 259 works name rented computing as what they lack, most of them doing nothing or a tenth. The data halls of all ten towns stand at a tenth for want of rented computing for their own clerks; on planet 7 power stations do. Cause: `cost::needed` (cost/src/run.rs line 284) says yes to every good that does not keep, so a helper that comes by wire (programs, AI work, clerks by wire) stops the run, where a machine without current is replaced by hands.",
+    "needs": "What only helps by wire is treated like current for a machine: hands do it. And no hall waits for what it makes itself, as was mended for power stations.",
+    "economy": true,
+    "size": "hours"
+   },
+   {
+    "piece": "What a works burns: one fuel for life, chosen though nobody sells it",
+    "page": "13, Old ways; 10; 15, 1900 to 2000",
+    "state": "broken",
+    "seen": "Planet 7 from 1900, two years: of the idle works 109 lack diesel, 54 natural gas and 136 current, among them bakers, brass founders and saw mills; 175 works closed in 1901 for want of something. From 1950 on planet 5 96 lack fuel oil, 82 petrol, 59 diesel. `cost::burnt` takes the cheapest fuel by its reckoned cost, also where nobody sells any, and the line keeps it for ever (works/sums.rs, 'burns the fuel its grate was built for'; month.rs only looks at other recipes). late_works speaks of small things that are lacking and not of this.",
+    "needs": "A fire is laid for what can be had, and a grate is changed when its fuel has been lacking for some weeks and another would pay.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Oil, petrol, diesel and current from 1950 on",
+    "page": "15, 1950 and 2000",
+    "state": "broken",
+    "seen": "Followed with `iso-run stuck` from 1990: a fifth to a third of all hours that wait for stuff wait for current, then diesel ('nobody makes it here; some is brought'). In 2023 eight of 207 mines and pits work, the gas well of 1,773 m has a tenth of a hand, a refinery thinks fuel oil brings 0.05 pounds where the town asks for 553 t in vain. In 1900 the chain does work: 85 in 100 homes have current and 87 lamps.",
+    "needs": "The two causes above, then the price of what is asked for in vain and never sold. Part of late_works, which has not begun.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "A country begun in a later year: its first day",
+    "page": "15, A later beginning",
+    "state": "full",
+    "seen": "Opened 1800, 1850, 1900, 1950, 1990 and 2020 on two planets, each in 20 to 170 seconds. 1990 on planet 5 opens with 481 km of motorway, 473 of tarred road, five airways and six pipelines; the paper has kept the closing of the old canals and railways. A picture of 2021 has a motorway round the town, towers, sheds, terraces and a river, and would be dated to within thirty years by anybody.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A country begun in a later year: living it",
+    "page": "15, One run; The eras",
+    "state": "broken",
+    "seen": "1800 and 1850 hold on planet 7 (235,300 to 237,300 and 320,900 to 321,400 people in two years). 1950 on planet 5: works 1,445 to 1,057, what a wage buys 1.30 to 0.58. 1990: bicycles, toys, clocks, furniture and tins are made at 0 to 3 in 100 of the plan after a year, and of 5,810 rows of houses begun 8 are finished. 2020 on planet 7: 876,800 people to 823,500 in four years, 36,300 deaths in 2023, works 1,274 to 625, six of eight banks shut, famine fever every autumn. Hunger is better than in the last round for 1900 to 1990; that the works stop is not.",
+    "needs": "late_works, with the three causes named above first.",
+    "economy": true,
+    "size": "weeks"
+   },
+   {
+    "piece": "The years 1750 to 2050 as one run",
+    "page": "15, One run",
+    "state": "broken",
+    "seen": "Better: two countries live from 1750 to 1800 and grow (189,600 to 340,700 and 296,900 to 465,700 people) where the last round lost a fifth in twenty years. A head makes no more by then. No year after 1799 has been reached by living with this program, and at 50 to 90 seconds a year 300 years take five hours or so.",
+    "needs": "The cause of the standstill, then a run past 1850, where railways, power looms and gas would have to come by themselves.",
+    "economy": true,
+    "size": "weeks"
+   },
+   {
+    "piece": "Robots in the works",
+    "page": "15, 2000 to 2050",
+    "state": "full",
+    "seen": "Seen for the first time. From 2020 founders set up robot works again and again ('industrial_robot would fetch £30.26 in Greyclearing and cost £8.39'), and in 2023 41 in 100 of the work of small works and 56 of middling ones goes by them. The sum of a founder names motors, aluminium, tools and a data hall beside it.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Wireless, television, telephone, smartphone",
+    "page": "15, 1900 to 2000; 13",
+    "state": "full",
+    "seen": "Thin in the last round, when broadcasting had no founder. 1950 on planet 5: 78 in 100 homes have a wireless and 68 television. 2020: '49,507 homes would have smartphone if there were telephone_net in Stenwood: that would fetch £0.053 and cost £0.0021', and somebody founds it. In 2023 41 in 100 homes have one and nine telephone or broadcasting works run.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Chips, computers and data halls",
+    "page": "15, 2000 and 2025",
+    "state": "thin",
+    "seen": "Recipes, plants and generations are there, and the small regions can make them now, which they could not in the last round. On planet 5 in February 2020 towns sell 162,000 memory chips and some 6,000 processors a month. But no works anywhere goes by rented computing in 2023, a processor sells for less than it costs in every town, and none of the ten data halls runs at more than a tenth.",
+    "needs": "The program that stops works, programmers, and then a look at who buys processors.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Work of AI models in a living country",
+    "page": "15, What the last decades are about",
+    "state": "broken",
+    "seen": "The facts are full: four recipes, helpers for clerking and for judging in trade after trade, lessons with a model. In the run from 2020 to 2023 the idea never came, since no data hall works. Taught to a town in January 2020 nobody took it up: the founder's sum is 0.0002 pounds of cost against 0.0004 of worth, and a minus of 2.3 million hours a month left to sell, so 'Few'. Not one hour of it has ever been sold in any run that I know of.",
+    "needs": "The two pieces before this one, a start in 2023, and a look at why the demand that is left comes out below nothing.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Antibiotics, vaccines and modern wards, from works to deaths",
+    "page": "15, 1950; 13",
+    "state": "broken",
+    "seen": "Recipes, dose and effect are full (health.toml, people/cures.rs). In life nobody gets any: 0 of 361,700 homes in 1951 and 6 of 338,300 in 2023, all others 'wait', while five works that should make them stand idle for want of current. Ward care in 1950 is sold for 25,000 to 35,000 hours a month and asked for in vain for 120,000 to 820,000. So in October 2023 the paper tells of smallpox in seven of eight towns, with 24 in 100 homes vaccinated.",
+    "needs": "Works of medicine that run. Then see deaths fall where the medicine is.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Lorries and containers",
+    "page": "15, 1950 and 2000",
+    "state": "thin",
+    "seen": "Some ten carriers with containers, the ship, the port and their idea of 1956 are in ways.toml and builds; lorries of six kinds. In 1951 no works of 628 has a diesel lorry of its own ('too dear' for nine tenths of the work). In 2023 all eight towns know the container and the table of users has no line for it. I did not see what merchants and carriers drive.",
+    "needs": "A figure of who carries with what, by tonnes, and a container that somebody uses in a late country that lives.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Motorways",
+    "page": "15, 1950 and 2000",
+    "state": "thin",
+    "seen": "481 km lie there when 1990 opens on planet 5, laid by the sum of what would have paid, and most journeys between towns are reckoned along them. Thoughts of new ones end with 'there already' 72 times and 'brings too little' 25. As in the last round nobody has been seen to lay one in a year that was lived.",
+    "needs": "A late country with traffic, then see whether anybody lays one.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Trams and buses in the streets",
+    "page": "15, 1900 and 1950",
+    "state": "thin",
+    "seen": "Buses run now, which was missing: 397 rides a day in Wulfcote in 1850, 687 in Lowfield in 1900, 3,580 in Wulfcote in 2021. Of trams I saw only one closed in 1970 on planet 5, laid by the opening; in 1900 the four works that could go by them wait.",
+    "needs": "See a council or company lay a tram in 1900, or say why it does not pay.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Toll roads and canals of 1800",
+    "page": "15, 1800; 12, Roads",
+    "state": "thin",
+    "seen": "Better: one road was surfaced for its tolls in fifty years, Eelbridge to Brightshaw in 1765 ('tolls should bring £823 a year'), where nobody had ever seen one. Councils and lords surfaced more than ten others on planet 5 and six on planet 7. No canal was dug on either in fifty years, and no carts of 1800 go by one in my run from that year.",
+    "needs": "Ask with `iso-run ways` what speaks against the best canal of 1790 on both planets.",
+    "economy": true,
+    "size": "a day"
+   },
+   {
+    "piece": "Old walls for new work",
+    "page": "15, 2000 (mills turned into flats)",
+    "state": "full",
+    "seen": "Told many times in every late run: 'The old walls of Barnworth in Stenwood are cleared out for something new: instrument_works. Nobody made wind_turbine there any more', and in 1789 a printer's house became a puddling furnace.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A paper that does not call bread new",
+    "page": "15, The first day",
+    "state": "full",
+    "seen": "Broken in the last round. The works still send 63 such lines in 1750, but the record drops what an old country has always made (record/told.rs, marks.rs `of_old`), and the page of 15 February 1750 is clean. It is even empty: 'Nothing worth a headline' for six weeks. `iso-run --news` still prints them all.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Laws that groups carry, a vote that widens, strikes, a seat for the player",
+    "page": "12, How a law comes; The player",
+    "state": "later",
+    "seen": "`law.voice` waits for politics in state/laws.rs, and nobody is told otherwise. The sums by which people would vote are all there now.",
+    "needs": "Politics, after the first release.",
+    "economy": true,
+    "size": "weeks"
+   }
+  ],
+  "proud_of": [
+   "Laws that hold only as far as somebody is paid to uphold them: on new land all 23 are kept among nobody, and in 1781 a road law lapses because there are too few judges to hear a case",
+   "The overseers' weekly round: the cheapest bread really on sale, what lies in the larder, what the landlord will fetch, and a rate that rises and falls within the week",
+   "A school act one can watch: from 0 to 48 in 100 town children with a place in six years, taught in the church from the first month",
+   "Every idea of fifty years with a reason one can read: the jenny comes to the town with 42% of the region's yarn, the steam winder to the one with the rope",
+   "Four generations of AI models, finer chips and thinner cells up to 2050, marked as guesses, with one slider for how fast the unseen comes",
+   "A founder who counts 49,507 homes that would have a smartphone if somebody ran the net, and founds it",
+   "The country of 2020 on its first day: motorway round the town, towers, sheds, terraces, and a paper that remembers which canals closed"
+  ],
+  "largest_gap": "The second half of the calendar opens beautifully and then stops. Begun in 1950, 1990 or 2020 a country loses most of its industry within one to two years, and from 2020 a sixteenth of its people in four; so AI work, computing by the hour, antibiotics and containers are complete in the facts and have never served anybody in a run. The brief late_works is waiting for this, but three causes stand on no list. A works is bound for life to one fuel, chosen by its reckoned cost where nobody sells it (109 works of 1901 wait for diesel). A clerk's program that nobody sells stops a whole works, power stations and data halls among them (cost::needed). And the government of 1950 owes a town of 6,600 people 9.4 million pounds for ever because of one month's price, which draws a tenth of all coin into that town's chest. Two of the three are hours of work and the third a day.",
+  "ready_to_tune": false,
+  "why": "Laws, relief, councils, schools and the coming of ideas are full now and were seen at work; nearly everything the last round called broken or missing in them is mended. Their numbers could be fitted for 1750 to 1800 without waste, but for what a head makes, which the investigators have. From 1900 on nothing should be fitted: prices, wages and taxes there come from works that wait for a fuel nobody sells, and in 1950 from one town's false claim.\n\nWhat a player who begins this evening stumbles over first, in my part. In 1750 little: a red 'Kept among 91%' beside laws that ask nothing of anybody, and a paper without a headline for six weeks. Whoever chooses a later year, and the page offers any up to 2020, gets the best picture in the game and within eighteen months a paper full of failing banks, 'Firewood gives the region more heat than natural gas now' in 2021, famine fever each autumn and smallpox in 2023. Version 0.13.0 has gone out while I looked (commit c036c418). I would write beside the choice of year that countries after about 1900 do not hold yet, and mend the three causes for the next version.\n\nHow I looked: the common printouts, then some fifteen runs of my own on the small regions of planets 7 and 5, one at a time with four threads: six laws by hand for two years, a school act for eight, starts in 1800, 1850, 1900, 1950, 1990 and 2020, new land for three years, and pictures of the pages in 1750 and 2021. One luck each, so sizes may differ elsewhere; the three causes I also read in the code. My printouts are in C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/out.\n\nWhat I could not see: any year after 1799 reached by living, the whole region from a late year, a sea cable or wireless between two shores, clerks who went to school under an act, a law on kept work biting on machines, and what merchants drive. I did not look at what the fifty-year investigators are at. The run from 2020 on planet 5 lasted only sixty days; the four years are planet 7's."
+ },
+ {
+  "label": "what the player has",
+  "pieces": [
+   {
+    "piece": "The frame of the game: rail, one panel with its trail, date and speed, maps, timeline, find box",
+    "page": "18-the-screens.md, The frame of the game",
+    "state": "full",
+    "seen": "Walked 25 pages and cards of a game of August 1753 at 1600x900 and others at 1280x720 with the program's own check. It found nothing wrong except one false alarm (a law's answer is called 'None'). The two faults of last round, names of two lines on the row below, did not come up. In the manager's walk of Averil one town name was cut short on the page of towns ('Orchardbourne'). The page of goods still has a small overlap: 'months' under the amount of Care lies on the next row.",
+    "needs": "Units that do not wrap in the list of goods; room for long town names.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Pages of goods, towns, people, money, government and rules",
+    "page": "18-the-screens.md",
+    "state": "full",
+    "seen": "Opened each and read it filled. Money has income over time, what people are paid for and where the coin lies. New since last round: a law shows among how many people it is kept ('Kept among 97%') and whom another answer would suit. As good as last round, and fuller.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Cards of whatever can be clicked: town, works, firm, bank, project, open land, ore, good, group",
+    "page": "18-the-screens.md, Choosing a thing",
+    "state": "full",
+    "seen": "Opened all of these. The bank takes its interest apart into savers, owners, losses, clerks and till. New since last round: works that are gone answer. I opened two of them in 1766 and read 'Gone', the last twelve months, the founder's sum of September 1757 and what had happened. Slips: a works called 'Holllow' (works/src/names.rs joins 'Holl' and 'low'), and one bank list that mixes '0.1% a year' with '1 in 1,300'.",
+    "needs": "No 'Holl' before 'low'; shares below a tenth of a per cent written one way.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The card of a road, canal or railway",
+    "page": "18-the-screens.md, Choosing a thing",
+    "state": "full",
+    "seen": "Thin last round, really there now. 'Dirt road, Stenwood to Torhaven', 39 km: two ends, owner, traffic each way, fullest stretch, and 'a tonne pays £0.64 by it, without it £3.43 over 46 km'. In 2015 it also lists what the road carries. One false line: a motorway of the opening of 2015 says 'Built for: Nothing: put there by hand', because card_way.rs:104 says that whenever no bill is known.",
+    "needs": "Say that no bill is known, and keep 'by hand' for the player's own.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "A street: who lives there, rent, houses, owners",
+    "page": "18-the-screens.md, Choosing a thing",
+    "state": "full",
+    "seen": "A stand-in last round. A street in Swallowcote now lists its 218 tenants by group with their rooms, what a room costs them, its place among 21 streets, 64 terraced houses of 1598 to 1731, and who owns them. By the second reader's report it reads the leases; I only read the card.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "One group of people: what it changed to when something grew dear",
+    "page": "18-the-screens.md, the People page",
+    "state": "thin",
+    "seen": "Better than last round. The card of the farm hands of Torhaven says 'What Torhaven gave up when it grew dear: tobacco, 45 t a year, now 34 t, 2.08 times as dear, nothing came in its place'. It tells of the town and not of the group, because nobody writes down which group bought what (OPEN.md says so).",
+    "needs": "people keeps the goods of each want by group for a year or two.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "Tooltips inside tooltips",
+    "page": "18-the-screens.md, Tooltips and words",
+    "state": "full",
+    "seen": "Rested on 'On its land': value, line, sentences, 'On the map', and it locked. It gives 52,208 where the card says 45,657, and explains it: the line counts the town as well. I did not open a second tooltip out of the first.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "An earlier day told truly: card, line, map, news",
+    "page": "18-the-screens.md, Time; 19, Signs that it works",
+    "state": "full",
+    "seen": "Broken last round, really mended. Went back to April 1751: 6,363 people on the card at once ('Of April 1751, as it was written down. The rest is of December 1751') and 6,363 again when the month had been lived ('Everything here is of April 1751'). Also tried a year whose months are gone, July 1752 seen from 1766: 6,575 first, for the year, then 7,018 for the month. The news stops at the day on show.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Two histories side by side, with coin histories",
+    "page": "18-the-screens.md, Two histories; 21",
+    "state": "full",
+    "seen": "Brought 6,550 people to Greyclearing by clicks and compared. Ten months later: people +8% (chance ±1.2%), real wage -27% (±11%), rent -30% (±20%). That is the first time a change was seen standing clear of chance. Until the other histories have caught up, some minutes on four threads, the same table says 0% in every row, because it tells of a day before the edit under the words 'As of 1753' (compare.rs). The month in 'as of', asked for last round, is still missing.",
+    "needs": "While the common day lies before the edit, say 'catching up' and show no zeros; the month in 'as of'.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Editing on the card of the thing, now or later",
+    "page": "18-the-screens.md, Changing the world",
+    "state": "full",
+    "seen": "The town's card offers eleven edits (rename, coin, goods, people, harvest, teach, forget, forbid trade, public building, way, close), each now or in 1, 10 or 50 years. 'As many again' was done, and stood on the page of edits and on the timeline. Rivers, hills and roads can be renamed now by the report; I did not try it.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Taking back an edit",
+    "page": "18-the-screens.md, Changing the world",
+    "state": "full",
+    "seen": "'Take back' after four and a half months: the page was empty and the game said 'Going back to December 1753' while it lived the months again. I did not see the question that comes before whole years are lived again.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Map views laid over one another, with keys",
+    "page": "19-the-map-views.md",
+    "state": "full",
+    "seen": "view --maps lists 71 (59 last round): larders, fear of hunger, frights, who hears whom, goods on trust and fear of loss are new. Laid price, where wheat goes, moving, traffic over deposits, rent and kinds of way. All were readable, and the key says how much is drawn.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Flows that leave the window end in an arrow with the town's name",
+    "page": "19-the-map-views.md, Flows",
+    "state": "full",
+    "seen": "Missing last round. On the map of moving from 45 km the arcs end at the edge with arrows named Torhaven, Stenwood and Dunerwood.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "An area drawn on the map counts as a place",
+    "page": "19-the-map-views.md, How a view explains itself",
+    "state": "thin",
+    "seen": "Missing last round, there now: I drew a box and got people, fields, grass, beasts, rent, works, what they make, and a line since 1750. But a town counts only if its middle lies inside (screens/src/area.rs, sums): my box held the eastern half of Greyclearing and said 5 people, 0 in towns. It is not in the large graph at the foot of the window.",
+    "needs": "Count a town by the share of its streets inside the line, or say that one is cut through; the area in the large graph.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The cut through the ground",
+    "page": "19-the-map-views.md, The slice",
+    "state": "full",
+    "seen": "Key C at Greyclearing: layers in their colours with names and depths (galena at 771 m, limestone, schist, basalt to 3,000 m), depth times 1, 2 or 5, and undiscovered ore as a switch. I did not look again at the shaft that began below the ground last round.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Another year beside this one, twelve pictures of a view",
+    "page": "19-the-map-views.md, Time on the map",
+    "state": "full",
+    "seen": "Put June 1756 beside June 1766 on the map of rent: one line down the middle, the old year on one side, and the ground plainly dearer now. The buttons for twelve years and for a picture are there; I did not press them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Graphs",
+    "page": "19-the-map-views.md, Graphs",
+    "state": "full",
+    "seen": "Largest towns with January 1750 behind them, and trades as shares over sixteen years, both good to read. But the page of graphs opens on 'Prices from one start', which needs a chosen good, and shows an empty sheet with 'Choose a good, or put a star on some' (screens/src/pages/graphs.rs, page). That is what everybody sees on the first click.",
+    "needs": "Begin with a graph that has something to show, or with the largest goods when none is chosen.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Goods: ranking, card, chain",
+    "page": "18-the-screens.md, Goods",
+    "state": "full",
+    "seen": "The ranking has made and used bars, price and want. Bread in Greyclearing: price beside the region's, 'It costs as much in Swallowcote, and no town near by has it for less' (new), who makes it, where it goes, cost to make. The making of a town: 6 of 43 flows, 99% of the value.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ideas as a tree by years",
+    "page": "18-the-screens.md, Ideas",
+    "state": "full",
+    "seen": "The tree of 1753 flows downward by years, with pictures and 'In every town', 'In 1 of 5 towns', 'Within reach', 'Not before 1764'. I did not open the lines this time.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "News: what has happened, told truly and weighed",
+    "page": "18-the-screens.md, News and stories",
+    "state": "thin",
+    "seen": "Better than last round: no 'first cart' in the paper, a flood is told in few words, a merchant's failure names its cause. But it says something false in the first year of the first ready planet: 'High water at Eelbeck, 89 ha of fields under water, 839 houses lost'. Not one of them was lost. building/src/walls.rs counts every house in a low street, cost/src/flood.rs says that below a metre walls get wet and stand, and the printed runs show rises of 15 to 22 cm and £150 to £300 of damage for hundreds of houses. The word 'lost' stands in words/en/record.toml:552 to 554, and '1 bridges' beside it. Floods are also weighed as if those families had lost their homes. The rest of the page is mostly prices ('The price of manure is 170 times the usual').",
+    "needs": "'houses in the water' in place of 'lost', and falls told apart from wet walls; a flood weighed by what it cost; a price told once and not at each swing.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "The story of a town",
+    "page": "18-the-screens.md, A story",
+    "state": "full",
+    "seen": "Thin last round, when nobody had read a cause. I lived sixteen years, and the story of Greyclearing now reads: at its lowest in 1760, 5,313, and it rises from then on, for it sold more oxen (63 a year before, 870 after), Stenwood bought them, a dirt road opened in 1758, and more came than left. The first years are told by the month.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The region's chronicle",
+    "page": "18-the-screens.md, News and stories",
+    "state": "thin",
+    "seen": "First year beside the last in fifteen rows, a graph, great events by decade. Of the eight great events of 1750 to 1766 four are 'The price of vegetables is 0.084 of the usual' and the like, twice with 'The record does not show why'. Smallpox, famine fever and the floods are not among them. Full on paper last round; read with real years in it, it is not what a history would keep.",
+    "needs": "A swing in the price of one garden good is no great event; sickness, hunger and towns come first. That prices swing twentyfold is for the economy.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Planet page: making, naming, keeping, picking a region",
+    "page": "18-the-screens.md, The planet page",
+    "state": "full",
+    "seen": "Averil in the manager's pictures: globe with the region's frame, rows of small planets beside the settings, climates and ores of the region, ages along the bottom. I watched another begin ('Age 1 of 10, the plates move'). Seven settings still have no small planets, as last round.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Ten ready planets, and a first game that starts in seconds",
+    "page": "18-the-screens.md, Notes, kept games, settings",
+    "state": "thin",
+    "seen": "The ten stand on the first page with pictures and two sentences each. A ready planet is still made on the player's computer when it is first clicked: a full planet took me 193 seconds on four threads of a full computer, and the plan of the region comes after it. The program can now carry the planets made (iso-run ready, windows.ps1 -Planets, 2.6 GB for ten), but the packs of 0.13.0 are 25 to 92 MB, so they go out without them.",
+    "needs": "One ready planet, or better one region already begun on it, in the pack (Averil is 267 MB), or as a second download.",
+    "economy": false,
+    "size": "a day"
+   },
+   {
+    "piece": "Surprise me",
+    "page": "18-the-screens.md, The start page",
+    "state": "full",
+    "seen": "Typed 'blackford': number 299682, a planet formed, a region began, and the card asked 'Coal: none. What do people burn once the near woods are cut?' with its pages and maps, 'Take it back' and 'Compare'. Four minutes from the word to the question. For the first seconds after the start, while the program works out 'what can be made of what', Go and New game do nothing.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Start page, kept games, settings, credits, what's new",
+    "page": "18-the-screens.md",
+    "state": "full",
+    "seen": "The last game plays its own past behind the page, with a harbour, orchards and the coast in turn. Continue took half a second into the game, with no hole on the way. Settings: text to 200%, light or dark, inks told apart, quality, pictures a second, hills, loudness of each kind of sound. Notes still show their picture as a small sign only (notes.rs:40), as last round.",
+    "needs": "The picture itself beside the note.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Saves that go on as they were left",
+    "page": "21-what-it-must-carry.md",
+    "state": "full",
+    "seen": "Opened my games some ten times on the day they were left, with edits and comparison kept. The test of a reopened game against one that never stopped is part of check --all, which passed on Windows, Linux and a Mac. Games of 0.12 do not open, as Stella allows.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The same history on every machine",
+    "page": "21-what-it-must-carry.md",
+    "state": "full",
+    "seen": "New since last round: the build of 25 December lives the small region of planet 7 for a year on all three systems. By OPEN.md every printed figure is the same, and only the Mac's fingerprint differs, probably by the sign of a nought. I read the log of the run and not the figures.",
+    "needs": "One fingerprint for all systems.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "A year passes in under six seconds",
+    "page": "21-what-it-must-carry.md, What the player is promised",
+    "state": "thin",
+    "seen": "Better: by SPEED.md a year of a small region costs about a third less work than two days ago. The region a player really gets has a million people. SPEED.md had 14 to 20 seconds a year for one like it on eight undisturbed threads. On this full computer the manager's walk took 19 seconds from late February to mid June of Averil, about a minute a year. At fifteen seconds three hundred years take over an hour, and later years are heavier.",
+    "needs": "What page 21 asks: another three times. SPEED.md says that no single place is left to cut, so it needs a change of method, such as who trusts whom.",
+    "economy": true,
+    "size": "weeks"
+   },
+   {
+    "piece": "A picture that never stutters, and nothing that jumps",
+    "page": "21-what-it-must-carry.md; 16-the-look.md, How it changes",
+    "state": "thin",
+    "seen": "New since last round: patches change over softly. I filmed a map being laid on and the eye jumping from 2.5 to 60 km and back, and saw soft changes and no hole. Cost: over a town of 1754 at 1280x720 on an RTX 4090 in a full computer, 16.6 ms in the middle, 25 for one in twenty, 41 at worst, against 6.3 standing still. The notes of 0.13.0 say themselves that it got slower. A middling card has still never been tried.",
+    "needs": "Only one of two changing patches in the shadows; a measurement on a middling card.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Sound: beds and events mixed from what is in view",
+    "page": "16-the-look.md, Sound; 17, group 14",
+    "state": "full",
+    "seen": "56 sounds made by rules, all of them played to nobody without clipping in the smoke test on three systems. I read again how the mix is drawn from the view (scene/src/heard.rs). None is a stand-in: every one is made for its name, and a recording would take its place. I cannot hear.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "The look of land and towns",
+    "page": "16-the-look.md",
+    "state": "full",
+    "seen": "Taronmeet in rain in February and under deep snow with a frozen river in June (it lies in the south), a harbour of 1754 with ships at the quay, orchards, a town of 2015 by day and by night with lit windows. All by one hand, and I would put any of it on a box.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Drawn pieces: houses, works, public buildings, vehicles, ships, plants, animals, people",
+    "page": "17-the-assets.md",
+    "state": "full",
+    "seen": "Held the triangle counts of the drawn showroom against the bare blocks for some 730 pieces. Three are still blocks: the stump of a felled tree, the log stack, and bees (living.rs:252 returns nothing for the first two).",
+    "needs": "A stump, a log stack and a beehive.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Things of the first list that nobody has drawn",
+    "page": "17-the-assets.md, groups 1, 2, 7 and 11, the columns called First",
+    "state": "missing",
+    "seen": "The same as last round, searched again in kit, scene and draw: no playing field, allotments, motorway junction, coal drops, glacier on the region's land, wake behind a ship or dust. I also found no garage and no wires over an electric railway. The motorway of 2015 simply ends at the edge of the town. No row of the roadmap names them.",
+    "needs": "Some nine small pieces of drawing; the junction, the wake and the wires will be missed most.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Cars in the later centuries",
+    "page": "17-the-assets.md, group 8; 16, What moves",
+    "state": "broken",
+    "seen": "Cars, car parks and petrol stations are drawn and laid out by the code, and no lived country shows any. In April 2015 I found not one in the streets of the largest town from 700 m or 220 m; the card of the motor car says 'Nobody sells it', 0 made. OPEN.md knows that nobody has a car in any year. The picture has a fault of its own as well: index.rs:233 takes the cars people own from what was sold this month times twelve times the years a car lasts, so one month without a sale empties every street.",
+    "needs": "Cars that somebody makes and buys (OPEN.md); and for the picture, what people own and not last month's sales.",
+    "economy": true,
+    "size": "days"
+   },
+   {
+    "piece": "Work in the fields, to be seen",
+    "page": "16-the-look.md; 17, groups 3 and 9",
+    "state": "full",
+    "seen": "Missing from main last round, in now (scene/src/fields/work.rs, crops.rs). In my films of 1753 and 1754 fields go from brown to green to gold in bands, with ricks in the yards. I did not go near enough to see a team at the plough myself.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "Traffic in proportion, and following one cart",
+    "page": "16-the-look.md, What moves",
+    "state": "full",
+    "seen": "Carts, ships at the quay and marks along the roads are in the pictures. I did not follow one again; last round did.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A film of a town through its years",
+    "page": "16-the-look.md, Pictures without a person",
+    "state": "full",
+    "seen": "Missing last round. The button on a town's card took five pictures of Greyclearing, 1750 to 1754, along one slow walk in the same light, and wrote a page that plays them. The whole script, film included, took 44 seconds. In a wet summer it rains in all of them.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   },
+   {
+    "piece": "A showcase land with a district for each of ten climates",
+    "page": "17-the-assets.md, group 4",
+    "state": "missing",
+    "seen": "Nothing in the code, as last round. The page puts it under neither First nor After.",
+    "needs": "A decision. I would put it after the first release: the ten ready planets do most of its work.",
+    "economy": false,
+    "size": "days"
+   },
+   {
+    "piece": "Versions for Windows, Mac and Linux",
+    "page": "01-the-game.md, What the first complete release holds",
+    "state": "thin",
+    "seen": "Much better than last round, when the Mac one had never run. The log of the build of 25 December: all three were built, passed all 39 tests of that version, made a picture of the land and lived a year. The packs of 0.13.0 are attached to the draft release. No person has opened the window on a Mac or on Linux, and the notes say so.",
+    "needs": "Somebody who plays ten minutes on each; signing, if the warnings are to go.",
+    "economy": false,
+    "size": "hours"
+   },
+   {
+    "piece": "Physics screen, music, other languages",
+    "page": "01-the-game.md, What comes after it; 18, The physics screen",
+    "state": "later",
+    "seen": "Left for later by the pages. A file of words for another language can be begun from the settings.",
+    "needs": "",
+    "economy": false,
+    "size": "none"
+   }
+  ],
+  "proud_of": [
+   "An earlier day is told truly now: July 1752 seen from 1766 is lived again behind the picture, and a line over the card says which of the two one is reading",
+   "The story of a town gives its reasons: oxen sold to Stenwood, a road opened in 1758, more came than left. Nobody could read one before, because no game had lived so long",
+   "Two histories with five coin histories: 6,550 people brought to a town, and ten months later the wage 27% lower, where chance makes 11%",
+   "A road as one thing from town to town, with what it saves against the way one would take without it",
+   "Surprise me: a word becomes a planet, a region and a question about coal in four minutes",
+   "The land itself: a frozen river in June in the south, a harbour in the rain, a city of 2015 by night",
+   "71 map views in one key, with arrows that say where a flow goes when it leaves the window",
+   "Of some 730 drawn pieces three are still bare blocks",
+   "The game is built, tested and photographed on Windows, Linux and a Mac"
+  ],
+  "largest_gap": "The paper and the chronicle. They are what a player reads first to learn what happened, and they say something that is not so. In the first year of the first ready planet the front page has 'High water at Eelbeck, 839 houses lost', and not one house fell: 15 to 20 cm of water stood in the streets and hundreds of houses together took some £200 of harm. The same line comes several times a year in every game with a river. The chronicle of the first sixteen years names the price of vegetables and fruit four times among its eight great events, and leaves out smallpox and famine fever. The word 'lost' is an hour's work (words/en/record.toml:552 to 554, building/src/walls.rs) and could still go into 0.13.0; the weights are another few hours. The largest thing that hours will not mend is speed: the region a player gets takes far longer for a year than the six seconds of page 21.",
+  "ready_to_tune": true,
+  "why": "This part is a full implementation and I would be proud of it. Of 41 pieces 29 are full, 8 thin, 1 broken, 2 missing and 1 comes later. Last round it was 29, 6, 1 and 6, with 1 stand-in. The counts hide the progress: earlier days (broken then), the street (a stand-in), the road's card and the story (thin), and arrows, film and work in the fields (missing) are all really there now, and the area is there but thin. I saw all but the field work by using them. No large feature is missing. Colours, loudness, camera and speeds could be fitted now. The weights of news and great events should wait until prices stop swinging twentyfold, or they will be fitted to that.\n\nWHAT SOMEBODY WHO BEGINS THIS EVENING STUMBLES OVER, in this order:\n1. The wait. A ready planet is made on the spot (193 seconds for me on four threads of a full computer), then the region is planned. It is pretty to watch and says what it does, but page 18 promises seconds.\n2. The paper says 'Nothing worth a headline' for the first three months, and then that 839 houses were lost, which is false.\n3. The largest town shrinks before their eyes (by a third on Averil, as the notes say; from 17,472 to 15,757 in the first weeks of my Surprise game).\n4. The pace: about a minute for a year of Averil on this full computer.\n5. The page of graphs opens empty, and a comparison says 0% in every row for minutes after a change.\nPoints 2 and 5 are hours of work.\n\nWHAT I COULD NOT SEE: the window under a hand, sound by ear, a middling graphics card, Mac and Linux by eye, the chronicle after 2050, and any late year that was lived and not opened from a plan. My picture of 2015 is three and a half months after such an opening. Most games were the small region of planet 7 on four threads. The first minutes on Averil I judged from the manager's pictures of this morning in D:/WS/isostate-work/scratch/manager/look013.\n\nTWO LIMITS PASSED: I lived one game for sixteen years, to June 1766, because no common run shows a story or a chronicle, and once a small walk ran while another reader's run was going. One picture of houses standing in the sea came from a shelf on which I had mixed two games by mistake. I could not repeat it with a clean one, so I do not count it as a fault.\n\nMy pictures and scripts are in C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/player and in the folders a to h beside it. Paths of code are under C:/Users/wilso/Documents/GitHub/isostate/crates."
+ },
+ {
+  "label": "the way of working",
+  "goes_well": [
+   "Finished pieces do not lie about. The merge follows the last commit of a branch by 3 to 18 minutes for the nine pieces of 25 December that I timed (houses_finished 08:03 to 08:15, first_bread 08:04 to 08:13, corn_over 07:38 to 07:55, fear_and_hope 06:08 to 06:17). All 17 ready/* tags are in main. merge-1, main and origin/main stood on the same commit (c0460b4a).",
+   "Most of what the last round asked for has been done. Treaties on a branch have a name and get their number at the merge, and no number stands twice in TREATIES.md. Builders leave world::FORM alone (42 on main; heard_hope has not touched it). Smoke tests write into a folder with the number of their process. 'Many cores are free' is out of the brief, and the share is 4 threads and 6 jobs.",
+   "main merges without a clash into every running branch. I tried heard_hope, own_masters, fifty-coin, fifty-goods-new and fifty-ideas with git 2.56. Only fifty-land clashed, in three files, and its owner committed that merge at 08:57 while I looked.",
+   "Every one of the eleven reports of the last wave that I opened has a part 'refuted' or 'still wrong' by the second reader, with real finds: a season counted twice in first_bread, and in quick_shops the books by which merchant houses are judged. The second look goes on earning its time.",
+   "I found hardly any tuning. In the given.rs files since the last round guesses were mostly replaced by numbers that were read, with their source beside them, or by rules. I read a part of that diff and the subjects of the commits, not all of it. One case comes near, see below.",
+   "Investigators pass their trials on. fifty-goods runs the patches 'crumbs' and 'yards' of fifty-coin under their own names (crumbs-of-fifty-coin.patch) and did not write its own.",
+   "The load is better than in the last round. All 48 threads are still at 89 to 100 in 100, but 0 to 47 threads wait where it was 86 to 163. Nearly every long run uses one thread, as BUILDERS.md asks. Memory (185 of 256 GB free) and disc (D 2.2 TB free, C 103 GB) are no worry, and Defender has logged nothing in 30 hours.",
+   "The merged program was proven before the version: 43 of 43 smoke tests in 149 s, eight countries to 1756, and later years on planets 1, 2, 3, 5 and 7."
+  ],
+  "goes_badly": [
+   {
+    "what": "The figures in the roadmap were written before the merged program had been measured, and part of them does not hold for it.",
+    "evidence": "Row 0d says the cool country keeps 378,000, 384,000 and 377,000 after seven years. Those are the runs of corn_over alone (scratch/manager/lives/four-cornonly-c-1, c-2, c-6: 377.4, 384.3, 378.1). The commit with that row is from 08:15; the runs of all four pieces together were written afterwards (c-6 at 08:27). They say 394.8, 385.6 and 345.0. With luck 6 there are 54,800 deaths in 1755 and 28,800 in 1756, from 405,700 people in 1753. The mean is much the same (375 for 380) and better than before corn_over, but one country in three has a heavy dearth. Also on no line of the roadmap: planet 3 from 1900 has 65,800 hungry of 760,300 in 1901, its second year (four1900-3-1.csv).",
+    "change": "Write the figures of a row only from the merged program, with the commit beside them. Let the script that makes the runs (night11.sh, lives.sh) write the table itself. Put the two findings above into rows 0d and 0e now. Let later.sh live two years, since the second is the one that goes wrong."
+   },
+   {
+    "what": "heard_hope and own_masters have the same files open, and nobody sees it, because own_masters has committed nothing yet.",
+    "evidence": "The copy of own_masters has 29 changed files uncommitted and no commit of its own. Twelve of them are also changed in heard_hope: board/pages.rs, people/{group,passing,placed,purse}.rs, works/{begin,hear,lib,memory,month,page,year}.rs. git merge-tree says 'no clash' only because it cannot see uncommitted work. The brief of own_masters still says 'bold_founders has their files open, so agree with whoever has it'; that piece has been in since 04:39. HANDOVER.md puts own_masters after heard_hope.",
+    "change": "Send heard_hope to its second reader and merge it first; it has 11 commits and main is in it. Tell own_masters which twelve files will change under it, and to take piece/heard-hope in as soon as the second reader is done. Ask it to commit what compiles. Before a piece starts, compare the files its brief names with git diff --name-only of every running branch."
+   },
+   {
+    "what": "Four investigators each built the same tool in the same half hour.",
+    "evidence": "Putting a country away and going on from it was written four times: fifty-ideas at 07:00 (--keep, --take), fifty-coin at 07:01 (--keep-at, --game), fifty-goods at 07:05 (--keep-at, --take-up; this one is in main as ready/fifty-goods-1), fifty-land at 07:25 (--keep, --game). They differ in what 'another luck' means: one moves a coin (EditWhat::OneCoin), one calls turn_the_luck, one calls set_out. Pairs of these branches clash in alone/run.rs and alone/setup.rs, some in smoke.rs and world/lib.rs too. fifty-coin and fifty-ideas have gone over to the version in main since; fifty-land merged it at 08:57.",
+    "change": "Before an investigation begins, whoever starts it asks what all sides will need and has it built once, on main. For this one: keep only the version in main, and say in one line which way of changing the luck counts, or the judge will compare runs that are not alike."
+   },
+   {
+    "what": "The ground moved under the investigators in the middle of their measuring.",
+    "evidence": "They began on the main of about seven o'clock. At 08:15 the workbench, corn kept over, bread for 1900 and houses had all come in, and all four then took main in, between 08:25 and 08:57. Their scratch folders now hold results of both programs side by side: iso-base and iso-new in fifty-goods, jobs-oldmain.txt and iso-n1 in fifty-ideas, base*.exe in fifty-land. The judge is to weigh causes against each other, and those four pieces change what is made and eaten.",
+    "change": "Let the judge use only runs of one named commit (c0460b4a or later) and run the leading causes again on it. Next time an investigation is given one commit and stays on it to the end; the judge alone tries the result on the newest main."
+   },
+   {
+    "what": "Our pages have grown past what anybody can read, and every builder is told to read them.",
+    "evidence": "In 29 hours OPEN.md went from 7,900 to 36,200 words and TREATIES.md from 6,600 to 21,500 (234 treaties). The briefs are 30,500 words, most of them for pieces that are in. The 53 reports come to 230,600 words, where the last round counted 40,000 in all. The brief sends each builder to BUILDERS, ROADMAP, ARCHITECTURE and TREATIES first, about 32,000 words, and to OPEN.md for what is weak. OPEN.md was touched by 213 commits since the last round, more than any other file. Its title is still 'Left open after the mending of 22 December 2026'. The roadmap promised on 24 December to sort it by crate and clear it 'once the second wave is in'; that has not been done.",
+    "change": "Give this one person and half a day before the next wave. OPEN.md: one or two sentences an entry, sorted by crate, figures left in the report that has them, whatever is mended struck out. TREATIES.md: sorted by crate, with a general part, so that a builder reads his own. Briefs of pieces that are in go out of missing-pieces.js. A report gets a head of ten lines, and only that is meant to be read by others."
+   },
+   {
+    "what": "What reports leave open still gets lost.",
+    "evidence": "The last round named things that stood on no list. I searched OPEN.md, ROADMAP.md, TREATIES.md and the briefs for some of them again. On none of the four: an owner who pulls down an empty house, straightening a river, the charge for an empty till, the game's emblem. Care homes stand only in a brief, theft only in a brief and two treaties. I searched by words, so an entry worded otherwise may have escaped me.",
+    "change": "Put these six into OPEN.md or strike them out with a reason. At each merge print the lines under 'left' and 'still wrong' of the report beside the place where each was put; a line without a place holds up the note in the roadmap, not the merge."
+   },
+   {
+    "what": "The page for whoever takes over is out of date in the places that say what is going on.",
+    "evidence": "HANDOVER.md: the table is headed 'State on 25 December, one in the night' and does not name own_masters or bread_moves, which are running. 'The order' still has bold_founders, fear_and_hope, corn_over and first_bread as being built, and all four are in. It says the whole zoom-out 'has not gone round since 24 December' while it is going round.",
+    "change": "Take the state out of the prose. One short table, written anew at each merge by the script that merges: piece, branch, since when, files that are its own."
+   },
+   {
+    "what": "The page the public reads first says something about the game that is no longer true, on the day of a release.",
+    "evidence": "README.md, last changed on 25 December at 01:38, says under 'What is not right yet' that people eat what nobody took out of a larder, that with it mended the country starves, and that the game 'says nothing true about hunger'. feeds_itself came in at 00:32 and the country grows. It also says two in five hands have no paid work after twenty years; the runs of today have 6 to 10 in 100 after seven years, and 17 and 13 after fifty in fifty_years.md. When I looked, the program still called itself 0.12.1 (Cargo.toml and the start page) and there were no notes for 0.13.0 in packing/.",
+    "change": "Before packing: write these README points anew from today's runs, raise the version, write the notes and the lines of What's new, and say that games of 0.12.1 do not open (FORM has changed). Name what is wrong now instead: a head makes no more after fifty years, dearths of one town at a time, and countries begun in 1900 that go hungry in their second year."
+   },
+   {
+    "what": "What a player who begins this evening stumbles over first.",
+    "evidence": "From the manager's pictures of a new game on Averil (scratch/manager/look013) and the common runs; I did not play. (1) June 1750 lies under deep snow and the fields are ripe in February. The region seems to lie in the southern half of the planet; I did not check its latitude, and I found no word on the screen that says so. (2) After half a year the page News says only 'Nothing worth a headline'. (3) The main trade of the largest town of the country is given as firewood, and so it is for four of 17 towns. (4) Time: SPEED.md has 14 to 20 seconds for a year of a whole region on a quiet computer, the README half a minute, so 300 years are more than an evening even if the years did not grow longer, and they do. (5) Whoever begins in 1900 or later meets a poorer second year: the real wage falls from 1.32 to 0.68 (planet 5, 1960), from 1.30 to 0.58 (planet 5, 1950) and from 0.80 to 0.40 (planet 3, 1900). In 1990 planet 5 goes from 1,240,000 to 1,200,000 people in one year with only 3,300 more deaths than births; the rest must have left. (6) Later, that nothing gets better: that is what the four investigators are at.",
+    "change": "For today: a word beside the date when the region lies in the south ('winter here'), one line of news for the first months (who lives here, what the town is known for), and firewood left out as a main trade when something else is sold beyond the town. In the notes advise beginning in 1750 and say how long a year takes. Give the second year of a later start to late_works, with the figures above."
+   },
+   {
+    "what": "One number was put back because runs came out better with it.",
+    "evidence": "Commit 845ef5bb (24 December, 23:18) lets a works begin with eight weeks of coin and four of stuff again, 'and it is written down that this is too much'. Beside a real reason (the coin and corn would have gone to nobody) it gives 171,700 alive beside 173,900 at the end of 1751. It is told openly, and it is the only case of the kind I came upon.",
+    "change": "Leave it, but put it on a short list 'to be taken out again' with the condition: when the plan of the first day says where that coin and corn lie. Otherwise it becomes one of the numbers nobody dares to touch at tuning."
+   },
+   {
+    "what": "Programs, folders and branches pile up.",
+    "evidence": "The scratch folder of the manager holds 42 programs of some 72 MB each and weighs 7.7 GB, fifty-ideas 7.0, fifty-goods 5.0, fifty-coin 4.2, although the brief asks for trial planets and programs to be deleted. The target of the merge copy is 14.1 GB. C has 222 folders isolated-state-* in Temp, 555 MB: since each smoke test writes into a folder of its own, nobody clears them. Unmerged and nowhere explained: look/unmade-goods (14 commits), piece/one-store-hears (6), land-herds-trial (6, already asked about in the last round), look/unmade-hands (5). The copy try-mac (5.4 GB) is 395 commits behind.",
+    "change": "There is room, so this is tidiness and not need. A smoke test that passes removes its own folder. After each release the manager deletes programs older than the last version. Write one line for each unmerged branch, 'kept for' or 'done with', and let the copy try-mac go once its two commits are judged."
+   },
+   {
+    "what": "The processors are still full, now mostly with runs of fifty years.",
+    "evidence": "In eight looks between 08:55 and 09:04 the load was 89 to 100 in 100 with 0 to 47 threads waiting. At 09:04 fifteen iso-run programs were at work: nine of the investigators, the manager's pictures and five that work with the readers' program (scratch/zoom4). Two of those that take pictures hold more than 40 threads each. The common runs of this round took 37 to 51 seconds a year for a small region and 128 for the whole one, so no figure of speed from this morning is worth anything.",
+    "change": "Give 'view' four threads unless somebody asks for more, since it does not keep to the share now. Start no further piece until the investigators hand in. Measure nothing for SPEED.md today."
+   }
+  ],
+  "figures": [
+   "Looked at on 25 December 2026, 08:55 to 09:06. Nothing was built, changed or stopped.",
+   "Load: 89 to 100 in 100 of 48 threads in eight looks, 0 to 47 threads waiting (last round 86 to 163). Memory 185 of 256 GB free. Free on disc: C 103 GB, D 2.2 TB.",
+   "Target folders: merge 14.1 GB, heard-hope 8.4, fifty-ideas 8.2, fifty-land 8.0, fifty-coin 7.8, fifty-goods 7.3, try-mac 5.4, bread-moves 4.3, own-masters 4.1, main folder 3.6: 71 GB in all (last round 32 in thirteen).",
+   "Main since 24 December, four in the morning: 1,369 commits, 280 of them merges; 54,600 lines of Rust added and 7,300 taken out; 9,800 lines of pages added.",
+   "A piece takes about four to seven hours from its first scratch file to the merge, second reader included: quick_year 3.6, fear_and_hope 5.3, houses_finished 5.7, corn_over 7.0, bold_founders 7.1, first_bread 7.3, law_and_offices 7.5.",
+   "Smoke tests: 43 in 149 s on the merged program (20 in 134 s in the last round).",
+   "Words: OPEN.md 36,200 (7,900 at the last round), TREATIES.md 21,500 (6,600), ROADMAP.md 5,900, BUILDERS.md 2,800, SPEED.md 6,800, briefs 30,500, 53 reports 230,600, design pages 59,700.",
+   "Files changed by most commits on main since the last round: OPEN.md 213, TREATIES.md 104, ROADMAP.md 67, board/pages.rs 48, HANDOVER.md 48, people/making.rs 46.",
+   "Running branches: heard_hope 11 commits ahead of main and none behind; own_masters 0 commits and 29 changed files; bread_moves 0 commits, two changed files and a new one. heard_hope and own_masters share 12 files.",
+   "Clashes between branches, by git 2.56 merge-tree: fifty-coin with fifty-goods-new and with fifty-ideas 2 files each; fifty-land with fifty-coin 3, with fifty-goods-new 4, with fifty-ideas 5 (before its merge of 08:57); fifty-goods-new with heard_hope 1 (TREATIES.md).",
+   "The cool country at the end of 1756, lucks 1, 2 and 6, thousands of people: before corn_over 337, 343, 319; corn_over alone 377, 384, 378; all four pieces together 395, 386, 345.",
+   "Common runs of this round (under load): planet 7 small 187,700 people to 208,700 in seven years; planet 5 small 294,600 to 325,000; planet 7 whole 1,178,500 to 1,200,200 in four years, with 56,100 deaths and 48,200 births in 1751.",
+   "Fifty years, beside other work: planet 7 small 54 s a year, slowest 83; planet 5 small 162 s a year, slowest 447. ROADMAP.md asks for under three seconds for the slowest year on eight cores.",
+   "First year of later starts with the merged program: planet 1 from 1900 1,686,400 to 1,650,000 people with 47,400 hungry; planet 5 from 1990 1,240,500 to 1,200,000 with 1,900 hungry; planet 7 from 1990 870,300 to 850,700 with 280 hungry."
+  ]
+ }
+]
