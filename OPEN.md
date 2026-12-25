@@ -1108,6 +1108,10 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * A glacier lies on its bed like a cloth: the ground under it is as high as the rock, and its tongue has no thickness.
 * Dust goes by the usual weather of the month and not by whether it rained today.
 
+* Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
+  piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them.
+
 * The relief hardly shows: the globe is coloured by climate with a faint shade, and trees hide the
   tablelands from afar. A stronger shade of the hills in scene and draw would show what planet now
   makes.
