@@ -24,6 +24,8 @@ pub struct Shop {
     pub adds: f64,
     pub gains: f64,
     pub living: f64,
+    /// What it has to gain in a year, or it is given up where others deal in the same (`House::has_to_gain`).
+    pub least: f64,
     /// Pounds that lie in its purses and on its shelves, and all it has less what it owes.
     pub coin: f64,
     pub stock: f64,
@@ -50,6 +52,7 @@ impl Trade {
                 adds: sells * h.habit.margin.max(0.0),
                 gains: h.gains as f64,
                 living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()),
+                least: h.has_to_gain(look, &self.common),
                 coin: h.coin(look).to_f64(),
                 stock: h.stock(look),
                 worth: h.worth as f64,

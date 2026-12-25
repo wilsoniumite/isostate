@@ -528,6 +528,9 @@ impl House {
         }
     }
 
+    /// Pounds a year without which it is given up where others deal in the same.
+    pub fn has_to_gain(&self, look: &Look, common: &Common) -> f64 { wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()) * look.given(&LIVES_ON) }
+
     /// Once a year, each on its own day: does everything it does still belong together, and
     /// does it live by it?
     pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
@@ -555,10 +558,11 @@ impl House {
                 return;
             }
         }
-        // Where others deal in the same, a shop that has not fed a family in the last year is given up when it has stood for two, and they have its customers.
+        // Where others deal in the same, a shop that does not feed a family is given up when it has stood for two years, and they have its customers. The
+        // last months count most in what it gained, and those before the last year for a third of it still ([`House::gains`]).
         let all = self.gains as f64;
         let others = || self.families.iter().all(|f| common.goods_of(*f).any(|g| common.crowd(self.home(), g).shelves > self.find(g, 0).is_ok() as u16));
-        if !young && self.venture.is_none() && all < living(self.home()) * look.given(&LIVES_ON) && others() {
+        if !young && self.venture.is_none() && all < self.has_to_gain(look, common) && others() {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.little") });
             return;
         }

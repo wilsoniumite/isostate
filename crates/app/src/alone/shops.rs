@@ -105,7 +105,7 @@ fn tell(world: &World, before: &[Shop], now: &[Shop], why: &BTreeMap<String, u32
     let parts = |of: &dyn Fn(&Shop) -> f64| { let mut x: Vec<f64> = now.iter().map(|s| of(s) / s.living.max(1e-9)).collect(); x.sort_by(f64::total_cmp); x };
     let three = |x: &[f64]| format!("{:>5.2} {:>5.2} {:>5.1}", at(x, 0.1), at(x, 0.5), at(x, 0.9));
     let (adds, gains) = (parts(&|s| s.adds), parts(&|s| s.gains));
-    let little = now.iter().filter(|s| today.years_since(s.since) >= 2.0 && s.gains < 0.5 * s.living).count();
+    let little = now.iter().filter(|s| today.years_since(s.since) >= 2.0 && s.gains < s.least).count();
     // How much of all that is sold the largest tenth of them sells.
     let mut sells: Vec<f64> = now.iter().map(|s| s.sells).collect();
     sells.sort_by(|a, b| b.total_cmp(a));

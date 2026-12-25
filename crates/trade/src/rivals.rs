@@ -15,7 +15,7 @@
 //! A house of another town needs none of this: it opens a shelf here when it next looks round.
 //!
 //! The more there are the less each adds to what a thing cost him (`market::adds_alone`), and the less there is in it for the
-//! next. A house that by its own books has not fed its family, where others deal in the same, gives up after two years ([`House::stock_taking`]); those
+//! next. A house that by its own books does not feed its family, where others deal in the same, gives up when it has stood for two years ([`House::stock_taking`]); those
 //! who put their coin into it see what is lost, and ask for more the next time ([`cost::partners_ask`]).
 
 use crate::Trade;
