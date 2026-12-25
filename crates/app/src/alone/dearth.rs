@@ -186,13 +186,24 @@ fn run(args: &mut Args) -> Result<(), String> {
         if today.is_year_end() {
             // How much coin lies with merchants, and with such as leave alone whatever would bring them less than a quarter on it.
             let mut lies = [0.0f64; 2];
+            // And how much of the food on their shelves fetches less where it lies than it cost them: that is what too many carts leave behind.
+            let mut shelves = [0.0f64; 2];
+            let foods: Vec<_> = world.facts().goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).map(|(g, x)| (food[g.index()], format!("{}@", x.name))).collect();
             for id in world.shops().iter().map(|s| s.id) {
                 let of: BTreeMap<String, f64> = world.thinks(Party::Merchant(id)).into_iter().collect();
                 let coin: f64 = of.iter().filter(|(k, _)| k.starts_with("desk@") && k.ends_with(".coin")).map(|x| x.1).sum();
                 lies[0] += coin;
+                for (worth, first) in &foods {
+                    for (k, has) in of.iter().filter(|(k, has)| k.starts_with(first.as_str()) && k.ends_with(".has") && **has > 0.0) {
+                        let says = |what: &str| of.get(&format!("{}{what}", k.trim_end_matches("has"))).copied().unwrap_or(0.0);
+                        if says("paid") <= 0.0 { continue; }
+                        shelves[0] += has * worth;
+                        if says("worth") < says("paid") { shelves[1] += has * worth; }
+                    }
+                }
                 if of.get("house.pinch").is_some_and(|p| *p > 0.25) { lies[1] += coin; }
             }
-            println!("      merchants have {:.0} pounds of coin, {:.0} in 100 of it such as take themselves to be short of it", lies[0], 100.0 * lies[1] / lies[0].max(1.0));
+            println!("      merchants have {:.0} pounds of coin, {:.0} in 100 of it such as take themselves to be short of it; {:.1} in 100 of the food on their shelves is worth less there than they paid for it", lies[0], 100.0 * lies[1] / lies[0].max(1.0), 100.0 * shelves[1] / shelves[0].max(1e-9));
             println!("      {:.1} thousand of the {:.1} thousand months of hunger were those of people who had not a week's bread in the purse, not even at what bringing it would make it cost", poor / 1000.0, sums.iter().sum::<f64>() / 1000.0);
             poor = 0.0;
             println!("{}: {:.0} alive. Months of hunger, thousands: {:.1} where bread would cost less if somebody brought it, {:.1} where it would not, {:.1} with none in reach. Most hungry {:.0} at {}. Food sent from town to town {:.0} Mkcal, {:.0} in 100 of it to and fro. Bread cost {:.2} pounds on the mean of all people, {:.1} in 100 more than bringing it would, and {:.0} in 100 of them lived where it was {:.0} in 100 more. Merchants that gave up: {}", today.date().year, folk.values().map(|f| f.heads).sum::<f64>(), sums[0] / 1000.0, sums[1] / 1000.0, sums[2] / 1000.0, worst.0, written(worst.1), sent, 100.0 * both / sent.max(1.0), all[1] / all[0].max(1.0), 100.0 * all[2] / all[0].max(1.0), 100.0 * all[3] / all[0].max(1.0), 100.0 * (OPEN - 1.0), ended.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
