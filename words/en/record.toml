@@ -477,6 +477,11 @@
 
 # ------------------------------------------------------------------ what the record noticed itself
 
+"record.begins.people" = "{0} people live here, {2} of them in {1} towns"
+"record.begins.land" = "{0} of all live off the land"
+"record.begins.largest" = "{0}, the largest town, is known for its {1}"
+"record.begins.known" = "{0} is known for its {1}"
+"record.begins.others" = "{0} is known for its {1}[, {2} for its {3}][, {4} for its {5}]"
 "record.price_up" = "The price of {0} is {1} times the usual: {3} in place of {2}"
 "record.price_down" = "The price of {0} is {1} of the usual: {3} in place of {2}"
 "record.gone" = "Nobody has made any {0} for a year"
@@ -568,6 +573,7 @@
 "news.head.bank_lost.0" = "Bad debts at the bank of {0}"
 "news.head.bank_lost.1" = "The bank of {0} counts its losses"
 
+"news.earned.begins" = "As the country stands on its first evening"
 "news.earned.first" = "The first of its kind in the region"
 "news.earned.by_hand" = "Done by you"
 "news.earned.size" = "{0} times an ordinary one of its kind"

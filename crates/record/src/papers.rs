@@ -7,6 +7,7 @@
 //! kind; this page only says how much each kind matters to a reader, and compares. Nothing here goes
 //! back into the region.
 
+use crate::known::BEGINS;
 use crate::lately::PAPERS;
 use crate::told::TOP;
 use crate::{At, Figure, Item, Record, Sight, ask};
@@ -95,10 +96,10 @@ fn matters(what: What) -> (f32, f32) {
 /// Told when a parish feeds many (`state::relief`).
 const FED: &str = "state.poor.fed";
 
-/// How many people a thing touches, and how hard it is on them, 1 being hunger. None where whoever
 /// A river that has gone back, with all that it did (`building::walls`).
 const FLOOD: &str = "building.told.flood";
 
+/// How many people a thing touches, and how hard it is on them, 1 being hunger. None where whoever
 /// told it did not say, and where it cannot be said: a law, an idea.
 fn touches(h: &Happening) -> Option<(f64, f64)> {
     use What::*;
@@ -119,7 +120,7 @@ fn touches(h: &Happening) -> Option<(f64, f64)> {
         OnTheRoad => (first?, 1.0),
         Settlers => (first?, 0.8),
         // From how many it fell to how many.
-        TownOvertook if counts.len() == 2 => ((counts[0] - counts[1]).max(1.0), 1.1),
+        TownOvertook if counts.len() == 2 && !word.starts_with(BEGINS) => ((counts[0] - counts[1]).max(1.0), 1.1),
         HousesFell | HousesBuilt => (first? * A_FAMILY, 0.4),
         // By what it cost, which its teller gives as the root of years of pay in tens: water in the street
         // is mended with a broom and some lime, and whoever loses a year's pay has a family to feed.
@@ -152,6 +153,10 @@ pub(crate) fn size(h: &Happening, first: bool) -> f32 {
     let size = touches(h).map_or(much * w as f32, |(many, hard)| (by_people(many) * hard) as f32) + if first { for_the_first } else { 0.0 };
     if h.what == What::ByHand { size.clamp(NEWS, SLIDES * 0.9) } else { size }
 }
+
+/// The weight that a happening needs to come out at this size, where it matters as much as others: the
+/// way back through [`size`], for whoever has worked out himself how many it touches and how hard.
+pub(crate) fn weight_of(size: f64) -> f32 { (if size <= 1.0 { size } else { maths::exp(size - 1.0) }) as f32 }
 
 pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
     let told = r.told.between(from, to);
@@ -396,6 +401,7 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
     if h.what == ByHand { return Said::new("news.earned.by_hand"); }
     // A mark is passed once by each town and each good, which makes nobody the first.
     if first && !matches!(h.what, PriceRan | TownOvertook | GoodGone) { return Said::new("news.earned.first"); }
+    if h.said.word.0.starts_with(BEGINS) { return Said::new("news.earned.begins"); }
     let by_size = || number("news.earned.size", h.weight as f64, Unit::Ratio);
     match h.what {
         // How many it killed is told when it is over, by the record and not by the town.
