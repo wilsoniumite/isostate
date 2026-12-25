@@ -836,7 +836,8 @@ well:
   families' own ground asks for twice the hours that they have from February to October. (b) *Homes.* The first rent of a room
   is 1.20 pounds a year (`FIRST_ROOM_HOURS`, 200 hours from memory), and a new one costs 0.27 at the edge of a town
   (`Curve::edge_room`). So building pays four times over: 3,400 houses are begun in the first year, a seventh of the bills is
-  spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. Without any new house the year was no better, so
+  spent, and 170,000 of 570,000 pounds lie in the purses of building sites by December, 50,000 more at banks. (Since 25 December whoever builds pays as the work goes. From 1900 on that halves
+  what lies there, 435,000 to 313,000 pounds at the end of the first year of planet 7; in 1750 it changes little, 126,000 to 122,000, since those sites do go forward, slowly.) Without any new house the year was no better, so
   it is not what starves anybody. Rents at cost would ask for many more rooms than `ROOMS_A_HEAD` lays out, so either the wants or the bills are
   off: nobody has looked at which. (c) *Loads.* Between towns 1.1 pounds a head and
   year go in the plan, and 0.2 to 0.9 at the end of March; carriers still begin with more hands than they keep. (d) *The first evening* finds work for 103 of the 176 hours that
