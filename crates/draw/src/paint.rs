@@ -97,7 +97,7 @@ impl Inside {
             let (view, _) = self.bring(frame, dots, true);
             if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
                 let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
-                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), &self.quality, frame.seconds as f64, *chosen, self.count);
+                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, *chosen, self.count);
             }
             if !self.pieces.is_waiting() { break; }
             self.pieces.wait(&self.card);
@@ -184,7 +184,7 @@ impl Inside {
         self.last = None;
         let ms = begun.elapsed().as_secs_f32() * 1000.0 / TIMES as f32;
         let (view, _) = self.bring(frame, dots, true);
-        let orders = view.and_then(|v| self.ready_region(frame, v)).map(|r| r.orders);
+        let orders = view.and_then(|v| self.ready_region(frame, v, true)).map(|r| r.orders);
         let many = |list: &[Order]| list.iter().map(|o| (o.shape.corners / 3) as u64 * (o.to - o.from) as u64).sum::<u64>();
         (ms, orders.map_or([0; 2], |o| [many(&o.pieces), o.shade_pieces.iter().map(|s| many(s)).sum()]))
     }
@@ -195,7 +195,7 @@ impl Inside {
     #[allow(clippy::too_many_arguments)]
     fn compose(&mut self, frame: &Frame, view: Option<View>, marks: &[Mark], targets: &Targets, onto: &wgpu::TextureView, format: wgpu::TextureFormat, whole: bool) -> (bool, bool) {
         if !self.finals.iter().any(|f| f.format == format) { self.finals.push(Finals::new(&self.card, &self.layouts, format)); }
-        let region = view.and_then(|v| self.ready_region(frame, v));
+        let region = view.and_then(|v| self.ready_region(frame, v, whole));
         let dots = targets.size.map(|v| v as f32);
         let encodes = format.has_srgb_suffix();
         let outlined = region.as_ref().is_some_and(|r| !r.orders.chosen.is_empty());
@@ -275,6 +275,7 @@ impl Inside {
     fn draw_shades(&mut self, words: &mut wgpu::CommandEncoder, r: &Region, whole: bool) {
         if self.quality.shadows == 0 { return; }
         for i in 0..SHADES {
+            if r.stays[i] { continue; }
             let mut d = Digest::new();
             for v in r.view.stands.to_array() { d.long(v); }
             d.numbers(&r.view.ahead.to_array());
@@ -283,6 +284,7 @@ impl Inside {
             d.add(self.pieces.version);
             d.numbers(&r.sun.to_array());
             for o in r.orders.shade_pieces[i].iter().chain(&r.orders.shade_passing[i]) { d.add((o.from as u64) << 32 | o.to as u64); }
+            for n in &r.orders.shade_whole[i] { d.add(*n as u64); }
             for n in &r.orders.shade_ground[i] {
                 let o = &self.patches.on_card[*n];
                 if o.is_in_part() { for c in o.cells() { d.add(c as u64); } }
@@ -305,6 +307,7 @@ impl Inside {
             run.set_bind_group(2, &self.things.0, &[]);
             self.look(&mut run, 1 + i as u32);
             self.put_ground(&mut run, &r.orders.shade_ground[i], false, [&self.pipes.shade_ground, &self.pipes.shade_ground_passing]);
+            self.put_ground(&mut run, &r.orders.shade_whole[i], false, [&self.pipes.shade_ground; 2]);
             run.set_pipeline(&self.pipes.shade_pieces);
             self.put_pieces(&mut run, &r.orders.shade_pieces[i]);
             if !r.orders.shade_passing[i].is_empty() {

@@ -78,6 +78,10 @@ pub(crate) struct OnCard {
     passing: bool,
 }
 
+/// How much of a patch throws its shadow into a wide sheet: what is seen of it, all of it, or nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Throws { AsSeen, Whole, Nothing }
+
 /// A square in which a patch is seen: since when, and since when others have been taking its place.
 #[derive(Clone, Copy)]
 struct Place { at: Square, came: f64, goes: Option<f64> }
@@ -344,6 +348,23 @@ impl Patches {
             for p in o.places.iter().filter(|p| p.goes.is_none()) { out.push([p.at.lo[0], p.at.lo[1], p.at.side(), (name_of(&o.patch) >> 4 & 0xFFFF_FFFF) as f64, o.patch.wide_m as f64]); }
         }
         out
+    }
+
+    /// What each patch throws into the two wide sheets of shadow while patches change places. There one sees no
+    /// more of a tree than that it is dark under it, and a patch and the one that takes its place have their
+    /// trees and houses on the same spots: so one of the two is enough, and it is the one that comes, all of it
+    /// from its first moment on.
+    pub fn throws(&self) -> Vec<Throws> {
+        let whole: Vec<bool> = self.on_card.iter().map(|o| {
+            let side = o.patch.wide_m as f64;
+            o.is_in_part() && o.places.iter().filter(|p| p.goes.is_none()).map(|p| p.at.side() * p.at.side()).sum::<f64>() > side * side * 0.999
+        }).collect();
+        self.on_card.iter().enumerate().map(|(n, o)| {
+            if whole[n] { return Throws::Whole; }
+            // It goes, all of it, and only such come in its place as throw the whole of their own.
+            let gone = o.places.iter().all(|p| p.goes.is_some() && self.on_card.iter().zip(&whole).all(|(c, whole)| *whole || !c.is_in_part() || !c.places.iter().any(|q| q.goes.is_none() && q.at.meets(&p.at))));
+            if gone && !o.places.is_empty() { Throws::Nothing } else { Throws::AsSeen }
+        }).collect()
     }
 
     /// Is anything still on its way?
