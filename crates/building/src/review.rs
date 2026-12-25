@@ -89,10 +89,10 @@ impl Project {
     /// Houses can be sold as they stand, to somebody who builds such houses. A mine or half a bridge finds nobody.
     fn can_be_sold(&self) -> bool { matches!(self.plan.what, ProjectWhat::Homes { street: Some(_), .. }) }
 
-    /// It has stood still for a year because nobody has any coin for it: not its lender and not its owner, who has
+    /// It has stood still for long because nobody has any coin for it: not its lender and not its owner, who has
     /// been asked each month.
     fn has_run_dry(&self, look: &Look) -> bool {
-        self.phase == Phase::Stopped && look.day.years_since(self.moved) > 1.0 && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
+        self.phase == Phase::Stopped && look.day.years_since(self.moved) > look.given(&given::RUN_DRY) && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
     }
 
     /// Does a law want it? Whoever pays for it says so every month for as long as that law stands.
