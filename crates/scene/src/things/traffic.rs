@@ -159,7 +159,7 @@ fn raises(here: &Here, kind: &WayKind, what: What) -> f32 {
     if kind.medium != Medium::Road { return 0.0; }
     let loose = match inks::surface(&here.sight.facts, kind) { GroundInk::Dirt => 1.0, GroundInk::Gravel => 0.6, _ => return 0.0 };
     let What::Alone(v, _) = what else { return 0.0 };
-    loose * match v { VehicleWhat::PackHorse | VehicleWhat::Bicycle => 0.15, VehicleWhat::Cart | VehicleWhat::Wagon => 0.45, VehicleWhat::Coach | VehicleWhat::Cab => 0.7, _ => 1.0 }
+    loose * match v { VehicleWhat::PackHorse | VehicleWhat::Bicycle => 0.15, VehicleWhat::Cart | VehicleWhat::Wagon => 0.35, VehicleWhat::Coach | VehicleWhat::Cab => 0.7, _ => 1.0 }
 }
 
 // ---------------------------------------------------------------- setting them going

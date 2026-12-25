@@ -365,6 +365,7 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
             let [u, v] = h.middle();
             Item::new(PieceWhat::Heap { ink: Ink::Gravel, wide: 24 }, yard.frame.spot(u, v), 0.0, m.of).turn(turn_of(own)).level(level).put(b);
         }
+        if m.runs && i < worked.min(3) { dust(b, at, level - 1.5, 0.35); }
         if m.runs && i < worked && b.detail == Detail::Near { 
             let hand = |state| PieceWhat::Person { dress: people::dress(here.year), state };
             Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - 3.0).put(b);

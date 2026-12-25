@@ -164,7 +164,7 @@ fn piece(ink: Ink) -> Shades {
         Panel => gleams(0x34466B, 0.6),
         Russet => plain(0xB9683F),
         Amber => plain(0xD59A4C),
-        Dust => bare(0xD8C6A2, 0.0),
+        Dust => bare(0xEBDDBE, 0.0),
     }
 }
 
