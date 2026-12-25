@@ -108,7 +108,8 @@ pub struct Workplace {
     pub gift: Option<Gift>,
     /// The sum its founder made, for the card.
     pub told: Option<Box<Told>>,
-    /// None for what stood on the first day or was put there by the player.
+    /// None for what stood on the first day or was put there by the player, for a pit dug along with somebody's furnace, and for
+    /// whoever joins a row of small works that is there already.
     pub origin: Option<Origin>,
     /// The last thing that kept it from making more.
     pub lacks: Option<GoodId>,
