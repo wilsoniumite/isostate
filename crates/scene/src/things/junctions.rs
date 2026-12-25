@@ -372,6 +372,26 @@ impl Junctions {
         out
     }
 
+    /// Numbers for what a patch reads of these: how its roads rise and where they end, and what of them stands near it.
+    /// A house put up half a kilometre off can move a roundabout, and the road beside this patch rises then as well as
+    /// the one beyond its edge.
+    pub fn marks(&self, near: &Bounds, links: &[LinkId]) -> Vec<u64> {
+        let mut out = Vec::new();
+        let spot = |s: Spot, level: f32| (s.x as u32 as u64 | (s.y as u32 as u64) << 32).rotate_left(7) ^ level.to_bits() as u64;
+        for id in links {
+            for o in self.over(*id) { out.extend([o.at.to_bits(), o.half.to_bits(), o.flat.to_bits(), o.level.to_bits() as u64]); }
+            for (at, radius, level, lies) in self.rings(*id) { out.extend([at.to_bits(), radius.to_bits(), level.to_bits() as u64 | (lies as u64) << 32]); }
+            if let Some(e) = self.ends.get(id) { out.extend(e.map(f64::to_bits)); }
+        }
+        for s in self.slips.iter().filter(|s| s.line.iter().any(|x| near.holds(x.0))) { for x in &s.line { out.push(spot(x.0, x.1)); } }
+        for r in self.rounds.iter().filter(|r| near.holds(r.middle)) {
+            out.push(spot(r.middle, r.level));
+            for (way, half) in &r.leaves { out.extend([way.to_bits(), half.to_bits()]); }
+        }
+        for g in self.boards.iter().filter(|g| near.holds(g.at)) { out.push(spot(g.at, g.level)); }
+        out
+    }
+
     // ------------------------------------------------------------ what is drawn
 
     /// Slip roads, rings and boards. `lay` puts down a stretch of road.
