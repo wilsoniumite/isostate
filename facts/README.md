@@ -71,6 +71,7 @@ a key that stands twice.
 | a good | `fodder` | that it is nothing but feed, and how much of its weight counts as dry hay (`rough`) or as dry corn (`corn`). Crops that people eat need no line: beasts eat whatever of them keeps |
 | a good | `left_of` | for scrap, old cloth and waste paper: of which stuffs it is what is left, and what share by weight is picked up. Every plough, ship and shirt then leaves it when it is worn out, by what it is made of |
 | a recipe | `takes` | may name `air` and `water`, in tonnes, so that the weights come out. Both are free |
+| a recipe | `campaign_months` | that it works up what is reaped once a year and goes bad, and for how many months it is at it. All of `runs_a_year` falls into them, so a plant is not larger for having a campaign; but so much more is laid in as rots meanwhile |
 | a recipe | `moves` | what is carried and lifted. Along is hours of hauling; up is power, from whatever gives it there |
 | a good | `travels = "signal"` | that it is made in one place and to be had in the whole region at no cost for the way: a broadcast, an hour of a computer or a model elsewhere |
 | a recipe | `sky` | that it lives by the sun or the wind, and for how many full hours a year its runs were written. `land` says how many a place has |
@@ -95,7 +96,8 @@ A pair of two noughts in `limits` says nothing, and is no limit.
 
 What one unit of each want is, by which every good says how much it `serves`, stands at the
 head of `people/wants.toml`. A good that can give only a part of a want, however cheap it is, says
-so with `at_most`: shoes are a quarter of what somebody wears, and no coat. One that serves several is
+so with `at_most`: shoes are a quarter of what somebody wears, and no coat. Food that is only spread, fried or
+stirred in says as what (`stirred_in = "fat"`), and the want for food how much of all that is eaten can come of that kind. One that serves several is
 bought for whichever would cost more to have another way, unless `bought_for` says which: bacon fills,
 and is bought because it is liked. `counts_as` names a good that whoever has this one has had as well:
 an hour of a doctor is also one of somebody at a sick bed, for whatever an idea says of such hours.

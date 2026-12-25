@@ -178,8 +178,8 @@ base::givens! { pub GIVENS:
     /// Of what lies in an owner's purse, the part they would put into new houses where their
     /// old ones stand.
     PUTS_AGAIN = 0.75, "share", Chosen, "a guess: they have the rents of the others to live on";
-    /// Rooms that are being built count in full if they will be ready within so long.
-    COUNTS_WITHIN = 1.0, "years", Chosen, "treaty 33: what will come within a year";
+    /// Years for which people of a town know how long the last houses took to build.
+    TALKED_OF = 3.0, "years", Chosen, "a guess: as long as a price is remembered (`WareLine::slow`)";
 
     // Houses on the farms, and those that people put up by themselves
     /// Hours to fell a tonne of wood, trim it and drag it some hundred metres.

@@ -1,0 +1,509 @@
+//! What a head has and makes in goods, and not in pounds of the day: a region taken apart every few years, all of it at
+//! the prices of the first day. A country whose coin doubles is no richer for it, and one whose prices halve no poorer.
+//!
+//! What somebody makes is what he gives less what he takes, both at the first prices: the baker makes bread out of flour and
+//! has not grown the corn. So the parts add up to the whole, and yarn is not counted three times over.
+
+use super::Command;
+use super::edits::Edits;
+use super::names::written;
+use super::run::{begin, why_stopped};
+use super::setup::{Setup, setup_help};
+use super::unmade::first_prices;
+use base::*;
+use board::WorksState;
+use facts::{Catalogue, Ware};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use world::World;
+
+pub(crate) const WORTH: Command = Command {
+    name: "worth",
+    short: "what a head has and makes, in goods at the first day's prices: by goods, by place, by hours and by way of making",
+    help: concat!(
+        "
+iso-run worth: lives a region and takes it apart every few years, at the prices of the first day: what homes
+use and what is made, a head and year, by large groups of goods; who makes it, what he gives less what he takes;
+hours of a head and where they go; what an hour makes there; by which way each thing is made; what things and hands
+cost beside the first day; coin and notes a head; works that stand and what they could do; and the land.
+
+  iso-run worth --quick --number 5 --cut 120,160 --before 0 --to 1800 --out goods-5.txt
+  iso-run worth ... --keep-at 1760,1775,1790 --keep kept/five     puts the world away at the beginning of each
+  iso-run worth ... --take-up kept/five-1775.world --to 1785      goes on from there, with the first prices of then
+
+  --to YEAR           lives until the end of the year before it (default 1760)
+  --every N           a column for every so many years, the mean of them (default 5; the first year has its own)
+  --out FILE          the table is written there after each column, and is not only printed at the end
+  --sheet FILE        everything that was added up, year by year, for a sheet: each good with what each gave and took of it, its
+                      price, each way of making, each trade, hours
+  --goods N           at each column: the N goods of which homes use most, each by itself (default 40)
+  --ways N            at each column: the N things of which most is made, and which share by which way (default 40)
+  --works N           at each column: the N trades with most works: how many, what they could do, wish and do (default 40)
+  --keep-at LIST      puts the world away on the evening before the first day of these years
+  --keep NAME         under this name, with the year behind it
+  --edits FILE        changes made on the way; `iso-run edits --help` says how they look
+",
+        setup_help!()
+    ),
+    run,
+};
+
+/// Who makes or uses something.
+const HOMES: usize = 0;
+const BENCHES: usize = 1;
+const FAMILIES: usize = 2;
+const FARMS: usize = 3;
+const WORKS: usize = 4;
+const BUILDERS: usize = 5;
+const CARTS: usize = 6;
+const OTHERS: usize = 7;
+const MANY: usize = 8;
+
+fn place(who: &str, why: &str) -> usize {
+    match who {
+        "people" if why.starts_with("made") => BENCHES,
+        "people" if why.starts_with("grown") || why.starts_with("dug") => FAMILIES,
+        "people" => HOMES,
+        "farms" => FARMS,
+        "works" | "firms" => WORKS,
+        "projects" => BUILDERS,
+        "merchants" => CARTS,
+        _ => OTHERS,
+    }
+}
+
+/// What has been added up since the last column.
+#[derive(Default)]
+struct Sums {
+    days: f64,
+    months: f64,
+    heads: f64,
+    /// By good: given and taken by each.
+    gave: Vec<[f64; MANY]>,
+    took: Vec<[f64; MANY]>,
+    spoiled: Vec<f64>,
+    /// Every pair of who and why, in pounds.
+    raw: BTreeMap<(String, String), [f64; 2]>,
+    /// Hours a year, by where they go.
+    hours: BTreeMap<&'static str, f64>,
+    /// By way of making: runs a year at benches and in works, and hours of them.
+    ways: BTreeMap<(RecipeId, bool), [f64; 2]>,
+    /// Of works by what they make: how many stand, runs that they could do, wish and do in a year in pounds, hours hired, and
+    /// how many are held up by what.
+    works: BTreeMap<GoodId, Trade>,
+    wages: [f64; 2],
+    /// By good: pounds paid and measures sold, of all markets, and the sum and number of prices where none was sold.
+    paid: Vec<[f64; 4]>,
+}
+
+
+
+#[derive(Default, Clone)]
+struct Trade { shops: f64, could: f64, wishes: f64, does: f64, hired: f64, needed: f64, idle: f64, stuff: f64, coin: f64, hands: f64, poor: f64, buyers: f64, towns: f64, cold: f64 }
+
+impl Trade {
+    fn all(&self) -> [f64; 14] { [self.shops, self.could, self.wishes, self.does, self.hired, self.needed, self.idle, self.stuff, self.coin, self.hands, self.poor, self.buyers, self.towns, self.cold] }
+    fn all_mut(&mut self) -> [&mut f64; 14] { [&mut self.shops, &mut self.could, &mut self.wishes, &mut self.does, &mut self.hired, &mut self.needed, &mut self.idle, &mut self.stuff, &mut self.coin, &mut self.hands, &mut self.poor, &mut self.buyers, &mut self.towns, &mut self.cold] }
+}
+
+const YEAR: f64 = 365.0;
+
+impl Sums {
+    fn new(facts: &Catalogue) -> Sums { Sums { gave: vec![[0.0; MANY]; facts.goods.len()], took: vec![[0.0; MANY]; facts.goods.len()], spoiled: vec![0.0; facts.goods.len()], paid: vec![[0.0; 4]; facts.goods.len()], ..Sums::default() } }
+
+    /// Adds a year to the years before it.
+    fn add(&mut self, o: &Sums) {
+        (self.days, self.months, self.heads) = (self.days + o.days, self.months + o.months, self.heads + o.heads);
+        for (a, b) in self.gave.iter_mut().zip(&o.gave).chain(self.took.iter_mut().zip(&o.took)) { for (a, b) in a.iter_mut().zip(b) { *a += b; } }
+        for (a, b) in self.spoiled.iter_mut().zip(&o.spoiled) { *a += b; }
+        for (a, b) in self.paid.iter_mut().zip(&o.paid) { for (a, b) in a.iter_mut().zip(b) { *a += b; } }
+        for (k, b) in &o.raw { let a = self.raw.entry(k.clone()).or_default(); (a[0], a[1]) = (a[0] + b[0], a[1] + b[1]); }
+        for (k, b) in &o.hours { *self.hours.entry(k).or_default() += b; }
+        for (k, b) in &o.ways { let a = self.ways.entry(*k).or_default(); (a[0], a[1]) = (a[0] + b[0], a[1] + b[1]); }
+        for (k, b) in &o.works { let a = self.works.entry(*k).or_default(); for (a, b) in a.all_mut().into_iter().zip(b.all()) { *a += b; } }
+        self.wages = [self.wages[0] + o.wages[0], self.wages[1] + o.wages[1]];
+    }
+
+    /// What a measure of each good went for in the mean of these markets.
+    fn price(&self, g: usize, first: &[f64]) -> f64 { let p = self.paid[g]; if p[1] > 0.0 { p[0] / p[1] } else if p[3] > 0.0 { p[2] / p[3] } else { first[g] } }
+
+    /// One year for a sheet.
+    fn sheet(&self, year: i32, facts: &Catalogue, first: &[f64]) -> String {
+        let mut out = String::new();
+        let heads = self.heads / self.days.max(1.0);
+        out += &format!("{year}\tfigure\theads\t{heads}\n{year}\tfigure\twage\t{:e}\n", self.wages[0] / self.wages[1].max(1.0));
+        for (g, good) in facts.goods.iter() {
+            let g = g.index();
+            if self.gave[g].iter().chain(&self.took[g]).all(|x| *x == 0.0) { continue; }
+            out += &format!("{year}\tgood\t{}\t{}\t{:e}\t{:e}\t{:e}\t{:e}\t{}\t{}\n", good.name, good.family, first[g], self.price(g, first), self.paid[g][1], self.spoiled[g],
+                self.gave[g].map(|x| format!("{x:e}")).join("\t"), self.took[g].map(|x| format!("{x:e}")).join("\t"));
+        }
+        let m = self.months.max(1.0);
+        for (k, h) in &self.hours { out += &format!("{year}\thours\t{k}\t{:e}\n", h / m); }
+        for ((r, home), x) in &self.ways { let r = &facts.recipes[*r]; out += &format!("{year}\tway\t{}\t{}\t{}\t{:e}\t{:e}\n", facts.goods[r.main()].name, r.name, if *home { "bench" } else { "works" }, x[0] / m, x[1] / m); }
+        for (g, t) in &self.works { out += &format!("{year}\ttrade\t{}\t{}\n", facts.goods[*g].name, t.all().map(|x| format!("{:e}", x / m)).join("\t")); }
+        out
+    }
+
+    fn day(&mut self, world: &World) {
+        self.days += 1.0;
+        self.heads += world.board().towns_alive().map(|t| f64::from(t.1.everybody())).sum::<f64>();
+    }
+
+    fn goods(&mut self, world: &mut World, first: &[f64]) {
+        for ((who, why, good), n) in world.sums() {
+            let (g, why) = (good.index(), why.to_lowercase());
+            let raw = self.raw.entry((who.to_string(), why.clone())).or_default();
+            raw[usize::from(n < 0.0)] += n.abs() * first[g];
+            if why == "spoiled" { self.spoiled[g] -= n; continue; }
+            let at = place(who, &why);
+            if n > 0.0 { self.gave[g][at] += n } else { self.took[g][at] -= n }
+        }
+    }
+
+    /// Once a month: where the hours go on such a day.
+    fn month(&mut self, world: &World, first: &[f64]) {
+        let (board, facts) = (world.board(), world.facts());
+        self.months += 1.0;
+        for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
+            for g in facts.goods.ids() {
+                let l = &board.wares[(town, facts.ware(Ware::Good(g)))];
+                let Some(p) = l.going.or(l.slow) else { continue };
+                let row = &mut self.paid[g.index()];
+                for (a, b) in row.iter_mut().zip([p.to_f64() * l.sold.to_f64(), l.sold.to_f64(), p.to_f64(), 1.0]) { *a += b; }
+            }
+        }
+        let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
+        let mut put = |what: &'static str, n: f64| *self.hours.entry(what).or_default() += n * days;
+        for (id, _) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
+            let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
+            let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
+            let (bench, ground) = (of("bench.hours") / books::WORKING_DAYS as f64, of("own.hours"));
+            put("own ground", ground);
+            put("benches", bench);
+            put("left over", (of("free.own") + of("free.other") + of("kitchen") - ground - bench).max(0.0));
+        }
+        for (_, d) in world.books().deals().filter(|(_, d)| d.ended.is_none()) {
+            let books::Terms::Job { hours_a_day, wage, .. } = d.terms else { continue };
+            let h = hours_a_day.to_f64();
+            put(match d.from {
+                Party::Farms(_) => "farms",
+                Party::Works(_) | Party::Firm(_) => "works",
+                Party::Project(_) => "builders",
+                Party::Merchant(_) => "carts",
+                Party::Group(_) => "servants",
+                _ => "others",
+            }, h);
+            self.wages = [self.wages[0] + h * wage.to_f64(), self.wages[1] + h];
+        }
+        for s in world.seats() {
+            let Some(r) = s.recipe else { continue };
+            let hours: f64 = facts.recipes[r].hours.iter().map(|h| h.hours).sum();
+            let row = self.ways.entry((r, true)).or_default();
+            (row[0], row[1]) = (row[0] + s.worked * 52.0 / hours.max(1e-9), row[1] + s.worked * 52.0);
+        }
+        let mut towns: BTreeMap<GoodId, Vec<TownId>> = BTreeMap::new();
+        for p in world.plants() {
+            let row = self.ways.entry((p.recipe, false)).or_default();
+            (row[0], row[1]) = (row[0] + p.runs[2] * 52.0, row[1] + p.hours[2] * 52.0);
+            let a_run: f64 = facts.recipes[p.recipe].makes.iter().map(|m| m.1 * first[m.0.index()]).sum();
+            let t = self.works.entry(p.good).or_default();
+            let shops = p.count as f64;
+            if p.cold { t.cold += shops; continue; }
+            towns.entry(p.good).or_default().push(p.town);
+            t.shops += shops;
+            (t.could, t.wishes, t.does) = (t.could + p.runs[0] * 52.0 * a_run, t.wishes + p.runs[1].min(p.runs[0]) * 52.0 * a_run, t.does + p.runs[2].min(p.runs[0]) * 52.0 * a_run);
+            (t.hired, t.needed) = (t.hired + p.hired * days, t.needed + p.hours[2] * 52.0);
+            if p.runs[2] < 0.25 * p.runs[0] {
+                t.idle += shops;
+                // The first of these that holds.
+                let why = if p.runs[1] < 0.25 * p.runs[0] { if p.poor { &mut t.poor } else { &mut t.buyers } }
+                    else if p.lacks.is_some() && !p.no_coin { &mut t.stuff }
+                    else if p.no_coin { &mut t.coin }
+                    else { &mut t.hands };
+                *why += shops;
+            }
+        }
+        for (g, mut list) in towns { list.sort_unstable(); list.dedup(); self.works.entry(g).or_default().towns += list.len() as f64; }
+    }
+}
+
+/// The table: a line for each thing that is told, and a column for each stretch of years.
+#[derive(Default)]
+struct Columns { heads: Vec<String>, names: Vec<String>, rows: BTreeMap<String, Vec<f64>> }
+
+impl Columns {
+    fn put(&mut self, name: String, x: f64) {
+        let columns = self.heads.len();
+        if !self.rows.contains_key(&name) { self.names.push(name.clone()); }
+        let row = self.rows.entry(name).or_default();
+        row.resize(columns, f64::NAN);
+        row[columns - 1] = x;
+    }
+    fn text(&self) -> String {
+        let mut out = format!("{:<58}", "");
+        for h in &self.heads { out += &format!("{h:>11}"); }
+        out.push('\n');
+        // The lines of a chapter stand together, though some of them turned up later than others.
+        let chapter = |n: &String| n.split(':').next().unwrap_or("").to_string();
+        let mut chapters: Vec<String> = Vec::new();
+        for n in &self.names { let c = chapter(n); if !chapters.contains(&c) { chapters.push(c); } }
+        for c in &chapters {
+            out.push('\n');
+            for n in self.names.iter().filter(|n| chapter(n) == *c) {
+                out += &format!("{n:<58}");
+                for k in 0..self.heads.len() {
+                    let x = self.rows[n].get(k).copied().unwrap_or(f64::NAN);
+                    out += &if x.is_nan() { format!("{:>11}", "-") } else if x.abs() >= 1000.0 { format!("{x:>11.0}") } else if x.abs() >= 10.0 { format!("{x:>11.1}") } else { format!("{x:>11.4}") };
+                }
+                out.push('\n');
+            }
+        }
+        out
+    }
+}
+
+struct Most { goods: usize, ways: usize, works: usize }
+
+fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Most) {
+    let (board, facts) = (world.board(), world.facts());
+    let years = s.days / YEAR;
+    let heads = s.heads / s.days.max(1.0);
+    // Pounds a head and year.
+    let a_head = |x: f64| x / years / heads;
+    let served = |g: usize| facts.goods[GoodId::new(g)].spoils_a_day > 0.5;
+    let silver = |g: usize| facts.goods[GoodId::new(g)].name == "silver" || facts.goods[GoodId::new(g)].name == "gold";
+    let goods = 0..facts.goods.len();
+
+    let (mut hands, mut grown, mut idle) = (0.0, 0.0, 0.0);
+    for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) { (hands, grown, idle) = (hands + (g.at_work + g.looking) as f64, grown + (g.women + g.men) as f64, idle + g.looking as f64); }
+    let people: f64 = board.towns_alive().map(|t| f64::from(t.1.everybody())).sum();
+    table.put("country: people".into(), people);
+    table.put("country: grown, a head".into(), grown / people);
+    table.put("country: hands, a head".into(), hands / people);
+    table.put("country: without work, of hands".into(), idle / hands.max(1.0));
+
+    let rooms: f64 = board.groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(_, g)| g.rooms as f64).sum();
+    table.put("country: rooms, a head".into(), rooms / people);
+    let schooled: f64 = board.groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(_, g)| g.school_years as f64 * (g.women + g.men) as f64).sum();
+    table.put("country: years at school, a grown head".into(), schooled / grown.max(1.0));
+    let lives = |f: &dyn Fn(&board::LivingLine) -> f64| board.towns_alive().filter_map(|(t, line)| board.living.get(t).map(|l| f(l) * f64::from(line.everybody()))).sum::<f64>() / people;
+    table.put("country: lives to, today".into(), lives(&|l| l.lives_to as f64));
+    table.put("country: real wage, today".into(), lives(&|l| l.real_wage as f64));
+
+    // What homes use. An hour of a nurse is gone when it is made, and whoever paid for it had it.
+    let used: Vec<f64> = goods.clone().map(|g| if served(g) { s.gave[g].iter().sum::<f64>() } else { s.took[g][HOMES] }).collect();
+    let mut kinds: BTreeMap<String, f64> = BTreeMap::new();
+    for g in goods.clone() { *kinds.entry(facts.goods[GoodId::new(g)].family.clone()).or_default() += used[g] * first[g]; }
+    table.put("homes use: all, pounds a head at first prices".into(), a_head(kinds.values().sum()));
+    for (k, x) in &kinds { if *x > 0.0 { table.put(format!("homes use: {k}"), a_head(*x)); } }
+
+    // What each gives less what he takes.
+    let net = |who: usize| goods.clone().filter(|g| !silver(*g)).map(|g| (s.gave[g][who] - s.took[g][who]) * first[g]).sum::<f64>();
+    let land = net(FAMILIES) + net(FARMS);
+    let parts = [("land", land), ("benches", net(BENCHES)), ("works", net(WORKS)), ("others", net(OTHERS) + net(CARTS))];
+    table.put("made: all, given less taken, no silver".into(), a_head(parts.iter().map(|p| p.1).sum()));
+    for (k, x) in parts { table.put(format!("made: {k}"), a_head(x)); }
+    let kcal = world.eaten_at_home();
+    let eaten: f64 = goods.clone().map(|g| s.took[g][HOMES] * kcal[g]).sum();
+    table.put("homes use: food, thousand kilocalories a head and day".into(), 1e3 * a_head(eaten) / YEAR);
+    let mint: f64 = goods.clone().filter(|g| silver(*g)).map(|g| (0..MANY).map(|w| s.gave[g][w]).sum::<f64>() * first[g]).sum();
+    table.put("made: silver and gold beside it".into(), a_head(mint));
+    table.put("made: taken by builders".into(), a_head(-net(BUILDERS)));
+    table.put("made: spoiled".into(), a_head(goods.clone().map(|g| s.spoiled[g] * first[g]).sum()));
+    let mut lost: Vec<(f64, usize)> = goods.clone().map(|g| (s.spoiled[g] * first[g], g)).filter(|l| !served(l.1)).collect();
+    lost.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (x, g) in lost.iter().take(12) { table.put(format!("spoils: {}", facts.goods[GoodId::new(*g)].name), a_head(*x)); }
+    for (k, x) in s.raw.iter() { table.put(format!("entries: {} {}, given less taken", k.0, k.1), a_head(x[0] - x[1])); }
+
+    // By kind of good: what is given in all, and by whom.
+    let mut kinds: BTreeMap<String, [f64; 4]> = BTreeMap::new();
+    for g in goods.clone().filter(|g| !silver(*g)) {
+        let row = kinds.entry(facts.goods[GoodId::new(g)].family.clone()).or_default();
+        for (n, who) in [(0, vec![FAMILIES, FARMS]), (1, vec![BENCHES]), (2, vec![WORKS]), (3, vec![HOMES, BUILDERS, CARTS, OTHERS])] { for w in who { row[n] += s.gave[g][w] * first[g]; } }
+    }
+    for (k, x) in &kinds {
+        if a_head(x.iter().sum()) < 0.002 { continue; }
+        table.put(format!("given of {k}: all"), a_head(x.iter().sum()));
+        for (n, w) in ["the land", "benches", "works", "others"].iter().enumerate() { if a_head(x[n]) > 0.002 { table.put(format!("given of {k}: by {w}"), a_head(x[n])); } }
+    }
+
+    // Hours.
+    let hours = |what: &str| s.hours.get(what).copied().unwrap_or(0.0) / s.months.max(1.0);
+    for k in ["own ground", "farms", "benches", "works", "builders", "carts", "servants", "others", "left over"] { table.put(format!("hours a head: {k}"), hours(k) / heads); }
+    let all: f64 = s.hours.iter().filter(|h| *h.0 != "left over").map(|h| h.1).sum::<f64>() / s.months.max(1.0);
+    table.put("hours a head: all that are worked".into(), all / heads);
+    let an_hour = |x: f64, h: f64| if h > 0.0 { 1e3 * x / years / h } else { f64::NAN };
+    table.put("a thousand hours make: land".into(), an_hour(land, hours("own ground") + hours("farms")));
+    table.put("a thousand hours make: benches".into(), an_hour(net(BENCHES), hours("benches")));
+    table.put("a thousand hours make: works".into(), an_hour(net(WORKS), hours("works")));
+    table.put("a thousand hours make: all but builders, carts, servants".into(), an_hour(land + net(BENCHES) + net(WORKS), hours("own ground") + hours("farms") + hours("benches") + hours("works")));
+
+    // Prices: what homes use, at the prices of these years beside those of the first day.
+    let now = |g: usize| s.price(g, first);
+    let index = |family: Option<&str>| {
+        let (mut a, mut b) = (0.0, 0.0);
+        for g in goods.clone().filter(|g| used[*g] > 0.0 && first[*g] > 0.0 && family.is_none_or(|f| facts.goods[GoodId::new(*g)].family == f)) { (a, b) = (a + used[g] * now(g), b + used[g] * first[g]); }
+        a / b.max(1e-12)
+    };
+    table.put("prices: what homes use, the first day being 1".into(), index(None));
+    for f in ["food", "cloth", "fuel", "house", "metal", "service"] { table.put(format!("prices: {f}"), index(Some(f))); }
+    table.put("prices: a thousand hours for hire, pounds".into(), 1e3 * s.wages[0] / s.wages[1].max(1.0));
+    table.put("coin: pounds a head, metal".into(), world.books().purses().map(|(_, p)| p.metal().to_f64()).sum::<f64>() / people);
+    table.put("coin: pounds a head, notes".into(), world.books().all_paper().to_f64() / people);
+    let mut whose: BTreeMap<String, f64> = BTreeMap::new();
+    for (_, p) in world.books().purses() { *whose.entry(format!("{:?}", p.owner).split('(').next().unwrap_or("").to_lowercase()).or_default() += p.coin.to_f64(); }
+    for (k, x) in whose { if x > 0.0 { table.put(format!("coin: of all, with {k}"), x / people); } }
+
+    // The land.
+    let mut uses: BTreeMap<String, f64> = BTreeMap::new();
+    let (mut herds, mut reaped): (f64, f64) = (0.0, 0.0);
+    for (id, t) in board.tracts.iter().filter(|t| t.1.market.is_some()) {
+        for h in world.land().tracts.get(id).into_iter().flat_map(|t| &t.held) { *uses.entry(format!("{:?}", h.what).to_lowercase()).or_default() += h.m2 as f64 / 1e4; }
+        for (h, n) in &t.herds { let k = &facts.herds[*h]; herds += *n as f64 * k.eats_t * k.grass * k.mouths(k.reared, 0.5); }
+        reaped += t.crops.iter().map(|c| c.1 as f64).sum::<f64>();
+    }
+    for (k, x) in &uses { if *x > 0.0 { table.put(format!("land: hectares a head, {k}"), x / people); } }
+    table.put("land: hectares a head, under crops".into(), reaped / people);
+    table.put("land: tonnes of grass a head that beasts want".into(), herds / people);
+
+    // Works.
+    let (mut stand, mut run) = (0.0, 0.0);
+    for (_, w) in board.works.iter() {
+        if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone) { stand += w.how_many.max(1) as f64; }
+        if matches!(w.state, WorksState::Running | WorksState::Slack) { run += w.how_many.max(1) as f64; }
+    }
+    table.put("works: stand".into(), stand);
+    table.put("works: run".into(), run);
+    let m = s.months.max(1.0);
+    let sum = |f: &dyn Fn(&Trade) -> f64| s.works.values().map(f).sum::<f64>() / m;
+    table.put("works: shops not cold".into(), sum(&|t| t.shops));
+    table.put("works: of them do less than a quarter".into(), sum(&|t| t.idle));
+    for (k, f) in [("since they see no buyers", (|t| t.buyers) as fn(&Trade) -> f64), ("since a run does not pay", |t| t.poor), ("for want of stuff", |t| t.stuff), ("for want of coin", |t| t.coin), ("for want of hands", |t| t.hands)] { table.put(format!("works: idle {k}"), sum(&f)); }
+    table.put("works: could give, pounds a head".into(), sum(&|t| t.could) / heads);
+    table.put("works: wish to give".into(), sum(&|t| t.wishes) / heads);
+    table.put("works: give".into(), sum(&|t| t.does) / heads);
+    table.put("works: hours hired, a head".into(), sum(&|t| t.hired) / heads);
+    table.put("works: hours that the runs take, a head".into(), sum(&|t| t.needed) / heads);
+
+    // Goods by themselves.
+    let mut rows: Vec<(f64, usize)> = goods.clone().map(|g| (used[g] * first[g], g)).collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (x, g) in rows.iter().take(most.goods).filter(|r| r.0 > 0.0) { table.put(format!("used at home: {}", facts.goods[GoodId::new(*g)].name), a_head(*x)); }
+    for (_, g) in rows.iter().take(most.goods).filter(|r| r.0 > 0.0) { table.put(format!("price of: {}", facts.goods[GoodId::new(*g)].name), now(*g) / first[*g].max(1e-12)); }
+
+    // Ways of making. What benches and works gave is known; which way they went about it is seen once a month.
+    let mut told: BTreeMap<(GoodId, bool), f64> = BTreeMap::new();
+    for ((r, home), x) in &s.ways { let r = &facts.recipes[*r]; *told.entry((r.main(), *home)).or_default() += x[0] * r.makes[0].1; }
+    let mut list: Vec<(f64, usize)> = goods.clone().map(|g| ((s.gave[g][BENCHES] + s.gave[g][WORKS]) * first[g], g)).filter(|l| l.0 > 0.0).collect();
+    list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (whole, g) in list.into_iter().take(most.ways) {
+        let (good, mut hours) = (GoodId::new(g), 0.0);
+        for ((r, home), x) in s.ways.iter().filter(|w| facts.recipes[w.0.0].main() == good) {
+            let r = &facts.recipes[*r];
+            hours += x[1];
+            let of = x[0] * r.makes[0].1 / told[&(good, *home)].max(1e-12);
+            let share = of * s.gave[g][if *home { BENCHES } else { WORKS }] * first[g] / whole;
+            if share > 0.005 { table.put(format!("ways: {}, {} {}", facts.goods[good].name, if *home { "bench" } else { "works" }, r.name), share); }
+        }
+        table.put(format!("ways: {}, hours for a pound of it", facts.goods[good].name), hours / m / (whole / years));
+        table.put(format!("ways: {}, pounds a head", facts.goods[good].name), a_head(whole));
+    }
+
+    // What is given of each thing, in pounds, and hours that benches spend on it.
+    let mut rows: Vec<(f64, usize)> = goods.clone().map(|g| (s.gave[g].iter().sum::<f64>() * first[g], g)).collect();
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    for (x, g) in rows.iter().take(most.goods).filter(|r| r.0 > 0.0) { table.put(format!("given in all: {}", facts.goods[GoodId::new(*g)].name), a_head(*x)); }
+    let mut sits: BTreeMap<GoodId, f64> = BTreeMap::new();
+    for ((r, _), x) in s.ways.iter().filter(|w| w.0.1) { *sits.entry(facts.recipes[*r].main()).or_default() += x[1]; }
+    let mut sits: Vec<(GoodId, f64)> = sits.into_iter().collect();
+    sits.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    for (g, h) in sits.iter().take(most.goods / 2) { table.put(format!("bench hours a head: {}", facts.goods[*g].name), h / m / heads); }
+
+    // Works by trade.
+    let mut list: Vec<(&GoodId, &Trade)> = s.works.iter().collect();
+    list.sort_by(|a, b| b.1.could.total_cmp(&a.1.could).then(a.0.cmp(b.0)));
+    for (g, t) in list.into_iter().take(most.works) {
+        let name = &facts.goods[*g].name;
+        table.put(format!("trade: {name}, shops"), t.shops / m);
+        table.put(format!("trade: {name}, cold"), t.cold / m);
+        table.put(format!("trade: {name}, towns"), t.towns / m);
+        table.put(format!("trade: {name}, could give, pounds a head"), t.could / m / heads);
+        table.put(format!("trade: {name}, wishes, of that"), t.wishes / t.could.max(1e-12));
+        table.put(format!("trade: {name}, does, of that"), t.does / t.could.max(1e-12));
+        table.put(format!("trade: {name}, all that is given of it, of what it could"), s.gave[g.index()].iter().sum::<f64>() * first[g.index()] / years / (t.could / m).max(1e-12));
+    }
+}
+
+/// The first prices lie beside a world that was put away.
+fn beside(file: &Path) -> PathBuf { file.with_extension("first") }
+
+fn put_away(world: &World, first: &[f64], file: &Path) -> Result<(), String> {
+    let fault = |e: std::io::Error| format!("{}: {e}", file.display());
+    if let Some(folder) = file.parent() { std::fs::create_dir_all(folder).map_err(fault)?; }
+    std::fs::write(file, world.keep()).map_err(fault)?;
+    let text: String = world.facts().goods.iter().map(|(g, good)| format!("{} {:e}\n", good.name, first[g.index()])).collect();
+    std::fs::write(beside(file), text).map_err(fault)
+}
+
+/// The prices of the first day, also of a world that was put away long after it.
+pub(crate) fn prices_of(world: &World, setup: &Setup) -> Result<Vec<f64>, String> {
+    let Some(file) = &setup.take_up else { return Ok(first_prices(world, &setup.facts)) };
+    let text = std::fs::read_to_string(beside(file)).map_err(|e| format!("{}: {e}", beside(file).display()))?;
+    let mut first = vec![0.0; setup.facts.goods.len()];
+    for (name, price) in text.lines().filter_map(|l| l.split_once(' ')) {
+        if let (Some(g), Ok(p)) = (setup.facts.good(name), price.trim().parse::<f64>()) { first[g.index()] = p; }
+    }
+    Ok(first)
+}
+
+fn run(args: &mut super::args::Args) -> Result<(), String> {
+    let setup = Setup::from(args)?;
+    let to: i32 = args.number("to", 1760)?;
+    let every: i32 = args.number("every", 5)?.max(1);
+    let out = args.text("out")?.map(PathBuf::from);
+    let most = Most { goods: args.number("goods", 40)?, ways: args.number("ways", 40)?, works: args.number("works", 40)? };
+    let keep_at: Vec<i32> = args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect();
+    let keep = args.text("keep")?;
+    if !keep_at.is_empty() && keep.is_none() { return Err("--keep-at wants --keep NAME".to_string()); }
+    let sheet = args.text("sheet")?.map(PathBuf::from);
+    let edits = Edits::from(args)?;
+    args.done()?;
+    let mut world = begin(&setup)?;
+    let first = prices_of(&world, &setup)?;
+    super::streams::begin(&mut world);
+    let mut table = Columns::default();
+    let (mut sums, mut this, mut begun) = (Sums::new(&setup.facts), Sums::new(&setup.facts), true);
+    let mut from = (world.today() + 1).year();
+    let last = Day::of(to, Month(0), 1);
+    let mut n = 0;
+    let mut stopped = None;
+    while world.today() + 1 < last {
+        let due = edits.on(world.today() + 1, &world);
+        if let Err(why) = world.day(&due) { stopped = Some(why); break; }
+        n += 1;
+        this.day(&world);
+        if n % 30 == 15 { this.month(&world, &first); }
+        if !world.today().is_year_end() { continue; }
+        let year = world.today().year();
+        this.goods(&mut world, &first);
+        if let Some(file) = &sheet {
+            use std::io::Write;
+            let fault = |e: std::io::Error| format!("{}: {e}", file.display());
+            std::fs::OpenOptions::new().create(true).append(!begun).truncate(begun).write(true).open(file).map_err(fault)?.write_all(this.sheet(year, &setup.facts, &first).as_bytes()).map_err(fault)?;
+            begun = false;
+        }
+        sums.add(&this);
+        this = Sums::new(&setup.facts);
+        if year == calendar::FIRST_YEAR || (year + 1) % every == 0 || world.today() + 1 >= last {
+            table.heads.push(if from == year { year.to_string() } else { format!("{from}-{:02}", year % 100) });
+            column(&mut table, &sums, &world, &first, &most);
+            (sums, from) = (Sums::new(&setup.facts), year + 1);
+            if let Some(out) = &out { std::fs::write(out, table.text()).map_err(|e| format!("{}: {e}", out.display()))?; }
+            eprintln!("{}: {:.0} people", written(world.today()), table.rows["country: people"].last().copied().unwrap_or(0.0));
+        }
+        if keep_at.contains(&(year + 1)) && let Some(name) = &keep { put_away(&world, &first, Path::new(&format!("{name}-{}.world", year + 1)))?; }
+    }
+    println!("{}", table.text());
+    stopped.map_or(Ok(()), |why| Err(why_stopped(&why, &setup, world.board())))
+}

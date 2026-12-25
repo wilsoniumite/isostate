@@ -175,7 +175,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let edits = Edits::from(args)?;
     args.done()?;
     let mut world = begin(&setup)?;
-    let first = first_prices(&world, &setup.facts);
+    let first = super::worth::prices_of(&world, &setup)?;
     world::listen_to_runs();
     super::streams::begin(&mut world);
     let mut years: Vec<Row> = Vec::new();

@@ -9,7 +9,7 @@ use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
 use crate::purse::{Seeks, heads, last_and_next, lays_out, mouths, plan, put_by, set_worth, units};
-use crate::shelf::{Wanes, cube, keeps, parts, wanes};
+use crate::shelf::{Wanes, cube, keeps, most_of, parts, wanes};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
@@ -243,7 +243,9 @@ impl Folk {
                     (m == w && pull > 0.0 && gives > 0.0).then_some((h, pull, gives))
                 })
                 .collect();
-            let most = |h: usize| kit.goods[h].at_most;
+            // What is spread on bread goes by all that they eat.
+            let eats = kit.food.map_or(0.0, |f| g.wants[f].plan as f64) / ((least + more) * to_buy).max(1e-9);
+            let mosts = most_of(kit, w, &pulls.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), eats);
             // Month by month, since in spring there is nobody who still has apples: other things have to
             // do for that then, and of what is kept so much more is laid in as goes bad.
             let year: Vec<Option<&Wanes>> = pulls.iter().map(|p| self.wanes[town.id.index()].get(p.0)?.as_ref()).collect();
@@ -255,7 +257,7 @@ impl Folk {
                 let mut of = |form: fn(f64) -> f64, wanted: f64, out: &mut Vec<f64>| {
                     // Nobody has to know how he would share out nothing.
                     goods.clear();
-                    goods.extend((0..pulls.len()).map(|n| (if wanted > 0.0 { form(pull(n)) } else { 0.0 }, most(pulls[n].0))));
+                    goods.extend((0..pulls.len()).map(|n| (if wanted > 0.0 { form(pull(n)) } else { 0.0 }, mosts[n])));
                     parts(&goods, &mut order, out);
                 };
                 of(|p| p, more, &mut liked);

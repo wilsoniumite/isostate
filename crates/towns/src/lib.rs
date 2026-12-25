@@ -35,8 +35,8 @@
 //! # What keeps it still
 //!
 //! Each street, each town and each piece of land has a day of its own in the year. Rents
-//! move with what landlords ask, and they can wait. Builders count the rooms that are
-//! already rising. Ground is worth what being near is worth in ordinary times, not in a
+//! move with what landlords ask, and they can wait. Builders count all the rooms that
+//! somebody has begun, and begin none for which doors and glass would not come in time. Ground is worth what being near is worth in ordinary times, not in a
 //! year without rooms. And founding, keeping and ending a town are one sum, so a town that
 //! was worth beginning is not given up the year after.
 //!
@@ -149,6 +149,8 @@ pub struct Towns {
     /// Leases of yesterday.
     fresh: Vec<Fresh>,
     called: Vec<Called>,
+    /// What became of the houses that were begun in the last years, and in what time.
+    stood: Vec<Stood>,
     /// The largest towns, in order.
     large: Vec<TownId>,
     /// Works that stand cold, and what is asked for them.
@@ -375,6 +377,15 @@ impl Towns {
         }
     }
 
+    /// People here have seen how long these houses took, or for how long somebody tried.
+    fn remembers(&mut self, look: &Look, project: ProjectId, what: &ProjectWhat, town: TownId, done: bool) {
+        let ProjectWhat::Homes { build, count, .. } = what else { return };
+        let Some(p) = look.board.projects.get(project) else { return };
+        // Of a plan that never left the paper nobody learns anything.
+        if !done && !p.has_walls() { return; }
+        self.stood.push(Stood { day: look.day, town, build: *build, count: *count, months: today::months(look.day - p.since) as f32, done });
+    }
+
     /// The builders have finished some houses. They are entered in their street, empty, and
     /// everybody hears of it (treaty 1).
     fn houses_built(&self, look: &Look, project: ProjectId, owner: Party, what: &ProjectWhat, town: TownId, tray: &mut Tray) {
@@ -415,7 +426,9 @@ impl Part for Towns {
         if self.walks.is_empty() { self.walk_about(look.land); }
         self.adopt(look, tray);
         // By then the builders have put them on their own page.
-        self.called.retain(|c| look.day - c.since < 4);
+        self.called.retain(|c| look.day - c.since < 2);
+        let talked_of = look.given(&given::TALKED_OF);
+        self.stood.retain(|s| look.day.years_since(s.day) < talked_of);
         if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
         let today = Today::of(self, look);
         self.count(look, &today);
@@ -465,6 +478,7 @@ impl Part for Towns {
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
+                Call::GivenUp { project, what: what @ ProjectWhat::Homes { .. }, town, .. } => self.remembers(look, *project, what, *town, false),
                 Call::Cabins { by, town, build, material, count } => if let Some(town) = self.standing(*town) { put.push(farmsteads::Cabins { by: *by, town, build: *build, material: *material, count: *count }); },
                 Call::FarmsLivedIn { town, rooms } => if self.towns.get(*town).is_some_and(|t| t.stands()) { lived.push((*town, *rooms)); },
                 Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
@@ -472,7 +486,10 @@ impl Part for Towns {
                 Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { what: ProjectWhat::Farmhouse { build, tract, count, storeys }, town, .. } => if let Some(town) = self.standing(*town) { self.farmhouse_stands(look, town, *build, *tract, *count, *storeys, tray); },
-                Call::Built { project, for_whom, what, town, .. } => self.houses_built(look, *project, *for_whom, what, *town, tray),
+                Call::Built { project, for_whom, what, town, .. } => {
+                    self.remembers(look, *project, what, *town, true);
+                    self.houses_built(look, *project, *for_whom, what, *town, tray);
+                }
                 _ => {}
             }
         }

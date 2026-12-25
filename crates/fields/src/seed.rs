@@ -127,7 +127,7 @@ pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, c: 
     if crop.seed.1 as f64 <= look.given(&SEEDSMAN_T) || crop.cover != PLOUGH { return true; }
     let good = lay.goods[crop.seed.0 as usize];
     let barn = tf.store.is_none_or(|s| look.books.has(s, good).to_f64() > crop.seed.1 as f64);
-    barn || tf.ricks[c] + tf.ripe[c] + tf.small.ricks[c] + tf.small.ripe[c] + tf.small.seed[c] > crop.seed.1 || tf.stands[c] > 1.0 || cost::is_to_be_had(look, town, good)
+    barn || tf.ricks[c] + tf.ripe[c] + tf.small.ricks[c] + tf.small.ripe[c] + tf.small.seed[c] > crop.seed.1 || tf.stands[c] > 1.0 || cost::is_sold_or_made(look, town, good)
 }
 
 /// Once a week: what seed is worth in the ground, who lends it to whom, and what is sent for.

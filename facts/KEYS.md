@@ -7,7 +7,7 @@ says what becomes of the entry that names it.
 ## Goods, by family (design page 7). Counted in tonnes unless marked
 
 **food** `wheat` `barley` `oats` `rye` `maize` `rice` `millet` `flour` `bread` `potatoes` `vegetables` `fruit`
-`groundnuts` `meat` `milk` `eggs` `butter_cheese` `fish` `salt` `preserved_meat` `canned_food` `frozen_food` `sugar`
+`groundnuts` `meat` `milk` `eggs` `butter_cheese` `fish` `salt` `preserved_meat` `dried_fruit` `canned_food` `frozen_food` `sugar`
 `vegetable_oil` `beer` `wine` `spirits` `tea_coffee` `tobacco` `pond_ice` `hay` `straw` `cattle_feed` `clover_roots` `tallow`
 `beeswax` `hides` `bones` `manure` `cottonseed` `cattle`(piece) `sheep`(piece) `pigs`(piece) `horses`(piece) `oxen`(piece)
 

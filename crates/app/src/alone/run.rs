@@ -251,6 +251,10 @@ fn run(args: &mut Args) -> Result<(), String> {
 }
 
 pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
+    if let Some(file) = &setup.take_up {
+        let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        return World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()));
+    }
     let telling = Telling::new(setup.names());
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &telling)
         .map_err(|why| format!("the region could not be begun.\n{}", why_stopped(&why, setup, &Board::default())))

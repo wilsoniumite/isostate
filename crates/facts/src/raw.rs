@@ -317,6 +317,9 @@ pub struct Good {
     /// The most of a want that can come of this one good, as a share, for each that it serves: a man
     /// needs shoes, and they are no coat. Left out: all of it.
     pub at_most: Option<f64>,
+    /// Of what is only spread, fried or stirred in, as what: "fat", "sweet". How much of all that somebody eats
+    /// can come of everything of that kind stands with the want for food (`stirs_in`).
+    pub stirred_in: Option<String>,
     /// Of several wants that it serves, the one for whose sake anybody buys it, whatever the others cost.
     /// Bacon fills, and is bought because it is liked. Left out: whichever would cost more to have
     /// another way.
@@ -584,6 +587,9 @@ pub struct Recipe {
     pub plant: Option<String>,
     /// Runs in a year that a plant of size 1 can do.
     pub runs_a_year: f64,
+    /// Of whoever works up what is reaped once a year and goes bad: for how many months he is at it. All of `runs_a_year` falls into them.
+    /// Nought: he works all the year, and takes what comes.
+    pub campaign_months: f64,
     /// Tools and linings a run uses up beside the plant, in measures of each good.
     pub wears: Bill,
     pub water_m3: f64,
@@ -945,6 +951,9 @@ pub struct Want {
     pub old: f64,
     /// How readily one good stands in for another within it: 1 is little, 8 is freely.
     pub swaps: f64,
+    /// Of the want for food: the most of all that somebody eats, in kilocalories, that can come of everything that is spread on it,
+    /// fried in or stirred into it, by kind (`stirred_in` of a good). Dripping goes on bread, and is no bread.
+    pub stirs_in: BTreeMap<String, f64>,
     /// Is it time that is given to it? So many hours in a year then, and what they are filled with
     /// decides how much comes of them; `enough` is what comes at the pace that the entry names.
     pub hours: f64,

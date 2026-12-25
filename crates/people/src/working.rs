@@ -165,9 +165,10 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // idle would bring no more of that: the bench makes as much as it can sell. And one on
             // their own ground is worth what it bears, so whoever pays more than the last row of
             // turnips has them for the harvest.
-            let bench = at_bench(g).0.min(hours as f64);
-            let idle = least(ctx, town, g, id, own);
+            // Whoever stands in two or three of these markets has his bench only once, so each hears of a part of its hours.
             let part = hours as f64 / ((free[0] + free[1]) as f64).max(1e-9);
+            let bench = (at_bench(g).0 * part).min(hours as f64);
+            let idle = least(ctx, town, g, id, own);
             let mut left = hours as f64 - bench;
             let mut lots = [(0.0, 0.0); 7];
             for (lot, (pays, hours)) in lots[2..].iter_mut().zip(g.from_the_field()) {

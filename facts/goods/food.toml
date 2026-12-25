@@ -27,7 +27,8 @@
 # the bread cost that fills as well, butter twice, sugar four times, and the liking is set by about
 # what was paid beyond the filling; from memory of prices in pence: bread 1.3 a pound, beef 4,
 # bacon 6, butter 6, cheese 4, sugar 8, lard and oil 7 to 10. Of what is only spread, fried or stirred in nobody makes a
-# whole dinner (`at_most`).
+# whole dinner (`at_most`), and of all that somebody eats no more than a part can come of all such things
+# together (`stirred_in`; `stirs_in` in people/wants.toml).
 # Wheat and rye serve nobody until they are ground. Barley and oats are boiled whole, and a
 # quarter of them is husk.
 #
@@ -489,7 +490,32 @@ serves = { food = 0.5, table = 3 }
 bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
-source = "500 kcal a kilogram; apples keep to spring, berries a day; dates and raisins are fruit that has dried"
+source = "500 kcal a kilogram; apples keep to spring, berries a day"
+
+[[good]]
+key = "dried_fruit"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.6
+half_spoiled_days = 500
+travels = "sacks"
+serves = { food = 2.5, table = 9 }
+bought_for = "table"
+wikipedia = "Dried fruit"
+mark = "unchecked"
+marks = { serves = "worked_out" }
+source = "raisins, prunes, dates, figs, apple rings and dried pears: what is in five tonnes of fresh fruit without the water of four. Of what people like in fresh fruit three fifths, a guess. From memory: it keeps from one autumn to the next in a dry loft, and mites and mould have some of it"
+
+[[recipe]]
+key = "dried_fruit.home"
+makes = { dried_fruit = 1.0 }
+takes = { fruit = 5.0 }
+hours = { tending = 220, hauling = 40 }
+craft = "cook"
+at_home = true
+days = 15
+mark = "unchecked"
+source = "grapes, plums and dates spread on straw in the sun and turned, apples and pears peeled, sliced and strung up over the hearth or put into the bread oven when the bread is out: some fifty hours to a tonne of fresh fruit, a guess between the two"
 
 [[recipe]]
 key = "vegetables.greenhouse"
@@ -715,6 +741,7 @@ travels = "boxed"
 serves = { food = 4.4, table = 8 }
 bought_for = "table"
 at_most = 0.25
+stirred_in = "fat"
 wikipedia = "Tallow"
 mark = "unchecked"
 source = "suet, lard and dripping, rendered; 8,800 kcal a kilogram, and half of it fit for the table"
@@ -1338,6 +1365,19 @@ mark = "unchecked"
 source = "a pig salted in a tub and hung in the chimney; a quarter of the weight drips and dries away"
 
 [[recipe]]
+key = "preserved_meat.smoke"
+makes = { preserved_meat = 1.0 }
+takes = { meat = 1.6 }
+hours = { tending = 95, hauling = 4 }
+craft = "servant"
+heat_mj = 7000
+heat_c = 60
+at_home = true
+days = 40
+mark = "unchecked"
+source = "for whoever has no salt: cut into strips and dried in the wind or over a smoky fire, as biltong, jerky and the hams of mountain farms are. More of it is lost than of what is salted. From memory, the hours a guess"
+
+[[recipe]]
 key = "preserved_meat.fish"
 makes = { preserved_meat = 1.0 }
 takes = { fish = 2.1, salt = 0.35 }
@@ -1414,11 +1454,12 @@ heat_mj = 9000
 heat_c = 115
 plant = "cannery"
 runs_a_year = 250
+campaign_months = 3
 water_m3 = 1.5
 days = 1
 knows = ["canning"]
 mark = "unchecked"
-source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight"
+source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight. Campaign: six weeks to three months at best in most works that put up fruit and greens, most of it from July to September (Children in Fruit and Vegetable Canneries, a survey in seven states, U.S. Children's Bureau Publication 198, p. 4 and 5)"
 
 [[recipe]]
 key = "canned_food.glass"
@@ -1430,12 +1471,13 @@ heat_mj = 8000
 heat_c = 100
 plant = "cannery"
 runs_a_year = 400
+campaign_months = 3
 wears = { natural_rubber = 0.001 }
 water_m3 = 1
 knows = ["canning"]
 instead = { natural_rubber = { takes = { beeswax = 0.0015 } } }
 mark = "unchecked"
-source = "Appert's way, in jars; for a region without tin"
+source = "Appert's way, in jars; for a region without tin. Campaign: as canned_food.hand"
 
 [[recipe]]
 key = "canned_food.line"
@@ -1449,11 +1491,12 @@ heat_c = 121
 power_kwh = 45
 plant = "cannery"
 runs_a_year = 2000
+campaign_months = 3
 wears = { cardboard = 0.02 }
 water_m3 = 6
 knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
 mark = "unchecked"
-source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting"
+source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting. Campaign: as canned_food.hand"
 
 [[recipe]]
 key = "canned_food.fish"
@@ -1485,11 +1528,12 @@ heat_c = 125
 power_kwh = 110
 plant = "cannery"
 runs_a_year = 8000
+campaign_months = 3
 wears = { cardboard = 0.015 }
 water_m3 = 5
 knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_pallet"]
 mark = "unchecked"
-source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight"
+source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight. Campaign: as canned_food.hand"
 
 [[good]]
 key = "frozen_food"
@@ -1518,11 +1562,12 @@ heat_c = 95
 power_kwh = 320
 plant = "freezing_works"
 runs_a_year = 4000
+campaign_months = 3
 wears = { ammonia = 0.0003 }
 water_m3 = 8
 knows = ["mechanical_cooling", "refrigerator"]
 mark = "unchecked"
-source = "packets pressed between cold plates, Birdseye's way"
+source = "packets pressed between cold plates, Birdseye's way. Campaign: a guess, as in a cannery"
 
 [[recipe]]
 key = "frozen_food.tunnel"
@@ -1536,11 +1581,12 @@ heat_c = 180
 power_kwh = 420
 plant = "freezing_works"
 runs_a_year = 9000
+campaign_months = 3
 wears = { ammonia = 0.0002 }
 water_m3 = 6
 knows = ["mechanical_cooling", "refrigerator", "plastics", "moving_line"]
 mark = "unchecked"
-source = "peas and chips tumbled in cold wind, and whole meals; from memory of about 1985"
+source = "peas and chips tumbled in cold wind, and whole meals; from memory of about 1985. Campaign: a guess, as in a cannery"
 
 # ================================================================ sugar and oil
 
@@ -1575,6 +1621,7 @@ travels = "sacks"
 serves = { food = 3.9, table = 15 }
 bought_for = "table"
 at_most = 0.3
+stirred_in = "sweet"
 wikipedia = "Sugar"
 mark = "unchecked"
 source = "3,900 kcal a kilogram; honey is counted here by the sugar in it"
@@ -1604,8 +1651,9 @@ heat_c = 110
 at_home = true
 water_m3 = 14
 days = 3
+campaign_months = 4
 mark = "unchecked"
-source = "beet sliced, stewed, pressed and boiled to a dark syrup on a farm; counted by its sugar"
+source = "beet sliced, stewed, pressed and boiled to a dark syrup on a farm; counted by its sugar. Campaign: a guess, as in a sugar house"
 
 [[recipe]]
 key = "sugar.train"
@@ -1656,6 +1704,7 @@ heat_c = 130
 power_kwh = 180
 plant = "sugar_house"
 runs_a_year = 1500
+campaign_months = 4
 wears = { charcoal = 0.05, copper = 0.0005, linen = 0.0005 }
 water_m3 = 25
 days = 2
@@ -1675,12 +1724,13 @@ heat_c = 135
 power_kwh = 220
 plant = "sugar_house"
 runs_a_year = 25000
+campaign_months = 4
 wears = { steel = 0.0005 }
 water_m3 = 5
 days = 1
 knows = ["high_pressure_engine", "induction_motor", "computer_works"]
 mark = "unchecked"
-source = "from memory of about 2000: a works of 100,000 t and a hundred hands"
+source = "from memory of about 2000: a works of 100,000 t and a hundred hands. Campaign: a hundred days and more, from memory"
 
 [[good]]
 key = "oilseed"
@@ -1715,6 +1765,7 @@ travels = "tank"
 serves = { food = 8.8, table = 14 }
 bought_for = "table"
 at_most = 0.25
+stirred_in = "fat"
 wikipedia = "Vegetable oil"
 mark = "unchecked"
 source = "8,800 kcal a kilogram"

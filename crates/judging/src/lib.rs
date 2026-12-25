@@ -21,6 +21,8 @@
 //! | What would those give who go without? [`would_pay`] | founders, benches, merchants |
 //! | How much of a thing do I keep, and how much coin? [`keeps`], [`keeps_at`], [`divides`] | families (`people::stores`), benches (`making`), works (`works::market_day`), what a farm holds back (`fields`), merchants (`trade::sack`) |
 //! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
+//! | What will it fetch next year, and in ten? [`Ahead`] | farmers who choose a crop, plant a wood or rear a colt (`fields::choose`), and all of the next line |
+//! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), families with corn of their own (`people::own`), merchants (`trade::sack`) |
 //! | How far can a founder's sum be believed? [`Heard::hopes`], [`Temper::hopes_of`] | whoever founds something or adds to it (`works::prospect`), and by what was told the made-up country of `works::together` |
 //! | What do I believe of a thing that I have not lived through? [`Heard`] | all of these, by way of the board (`Board::first_short`, `Board::first_lost`, `Board::hopes`) |
 //!
@@ -34,12 +36,14 @@
 //!
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
+mod ahead;
 mod hope;
 mod keeps;
 mod lost;
 mod temper;
 mod told;
 
+pub use ahead::{Ahead, Lies, Store};
 pub use keeps::{Costs, Kept, Lacks, Need, Of, Short, divides, keeps, keeps_at};
 pub use hope::Outcome;
 pub use lost::{Lived, ON, On, Risked, asks, expects_to_lose};
@@ -66,6 +70,14 @@ base::givens! { pub GIVENS:
     SHORT_DEAR = 1.5, "ratio", Chosen, "a guess: what the last sack in town goes for";
     /// What a store of goods brings that has to be sold this week, beside what it usually costs; and so much of that is lent on it.
     IN_A_HURRY = 0.6, "share", Unchecked, "from memory: grain was lent on to about two thirds of its price, and a lender leaves room for what he would lose by selling the pledge in a hurry";
+    /// How long a dear or a cheap time lasts: after so many years a third is left of what a price was over or under what it has
+    /// always cost.
+    SPELL = 2.0, "years", Unchecked, "from memory: the price of maize or wheat in one year goes with that of the year before by some three quarters to four fifths in the world of 1900 to 1987 (A. Deaton and G. Laroque 1992, table 1), and by less where every valley lives by its own harvest: 0.6 is taken";
+    /// What somebody who brings corn to market expects of the day, beside what it went for last week.
+    KEPT_WORTH = 0.8, "share", Chosen, "others have kept theirs for today too";
+    /// How little people do without corn when it gets dearer: the share they buy less, beside
+    /// the share it costs more.
+    DO_WITHOUT = 0.4, "ratio", ReadBefore, "0.42 for rye in Saxony, 1789 to 1830, from real harvests, stores and prices (Uebele, Gruenebaum and Kopsidis 2013, table 4; comparison/reading/weather.md, point 6). Davenant 1699: a tenth less corn and it is three tenths dearer, half of it and it is some five times as dear";
     /// Whoever gets less than this part of what he needs has run short.
     ENOUGH = 0.75, "share", Chosen, "a guess: with a quarter less one makes do";
 }

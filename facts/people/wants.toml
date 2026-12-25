@@ -8,7 +8,10 @@
 #   table          what makes a good dinner of it: a hundred kilograms of meat on the bone, or
 #                  as much of anything else that is liked as well (butter, eggs, fish, sugar,
 #                  fruit, white bread). Meat fills as well as pleases, so it serves both, and what
-#                  it fills with is bread that need not be bought.
+#                  it fills with is bread that need not be bought. Oil, dripping and sugar go on bread, into
+#                  the pan and into the pudding: of all that somebody eats no more than `stirs_in` can come
+#                  of each such kind, however cheap it is (`stirred_in` of a good). Butter is sold with
+#                  cheese as one good, two parts of it cheese, which is eaten by itself. So it is not held.
 #   warmth         a gigajoule of heat that stays in the room. A tonne of coal holds 27 and
 #                  an open grate keeps about 3 of them, a closed stove 15.
 #   room           one room for a year, whoever shares it.
@@ -97,9 +100,10 @@ by_cold = 0.05
 young = 0.6
 old = 0.8
 swaps = 3.0
+stirs_in = { fat = 0.23, sweet = 0.18 }
 mark = "unchecked"
-marks = { least = "read_before" }
-source = "Least: 1,938 kilocalories a day (R. C. Allen, J.-P. Bassino, D. Ma, C. Moll-Murata and J. L. van Zanden 2011, table 4, the barest basket for a man's year). Enough: some 2,900 a day for whoever sits at his work and 3,900 for a year of the hardest (`by_work`), from memory of the tables of the World Health Organization of 1985; a labourer of 1750 then needs 1.3 where the reckoning above says 1.2. The rest from that reckoning."
+marks = { least = "read_before", "stirs_in.fat" = "read", "stirs_in.sweet" = "worked_out" }
+source = "Least: 1,938 kilocalories a day (R. C. Allen, J.-P. Bassino, D. Ma, C. Moll-Murata and J. L. van Zanden 2011, table 4, the barest basket for a man's year). Enough: some 2,900 a day for whoever sits at his work and 3,900 for a year of the hardest (`by_work`), from memory of the tables of the World Health Organization of 1985; a labourer of 1750 then needs 1.3 where the reckoning above says 1.2. The rest from that reckoning. What is spread, fried or stirred in: the most that a whole people has come to, Americans in 2010 and 1999. Fats and oils were 575 of 2,481 kilocalories a day in 2010; sugar and other sweeteners were 90.2 pounds a head in 1999, 437 kilocalories a day (both by the Department of Agriculture in Pew Research Center, What's on your table, 13 December 2016, https://www.pewresearch.org/short-reads/2016/12/13/whats-on-your-table-how-americas-diet-has-changed-over-the-decades/; the kilocalories of the sugar are our sum). Beside it England and Wales had 72 of some 2,240 from sugar in 1750 and 136 of 2,500 in 1850 (Harris, Floud and Hong 2015, table 16), and 35 in 100 from flour and 6 from potatoes in 1909-13 (from a search)."
 
 [[want]]
 key = "warmth"

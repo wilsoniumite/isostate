@@ -25,6 +25,8 @@ base::givens! { pub GIVENS:
     WAITS = 540.0, "days", Chosen, "a guess: a year and a half of asking";
     /// Years a stopped work is kept in hope.
     HOPES = 6.0, "years", Chosen, "a guess";
+    /// Years after which the owner of a row for which nobody has any coin sells it as it stands.
+    RUN_DRY = 1.0, "years", Chosen, "a guess: twelve months of asking lenders and himself, and somebody else can go on at once";
     /// Of what a venture costs, the part its owners put up themselves where a lender gives the
     /// most that lenders ever give. Where it gives less they put up so much more.
     OWNERS_PUT = 0.45, "share", Chosen, "design page 11: what a lender would lose by selling in a hurry, and some of what turns out dearer; railways of the 1840s were lent a third and a quarter";

@@ -389,14 +389,16 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
     for (k, w) in worth.iter_mut().enumerate() {
         let g = &look.facts.goods[lay.goods[k]];
         let way = if g.travels == facts::Travels::OnFoot { 0.0 } else { tf.road as f64 * g.weight_t * (1.0 - tf.stays(k)) };
-        *w = (prices::now(look, lay, town, tf, k as u16) - way).max(0.0);
+        // Corn that will be worth more next year is not given to a pig because nobody gives anything for it this week.
+        *w = (prices::now(look, lay, town, tf, k as u16).max(tf.keeps[k] as f64) - way).max(0.0);
     }
     for (n, c) in lay.churns.iter().enumerate() {
         let w = &mut worth[c.from as usize];
         *w = maths::lerp(*w, tf.made_worth[n] as f64, tf.churned[n] as f64);
     }
     let each = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| worth[*k as usize] / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
-    let costs = [each(&lay.rough), each(&lay.corn)].map(|p| if p.is_finite() { p } else { 0.0 });
+    tf.fodder = crate::feed::to_be_had(look, lay, town, tf);
+    let costs = [each(&lay.rough), crate::feed::last_of_it(lay, tf, |k| worth[k as usize])].map(|p| if p.is_finite() { p } else { 0.0 });
     let (mut bears, mut eaten) = ([0.0f64; 2], [0.0f64; 2]);
     for (h, herd) in lay.herds.iter().enumerate() {
         let of = |list: &[(u16, f32)]| list.iter().map(|(k, n)| worth[*k as usize] * *n as f64).sum::<f64>();
@@ -426,7 +428,13 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
 /// How much of a year's crop the town would take at today's price. A farmer sees what stands in
 /// his neighbours' fields. When a rich man has paid a pound for a pound of tea, he does not
 /// reckon that the next hundred tonnes will fetch as much: all together get no more for them
-/// than the town spends on it now.
+/// than the town spends on it now. And where they have all left their corn, and eat what lies in the barns, he sees that as well:
+/// the few who sow get as much between them as the town spends on it now. Only the first was looked at once, so in a cool country with
+/// two harvests in the barns corn stayed cheap for three years while a fifth less was reaped than eaten, and was gone in the fourth.
+///
+/// What the carts bring counts as well, for it is brought next year too: a town that has always lived on the corn of its neighbours lacks none.
+/// As long as that was left out, every farmer round such a town held tea for five times as dear as it was, and a kept tonne of groundnuts
+/// for two and a half times what it fetched, with people hungry beside full barns.
 fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32]) {
     let lay = rows.lay;
     let mut bears = vec![0.0f64; lay.goods.len()];
@@ -457,13 +465,35 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         bears[c.from as usize] -= made;
         for (k, n) in &c.gives { bears[*k as usize] += made / c.each.max(1e-6) as f64 * *n as f64; }
     }
-    // The board's month, as far as there has been one.
-    let days = look.day - tf.began.unwrap_or(look.day);
-    let known_for = (1.0 - maths::exp(-days as f64 / 30.0)).max(0.1);
+    let known_for = prices::known_for(look, tf);
+    let weeks = tf.began.map_or(0.0, |b| (look.day - b) as f64 / 7.0);
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
-        let takes = line.map_or(0.0, |l| l.sold.to_f64().max(l.used.to_f64() + l.went.to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
-        let share = if takes > 0.0 && bears > takes { takes / bears } else { 1.0 };
+        let a_year = DAYS as f64 / 30.0 / known_for;
+        // What somebody would have to lie in his store is no use of a year: he wants it once.
+        let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64()) + (l.lacking() - l.to_keep).at_least_none().to_f64()) * a_year;
+        let brings = line.map_or(0.0, |l| (l.came - l.went).to_f64()) * a_year;
+        // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
+        // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, so it counts for no more
+        // than a month beside them.
+        let begins = tf.goes[k] < 0.0 || known_for < 0.9;
+        let year = |was: f32, now: f64| if begins { now } else { was as f64 + (now - was as f64) / (weeks + 4.0).min(DAYS as f64 / 7.0) };
+        let (goes, carts) = (year(tf.goes[k], takes), year(tf.carts[k], brings));
+        (tf.goes[k], tf.carts[k]) = (goes as f32, carts as f32);
+        // What will still lie there of the last harvest comes to market beside the next.
+        let lies = &tf.lies[k];
+        let over = if lies.every > 0.0 && lies.weeks.is_finite() { (lies.weeks - lies.until).max(0.0) * 7.0 / DAYS as f64 * goes } else { 0.0 };
+        let own = bears + over;
+        let share = if !(goes > 0.0 && bears > 0.0) {
+            1.0
+        } else if own >= goes {
+            goes / own
+        } else if lies.every > 0.0 && !tf.made_too[k] {
+            goes / (own + carts.max(0.0)).min(goes)
+        } else {
+            // Of wood, milk and fish more comes from elsewhere than from these fields, and of oil and cake from the mills.
+            1.0
+        };
         tf.crowd[k] += (share as f32 - tf.crowd[k]) * prices::A_WEEK;
     }
 }
@@ -543,7 +573,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // The cheapest is fed first, so that is what is kept. It would be sold for what the
         // beasts are worth, and for no less than what is bid for more of it.
         let mut order = list.to_vec();
-        order.sort_by(|a, b| (tf.prices[a.0 as usize] / a.1).total_cmp(&(tf.prices[b.0 as usize] / b.1)).then(a.0.cmp(&b.0)));
+        order.sort_by(|a, b| (tf.worth(a.0) / a.1 as f64).total_cmp(&(tf.worth(b.0) / b.1 as f64)).then(a.0.cmp(&b.0)));
         for (k, dry) in &order {
             let there = has(lay.goods[*k as usize]);
             let keeps = there.min(wanted / dry);

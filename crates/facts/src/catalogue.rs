@@ -128,6 +128,9 @@ pub struct Good {
     pub serves: Vec<(WantId, f64)>,
     /// The most of a want that can come of it, as a share. 1 for nearly everything.
     pub at_most: f64,
+    /// Of what is only spread, fried or stirred in: a number for its kind, and the most of all that somebody eats that can come of
+    /// everything of that kind.
+    pub stirred_in: Option<(u8, f64)>,
     /// The want it is bought for, if that does not hang on what things cost.
     pub bought_for: Option<WantId>,
     /// The good that whoever has this one has had as well.
@@ -236,6 +239,8 @@ pub struct Recipe {
     pub electric_kwh: f64,
     pub plant: Option<BuildId>,
     pub runs_a_year: f64,
+    /// For how many months of the year whoever works up what is reaped once a year is at it. Nought: all the year.
+    pub campaign_months: f64,
     pub wears: Vec<(GoodId, f64)>,
     pub water_m3: f64,
     pub days: f64,

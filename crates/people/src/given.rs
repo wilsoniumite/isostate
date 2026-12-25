@@ -269,8 +269,12 @@ base::givens! { pub GIVENS:
     NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
     /// What a family eats that has enough of its own in the barn, beside the least.
     EATS_ITS_FILL = 1.3, "ratio", Chosen, "a guess: some 2,700 kilocalories a day, about what farm people of the time are said to have eaten";
-    /// Weeks over which it takes to market what is over.
-    SELLS_WEEKS = 8.0, "weeks", Chosen, "a guess: a cartload now and then through the winter";
+    /// Food is worth drying or smoking if it keeps so many times as long afterwards.
+    KEEPS_LONGER = 4.0, "times", Chosen, "a guess: nobody dries an apple in October to have it until Christmas";
+    /// What is less than this part of all that goes into it nobody weighs in a kitchen: there is less salt in the cheese than there ought to be.
+    A_PINCH = 0.05, "of the weight", Chosen, "a guess: salt in cheese and bread, and not the salt of a ham";
+    /// And so much of it is left then that does not go bad.
+    UNSALTED = 0.85, "share", Chosen, "a guess, the same as on the farms (`fields::dairy`)";
     /// The most of a day's food that people care to have of one thing that will not keep.
     OF_ONE_THING = 0.4, "share", Chosen, "a guess: milk in the porridge and a bowl beside it";
 

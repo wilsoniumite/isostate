@@ -69,7 +69,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, wet_house, wet_wear};
 pub use food::{eaten_at_home, food_in, ground_at_home};
-pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
@@ -257,10 +257,21 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
 }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
-/// within reach, or could somebody there make it with what stands there today? What costs a
-/// reckoned sum and is nowhere to be had says no.
+/// within reach, or could somebody there make it with what stands there today, and are those who wait for
+/// it already served by then? What costs a reckoned sum and is nowhere to be had says no.
 pub fn is_to_be_had(look: &Look, town: TownId, good: GoodId) -> bool {
     with(look, town, |t| t.soon(good))
+}
+
+/// The same without the line: is it known here as a thing that is sold? Seed of a kind that others were quicker
+/// to buy is still one that a farmer can plan with.
+pub fn is_sold_or_made(look: &Look, town: TownId, good: GoodId) -> bool { with(look, town, |t| t.sold_or_made(good)) }
+
+/// Months until somebody who asks today would have so much of a good: what the joiner says who is asked when he could
+/// have the doors done. All who wait for some already come first, or `ahead` where whoever asks knows that they
+/// will want more than they have asked for yet. Infinite where nobody sells or makes any.
+pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead: f64) -> f64 {
+    with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
 }
 
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that

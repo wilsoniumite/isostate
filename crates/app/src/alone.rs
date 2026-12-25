@@ -60,6 +60,7 @@ mod walk;
 mod wanted;
 mod water;
 mod who;
+mod worth;
 
 use args::Args;
 use std::process::ExitCode;
@@ -95,6 +96,7 @@ static COMMANDS: &[Command] = &[
     wanted::WANTED,
     stuck::STUCK,
     unmade::UNMADE,
+    worth::WORTH,
     lives::LIVES,
     hungry::HUNGRY,
     schooling::SCHOOLING,

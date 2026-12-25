@@ -85,6 +85,10 @@ struct Cell {
     /// Markets that the slow price is made of, and markets since there last was a price.
     markets: u8,
     silent: u8,
+    /// The price of all the years that anybody remembers, as its logarithm, and how many of them that is by now: each
+    /// year fades.
+    long: f32,
+    years: f32,
     /// Pounds that were paid for it by the month, gliding like the figures on the line.
     month: f32,
     /// Its price has run up and was told of, and has not come down again.
@@ -109,6 +113,16 @@ struct OfTown {
 pub(crate) struct Figures { towns: Vec<OfTown> }
 
 impl Cell {
+    /// One more week, or a whole life of them, at a price. Every market counts alike here, however little was sold at it: a year in which
+    /// next to nothing was to be had is remembered longest of all.
+    fn lived(&mut self, price: Price, years: f64, remembers: f64) {
+        let left = maths::exp(-years / remembers.max(0.1)) as f32;
+        let (had, new) = (self.years * left, years as f32);
+        self.long = (self.long * had + maths::ln(price.to_f64().max(1e-9)) as f32 * new) / (had + new).max(1e-9);
+        self.years = had + new;
+    }
+    fn long(&self) -> Option<Price> { (self.years > 0.0).then(|| Price::from_f64(maths::exp(self.long as f64)).max(Price(1))) }
+
     /// Takes one more market into the slow price. It counts for as much as was sold there.
     fn weigh(&mut self, price: Price, m: &Met) {
         let sold = m.sold.to_f64() as f32;
@@ -168,7 +182,7 @@ impl Figures {
     /// goods, work, rooms and ground alike, and its people remember what they paid there.
     /// What was sold, made and carried stays with the old one. Both have to have their rows.
     pub fn go_by(&mut self, lines: &mut Cross<TownId, WareId, WareLine>, new: TownId, old: TownId) {
-        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, going: l.going, told: l.told, slow: l.slow, year_ago: l.year_ago, met: l.met, raw: l.raw, ..WareLine::default() }).collect();
+        let row: Vec<WareLine> = lines.row(old).iter().map(|l| WareLine { price: l.price, going: l.going, told: l.told, slow: l.slow, long: l.long, year_ago: l.year_ago, met: l.met, raw: l.raw, ..WareLine::default() }).collect();
         lines.row_mut(new).copy_from_slice(&row);
         let theirs = &self.towns[old.index()];
         let ours = OfTown {
@@ -188,25 +202,28 @@ impl Figures {
         let cell = &mut self.towns[town.index()].cells[ware.index()];
         cell.slow = price.to_f64() as f32;
         cell.markets = 1;
+        (cell.long, cell.years) = (maths::ln(price.to_f64().max(1e-9)) as f32, 7.0 / calendar::DAYS_IN_YEAR as f32);
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
     /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
-    /// when every market of it was like `m`. The price is remembered from a quarter of a year of them.
-    pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day) {
+    /// when every market of it was like `m`. The price is remembered from a quarter of a year of them, but for whoever
+    /// thinks of years: people have lived all of those that they `remember` at it.
+    pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day, remember: f64) {
         let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
         (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
         (line.price, line.slow, line.met) = (m.price, m.price, day);
         let Some(price) = m.price else { return };
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, m.sold.to_f64() as f32);
+        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, m.sold.to_f64() as f32, remember as f32);
+        line.long = Some(price);
         cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
         (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
     }
 
     /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
-    pub fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day) {
+    pub fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day, remember: f64) {
         let Some(price) = line.price else { return };
         let a_month = |x: f64| Amount::from_f64(x * 30.0 / 7.0);
         (line.sold, line.offered) = (a_month(sold), a_month(sold.max(made + came - went)));
@@ -214,7 +231,8 @@ impl Figures {
         line.met = day;
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual) = (PLANNED, 0, sold as f32);
+        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
+        line.long = Some(price);
         cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
         (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
         // On the evening of the next market every figure lets go of a week of it.
@@ -243,7 +261,7 @@ impl Figures {
         givens: &Givens,
         news: &mut Vec<Happening>,
     ) {
-        let (ran, matters) = (givens.get(&RAN).max(1.0), givens.get(&MATTERS));
+        let (ran, matters, remember) = (givens.get(&RAN).max(1.0), givens.get(&MATTERS), givens.get(&judging::REMEMBERS));
         let rows: Vec<&mut [WareLine]> = lines.rows_apart().collect();
         let told: Vec<Vec<Happening>> = rows
             .into_par_iter()
@@ -259,7 +277,7 @@ impl Figures {
                     };
                     let line = &mut row[ware.index()];
                     let raw = good.is_some_and(|g| all.find.raw[g]);
-                    let slow_was = memory.write(line, *ware, good, raw, m, day);
+                    let slow_was = memory.write(line, *ware, good, raw, m, day, remember);
                     let Some(good) = good else { continue };
                     if memory.runs(line, *ware, slow_was, ran, matters) {
                         told.push(price_ran(TownId::new(town), good, line, slow_was, day));
@@ -305,7 +323,7 @@ impl Figures {
 
 impl OfTown {
     /// One line, on the evening of its market. Gives back the slow price as it was before.
-    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day) -> Option<Price> {
+    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day, remember: f64) -> Option<Price> {
         let cell = &mut self.cells[ware.index()];
         line.raw = raw;
         let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
@@ -327,15 +345,17 @@ impl OfTown {
             Some(price) => {
                 cell.silent = 0;
                 cell.weigh(price, m);
+                cell.lived(price, 7.0 / calendar::DAYS_IN_YEAR as f64, remember);
             }
             None => {
                 cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);
                 if cell.silent == THREE_YEARS {
-                    (cell.slow, cell.usual, cell.markets) = (0.0, 0.0, 0);
+                    (cell.slow, cell.usual, cell.markets, cell.long, cell.years) = (0.0, 0.0, 0, 0.0, 0.0);
                 }
             }
         }
         line.slow = (cell.markets > 0).then(|| Price::from_f64(cell.slow as f64).max(Price(1)));
+        line.long = cell.long();
 
         // The coin of the month glides as the amounts do, and is gone when they are.
         let (sold, now) = (line.sold.to_f64(), m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));

@@ -36,15 +36,17 @@ where it says something else.
         let mut world = run::begin(&setup)?;
         let begun = now();
         let mut lines = Vec::new();
-        for year in 0..years {
+        for _ in 0..years {
             let mut hungry = 0.0;
             for n in 0..calendar::DAYS_IN_YEAR {
                 let due = edits.on(world.today(), &world);
                 world.day(&due).map_err(|why| format!("It stopped on day {}: {:?} {:?}", why.day.0, why.faults.first(), why.others.first()))?;
                 if n % 30 == 0 { hungry += lines_of(&world, town).map(|l| l.hungry as f64).sum::<f64>() / 13.0; }
             }
-            eprintln!("    {} in {:.1} s", calendar::FIRST_YEAR + year, begun.elapsed().as_secs_f64());
-            lines.push(Year::of(&world, town, calendar::FIRST_YEAR + year, hungry));
+            // The year that has just gone by, whichever it was that the game began in.
+            let year = (world.today() - calendar::DAYS_IN_YEAR / 2).year();
+            eprintln!("    {year} in {:.1} s", begun.elapsed().as_secs_f64());
+            lines.push(Year::of(&world, town, year, hungry));
         }
         tell(&lines);
         Ok(())

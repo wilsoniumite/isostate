@@ -99,6 +99,8 @@ When corn or coal runs short, buyers reach a source further down the list, and t
 
 The harvest comes in autumn and lasts until the next. The price is lowest then, and climbs month by month by what keeping costs: spoiling, room and waiting. After a poor harvest it is high from the start, so people eat less early and the store lasts.
 
+After a rich one more lies there than goes before the next. Whoever has corn asks what a sack will fetch later, less the wait, the rot and the room, and sells for no less than that, unless wages or rent are due. So a cheap year stops getting cheaper while the barns fill, and in the dear one that follows they open, since whoever waits any longer expects to get less.†
+
 "If swings are regular enough, in the real world you'd get derivatives contracts, or actors who store the goods because they know the swing will come" (Stella, 10 Dec). Farmers, households and merchants store when they expect it to pay, and a works keeps cash for some weeks of wages. Later: contracts for next season's grain.†
 
 A price answers the stock that is there. A merchant who raised it again each week until the shelf was full would still be raising it with the new goods already on the road, and the trade would swing for years.

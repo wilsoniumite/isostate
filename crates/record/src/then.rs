@@ -373,7 +373,7 @@ fn whole(ways: &Ways, piece: LinkId, known: impl Fn(LinkId) -> bool) -> Option<L
 pub const NOT_PUT_BACK: &[&str] = &[
     // Only the sum or the mean of these is written down, and not whose they are.
     "at_work", "died_hungry", "died_of_fever", "died_of_town", "children", "old", "income_wages", "income_business", "income_rent", "income_shares", "income_relief",
-    "living_pays", "living_gets", "cost_goods", "cost_fuel", "cost_wages", "cost_ground", "cost_wear", "cost_waiting", "cost_carriage", "hours_in",
+    "fears_loss", "living_pays", "living_gets", "cost_goods", "cost_fuel", "cost_wages", "cost_ground", "cost_wear", "cost_waiting", "cost_carriage", "hours_in",
     "bought_by_people", "bought_by_works", "bought_by_builders", "bought_by_merchants", "bought_by_public", "output", "works_count",
     "power", "power_hands", "power_horses", "power_water", "power_wind", "power_steam", "power_engine", "power_wire", "building_hands", "building_bill",
     "idea_could", "idea_does", "idea_use", "work_hours", "worked_days", "holy_days", "mondays_off", "saturdays_off", "holidays_off", "wage", "hours_wanted",
