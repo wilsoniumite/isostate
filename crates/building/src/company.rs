@@ -5,15 +5,15 @@
 //! purse, a yard, and debts. Its owners hold it by [`Terms::Owned`] like any other firm.
 //!
 //! It takes no coin that nobody gave. In every town along the line it lays out a list
-//! ([`Call::Stake`]), and whoever likes what the line should earn pays in and has shares for
-//! it. When enough has come together the work begins; if too little has by the last day,
+//! ([`Call::Stake`]), and in every other as soon as people there have heard of it; and whoever likes
+//! what the line should earn pays in and has shares for it. When enough has come together the work begins; if too little has by the last day,
 //! everybody has their own back.
 //!
 //! What it raises has to be enough. A lender lends so much of a bill and no more, and less
 //! than that for a line that only just pays; and the last fifth of a line is as dear as the
 //! first. So nothing is begun before the owners' coin and what a lender would give cover the
 //! bill and somewhat more, all of the owners' coin goes into the work, and if it runs short
-//! even so, begun or not, they are asked once again.
+//! even so, begun or not, they are asked again, as often as what they gave has gone into the line.
 
 use crate::project::{Also, Phase, Project, Reckons, tag};
 use crate::{Building, begin, bill, given, links, prices, promote};

@@ -48,6 +48,8 @@
 //!   its owners on their shares.
 //! * Every way that was made and not worn is a site, `SiteUse::Way`, in its owner's name.
 //! * What the player has closed is not laid again by anybody here.
+//! * What would pay for a whole town and its council has no coin for stands on `Board::town_works`, and is begun on
+//!   `Call::GoAhead`, with what the council has laid by.
 
 mod account;
 mod begin;
