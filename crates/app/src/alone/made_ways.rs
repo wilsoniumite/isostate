@@ -213,6 +213,13 @@ fn quays(world: &World, setup: &Setup) {
             format!("{what} since {} ({lands:.1} t a day over it)", s.since.year())
         }).collect();
         println!("  {:<16} {:>9.0} t {:>9.0} a year for {:>9.0}, could pay {:>9.0}  {:?}  {}", line.name, q.tonnes, q.gains, q.cost, q.bears, q.end, stands.join(", "));
+        let at = |s: Spot| { let (x, y) = s.km(); format!("{x:.2},{y:.2} ({:.1} km from the middle)", s.far(line.middle) / 1000.0) };
+        for (s, tonnes, quay) in &q.lands { println!("      {tonnes:>9.0} t a year change at {}, {}", at(*s), if *quay { "over a quay" } else { "on the bare bank" }); }
+        for (id, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && s.what == land::SiteUse::Harbour && s.town == Some(town)) {
+            let Some((n, node)) = world.ways().nodes.iter().find(|(_, n)| n.what == ways::NodeWhat::Quay(id)) else { println!("      the quay at {} has no place on any way", at(s.gate)); continue };
+            let to = node.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| l.closed.is_none()).map(|l| { let there = if l.ends[0] == n { l.ends[1] } else { l.ends[0] }; format!("{} {:.1} km to {:?} at {}", setup.facts.way_kinds[l.kind].name, l.length_m / 1000.0, world.ways().nodes[there].what, at(world.ways().nodes[there].at)) }).collect::<Vec<_>>();
+            println!("      a quay at {}: {}", at(node.at), to.join("; "));
+        }
     }
 }
 

@@ -87,7 +87,9 @@ impl Building {
     /// would cost, what the council could put into it, and what speaks against it.
     pub(crate) fn thinks_of_a_quay(&self, look: &Look, town: TownId) -> QuayThought {
         let bears = parish(look, town).map_or(0.0, |(_, p)| look.books.coin(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
-        let thought = |tonnes, gains, cost, end| QuayThought { town, tonnes, gains, cost, bears, end };
+        let within = begin::radius_m(look, town) + 2500.0;
+        let lands = || look.board.towns.get(town).map_or(Vec::new(), |t| self.landed(look, t.middle, within).into_iter().map(|l| (l.at, l.tonnes, l.quay)).collect());
+        let thought = |tonnes, gains, cost, end| QuayThought { town, tonnes, gains, cost, bears, end, lands: lands() };
         match self.quay_for(look, town) {
             Ok(q) => thought(q.tonnes, q.plan.a_year.to_f64(), q.cost, if bears < q.cost { NoQuay::NoPurse } else { NoQuay::Wanted }),
             Err((end, [tonnes, gains, cost])) => thought(tonnes, gains, cost, end),
@@ -101,22 +103,18 @@ impl Building {
         if self.live.iter().any(|p| p.town == town && p.stakes.iter().any(|s| s.what == SiteUse::Harbour)) { return Err((NoQuay::UnderWay, [0.0; 3])); }
         // Where the player has closed a quay the boats land on the bank.
         if self.shut_quays.contains(&town) { return Err((NoQuay::Closed, [0.0; 3])); }
-        // Everything that passes on the water within reach of the town.
+        // Is there water within reach of the town at all?
         let within = begin::radius_m(look, town) + 2500.0;
         let around = Bounds::of(&[here.middle]).grown(within);
-        let mut water: Option<(f64, LinkId, WayKindId)> = None;
-        for id in look.ways.links_in(&around, look.day) {
-            let l = &look.ways.links[id];
-            let Some(kind) = look.facts.way_kinds.get(l.kind) else { continue };
-            if !matches!(kind.medium, Medium::River | Medium::Sea) || l.closed.is_some() { continue; }
-            let tonnes = l.a_day()[0] * 365.0;
-            if water.is_none_or(|w| tonnes > w.0) { water = Some((tonnes, id, l.kind)); }
-        }
-        let Some((tonnes, link, kind)) = water else { return Err((NoQuay::NoWater, [0.0; 3])) };
-        // Loads on and off here, not what sails past: no more than what the town sends and gets.
-        let own: f64 = self.traffic.pairs.iter().filter(|p| p.a == town || p.b == town).map(|p| p.tonnes as f64).sum();
-        let tonnes = tonnes.min(own);
-        if tonnes <= 0.0 { return Err((NoQuay::NoLoads, [0.0; 3])); }
+        let is_water = |l: &ways::Link| l.closed.is_none() && look.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::River | Medium::Sea));
+        if !look.ways.links_in(&around, look.day).into_iter().any(|id| is_water(&look.ways.links[id])) { return Err((NoQuay::NoWater, [0.0; 3])); }
+        // What is taken off a boat or put on one there, wherever it comes from and goes to, and what of it over a quay.
+        let lands = self.landed(look, here.middle, within);
+        let [bare, over_a_quay] = [false, true].map(|quay| lands.iter().filter(|l| l.quay == quay).map(|l| l.tonnes).sum::<f64>());
+        let tonnes = bare + over_a_quay;
+        // The busiest place, on the bare bank if there is any.
+        let busiest = lands.iter().filter(|l| l.quay == (bare <= 0.0)).max_by(|a, b| a.tonnes.total_cmp(&b.tonnes).then(b.at.cmp(&a.at)));
+        let Some(&Landed { at: near, kind, .. }) = busiest.filter(|_| tonnes > 0.0) else { return Err((NoQuay::NoLoads, [0.0; 3])) };
         let Some(rate) = roads::rate(look, town, kind) else { return Err((NoQuay::NoLoads, [tonnes, 0.0, 0.0])) };
 
         let named = Named::of(look.facts);
@@ -125,13 +123,13 @@ impl Building {
             (named.dock, look.given(&given::DOCK_T), look.given(&given::DOCK_SAVES)),
             (named.container_port, look.given(&given::PORT_T), look.given(&given::PORT_SAVES)),
         ];
-        // What is there already, and how much of the loading it saves.
-        let mut there = 0.0;
+        // How much of the loading what is there already saves of the loads that go over it.
+        let mut there = 0.0f64;
         for (id, s) in look.land.sites.iter() {
             if s.gone.is_some() || s.what != SiteUse::Harbour || s.town != Some(town) { continue; }
             let of = self.of_site.get(&id).and_then(|p| self.past.get(p)).and_then(|a| begin::main_part(look, &a.what));
             for (build, takes, saves) in &choices {
-                if let Some((b, size)) = of { if Some(b) == *build { there += (takes * size / tonnes.max(1.0)).min(1.0) * saves; } }
+                if let Some((b, size)) = of { if Some(b) == *build { there = there.max((takes * size / over_a_quay.max(1.0)).min(1.0) * saves); } }
             }
         }
         let who = parish(look, town).map_or(Party::Council(town), |p| p.0);
@@ -146,7 +144,7 @@ impl Building {
             let size = (tonnes * 1.5 / takes).max(b.sizes[0]);
             // The rate is that of a quay; over an open bank it takes as much more as a quay saves.
             let open_bank = rate.tonne_load / (1.0 - look.given(&given::QUAY_SAVES)).max(0.1);
-            let gains = tonnes * open_bank * (saves - there).max(0.0);
+            let gains = open_bank * (bare * saves + over_a_quay * (saves - there).max(0.0));
             if gains <= 0.0 { continue; }
             let Some(bill) = cost::build(look, town, id, size) else { continue };
             let net = (gains - bill.upkeep) * years - bill.coin;
@@ -156,9 +154,15 @@ impl Building {
         let nearly = nearly.1;
         let Some((_, build, size, gains)) = best else { return Err((if there > 0.0 { NoQuay::ThereAlready } else { NoQuay::NotWorthIt }, nearly)) };
         let b = &look.facts.builds[build];
-        let near = look.ways.links[link].line.nearest(here.middle).map_or(here.middle, |n| n.0);
-        let found = begin::plots(look, town, b, size, near, within, true, None, Party::Council(town), look.luck(here.key, "where the quay goes"));
-        let Some(plot) = found.into_iter().min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.gate.cmp(&y.1.gate))).map(|p| p.1) else { return Err((NoQuay::NoGround, nearly)) };
+        // A search tells of a handful of plots, so it is asked for the beach itself, for the shore on both sides of it, and for all there is.
+        let luck = look.luck(here.key, "where the quay goes");
+        let found: Vec<(f64, land::Plot)> = [300.0, 1000.0, within].iter().enumerate().flat_map(|(n, far)| begin::plots(look, town, b, size, near, far.min(within), true, None, Party::Council(town), luck.nth(n as i64))).collect();
+        // Where the boats land now is where the carts come. Cheap ground two kilometres along the shore costs every load the way back, and the
+        // boats went on landing on the beach before the town.
+        let cart = roads::cart_kind(look).and_then(|k| roads::rate(look, town, k)).map_or(0.0, |r| r.tonne_km);
+        let back = |p: &land::Plot| tonnes * cart * p.gate.far(near) / 1000.0;
+        let Some((_, plot)) = found.into_iter().min_by(|x, y| (x.0 + back(&x.1) * years).total_cmp(&(y.0 + back(&y.1) * years)).then(x.1.gate.cmp(&y.1.gate))) else { return Err((NoQuay::NoGround, nearly)) };
+        let gains = gains - back(&plot);
 
         // A port under a cliff: every load goes up the wall, by a crane if one is known.
         let mut also = Vec::new();
@@ -177,6 +181,36 @@ impl Building {
         if (gains - upkeep) * years < cost { return Err((NoQuay::NotWorthIt, [tonnes, gains - upkeep, cost])); }
         plan.a_year = Coin::from_f64(gains - upkeep);
         Ok(Quay { plan, also, cost, tonnes })
+    }
+
+    /// Where loads change between the water and the land within reach of a place, by the ways that they take now.
+    fn landed(&self, look: &Look, middle: Spot, within_m: f64) -> Vec<Landed> {
+        let mut out: Vec<(NodeId, Landed)> = Vec::new();
+        for p in &self.traffic.pairs {
+            let Some(route) = look.board.routes.get(p.a).and_then(|r| r.loads.get(p.b)).and_then(Option::as_ref) else { continue };
+            let steps: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(l, forth)| Some((look.ways.links.get(*l)?, *forth))).collect();
+            // The water of each step, None for land, and the node after it.
+            let by_water = |l: &ways::Link| look.facts.way_kinds.get(l.kind).filter(|k| matches!(k.medium, Medium::River | Medium::Sea)).map(|_| l.kind);
+            let mut was: Option<Option<WayKindId>> = None;
+            let mut add = |node: NodeId, kind: WayKindId| {
+                let Some(n) = look.ways.nodes.get(node).filter(|n| n.at.far(middle) < within_m) else { return };
+                // Only at a landing is it done over the bare bank (`ways::fares`).
+                let quay = !matches!(n.what, ways::NodeWhat::Landing);
+                match out.iter_mut().find(|o| o.0 == node) {
+                    Some(o) => o.1.tonnes += p.tonnes as f64,
+                    None => out.push((node, Landed { at: n.at, kind, tonnes: p.tonnes as f64, quay })),
+                }
+            };
+            for (n, (l, forth)) in steps.iter().enumerate() {
+                let now = by_water(l);
+                let [from, to] = if *forth { l.ends } else { [l.ends[1], l.ends[0]] };
+                if let Some(kind) = now.filter(|_| was.is_none_or(|w| w.is_none())) { add(from, kind); }
+                if let (Some(Some(kind)), None) = (was, now) { add(from, kind); }
+                if let (Some(kind), true) = (now, n + 1 == steps.len()) { add(to, kind); }
+                was = Some(now);
+            }
+        }
+        out.into_iter().map(|o| o.1).collect()
     }
 
     // ------------------------------------------------------------ halls and pipes
@@ -231,9 +265,14 @@ impl Building {
 /// A quay as it was drawn up: whoever begins it puts his purse to the plan.
 pub(crate) struct Quay { pub plan: Plan, pub also: Vec<Also>, pub cost: f64, pub tonnes: f64 }
 
-/// What came of thinking about a quay. Tonnes a year that come by water, and pounds.
+/// Loads that are put on boats or taken off them at one place: tonnes a year, on what water, and whether there is a quay.
 #[derive(Clone, Copy, Debug)]
-pub struct QuayThought { pub town: TownId, pub tonnes: f64, pub gains: f64, pub cost: f64, pub bears: f64, pub end: NoQuay }
+struct Landed { at: Spot, kind: WayKindId, tonnes: f64, quay: bool }
+
+/// What came of thinking about a quay. Tonnes a year that come by water, and pounds; and every place where loads change between water and
+/// land there, with its tonnes and whether it is a quay.
+#[derive(Clone, Debug)]
+pub struct QuayThought { pub town: TownId, pub tonnes: f64, pub gains: f64, pub cost: f64, pub bears: f64, pub end: NoQuay, pub lands: Vec<(Spot, f64, bool)> }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoQuay {
