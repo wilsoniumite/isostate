@@ -40,6 +40,10 @@ base::givens! { pub GIVENS:
     HOUSES_A_WALKER = 6.0, "houses", Chosen, "by eye";
     /// Wagons drawn behind an engine.
     WAGONS = 6.0, "wagons", Chosen, "design page 16: trains are shorter than life";
+    /// Metres from one mast of an electric line to the next, in life.
+    MASTS_M = 50.0, "m", Unchecked, "from memory: 50 to 65 m on straight line, less in a bend";
+    /// Tonnes of coal a day that one bay of coal drops takes in.
+    DROPS_T = 8.0, "t a day", Unchecked, "from memory: a bay holds some fifty tonnes, a merchant's stock for a week";
     /// The largest number of locks drawn on one slope of a canal.
     LOCKS = 3.0, "locks", Chosen, "design page 16: about three large locks, which stand for many";
 

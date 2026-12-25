@@ -2,7 +2,7 @@
 //! put together, everything that moves measured, and the heights that others stand on.
 
 use crate::patches::CELLS as SQUARES;
-use crate::pieces::{self, AT_WORK_ALL_NIGHT, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -25,8 +25,9 @@ pub(crate) struct Group {
     /// Measured from the corner of the patch, as tall as life.
     pub middle: Vec3,
     pub round: f32,
-    /// How large one of them is.
+    /// How large one of them is, and how large it counts where it is asked how finely it is drawn.
     pub own: f32,
+    pub looks: f32,
     pub small_life: bool,
     /// In which quarter of the patch across and down, row by row.
     pub quarter: u8,
@@ -45,6 +46,8 @@ pub(crate) struct Going {
     size: f32,
     begins: f32,
     back: bool,
+    /// How much dust it raises, and how fast it goes.
+    pub dust: f32,
     more: u32,
     pub of: Of,
 }
@@ -140,25 +143,28 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let size = sizes[row as usize];
         let most = p.size[0].max(p.size[1]).max(p.size[2]).max(1e-3);
         let own = size.round.max(size.high) * most;
+        let looks = own * pieces::how_fine(&rows[row as usize]);
         let at = Vec3::from_array(p.at);
         if last != Some((row, cell)) {
             last = Some((row, cell));
-            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, small_life: pieces::is_small_life(&rows[row as usize]), quarter: cell as u8 });
+            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, looks: 0.0, small_life: pieces::is_small_life(&rows[row as usize]), quarter: cell as u8 });
         }
         if let Some(g) = groups.last_mut() {
             g.many += 1;
             // The lowest and the highest are not known yet; the ball is made whole below.
             g.own = g.own.max(own);
+            g.looks = g.looks.max(looks);
         }
         let [snow, dry] = sky(&patch.weather, p.at, wide);
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
+        if p.climbs != 0.0 { more |= CLIMBS; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
         if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
         let k = |v: f32| ((v / wide * SQUARES as f32) as usize).min(SQUARES - 1);
         owners.push((p.of, things.len() as u32, (k(p.at[2]) * SQUARES + k(p.at[0])) as u8));
-        things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: 0.0, more, spare: 0 });
+        things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: p.climbs, more, spare: 0 });
     }
     for g in &mut groups {
         let own = &things[g.first as usize..(g.first + g.many) as usize];
@@ -192,6 +198,7 @@ impl Going {
             size: LARGER * m.larger,
             begins: m.begins,
             back: m.back,
+            dust: m.dust,
             // A carriage carries its own light, brighter than a candle and fainter than a street.
             more: snow | dry << 8 | chance_at(m.line[0]) << 16 | SOMEBODY_IN | (Lit::Gas as u32) << LIT_BY,
             of: m.of,
@@ -213,6 +220,8 @@ impl Going {
     /// A long way is cut into stretches with the same train on each. While its engine is
     /// already on the next stretch, its last wagons are still at the end of this one: so
     /// whatever would stand before the beginning stands at the end instead.
+    pub fn pace(&self) -> f32 { self.pace.abs() }
+
     pub fn now(&self, seconds: f64, hills: f32, slot: u32, mut each: impl FnMut(usize, u32, Thing)) {
         let long = self.long() as f64;
         let gone = self.begins as f64 * long + self.pace as f64 * seconds;

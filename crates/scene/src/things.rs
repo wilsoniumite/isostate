@@ -6,8 +6,9 @@
 //! | `streets`, `houses` | a street with its paving, yards and gardens; each house |
 //! | `works`, `steps`, `yard` | a works laid out along the way of its goods; what each plant is made of; finding room |
 //! | `mines`, `ruins` | shafts, wells, pits in steps, tips; and what is left of them |
-//! | `farms`, `public`, `stations` | farmsteads; churches, schools, markets, parks, dams; stations and harbours |
+//! | `farms`, `public`, `play`, `stations` | farmsteads; churches, schools, markets, parks, dams; playing fields; stations and harbours |
 //! | `ways`, `course`, `bridges` | roads, rails and canals on the ground, in it and over it |
+//! | `overhead`, `junctions` | masts and wires over an electric line; where a motorway ends and one gets on to it |
 //! | `traffic`, `people`, `scaffolds` | what goes along the ways; who walks about; what is going up |
 //! | `errands` | a shift at its gate, porters on a quay, builders, children on the way to school |
 //! | `around`, `index`, `seen` | what stands near a place; a sight looked up once; figures in steps |
@@ -39,9 +40,12 @@ mod given;
 mod houses;
 mod index;
 mod inks;
+mod junctions;
 mod mines;
+mod overhead;
 mod people;
 mod places;
+mod play;
 mod public;
 mod quays;
 mod put;

@@ -4,6 +4,7 @@
 //! The books of the ground hold an outline and a year, and no more. What stands inside
 //! follows from what comes there: rails or water, people or tonnes, and how much of each.
 
+use super::given::DROPS_T;
 use super::index::Here;
 use super::put::*;
 use super::yard::Yard;
@@ -18,7 +19,7 @@ use kit::{Detail, Ink, Load, PersonState, PieceWhat, PlantPart, PlantWhat, State
 use land::{Site, Wet};
 
 /// What comes to a place in a day by one medium.
-struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load }
+struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load, coal: f64 }
 
 fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
     let sight = here.sight;
@@ -32,12 +33,14 @@ fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
         let angle = l.line.at(along).map_or(0.0, |a| a.1);
         let (tonnes, people) = (seen::steps((l.tonnes[0] + l.tonnes[1]) as f64), seen::steps((l.people[0] + l.people[1]) as f64));
         let load = here.ix.carried(sight, id).map_or(Load::Crates, |c| (0..c[0].len()).max_by(|a, b| (c[0][*a] + c[1][*a]).total_cmp(&(c[0][*b] + c[1][*b]))).map_or(Load::Crates, |i| inks::LOADS[i]));
+        // Of that, coal, whichever way it goes.
+        let coal = here.ix.carried(sight, id).map_or(0.0, |c| (0..2).map(|way| seen::steps(l.tonnes[way] as f64) * c[way][Load::Coal as usize] as f64).sum::<f64>());
         match &mut best {
             Some(b) => {
                 if tonnes + people > b.tonnes + b.people { (b.angle, b.at, b.load) = (angle, at, load); }
-                (b.tonnes, b.people) = (b.tonnes + tonnes, b.people + people);
+                (b.tonnes, b.people, b.coal) = (b.tonnes + tonnes, b.people + people, b.coal.max(coal));
             }
-            None => best = Some(Comes { angle, tonnes, people, at, load }),
+            None => best = Some(Comes { angle, tonnes, people, at, load, coal }),
         }
     }
     best
@@ -56,7 +59,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let (frame, level) = (yard.frame, site.level_m);
     let own = luck(site.key, "a station");
     let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
-    let (angle, tonnes, travellers, load) = rail.map_or((frame.angle, 0.0, 50.0, Load::Crates), |c| (c.angle, c.tonnes, c.people, c.load));
+    let (angle, tonnes, travellers, load, coal) = rail.map_or((frame.angle, 0.0, 50.0, Load::Crates, 0.0), |c| (c.angle, c.tonnes, c.people, c.load, c.coal));
     // Do the tracks run along the gate side, or into the yard?
     let along = off(angle, frame.angle);
     let runs_along = along.abs() < QUARTER / 2.0 || along.abs() > QUARTER * 1.5;
@@ -89,6 +92,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             size -= 1;
         }
     }
+    // What most of the wagons bring has the best place after the travellers.
+    let drops = goods && rising.is_none() && coal_drops(b, here, &mut yard, site, coal, runs_along, level, own, of);
     // Engines drink, and stand under a roof at night.
     if rising.is_none() && (1840..1966).contains(&year) && tonnes + travellers > 300.0 {
         if let Some(o) = yard.take(16.0, 16.0, [whole.u1 - 12.0, whole.v1 - 12.0], 0.8) {
@@ -110,7 +115,9 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let long = whole.wide().max(whole.deep()) * 0.75;
     let shed_near = [whole.u0 + whole.wide() * 0.25, whole.v1 - 14.0];
     let shed = if built < 1930 { PlantWhat::Workshop } else { PlantWhat::Shed };
-    let shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    let mut shed_long = (tonnes.sqrt() * 0.7 + 8.0).clamp(8.0, 48.0).min(long * 0.6 / LARGE);
+    // Beside the drops it is as long as there is still room for.
+    while drops && shed_long > 9.0 && yard.find(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0).is_none() && yard.find(9.0 * LARGE, shed_long * LARGE, shed_near, 1.0).is_none() { shed_long *= 0.8; }
     if let Some((o, turned)) = yard.take_either(shed_long * LARGE, 9.0 * LARGE, shed_near, 1.0) {
         let [u, v] = o.middle();
         let wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
@@ -145,6 +152,42 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         }
         Item::new(PieceWhat::Way(WayPart::BufferStop), place(run / 2.0 - 1.2), angle + maths::PI, of).level(level).put(b);
     }
+}
+
+/// Where a town's coal comes by rail its merchants have bays under a raised line, and their carts back up to
+/// them. That was over when houses were warmed by other things and lorries brought what was left.
+#[allow(clippy::too_many_arguments)]
+fn coal_drops(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, coal: f64, runs_along: bool, level: f32, own: Chance, of: Thing) -> bool {
+    if coal < DROPS_T.value * 0.5 || !(1826..1968).contains(&here.year) || site.town.is_none() { return false; }
+    let ink = match site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall) { stone @ (Ink::GreyStone | Ink::PaleStone) => stone, brick => brick };
+    let whole = yard.span();
+    let mut bays = (coal / DROPS_T.value).ceil().clamp(2.0, 8.0) as u8;
+    while bays >= 2 {
+        let what = PieceWhat::Way(WayPart::CoalDrops { bays, ink });
+        // Before the bays there has to be room for a cart to turn.
+        const TURNS_M: f64 = 7.0;
+        let [long, deep] = takes(b, &what);
+        let near = [whole.u0 + whole.wide() * 0.6, whole.v0 + whole.deep() * 0.45];
+        let mut lie = |along: bool| if along { yard.take(long, deep + TURNS_M, near, 0.6) } else { yard.take(deep + TURNS_M, long, near, 0.6) }.map(|o| (o, along));
+        if let Some((o, runs_along)) = lie(runs_along).or_else(|| lie(!runs_along)) {
+            let [u, v] = o.middle();
+            let frame = yard.frame;
+            // It looks at the gate side, where the carts come from; or along the yard if the rails run into it.
+            let faces = if runs_along { frame.angle - QUARTER } else { frame.angle };
+            let at = if runs_along { frame.spot(u, v + TURNS_M / 2.0) } else { frame.spot(u - TURNS_M / 2.0, v) };
+            Item::new(what, at, faces, of).turn(turn_of(own.why("coal drops"))).level(level).put(b);
+            let year = here.year;
+            let cart = PieceWhat::Vehicle(Vehicle { what: if year < 1925 { VehicleWhat::Cart } else { VehicleWhat::Lorry }, decade: decade(year - 6), load: Load::Coal });
+            for i in 0..(bays as usize).div_ceil(3) {
+                let k = own.why("which bay a cart stands at").nth(i as i64).between(-0.05, 0.42) * long;
+                let at = if runs_along { frame.spot(u - k, v - deep / 2.0 + 1.0) } else { frame.spot(u + deep / 2.0 - 1.0, v - k) };
+                if b.detail != Detail::Far { Item::new(cart.clone(), at, faces, of).turn(turn_of(own.nth(i as i64))).level(level).put(b); }
+            }
+            return true;
+        }
+        bays -= 1;
+    }
+    false
 }
 
 /// Carriages, then motor cars, that wait in a row before a station.

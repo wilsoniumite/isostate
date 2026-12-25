@@ -36,7 +36,10 @@ pub(crate) const SHORE: usize = 11;
 pub(crate) const BANK: usize = 12;
 /// How lush open ground is beside the ground round about: high where it lies wet.
 pub(crate) const LUSH: usize = 13;
-const HOW_MANY: usize = 14;
+/// Above nought where ice lies all year and flows, and where it is torn open.
+pub(crate) const GLACIER: usize = 14;
+pub(crate) const TORN: usize = 15;
+const HOW_MANY: usize = 16;
 
 /// Further than anybody asks.
 pub(crate) const FAR_OFF: f64 = 1.0e4;
@@ -61,7 +64,7 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     let land = &scope.sight.land;
     let sky = scope.skies.at(k.at).unwrap_or(OPEN_SEA);
     let (hot, rainy) = (sky[HOT] as f64, sky[RAINY] as f64);
-    let (mut damp, mut soil, mut deep, mut rock) = (0.5, 0.5, 2.0, None);
+    let (mut damp, mut soil, mut deep, mut rock, mut iced) = (0.5, 0.5, 2.0, None, 0.0);
     if let Some(on) = k.on {
         let t = &land.terrain;
         let (w, c) = (weights(t, on, k.spot), t.triangles[on as usize]);
@@ -70,6 +73,7 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
         deep = (0..3).map(|i| t.cover_m[c[i] as usize] as f64 * w[i]).sum();
         let most = (0..3).max_by(|a, b| w[*a].total_cmp(&w[*b])).unwrap_or(0);
         rock = Some(t.rock[c[most] as usize]);
+        iced = icy(t, &c, &w);
     }
     let family = rock.and_then(|r| scope.rocks.get(r.index()).copied()).unwrap_or(GroundInk::Rock3);
     let salt = rock.and_then(|r| scope.sight.facts.rocks.get(r)).is_some_and(|r| r.wears > 5.0);
@@ -89,7 +93,12 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     score[MARSH] = (damp - 0.90) * 6.0 - k.steep * 12.0 + 0.5 * whim(210.0, "rushes") + 0.25 * whim(90.0, "rushes, small") - 0.36;
     score[HEATH] = ((0.36 - soil) * 4.0).min((19.0 - hot) / 4.0).min((rainy - 24.0) / 8.0) + 0.25 * whim(900.0, "heath");
 
-    let kept_off = keeps_off(bare, score[FROSTY]);
+    // Its edge runs out in tongues, and rock too steep for it looks out of it.
+    score[GLACIER] = if iced > 0.0 { iced - 0.5 + 0.20 * whim(1500.0, "tongues of ice") + 0.08 * whim(320.0, "the edge of the ice") - (k.steep - 0.55).max(0.0) * 3.0 } else { -0.5 };
+    // A few cracks here and a few there, each group no longer than a street.
+    score[TORN] = if iced > 0.0 { whim(150.0, "crevasses, small") + 0.5 * whim(900.0, "crevasses") - 0.60 } else { -1.0 };
+
+    let kept_off = keeps_off(bare, score[FROSTY]) + 6.0 * iced;
     score[COVER] = sky[TREES] as f64 - kept_off;
     score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
     if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off); }
@@ -119,6 +128,9 @@ fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64) -> [f64; 2] {
     // Woods by the same chance as from near by, so that one seen from forty kilometres lies where it is found when one comes closer.
     [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, WAVE_M, key_of("woods"))]
 }
+
+/// How much of a triangle's corners lie under ice, by how near they are to a spot in it.
+fn icy(t: &land::Terrain, corners: &[u32; 3], weigh: &[f64; 3]) -> f64 { (0..3).filter(|i| t.under_ice(corners[*i] as usize)).map(|i| weigh[i]).sum() }
 
 /// Does a tree stand here, seen from high up? By the same scores by which the ground is laid.
 pub(crate) fn is_far_wood(scope: &Scope, at: [f64; 2]) -> bool {
@@ -165,7 +177,7 @@ pub(crate) fn footing(scope: &Scope, at: [f64; 2]) -> Option<Footing> {
     let bare = bareness(at, steep, of(&|v| t.cover_m[v] as f64), hot, rainy);
     Some(Footing {
         damp: of(&|v| t.damp[v] as f64 / 255.0),
-        cover: sky[TREES] as f64 - keeps_off(bare, frost(at, hot)),
+        cover: sky[TREES] as f64 - keeps_off(bare, frost(at, hot)) - 6.0 * icy(t, &c, &w),
         grain: patches(at, WAVE_M, key_of("woods")),
     })
 }
@@ -215,6 +227,17 @@ impl<'a> Spread<'a> {
             *left = rest;
             mine
         };
+        if self.touches(GLACIER) {
+            // Snow that fell on it lies the whole year where no month melts it, and becomes ice further down.
+            const NO_MELTING: f64 = -4.9;
+            if let Some(p) = take(&mut left, self.lean(GLACIER), true) {
+                let (high, tongue) = p.cut(&self.lean(FROSTY).plus(NO_MELTING), Side::Zone);
+                if let Some(p) = high { put(p, GroundInk::Ice); }
+                if let Some(p) = tongue { put(p, GroundInk::Glacier); }
+            }
+            // And the stones that it has brought down lie along its edge.
+            if let Some(p) = take(&mut left, self.lean(GLACIER).plus(0.06), true) { put(p, GroundInk::Scree); }
+        }
         if let Some(p) = take(&mut left, self.lean(BARE), self.touches(BARE)) { self.by_corner(p, |t| t.rock, put); }
         if let Some(p) = take(&mut left, self.lean(LOOSE), self.touches(LOOSE)) { put(p, GroundInk::Scree); }
         if let Some(w) = woods {
