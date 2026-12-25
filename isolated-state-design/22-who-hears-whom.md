@@ -45,12 +45,16 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 
 "If maybe your stores are fine, but if your sort of neighbor has this kind of fear, then you might absorb a bit of that." The spirit of an age is no number of its own. It is what comes of everybody listening.
 
-- **What one feels is mostly what one has lived through, and partly the mean of what one hears.** It is a mean and not a sum. Then a fright passed from town to town gets fainter on the way and dies out by itself when nobody lives through it again. Passed on whole, it would never end.†
+**How it goes** (built on 25 December 2026):
+
+- **People tell what they have been through.** Once a week each town says, for each way of living, how often its people ran short of something, for how long and at what price, and what they had out with others and lost. Those who live on business say it for banks, firms and shops as well, and what the market lacked is told by all who trade.
+- **What one hears is no memory.** It takes the place of what one believed at first. That used to be the same for everybody: a hunger every six years, eight shillings lost on a hundred pounds. Now those who are heard weigh beside that, as far as they are heard and as it stood when the news left, and one's own life weighs beside both ([23](23-how-people-judge.md)). So the young, a newcomer, and whoever opens a mill go by what is said around them, and whoever has seen much goes by that.
+- **Nobody is told what he was there for himself.** The neighbours stood at the same empty stall. Only that it went otherwise for them is news. Whoever has a full larder among the hungry absorbs a bit of their fear, half of it after ten years of his own and less each year. This is Stella's sentence, and it needs no number.
 - **What was lived through fades,** in a firm over about ten years. Whoever went hungry as a child remembers it for life and hands a part of it on.†
 - **Fear makes people keep more:** more corn, more coin, more of whatever ran short.
-- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs.
+- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs. It is to go the same way as fear, and is not built.
 
-In 1750 a hunger frightens the next valley and nobody else. Two centuries later one next door weighs much less, and a small one far off is felt a little everywhere in the same week.† Then a whole region can fill its larders at once, or begin to build at once, though nobody is much worse or better off.
+**Why people do not tell what they fear.** That was the other way, and it sounds nearer to life. In towns in a row (`comparison/toys/fear-told.py`) it fails. Every word comes back after some weeks and is counted again, so what was believed at first is talked away. A valley that nobody ever told of a hunger fears nothing at all after a few good months, and after one bad week in a new town people reckon with seven times as many hungers as the old people do. It takes one more guess to stop that. A fright cannot ring or grow in either way, since everybody has a mean of what he hears, and a mean is never more than the largest thing in it.
 
 ## What one sees
 

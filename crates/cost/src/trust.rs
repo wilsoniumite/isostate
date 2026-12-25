@@ -127,9 +127,10 @@ fn keeps(look: &Look, good: GoodId) -> i32 {
 /// merchants.
 fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
     let [gave, lost] = look.books.with_such(seller, buyer);
-    let mine = let_have(look, seller).map_or_else(Default::default, |l| l.0);
-    let first = look.board.first_lost(look.givens, line.town, board::LivesOn::Business, On::Trust, look.given(&BAD_DEBTS), mine);
-    judging::expects_to_lose(first, a_years_trade(look, line), gave.to_f64(), lost.to_f64()).min(1.0)
+    let [gave, lost] = [gave.to_f64(), lost.to_f64()];
+    // What he weighs beside it himself is taken out of what the town says.
+    let first = look.board.first_lost(look.givens, line.town, board::LivesOn::Business, On::Trust, look.given(&BAD_DEBTS), Risked::of(look.day, gave, lost));
+    judging::expects_to_lose(first, a_years_trade(look, line), gave, lost).min(1.0)
 }
 
 /// What weighs as much as all that others say: so many pounds of his own trade.
