@@ -52,8 +52,10 @@ pub(crate) struct Coming {
     /// Measures a week that are to come in until his own could be there, beyond what came in a week in the month before the last price that he
     /// has heard from there: that price has the usual loads in it, and not these.
     pub more: f64,
-    /// How many others have sent any there in that month or since.
-    pub others: usize,
+    /// Of all that was sent there in that month or since, the part that somebody has who sends more: as large as what he sent himself, and for
+    /// one who has sent little or none yet as large as if all who send there had one alike.
+    pub part: f64,
+    pub equal: f64,
 }
 
 /// Whoever carries for a town.
@@ -278,6 +280,7 @@ impl Common {
         let month = (written - self.begun).clamp(0, MONTH);
         let there = look.day + (weeks * 7.0).ceil() as i32;
         let (mut usual, mut comes) = (0.0, 0.0);
+        let (mut mine, mut theirs) = (0.0, 0.0);
         let mut others: Vec<MerchantId> = Vec::new();
         let at = self.loads.partition_point(|l| (l.to, l.good) < (to, good));
         let mut last = None;
@@ -286,10 +289,12 @@ impl Common {
             last = Some((l.from, known));
             if l.sent > known || written - l.comes >= month.max(1) { continue; }
             if l.comes <= written { usual += l.much as f64 } else if l.comes <= there { comes += l.much as f64 }
-            if l.by != me && !others.contains(&l.by) { others.push(l.by); }
+            if l.by == me { mine += l.much as f64; continue; }
+            theirs += l.much as f64;
+            if !others.contains(&l.by) { others.push(l.by); }
         }
         let a_week = |much: f64, days: i32| much * 7.0 / days.max(7) as f64;
-        Coming { more: if month < 7 { 0.0 } else { (a_week(comes, there - written) - a_week(usual, month)).max(0.0) }, others: others.len() }
+        Coming { more: if month < 7 { 0.0 } else { (a_week(comes, there - written) - a_week(usual, month)).max(0.0) }, equal: 1.0 / (others.len() + 1) as f64, part: (mine / f64::max(mine + theirs, 1e-12)).max(1.0 / (others.len() + 1) as f64) }
     }
     /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
     /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go
