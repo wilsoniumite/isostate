@@ -222,6 +222,16 @@ pub const NO_TRUST: i32 = 0;
 pub const COIN_FIRST: i32 = 1;
 /// He has as much on trust as anybody lets him, and keeps his coin for what cannot wait: hands, rent, and those who trust nobody.
 pub const TRUST_FIRST: i32 = 2;
+/// Beside one of the three: what he comes for is to lie somewhere, against a week in which there is none or until somebody asks
+/// for it, and nothing stands still and nobody goes hungry this week if he does not get it ([`Meeting::to_keep`]).
+pub const TO_KEEP: i32 = 4;
+
+impl Bid {
+    /// Of goods alone, and so is the next: for all else `days` are days.
+    pub fn is_to_keep(&self) -> bool { self.days & TO_KEEP != 0 }
+    /// Which of the three it is.
+    pub fn pays(&self) -> i32 { self.days & !TO_KEEP }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Trade {
@@ -270,6 +280,9 @@ pub struct Meeting {
     pub sold: Amount,
     /// Wanted at the price or above it, and not to be had.
     pub unmet: Amount,
+    /// Of `unmet`, what was only to lie somewhere ([`TO_KEEP`]). Whoever asks whether a thing has run short takes it off: a town that
+    /// fills its stores until the shelves are empty has not run short of anything.
+    pub to_keep: Amount,
     /// Offered and not wanted.
     pub left: Amount,
     /// The cheapest source not needed: how far the price is from its next step.

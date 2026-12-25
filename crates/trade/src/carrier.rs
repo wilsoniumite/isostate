@@ -960,7 +960,7 @@ impl Carrier {
         // Without coin the hands go and the horses starve, and all that they would have earned is gone.
         let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
         crate::stores::paid_for(look, &mut self.broke, look.books.coin(purse).to_f64(), a_week);
-        self.purse_weeks = crate::stores::coin(look, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
+        self.purse_weeks = crate::stores::coin(look, self.town, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
         let keeps = a_week * self.purse_weeks as f64 + lacking;
         self.spare = (look.books.coin(purse).to_f64() - keeps).max(0.0) as f32;
         if look.turn(self.key, 30, "shares") {

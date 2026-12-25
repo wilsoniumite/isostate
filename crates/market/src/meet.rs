@@ -62,7 +62,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
     let Some(first) = slate.levels.first().copied() else {
         // Nobody sells. What was wanted is told all the same, each step at its own price, and
         // all of it is what somebody could sell who made it.
-        out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
+        (out.unmet, out.to_keep) = wished(bids);
         out.short = out.unmet;
         out.turned_away = in_earnest(bids, i64::MAX);
         return out;
@@ -107,6 +107,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
     out.unmet = Amount(wanted - sold);
     crowd.each_takes(&mut slate.takes, price);
     who_gets(slate, bids, price, sold, among);
+    if wanted > sold { out.to_keep = Amount(slate.gets.iter().filter(|g| bids[g.0 as usize].is_to_keep()).fold(0i64, |sum, g| sum.saturating_add((slate.takes[g.0 as usize] - g.1).max(0)))); }
     let (sold, next) = if slate.doors.is_empty() { pair_up(slate, asks, bids, price, &mut out.trades) } else { pair_on_trust(slate, asks, bids, trust, price, &mut out.trades) };
     // Bills too small to be written may have been all there was.
     if sold <= 0 { out.price = None; }
@@ -207,7 +208,7 @@ impl Crowd<'_> {
             let coin = within(all, bid.spend.0, price);
             let mut trusted = 0;
             has_on_trust(his, self.sources, self.trust, bid, all, coin, price, self.left, self.lets, |_, amount, _| trusted += amount);
-            let more = if bid.days == crate::TRUST_FIRST { trusted + (all - trusted).min(coin) - coin } else { trusted };
+            let more = if bid.pays() == crate::TRUST_FIRST { trusted + (all - trusted).min(coin) - coin } else { trusted };
             if more > 0 {
                 tells(his[0].1 as usize, more);
                 sum = sum.saturating_add(more);
@@ -224,7 +225,7 @@ impl Crowd<'_> {
 /// he trusts somebody.
 #[allow(clippy::too_many_arguments)]
 fn has_on_trust(his: &[(u64, u32, u32, u32)], sources: &[(i64, u64, u32)], trust: OnTrust, bid: &Bid, all: i64, coin: i64, price: i64, left: &mut [i64], lets: &mut [i64], mut tells: impl FnMut(usize, i64, i64)) {
-    let mut had = if bid.days == crate::TRUST_FIRST { 0 } else { coin };
+    let mut had = if bid.pays() == crate::TRUST_FIRST { 0 } else { coin };
     for (_, _, door, pair) in his {
         let (door, pair) = (*door as usize, *pair as usize);
         if had >= all || sources[door].0 > price { break; }
@@ -306,6 +307,17 @@ fn wish(bid: &Bid) -> i64 {
         coin -= costs(some, most.0);
     }
     amount
+}
+
+/// All that was wanted where nobody sells, and what of it was only to lie somewhere.
+fn wished(bids: &[Bid]) -> (Amount, Amount) {
+    let (mut all, mut to_keep) = (0i64, 0i64);
+    for bid in bids {
+        let his = wish(bid);
+        all = all.saturating_add(his);
+        if bid.is_to_keep() { to_keep = to_keep.saturating_add(his); }
+    }
+    (Amount(all), Amount(to_keep))
 }
 
 /// How much of all that was wanted in vain has to be wanted at a price before it is told as what
@@ -543,7 +555,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     if let Some((most, ..)) = law { slate.sources.retain(|s| s.0 <= most.0); }
     out.left = Amount(offered);
     if slate.sources.is_empty() {
-        out.unmet = Amount(bids.iter().fold(0i64, |sum, b| sum.saturating_add(wish(b))));
+        (out.unmet, out.to_keep) = wished(bids);
         out.short = out.unmet;
         out.turned_away = in_earnest(bids, i64::MAX);
         out.next = slate.levels.first().map(|l| Price(l.0));
@@ -615,7 +627,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
                     *left -= amount;
                 };
                 let here_on_trust = trust.pairs[trusted.clone()].binary_search_by_key(&(ask as usize), |t| t.ask).ok().map(|n| trusted.start + n);
-                let first = bid.days == crate::TRUST_FIRST;
+                let first = bid.pays() == crate::TRUST_FIRST;
                 for on_trust in [first, !first] {
                     let rest = (much_left(step, keen, price, &here)).min(slate.left[door]);
                     if rest <= 0 { break; }
@@ -686,8 +698,14 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
     if slate.left.iter().all(|l| *l == 0) {
         // The shelves are empty. Whoever came too late would have bought so much more at the last door.
-        let lacks = slate.gets.iter().fold(0i64, |sum, (i, got)| sum.saturating_add((want(&bids[*i as usize], last) - got).max(0)));
-        (out.unmet, out.short) = (Amount(lacks), Amount(lacks));
+        let (mut lacks, mut to_keep) = (0i64, 0i64);
+        for (i, got) in &slate.gets {
+            let bid = &bids[*i as usize];
+            let his = (want(bid, last) - got).max(0);
+            lacks = lacks.saturating_add(his);
+            if bid.is_to_keep() { to_keep = to_keep.saturating_add(his); }
+        }
+        (out.unmet, out.short, out.to_keep) = (Amount(lacks), Amount(lacks), Amount(to_keep));
     }
     out.turned_away = went_without(slate, bids);
     out
@@ -758,7 +776,7 @@ mod tests {
                 bid(n as u32, [(most, 8.0 * draw("wants", n)), (most * 0.6, 8.0 * draw("more", n))], coin, [crate::NO_TRUST, crate::COIN_FIRST, crate::TRUST_FIRST][(draw("days", n) * 3.0) as usize % 3])
             }).collect();
             let mut pairs = Vec::new();
-            for (b, _) in bids.iter().enumerate().filter(|b| b.1.days != crate::NO_TRUST) {
+            for (b, _) in bids.iter().enumerate().filter(|b| b.1.pays() != crate::NO_TRUST) {
                 for a in 0..sellers { if draw("trusted", b * 10 + a) < 0.5 { pairs.push(Trusted { bid: b, ask: a, most: Coin::from_f64(30.0 * draw("room", b * 10 + a)), adds: Price::from_f64(0.2 * draw("adds", a)) }); } }
             }
             let lets: Vec<Coin> = (0..sellers).map(|n| Coin::from_f64(40.0 * draw("lets", n))).collect();

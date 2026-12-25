@@ -108,6 +108,10 @@ impl World {
         }
     }
 
+    /// Who tells whom what he has been through, from tonight on ([`board::Talk`]): for a history in which nobody hears anybody, to
+    /// lay beside one in which everybody does. No game asks for it.
+    pub fn talk(&mut self, talk: board::Talk) { self.board.hearing.talk = talk; }
+
     /// What somebody thinks who is no more than a number on the board: whatever the parts
     /// care to say of them, each figure with its name.
     pub fn thinks(&self, who: Party) -> Vec<(String, f64)> {

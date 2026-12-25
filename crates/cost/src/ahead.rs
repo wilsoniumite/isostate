@@ -99,9 +99,16 @@ pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
 /// twice the price the same coin buys half. Where nobody sells any it is as dear as those would have paid who went
 /// home without. For what people remember of shortages ([`judging::Short`]).
 pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
-    let (sold, lacks) = (line.sold.to_f64(), line.unmet.to_f64());
-    let had = if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 };
+    let had = part_had(line);
     let price = line.price.or(line.turned_away).map_or(usual, Price::to_f64);
     let dear = if usual > 0.0 { (price / usual).max(1.0) } else { 1.0 };
     (had / dear, dear)
+}
+
+/// Of all that was asked for at the price of the day to be used, the part that was had. Those who came to fill their stores do not
+/// count, whether they got anything or not: whoever would lie in for ten weeks and finds the shelf empty has not
+/// run short, and if he took it for that he would lie in for more the next time.
+pub fn part_had(line: &WareLine) -> f64 {
+    let (sold, lacks) = ((line.sold - line.kept).to_f64(), (line.unmet - line.to_keep).to_f64().max(0.0));
+    if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 }
 }

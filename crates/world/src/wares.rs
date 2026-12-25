@@ -49,7 +49,7 @@ const PLANNED: u8 = 13;
 /// more than thirty days from the last one that counted.
 const QUIET: u8 = 5;
 /// Figures by the month on one line.
-const MONTHLY: usize = 8;
+const MONTHLY: usize = 10;
 
 /// What came of one market in one ware, for its line.
 #[derive(Clone, Copy, Debug, Default)]
@@ -57,6 +57,9 @@ pub(crate) struct Met {
     pub price: Option<Price>,
     pub sold: Amount,
     pub unmet: Amount,
+    /// Of what was sold and of `unmet`, what was only to lie somewhere.
+    pub kept: Amount,
+    pub to_keep: Amount,
     pub short: Amount,
     pub offered: Amount,
     pub next: Option<Price>,
@@ -313,9 +316,9 @@ impl OfTown {
         line.turned_away = m.turned_away;
         line.stored = Amount(line.stored.0 + since[4]).at_least_none();
 
-        let new = [m.sold.0, m.unmet.0, m.short.0, m.offered.0, since[0], since[1], since[2], since[3]];
-        let WareLine { sold, unmet, short, offered, made, used, came, went, .. } = line;
-        for (n, stood) in [sold, unmet, short, offered, made, used, came, went].into_iter().enumerate() {
+        let new = [m.sold.0, m.unmet.0, m.short.0, m.offered.0, since[0], since[1], since[2], since[3], m.kept.0, m.to_keep.0];
+        let WareLine { sold, unmet, short, offered, made, used, came, went, kept, to_keep, .. } = line;
+        for (n, stood) in [sold, unmet, short, offered, made, used, came, went, kept, to_keep].into_iter().enumerate() {
             glide(stood, new[n], &mut cell.quiet[n]);
         }
 

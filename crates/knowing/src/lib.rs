@@ -16,7 +16,7 @@
 //! * `skill`: how well a town can do it: learning by doing, and forgetting.
 //! * `hearing`: who hears whom, how much and how late: the page of the board by which everything is
 //!   told from town to town.
-//! * `spread`: how ideas go by it.
+//! * `spread`: how ideas go by it. `telling`: what people have been through and tell others, and what is heard of that.
 //! * `gain`: what an idea would bring a town, so that it comes sooner to where it pays.
 //! * `using`: how many go by what is known: what people have before their eyes, and how far a cure
 //!   or a way of keeping books has got about. Works, farms and hands at home say for themselves
@@ -40,6 +40,7 @@ mod search;
 mod seen;
 mod skill;
 mod spread;
+mod telling;
 mod using;
 
 pub use given::{GIVENS, GOES_EVERYWHERE};
@@ -75,6 +76,9 @@ pub struct Knowing {
     pub(crate) went: Vec<(TownId, TownId, GoodId, f32)>,
     /// Days until the first in a town have news from each other town, if nobody between them told it.
     pub(crate) edges: Table<TownId, Vec<f32>>,
+    /// What the market of each town lacked, good by good, in the order of the goods; and what was told and heard today.
+    pub(crate) lacked: Table<TownId, Vec<(judging::Of, judging::Short)>>,
+    pub(crate) tells: Vec<(TownId, board::Telling, board::HasHeard)>,
     pub(crate) said: effects::Posted,
     pub(crate) below: below::Below,
 }
@@ -208,6 +212,7 @@ impl Knowing {
         }
         self.seen.town_ends(t);
         self.came[t].clear();
+        if let Some(lacked) = self.lacked.get_mut(t) { lacked.clear(); }
         effects::town(self, look, t);
     }
 }
@@ -236,6 +241,7 @@ impl Part for Knowing {
         }
         hearing::today(self, look, tray, &today);
         spread::today(self, look, tray, &today);
+        telling::today(self, look);
         effects::region(self, look, false);
         for t in &today { effects::town(self, look, *t); }
         below::today(self, look, tray);
@@ -273,6 +279,7 @@ impl Part for Knowing {
         board.hearing.towns.grow_to(rows, board::HearLine::default());
         board.hearing.own_kind = night.givens.get(&given::OWN_KIND) as f32;
         for (t, line) in &self.hears { board.hearing.towns[*t] = line.clone(); }
+        telling::post(self, night.day, board);
         for (t, (day, lines)) in self.lines.iter() {
             if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
         }

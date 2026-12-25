@@ -28,9 +28,11 @@ pub enum On {
     Venture,
     /// Put into a works, a bank or a line, for a share of what is left over.
     Share,
+    /// Goods that somebody has and has not paid for. Whoever sells writes that down in the books (`Books::with_such`).
+    Trust,
 }
 
-pub const ON: [On; 3] = [On::Safe, On::Venture, On::Share];
+pub const ON: [On; 4] = [On::Safe, On::Venture, On::Share, On::Trust];
 
 /// So much was risked in one way, and so much lost by it: pounds out for a year, and pounds. Both fade.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -44,8 +46,16 @@ pub struct Risked {
 impl Risked {
     fn left(&self, day: Day, years: f64) -> f64 { maths::exp(-day.years_since(self.day).max(0.0) / years.max(0.1)) }
 
+    /// Pounds that were out for a year, and pounds of them lost.
+    pub fn of(day: Day, risked: f64, lost: f64) -> Risked { Risked { risked: risked.max(0.0), lost: lost.max(0.0), day } }
+    pub(crate) fn out(&self) -> f64 { self.risked }
+    pub(crate) fn gone(&self) -> f64 { self.lost }
+    pub(crate) fn is_none(&self) -> bool { self.risked <= 0.0 && self.lost <= 0.0 }
+    /// Without what is one's own in it, both as of the same day.
+    pub(crate) fn but(&self, mine: &Risked) -> Risked { Risked { risked: (self.risked - mine.risked).max(0.0), lost: (self.lost - mine.lost).max(0.0), day: self.day } }
+
     /// As he sees it today who remembers for so many years.
-    fn on(&self, day: Day, years: f64) -> Risked {
+    pub(crate) fn on(&self, day: Day, years: f64) -> Risked {
         let left = self.left(day, years);
         Risked { risked: self.risked * left, lost: self.lost * left, day }
     }
@@ -66,8 +76,8 @@ impl Risked {
         expects_to_lose(believed, weight, now.risked, now.lost)
     }
 
-    /// With what somebody else has been through: whoever joins a household, or in time whoever one
-    /// hears of, as far as one hears him.
+    /// With what somebody else has been through: whoever joins a household, or whoever one hears, as far as one
+    /// hears him ([`crate::Heard`]).
     pub fn and(&self, other: &Risked, years: f64) -> Risked {
         let day = self.day.max(other.day);
         let (mine, theirs) = (self.on(day, years), other.on(day, years));
@@ -154,6 +164,10 @@ impl Lived {
 
     /// So much of what he ran short of is told to his children.
     pub fn told(&self, share: f64) -> Lived { Lived { lost: Default::default(), short: self.short.iter().map(|(of, s)| (*of, s.part(share))).collect() } }
+
+    /// For whoever adds up what many have been through ([`crate::Tells`]).
+    pub fn shorts(&self) -> &[(Of, Short)] { &self.short }
+    pub fn risked(&self, on: On) -> Risked { self.lost[on as usize] }
 
     /// What he no longer has any use for he forgets.
     pub fn forgets(&mut self, keeps: impl Fn(Of) -> bool) { self.short.retain(|s| keeps(s.0)); }

@@ -77,6 +77,7 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `same` | Lives a region twice at once (put away and taken up again, or on one thread and on eight) and says on which day, in which part and in which figure the two first differ |
 | `loans` | What loans cost and what was lost on them, month by month and town by town, and what was founded: a sheet for a graph of interest beside losses |
 | `stores` | How many weeks of each good homes, benches, works and merchants have lying there, beside what the one sum would have and why; who holds the food; what corn costs beside the usual, for a graph |
+| `fears` | What the people of each town fear, week by week: how often they reckon to go short of bread and how much corn they keep for it, what they reckon to lose of a pound that is out, what banks ask, and what of it they have only heard. `--talk nobody` lives a history in which nobody hears anybody, to lay beside it; `--whose` says whose fear it is; `--moods` how far it goes together from town to town |
 | `towns` | How many towns, posts and villages there are, and how far it is to market |
 | `mine` | One mine from year to year |
 | `matter` | What the facts come to: every good, and what cannot be made |
