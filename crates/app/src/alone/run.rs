@@ -10,7 +10,7 @@ use super::setup::{Setup, setup_help};
 use super::stopwatch::{self, Sheet as Watched};
 use crate::pace::now;
 use base::*;
-use board::Board;
+use board::{Board, Edit, EditWhat};
 use record::{Record, Sight};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -253,7 +253,16 @@ fn run(args: &mut Args) -> Result<(), String> {
 pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
     if let Some(file) = &setup.take_up {
         let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        return World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()));
+        let mut world = World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        let mut changes: Vec<EditWhat> = setup.givens.changed().map(|(key, value)| EditWhat::Given { key: key.to_string(), value }).collect();
+        // The history has begun already, so another luck is one coin in another purse.
+        if setup.beginning.seed > 1 { changes.push(EditWhat::OneCoin { luck: setup.beginning.seed }); }
+        if !changes.is_empty() {
+            let day = world.today() + 1;
+            let edits: Vec<Edit> = changes.into_iter().map(|what| Edit { day, what, off: false }).collect();
+            world.day(&edits).map_err(|why| why_stopped(&why, setup, &Board::default()))?;
+        }
+        return Ok(world);
     }
     let telling = Telling::new(setup.names());
     World::begin(&setup.planet, &setup.region, setup.facts.clone(), &setup.beginning, setup.givens.clone(), &telling)

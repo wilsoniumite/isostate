@@ -41,7 +41,9 @@ macro_rules! setup_help {
     --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
     --take-up FILE      goes on from a world that a run put away (`iso-run worth --keep-at`), with the
-                        facts and the givens it had. Say the rest as it was said then
+                        facts and the givens it had. Say the rest as it was said then. With --luck N above 1
+                        one coin is moved on its first day, and from there on it is another history; --given
+                        changes a number from that day on
 "
     };
 }

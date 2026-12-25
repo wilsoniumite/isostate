@@ -8,6 +8,7 @@
 mod a_town;
 mod args;
 mod chains;
+mod coin;
 mod compare;
 mod counts;
 mod earlier;
@@ -102,6 +103,7 @@ static COMMANDS: &[Command] = &[
     schooling::SCHOOLING,
     upheld::UPHELD,
     loans::LOANS,
+    coin::COIN,
     stores::STORES,
     fears::FEARS,
     ventures::VENTURES,
