@@ -581,6 +581,10 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         return;
     }
     let (gives, from) = (ctx.given(&KIN_GIVE), ctx.given(&KIN_FROM));
+    // What each gives to all of them together, as it goes down: whoever has a hungry son and a hungry father does not give that part twice. Counted
+    // for each of them anew, a farmer of new land gave up to six tenths of his purse in a week. Hunger is weighed by today's bread, on both sides.
+    let has = |g: &Group| if g.kind.lives == LivesOn::Study || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives };
+    let mut left: Vec<f64> = groups.iter().map(has).collect();
     for i in 0..groups.len() {
         let need = {
             let g = &groups[i];
@@ -595,17 +599,16 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         let (born, to) = (groups[i].kind.born, groups[i].purse);
         let Some(to) = to else { continue };
         // Parents, children and grandchildren who stayed in the town, those with the most to spare first.
-        let can = |g: &Group| -> f64 {
-            // Hunger is weighed by today's bread, on both sides.
-            if g.kind.lives == LivesOn::Study || !are_kin(g.kind.born, born) || g.net() < from * bare * mouths(g) { 0.0 } else { g.last_coin.to_f64().max(0.0) * gives }
-        };
-        let all: f64 = groups.iter().map(can).sum();
+        let kin = |n: &usize| *n != i && are_kin(groups[*n].kind.born, born);
+        let all: f64 = (0..groups.len()).filter(kin).map(|n| left[n]).sum();
         if all <= 0.0 {
             continue;
         }
         let share = (need / all).min(1.0);
-        for g in groups.iter() {
-            let (most, Some(from)) = (Coin::from_f64(can(g) * share), g.purse) else { continue };
+        for n in (0..groups.len()).filter(kin) {
+            let g = &groups[n];
+            let (most, Some(from)) = (Coin::from_f64(left[n] * share), g.purse) else { continue };
+            left[n] *= 1.0 - share;
             if most.is_some() {
                 tray.book(g.party(), TAG_KIN, BookAct::Pay { from, to, most, why: Why::Relief });
             }
