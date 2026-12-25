@@ -282,6 +282,16 @@ impl<'t> Town<'t> {
         self.wares.get(self.facts().find.good_ware[good].index()).and_then(|l| l.slow).map_or(0.0, Price::to_f64)
     }
 
+    /// What whoever has to buy it reckons with where nobody sells any this week, when making it here costs so much. The land and the water give only
+    /// so much of a thing, and what the keeping of a sheep comes to on the best of the grass buys nobody her wool: there it is what it has gone for
+    /// in the last years. A week without a fleece on the market had put wool at 1.4 pounds a tonne where it went for 108, and
+    /// spinning mills were founded by that.
+    pub fn as_ever(&self, good: GoodId, own: f64) -> f64 {
+        let find = &self.facts().find;
+        let of_the_land = find.raw[good] && find.made_by[good].iter().all(|r| self.facts().recipes[*r].digs.is_none());
+        if of_the_land { own.max(self.for_years(good)) } else { own }
+    }
+
     /// What somebody asks for it who found no buyer on the last market day: it can be had for
     /// that. Without this wheat that nobody bought for a week would look as dear to a miller as
     /// it is to grow, though it stood before his door for a tenth of that, and he would never
@@ -538,7 +548,7 @@ impl Shelf for Town<'_> {
         if let Some(price) = self.price(good) {
             return Had::here(price);
         }
-        let own = self.own(good);
+        let own = self.as_ever(good, self.own(good));
         let brought = self.brought(good);
         let dug = self.dug_elsewhere(good);
         let from_there = if brought.each <= dug.each { brought } else { dug };

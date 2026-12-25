@@ -114,7 +114,8 @@ pub struct OldYear {
     left_to_burn: Vec<bool>,
     /// Goods that somebody here knows a way to make for their own sake.
     can_make: Vec<bool>,
-    /// Of everything that can only fall off: how many times what there is of it those would take who can make something of it.
+    /// Of everything that can only fall off and is parted among those who would have it: how many times its price they could give before they made
+    /// their thing in another way.
     rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
@@ -249,12 +250,22 @@ impl OldYear {
             let tonne = mine::tonnes(look, GoodId::new(g));
             beds_of(look, pits, tonne).into_iter().map(|(bed, gives)| pits.iter().filter(|p| p.at.bed == bed).map(|p| p.could).sum::<f64>().min(gives)).sum()
         }).collect();
-        // Who gets least too little of it says how much it lacks: whoever was to have none of it by its price is not asked.
-        let rationed = (0..plan.falls_off.len()).filter(|g| plan.falls_off[*g]).filter_map(|g| {
-            let by = plan.ways.iter().flatten().flatten().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(GoodId::new(g)));
-            let fed = by.map(|w| plan.y.fed[w.recipe.index()]).reduce(f64::max)?;
-            Some((GoodId::new(g), 1.0 / fed.max(1e-3)))
-        }).filter(|g| g.1 > 1.0 + 1e-6).collect();
+        // At what price they would as soon make their thing in another way, beside the one it has.
+        let rationed = (0..plan.falls_off.len()).filter(|g| plan.falls_off[*g] && !burns(*g)).filter_map(|g| {
+            let good = GoodId::new(g);
+            let (mut sum, mut towns, mut fed) = (0.0, 0.0, 0.0f64);
+            for (t, ways) in plan.ways.iter().enumerate() {
+                let price = plan.price(t, good);
+                if price <= 0.0 { continue; }
+                let worth = |list: &Vec<Way>| {
+                    let other = list.iter().filter(|w| !w.hangs).map(|w| w.each).fold(f64::INFINITY, f64::min);
+                    let by = list.iter().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(good) && other.is_finite());
+                    by.filter_map(|w| { let n = of(&w.takes, good); (n > 0.0).then(|| (1.0 + (other - w.each) * look.facts.recipes[w.recipe].makes[0].1 / (n * price), plan.y.fed[w.recipe.index()])) }).max_by(|a, b| a.0.total_cmp(&b.0))
+                };
+                if let Some((times, gets)) = ways.iter().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
+            }
+            (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
+        }).collect();
         // How deep they have got is asked again in the next round.
         let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
             let tonne = mine::tonnes(look, GoodId::new(g));
@@ -299,8 +310,8 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        // And what can only fall off beside something else, and is shared out among those who make a thing of it ([`Plan::ration`]), is as much dearer
-        // as they get too little of it, until they would as soon go another way. At a fifth of what its oil and its cake came to, cotton seed of
+        // And what can only fall off beside something else, and is shared out among those who make a thing of it ([`Plan::ration`]), is worth as much
+        // as brings them to go another way. At a fifth of what its oil and its cake came to, cotton seed of
         // which there was not a pound to be had was the best business in the country of 1950.
         let shared = self.rationed.iter().filter(|(g, _)| !self.left_to_burn[g.index()]).copied();
         (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).chain(shared).collect()

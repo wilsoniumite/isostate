@@ -401,7 +401,7 @@ impl<'c> Closing<'c> {
         }
         self.made[at] = Some(made);
         let before = self.had[at].each;
-        let now = made.cost.min(self.lately[at]);
+        let now = self.town.as_ever(good, made.cost).min(self.lately[at]);
         if self.sold[at] || now >= before {
             return;
         }
