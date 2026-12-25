@@ -198,6 +198,8 @@ base::givens! { pub GIVENS:
     THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";
     /// Years over which people have come to know how much dearer or cheaper everything becomes.
     LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
+    /// Hours that it takes to go to the bank, stand in line and come home with the coin, out of the time in which they earn.
+    TO_THE_BANK = 1.0, "hours", Chosen, "a guess: the bank stands in the town where they come to market, so the way is made already";
     /// The least that a bank opens a book for, for one home, before savings banks; and the least that a partner puts into a
     /// firm before it is cut into shares.
     SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
@@ -512,6 +514,9 @@ base::givens! { pub GIVENS:
     FEVER_KILLS = 2.5, "share", Chosen, "a guess: a bad year then has half as many deaths again";
     /// The part of a town that goes hungry before it is told as news.
     HUNGER_TOLD = 0.08, "share", Chosen, "a guess";
+    /// Weeks for which all the food in a town and on its land would last, below which it is told that there is none, and
+    /// not that it is dear.
+    STORES_BARE = 6.0, "weeks", Chosen, "a guess: about as long as it takes until carts come from further away, or until the first corn is ripe";
 
     // Moving
     /// What a man reckons to earn in a strange town at what anybody can do, beside its pay, where his trade has no place.

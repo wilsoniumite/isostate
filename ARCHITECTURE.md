@@ -84,7 +84,7 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `ways` | every path, canal and railway; how to find a line | who wants to travel |
 | `books` | every coin, load and promise | whether a payment is wise |
 | `market` | who asks and who bids today | what is being sold |
-| `judging` | what a person carries, a temper and what he has lost and run short of, and one sum for each question that many ask alike: how likely a loss is, how much to keep, what a thing will fetch later and what a kept sack is worth, what those would give who go without | who is asking, places, prices; it holds nothing and looks nothing up, and is handed the temper, the memories and all he knows |
+| `judging` | what a person carries, a temper and what he has lost, what came of what he began and what he ran short of, and one sum for each question that many ask alike: how likely a loss is, how far a founder's sum can be believed, how much to keep, what a thing will fetch later and what a kept sack is worth, what those would give who go without | who is asking, places, prices; it holds nothing and looks nothing up, and is handed the temper, the memories and all he knows |
 | `cost` | how to add up a cost, a bill, a worth | anything of its own; it has no memory |
 | `board` | what all can see | how it came about |
 | the nine | their own people, works, tracts, shelves, projects, streets, loans, laws, ideas | each other |
@@ -145,7 +145,7 @@ any list in `facts/`, any map view, all of the drawing.
 | Another way of dividing people | `people`, and one field on its page of the board |
 | Another way for prices to be found | `market` |
 | A question that several kinds of people ask alike | one sum in `judging`; the memory it needs is another row of `judging::Lived` |
-| Something else that people tell one another of what they went through | the memory is that row; `knowing::telling` passes it on, and whoever judges by it asks `Board::first_short` or `first_lost` before he weighs his own |
+| Something else that people tell one another of what they went through | the memory is that row; `knowing::telling` passes it on, and whoever judges by it asks `Board::first_short`, `first_lost` or `hopes` before he weighs his own |
 | Another service of banks | one more kind of promise in `books`, one rule in `banks` |
 | A map view or graph | one line in `views` |
 | Regions of any shape | nothing: a region is an outline |

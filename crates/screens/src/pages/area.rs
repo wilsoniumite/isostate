@@ -76,11 +76,16 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         None => out.push(faint(c.w("card.asked"))),
     }
 
-    let mut towns: Vec<(TownId, u32)> = b.towns_alive().filter(|(_, t)| area.holds(t.middle)).map(|(id, t)| (id, t.people)).collect();
-    towns.sort_by_key(|t| std::cmp::Reverse(t.1));
+    let mut towns: Vec<(TownId, f64, f64)> = area.towns().filter_map(|(id, share)| Some((id, share, f64::from(b.towns.get(id).filter(|t| t.gone.is_none())?.people) * share))).collect();
+    towns.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
     if !towns.is_empty() {
         out.push(term(c.w("area.towns"), TextLook::Heading, tip("area.towns")));
-        out.extend(towns.iter().take(8).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num(f64::from(*n), Unit::Count)))));
+        out.extend(towns.iter().take(8).map(|(t, share, n)| {
+            let people = Arg::Number(n.round(), Unit::Count);
+            // One that the line cuts through says how much of it is meant.
+            let text = if *share < 0.995 { c.say(&Said::new("area.part_of_town").with(people).with(Arg::Number(*share, Unit::Share))) } else { c.num(n.round(), Unit::Count) };
+            pair(thing_link(c, Thing::Town(*t)), small(text))
+        }));
     }
     let mut works: Vec<(WorksId, f32)> = b
         .works

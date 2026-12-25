@@ -170,11 +170,12 @@ pub(crate) fn usual_wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     slow.filter(|p| *p > 0.0).unwrap_or_else(|| cost::wage(look, town, trade))
 }
 
-/// What a measure of a good costs in a town, bought or made.
+/// What a measure of a good costs in a town, bought or made: what it goes for these weeks ([`board::WareLine::going`]), and not what one
+/// crumb of it was sold for on the last market day. A hall reckons a whole year with it.
 pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     let w = crate::ware(look, town, look.facts.find.good_ware[good])?;
     let cost = || (town.index() < look.board.costs.rows()).then(|| look.board.costs[(town, good)].cost).flatten();
-    w.price.or(w.slow).or_else(cost).map(Price::to_f64)
+    w.going.or(w.price).or(w.slow).or_else(cost).map(Price::to_f64)
 }
 
 /// How high a rate or a tax is really set. Where half and more of what is asked for does not come in, those who owe the rest have
@@ -437,7 +438,13 @@ impl Hall {
             let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
             let week = |month: f64| month / WEEKS * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64()) + self.had.iter().find(|h| h.0 == g).map_or(0.0, |h| h.1);
-            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
+            // What only does the work of hands over a line, a program for whoever writes the lists, is done by hands where there is none.
+            let recipe = self.places.iter().find(|p| c.what == Doing::Place(p.site)).and_then(|p| p.recipe);
+            let helps = |g: GoodId| recipe.is_some_and(|r| cost::helps(look.facts, r, g));
+            let missing: f64 = c.goods.iter().filter(|g| helps(g.0) && hands > 0.0).map(|(g, m)| cost::stands_in_for(look, town, *g, (week(*m) - lies(*g)).max(0.0))).sum();
+            let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / WEEKS;
+            let hands = if missing > 0.0 { hands * there / (there + missing) } else { hands };
+            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
             // What is handed over as a thing is never more than what went into it. A school without
             // paper still teaches, half as well, and a nurse without linen still sits by the bed.
             let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);
@@ -466,12 +473,38 @@ impl Hall {
         }
     }
 
-    /// Pounds a year of what the law asks for that is really done, and a tenth of all of it more, so that there is coin for the
-    /// next who can be hired. Whoever paid a town for three hundred teachers when it had nine would find it rich and
-    /// himself without a penny.
-    pub fn done_for_law(&self) -> f64 {
+    /// Pounds a year that everybody owes for what the law asks for: the wages that were agreed with those who are at their desks for
+    /// it, what was really paid for paper and coal in the last year, and beside that the wages of a tenth of all posts, as long as there
+    /// are posts free, so that there is coin for the next who can be hired. Whoever paid a town for three hundred teachers when it
+    /// had nine would find it rich and himself without a penny.
+    ///
+    /// It is what was paid and no estimate. The estimate of one February, when a price had jumped for a month, came to 115 million
+    /// pounds a year for the lessons of a town of 6,600 people; a twelfth of that was owed to it for good, four times all the
+    /// coin there was, and the taxes of a whole country were raised for it.
+    pub fn done_for_law(&self, look: &Look) -> f64 {
         const MORE: f64 = 0.1;
-        self.chores.iter().map(|c| c.cost * c.paid * (c.share as f64 + MORE).min(1.0)).sum()
+        let Some(town) = self.town else { return 0.0 };
+        // Of the whole bill of a chore the part that all pay, whatever is sold of what it makes.
+        let part = |c: &Chore| if c.paid > 0.0 { (c.cost * c.paid / crate::chores::price_of(look, town, c).max(1e-9)).clamp(0.0, 1.0) } else { 0.0 };
+        let parts: Vec<f64> = self.chores.iter().map(part).collect();
+        // So much of something goes to the law's chores, of all that is wanted of it.
+        let of = |each: &dyn Fn(&Chore) -> f64| {
+            let (all, law) = self.chores.iter().zip(&parts).fold((0.0, 0.0), |(all, law), (c, part)| { let n = each(c); (all + n, law + n * part) });
+            if all > 0.0 { law / all } else { 0.0 }
+        };
+        let mut owes = 0.0;
+        for h in &self.hands {
+            let law = of(&|c| c.hands.iter().filter(|x| x.0 == h.trade).map(|x| x.1).sum());
+            if law <= 0.0 { continue; }
+            let paid: f64 = self.posts.iter().filter(|p| p.trade == h.trade).map(|p| p.hours * p.wage).sum();
+            let free = (h.hours - self.hired(h.trade)).clamp(0.0, h.hours * MORE) * usual_wage(look, town, h.trade);
+            owes += (paid + free) * law * cost::WORK_DAYS;
+        }
+        for g in &self.goods {
+            let law = of(&|c| c.goods.iter().filter(|x| x.0 == g.good).map(|x| x.1).sum());
+            if law > 0.0 { owes += self.spent.of(Why::Bought(look.facts.find.good_ware[g.good])) * law; }
+        }
+        owes
     }
     pub fn share_of(&self, what: Doing) -> f64 { self.chores.iter().find(|c| c.what == what).map_or(0.0, |c| c.share as f64) }
 

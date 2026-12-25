@@ -630,7 +630,9 @@ pub(crate) fn outline(region: &Region, eye: &BallEye, radius_km: f64, shape: f32
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
         for step in 0..24 {
-            let at = region.to_way(a.toward(b, f64::from(step) / 24.0), radius_km).lat_lon();
+            let mut at = region.to_way(a.toward(b, f64::from(step) / 24.0), radius_km).lat_lon();
+            // The flat map goes round and round: the nearest of the places where the region lies on it, and that in one piece.
+            if eye.flat { at.lon = eye.at.lon + around(region.middle.lon - eye.at.lon) + around(at.lon - region.middle.lon); }
             match on_window(eye, radius_km, shape, at) {
                 Some(p) => out.last_mut().expect("there is always one").push(p),
                 None => if out.last().is_some_and(|l| !l.is_empty()) { out.push(Vec::new()); },

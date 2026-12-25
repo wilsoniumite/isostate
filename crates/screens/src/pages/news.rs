@@ -47,7 +47,9 @@ fn items(c: &Ctx) -> Arc<Vec<Item>> {
     let to = c.day();
     let years = if c.st.put("news.all") == "yes" { 10 } else { 60 };
     let from = to - years * calendar::DAYS_IN_YEAR;
-    c.run.worked.news.get(c.number, years as u64, || c.so_far().news(c.sight, from.max(c.record.first().unwrap_or(Day::FIRST)), to))
+    // The first page ends with the first month, and what happened in that month is told as well.
+    let begins = c.record.first().map_or(Day::FIRST, |d| d - d.date().day as i32) - 1;
+    c.run.worked.news.get(c.number, years as u64, || c.so_far().news(c.sight, from.max(begins), to))
 }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {

@@ -244,6 +244,7 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     crate::purse::heads(ctx, town, g);
     crate::purse::reckon(ctx, town, g, tray);
     // What it rents it hears of tonight, when the leases are written.
+    let lived_in = g.rooms;
     g.rooms = g.roofs.rooms();
     // He has long worked for what the plan pays him, so an hour of rest is worth no more to him than the worst paid
     // hour of it. Those with fewer mouths to feed would ask a fifth more than anybody gives, and with them
@@ -255,6 +256,9 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     if least.is_finite() && full > 0.0 { g.rests = (least / full).min(1.0) as f32; }
     g.reckoned = ctx.day - (ctx.look.chance.who(g.key).why("first reckoning").unit() * ctx.given(&RECKONS_DAYS)) as i32;
     for w in &mut g.wants { w.had = w.plan; }
+    // A roof is no purchase of last week: he has lived under it for years. Without that nobody had a room on any page for
+    // the first months. (Servants who live in are not among the heads of this want.)
+    if let Some(r) = ctx.kit.room { g.wants[r].had = lived_in * (1.0 - crate::servants::live_in(ctx, g)) as f32; }
     // Its own day of the week comes in so many days. Of the week that ends then, this part lies before the first
     // morning.
     let visit = making::days_to(ctx, g);

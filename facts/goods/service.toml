@@ -319,7 +319,7 @@ source = "from memory"
 [[good]]
 key = "lodging_meals"
 family = "service"
-measure = "journey"
+measure = "night"
 half_spoiled_days = 0.05
 travels = "never"
 serves = { pleasure = 2, food = 0.003, table = 0.004, room = 0.0027 }

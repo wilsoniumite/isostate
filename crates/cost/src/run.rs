@@ -280,8 +280,26 @@ pub(crate) fn by_sky(town: &Town, recipe: RecipeId) -> f64 {
 pub fn fleeting(good: &facts::Good) -> bool { good.spoils_a_day > 0.5 }
 
 /// Is this something a run cannot go without? What only wears out can be put off for a while
-/// ([`PUT_OFF`]): an old saw still cuts, and an old net still fishes.
+/// ([`PUT_OFF`]): an old saw still cuts, and an old net still fishes. And what only helps by the hour is done
+/// by hands where there is none ([`helps`]).
 pub fn needed(all: &facts::Catalogue, recipe: RecipeId, good: GoodId) -> bool {
     let (r, g) = (&all.recipes[recipe], &all.goods[good]);
-    g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good)
+    !helps(all, recipe, good) && (g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good))
+}
+
+/// Does this do nothing in a run but the work of hands, by the hour and over a line: programs that somebody rents, a model,
+/// a clerk in another town? The recipe itself asks for none of it. Whoever gets none writes his letters himself, as he
+/// did the year before. In a country of 2020 power stations and data halls had stood still for want of a clerk's program.
+pub fn helps(all: &facts::Catalogue, recipe: RecipeId, good: GoodId) -> bool {
+    let (r, g) = (&all.recipes[recipe], &all.goods[good]);
+    fleeting(g) && !g.is_current() && !r.fuels.contains(&good) && !r.takes.iter().chain(&r.wears).any(|t| t.0 == good) && all.helpers.iter().any(|h| h.good == good)
+}
+
+/// Hours of hands that so many measures of such a thing stand in for in a town, less those who mind it.
+pub(crate) fn stands_in_for(town: &Town, good: GoodId, much: f64) -> f64 {
+    let helpers = town.facts().helpers.iter().zip(&town.sheet.does);
+    let known = helpers.filter(|(h, does)| h.good == good && **does > 0.0 && h.life_hours > 0.0);
+    let Some((h, does)) = known.max_by(|a, b| a.0.share.total_cmp(&b.0.share)) else { return 0.0 };
+    let minding: f64 = h.minding.iter().map(|m| m.hours).sum();
+    much * h.life_hours / (1.0 + h.upkeep_share) * (does - minding).max(0.0)
 }

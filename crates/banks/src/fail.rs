@@ -668,6 +668,15 @@ impl Bank {
         Happening { day: look.day, what: What::BankFailed, of: vec![Thing::Bank(me), Thing::Town(self.town)], at: look.board.towns.get(self.town).map(|t| t.middle), said, because, weight }
     }
 
+    /// A house where it kept its balance has shut: how much of its coin lies there, and beside what it has of its own.
+    pub fn tell_shut_in(&self, look: &Look, me: BankId, tray: &mut Tray) {
+        let c = self.counted;
+        let lies: Coin = self.shut_in.iter().map(|s| s.owed).sum();
+        let because = Said::new("banks.shut_in.lost").with(Arg::Coin(lies - c.shut_in)).with(Arg::Coin(c.own().at_least_none()));
+        let weight = (lies.to_f64() / c.on_demand().to_f64().max(1.0) * 10.0).min(5.0) as f32;
+        tray.tell(Happening { what: What::BankShort, ..self.said_of(look, me, Said::new("banks.shut_in").with(Arg::Town(self.town)).with(Arg::Coin(lies)), Some(because), weight) });
+    }
+
     /// Says once when savers begin to ask in vain, and forgets it when they are served.
     pub fn mind_the_counter(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         if self.counted.claims.is_none() {

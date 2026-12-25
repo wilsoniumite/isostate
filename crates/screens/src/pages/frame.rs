@@ -212,6 +212,7 @@ fn date(c: &Ctx) -> El<Act> {
             button("+", Act::Faster),
         ]),
     ];
+    kids.extend(southern(c, date.month));
     // What is being worked out, or else the pace that is really kept, or the season.
     let wanted = run.speed.seconds_a_year();
     let really = run.standing.seconds_a_year;
@@ -245,6 +246,19 @@ fn date(c: &Ctx) -> El<Act> {
         ]));
     }
     column(6.0, kids)
+}
+
+/// Where the sun stands in the north at noon the year is turned round: snow in June and sheaves in February.
+/// Whoever has not looked at the planet's latitudes would take that for a fault, so it stands under the date.
+fn southern(c: &Ctx, month: Month) -> Option<El<Act>> {
+    /// Nearer to the equator than this no month is a winter.
+    const SEASONS_FROM: f64 = 15.0;
+    let lat = c.sight.land.region.middle.lat;
+    if lat >= 0.0 { return None; }
+    // December to February, March to May and so on, half a year on from the north.
+    let season = ["summer", "autumn", "winter", "spring"][(month.0 as usize + 1) / 3 % 4];
+    let word = if lat > -SEASONS_FROM { "date.south".to_string() } else { format!("date.south.{season}") };
+    Some(term(c.w(&word), TextLook::Small, tip("date.south")))
 }
 
 pub(crate) const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];

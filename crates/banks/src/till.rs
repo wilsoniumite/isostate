@@ -6,7 +6,10 @@
 //! A country bank keeps in its till what may be asked for in a week. What else it has ready lies at the largest
 //! bank it knows, in the town where most is bought and sold, and earns a little there. When more is asked for than lies in
 //! the till it sends for some. That is cheap, and it ties the small house to the large one: when that one
-//! shuts its doors, the coin of all the others is behind them.
+//! shuts its doors, the coin of all the others is behind them. They have not lost it all, but they cannot fetch any of it, and what the
+//! house that is shut cannot pay is lost to them from that week on. Everybody who has savings with them knows where they kept it (`cost::fear_for`).
+//! In England from 1825 to 1827 nineteen in a hundred country houses failed whose agent in London stood, and thirty-one of those whose agent
+//! fell (`comparison/reading/banks.md`).
 //!
 //! # What keeps the coin from sloshing
 //!
@@ -24,12 +27,13 @@
 
 use crate::found::nearness;
 use crate::given;
-use crate::memory::{Bank, Counted, Note, at, on, told};
+use crate::memory::{Bank, Counted, Note, ShutIn, at, on, told};
 use crate::worth::line;
 use base::*;
 use board::{Door, Look, Tray};
 use books::{BookAct, Deal, Terms, WORKING_DAYS, Why};
 use facts::Ware;
+use judging::On;
 use market::Bid;
 
 /// Working days in a year.
@@ -38,10 +42,10 @@ const BANKING: &str = "banking_insurance";
 const DAYS_OF_WORK: f64 = WORKING_DAYS as f64 * 365.0 / 7.0;
 
 impl Bank {
-    /// Counts the till and goes through the ledgers, once a week.
-    pub fn count(&mut self, look: &Look, me: BankId) {
+    /// Counts the till and goes through the ledgers, once a week. Whether a house where it kept coin of its own has shut since.
+    pub fn count(&mut self, look: &Look, me: BankId) -> bool {
         let who = Party::Bank(me);
-        let Some(purse) = self.purse else { return };
+        let Some(purse) = self.purse else { return false };
         let before = self.counted;
         let days = (look.day - before.day).max(0) as f64;
         self.lost_month *= 1.0 - (days / 30.0).min(1.0);
@@ -54,7 +58,7 @@ impl Bank {
         self.bought += (std::mem::take(&mut self.today) - self.bought) / 4.0;
         self.went_under(look, who);
         let mut now = Counted { day: look.day, till: look.books.coin(purse), notes: paper.map_or(Coin::NONE, |p| p.out), claims: in_vain, ..Counted::default() };
-        let mut stakes = Vec::new();
+        let (mut stakes, mut shut_in, mut lies_open) = (Vec::new(), Vec::new(), Vec::new());
         for id in look.books.is_owed(who) {
             let deal = look.books.deal(id);
             match deal.terms {
@@ -91,8 +95,18 @@ impl Bank {
                         if deal.missed == 0 { self.earned += owed.to_f64() * note.agreed.to_f64() * days / 365.0; }
                     }
                 }
+                // Behind doors that are shut lies so much as that house can still pay by its own count, and none of it can be fetched.
+                Terms::Savings { owed } if matches!(deal.from, Party::Bank(b) if look.books.is_shut(b)) => {
+                    let pays = if let Party::Bank(b) = deal.from { would_pay(look, b) } else { 1.0 };
+                    shut_in.push(ShutIn { deal: id, key: deal.key, owed, good: owed.share(pays) });
+                    now.shut_in += owed.share(pays);
+                    now.to_banks += owed.share(pays);
+                }
                 // What it earns there is counted when it is paid.
-                Terms::Savings { owed } => now.to_banks += owed,
+                Terms::Savings { owed } => {
+                    lies_open.push((id, deal.key));
+                    now.to_banks += owed;
+                }
                 Terms::Owned { of: Party::Bank(child), .. } => stakes.push(child),
                 _ => {}
             }
@@ -102,6 +116,16 @@ impl Bank {
             let deal = look.books.deal(*id);
             deal.ended.is_none() && (note.minded || deal.to == who) && deal.key == note.key
         });
+        // What is new on the list was good until the doors were shut, if it was this bank's own: it lay there at the last count, or was brought there since,
+        // or it is paper of that house out of its till. A claim that came with the ledger of a house that is gone was lost by that one, and this one
+        // never counted on it.
+        let own = |n: &&ShutIn| !self.shut_in.iter().any(|w| w.deal == n.deal && w.key == n.key) && (self.lies_open.contains(&(n.deal, n.key)) || look.books.deal(n.deal).since >= before.day);
+        let new: Vec<f64> = shut_in.iter().filter(own).map(|n| (n.owed - n.good).to_f64()).collect();
+        let shut_since = !new.is_empty();
+        let lost = new.into_iter().sum::<f64>() + self.lost_behind_doors(look, &shut_in);
+        self.lost_month = (self.lost_month + lost).max(0.0);
+        self.lost_there += lost;
+        (self.shut_in, self.lies_open) = (shut_in, lies_open);
         // Coin put into a young bank counts as long as its shares do, and is lost with them.
         let lost: Coin = self.stakes.iter().filter(|s| !stakes.contains(&s.0)).map(|s| s.1).sum();
         self.lost_month += lost.to_f64();
@@ -139,6 +163,23 @@ impl Bank {
             self.unrest += (2.0 * went * went / week - self.unrest) * (week / 26.0).min(1.0);
         }
         self.counted = now;
+        shut_since
+    }
+
+    /// Pounds that it has lost since the last count of what lay behind shut doors then; below nothing where more came of it than it had counted on.
+    fn lost_behind_doors(&self, look: &Look, now: &[ShutIn]) -> f64 {
+        let known = self.shut_in.iter().map(|w| {
+            let stands = now.iter().find(|n| n.deal == w.deal && n.key == w.key);
+            let deal = look.books.get_deal(w.deal).filter(|d| d.key == w.key);
+            let owed = match deal.map(|d| &d.terms) { Some(Terms::Savings { owed }) => *owed, _ => Coin::NONE };
+            // Nobody brings coin to a house that is shut. If more is owed, the claim of a house that is gone was joined to it, and only
+            // the old part of it was ever this bank's.
+            let old = if owed > w.owed { w.owed.to_f64() / owed.to_f64() } else { 1.0 };
+            // It was paid as much as is no longer owed. Where the house is open again all is good, and where it was wound up nothing more comes.
+            let good = stands.map_or(if deal.is_some_and(|d| d.ended.is_none()) { owed } else { Coin::NONE }, |n| n.good);
+            (w.good - (w.owed - owed).at_least_none()).to_f64() - good.to_f64() * old
+        });
+        known.sum()
     }
 
     /// Loans that ended with something still owed on them: the borrower was wound up, and a
@@ -198,12 +239,16 @@ impl Bank {
         let left = (self.earned - self.counted.wages * days / 365.0 - std::mem::take(&mut self.work)).max(0.0);
         // What its notes earned belongs to the owners alone: whoever has a note asks no interest on it, and they
         // stand behind it.
-        let weight = own * self.patience / look.given(&given::SAVERS_ASK).max(1e-6);
+        self.savers_fear = savers_fear(look, self.town);
+        let weight = own * self.patience / self.savers_ask(look).max(1e-6);
         let by_savings = left * (savers + own) / (savers + own + self.counted.notes.to_f64()).max(1e-9);
         let part = if savers > 0.0 { by_savings * savers / (savers + weight) } else { 0.0 };
-        if savers > 0.0 {
-            let rate = part / savers * 365.0 / days;
+        // What a pound would have been paid is known where nobody has saved any yet, and by that people decide whether to bring one.
+        if savers + weight > 0.0 {
+            let rate = by_savings / (savers + weight) * 365.0 / days;
             self.pays += (rate - self.pays) / 3.0;
+        }
+        if savers > 0.0 {
             let each = part / savers;
             for id in look.books.owes(who) {
                 let deal = look.books.deal(id);
@@ -220,7 +265,7 @@ impl Bank {
             let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * 365.0 / days;
             self.owners_got += (got - self.owners_got) * (days / 365.0).min(1.0);
         }
-        self.lost_there = 0.0;
+        let lost_there = std::mem::take(&mut self.lost_there);
 
         // What other bankers told him when he began counts for as much as his own money lent out for as long as he
         // remembers anything. Every pound lent since for a month weighs beside that, and so does every pound lost: a
@@ -234,6 +279,9 @@ impl Bank {
             let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind)));
             self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), said, self.put_in.to_f64());
         }
+
+        // The same of what it keeps with other houses.
+        self.lived.risks(look.givens, look.day, On::Bank, (self.counted.to_banks - self.counted.away).to_f64().max(0.0) * days / 365.0, lost_there);
 
         self.pay_owners(look, me, purse, part, tray);
         self.send(look, me, purse, tray);
@@ -325,7 +373,8 @@ impl Bank {
         let who = Party::Bank(me);
         let all = |till: Coin, savers: Coin, own: Coin| (till.to_f64(), (savers + own.at_least_none()).to_f64().max(1.0));
         let (till, held) = all(self.counted.till, self.counted.savers, self.counted.own());
-        let cost = look.given(&given::SENDING);
+        // What somebody else's till costs it: the coach, and what is lost by such houses as far as it has heard and seen.
+        let cost = look.given(&given::SENDING) + self.fears_for_what_lies_there(look);
 
         // From a house of which people begin to talk another bank fetches its coin like any saver.
         let mut fled = false;
@@ -399,6 +448,12 @@ impl Bank {
         }
     }
 
+    /// Of a pound that lies with another bank for a year, what it reckons to lose.
+    fn fears_for_what_lies_there(&self, look: &Look) -> f64 {
+        let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, On::Bank, 0.0, self.lived.risked(On::Bank));
+        self.lived.loses(look.givens, look.day, On::Bank, said, self.put_in.to_f64())
+    }
+
     /// The bank with which it keeps its balance: the largest that it knows and trusts, if that is larger than itself.
     fn keeps_with(&self, look: &Look, me: BankId) -> Option<(BankId, PurseId)> {
         let size = |l: &board::BankLine| l.owes_savers + l.notes + l.own;
@@ -421,8 +476,9 @@ impl Bank {
                 lacks -= coin;
             }
         }
-        let mut there: Vec<(Coin, DealId)> = look.books.is_owed(Party::Bank(me)).into_iter().filter_map(|id| match look.books.deal(id).terms {
-            Terms::Savings { owed } if owed.is_some() => Some((owed, id)),
+        // Whoever knocks at doors that are shut comes home with nothing.
+        let mut there: Vec<(Coin, DealId)> = look.books.is_owed(Party::Bank(me)).into_iter().filter_map(|id| match &look.books.deal(id) {
+            Deal { terms: Terms::Savings { owed }, from, .. } if owed.is_some() && !matches!(from, Party::Bank(b) if look.books.is_shut(*b)) => Some((*owed, id)),
             _ => None,
         }).collect();
         there.sort_unstable_by(|a, b| b.cmp(a));
@@ -552,6 +608,20 @@ impl Bank {
             pledge: None,
         });
     }
+}
+
+/// Of a pound that lies with a bank for a year, what those of a town reckon to lose who have coin, a mean by what each has.
+pub(crate) fn savers_fear(look: &Look, town: TownId) -> f64 {
+    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none() && g.coin.is_some());
+    let (fear, coin) = here.fold((0.0, 0.0), |s, (_, g)| (s.0 + g.coin.to_f64() * g.loses[On::Bank as usize] as f64, s.1 + g.coin.to_f64()));
+    if coin > 0.0 { fear / coin } else { 0.0 }
+}
+
+/// The part of what a house that is shut owes to savers and to whoever had its notes that it could pay if all went as it counts today.
+fn would_pay(look: &Look, bank: BankId) -> f64 {
+    let Some(b) = look.board.banks.get(bank) else { return 0.0 };
+    let owes = (b.owes_savers + b.notes).to_f64();
+    if owes > 0.0 { (1.0 + b.own.to_f64() / owes).clamp(0.0, 1.0) } else { 1.0 }
 }
 
 #[allow(clippy::too_many_arguments)]

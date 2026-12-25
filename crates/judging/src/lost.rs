@@ -15,7 +15,7 @@
 //! owned before the loss, for as long as he remembers anything. So ten pounds lost frighten a widow with two hundred and
 //! not a banker with ten thousand.
 
-use crate::{Lacks, Of, REMEMBERS, Short};
+use crate::{Lacks, Of, Outcome, REMEMBERS, Short, hope};
 use base::*;
 use serde::{Deserialize, Serialize};
 
@@ -30,9 +30,12 @@ pub enum On {
     Share,
     /// Goods that somebody has and has not paid for. Whoever sells writes that down in the books (`Books::with_such`).
     Trust,
+    /// Kept with a bank, or had as its notes, so that whoever it belongs to may come for it on any day. When the doors shut nobody gets at any of
+    /// it, so all of it is lost on that day, and what is shared out later has come back after all.
+    Bank,
 }
 
-pub const ON: [On; 4] = [On::Safe, On::Venture, On::Share, On::Trust];
+pub const ON: [On; 5] = [On::Safe, On::Venture, On::Share, On::Trust, On::Bank];
 
 /// So much was risked in one way, and so much lost by it: pounds out for a year, and pounds. Both fade.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -104,6 +107,8 @@ pub fn asks(patience: f64, fear: f64) -> f64 { patience + fear }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Lived {
     lost: [Risked; ON.len()],
+    /// What came of the things that he began, by the kind of thing, beside what his sums had promised him.
+    came: Vec<(Key, Outcome)>,
     /// What he has had an eye on lest it run short, in the order of [`Of`].
     short: Vec<(Of, Short)>,
 }
@@ -129,12 +134,21 @@ impl Lived {
     pub fn parts(&mut self, share: f64) -> Lived {
         let share = share.clamp(0.0, 1.0);
         // A hunger is no smaller for whoever stays because somebody has left with his coin.
-        let goes = Lived { lost: self.lost.map(|r| r.part(share)), short: Vec::new() };
+        let goes = Lived { lost: self.lost.map(|r| r.part(share)), came: self.came.iter().map(|(k, o)| (*k, o.part(share))).collect(), short: Vec::new() };
         self.lost = self.lost.map(|r| r.part(1.0 - share));
+        self.came.iter_mut().for_each(|c| c.1 = c.1.part(1.0 - share));
         goes
     }
 
-    pub fn joins(&mut self, givens: &Givens, other: &Lived) { for (mine, theirs) in self.lost.iter_mut().zip(&other.lost) { *mine = mine.and(theirs, givens.get(&REMEMBERS)); } }
+    pub fn joins(&mut self, givens: &Givens, other: &Lived) {
+        for (mine, theirs) in self.lost.iter_mut().zip(&other.lost) { *mine = mine.and(theirs, givens.get(&REMEMBERS)); }
+        for (kind, theirs) in &other.came { hope::adds(&mut self.came, givens, *kind, theirs); }
+    }
+
+    /// Something of this kind that he began had so many pounds in it for so long (pounds times years), and brought so much more than his sums had said, or
+    /// less, as a part of the price that he had reckoned with ([`Outcome`]).
+    pub fn sees(&mut self, givens: &Givens, day: Day, kind: Key, out: f64, beside: f64) { if out > 0.0 { hope::adds(&mut self.came, givens, kind, &Outcome::of(day, out, beside)); } }
+    pub fn came(&self) -> &[(Key, Outcome)] { &self.came }
 
     /// One more week with a thing: the part of what he needed that the market alone would have given him, and
     /// how many times the usual it cost ([`Short::week`]). `years` is how long he goes by it.
@@ -163,7 +177,7 @@ impl Lived {
     }
 
     /// So much of what he ran short of is told to his children.
-    pub fn told(&self, share: f64) -> Lived { Lived { lost: Default::default(), short: self.short.iter().map(|(of, s)| (*of, s.part(share))).collect() } }
+    pub fn told(&self, share: f64) -> Lived { Lived { lost: Default::default(), came: Vec::new(), short: self.short.iter().map(|(of, s)| (*of, s.part(share))).collect() } }
 
     /// For whoever adds up what many have been through ([`crate::Tells`]).
     pub fn shorts(&self) -> &[(Of, Short)] { &self.short }

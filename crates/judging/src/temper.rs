@@ -9,9 +9,13 @@
 //! cheap, and something can be built of which nobody had thought before.
 //!
 //! How much people hope on the whole is written nowhere. On the first day it lies round the plain sum. After that failure
-//! sorts them: who hopes too much loses his coin, and who hopes too little founds nothing and grows no richer. The young
-//! take after somebody who did well ([`Temper::takes_after`]), not quite as he is, and with likings of their own for this kind
-//! of thing or that.
+//! sorts them: who hopes too much loses his coin, and who hopes too little founds nothing and grows no richer. And what
+//! came of the works of others is told, beside what their founders' sums had said ([`crate::Outcome`]): that moves everybody who
+//! hears of it, for as long as it is remembered. A temper it moves in nobody.
+//!
+//! (Until 25 December 2026 the young took after somebody who had done well before their eyes. That was a first bit of the same: hopes that went over
+//! from one to another. But a temper is for life, and what was copied into it did not fade, nor did it matter what had been founded or whether
+//! it had come out better than the sums or only well.)
 
 use crate::{HOPES_DIFFER, UNLIKE};
 use base::*;
@@ -40,18 +44,13 @@ impl Temper {
         Temper { habit: Habit::draw(givens, who.why("habit"), waits, unlike), bold: who.why("bold").around(1.0, unlike), hopes: half(givens, who.why("hopes")), leans: Key(who.why("leans").draw()) }
     }
 
-    /// What he thinks a thing of some kind will fetch, beside what his sums say: 1.1 is a tenth more. What the works
-    /// of his neighbours did would move it, as far as he hears of them (design page 22): that is multiplied in here
-    /// by whoever knows who hears whom, as with fear ([`crate::Risked::and`]).
-    pub fn hopes_of(&self, givens: &Givens, kind: Key) -> f64 {
+    /// What he thinks a thing of some kind will fetch, beside what his sums say: 1.1 is a tenth more. `came` is by how much more, or less, such
+    /// things have brought than the sums of their founders said, as far as he has heard and seen ([`crate::Heard::hopes`]).
+    pub fn hopes_of(&self, givens: &Givens, kind: Key, came: f64) -> f64 {
         // Whoever was never drawn believes the sums.
         if self.hopes <= 0.0 { return 1.0; }
-        self.hopes * half(givens, Chance::new(self.leans.0).who(kind))
+        self.hopes * half(givens, Chance::new(self.leans.0).who(kind)) * (1.0 + came).max(0.0)
     }
-
-    /// Of somebody who begins a life of his own: he hopes as somebody does who has done well before his eyes, but not quite as that
-    /// one does. All else is his own.
-    pub fn takes_after(self, other: &Temper) -> Temper { if other.hopes > 0.0 { Temper { hopes: self.hopes * other.hopes, ..self } } else { self } }
 
     /// What he asks a year for coin that he is sure to see again.
     pub fn patience(&self) -> f64 { self.habit.patience }

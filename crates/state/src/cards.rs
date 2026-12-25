@@ -128,5 +128,11 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         put(&format!("wants.{trade}"), h.hours);
         put(&format!("has.{trade}"), hall.hired(h.trade));
     }
+    // What it reckons with for the goods it uses, in pounds a year, the dearest first.
+    if let Some(town) = hall.town {
+        let mut buys: Vec<(f64, GoodId)> = hall.goods.iter().filter_map(|g| Some((g.month * 12.0 * crate::hall::price(look, town, g.good)?, g.good))).collect();
+        buys.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        for (pounds, good) in buys.into_iter().take(4) { put(&format!("buys.{}", look.facts.goods[good].name), pounds); }
+    }
     out
 }

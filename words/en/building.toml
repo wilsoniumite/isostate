@@ -150,7 +150,7 @@
 "building.told.net_first" = "The first of it in {1}: {0}, in {2} streets, before the doors of {3} homes"
 "building.told.net_more" = "{0} in {1} goes on: {2} streets now, {3} homes"
 "building.told.net_lost" = "{0} in {1} is good for nothing any more"
-"building.told.flood" = "The river at {0} rose {1} over its banks: {2} of fields, {3} houses and {4} bridges, {5} in all"
+"building.told.flood" = "The river at {0} rose {1} over its banks. [{2} of fields under water. ][Water in {3} houses. ][{4} bridges hurt. ][Damage of {5}]"
 "building.flood.water" = "More rain or melting snow than the bed holds, all at once"
 "building.told.wall_held" = "The wall at {0} has held: the river stood {1} over its banks"
 "building.wall.pays" = "{0} floods have cost {1} a year here, and a wall would cost {2}"
