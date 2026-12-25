@@ -462,12 +462,16 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         for (k, n) in &c.gives { bears[*k as usize] += made / c.each.max(1e-6) as f64 * *n as f64; }
     }
     let known_for = prices::known_for(look, tf);
+    let weeks = tf.began.map_or(0.0, |b| (look.day - b) as f64 / 7.0);
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
         let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64()) + l.lacking().to_f64()) * DAYS as f64 / 30.0 / known_for;
-        // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year.
+        // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
+        // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, and it is a month's
+        // word against them: people used a third of the groundnuts that it had for them, and with it for a year everybody thought that corn
+        // for ninety weeks would just last until the harvest, and asked the full price beside the hungry.
         let was = tf.goes[k] as f64;
-        let goes = if was < 0.0 || known_for < 0.9 { takes } else { was + (takes - was) * 7.0 / DAYS as f64 };
+        let goes = if was < 0.0 || known_for < 0.9 { takes } else { was + (takes - was) / (weeks + 4.0).min(DAYS as f64 / 7.0) };
         tf.goes[k] = goes as f32;
         // What will still lie there of the last harvest comes to market beside the next.
         let lies = &tf.lies[k];
