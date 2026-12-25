@@ -159,10 +159,10 @@ fn brought_for(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
 }
 
 /// Pounds that a measure of something leaves on the farm that does not keep: made up into what does,
-/// or fed in place of the cheapest corn.
+/// or fed in place of the last corn that the beasts would be given ([`crate::feed::last_of_it`]).
 fn otherwise(lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
     let churned = lay.churns.iter().zip(&tf.made_worth).filter(|(c, _)| c.from == k).map(|(_, w)| *w as f64).fold(0.0, f64::max);
-    let corn = lay.corn.iter().map(|(c, dry)| tf.price(*c) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
+    let corn = crate::feed::last_of_it(lay, tf, |c| tf.worth(c));
     let fed = lay.slops.iter().find(|s| s.0 == k).map_or(0.0, |s| if corn.is_finite() { corn * s.1 as f64 } else { 0.0 });
     churned.max(fed)
 }
