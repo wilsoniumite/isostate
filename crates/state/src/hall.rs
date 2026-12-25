@@ -437,7 +437,13 @@ impl Hall {
             let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
             let week = |month: f64| month / WEEKS * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64()) + self.had.iter().find(|h| h.0 == g).map_or(0.0, |h| h.1);
-            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
+            // What only does the work of hands over a line, a program for whoever writes the lists, is done by hands where there is none.
+            let recipe = self.places.iter().find(|p| c.what == Doing::Place(p.site)).and_then(|p| p.recipe);
+            let helps = |g: GoodId| recipe.is_some_and(|r| cost::helps(look.facts, r, g));
+            let missing: f64 = c.goods.iter().filter(|g| helps(g.0) && hands > 0.0).map(|(g, m)| cost::stands_in_for(look, town, *g, (week(*m) - lies(*g)).max(0.0))).sum();
+            let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / WEEKS;
+            let hands = if missing > 0.0 { hands * there / (there + missing) } else { hands };
+            let fed = c.goods.iter().filter(|g| g.1 > 0.0 && hands > 0.0 && !helps(g.0)).map(|(g, m)| (lies(*g) / week(*m)).min(1.0)).fold(1.0, f64::min);
             // What is handed over as a thing is never more than what went into it. A school without
             // paper still teaches, half as well, and a nurse without linen still sits by the bed.
             let is_thing = c.gives.is_some_and(|g| look.facts.goods[g.0].travels != facts::Travels::Never);
