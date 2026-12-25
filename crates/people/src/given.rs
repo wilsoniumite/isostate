@@ -27,6 +27,8 @@ base::givens! { pub GIVENS:
     // The purse
     /// Years of income a group with plenty would like to have put by when it is sixty.
     SAVES_YEARS = 3.0, "years", Chosen, "a guess; what it can spare decides how much of it comes about";
+    /// How far apart lies what the homes of one group have put by: the logarithm by which two in three of them are off the middle one.
+    HOMES_DIFFER = 0.9, "log", Chosen, "a guess: with it the home at the tenth place of a hundred has ten times as much as the one at the ninetieth. All homes of England together lay much further apart, but one group is of one trade and age";
     /// The part of what it has beyond that which a group puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
     /// How often a family that has something over goes to the attorney with it.

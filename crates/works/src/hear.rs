@@ -14,6 +14,7 @@ use board::{Call, Done, Happening, Look, ProjectWhat, Thing, Tray, What, WorksSt
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Ware;
 use land::GroundDone;
+use rayon::prelude::*;
 
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     answers(all, look, done, tray);
@@ -32,6 +33,12 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         }
     }
     for call in &done.calls { heard(all, look, call, tray); }
+    // On the evenings on which an old country is laid out nobody has acted yet.
+    if all.laid_out && look.board.groups.rows().iter().any(|g| g.gone.is_none()) && all.firms.rows().iter().all(|f| f.purse.is_some()) {
+        all.laid_out = false;
+        all.first_masters(look, tray);
+    }
+    all.works.rows_mut().par_iter_mut().enumerate().filter(|(_, w)| w.small && w.touched == look.day).for_each(|(n, w)| w.told_own = crate::masters::line(WorksId(n as u32), w, look));
 }
 
 // ---------------------------------------------------------------- answers
@@ -201,7 +208,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 if hours <= 0.0 { continue; }
                 let seen = cost::wage(look, w.town, trade);
                 let wage = if t.coin.is_some() { t.coin.to_f64() / hours } else { seen };
-                w.jobs.push(Job { deal, trade, hours, wage });
+                w.jobs.push(Job { deal, trade, hours, wage, keep: 0.0, lives_in: 0.0 });
                 if let Some(p) = w.post(trade) {
                     w.posts[p].have += hours;
                     w.posts[p].bidding = false;
@@ -210,7 +217,8 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             }
             // For a promise of others that he passed on he owes nothing.
             Ware::Loan(_) => w.loans.extend(t.deal.filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. }))),
-            Ware::Room(_) | Ware::Ground(_) => {}
+            Ware::Room(_) => w.leases.extend(t.deal),
+            Ware::Ground(_) => {}
         }
     }
 }
@@ -256,6 +264,10 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             (Party::Firm(id), Why::Share | Why::WoundUp) => {
                 if let Some(f) = all.firms.get_mut(id) { f.quarter += r.coin.to_f64(); }
             }
+            // House and shop have one purse. What a family has put in for hides is no living that it had from the shop.
+            (Party::Works(id), Why::Moved) if matches!(r.from, Party::Group(_)) => {
+                if let Some(w) = all.works.get_mut(id) { w.accounts.month.home -= r.coin.to_f64(); }
+            }
             (Party::Project(_), Why::Founded) => {
                 if let Party::Works(id) = r.from
                     && let Some(w) = all.works.get_mut(id)
@@ -296,8 +308,8 @@ fn markets(all: &mut Works, look: &Look) {
 
 fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
     match call {
-        Call::Built { project, for_whom: Party::Works(id), what: ProjectWhat::Plant { build, size, recipes, lode, .. }, site, cost, .. } => {
-            built(all, *id, *project, *build, *size as f64, recipes, *lode, *site, *cost, look, tray);
+        Call::Built { project, for_whom: Party::Works(id), what: ProjectWhat::Plant { build, size, recipes, lode, rooms, .. }, site, cost, .. } => {
+            built(all, *id, *project, *build, *size as f64, recipes, *lode, *site, *rooms, *cost, look, tray);
         }
         Call::GivenUp { project, for_whom: Party::Works(id), what, why, .. } => {
             let recipe = if let ProjectWhat::Plant { recipes, .. } = what { recipes.first().copied() } else { None };
@@ -308,6 +320,10 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Built { what: ProjectWhat::Way { .. }, town, .. } => {
             for w in all.works.rows_mut().iter_mut().filter(|w| w.has_ground() && w.town == *town) { w.road.on = None; }
         }
+        Call::Sits { by, works, hours, worth } => {
+            if let Some(w) = all.works.get_mut(*works) { crate::masters::sits(w, *by, *hours as f64, *worth as f64, look); }
+        }
+        Call::ShopsPass { from, to, works, shops, why } => all.shops_pass(*works, *from, *to, *shops, why, look, tray),
         Call::Opened { owner: Party::Works(id), purse, store } => {
             // Heard already on the evening it was opened, unless somebody else asked for it.
             if all.works.get(*id).is_some_and(|w| w.purse.is_none() && w.state != WorksState::Gone) { opened(all, *id, *purse, *store, look, tray); }
@@ -329,7 +345,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
 
 /// The builders are done. The plant is taken over, and from now on it makes something.
 #[allow(clippy::too_many_arguments)]
-fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size: f64, recipes: &[RecipeId], lode: Option<BedId>, site: Option<SiteId>, cost: Coin, look: &Look, tray: &mut Tray) {
+fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size: f64, recipes: &[RecipeId], lode: Option<BedId>, site: Option<SiteId>, rooms: bool, cost: Coin, look: &Look, tray: &mut Tray) {
     let gone = &all.dug;
     let Some(w) = all.works.get_mut(id) else { return };
     let Some(recipe) = recipes.first().copied() else { return };
@@ -378,6 +394,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
             for worn in &mut l.worn { *worn *= 1.0 - share as f32; }
             let new = mend::lasts_of(look, w.town, build, w.mind.patience);
             for (lasts, new) in l.lasts.iter_mut().zip(new) { *lasts += (new - *lasts) * share as f32; }
+            l.hired = (l.hired as f64 * (1.0 - share) + if rooms { share } else { 0.0 }) as f32;
             l.size += size;
             // As many more as there are of the usual size.
             l.count += how_many(size, one);
@@ -387,6 +404,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
         None => {
             let mut l = Line::new(recipe, build, size, 1, look.day.year(), cost.to_f64(), skill, mend::lasts_of(look, w.town, build, w.mind.patience));
             l.sky = cost::by_sky(look, w.at, recipe);
+            l.hired = if rooms { 1.0 } else { 0.0 };
             l.wished = look.given(&FIRST_SALES) * l.most(facts);
             w.lines.push(l);
             w.lines.len() - 1
@@ -464,7 +482,8 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     let at = w.coming.iter().position(|c| c.project == Some(project)).or_else(|| w.coming.iter().position(|c| c.project.is_none() && recipe.is_none_or(|r| c.recipe == r)));
     // Called off here before it was given up there: nobody has to be told of it again.
     let Some(at) = at else { return };
-    w.coming.remove(at);
+    let gone = w.coming.remove(at);
+    w.rents = (w.rents - gone.rooms).max(0.0);
     // Steps that were to share its ground will never have any.
     if w.site.is_none() && w.has_ground() { w.later.clear(); }
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }

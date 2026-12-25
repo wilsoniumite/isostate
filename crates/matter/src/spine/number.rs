@@ -49,8 +49,11 @@ pub(crate) fn number(making: Making<'_>) -> (Catalogue, BTreeSet<(String, String
     let mut recipes: Vec<Recipe> = Vec::with_capacity(drafts.len());
     for draft in in_order(drafts, |d| d.key.clone()) {
         if let Some(one) = recipe(&draft, &mut keys, hands, &fuels, &families) {
-            keys.recipes.push((draft.key.clone(), RecipeId::new(recipes.len())));
-            recipes.push(one);
+            let hired = with_hired_hands(&one, &file.build, &keys, &all);
+            for one in std::iter::once(one).chain(hired) {
+                keys.recipes.push((one.name.clone(), RecipeId::new(recipes.len())));
+                recipes.push(one);
+            }
         }
     }
     all.recipes = Table::from_vec(recipes);
@@ -343,6 +346,19 @@ fn recipe(
         told: keys.told(&d.told),
         forbidden: false,
     })
+}
+
+/// Whatever hands can make at home a master can have made by hired hands, with the same stuff and in the same hours, in rooms that have benches and a fire hot
+/// enough. So nobody writes that down for each thing. Of the plants that serve the one with the smallest fire is taken. Not so for what is dug, for what is used where it is made, and for
+/// what nobody has to bring there: that is picked up outside.
+fn with_hired_hands(one: &Recipe, builds: &[raw::Build], keys: &Keys, all: &Catalogue) -> Option<Recipe> {
+    let hours: f64 = one.hours.iter().map(|h| h.hours).sum();
+    let carted = matches!(all.goods[one.main()].travels, raw::Travels::Loose | raw::Travels::Sacks | raw::Travels::Boxed | raw::Travels::Tank);
+    if !one.at_home || one.plant.is_some() || one.digs.is_some() || !carted || one.takes.is_empty() || hours <= 0.0 { return None; }
+    let heat = if one.heat_mj > 0.0 { one.heat_c } else { 0.0 };
+    let (b, plant) = builds.iter().filter(|b| b.bench_hours > 0.0 && b.fire_c >= heat).filter_map(|b| Some((b, *keys.builds.get(&b.key)?))).min_by(|a, b| a.0.fire_c.total_cmp(&b.0.fire_c).then(a.1.cmp(&b.1)))?;
+    let name = format!("{}+hired_hands", one.name);
+    Some(Recipe { key: key_of(&name), name, plant: Some(plant), runs_a_year: b.bench_hours / hours, at_home: false, ..one.clone() })
 }
 
 fn build(b: &DraftBuild<'_>, keys: &Keys) -> Build {

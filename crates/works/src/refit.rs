@@ -31,7 +31,7 @@ use facts::BuildKind;
 
 /// Pounds that the walls, floors and roof of a plant cost of its whole bill, for somebody of this
 /// patience.
-fn shell_costs(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64) -> f64 {
+pub(crate) fn shell_costs(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64) -> f64 {
     look.facts.builds[build].parts.iter().filter(|p| p.shell).filter_map(|p| mend::cheapest_to_own(look, town, p, p.grows.at(size), patience)).map(|b| b.coin).sum()
 }
 

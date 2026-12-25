@@ -107,6 +107,7 @@ impl<'a> Names<'a> {
         let r = f.recipes.get(id)?;
         // A metal that was chosen, or what it does without: "without phosphate rock".
         let one = |m: &str| match m.strip_prefix("without_") {
+            None if m == "hired_hands" => self.word("name.recipe.hired_hands"),
             Some(good) => self.say(Said::new("name.recipe.without").with(Arg::Name(self.key("good", good)))),
             None => self.key("material", m),
         };

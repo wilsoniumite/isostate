@@ -339,6 +339,8 @@ pub(crate) struct Group {
     /// The town to which some of them mean to go for work ([`crate::season`]).
     pub away: Option<crate::season::Away>,
     pub benches: Vec<Bench>,
+    /// Small shops of their own in the town ([`crate::shop`]).
+    pub shops: Vec<crate::shop::Shop>,
     /// How the benches stand with those who sell it stuff, and how much coin is due to them within the month.
     pub trust: board::TrustLine,
     pub bound: f32,
@@ -472,6 +474,7 @@ impl Group {
             idle_weeks: 0.0,
             away: None,
             benches: Vec::new(),
+            shops: Vec::new(),
             trust: Default::default(),
             bound: 0.0,
             turns: 0.0,
@@ -582,9 +585,10 @@ impl Group {
         }
         sums
     }
-    /// Hours a day still to be hired out, in its own trade and in others.
+    /// Hours a day still to be hired out, in its own trade and in others, when those in its own shops are given.
     pub fn free(&self) -> [f32; 2] {
-        let [own, other] = self.at_work();
+        let ([own, other], shop) = (self.at_work(), self.in_shops());
+        let (own, other) = (own + shop[0], other + shop[1]);
         // Whoever took other work than they were taught cannot do both.
         let over = (other - self.able.other).max(0.0);
         [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]

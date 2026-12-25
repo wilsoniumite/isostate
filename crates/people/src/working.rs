@@ -43,9 +43,10 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     // Fewer hands than hours promised: people died, moved or grew old. The worst paid work
     // is given up first.
-    let [own, other] = g.at_work();
+    // Whoever has a shop of his own is in it first.
+    let ([own, other], shop) = (g.at_work(), g.in_shops());
     let all = g.able.own + g.able.other;
-    let mut over = own + other - all * 1.03;
+    let mut over = own + other + shop[0] + shop[1] - all * 1.03;
     if over > 0.0 {
         g.jobs.sort_by(|a, b| a.wage.total_cmp(&b.wage).then(a.deal.cmp(&b.deal)));
         for j in &mut g.jobs {
@@ -121,7 +122,7 @@ pub(crate) fn at_bench(g: &Group) -> (f64, bool) {
     let [own, other] = g.free();
     // What one's own ground wants comes first: a bench can wait for a wet day.
     let [at_home, out] = g.on_ground();
-    let (free, kitchen, bench) = ((own + other) as f64 - out, g.able.kitchen as f64 - at_home, hours / books::WORKING_DAYS as f64);
+    let (free, kitchen, bench) = ((own + other) as f64 - out, g.between_meals() as f64 - at_home, hours / books::WORKING_DAYS as f64);
     ((bench - kitchen).clamp(0.0, free), bench > 0.9 * (free + kitchen))
 }
 
@@ -306,6 +307,9 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         for b in &g.benches {
             // Hours at one's own bench are a place in the trade like any other.
             if let Some(t) = b.trade { now[t.index()].jobs += b.hours / books::WORKING_DAYS as f64; }
+        }
+        for s in &g.shops {
+            if let Some(t) = s.trade { now[t.index()].jobs += s.hours as f64; }
         }
         // And so are those on one's own ground.
         if let Some(t) = kit.field {

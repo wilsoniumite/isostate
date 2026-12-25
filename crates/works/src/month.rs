@@ -4,10 +4,10 @@
 
 use crate::Works;
 use crate::given::*;
-use crate::market_day::{owed, unpaid};
+use crate::market_day::unpaid;
 use crate::memory::*;
 use crate::sums::*;
-use crate::{machine, mend, mine, road, tag, week};
+use crate::{machine, masters, mend, mine, road, tag, week};
 use base::*;
 use board::{Happening, Look, SentBy, Thing, Tray, What, WorksState};
 use books::{BookAct, Terms, Why};
@@ -42,6 +42,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         w.change(WorksState::Cold, look.day);
     }
     talk_over_wages(id, w, look, tray);
+    masters::who_lives_in(id, w, look, tray);
     crate::rooms::asks(id, w, look, tray);
     w.loans = look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. })).collect();
 
@@ -135,7 +136,7 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
         let wage = if (price - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (price - job.wage) * follows } else { job.wage };
         if !ends_soon && wage == job.wage { continue; }
         job.wage = wage;
-        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(wage) };
+        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(wage - job.keep) };
         tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: Some(look.day + year) });
     }
 }
@@ -153,7 +154,7 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
             Terms::Job { trade, hours_a_day, wage } => {
                 j.trade = trade;
                 j.hours = hours_a_day.to_f64();
-                j.wage = wage.to_f64();
+                j.wage = wage.to_f64() + j.keep;
                 true
             }
             _ => false,
@@ -219,32 +220,16 @@ impl Works {
         let Some(up) = firm.purse else { return };
         let who = Party::Works(id);
         if !w.stands() { return; }
+        // What a shop with masters in it leaves over goes home with them every week, and they bring what it lacks.
+        if w.has_masters() && !w.is_cold() { return; }
         let free = w.free(look);
         let keeps = w.keeps(look);
-        let mending: f64 = w.mends.iter().flat_map(|m| m.goods.iter()).map(|(g, a)| a * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
-        // Wages that were never paid come before lenders and owners, also those of hands who
-        // have been sent home since.
         let first = unpaid(look, who);
-        // Nor is it the owners' as long as somebody waits for the price of what was worked up.
-        let over = free - keeps - first - mending - machine::to_pay(w, look) - w.tab.net();
+        let over = masters::over(id, w, look);
         let has = (look.books.coin(up) - firm.pledged).to_f64().max(0.0);
         let cold = w.is_cold();
         if over > keeps * look.given(&OVER_FROM) + 1.0 {
-            let mut loans: Vec<(Price, DealId)> = w.loans.iter().filter_map(|d| match look.books.deal(*d).terms { Terms::Loan { rate, .. } => Some((rate, *d)), _ => None }).collect();
-            loans.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-            let owes: f64 = loans.iter().map(|l| owed(look, l.1)).sum();
-            // Half goes to the lenders, the dearest first, while there are any. Where no fire
-            // burns nothing more will come in, and lenders come before owners.
-            let paid = if cold { over.min(owes) } else { (over * look.given(&TO_LENDERS)).min(owes) };
-            let mut back = paid;
-            for (_, deal) in loans {
-                if back < 1.0 { break; }
-                let part = back.min(owed(look, deal));
-                tray.book(who, 0, BookAct::Settle { deal, coin: Coin::from_f64(part) });
-                w.accounts.month.lenders += part;
-                back -= part;
-            }
-            let rest = over - paid;
+            let rest = over - masters::pays_lenders(id, w, over, look, tray);
             tray.book(who, 0, BookAct::Pay { from: purse, to: up, most: Coin::from_f64(rest), why: Why::Moved });
             firm.quarter += rest;
         } else if cold {

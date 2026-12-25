@@ -146,9 +146,11 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let owned: Vec<DealId> = books
         .is_owed(g.party())
         .into_iter()
-        .filter(|id| can_pass(&books.deal(*id).terms))
+        .filter(|id| can_pass(&books.deal(*id).terms) && !g.shops.iter().any(|s| s.deal == *id))
         .collect();
     let died = std::mem::take(&mut g.died) as f64;
+    // A shop goes to somebody who can work in it, and to him alone.
+    crate::shop::left_behind(ctx, g, died, "died", out);
     // What is left while some of them live belongs to them. Small sums stay in the family.
     if died <= 0.0 {
         return;
@@ -408,6 +410,7 @@ impl People {
                 self.sea.gone[n] += out.sailed as f64;
             }
             tray.join(out.tray);
+            self.hands_on(look, out.shops, tray);
             for p in out.passes {
                 self.pass(look, kit, p, tray);
             }
@@ -609,6 +612,8 @@ impl People {
         let old = groups.remove(at);
         let home = self.places[into].town;
         self.places[id].into = Some(into);
+        // Whoever was about to open a shop of his own is asked under the name that they have now.
+        for a in self.towns[town.index()].askers.iter_mut().filter(|a| a.whose == Some(id)) { a.whose = Some(into); }
         self.gone.push((id, look.day));
         let Some(g) = self.group_mut(into) else { return };
         let (a, b) = (g.heads() as f32, old.heads() as f32);
@@ -636,6 +641,7 @@ impl People {
         g.kids.extend(old.kids.iter().copied());
         g.jobs.extend(old.jobs.iter().copied());
         g.servants.extend(old.servants.iter().copied());
+        crate::shop::joins(&mut g.shops, &old.shops);
         g.leases.extend(old.leases.iter().copied());
         g.savings.extend(old.savings.iter().copied());
         g.lets.extend(old.lets.iter().copied().filter(|s| !g.lets.contains(s)).collect::<Vec<_>>());
