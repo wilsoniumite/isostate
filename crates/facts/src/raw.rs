@@ -949,7 +949,7 @@ pub struct Want {
     /// How readily one good stands in for another within it: 1 is little, 8 is freely.
     pub swaps: f64,
     /// Of the want for food: the most of all that somebody eats, in kilocalories, that can come of everything that is spread on it,
-    /// fried in or stirred into it, by kind (`stirred_in` of a good). Butter goes on bread, and is no bread.
+    /// fried in or stirred into it, by kind (`stirred_in` of a good). Dripping goes on bread, and is no bread.
     pub stirs_in: BTreeMap<String, f64>,
     /// Is it time that is given to it? So many hours in a year then, and what they are filled with
     /// decides how much comes of them; `enough` is what comes at the pace that the entry names.
