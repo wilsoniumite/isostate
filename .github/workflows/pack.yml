@@ -1,5 +1,5 @@
 # Builds the game for Windows, macOS and Linux and keeps what comes out for some days. It runs only
-# when somebody presses the button for it, and publishes nothing.
+# when somebody presses the button for it. It publishes nothing by itself: with a tag it hangs what was tried on a release that somebody has made.
 name: Pack
 on:
   workflow_dispatch:
@@ -8,6 +8,10 @@ on:
         description: Make the ten ready planets as well (adds about 2.6 GB)
         type: boolean
         default: false
+      release:
+        description: Hang the three archives on this release once every test has passed (a tag such as v0.13.0; it may be a draft)
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -68,3 +72,18 @@ jobs:
       - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
       - run: cut -d, -f1,3-14 target/year.csv
         shell: bash
+
+  # Only what has lived on its system goes out.
+  attach:
+    needs: [windows, macos, linux]
+    if: ${{ inputs.release != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: packed, merge-multiple: true }
+      - run: ls -l packed && gh release upload "$TAG" packed/* --clobber -R "$GITHUB_REPOSITORY"
+        env:
+          TAG: ${{ inputs.release }}
+          GH_TOKEN: ${{ github.token }}
