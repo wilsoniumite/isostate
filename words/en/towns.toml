@@ -162,7 +162,7 @@
 "tip.towns.card.takes" = "Of the kind that costs least a year. It is learnt from the houses built here in the last three years and from those that still stand open, not from the mason."
 "towns.card.takes.long" = "longer than anybody can say"
 "towns.card.waits" = "Builders wait for"
-"tip.towns.card.waits" = "All who go home without any are served first. If that takes longer than a season nobody begins a house that needs it."
+"tip.towns.card.waits" = "All who go home without any are served first. If that takes longer than a season, and longer than the walls take to go up, nobody begins a house that needs it."
 "towns.card.waits.years" = "{0}, about {1}"
 "towns.card.waits.long" = "{0}, longer than anybody can say"
 "towns.card.by_kind" = "By kind"
