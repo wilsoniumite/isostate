@@ -44,7 +44,10 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
     if b.detail == Detail::Far { return; }
     for (n, l) in course.locks.iter().enumerate() { lock(b, here, link, course, l, n, half, of); }
     match course.medium {
-        Medium::Rail if half > 4.0 => signals(b, here, link, course, half, of),
+        Medium::Rail => {
+            if half > 4.0 { signals(b, here, link, course, half, of); }
+            super::overhead::put(b, here, link, course, half, of);
+        }
         Medium::Road => beside_a_road(b, here, link, course, half, of),
         _ => {}
     }
@@ -55,7 +58,7 @@ fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, siz
     if !b.mine(at) { return; }
     let place = at_level(b, at, base);
     let piece = b.pieces.row(Piece { what: PieceWhat::Way(what), turn: 0 });
-    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default() });
+    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default(), climbs: 0.0 });
 }
 
 // ---------------------------------------------------------------- over
@@ -86,7 +89,8 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
     let long = s.to - s.from;
     let middle = ((s.from + s.to) / 2.0) as f32;
     let by = link.pieces.iter().find(|p| p.what == Holds::Bridge && p.from_m <= middle && middle <= p.to_m).and_then(|p| p.by);
-    let how = built(here, link, by, s.what == Holds::Viaduct || long > 90.0);
+    // Over a motorway every road goes on a bridge of the motorway's years, however old it is itself.
+    let how = if s.over_a_way { Built::Concrete } else { built(here, link, by, s.what == Holds::Viaduct || long > 90.0) };
     // Over wide water, where no pier can stand, a road hangs on cables.
     let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
     let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;
@@ -122,7 +126,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
             let trough = PlantPart { what: PlantWhat::Pond, decade: 180, wide: l, deep: dm(half * 1.4, 0.1), tall: 6, wall: Ink::GreyStone, state: State::InUse };
             let at = at_level(b, middle, level);
             let piece = b.pieces.row(Piece { what: PieceWhat::Plant(trough), turn: 0 });
-            b.placed.push(Placed { piece, at, turn: along as f32, size: [1.0; 3], of, risen: 1.0, lit: Lit::default() });
+            b.placed.push(Placed { piece, at, turn: along as f32, size: [1.0; 3], of, risen: 1.0, lit: Lit::default(), climbs: 0.0 });
         }
     }
 }
@@ -231,7 +235,9 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
         }
     }
     let piece = b.pieces.row(Piece { what: boat, turn: 0 });
-    b.movers.push(Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), of });
+    let mut pieces = vec![piece];
+    super::traffic::white_water(b, Medium::River, over / 2.0, &mut pieces);
+    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: 0.0, of });
 }
 
 // ---------------------------------------------------------------- beside
@@ -317,7 +323,7 @@ fn crossings(b: &mut Bench, here: &Here, link: &Link, course: &Course, of: Thing
     for other in ways.links_in(&b.bounds, here.sight.day) {
         let road = here.sight.facts.way_kinds.get(ways.links[other].kind).is_some_and(|k| k.medium == Medium::Road);
         if !road || !ways.links[other].line.bounds().meets(&link.line.bounds()) { continue; }
-        let Some(o) = Course::of(here.sight, other) else { continue };
+        let Some(o) = Course::of(here, other) else { continue };
         let mut m = 0.0;
         for w in link.line.0.windows(2) {
             let whole = w[0].far(w[1]);
@@ -404,7 +410,7 @@ pub(super) fn wires(b: &mut Bench, here: &Here) {
     for id in sight.ways.links_in(&b.bounds.grown(300.0), sight.day) {
         let l = &sight.ways.links[id];
         if !sight.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Wire) { continue; }
-        let Some(course) = Course::of(sight, id) else { continue };
+        let Some(course) = Course::of(here, id) else { continue };
         let of = Thing::Link(id);
         const APART_M: f64 = 260.0;
         let n = (course.long / APART_M).ceil().max(1.0) as usize;

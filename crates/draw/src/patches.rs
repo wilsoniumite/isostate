@@ -27,7 +27,7 @@ use crate::pieces::{Long, Pieces, THING_BYTES};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use kit::Piece;
+use kit::{Ink, Piece};
 use scene::{LARGER, Part, Patch, Stage};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -501,7 +501,7 @@ impl Square {
 /// Smoke of all patches in view, as `smoke.wgsl` reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
-pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, thinner: f32, spare: [f32; 2] }
+pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, thinner: f32, trail: [f32; 2], low: f32, spare: [f32; 3] }
 
 /// The smoke of one patch. From far off a plume is less than a dot and is left out.
 pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
@@ -515,6 +515,15 @@ pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
         let ground = o.tall.at(s.at[0] / wide, s.at[2] / wide);
         let at = corner + Vec3::new(s.at[0], ground * view.hills + (s.at[1] - ground), s.at[2]);
         if s.much <= 0.0 || !view.sees(at, 90.0 * s.larger) || view.dots_a_metre(at.length()) * 10.0 * s.larger < 1.5 { continue; }
-        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, spare: [0.0; 2] });
+        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, trail: [0.0; 2], low: if s.ink == Ink::Dust { 1.0 } else { 0.0 }, spare: [0.0; 3] });
     }
+}
+
+/// What the wheels raise behind something that goes along a dry road: puffs that hang where they came up,
+/// while it goes on. `at` is its foot, measured from the eye, and `goes` the way it goes, metres a second.
+pub(crate) fn raised(at: Vec3, goes: Vec3, much: f32, larger: f32, chance: f32, thinner: f32) -> Plume {
+    // The faster it goes the sooner the dust is left behind. `smoke.wgsl` counts the breaths alike.
+    let low = (goes.length() / 5.0).round().clamp(1.0, 4.0);
+    let lives = 600.0 / ((34.0 + chance * 16.0).floor() * low);
+    Plume { at: at.to_array(), much, ink: inks::of_piece(Ink::Dust), chance, larger, thinner, trail: [-goes.x * lives, -goes.z * lives], low, spare: [0.0; 3] }
 }

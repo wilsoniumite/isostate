@@ -39,6 +39,7 @@ pub(super) struct Index {
     pub closed: Vec<(Day, LinkId)>,
     /// Shops that every town counts among its small works.
     shops_of: BTreeMap<TownId, u32>,
+    junctions: OnceLock<super::junctions::Junctions>,
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
@@ -116,6 +117,9 @@ impl Index {
         }
         ix
     }
+
+    /// Where motorways end, meet and are crossed.
+    pub fn junctions(&self, here: &Here) -> &super::junctions::Junctions { self.junctions.get_or_init(|| super::junctions::Junctions::find(here)) }
 
     /// The rivers whose box may touch another.
     pub fn reaches_in(&self, around: &Bounds) -> Vec<(ReachId, Bounds)> {

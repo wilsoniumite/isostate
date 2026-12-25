@@ -9,6 +9,7 @@
 //! station and past a junction on one curve.
 
 use super::given;
+use super::index::Here;
 use super::put::{QUARTER, toward};
 use base::*;
 use facts::{Medium, WayKind};
@@ -37,10 +38,60 @@ pub(super) struct Course {
 pub(super) struct Lock { pub at: f64, pub half: f64, pub from: f32, pub to: f32 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64 }
+pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64, /// Over another way and no water.
+    pub over_a_way: bool }
 
 impl Course {
-    pub fn of(sight: &Sight, id: LinkId) -> Option<Course> {
+    /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`).
+    pub fn of(here: &Here, id: LinkId) -> Option<Course> {
+        let mut course = Course::plain(here.sight, id)?;
+        if course.medium == Medium::Road { for o in here.ix.junctions(here).over(id) { course.goes_over(o); } }
+        Some(course)
+    }
+
+    /// A road that nobody but the picture knows: spots, and how high it is at each.
+    pub fn drawn(line: &[(Spot, f32)]) -> Option<Course> {
+        if line.len() < 2 { return None; }
+        let mut sum = 0.0;
+        let mut spots = Vec::with_capacity(line.len());
+        for (i, s) in line.iter().enumerate() {
+            if i > 0 { sum += line[i - 1].0.far(s.0); }
+            spots.push((s.0, sum));
+        }
+        let levels = spots.iter().zip(line).map(|(s, l)| (s.1, l.1)).collect();
+        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new() })
+    }
+
+    /// Lifts it over something: level on its bridge and a little beyond, and from there down again at one in
+    /// twenty-five to wherever it lay.
+    fn goes_over(&mut self, o: &super::junctions::Over) {
+        let (from, to) = ((o.at - o.half).max(0.0), (o.at + o.half).min(self.long));
+        let lies = |c: &Course, m: f64| c.natural_level(m.clamp(0.0, c.long));
+        let ramp = |c: &Course, m: f64| ((o.level - lies(c, m)).max(0.0) as f64 * 25.0).clamp(60.0, 260.0);
+        let (a, z) = (o.at - o.flat, o.at + o.flat);
+        let (left, right) = (ramp(self, a).min((a - 5.0).max(1.0)), ramp(self, z).min((self.long - z - 5.0).max(1.0)));
+        const STEPS: usize = 8;
+        let mut new: Vec<(f64, f32)> = vec![(a, o.level), (z, o.level)];
+        for k in 1..=STEPS {
+            let t = k as f64 / STEPS as f64;
+            for m in [a - left * t, z + right * t] {
+                let low = lies(self, m);
+                new.push((m, low + (o.level - low).max(0.0) * (1.0 - maths::ease(0.0, 1.0, t)) as f32));
+            }
+        }
+        let (lo, hi) = (a - left, z + right);
+        // Where two of them are near each other the higher holds.
+        let new: Vec<(f64, f32)> = new.into_iter().filter(|l| (0.0..=self.long).contains(&l.0)).map(|l| (l.0, l.1.max(lies(self, l.0)))).chain([0.0, self.long].into_iter().filter(|m| (a..=z).contains(m)).map(|m| (m, o.level))).collect();
+        self.levels.retain(|l| l.0 < lo || l.0 > hi);
+        self.levels.extend(new);
+        self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
+        self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
+        self.spans.push(Span { what: PieceWhat::Bridge, from, to, over_a_way: true });
+        self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+    }
+
+    /// The same as the ways have it, crossing whatever it crosses on the level.
+    pub fn plain(sight: &Sight, id: LinkId) -> Option<Course> {
         let link = sight.ways.links.get(id)?;
         let kind = sight.facts.way_kinds.get(link.kind)?;
         let mut course = Course::along(&link.line, &link.level_m, &link.pieces, kind)?;
@@ -100,7 +151,7 @@ impl Course {
             [-half, 0.0, half].iter().any(|off| land.wet(at.step(angle + QUARTER, *off)).is_some_and(|w| w != land::Wet::Dry))
         };
         for i in 0..self.spans.len() {
-            let Span { what, from, to } = self.spans[i];
+            let Span { what, from, to, .. } = self.spans[i];
             if !matches!(what, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry) { continue; }
             let least = if i > 0 { self.spans[i - 1].to } else { 0.0 }.max(from - MOST_M);
             let most = self.spans.get(i + 1).map_or(self.long, |n| n.from).min(to + MOST_M);
@@ -262,7 +313,7 @@ fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
             PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock | PieceWhat::Rope => continue,
         };
-        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long) };
+        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long), over_a_way: false };
         match out.last_mut() {
             // Two stretches of a viaduct on either side of a pier are one.
             Some(last) if last.what == new.what && new.from - last.to < 1.0 => last.to = new.to,

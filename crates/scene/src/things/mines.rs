@@ -442,6 +442,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
             for i in 0..many {
                 let angle = maths::TAU * (i as f64 + own.unit()) / many as f64;
                 Item::new(digger.clone(), mouth_middle.step(angle, (round - long * fit * 0.55).max(0.0)), angle, m.of).turn(turn_of(own)).scaled(fit).level(floor_level).put(b);
+                dust(b, mouth_middle.step(angle, (round - long * fit * 0.05).max(0.0)), floor_level, 0.8);
             }
             if round > 26.0 && year >= 1935 && b.detail != Detail::Far {
                 // In a great pit a truck as high as a house that never sees a road.
@@ -450,6 +451,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
                 for i in 0..many { Item::new(lorry.clone(), mouth_middle.step(maths::TAU * (i as f64 + 0.5 + own.unit()) / many as f64, round * 0.35), own.nth(i as i64).between(0.0, maths::TAU), m.of).level(floor_level).put(b); }
             }
         } else if b.detail != Detail::Far {
+            dust(b, mouth_middle.step(own.why("where they throw it up").between(0.0, maths::TAU), round * 0.7), floor_level, 0.4);
             people::about(b, mouth_middle, round * 0.4, round * 0.85, (m.size * 4.0).clamp(3.0, 12.0) as usize, PersonState::Digging, site.key, Some(floor_level), m.of);
             people::about(b, mouth_middle, round * 0.15, round * 0.4, 2, PersonState::Barrow, site.key.and(1), Some(floor_level), m.of);
         }

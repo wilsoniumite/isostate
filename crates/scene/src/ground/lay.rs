@@ -324,7 +324,17 @@ impl Lines {
             let low = |p: [f64; 2], up: f64| { let s = scope.sheet(p); up < scope.height(s) - 0.15 };
             let ups: Vec<f64> = t.iter().filter_map(|i| mesh.points.get(*i as usize)).map(|p| p[1] as f64).collect();
             let middle = [(c[0][0] + c[1][0] + c[2][0]) / 3.0, (c[0][1] + c[1][1] + c[2][1]) / 3.0];
-            if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) { continue; }
+            // A wide road is laid in large faces, and between their corners the land may look out through the tar.
+            let looks_out = || {
+                const TAR: GroundInk = GroundInk::Tar;
+                let long = (0..3).map(|i| { let (p, q) = (c[i], c[(i + 1) % 3]); (p[0] - q[0]).abs().max((p[1] - q[1]).abs()) }).fold(0.0, f64::max);
+                long > 18.0 && t.iter().all(|i| mesh.inks.get(*i as usize) == Some(&TAR)) && (0..=5).any(|i| (0..=5 - i).any(|j| {
+                    let w = [i as f64 / 5.0, j as f64 / 5.0, (5 - i - j) as f64 / 5.0];
+                    let at = [0, 1].map(|k| c[0][k] * w[0] + c[1][k] * w[1] + c[2][k] * w[2]);
+                    ups[0] * w[0] + ups[1] * w[1] + ups[2] * w[2] < scope.height(scope.sheet(at)) + 0.04
+                }))
+            };
+            if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) && !looks_out() { continue; }
             if twice < 0.0 { c.swap(1, 2); }
             works.push(TakenRing { around: super::around(&c), corners: c, ink: GroundInk::Dirt });
         }

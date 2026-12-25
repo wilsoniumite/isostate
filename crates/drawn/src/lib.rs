@@ -17,7 +17,7 @@
 //! comes out is turned to face the way the kit faces and measured in metres (`taken`).
 //!
 //! What the earlier version never drew is built by `hand`, in metres, out of the same walls, windows
-//! and eaves: `civic`, `spans`, `stops`, `boats`, `wheels`, `heavy`, `rest`, `folk`.
+//! and eaves: `civic`, `spans`, `stops`, `wayside`, `boats`, `wheels`, `heavy`, `rest`, `folk`.
 
 #![allow(clippy::disallowed_methods)]
 
@@ -45,6 +45,7 @@ mod taken;
 mod vehicles;
 mod wares;
 mod ways;
+mod wayside;
 mod wheels;
 mod works;
 
@@ -68,7 +69,7 @@ impl Kit for Drawn {
             PieceWhat::Farm(f) => rest::farm(f, turn, detail).or_else(|| farms::make(f, turn, detail)),
             PieceWhat::Field(f) => rest::field(f, turn, detail),
             PieceWhat::Public(p) => civic::make(p, turn, detail).or_else(|| public::make(p, turn, detail)),
-            PieceWhat::Way(w) => spans::make(w, turn, detail).or_else(|| stops::make(w, turn, detail)).or_else(|| ways::make(w, turn, detail)),
+            PieceWhat::Way(w) => spans::make(w, turn, detail).or_else(|| stops::make(w, turn, detail)).or_else(|| ways::make(w, turn, detail)).or_else(|| wayside::make(w, turn, detail)),
             PieceWhat::Heap { ink, wide } => diggings::heaped(*ink, *wide, turn, detail),
             PieceWhat::Scaffold { wide, deep, tall, steel } => rest::scaffold(dm(*wide, 8.0), dm(*deep, 8.0), dm(*tall, 7.0), *steel, turn, detail),
             PieceWhat::Crane { tall, kind } if *kind >= 2 => rest::tower_crane(dm(*tall, 40.0), turn, detail),
@@ -85,7 +86,7 @@ impl Kit for Drawn {
         // is as large as it was drawn.
         let own = match &piece.what {
             PieceWhat::Vehicle(_) | PieceWhat::Mine(_) | PieceWhat::Farm(_) | PieceWhat::Public(_) => true,
-            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed | WayPart::HarbourCrane { .. } | WayPart::SignalBox | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::MarketStall | WayPart::LockCottage | WayPart::Substation),
+            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed | WayPart::HarbourCrane { .. } | WayPart::SignalBox | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::MarketStall | WayPart::LockCottage | WayPart::Substation | WayPart::RoadSign { .. }),
             _ => false,
         };
         if own { measured(piece) } else { Plain.stands_on(piece) }
