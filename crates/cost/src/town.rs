@@ -277,6 +277,11 @@ impl<'t> Town<'t> {
         if line.price.is_none() && line.sold.is_some() { line.going.or(line.slow).map(Price::to_f64) } else { None }
     }
 
+    /// What it has gone for here in the last years, on the mean of what was sold. Nought where nobody ever sold any.
+    pub fn for_years(&self, good: GoodId) -> f64 {
+        self.wares.get(self.facts().find.good_ware[good].index()).and_then(|l| l.slow).map_or(0.0, Price::to_f64)
+    }
+
     /// What somebody asks for it who found no buyer on the last market day: it can be had for
     /// that. Without this wheat that nobody bought for a week would look as dear to a miller as
     /// it is to grow, though it stood before his door for a tenth of that, and he would never

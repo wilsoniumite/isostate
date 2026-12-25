@@ -358,7 +358,11 @@ impl<'c> Closing<'c> {
         if !all.is_finite() || all <= 0.0 || gives.is_empty() {
             return;
         }
-        let brings = |g: &(GoodId, f64)| g.1 * town.fetches(g.0);
+        // What the land gives together parts its cost by what each fetches, or has fetched for years where nobody bought any on the last market day. By its
+        // weight alone a cow cost two hundredths of a pound as long as nobody had bought one, where the plan of 1950 had her at six: every founder
+        // in the country reckoned with meat for nothing, and 90 put up a slaughterhouse beside their cannery in the first weeks.
+        let worth = |good: GoodId| { let now = town.fetches(good); if named || now > 0.0 { now } else { town.for_years(good) } };
+        let brings = |g: &(GoodId, f64)| g.1 * worth(g.0);
         let weighs = |g: &(GoodId, f64)| g.1 * town.facts().goods[g.0].weight_t;
         let from = if named { 1 } else { 0 };
         let beside: f64 = gives[from..].iter().map(brings).sum();

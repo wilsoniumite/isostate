@@ -114,6 +114,8 @@ pub struct OldYear {
     left_to_burn: Vec<bool>,
     /// Goods that somebody here knows a way to make for their own sake.
     can_make: Vec<bool>,
+    /// Of everything that can only fall off: how many times what there is of it those would take who can make something of it.
+    rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
     pub harvests: Harvests,
@@ -229,6 +231,7 @@ impl OldYear {
             taken: vec![1.0; facts.goods.len()],
             left_to_burn: vec![false; facts.goods.len()],
             can_make: vec![false; facts.goods.len()],
+            rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
@@ -246,12 +249,18 @@ impl OldYear {
             let tonne = mine::tonnes(look, GoodId::new(g));
             beds_of(look, pits, tonne).into_iter().map(|(bed, gives)| pits.iter().filter(|p| p.at.bed == bed).map(|p| p.could).sum::<f64>().min(gives)).sum()
         }).collect();
+        // Who gets least too little of it says how much it lacks: whoever was to have none of it by its price is not asked.
+        let rationed = (0..plan.falls_off.len()).filter(|g| plan.falls_off[*g]).filter_map(|g| {
+            let by = plan.ways.iter().flatten().flatten().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(GoodId::new(g)));
+            let fed = by.map(|w| plan.y.fed[w.recipe.index()]).reduce(f64::max)?;
+            Some((GoodId::new(g), 1.0 / fed.max(1e-3)))
+        }).filter(|g| g.1 > 1.0 + 1e-6).collect();
         // How deep they have got is asked again in the next round.
         let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
             let tonne = mine::tonnes(look, GoodId::new(g));
             pits.iter().enumerate().map(move |(k, p)| (g, k, (p.at.bed, p.at.at), tonne))
         }).map(|(g, k, spot, tonne)| (spot, plan.y.digs.get(g).and_then(|d| d.get(k)).copied().unwrap_or(0.0) * tonne)).collect();
-        (self.left_to_burn, self.can_make, self.could_dig) = (left_to_burn, can_make, could_dig);
+        (self.left_to_burn, self.can_make, self.could_dig, self.rationed) = (left_to_burn, can_make, could_dig, rationed);
         if opening.beginning.start != board::Start::NewLand {
             for (spot, tonnes) in dug { let was = self.dug_at.entry(spot).or_insert(0.0); *was += (tonnes - *was) * TOWARDS; }
         }
@@ -290,7 +299,11 @@ impl OldYear {
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).collect()
+        // And what can only fall off beside something else, and is shared out among those who make a thing of it ([`Plan::ration`]), is as much dearer
+        // as they get too little of it, until they would as soon go another way. At a fifth of what its oil and its cake came to, cotton seed of
+        // which there was not a pound to be had was the best business in the country of 1950.
+        let shared = self.rationed.iter().filter(|(g, _)| !self.left_to_burn[g.index()]).copied();
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || (dug(*g) || ground.contains(&GoodId::new(*g))) && !made(*g)).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).filter(|g| g.1 > 0.0).chain(of_woods).chain(shared).collect()
     }
 
     /// Of each good that somebody could make and that falls off beside something else as well: how many times what falls off is wanted in the whole
