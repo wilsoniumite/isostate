@@ -92,7 +92,7 @@ fn over(people: f64, far_m: f64) -> f64 {
 pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
-    let aim = Aim::of(eye, land.height(Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills);
+    let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
     let watch = Watch::of(eye, land, stage.inside.hills);
     let mut names: Vec<Name> = Vec::new();
     for (id, t) in sight.board.towns_alive() {

@@ -114,6 +114,20 @@ pub struct Sun {
 #[derive(Debug)]
 pub struct NoCard(pub String);
 
+/// One picture of a film, and from where it was seen, for whoever holds it against the next one.
+pub struct OfAFilm {
+    /// Red, green and blue of every dot, row by row.
+    pub dots: Vec<u8>,
+    /// Where the eye stands: metres east, up as drawn, and south. How high the ground lies that it looks at.
+    pub stands: [f64; 3],
+    pub level: f32,
+    /// From a place measured from the eye to the window, column by column.
+    pub to_window: [f32; 16],
+    /// What is seen where: east, south and side of a square in metres, a number that belongs to its patch
+    /// alone, and the side of that patch.
+    pub patches: Vec<[f64; 5]>,
+}
+
 /// What a corner of a piece looks like on level ground in the full sun of summer, as it is
 /// written on a page (sRGB): for whoever shows the pieces without a card.
 pub fn colour_of(dye: kit::Dye) -> [f32; 3] { inks::on_a_page(dye) }
@@ -139,6 +153,9 @@ impl Painter {
     /// Paints one picture as a window would show it, without one, and says how many thousandths of a
     /// second it took to hand the card what is new, to tell it what to draw, and to draw it.
     pub fn one(&mut self, frame: &Frame, wide: u32, high: u32) -> [f32; 3] { self.inside.one(frame, wide, high) }
+    /// Paints the next picture as a window would show it, without one, and hands it over: with nothing in
+    /// it that is still on its way. For films, on which one can see what jumps.
+    pub fn film(&mut self, frame: &Frame, wide: u32, high: u32) -> OfAFilm { self.inside.film(frame, wide, high) }
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.
     pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }

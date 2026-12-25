@@ -316,7 +316,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
     let near = |s: &Site| if reach.town.is_some() { s.town == reach.town && s.edge.middle().far(reach.middle) < reach.round_m * 1.5 + 350.0 } else { s.edge.middle().far(reach.middle) < reach.round_m + 200.0 };
     let mut list: Vec<(u8, i64, SiteId)> = Vec::new();
     let mut towers: Vec<(i64, SiteId)> = Vec::new();
-    for id in sight.land.sites_in(&place.around.grown(400.0), sight.day) {
+    for id in sight.land.sites_in(&place.around.grown(YARDS_M), sight.day) {
         let s = &sight.land.sites[id];
         if matches!(s.what, SiteUse::Way(_) | SiteUse::Reservoir) || !near(s) { continue; }
         let far = s.edge.middle().far(reach.middle);
@@ -551,10 +551,29 @@ fn eased(ring: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     out
 }
 
-/// Kept with the place, so that every patch of a size asks for the same.
+/// Kept with the place, so that every patch of a size asks for the same, for as long as the yards round it are the same.
+/// They lie further out than what decides where its houses stand (`places::mark`): a works that opens beyond the last
+/// house changes nothing in the streets, and is seen from afar all the same. And whoever turns back to an earlier day
+/// must not find one there that nobody has built yet.
 pub(super) fn of(here: &Here, place: &Place, size: u8) -> Arc<Seen> {
-    if let Ok(known) = place.afar.lock() { if let Some(s) = known.get(&size) { return s.clone(); } }
+    let mark = yards_mark(here, place);
+    if let Ok(known) = place.afar.lock() { if let Some((_, s)) = known.get(&size).filter(|k| k.0 == mark) { return s.clone(); } }
     let new = Arc::new(seen(here, place, size));
-    if let Ok(mut known) = place.afar.lock() { return known.entry(size).or_insert(new).clone(); }
+    if let Ok(mut known) = place.afar.lock() { known.insert(size, (mark, new.clone())); }
     new
+}
+
+/// How far beyond the last houses of a place its yards lie.
+const YARDS_M: f64 = 400.0;
+
+/// One number for all the yards that a place could have.
+fn yards_mark(here: &Here, place: &Place) -> u64 {
+    let (sight, mut k) = (here.sight, Key(0xafa7));
+    for id in sight.land.sites_in(&place.around.grown(YARDS_M), sight.day) {
+        let s = &sight.land.sites[id];
+        if matches!(s.what, SiteUse::Way(_)) { continue; }
+        k = k.and(id.0 as u64).and(s.edge.twice_area() as u64);
+        k = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).fold(k, |k, p| k.and(p.2.to_bits() as u64));
+    }
+    k.0
 }
