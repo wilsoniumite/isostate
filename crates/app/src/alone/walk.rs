@@ -393,7 +393,7 @@ impl<'a> Walk<'a> {
     fn until(&mut self, what: &str, there: impl Fn(&Screens) -> bool) -> Result<(), String> {
         let mut told = now();
         while !there(&self.screens) {
-            if self.screens.standing().is_some_and(|s| s.stopped.is_some()) { return Err("the world stopped".to_string()); }
+            if let Some(why) = self.screens.standing().and_then(|s| s.stopped) { return Err(crate::fault::why_stopped(&why)); }
             if told.elapsed() > Duration::from_secs(10) {
                 told = now();
                 eprintln!("waiting for {what}: {}", self.screens.waits_for());

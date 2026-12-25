@@ -32,7 +32,7 @@ mod matter;
 mod mine;
 mod morning;
 mod purse;
-mod names;
+pub(crate) mod names;
 mod planet;
 mod real;
 mod run;
