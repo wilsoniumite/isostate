@@ -431,9 +431,14 @@ impl<'a> Plan<'a> {
                 common(&mut firm);
                 let most = |list: &[Way]| list.iter().map(|w| w.share).fold(0.0, f64::max);
                 let (of_all, of_firm) = (most(list) * hardly, most(&firm) * hardly);
+                let small: Vec<Way> = if firm.is_empty() { list.clone() } else { firm.clone() };
                 if !firm.is_empty() { list.retain(|w| w.hangs); }
                 list.retain(|w| w.share >= of_all);
                 list.extend(firm.into_iter().filter(|w| w.share >= of_firm));
+                // Where few live the great plants would stand idle. For them the best of the ways stays that does with much less, however
+                // dear it is: four thousand people who came to new land in 1950 had a power station for a hundred thousand put on the beach.
+                let least = list.iter().map(|w| least_of(facts, w)).fold(f64::INFINITY, f64::min);
+                if least.is_finite() && least > 0.0 && let Some(w) = small.into_iter().filter(|w| least_of(facts, w) < least * 0.5).min_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe))) { list.push(w); }
                 list.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
             }
             leave_out_rings(facts, town);
@@ -692,11 +697,7 @@ impl<'a> Plan<'a> {
 
     /// Measures a year under which the smallest plant for a way would stand idle more than half of
     /// the time.
-    fn least(&self, way: &Way) -> f64 {
-        let Place::Plant(b) = way.place else { return 0.0 };
-        let r = &self.look.facts.recipes[way.recipe];
-        self.look.facts.builds[b].sizes[0] * r.runs_a_year * r.makes[0].1 * 0.5
-    }
+    fn least(&self, way: &Way) -> f64 { least_of(self.look.facts, way) }
 
     /// What is made of a good in a town, parted among the ways of making it. One that would hardly
     /// keep its plant busy leaves its part to the others: first that which has least of it, and of two alike the dearer.
@@ -1009,6 +1010,13 @@ fn rich(look: &Look, lives: LivesOn) -> f64 { if lives == LivesOn::Property { 1.
 fn made_of(facts: &facts::Catalogue, recipe: RecipeId) -> Option<GoodId> {
     let weighs = |t: &(GoodId, f64)| facts.goods[t.0].weight_t * t.1;
     facts.recipes[recipe].takes.iter().max_by(|a, b| weighs(a).total_cmp(&weighs(b)).then(b.0.cmp(&a.0))).map(|t| t.0)
+}
+
+/// Measures a year under which the smallest plant for a way would stand idle more than half of the time.
+fn least_of(facts: &facts::Catalogue, way: &Way) -> f64 {
+    let Place::Plant(b) = way.place else { return 0.0 };
+    let r = &facts.recipes[way.recipe];
+    facts.builds[b].sizes[0] * r.runs_a_year * r.makes[0].1 * 0.5
 }
 
 /// Pounds for a tonne and a kilometre from town to town.
