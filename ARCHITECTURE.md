@@ -145,6 +145,7 @@ any list in `facts/`, any map view, all of the drawing.
 | Another way of dividing people | `people`, and one field on its page of the board |
 | Another way for prices to be found | `market` |
 | A question that several kinds of people ask alike | one sum in `judging`; the memory it needs is another row of `judging::Lived` |
+| Something else that people tell one another of what they went through | the memory is that row; `knowing::telling` passes it on, and whoever judges by it asks `Board::first_short` or `first_lost` before he weighs his own |
 | Another service of banks | one more kind of promise in `books`, one rule in `banks` |
 | A map view or graph | one line in `views` |
 | Regions of any shape | nothing: a region is an outline |

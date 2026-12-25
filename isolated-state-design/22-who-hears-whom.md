@@ -45,12 +45,26 @@ Only what somebody could know is passed on. What a town has not heard, it does n
 
 "If maybe your stores are fine, but if your sort of neighbor has this kind of fear, then you might absorb a bit of that." The spirit of an age is no number of its own. It is what comes of everybody listening.
 
-- **What one feels is mostly what one has lived through, and partly the mean of what one hears.** It is a mean and not a sum. Then a fright passed from town to town gets fainter on the way and dies out by itself when nobody lives through it again. Passed on whole, it would never end.†
+**How it goes** (built on 25 December 2026):
+
+- **People tell what they have been through.** Once a week each town says, for each way of living, how often its people ran short of something, for how long and at what price, and what they had out with others and lost. Those who live on business say it for banks, firms and shops as well, and what the market lacked is told by all who trade.
+- **What one hears is no memory.** It takes the place of what one believed at first. That used to be the same for everybody: a hunger every six years, eight shillings lost on a hundred pounds. Now those who are heard weigh beside that, as far as they are heard and as it stood when the news left, and one's own life weighs beside both ([23](23-how-people-judge.md)). So the young, a newcomer, and whoever opens a mill go by what is said around them, and whoever has seen much goes by that.
+- **Nobody is told what he was there for himself.** The neighbours stood at the same empty stall. Only that it went otherwise for them is news. Whoever has a full larder among the hungry absorbs a bit of their fear, half of it after ten years of his own and less each year. This is Stella's sentence, and it needs no number.
 - **What was lived through fades,** in a firm over about ten years. Whoever went hungry as a child remembers it for life and hands a part of it on.†
 - **Fear makes people keep more:** more corn, more coin, more of whatever ran short.
-- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs.
+- **Hope makes them bolder.**† Whose neighbour grew rich by an ironworks thinks of one sooner, and that may end in more ironworks than anybody needs. It is to go the same way as fear, and is not built.
 
-In 1750 a hunger frightens the next valley and nobody else. Two centuries later one next door weighs much less, and a small one far off is felt a little everywhere in the same week.† Then a whole region can fill its larders at once, or begin to build at once, though nobody is much worse or better off.
+**Why people do not tell what they fear.** That was the other way, and it sounds nearer to life. In towns in a row (`comparison/toys/fear-told.py`) it fails. Every word comes back after some weeks and is counted again, so what was believed at first is talked away. A valley that nobody ever told of a hunger fears next to nothing after one good year, and after one bad week in a new town people reckon with seven times as many hungers as the old people do. It takes one more guess to stop that. A fright cannot ring or grow in either way, since everybody has a mean of what he hears, and a mean is never more than the largest thing in it.
+
+**What it does, and what it does not.** This page expected that in 1750 a hunger would frighten the next valley, and that two centuries later a whole region would be of one mood. The first hardly happens. The second does for coin, and not for bread. No weight was raised for either:
+
+- **A fright hardly leaves its town.** The harvest of the largest town was spoiled two years running, with four kinds of luck. Where it went worst its people came to reckon with more than six weeks of hunger a year where it had been four. In 16 of the 21 other towns what they heard made the fear rise by less than a day of the year, and nowhere by four days. Nobody kept more than six days' corn for it. Who heard most of the hungry town took most of it, and who heard least took least. As many people lived as where nobody hears anybody. A farmer of 1750 has 6 words in 100 from other towns, and they tell him of the calm years too. For one week more of corn a young family would have to have a fifteenth of all it hears from the one hungry town, and an old one goes by its own life.
+- **What comes over the hill is the hunger itself.** Corn gets dear there, carts go, and it is short in the next town too. That frightens people for themselves, and the market did it before anybody listened. It is why Stella's sentence is mostly true already: whoever had corn while others starved stood at the same dear stall.
+- **In 2000 a region is of one mood about coin.** What people reckon to lose of a pound that is lent on something new sways together in the towns of 2000, and in those of 1750 it does not: 0.55 against 0.11, where 1 would be in step. Where nobody hears anybody it is 0.19 and 0.20. Between those years it comes slowly, 0.16 in 1850 and 0.28 in 1950. The swings are small, a hundredth or two of a point in a hundred, so no rate of interest shows them yet.
+- **The fear of hunger goes together no more in 2000 than in 1750.** There is hardly a hunger in 2000 to be told of, and a mean of what ten towns went through, each for itself, is nearly as good as calm. It goes together where the hungers do: a harvest that fails everywhere, a price that is one price.
+- **A bank that shuts frightens nobody in the next town.** Ten shut in six years of a region that opens in 1850. In the three months after, what is said of loans did not go up, there or elsewhere, and neither did what other banks asked. What a bank loses it loses before it shuts, month by month, and everybody who trades has told of losses of his own by then. And what the savers lose with it is told by nobody yet, which is the loudest part of such a day. What does grow is the fear for shares. On the first day everybody believes what is promised, and after six years people say that a half to a whole pound in a hundred is lost in a year.
+- **It is felt where somebody begins.** A new mill, a new banker, a couple from elsewhere begin with what the place has been through, and not with a figure that is the same everywhere.
+- **Nobody fills his larder in a panic.** Of a hundred weeks in a town there is less than one in which the houses take in much corn while it is dear, and in thirty years half of the towns did it at once in a single week. Where nobody hears anybody it is as rare. Fear says how much and the price says when ([23](23-how-people-judge.md)): at twice the usual price nobody lays in, and two months later corn stood a fifth to three tenths lower.
 
 ## What one sees
 
@@ -66,7 +80,7 @@ In 1750 a hunger frightens the next valley and nobody else. Two centuries later 
 - With the telegraph merchants keep less in store, and nobody wrote that they should.
 - Two towns of the same size, one on a railway and one behind a range, know different things.
 - Cut a road, and what lies behind it falls behind in ideas and prices, and stays calm when the others are afraid.
-- In 1750 every valley has moods of its own. In 2000 most rise and fall together.
+- In 1750 every valley has moods of its own. In 2000 most rise and fall together. (So it is with the fear of losing coin, and not with that of hunger: see *Fear and hope*.)
 
 ## Open
 

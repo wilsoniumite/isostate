@@ -172,6 +172,9 @@ impl Names {
     }
     /// What a seller let buyers of the same kind have, and what of that he lost.
     pub fn with_such(&self, seller: Party, buyer: Party) -> [Coin; 2] { self.kinds.get(&(seller, crate::index::place(buyer).0 as u8)).map_or([Coin::NONE; 2], |s| [s.gave, s.lost]) }
+    pub fn let_have(&self, seller: Party) -> [Coin; 2] {
+        self.kinds.range((seller, 0)..).take_while(|k| k.0.0 == seller).fold([Coin::NONE; 2], |sum, (_, s)| [sum[0] + s.gave, sum[1] + s.lost])
+    }
 
     /// Somebody else has the shop now, and what was said of the last one is no story about him.
     pub fn anew(&mut self, who: Party) {

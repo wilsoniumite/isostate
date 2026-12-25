@@ -54,6 +54,17 @@ impl Lacks {
     /// What everybody has heard of anything that is sold, before he has lived through it himself.
     pub fn of_anything(givens: &Givens) -> Lacks { Lacks { times: givens.get(&SHORT_TIMES), weeks: givens.get(&SHORT_WEEKS), dear: givens.get(&SHORT_DEAR) } }
 
+    /// The same when somebody weighs beside it so many years in which it ran short so often, for so many weeks that cost so much.
+    pub(crate) fn beside(&self, givens: &Givens, [years, times, weeks, paid]: [f64; 4]) -> Lacks {
+        let weight = givens.get(&HEARD_FOR);
+        let short = weight * self.a_year();
+        let (often, long, dear) = ((weight * self.times + times).max(0.0), (short + weeks).max(0.0), (short * self.dear + paid).max(0.0));
+        Lacks { times: expects_to_lose(self.times, weight, years, times), weeks: if often > 0.0 { (long / often).max(1.0) } else { self.weeks }, dear: if long > 0.0 { (dear / long).max(1.0) } else { self.dear } }
+    }
+
+    /// Weeks in a year for which it is short.
+    pub fn a_year(&self) -> f64 { self.times * self.weeks }
+
     /// All that stands behind one store, for whoever holds what people have against what the sum gives (`iso-run stores`):
     /// pounds of it in a week, weeks that lie there and that they would have, and why.
     pub fn told(&self, what: &str, a_week: f64, has: f64, would: f64, hurt: f64, costs: Costs) -> Vec<(String, f64)> {
@@ -114,16 +125,10 @@ impl Short {
     }
 
     /// What he reckons with, by what he had `heard` and by what he has lived through.
-    pub fn expects(&self, givens: &Givens, heard: &Lacks) -> Lacks {
-        let weight = givens.get(&HEARD_FOR);
-        let (years, times, weeks) = (self.years as f64, self.times as f64, self.weeks as f64);
-        let often = weight * heard.times;
-        Lacks {
-            times: expects_to_lose(heard.times, weight, years, times),
-            weeks: expects_to_lose(heard.weeks, often, times, weeks).max(1.0),
-            dear: expects_to_lose(heard.dear, often * heard.weeks, weeks, self.paid as f64).max(1.0),
-        }
-    }
+    pub fn expects(&self, givens: &Givens, heard: &Lacks) -> Lacks { heard.beside(givens, self.all()) }
+
+    /// Years, times, weeks, and what those cost: all that the sum goes by.
+    pub(crate) fn all(&self) -> [f64; 4] { [self.years as f64, self.times as f64, self.weeks as f64, self.paid as f64] }
 
     /// With so large a part of what somebody else has been through: of those who join a household by their heads,
     /// of parents for their children, or of whoever one hears.
@@ -138,11 +143,26 @@ impl Short {
         self.day = day;
     }
 
+    /// Beside what stands here already what others have been through, as far as one hears them: every year of theirs is
+    /// that part of a year more. Which of them had it worst is asked of what they tell and not of this sum.
+    pub(crate) fn and(&mut self, other: &Short, part: f64) {
+        let part = part.max(0.0) as f32;
+        for (mine, theirs) in [(&mut self.years, other.years), (&mut self.times, other.times), (&mut self.weeks, other.weeks), (&mut self.paid, other.paid)] { *mine += theirs * part; }
+        self.day = self.day.max(other.day);
+    }
+
+    /// Years for which there was an eye on it, how often it ran short, and for how many weeks in all.
+    pub fn seen(&self) -> [f64; 3] { [self.years as f64, self.times as f64, self.weeks as f64] }
+
     /// So much of it is told to those who have not lived through it.
     pub fn part(&self, share: f64) -> Short {
         let s = share as f32;
         Short { years: self.years * s, times: self.times * s, weeks: self.weeks * s, paid: self.paid * s, worst: self.worst * s, now: 0.0, well: 0.0, ..*self }
     }
+
+    /// Weeks of the longest shortage that he still thinks of, and the day on which it began; None if there never was one.
+    pub fn worst(&self) -> f64 { self.worst as f64 }
+    pub fn began(&self) -> Option<Day> { (self.worst > 0.0).then_some(self.since) }
 
     /// The day on which the longest shortage began that he still thinks of, if it is one to be spoken of: a month of it, at
     /// the least.

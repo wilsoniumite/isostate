@@ -57,11 +57,10 @@ In: all of the first twelve, release 0.11.0, and of the second wave taking up id
 |---|---|---|---|
 | who keeps corn over, and what a farmer expects | `.../copies/corn-over` | `piece/corn-over` | begun |
 | a later first morning that asks for bread | `.../copies/first-bread` | `piece/first-bread` | begun |
-| what others fear and hope for | `.../copies/fear-and-hope` | `piece/fear-and-hope` | begun |
+| why a head makes no more after fifty years | `.../copies/fifty-*` | `look/fifty-*` | four investigators to 13:00, a judge to 16:30 |
+| what others hope for, and broken banks | `.../copies/heard-hope` | `piece/heard-hope` | builder, to 12:00 |
 | hands and wishes that find one another | `.../copies/at-the-bench` | `piece/at-the-bench` | builder, to 07:00 |
 | houses that are begun are finished | `.../copies/houses-finished` | `piece/houses-finished` | builder, to 07:00 |
-| two hundred merchants at the cost of thirty | `.../copies/quick-shops` | `piece/quick-shops` | begun; its commits may come in one by one (tags `ready/quick-shops-N`) |
-| people and standing plans in less time | `.../copies/quick-year` | `piece/quick-year` | begun |
 
 In since 24 December, ten in the evening: who hears whom, builds at a third of the cost, carts and horses, the store rule, speed, and the country that feeds itself. They were joined and proven together
 (`lives.sh`, below); four of them had been measured beside a `main` that had none of the others.
@@ -85,7 +84,7 @@ and in"; what is under way may go on, so long as the systems she talked about ar
    What later briefs rest on is measured again now, `own_masters` above all: works no longer die out. When this wave is in, a new version.
 2. The wave in the table above, each merged as it comes; then the whole `zoom-out`, which has not gone round since 24 December, four in the morning.
 3. What comes of the search for why nobody makes what is wanted: it may change what `bold_founders` and `own_masters` should be.
-4. `coin_at_work`, when `quick_year` and `houses_finished` no longer have the builders' files open; then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
+4. `heard_hope` and `coin_at_work`, when `houses_finished` no longer has the builders' files open; then `said_once`, `one_holder`, `own_masters`, `late_works` (row 18); `OPEN.md` sorted by crate
    and cleared; `pop_in` last of all.
 As many at a time as the processors carry and the files allow, some eight; usage is no reason to start fewer (Stella, 24 December: "don't pace yourself at all on this. Go full speed", and wind down only from about 90 in 100). Whoever merges gives
 treaties their numbers and raises `world::FORM` for each branch that changes what is kept.
