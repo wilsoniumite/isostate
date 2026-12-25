@@ -19,6 +19,8 @@ pub(crate) enum Asked {
     ForAll(f32),
     /// Silver to be melted down.
     Silver(Amount),
+    /// The rest of the price of somebody's silver, into his purse.
+    ForSilver(PurseId, Coin),
     /// Ground for a public building of the old country.
     Ground { whose: Party, build: BuildId, size: f64, built: i16 },
     /// The same for a church out in a village.

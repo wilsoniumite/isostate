@@ -80,6 +80,7 @@ mod study;
 mod sums;
 mod taking;
 mod trust;
+pub mod unmade;
 mod usual;
 mod water;
 mod week;

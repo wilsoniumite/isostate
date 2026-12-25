@@ -72,6 +72,8 @@
 "banks.card.for_losses" = "Losses"
 "tip.banks.card.for_losses" = "What the bank expects to lose in a year on such loans, going by its own last ten years."
 "banks.card.for_clerks" = "Clerks"
+"banks.card.dearer" = "What a pound loses"
+"tip.banks.card.dearer" = "How much dearer a living has become in a year, on the mean of a good many. Whoever lends wants back what he could have bought. Below nought where everything becomes cheaper."
 "banks.card.empty_till" = "Empty till"
 "tip.banks.card.empty_till" = "The fear of being short when people come for their savings or bring notes. Next to nothing while a tenth of what they could ask for is ready."
 "banks.card.in_all" = "In all"

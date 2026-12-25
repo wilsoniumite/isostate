@@ -122,6 +122,9 @@ pub(crate) fn lies_before(look: &Look, town: TownId, build: BuildId) -> f64 { lo
 
 fn known(look: &Look, town: TownId, build: BuildId) -> bool { look.facts.builds[build].knows.iter().all(|i| look.board.knows(town, *i)) }
 
+/// Which service a wish is for.
+pub(crate) fn service_of(w: &Wish) -> usize { match w.what { Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => service as usize } }
+
 /// Pounds a year it has to lay by for what it wishes for.
 pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
     let put_up = hall.wish.as_ref().map_or(0.0, |w| w.cost * look.given(&PUT_UP));
@@ -131,7 +134,7 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
 /// A law that is no more pays for nothing that was ordered while it stood: what is only wished for is wished for no
 /// more, unless it is worth its cost, and what is going up is the town's own to finish.
 pub(crate) fn as_the_law_stands(hall: &mut Hall, force: &InForce) {
-    let of = |w: &Wish| &SERVICES[match w.what { Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => service } as usize];
+    let of = |w: &Wish| &SERVICES[service_of(w)];
     for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).paid(force)); }
     if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).worth.is_none()) { hall.wish = None; }
 }
@@ -287,6 +290,12 @@ fn plot_want(b: &facts::Build, size: f64, within_m: f64, who: Party) -> PlotWant
         within_m,
         mine: Some(who),
     }
+}
+
+/// Seats in the churches of a town's villages.
+pub(crate) fn seats_in_villages(look: &Look, town: TownId, parish: &[(BuildId, SiteId, i16)]) -> f64 {
+    let stands = parish.iter().filter_map(|(build, site, _)| Some((&look.facts.builds[*build], look.land.sites.get(*site).filter(|s| s.gone.is_none() && s.holder == Party::Council(town))?)));
+    stands.map(|(b, s)| (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]) * b.rooms).sum()
 }
 
 /// Puts a finished house into the hall's care. One that nobody keeps for everybody, such as

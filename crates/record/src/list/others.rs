@@ -67,14 +67,23 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("watch", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.watch as f64)),
     Measure::new("public_buildings", Unit::Count, Towns, Scale::Even, Last, Add, |s, put| councils(s, put, |c| c.public.len() as f64)),
     // ------------------------------------------------------------ the state
+    Measure::new("order", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.order as f64)),
     Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
     Measure::new("state_owes", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.owes.to_f64() as f32)),
-    // Taxes alone, and everything that went out, by the year.
+    // Taxes alone, and everything that went out, by the year; but for the silver of the mint, which is coin again two days later.
     Measure::new("taxes", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
         put(At::Region, coin(&s.board.treasury.took, |w| w == Why::Tax));
     }),
-    Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, coin(&s.board.treasury.spent, |_| true))),
+    Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+        let silver = silver(&s.board.treasury, &s.facts);
+        put(At::Region, coin(&s.board.treasury.spent, |w| Some(w) != silver));
+    }),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
+    Measure::new("state_clerks", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.clerks)),
+    Measure::new("coin_farms", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.farms.to_f64() as f32)),
+    Measure::new("coin_merchants", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.merchants.to_f64() as f32)),
+    Measure::new("coin_building", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.lies.building.to_f64() as f32)),
+    Measure::new("dearer", Unit::ShareAYear, Region, Scale::Sides, Mean, Last, |s, put| put(At::Region, s.board.dearer)),
     Measure::new("court", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.court)),
 ];
 
@@ -99,6 +108,9 @@ fn uses(s: &Sight, mut each: impl FnMut(TownId, IdeaId, f64, f64)) {
 fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
     towns(s, put, |t, _| s.board.councils.get(t).filter(|c| c.stands).map(&of));
 }
+
+/// Why the government pays for silver.
+pub(crate) fn silver(t: &board::TreasuryLine, all: &facts::Catalogue) -> Option<Why> { t.mint.map(|m| Why::Bought(all.find.good_ware[m.0])) }
 
 fn coin(lines: &[(Why, Coin)], counts: impl Fn(Why) -> bool) -> f32 {
     (lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<f64>() * MONTHS_A_YEAR) as f32

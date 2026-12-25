@@ -6,9 +6,10 @@ key = "turnpike_trust"
 branch = "organising"
 year = 1706
 craft = "companies"
+effects = [{ what = "road.trusts", to = 1.0 }]
 wikipedia = "Turnpike trusts"
 mark = "unchecked"
-source = "From memory: The first trusts of private people, 1706."
+source = "From memory: The first trusts of private people, 1706. The law that lets toll companies have the roads waits for it: where nobody has heard how neighbours borrow against a toll there are none, whatever the law says."
 
 [[idea]]
 key = "building_society"
@@ -25,9 +26,10 @@ key = "savings_bank"
 branch = "organising"
 year = 1810
 craft = "money"
+effects = [{ what = "save.least", to = 0.05 }]
 wikipedia = "Savings bank"
 mark = "unchecked"
-source = "From memory: Ruthwell, 1810."
+source = "From memory: Ruthwell, 1810, which took a shilling, where a bank wanted ten pounds."
 
 [[idea]]
 key = "department_store"
@@ -46,9 +48,10 @@ branch = "organising"
 year = 1855
 in_use = [["steam_engine", "rails", "cast_iron"]]
 craft = "companies"
+effects = [{ what = "share.least", to = 0.5 }]
 wikipedia = "Limited liability"
-mark = "unchecked"
-source = "From memory: The Limited Liability Act, 1855."
+mark = "chosen"
+source = "Year from memory: the Limited Liability Act, 1855. What the law of it does stands in `laws.toml`; the idea is that a firm is cut into so many equal shares that a clerk can have one. Shares of ten shillings: a guess, pounds were as usual, half paid up."
 
 [[idea]]
 key = "office_machines"

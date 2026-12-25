@@ -29,6 +29,11 @@ pub(crate) struct Council {
     pub base: f64,
     /// Pounds a year that the government owes it for what the law asks of it.
     pub grant: f64,
+    /// Pounds of that which are owed once and not every year: what is wanting for a house of the law that is going up.
+    pub once: f64,
+    /// Pounds of it that fell due when there was too little in the chest of the government. They are owed until they are paid: the
+    /// teachers have taught, and a town that never sees that coin has no teachers next year.
+    pub unpaid: f64,
     /// Pounds that the government has laid by for the house of the law that this town wishes for next. They
     /// lie in its chest and not here, where a road would be mended with them.
     pub claim: f64,
@@ -41,6 +46,9 @@ pub(crate) struct Council {
     pub shown: Shown,
     /// Whether it was short of money when it last met, so that it is told once.
     pub short: bool,
+    pub told: crate::told::Told,
+    /// How far people count on its clerks and constables, and which laws nobody upholds here.
+    pub order: crate::order::Order,
 }
 
 /// How well the town is served, 1 being all it needs.
@@ -88,9 +96,17 @@ impl Council {
             park: self.shown.park,
             library: self.shown.library,
             worth: self.shown.worth,
+            order: self.order.watch as f32,
             public: self.hall.places.iter().map(|p| (p.build, p.site, p.built)).collect(),
         }
     }
+}
+
+/// Pounds a year of rent of the farmland of a town that no family works for itself: the great farm pays the rates on it, and
+/// each family on what it holds.
+pub(crate) fn great_farm(s: &State, look: &Look, t: TownId) -> f64 {
+    let held: f64 = look.board.holdings.iter().filter(|h| h.town == t).map(|h| h.ha.max(0.0) as f64).sum();
+    s.sums.farms.get(t).copied().unwrap_or(0.0) * (1.0 - held / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9)).clamp(0.0, 1.0)
 }
 
 /// What a town adds to what a group pays and gets.
@@ -99,6 +115,7 @@ pub(crate) fn there(s: &State, look: &Look, t: TownId) -> There {
     There {
         bare: s.bare.get(t).copied().filter(|b| *b > 0.0).unwrap_or(s.wide.bare),
         room: sums::room(look, t).unwrap_or(0.0),
+        hectare: s.sums.farms.get(t).copied().unwrap_or(0.0) / s.sums.hectares.get(t).copied().unwrap_or(0.0).max(1e-9),
         rate: c.map_or(0.0, |c| c.rate),
     }
 }
@@ -132,6 +149,7 @@ fn reach(s: &State, look: &Look, t: TownId, c: &Council, force: &InForce) -> Rea
         cars: c.cars,
         streets_m: c.streets_m,
         dues: 0.0,
+        seats: if force.school_paid > 0.0 { build::seats_in_villages(look, t, &s.parish) } else { 0.0 },
         know_why: 1.0 - learnt,
     }
 }
@@ -147,7 +165,10 @@ fn cars(look: &Look, t: TownId) -> f64 {
 
 /// Every town on the board has a council in the books, standing or not.
 pub(crate) fn keep_up(s: &mut State, look: &Look) {
-    for t in (s.councils.len()..look.board.towns.len()).map(TownId::new) { s.councils.add(Council::new(look, t)); }
+    for t in (s.councils.len()..look.board.towns.len()).map(TownId::new) {
+        let order = crate::order::begins(s, look, t);
+        s.councils.add(Council { order, ..Council::new(look, t) });
+    }
 }
 
 /// The councils whose days it is.
@@ -161,7 +182,8 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         if meets { meet(s, &mut c, look, tray, force, t, look.given(&MOVES)); }
         if c.stands {
             if thinks { year(s, &mut c, look, force, t); }
-            c.hall.to_market(look, tray);
+            c.hall.to_market(look, tray, &s.sums);
+            crate::deeds::week(&c.hall, look, tray);
             let roads = std::mem::take(&mut c.roads);
             c.hall.work(look, tray, &roads);
             c.roads = roads;
@@ -179,7 +201,8 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     }
     // Before the first round of counting is over nobody knows what the town could pay.
     if s.sums.heads() <= 0.0 { return; }
-    c.base = base_of(s, look, t);
+    // A rate is laid on what everybody has, and counted on by what of it comes in.
+    c.base = base_of(s, look, t) * c.hall.comes_in();
     // The rate is laid on one thing at one height, and everything else follows from that.
     let could = sums::most(look, &[(c.base, 1.0)]);
     // A council that could not even pay its clerk is none. One that stands is given up only
@@ -200,13 +223,14 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // by all and does not have to be found here.
     let sold: f64 = c.hall.sold.iter().map(|x| x.1 * 12.0 * hall::price(look, t, x.0).unwrap_or(0.0)).sum();
     // Roofs come before anything that is done under them.
-    let mending = c.hall.mending(look);
+    let of_law = c.hall.mending_of_law(look, force);
+    let mending = c.hall.mending(look) - of_law;
     let means = could + sold - mending;
     chores::plan(&mut c.hall, look, force, &reach, &roads, means);
     c.roads = roads.links;
     c.lamp = c.hall.places.iter().find(|p| services::SERVICES[p.service as usize].key == "lamps").and_then(|p| chores::lamp_light(look, t, p.size)).map(|l| l.0);
 
-    // What the government owes it: the chores the law asks for, what it still pays on houses
+    // What the government owes it: the chores the law asks for and the roofs over them, what it still pays on houses
     // built for them, and what it saves for the next.
     build::as_the_law_stands(&mut c.hall, force);
     let saving = build::saving(&c.hall, look);
@@ -218,15 +242,19 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     if let Some((project, _)) = wanting { tray.call(board::Call::Halt { project, how: board::Halt::Must, why: Said::new("state.why.must") }); }
     let rest = wanting.map_or(0.0, |w| w.1);
     let kept = saving * of_wish;
-    c.grant = c.hall.of_law + law_loans + kept + rest;
+    c.grant = c.hall.done_for_law() + of_law + law_loans + kept + rest;
+    c.once = rest;
     // What it must find itself in a year: its other chores, the menders, what it pays on other
     // loans, a chest for some months, and what it saves for. The poor have a rate of their own, by the week
     // ([`crate::relief`]).
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
     let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish);
-    let wants = sums::level(look, &[(c.base, 1.0)], need);
+    let wants = hall::bearable(look, &c.hall, &[(base_of(s, look, t), 1.0)], sums::level(look, &[(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
+    // The poor have a rate of their own, and pensions, the sick and the schools are the government's.
+    let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish), chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
+    c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
     let had = c.claim;
@@ -247,8 +275,10 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let begins = build::start(&mut c.hall, look, tray, force, &reach, c.claim);
     let me = Party::Council(t);
     if let Some(purse) = c.hall.purse {
-        // The farms of the town pay in one sum, from one purse.
-        let farms = s.sums.farms.get(t).copied().unwrap_or(0.0) * sums::brings(look, c.rate) * month;
+        // The great farm of the town pays in one sum, from one purse, for the ground that families do not work for
+        // themselves: they pay for theirs with the rate on their houses.
+        let farms = great_farm(s, look, t) * sums::brings(look, c.rate) * month;
+        c.hall.asks += farms;
         if let Some(theirs) = look.books.purses_of(Party::Farms(t)).first() {
             s.slips.pay(tray, look.day, me, [*theirs, purse], farms, Why::Tax, 0.0);
         }
@@ -257,11 +287,15 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
             // going up still wants goes to the builders themselves, a part of it each month.
             let held = if begins { std::mem::take(&mut c.claim) } else { 0.0 };
             s.hall.laid_by = (s.hall.laid_by - held).max(0.0);
-            s.slips.pay(tray, look.day, Party::State, [theirs, purse], (c.grant - kept - rest) * month * s.able + held, Why::PublicPay, 0.0);
+            let due = (c.grant - kept - rest) * month * s.able + c.unpaid;
+            let pays = s.can_pay(due);
+            c.unpaid = due - pays;
+            s.slips.pay(tray, look.day, Party::State, [theirs, purse], pays + held, Why::PublicPay, 0.0);
             if let Some((project, _)) = wanting.filter(|_| rest > 0.0)
                 && let Some(builders) = look.books.purses_of(Party::Project(project)).first()
             {
-                s.slips.pay(tray, look.day, Party::State, [theirs, *builders], rest * look.given(&FINDS_THE_REST) * s.able, Why::PublicPay, 0.0);
+                let pays = s.can_pay(rest * look.given(&FINDS_THE_REST) * s.able);
+                s.slips.pay(tray, look.day, Party::State, [theirs, *builders], pays, Why::PublicPay, 0.0);
             }
         }
     }
@@ -284,10 +318,11 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
             meet(s, &mut c, look, &mut Tray::new(), force, t, 1.0);
             if c.stands {
                 c.hall.as_ever(look, tray);
-                let need = c.hall.need - c.hall.of_law + c.hall.mending(look);
+                let need = c.hall.need - c.hall.of_law + c.hall.mending(look) - c.hall.mending_of_law(look, force);
                 c.rate = sums::level(look, &[(c.base, 1.0)], need);
                 let brings = sums::brings(look, c.rate) * c.base;
                 c.hall.took.add(Why::Tax, brings);
+                c.hall.asks = brings;
             }
         }
         s.councils[t] = c;
@@ -304,7 +339,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
         c.hall.chores.clear();
         c.rate = 0.0;
-        c.grant = 0.0;
+        (c.grant, c.once, c.unpaid) = (0.0, 0.0, 0.0);
         c.claim = 0.0;
         c.shown = Shown::default();
     }
