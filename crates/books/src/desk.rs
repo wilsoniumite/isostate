@@ -8,6 +8,7 @@ use crate::notes::pass;
 use crate::{Books, Deal, Desk, Paper, Purse, Terms, stock};
 use base::*;
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// Promises looked through by one thread at a time.
 const PIECE: usize = 16_384;
@@ -23,6 +24,7 @@ pub(crate) fn desks(b: &mut Books, towns: usize) -> Vec<Desk<'_>> {
     }
     let homes: Vec<Option<TownId>> = paper.rows().iter().map(|p| p.till.and_then(|t| purses.get(t)).map(|p| p.home)).collect();
     let mut papers = by_town(paper.iter_mut().map(|(id, p)| (homes[id.index()], id, p)), towns);
+    let (of_purses, of_stores) = (purses.len(), stores.len());
     let (purses, stores) = rayon::join(
         move || {
             let all = purses;
@@ -33,6 +35,7 @@ pub(crate) fn desks(b: &mut Books, towns: usize) -> Vec<Desk<'_>> {
             by_town(all.iter_mut().map(|(id, s)| ((!s.closed).then_some(s.town), id, s)), towns)
         },
     );
+    let (purse_at, store_at) = rayon::join(|| places(&purses, of_purses, PurseId::index), || places(&stores, of_stores, StoreId::index));
     purses
         .into_iter()
         .zip(stores)
@@ -40,7 +43,7 @@ pub(crate) fn desks(b: &mut Books, towns: usize) -> Vec<Desk<'_>> {
         .map(|(town, (purses, stores))| {
             let mut savings = books.get_mut(town).map(std::mem::take).unwrap_or_default();
             savings.sort_by_key(|s| s.0);
-            Desk { town: TownId::new(town), purses, stores, savings, paper: std::mem::take(&mut papers[town]), passes: std::mem::take(&mut passes[town]) }
+            Desk { town: TownId::new(town), purses, stores, savings, paper: std::mem::take(&mut papers[town]), passes: std::mem::take(&mut passes[town]), purse_at: purse_at.clone(), store_at: store_at.clone() }
         })
         .collect()
 }
@@ -53,6 +56,14 @@ fn by_town<I, T>(rows: impl Iterator<Item = (Option<TownId>, I, T)>, towns: usiz
         }
     }
     out
+}
+
+/// At which place in the list of its town each one stands. A market looks into some hundred thousand purses a day, and to halve a list of
+/// ten thousand each time was a fifth of its work.
+fn places<I: Copy, T>(by_town: &[Vec<(I, T)>], all: usize, index: impl Fn(I) -> usize) -> Arc<Vec<u32>> {
+    let mut at = vec![u32::MAX; all];
+    for (n, (id, _)) in by_town.iter().flat_map(|here| here.iter().enumerate()) { at[index(*id)] = n as u32; }
+    Arc::new(at)
 }
 
 /// Savings books of people whose bank keeps its till in their own town.
@@ -88,8 +99,9 @@ fn savings_by_town<'a>(deals: &'a mut Table<DealId, Deal>, purses: &Table<PurseI
     by_town(found.into_iter().flatten(), towns)
 }
 
-fn purse_at(desk: &Desk, id: PurseId) -> Option<usize> { desk.purses.binary_search_by_key(&id, |p| p.0).ok() }
-fn store_at(desk: &Desk, id: StoreId) -> Option<usize> { desk.stores.binary_search_by_key(&id, |s| s.0).ok() }
+// Of another town there may be another at that place.
+fn purse_at(desk: &Desk, id: PurseId) -> Option<usize> { desk.purse_at.get(id.index()).map(|at| *at as usize).filter(|at| desk.purses.get(*at).is_some_and(|p| p.0 == id)) }
+fn store_at(desk: &Desk, id: StoreId) -> Option<usize> { desk.store_at.get(id.index()).map(|at| *at as usize).filter(|at| desk.stores.get(*at).is_some_and(|s| s.0 == id)) }
 
 fn savings_of(desk: &Desk, id: PurseId) -> std::ops::Range<usize> {
     let from = desk.savings.partition_point(|s| s.0 < id);

@@ -502,6 +502,9 @@ pub struct Desk<'a> {
     /// In the order of their ids.
     pub(crate) purses: Vec<(PurseId, &'a mut Purse)>,
     pub(crate) stores: Vec<(StoreId, &'a mut Store)>,
+    /// Where each purse and each store of the country stands in the list of its town.
+    pub(crate) purse_at: std::sync::Arc<Vec<u32>>,
+    pub(crate) store_at: std::sync::Arc<Vec<u32>>,
     /// Savings books at the bank of this town, by the purse of the saver.
     pub(crate) savings: Vec<(PurseId, &'a mut Deal)>,
     /// The notes of banks that have their till in this town, and the banks whose notes pass here.
