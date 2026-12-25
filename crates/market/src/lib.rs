@@ -227,6 +227,7 @@ pub const TRUST_FIRST: i32 = 2;
 pub const TO_KEEP: i32 = 4;
 
 impl Bid {
+    /// Of goods alone, and so is the next: for all else `days` are days.
     pub fn is_to_keep(&self) -> bool { self.days & TO_KEEP != 0 }
     /// Which of the three it is.
     pub fn pays(&self) -> i32 { self.days & !TO_KEEP }

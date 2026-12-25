@@ -293,7 +293,8 @@ impl Hall {
             sold: Amount::NONE,
             unmet: meeting.unmet,
             kept: Amount::NONE,
-            to_keep: meeting.to_keep,
+            // Of hours, rooms and loans the days say for how long, and never what is to lie somewhere.
+            to_keep: if matches!(kind, Ware::Good(_)) { meeting.to_keep } else { Amount::NONE },
             short: meeting.short,
             offered: self.asks.iter().map(|a| a.amount).sum(),
             next: meeting.next,
