@@ -169,6 +169,8 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         world.date_the_fields(&opening);
         told.laying(Said::new("world.begin.ways"), OPENING + (1.0 - OPENING) * 0.4)?;
         world.lay_ways_since(&opening);
+    } else {
+        world.lay_quays_of_old(&opening);
     }
     world.bench.planned = std::mem::take(&mut opening.year);
     world.bench.past = std::mem::take(&mut opening.past);

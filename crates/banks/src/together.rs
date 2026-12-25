@@ -13,8 +13,6 @@
 //! A purse that a bank has in another town is all that is kept of this. Its coin is the bank's, and is not counted on for whoever
 //! comes to the counter today: if there is too little for them it is sent for ([`Bank::call_home`]).
 
-use crate::found::nearness;
-use crate::given;
 use crate::memory::{Bank, at};
 use base::*;
 use board::{Look, ProjectState, Tray};
@@ -36,7 +34,7 @@ pub(crate) struct Large {
 pub(crate) fn large(look: &Look) -> Vec<Large> {
     let mut one_name = vec![0.0f64; look.board.towns.len()];
     for (_, b) in look.board.banks.iter().filter(|(_, b)| b.serves()) {
-        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(b.own.to_f64().max(0.0) * look.given(&given::ONE_NAME)); }
+        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(cost::to_one_name(look, b.own)); }
     }
     let mut out: Vec<Large> = Vec::new();
     for (id, p) in look.board.projects_alive().filter(|(_, p)| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
@@ -92,7 +90,7 @@ impl Bank {
         let mut idle = (look.books.metal(till) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
         let mut plans: Vec<&Large> = large.iter().filter(|l| goes(l)).collect();
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
-        let one_name = self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME);
+        let one_name = cost::to_one_name(look, self.counted.own());
         for l in plans {
             if idle < look.given(&cost::LEAST_LOAN) * 10.0 { break; }
             let Some((purse, _)) = away.iter().find(|a| a.1 == l.town) else {
@@ -111,11 +109,7 @@ impl Bank {
     /// What a loan has to bring in another town: what the bank asks at home, and the ride. None where it lends nothing on such things, and
     /// where that is more than the law lets it take or than a partner there would want: then nobody rides.
     fn asks_there(&self, look: &Look, town: TownId, kind: LoanKind) -> Option<f64> {
-        // How many times as far as where a banker is known half as well as at home.
-        let far = 1.0 / nearness(look, town, self.town)?.max(1e-3) - 1.0;
-        let home = Some(self.asks[at(kind)]).filter(|a| *a > 0.0)?;
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, town)));
-        Some(home + look.given(&given::RIDES_THERE) * far).filter(|a| *a <= most)
+        cost::bank_asks(look, self.town, self.asks[at(kind)], town)
     }
 
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.
@@ -126,7 +120,7 @@ impl Bank {
                 let has = look.books.coin(purse);
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
-                let one = Amount(Coin::from_f64(self.counted.own().to_f64().max(0.0) * look.given(&given::ONE_NAME)).0);
+                let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);
                 // He has not come for the loans of shopkeepers, which the bank of the place writes.
                 let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * 10.0));
                 tray.ask(town, ware, Ask { who: Party::Bank(me), purse, store: None, amount: Amount(has.0), least: Price::from_f64(least), each: Some([from, one]), what: None });

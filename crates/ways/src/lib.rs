@@ -405,6 +405,15 @@ impl Ways {
         };
         self.near().nodes.nearest(at, f64::INFINITY, on_land).map(|n| n.0)
     }
+    /// The water that a quay would open on to at this spot: the river that runs past, or the nearest lane of the lake or the sea.
+    pub fn water_beside(&self, at: Spot) -> Option<LinkId> {
+        let near = self.near().links.nearest(at, given::QUAY_NEAR_KM.value * 1000.0, |l| {
+            let l = &self.links[l];
+            let wild = l.closed.is_none() && self.kinds.get(l.kind).is_some_and(|k| matches!(k.medium, facts::Medium::River | facts::Medium::Sea) && k.natural());
+            if wild { l.line.nearest(at).map(|n| n.2) } else { None }
+        });
+        near.map(|n| n.0)
+    }
     /// The links standing on a day that come through a box.
     pub fn links_in(&self, around: &Bounds, day: Day) -> Vec<LinkId> {
         let mut out = self.near().links.meeting(around);

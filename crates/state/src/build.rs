@@ -46,16 +46,35 @@ pub(crate) fn crew_cost(look: &Look, town: TownId, build: BuildId, size: f64) ->
 /// Once a year: what is lacking most?
 pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach) {
     let Some(town) = hall.town else { return };
-    if hall.rising.is_some() { return; }
     // A wish it could not save for in twice the time it had meant to is given up.
-    if hall.wish.as_ref().is_some_and(|w| look.day.years_since(w.since) < 2.0 * look.given(&SAVES_FOR)) { return; }
-    hall.wish = None;
+    let saves = |w: &Option<Wish>| w.as_ref().is_some_and(|w| look.day.years_since(w.since) < 2.0 * look.given(&SAVES_FOR));
+    // And what whoever builds has drawn up is saved for as long as it stands on his list: he takes it off when it was begun without the hall, or would not pay any more.
+    let is_off = |w: &Option<Wish>| matches!(w, Some(Wish { what: Wished::Work { what }, .. }) if !look.board.town_works.iter().any(|x| x.town == town && x.what == *what));
+    if !saves(&hall.own) || is_off(&hall.own) { (hall.own, hall.own_laid) = (None, 0.0); }
+    if is_off(&hall.wish) { (hall.wish, hall.laid_by) = (None, 0.0); }
+    let waits = hall.rising.is_some() || saves(&hall.wish);
+    // What is on its way for the law, or wished for by it, is paid by everybody. Beside that the town may wish for one thing of its own.
+    let by_law = hall.rising.as_ref().map(|r| &r.0).or(hall.wish.as_ref()).is_some_and(|w| w.paid > 0.0);
+    if waits && (!by_law || hall.own.is_some()) { return; }
+    if !waits { hall.wish = None; }
     // How much more a year it is worth than it costs, in times of the cost. The law's own
     // wishes come before all others.
-    let mut best: Option<(f64, Wish)> = None;
+    let (mut best, mut own): (Option<(f64, Wish)>, Option<(f64, Wish)>) = (None, None);
+    // Its own wish outlives the law's house beside which it was made. Nobody wishes for the same quay or the same lake a second time.
+    let had = hall.own.as_ref().map(|w| w.what);
+    let twice = |w: &Wished| match (&had, w) {
+        (Some(Wished::Lake { .. }), Wished::Lake { .. }) => true,
+        (Some(Wished::Work { what: a }), Wished::Work { what: b }) => a == b,
+        _ => false,
+    };
     let mut offer = |times: f64, wish: Wish| {
+        if twice(&wish.what) { return; }
+        // Whoever builds draws up the one, and the other is a wall in the hills. Neither has a place in the hall's own list of what is going up.
+        let alone = wish.paid <= 0.0 && matches!(wish.what, Wished::Work { .. } | Wished::Lake { .. });
+        if alone && own.as_ref().is_none_or(|b| times > b.0) { own = Some((times, wish.clone())); }
         if best.as_ref().is_none_or(|b| times > b.0) { best = Some((times, wish)); }
     };
+    let at_a_lake = look.board.projects_alive().any(|(_, p)| p.for_whom == hall.who && matches!(p.what, ProjectWhat::Dam { .. }));
     for (n, s) in SERVICES.iter().enumerate() {
         if !chores::is_ours(hall, s) { continue; }
         let Some(build) = look.facts.build(s.build) else { continue };
@@ -76,7 +95,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64;
             let times = worth / (by_the_year(look, l.coin) + l.upkeep).max(1e-9);
             let what = Wished::Lake { service: n as u8, build: l.build, reach: l.site.reach, along_m: l.site.along_m, high_m: l.site.high_m, main_m: l.main_m, has: drinks / lifts };
-            if times > 1.0 { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }
+            if times > 1.0 && !at_a_lake { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }
         }
 
         // Pipes first, where the works could feed more streets than it reaches.
@@ -114,7 +133,16 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             if times > 1.0 { offer(times, Wish { what: Wished::House { service: n as u8, build, size }, cost: house.coin, paid, since: look.day }); }
         }
     }
-    hall.wish = best.map(|b| b.1);
+    // What whoever builds has drawn up for the town and nobody has the coin for: by the same measure as everything else.
+    if hall.who == Party::Council(town) {
+        for w in look.board.town_works.iter().filter(|w| w.town == town) {
+            let times = w.gains.to_f64() / by_the_year(look, w.cost.to_f64()).max(1e-9);
+            if times > 1.0 { offer(times, Wish { what: Wished::Work { what: w.what }, cost: w.cost.to_f64(), paid: 0.0, since: look.day }); }
+        }
+    }
+    if !waits { hall.wish = best.map(|b| b.1); }
+    let by_law = waits || hall.wish.as_ref().is_some_and(|w| w.paid > 0.0);
+    if by_law && hall.own.is_none() { hall.own = own.map(|o| o.1); }
 }
 
 /// The share of the homes in the town itself before whose door such a pipe lies.
@@ -122,8 +150,13 @@ pub(crate) fn lies_before(look: &Look, town: TownId, build: BuildId) -> f64 { lo
 
 fn known(look: &Look, town: TownId, build: BuildId) -> bool { look.facts.builds[build].knows.iter().all(|i| look.board.knows(town, *i)) }
 
-/// Which service a wish is for.
-pub(crate) fn service_of(w: &Wish) -> usize { match w.what { Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => service as usize } }
+/// Which service a wish is for. None for a quay or a road, which are nobody's service.
+pub(crate) fn service_of(w: &Wish) -> Option<usize> {
+    match w.what {
+        Wished::House { service, .. } | Wished::Net { service, .. } | Wished::Lake { service, .. } => Some(service as usize),
+        Wished::Work { .. } => None,
+    }
+}
 
 /// Pounds a year it has to lay by for what it wishes for.
 pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
@@ -131,12 +164,32 @@ pub(crate) fn saving(hall: &Hall, look: &Look) -> f64 {
     put_up / look.given(&SAVES_FOR).max(0.1)
 }
 
+/// The same for what the town would have for itself beside the law's.
+pub(crate) fn saving_for_itself(hall: &Hall, look: &Look) -> f64 { hall.own.as_ref().map_or(0.0, |w| w.cost * look.given(&PUT_UP)) / look.given(&SAVES_FOR).max(0.1) }
+
+/// Has it laid by enough for that? Then it is begun, and the law's house waits no longer for it than before.
+pub(crate) fn start_its_own(hall: &mut Hall, look: &Look, tray: &mut Tray) {
+    let (Some(town), Some(purse)) = (hall.town, hall.purse) else { return };
+    let laid = hall.own_laid.min(hall.coin(look) - hall.laid_by);
+    let Some(w) = hall.own.clone().filter(|w| laid >= w.cost * look.given(&PUT_UP)) else { return };
+    match w.what {
+        Wished::Work { what } => tray.call(Call::GoAhead { town, what, own: Coin::from_f64(laid.min(w.cost)) }),
+        Wished::Lake { build, reach, along_m, high_m, main_m, has, .. } => {
+            let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
+            let why = Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share));
+            tray.call(Call::Build(Box::new(Plan { for_whom: hall.who, purse, town, what, plot: None, cost: Coin::from_f64(w.cost), a_year: Coin::from_f64(by_the_year(look, w.cost)), own: Coin::from_f64(laid.min(w.cost)), why })));
+        }
+        _ => {}
+    }
+    (hall.own, hall.own_laid) = (None, 0.0);
+}
+
 /// A law that is no more pays for nothing that was ordered while it stood: what is only wished for is wished for no
 /// more, unless it is worth its cost, and what is going up is the town's own to finish.
 pub(crate) fn as_the_law_stands(hall: &mut Hall, force: &InForce) {
-    let of = |w: &Wish| &SERVICES[service_of(w)];
-    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).paid(force)); }
-    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).worth.is_none()) { hall.wish = None; }
+    let of = |w: &Wish| service_of(w).map(|s| &SERVICES[s]);
+    for w in hall.wish.iter_mut().chain(hall.rising.as_mut().map(|r| &mut r.0)) { w.paid = w.paid.min(of(w).map_or(0.0, |s| s.paid(force))); }
+    if hall.wish.as_ref().is_some_and(|w| w.paid <= 0.0 && of(w).is_some_and(|s| s.worth.is_none())) { hall.wish = None; }
 }
 
 /// What the law asks for whole and nobody can pay for whole is begun with a half of it: when half of the years
@@ -178,7 +231,9 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     // What the next weeks need stays in the chest, but for what was laid by for this. What the government has
     // laid by is for the houses that the law has ordered of the towns, and not for one of its own.
     let weeks = hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
-    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (hall.coin(look) - weeks).max(hall.laid_by.min(hall.coin(look))) };
+    // Nor is what the town has laid by for a thing of its own ([`Hall::own`]) there for a school.
+    let coin = (hall.coin(look) - hall.own_laid).max(0.0);
+    let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (coin - weeks).max(hall.laid_by.min(coin)) };
     let spare = there.max(0.0) + held;
     if spare < wish.cost * look.given(&PUT_UP) { return false; }
     let (what, plot, cost, why) = match wish.what {
@@ -198,6 +253,13 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
             let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
             (what, None, wish.cost, Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share)))
         }
+        // Whoever drew it up begins it.
+        Wished::Work { what } => {
+            tray.call(Call::GoAhead { town, what, own: Coin::from_f64(spare.min(wish.cost)) });
+            hall.wish = None;
+            hall.laid_by = 0.0;
+            return true;
+        }
     };
     // Dearer than it was thought to be: then it has to save on, with the true sum in mind.
     if spare < cost * look.given(&PUT_UP) {
@@ -207,7 +269,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     let own = spare.min(cost);
     let runs = match wish.what {
         Wished::House { service, build, size } if wish.paid > 0.0 => {
-            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, recipe: chores::way_known(look, town, build) };
+            let house = Place { service, build, site: SiteId(u32::MAX), size, built: look.day.year() as i16, cost, upkeep: 0.0, without: Vec::new(), recipe: chores::way_known(look, town, build) };
             chores::place(look, hall, usize::MAX, &house, town, force, reach).cost
         }
         _ => 0.0,
@@ -303,7 +365,7 @@ pub(crate) fn seats_in_villages(look: &Look, town: TownId, parish: &[(BuildId, S
 pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64, site: SiteId, built: i16, cost: f64) {
     let Some(service) = Service::of_build(look.facts, build) else { return };
     if hall.places.iter().any(|p| p.site == site) { return; }
-    let mut p = Place { service: service as u8, build, site, size, built, cost, upkeep: 0.0, recipe: None };
+    let mut p = Place { service: service as u8, build, site, size, built, cost, upkeep: 0.0, recipe: None, without: Vec::new() };
     if let Some(t) = hall.town { look_after(&mut p, look, t); }
     hall.places.push(p);
 }
@@ -333,6 +395,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
         p.upkeep = bill.upkeep;
         if p.cost <= 0.0 { p.cost = bill.coin; }
     }
+    // Somebody may sell this year what nobody had in the last.
+    p.without.clear();
     p.recipe = chores::way_known(look, town, p.build);
 }
 

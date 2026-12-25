@@ -41,12 +41,9 @@ base::givens! { pub GIVENS:
     /// Months of living that a promoter supposes people keep back before they would put
     /// coin into a company. What they really keep is theirs to say.
     KEEPS_BACK = 6.0, "months", Chosen, "a guess at what `people` calls their cushion";
-    /// Of what people have beyond that, the part that a promoter thinks would come to one
-    /// company.
-    WOULD_JOIN = 0.25, "share", Chosen, "a guess: eggs and baskets";
     /// How long a company waits for people to put coin in.
     ASKS_FOR = 60.0, "days", Chosen, "a guess: the lists of canals and railways stood open for some weeks";
-    /// Years before the owners of a line under way are asked for more coin again.
+    /// Years before the owners of a line under way are asked for more coin again, where nothing was built with the last.
     ASKS_AGAIN = 1.0, "years", Chosen, "a guess";
     /// What the old owners of a company are left with at least when new ones come in, beside
     /// what the new ones bring.

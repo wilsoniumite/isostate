@@ -18,7 +18,8 @@ use ways::Rate;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Pair { pub a: TownId, pub b: TownId, pub tonnes: f32, pub coin: f32 }
 
-/// Every pair of towns that trades, sorted. Added up afresh once a month.
+/// Every pair of towns that trades, sorted: what went between them in the last year, moved on once a month. On the first day it is what the plan of an old
+/// country has going between them in a year.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Traffic {
     pub pairs: Vec<Pair>,
@@ -27,12 +28,51 @@ pub struct Traffic {
 }
 
 impl Traffic {
-    pub fn count(look: &Look) -> Traffic {
+    /// What went in the last month, as if it did so all the year round.
+    fn last_month(look: &Look) -> Traffic {
         Traffic { pairs: Traffic::sum(look, |_| true), liquids: Traffic::sum(look, |t| roads::takes(Medium::Pipe, t)) }
     }
 
+    /// Another month has gone by, and what went in it takes the place of a twelfth of the year. The merchants tell only of the last month, and
+    /// twelve of these are no year: droves of buffaloes and cattle that went by in one month, 48,000 tonnes a year if they had gone on, were what a railway was
+    /// drawn up on for forty.
+    pub fn a_month_on(&mut self, look: &Look) {
+        const MONTH: f32 = 1.0 / 12.0;
+        let now = Traffic::last_month(look);
+        for (year, month) in [(&mut self.pairs, now.pairs), (&mut self.liquids, now.liquids)] {
+            let part = |p: &Pair, of: f32| Pair { tonnes: p.tonnes * of, coin: p.coin * of, ..*p };
+            *year = Traffic::by_pair(year.iter().map(|p| part(p, 1.0 - MONTH)).chain(month.iter().map(|p| part(p, MONTH))).collect());
+            // What has shrunk to a sack is no trade any more.
+            year.retain(|p| p.tonnes > 0.05);
+        }
+    }
+
+    /// The same as whoever has only the board sees it.
+    pub fn on_the_board(look: &Look) -> Traffic {
+        let of = |n: usize| look.board.goes_between.iter().filter(|g| g.tonnes[n] > 0.0).map(|g| Pair { a: g.towns[0], b: g.towns[1], tonnes: g.tonnes[n], coin: g.coin[n] }).collect();
+        Traffic { pairs: of(0), liquids: of(1) }
+    }
+
+    pub fn lines(&self) -> impl Iterator<Item = board::GoesBetween> {
+        self.pairs.iter().map(|p| { let l = between(&self.liquids, p.a, p.b); board::GoesBetween { towns: [p.a, p.b], tonnes: [p.tonnes, l.tonnes], coin: [p.coin, l.coin] } })
+    }
+
+    /// One row for each two towns, sorted.
+    fn by_pair(mut all: Vec<Pair>) -> Vec<Pair> {
+        all.sort_by_key(|p| (p.a, p.b));
+        all.dedup_by(|new, old| {
+            let same = (new.a, new.b) == (old.a, old.b);
+            if same {
+                old.tonnes += new.tonnes;
+                old.coin += new.coin;
+            }
+            same
+        });
+        all
+    }
+
     fn sum(look: &Look, which: impl Fn(Travels) -> bool) -> Vec<Pair> {
-        let mut all: Vec<Pair> = look
+        let all: Vec<Pair> = look
             .board
             .flows
             .iter()
@@ -44,16 +84,7 @@ impl Traffic {
                 coin: (f.coin.to_f64() * 12.0) as f32,
             })
             .collect();
-        all.sort_by_key(|p| (p.a, p.b));
-        all.dedup_by(|new, old| {
-            let same = (new.a, new.b) == (old.a, old.b);
-            if same {
-                old.tonnes += new.tonnes;
-                old.coin += new.coin;
-            }
-            same
-        });
-        all
+        Traffic::by_pair(all)
     }
 }
 

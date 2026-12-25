@@ -22,6 +22,8 @@ const FAR_M: f64 = 34.0;
 const PEOPLE_A_BOAT: f64 = 1800.0;
 const BOATS: usize = 7;
 const PEOPLE_A_CRANE: f64 = 6000.0;
+/// So far off a harbour of the town may lie.
+const HARBOUR_M: f64 = 4000.0;
 
 /// A place along it: on the edge of the paving, on the edge of the water, how high the quay is
 /// and how high the water.
@@ -86,7 +88,10 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
     let long = (row.len() - 1) as f64 * EACH_M;
     let place = |m: f64| row[((m / EACH_M).round() as usize).min(row.len() - 1)];
     let at_sea = land.boats_within(row[row.len() / 2].outer, 60.0).is_some_and(|w| matches!(w.0, Wet::Sea)) || near_sea(land, row[row.len() / 2].outer);
-    let kind = |i: usize| match (at_sea, year, i % 3) {
+    // Where a harbour has been built the ships load there, at its cranes. Before the houses lie the few boats of those who live in them.
+    let town = land.streets[id].town;
+    let harbour = land.sites_in(&base::geo::Bounds::of(&[row[row.len() / 2].inner]).grown(HARBOUR_M), here.sight.day).into_iter().any(|x| land.sites.get(x).is_some_and(|x| x.what == land::SiteUse::Harbour && x.town == Some(town)));
+    let kind = |i: usize| match (at_sea, year, if harbour { 0 } else { i % 3 }) {
         (false, ..1940, _) => VehicleWhat::Barge,
         (false, ..) => VehicleWhat::Rowboat,
         (true, ..1905, 1) if people > 15_000.0 => VehicleWhat::Sailer,
@@ -97,8 +102,8 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
     };
     // The great crane for steel boxes stands in a port of its own and in no street.
     let crane = PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 15).min(1960)) });
-    let mut cranes = ((people / PEOPLE_A_CRANE) as usize).min(4);
-    let many = ((people / PEOPLE_A_BOAT).ceil() as usize).clamp(1, BOATS);
+    let mut cranes = if harbour { 0 } else { ((people / PEOPLE_A_CRANE) as usize).min(4) };
+    let many = ((people / PEOPLE_A_BOAT).ceil() as usize).clamp(1, if harbour { 2 } else { BOATS });
     // One after the other along the edge: each has a berth as long as she is, and where one ends and
     // the next begins there is room for a crane, clear of both.
     let mut from = own.why("the first").between(6.0, 26.0);

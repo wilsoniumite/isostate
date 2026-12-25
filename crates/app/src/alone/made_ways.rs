@@ -132,6 +132,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if yearly && world.today().is_year_end() { pictures(&world, &cameras, &out)?; }
         if world.today().is_year_end() {
             if !quiet { standing(&world, &setup); }
+            if net || !quiet { ground(&world, &setup); }
             eprintln!("    {} in {:.0} s", world.today().year(), begun.elapsed().as_secs_f64());
         }
     }
@@ -141,6 +142,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     thoughts(&world, &setup, why.as_deref())?;
+    quays(&world, &setup);
+    trams(&world);
+    println!("\nWhat the councils save for");
+    for (town, what, cost, laid, since) in world.councils_save_for() { println!("  {:<16} {what}: {cost:.0} pounds, {laid:.0} laid by since {}", world.board().towns[town].name, written(since)); }
     loads(&world, &setup);
     about(&world, &setup);
     stopped.map_or(Ok(()), Err)
@@ -182,11 +187,82 @@ fn about(world: &World, setup: &Setup) {
         let seat = board.carters.get(id).map_or(0.0, |c| c.seat_kmh);
         println!("{:<16}{:>8}{:>8.2}{:>10.4}{:>9.0}{:>11.6}{:>8.2}{:>8.2}{:>8.2}{:>9.2}{:>10.1}", t.name, t.everybody(), a.kmh, a.rides, a.km, a.pays, a.goes[0], a.goes[1], a.goes[2], a.goes[3], seat);
     }
+    println!("\nWho could pay for something large: coin of the people, what of it they would put into one thing that earned without end, and what the banks have, own and have lent");
+    println!("{:<16}{:>12}{:>12}{:>12}{:>12}{:>12}", "", "people have", "would put in", "in tills", "own", "lent");
+    for (id, t) in board.towns_alive() {
+        let (mut has, mut puts) = (0.0, 0.0);
+        for (_, g) in board.groups_alive().filter(|(_, g)| g.town == id && g.gone.is_none()) { (has, puts) = (has + g.coin.to_f64(), puts + g.stakes as f64); }
+        let banks = |of: &dyn Fn(&board::BankLine) -> Coin| board.banks.iter().filter(|(_, b)| b.town == id && b.serves()).map(|(_, b)| of(b).to_f64()).sum::<f64>();
+        println!("{:<16}{has:>12.0}{puts:>12.0}{:>12.0}{:>12.0}{:>12.0}", t.name, banks(&|b| b.till), banks(&|b| b.own), banks(&|b| b.lent));
+    }
     if board.came_to.is_empty() { return; }
     println!("\nWhat people say that a bill comes to, and how many were ever finished");
     for c in &board.came_to {
         let name = match c.sort { board::WorkSort::Way(k) => setup.facts.way_kinds[k].name.clone(), board::WorkSort::Mine => "mine".to_string(), board::WorkSort::Works => "large works".to_string() };
         println!("  {name:<18}{:>6.2} times{:>5}", c.times, c.built);
+    }
+}
+
+/// What each council makes of rails in its streets.
+fn trams(world: &World) {
+    let board = world.board();
+    println!("\nTrams: how long a line would be, how many would ride in a day, what the fares would leave in a year, what it costs, what the council could pay, and what speaks against it");
+    for (town, line) in board.towns_alive() {
+        let t = world.tram_thought(town);
+        println!("  {:<16} {:>5.1} km {:>7.0} a day {:>8.0} a year for {:>9.0}, could pay {:>9.0}  {:?}", line.name, t.sum.km, t.sum.a_day, t.sum.takes, t.sum.cost, t.bears, t.end);
+    }
+}
+
+/// Every waterside, what lies there, and what its council makes of a quay.
+fn quays(world: &World, setup: &Setup) {
+    let board = world.board();
+    println!("\nQuays: what comes to each town by water in a year, what a quay, a dock or a port would save it, what one costs, what the council could pay, and what speaks against it; and what stands there");
+    for (town, line) in board.towns_alive() {
+        let q = world.quay_thought(town);
+        let stands: Vec<String> = world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && s.what == land::SiteUse::Harbour && s.town == Some(town)).map(|(id, s)| {
+            let what = world.built_there(id).map_or("a quay of old".to_string(), |(b, size)| format!("{} of {size:.0}", setup.facts.builds[b].name));
+            let node = world.ways().nodes.iter().find(|(_, n)| n.what == ways::NodeWhat::Quay(id)).map(|n| &n.1.links);
+            let lands: f64 = node.map_or(0.0, |links| links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| l.closed.is_none() && matches!(world.facts().way_kinds[l.kind].medium, Medium::Sea | Medium::River)).map(|l| l.a_day()[0]).sum());
+            format!("{what} since {} ({lands:.1} t a day over it)", s.since.year())
+        }).collect();
+        println!("  {:<16} {:>9.0} t {:>9.0} a year for {:>9.0}, could pay {:>9.0}  {:?}  {}", line.name, q.tonnes, q.gains, q.cost, q.bears, q.end, stands.join(", "));
+        let at = |s: Spot| { let (x, y) = s.km(); format!("{x:.2},{y:.2} ({:.1} km from the middle)", s.far(line.middle) / 1000.0) };
+        for (s, tonnes, quay) in &q.lands { println!("      {tonnes:>9.0} t a year change at {}, {}", at(*s), if *quay { "over a quay" } else { "on the bare bank" }); }
+        for (id, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && s.what == land::SiteUse::Harbour && s.town == Some(town)) {
+            let Some((n, node)) = world.ways().nodes.iter().find(|(_, n)| n.what == ways::NodeWhat::Quay(id)) else { println!("      the quay at {} has no place on any way", at(s.gate)); continue };
+            let to = node.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| l.closed.is_none()).map(|l| { let there = if l.ends[0] == n { l.ends[1] } else { l.ends[0] }; format!("{} {:.1} km to {:?} at {}", setup.facts.way_kinds[l.kind].name, l.length_m / 1000.0, world.ways().nodes[there].what, at(world.ways().nodes[there].at)) }).collect::<Vec<_>>();
+            println!("      a quay at {}: {}", at(node.at), to.join("; "));
+        }
+    }
+}
+
+/// What ground costs whoever lays a line over it: what a hectare of the farms of each town leaves, what fields let for there, and
+/// the crop that is most of it with what it sells for.
+fn ground(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    println!("  What a hectare leaves its farmers in a year on {} (the mean by the hectares, and the dearest tenth), and what farmland lets for; the crops with most of that", written(world.today()));
+    for (town, line) in board.towns_alive() {
+        let mut tracts: Vec<(f64, f64, &board::TractLine)> = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| (t.rent as f64, t.crops.iter().map(|c| c.1 as f64).sum::<f64>(), t)).filter(|t| t.1 > 0.0).collect();
+        let all: f64 = tracts.iter().map(|t| t.1).sum();
+        if all <= 0.0 { continue; }
+        tracts.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mean = tracts.iter().map(|t| t.0 * t.1).sum::<f64>() / all;
+        let mut dearest = (0.0, 0.0);
+        for t in &tracts { if dearest.1 < all * 0.1 { dearest = (dearest.0 + t.0 * t.1, dearest.1 + t.1); } }
+        let lets = Some(&board.wares[(town, facts.ware(facts::Ware::Ground(facts::GroundKind::Farm)))]).and_then(|l| l.price.or(l.slow)).map_or(0.0, |p| p.to_f64() * 10_000.0);
+        // Its own part of what each crop is worth, by the hectares it has on the tracts that leave most.
+        let mut crops: BTreeMap<CropId, (f64, f64)> = BTreeMap::new();
+        for t in &tracts { for (c, ha) in &t.2.crops { let row = crops.entry(*c).or_default(); *row = (row.0 + *ha as f64, row.1 + *ha as f64 * t.0); } }
+        let mut crops: Vec<(CropId, (f64, f64))> = crops.into_iter().collect();
+        crops.sort_by(|a, b| b.1.1.total_cmp(&a.1.1));
+        let crops: Vec<String> = crops.iter().take(4).map(|(c, (ha, _))| {
+            let sells = facts.crops[*c].gives.first().map(|g| (g.0, Some(&board.wares[(town, facts.ware(facts::Ware::Good(g.0)))]).and_then(|l| l.price.or(l.slow)).map_or(0.0, |p| p.to_f64())));
+            format!("{} {ha:.0} ha{}", facts.crops[*c].name, sells.map(|(g, p)| format!(" at {p:.3} a {}", facts.goods[g].name)).unwrap_or_default())
+        }).collect();
+        // Of the dearest: sales, work, carriage and the rest.
+        let parts = tracts.first().map_or([0.0; 4], |t| t.2.rent_parts);
+        let on_it = tracts.first().map_or(String::new(), |t| t.2.crops.iter().map(|(c, ha)| format!("{ha:.1} ha {}", facts.crops[*c].name)).chain(t.2.herds.iter().map(|(h, n)| format!("{n:.0} {}", facts.herds[*h].name))).collect::<Vec<_>>().join(", "));
+        println!("    {:<16} {mean:>10.2} {:>10.2} {lets:>10.2}  {}; the dearest {parts:.2?} with {on_it}", line.name, dearest.0 / f64::max(dearest.1, 1e-9), crops.join(", "));
     }
 }
 
@@ -475,7 +551,9 @@ impl Watched {
             let is_company = matches!(line.for_whom, Party::Project(p) if p == id);
             let tenth = (line.share_done * 4.0) as i32;
             let now = (line.state, tenth);
-            if self.seen.insert(id, now) == Some(now) || !aloud { continue; }
+            // Once a quarter whoever stands still says why, and what it would take.
+            let still = matches!(line.state, ProjectState::Waiting | ProjectState::Stopped) && (day - line.since) % 91 == 90;
+            if self.seen.insert(id, now) == Some(now) && !still || !aloud { continue; }
             let kind = &setup.facts.way_kinds[plan.kind].name;
             let who = super::follow::called(world, setup, line.for_whom);
             if is_company {
@@ -486,9 +564,23 @@ impl Watched {
                     "  {}  P{} {kind} of {:.1} km, {lanes} lane(s), near {}, for {who}: {:?}, {:.0} % done, bill {:.0}, should bring {:.0} a year, {:.0} hands{why}",
                     written(day), id.0, plan.length_m / 1000.0, board.towns[line.town].name, line.state, line.share_done * 100.0, line.bill.to_f64(), line.a_year.to_f64(), line.hands
                 );
+                if let Some(text) = bill(world, &names, id) { println!("{text}"); }
             }
         }
     }
+}
+
+/// What is still to be paid for a way and to whom, what lies in its purse, and what it waits for.
+fn bill(world: &World, names: &Plain, id: ProjectId) -> Option<String> {
+    let (b, has, begins) = world.bill_of(id)?;
+    let facts = world.facts();
+    let sum = |list: &mut dyn Iterator<Item = f64>| list.sum::<f64>();
+    let all = [b.ground, sum(&mut b.goods.iter().map(|g| g.2)), sum(&mut b.hands.iter().map(|h| h.2)), b.debts];
+    let goods: Vec<String> = b.goods.iter().take(4).map(|(g, n, p)| format!("{} {n:.0} for {p:.0}", facts.goods[*g].name)).collect();
+    let hands: Vec<String> = b.hands.iter().take(2).map(|(t, h, p)| format!("{} {h:.0} h for {p:.0}", facts.trades[*t].name)).collect();
+    let waits = world.why_waits(id).map(|w| format!(" Waits: {}", names.say(w))).unwrap_or_default();
+    let [fields, houses, yards] = b.clears;
+    Some(format!("              has {has:.0}, begins with {begins:.0}; to pay: ground {:.0} (today {:.0} ha of fields {:.0}, houses {:.0}, yards and ways {:.0}), goods {:.0} ({}), hands {:.0} ({}), debts {:.0}; {:.0} weeks.{waits}", all[0], b.fields_ha, fields, houses, yards, all[1], goods.join(", "), all[2], hands.join(", "), all[3], b.weeks))
 }
 
 /// Why somebody let a plan go, as its card says it.

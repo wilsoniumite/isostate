@@ -251,7 +251,7 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
     for t in order {
         let Some(c) = s.councils.get_mut(t).filter(|c| c.stands) else { continue };
         let (Some(theirs), Some(wish)) = (c.hall.purse, c.hall.wish.as_ref()) else { continue };
-        let service = build::service_of(wish);
+        let Some(service) = build::service_of(wish) else { continue };
         // What the law orders it pays for whole anyway.
         if wish.paid > 0.0 || !services::SERVICES[service].is_for_health_or_school() { continue; }
         // From the hall it has what is laid by for it. The rest is a loan, if the town can bear it beside all else.
