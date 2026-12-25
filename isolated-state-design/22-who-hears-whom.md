@@ -35,6 +35,7 @@ People hear those best who are like them. Labourers hear labourers and landlords
 | Ideas: that a thing can be done, and how | towns, works, farms, homes ([13](13-ideas.md)) | they spread along busy roads, later along wires |
 | Prices | merchants, farmers, founders ([10](10-work-and-prices.md)) | a price from afar is as old as the way it came. The gap between two towns stays open longer where news is slow |
 | Finds of ore, and dry holes | whoever looks for ore or founds a works on it ([14](14-towns-and-land.md)) | the rush begins next door |
+| What others have on the road to a town | merchants ([10](10-work-and-prices.md)) | too much is sent where a price is high, and each learns it when the carts stand there |
 | Where one lives better, or goes hungry | those who think of moving ([9](09-people.md)) | people follow those who went before |
 | Who pays and who does not | whoever lends or lets others wait ([11](11-money-and-banks.md))† | a bad name goes as far as one is known |
 | What others fear and hope for | everybody who stores, spends, lends or founds | below |
