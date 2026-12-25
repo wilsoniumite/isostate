@@ -21,7 +21,7 @@ A game that was saved by an earlier version does not open in this one, and a pla
 - **The later centuries stand still within a quarter of a year:** of a country of 1950 half to two thirds of the small shops, and more of the large works. Its people live.
 - **A country left to itself builds no railway,** for a head has next to nothing to put into one, and most of those that are built in trials run nearly empty.
 - **Hands that no longer plough** stand idle in the towns of 1950 and 1990.
-- **A house in town takes a year and a half,** for want of doors and window glass. Towns grow as fast as the country, and no faster.
+- **A house in town takes a year and a half,** for want of doors and window glass. The country grows and its towns hardly do.
 - **Founders promise themselves the moon:** some twelve pounds a year for each pound laid out, where works that stand take less than one.
 - **Coin** is only what is struck from silver, with a few notes, so prices rise where there is a vein and fall where there is none.
 - **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
