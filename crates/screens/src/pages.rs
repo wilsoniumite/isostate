@@ -760,7 +760,7 @@ impl State {
     }
 }
 
-pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el } }
+pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el, shown: 1.0 } }
 
 /// The pages of the rail, with the pictures beside their names.
 pub(crate) const RAIL: [(Page, &str); 7] = [

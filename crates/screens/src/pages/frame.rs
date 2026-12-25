@@ -259,6 +259,9 @@ fn figures_in(layers: &[scene::Layer]) -> BTreeMap<TownId, &String> {
 /// Where each name stands. One that would hide another, or that a panel or the edge of the
 /// window would cut in two, is left out. What is chosen keeps its name, at the edge of the
 /// free window if it lies beyond.
+/// Seconds in which a name on the land comes and goes.
+const COMES_IN_S: f32 = 0.2;
+
 fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let run = c.run;
     let Some(sight) = &run.sight else { return Vec::new() };
@@ -306,7 +309,16 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     // The face of a cut names its layers: these keys are of rocks and ores. They are smaller
     // than the names of towns, and go before them where both want one spot.
     let cut = run.cut.as_ref().and_then(|x| x.face.as_ref());
-    for (l, on_face) in cut.into_iter().flat_map(|f| f.labels.iter().map(|l| (l, true))).chain(names.iter().map(|l| (l, false))) {
+    // A name that was not there in the last picture comes by degrees. One that was, and has lost its place to
+    // another or is left out from here, is written after all others and thinner each time, until it is gone.
+    let before = std::mem::take(&mut *run.names.borrow_mut());
+    // Those of the first picture are there at once, and after a slow one nothing leaps.
+    let step = if before.here.is_empty() { 1.0 } else { ((c.st.clock - before.at) as f32).clamp(0.0, 0.06) / COMES_IN_S };
+    let known = |l: &scene::Label| before.here.iter().find(|b| b.0.of == l.of && b.0.text == l.text).map_or(0.0, |b| b.1);
+    let mut here: Vec<(scene::Label, f32)> = Vec::new();
+    let goes = before.here.iter().map(|(l, shown)| (l, false, Some(shown - step)));
+    for (l, on_face, left) in cut.into_iter().flat_map(|f| f.labels.iter().map(|l| (l, true, None))).chain(names.iter().map(|l| (l, false, None))).chain(goes) {
+        if left.is_some_and(|left| left <= 0.0 || here.iter().any(|h| h.0.of == l.of && h.0.text == l.text)) { continue; }
         let at = Spot::from_m(l.at[0], l.at[1]);
         // What lies nearer than the cut has been taken away, and its name with it.
         let eye = &run.camera.now;
@@ -336,8 +348,16 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             rect.y = rect.y.clamp(free.y, (free.y + free.h - high).max(free.y));
         }
         if rect.x < 0.0 || rect.y < 0.0 || rect.x + wide > w || rect.y + high > h { continue; }
-        if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
-        taken.push(rect);
+        if panels.iter().any(|o| meet(&rect, o)) { continue; }
+        let shown = match left {
+            Some(left) => left,
+            None => {
+                if taken.iter().any(|o| meet(&rect, o)) { continue; }
+                taken.push(rect);
+                if on_face || is_chosen { 1.0 } else { (known(l) + step).min(1.0) }
+            }
+        };
+        if !on_face { here.push((l.clone(), shown)); }
         // While a way is being laid from one town, the name of another is its other end.
         let act = match (&run.tool, l.of) {
             (Some(t), Thing::Town(there)) if t.what == "way" && t.thing != l.of => Act::Tool(crate::act::Pick::Town(there)),
@@ -356,8 +376,9 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             None => name,
         };
         // The land's own names stand on the land, and all others on a slip of paper.
-        out.push(place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }));
+        out.push(Place { shown, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
+    *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out
 }
 
