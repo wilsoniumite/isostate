@@ -64,7 +64,12 @@ pub(crate) fn count(books: &Books, board: &mut Board, day: Day) {
         one.purses += p.coin.is_some() as u32;
     }
     for (_, d) in books.deals() {
-        if let (Terms::Savings { owed }, None) = (&d.terms, d.ended) { all.of[whose(board, d.to) as usize].at_bank += *owed; }
+        if d.ended.is_some() { continue; }
+        match &d.terms {
+            Terms::Savings { owed } => all.of[whose(board, d.to) as usize].at_bank += *owed,
+            Terms::Loan { owed, .. } | Terms::Trust { owed, .. } => all.of[whose(board, d.from) as usize].owes += *owed,
+            _ => {}
+        }
     }
     board.lies = all;
 }

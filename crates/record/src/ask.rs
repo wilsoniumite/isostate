@@ -129,12 +129,18 @@ impl Along<'_> {
 }
 
 /// The second or first of two figures that a third is made of. Where it is known for towns
-/// alone, that of the town.
+/// alone, that of the town, and for the region alone, that.
 fn part(key: &str, at: At) -> Option<Figure> {
     let measure = MeasureId::of(key)?;
-    let over = measure.measure().over;
-    let at = if over == Over::Pairs || place::find(over, at).is_some() { at } else { town_of(at) };
-    Some(Figure { measure, at })
+    Some(Figure { measure, at: known_at(measure.measure().over, at) })
+}
+
+/// The nearest place round another at which a figure is known: the place itself, its town, or the whole region, as the price
+/// level is by which a town's output is told in the pounds of the first day.
+fn known_at(over: Over, at: At) -> At {
+    if over == Over::Pairs || place::find(over, at).is_some() { return at; }
+    let town = town_of(at);
+    if over == Over::Region && place::find(over, town).is_none() { At::Region } else { town }
 }
 
 fn town_of(at: At) -> At {
@@ -359,6 +365,8 @@ fn every_pair(page: &Page, id: MeasureId, of: At, out: &mut Vec<(At, f32)>) {
 
 fn every_of_two(r: &Record, page: &Page, id: MeasureId, of: At) -> Vec<(At, f32)> {
     let Some(two) = id.measure().two else { return Vec::new() };
+    // Of the whole region there is one, whatever its parts are taken over.
+    if id.measure().over == Over::Region { return some(on_page(r, Figure { measure: id, at: At::Region }, page)).map(|v| (At::Region, v)).into_iter().collect(); }
     let (Some(a), Some(b)) = (MeasureId::of(two.a), MeasureId::of(two.b)) else { return Vec::new() };
     let of_a = every(r, page, a, of);
     // A figure at a place, as `list` has it; nought where there is none of it but the place
@@ -382,7 +390,7 @@ fn every_of_two(r: &Record, page: &Page, id: MeasureId, of: At) -> Vec<(At, f32)
     } else {
         let mut towns: BTreeMap<At, Option<f32>> = BTreeMap::new();
         for (at, v) in of_a {
-            let there = town_of(at);
+            let there = known_at(b.measure().over, at);
             let other = *towns.entry(there).or_insert_with(|| some(on_page(r, Figure { measure: b, at: there }, page)));
             if let Some(v) = (two.with)(Some(v), other).filter(counts) { out.push((at, v)); }
         }

@@ -6,7 +6,7 @@
 use crate::gather::{Figures, Heap, gather};
 use crate::pack::{Kind, Packed, Sheet, Tile, bind, columns, is_kept, is_pairs, kind, pack};
 use crate::place::{self, Level};
-use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, known, marks, pairs};
+use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, known, linked, marks, pairs};
 use base::*;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -33,7 +33,8 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
         known::begins(r, s);
     }
     r.family.take(&s.land);
-    let figures = gather(s);
+    let mut figures = gather(s);
+    linked::fill(r, s, &mut figures);
     // The first month of a year is written whole, and the others beside it.
     let page = month(day, r.months.iter().find(|p| p.day.year() == day.year() && p.base.is_none()), &figures, s);
     r.months.push(page);
@@ -41,7 +42,9 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
 
 /// A month by itself, on a page that stands on no other.
 pub(crate) fn again(r: &mut Record, s: &Sight) {
-    let page = month(s.day, None, &gather(s), s);
+    let mut figures = gather(s);
+    linked::of_its_year(r, s, &mut figures);
+    let page = month(s.day, None, &figures, s);
     // Of one year at a time: the line of a year long gone by should not keep the bits of every visit.
     r.again.retain(|p| p.day != s.day && p.day.year() == s.day.year());
     r.again.insert(r.again.partition_point(|p| p.day < s.day), page);

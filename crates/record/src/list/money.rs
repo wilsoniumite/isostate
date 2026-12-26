@@ -137,24 +137,27 @@ fn banks(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
     for (id, b) in s.board.banks.iter().filter(|(_, b)| b.gone.is_none()) { put(At::Bank(id), of(b) as f32); }
 }
 
-/// Materials and fuel are taken at what they cost by the cheapest way known in the town: the
-/// board says that, and not which works used what. A by-product nobody would make for itself
-/// has no cost of its own, and all its price counts.
 fn output(s: &Sight, put: Put) {
+    let mut sums = vec![None; s.board.towns.len()];
+    added(s, |t, _, v| *sums[t.index()].get_or_insert(0.0) += v);
+    towns(s, put, |t, _| if t.index() < s.board.wares.rows() { sums[t.index()].or(Some(0.0)) } else { None });
+}
+
+/// What making each good adds in each town, in pounds a year. Materials and fuel are taken at what they cost by the cheapest way
+/// known in the town: the board says that, and not which works used what. A by-product nobody would make for itself
+/// has no cost of its own, and all its price counts.
+pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, f64)) {
     let rows = s.board.wares.rows();
-    towns(s, put, |t, _| {
-        if t.index() >= rows { return None; }
+    for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
         let costs = (t.index() < s.board.costs.rows()).then(|| s.board.costs.row(t));
         let row = s.board.wares.row(t);
-        let mut sum = 0.0;
         for g in s.facts.goods.ids() {
             let line = &row[s.facts.find.good_ware[g].index()];
             if !line.made.is_some() { continue; }
             let cost = costs.and_then(|c| c.get(g.index()));
             let Some(price) = line.price.or(line.slow).or(cost.and_then(|c| c.cost)) else { continue };
             let within = cost.map_or(0.0, |c| (c.parts.goods + c.parts.fuel) as f64);
-            sum += line.made.to_f64() * MONTHS_A_YEAR * (price.to_f64() - within);
+            each(t, g, line.made.to_f64() * MONTHS_A_YEAR * (price.to_f64() - within));
         }
-        Some(sum)
-    });
+    }
 }

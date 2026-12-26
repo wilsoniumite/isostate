@@ -1711,8 +1711,9 @@ impl Whose {
 }
 
 /// Coin of one kind of owner: all that lies in their purses, what of that has never gone out for a year, what they have at banks beside it, and in how many purses there is any.
+/// And what they owe: on loans, with the interest, and for goods had on trust, whoever it is owed to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Lies { pub coin: Coin, pub still: Coin, pub at_bank: Coin, pub purses: u32 }
+pub struct Lies { pub coin: Coin, pub still: Coin, pub at_bank: Coin, pub purses: u32, pub owes: Coin }
 
 /// Whose all the coin is, in the order of [`Whose::ALL`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]

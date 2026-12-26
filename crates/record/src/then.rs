@@ -383,6 +383,9 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "land_use", "fields", "grass", "woods", "built", "wild_land", "area", "owner", "market_km", "ore_left", "warmth", "rain", "way_km", "way_year", "full",
     "km_paths", "km_roads", "km_canals", "km_rails", "km_pipes", "km_wires", "carried_road", "carried_canal", "carried_river", "carried_sea", "carried_rail",
     "ridden_road", "ridden_rail", "ridden_water", "ridden_air", "rate_road", "rate_boat", "rate_rail", "carriage", "parks", "public_buildings",
+    // What an economist looks for is added up over all that was paid, owed, begun and had.
+    "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
+    "unequal_income", "unequal_wealth", "bought_many", "adds",
 ];
 
 /// Which figures a sight tells otherwise than they are written down for a day, each with how many
