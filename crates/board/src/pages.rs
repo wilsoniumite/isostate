@@ -12,10 +12,26 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use ways::{Detours, Rates, Route, RoutesFrom};
 
+/// What the people of a country hold their lives against: their own ordinary life, and not that of the country of which their tastes
+/// were read. It is found when the country is laid out and nothing moves it afterwards, so that more to buy and dearer bread
+/// lengthen the year of work, plenty shortens it, and whoever comes to live better marries sooner.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Measure {
+    /// By the world, with the plan of the first day: what an hour's pay of common work is worth to those who live by their work, beside what it was worth in the year of the opening
+    /// to those of whom rest and housework were read.
+    pub hour: f64,
+    /// By `people`: bare livings that an ordinary home has, which is what couples have here in the first year, the middle one of them by ratio.
+    /// While that year lasts it is the mean of the days so far. Nought before the first of them.
+    pub home: f64,
+}
+impl Default for Measure { fn default() -> Measure { Measure { hour: 1.0, home: 0.0 } } }
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Board {
     /// The night it was written.
     pub day: Day,
+    /// What life is held against in this country.
+    pub measure: Measure,
     /// By `towns`.
     pub towns: Table<TownId, TownLine>,
     pub villages: Table<VillageId, VillageLine>,
@@ -787,6 +803,8 @@ pub struct GroupLine {
     pub met: Vec<f32>,
     /// For how many months they have eaten clearly less than a body needs.
     pub hungry_months: f32,
+    /// Million kilocalories in its house that lie there for its benches and not for the table: tallow for candles, barley for the malt.
+    pub at_bench: f32,
     /// Hours a working day that it gives to ground of its own, those that nobody has a use for,
     /// and pounds that one more of them would bring it.
     pub own_hours: f32,

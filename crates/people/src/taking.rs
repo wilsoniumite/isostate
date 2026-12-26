@@ -53,7 +53,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             out.push(UseLine::new(idea, Users::Homes));
             out.len() - 1
         });
-        // A home counts as one of the hands that work elsewhere: one of the two who live in it.
+        // A house counts as one of the hands that work elsewhere: whoever keeps it.
         out[n].enter(0, many, many, share, why);
     };
     for (h, k) in kit.goods.iter().enumerate().filter(|(_, k)| k.lasts > 0.0) {
@@ -61,7 +61,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
         let steps = town.shelf.steps(ctx, town.id, h);
         let on_sale = town.shelf.offers[h].sure > 0.0;
         for g in groups {
-            let homes = g.homes();
+            let homes = g.hearths();
             let has = g.store.map_or(0.0, |s| ctx.look.books.has(s, k.good).to_f64()).min(homes);
             // How many would have one at what it costs now.
             let would = match (&steps, town.shelf.main(kit, h)) {
@@ -81,7 +81,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
         let why = if town.shelf.offers[*h as usize].sure > 0.0 { WhyNot::TooDear } else { WhyNot::Waits };
         let comes_in_it = |i: &facts::Idea| i.effects.iter().any(|e| e.of.as_ref() == Some(name) && cost::comes_in_a_good(facts, i, e));
         for (idea, _) in facts.ideas.iter().filter(|(id, i)| board.knows(town.id, *id) && comes_in_it(i)) {
-            for g in groups { enter(idea, g.homes(), crate::cures::reach(ctx, g, n), why); }
+            for g in groups { enter(idea, g.hearths(), crate::cures::reach(ctx, g, n), why); }
         }
     }
     // Couples who plan their family, of all couples ([`crate::couples`]).

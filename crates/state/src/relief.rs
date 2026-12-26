@@ -137,9 +137,12 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let needs = (eats * bread).max(law);
         // Whoever is well has his wages at the end of the week. On whoever is not they have been too little.
         let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.max(0.0) as f64).sum::<f64>() * sums::heads(g) / WEEKS };
+        // An overseer who finds a family thin orders the week's bread. What they have in the house and in the purse has not kept them
+        // fed, whatever it comes to on paper, unless it is a month's bread and more: that is nobody whom his neighbours feed.
+        let thin = hungry && coin < eats * bread * look.given(&LEFT_WEEKS);
         // The landlord and the baker come for theirs before he can buy anything.
-        let lacks = needs - (coin + comes - soon_gone(look, *id, on_table)).max(0.0);
-        let at_home = if lacks > 0.0 { larder(look, *id, on_table).min(eats) } else { 0.0 };
+        let lacks = if thin { needs } else { needs - (coin + comes - soon_gone(look, *id, on_table)).max(0.0) };
+        let at_home = if lacks > 0.0 && !thin { (larder(look, *id, on_table) - g.at_bench as f64).clamp(0.0, eats) } else { 0.0 };
         if lacks > at_home * bread {
             out.lack += eats - at_home;
             out.poor.push(Lacks { purse, heads: sums::heads(g), pounds: lacks - at_home * bread, given: given(look, g, force.relief_to, beds), lives: g.lives_on as usize, in_house: given(look, g, 2, 1.0) });
@@ -177,7 +180,7 @@ fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
     }
 }
 
-/// Million kilocalories in the larder of a group, and what comes into it this week out of its ricks. A sheaf is no bread before it is threshed, and the
+/// Million kilocalories in the larder of a group, with what lies there for its benches, and what comes into it this week out of its ricks. A sheaf is no bread before it is threshed, and the
 /// flails go all winter: whoever had a week's bread in his rick and nothing in the house was once passed by week after week, and starved.
 fn larder(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     let there: f64 = look.books.stores_of(Party::Group(id)).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(g, a)| a.to_f64() * on_table[g.index()]).sum();

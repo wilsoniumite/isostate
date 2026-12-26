@@ -16,7 +16,7 @@ use board::{LivesOn, Look, Tray};
 use books::{BookAct, Terms};
 use market::Bid;
 
-/// Hours a working day of servants that a home keeps which has so many pounds a year and so many
+/// Hours a working day of servants that a house keeps whose household has so many pounds a year and so many
 /// rooms.
 pub(crate) fn kept(look: &Look, town: TownId, trade: TradeId, lives: LivesOn, pounds: f64, rooms: f64) -> f64 {
     if !matches!(lives, LivesOn::Property | LivesOn::Business) { return 0.0; }
@@ -32,7 +32,7 @@ pub(crate) fn cost(g: &Group) -> f64 { g.servants.iter().map(|s| (s.hours * s.wa
 
 /// How many a whole group would keep, in hours a working day.
 fn wants(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    let (Some(trade), homes) = (ctx.kit.serves, g.homes().max(1e-6)) else { return 0.0 };
+    let (Some(trade), homes) = (ctx.kit.serves, g.hearths().max(1e-6)) else { return 0.0 };
     kept(&ctx.look, town.id, trade, g.kind.lives, g.net() / homes, g.rooms as f64 / homes) * homes
 }
 

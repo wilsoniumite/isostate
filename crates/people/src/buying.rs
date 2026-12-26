@@ -33,7 +33,8 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
     // And what of it each keeps for the bread and the rent of the next weeks.
     let mut backs: Vec<Option<f64>> = vec![None; groups.len()];
-    let homes: Vec<f64> = groups.iter().map(|g| g.homes()).collect();
+    // One of a house goes to market, and it is the house that has a stove or a clock.
+    let homes: Vec<f64> = groups.iter().map(|g| g.hearths()).collect();
     for &h in &shelf.meets[ctx.day.of_week() as usize] {
         let h = h as usize;
         let k = &kit.goods[h];

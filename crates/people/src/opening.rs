@@ -46,6 +46,10 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> People {
             let key = key_of(&first.name).and(first.at.x as i64 as u64).and(first.at.y as i64 as u64);
             let warmth = look.land.tract_at(first.at).and_then(|t| look.land.tracts.get(t)).map_or([10.0; 12], |t| t.warmth_c);
             let mut town = Town::plain(&ctx, id, key, warmth);
+            // What a room is let for in the plan. Nobody has let one yet, and without it everybody would reckon on this evening
+            // as if he lived for nothing: in 1900 a fifth of the purse was spent twice.
+            let rent = crate::usual::first_rent(&ctx, id);
+            (town.shelf.rent, town.shelf.rents) = (rent, [rent; 2]);
             if opening.past.lives > 0.0 { town.expected_to_live = opening.past.lives; }
             if let Some(year) = opening.year.get(i) { crate::hours::settle(&ctx, &mut town, year.custom); }
             if let Some(year) = opening.year.get(i) { settle(&ctx, first, year, &by_age, &mut town, &mut me.places, tray); }
@@ -437,7 +441,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
 /// How many there are of each age: in a later year as births and deaths since have left them
 /// ([`crate::Cohorts`]), else as the calendar begins.
 pub(crate) fn ages(look: &Look, opening: &Opening) -> Vec<f64> {
-    let all = if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens).ages() } else { opening.past.ages.clone() };
+    let all = if opening.past.ages.is_empty() { crate::Cohorts::begin(look.givens, crate::cohorts::USUAL, opening.beginning.full).ages() } else { opening.past.ages.clone() };
     if opening.beginning.start == board::Start::NewLand { who_goes(look, &all) } else { all }
 }
 
