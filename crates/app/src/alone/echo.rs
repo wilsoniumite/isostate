@@ -34,6 +34,11 @@ most from one another beside what was used: measures, pounds for one, and how ma
     run,
 };
 
+/// So many times over is many.
+const MANY: f64 = 5.0;
+/// Pounds in a year: what some twenty families live on.
+const LIVING: f64 = 500.0;
+
 /// One good in a year, all towns together.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Round {
@@ -51,8 +56,21 @@ pub(crate) struct Round {
 impl Round {
     /// How many times over merchants bought from one another what was used of it, and how many times what users paid they gave for it.
     pub fn times(&self) -> [f64; 2] { [self.passed / self.used.max(self.bought).max(1e-9), if self.pays > 0.0 { self.gives / self.pays } else { f64::INFINITY }] }
-    /// Pounds that went round for nobody: what merchants gave one another beyond what those would have paid for as much as they use.
-    pub fn idle(&self) -> f64 { (self.passed * self.gives - self.passed.min(self.used.max(self.bought)) * self.pays.min(self.gives)).max(0.0) }
+    /// Has it gone round for a year at many times what its users pay, or in many times the amount they use? A few pounds' worth is nobody's living and no alarm.
+    pub fn is_echo(&self) -> bool {
+        let [much, dear] = self.times();
+        self.idle() > LIVING && self.passed > 0.0 && (much > MANY || (dear > MANY && self.dealers > self.used.max(self.bought)))
+    }
+    pub fn told(&self, facts: &Catalogue) -> String {
+        let [much, dear] = self.times();
+        format!("{}: merchants had {} of one another at {} pounds, {much:.1} times the {} that were used, and gave {dear:.1} times what its users paid; {:.0} pounds of it for nobody", facts.goods[self.good].name, short(some(self.passed)), short(some(self.gives)), short(some(self.used.max(self.bought))), self.idle())
+    }
+    /// Pounds that went round for nobody: what merchants gave one another beyond what those would have paid for as much as they use, and what they gave
+    /// everybody else beyond what users pay.
+    pub fn idle(&self) -> f64 {
+        let least = self.pays.min(self.gives);
+        (self.passed * self.gives - self.passed.min(self.used.max(self.bought)) * least).max(0.0) + (self.dealers - self.passed).max(0.0) * (self.gives - least)
+    }
 }
 
 /// What was heard since the beginning of the year.
@@ -128,7 +146,8 @@ fn of_the_month(world: &World, facts: &Catalogue, good: GoodId, month: &BTreeMap
         let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
         let b = month.get(&(good, town)).copied().unwrap_or_default();
         let who: Vec<String> = unmet::KINDS.iter().zip(b.by).filter(|x| x.1[0] > 0.0).map(|(k, x)| format!("{k} {} at {}", short(some(x[0])), short(some(x[1] / x[0])))).collect();
-        println!("{}  {:<12} {:<14} price {:>8} users paid {:>8} offer {:>8} worth {:>8} fetches {:>8} | used {:>7} lies {:>7} | {}{}", written(world.today()), facts.goods[good].name, t.name, price(l.price), price(l.use_paid), price(l.use_offer), price(l.worth), price(l.fetches), short(some(l.used.to_f64())), short(some(l.stored.to_f64())), who.join(", "),
+        let sown = if b.sown[0] > 0.0 { format!(", to sow {} at {}", short(some(b.sown[0])), short(some(b.sown[1] / b.sown[0]))) } else { String::new() };
+        println!("{}  {:<12} {:<14} price {:>8} users paid {:>8} offer {:>8} worth {:>8} fetches {:>8} | used {:>7} lies {:>7} | {}{}{sown}", written(world.today()), facts.goods[good].name, t.name, price(l.price), price(l.use_paid), price(l.use_offer), price(l.worth), price(l.fetches), short(some(l.used.to_f64())), short(some(l.stored.to_f64())), who.join(", "),
             if b.passed[0] > 0.0 { format!(" (of dealers {})", short(some(b.passed[0]))) } else { String::new() });
     }
 }

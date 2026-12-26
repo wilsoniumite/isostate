@@ -59,6 +59,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "an ironworks that did better than its founder's sums makes others think of one, and of anything else a little less", run: a_success_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
     Smoke { name: "nothing stands for a year at a hundred times what it costs to make while hardly any of it is sold", run: no_mad_prices },
+    Smoke { name: "no good goes round among merchants for a year beyond what its users pay and use", run: no_echo },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -740,6 +741,31 @@ fn no_mad_prices() -> Result<String, String> {
     if !mad.is_empty() { return Err(mad.join("\n")); }
     let dearest = super::dear::stands(&world, &facts, &first).into_iter().next().ok_or("nothing is sold")?;
     Ok(format!("after {YEARS} years the dearest beside its cost is {} at {:.0} times that", facts.goods[dearest.good].name, dearest.times()))
+}
+
+/// The alarm that was missing when rye went from four pounds a tonne to eight hundred, and every buyer was a merchant who sold it to the next. Merchants may buy
+/// of one another as often as they like, as long as somebody uses it in the end.
+fn no_echo() -> Result<String, String> {
+    const YEARS: i32 = 2;
+    let setup = common()?.starting(Start::HalfSettled);
+    world::echo::listen();
+    let mut world = begun(&setup)?;
+    world::echo::sums();
+    let facts = setup.facts.clone();
+    let mut last = String::new();
+    for _ in 0..YEARS {
+        let mut year = super::echo::Year::default();
+        loop {
+            let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+            if done.month_end { year.month(&world, &facts); }
+            if world.today().is_year_end() { break; }
+        }
+        let rounds = year.rounds();
+        let bad: Vec<String> = rounds.iter().filter(|r| r.is_echo()).map(|r| r.told(&facts)).collect();
+        if !bad.is_empty() { return Err(bad.join("\n")); }
+        last = rounds.first().map_or("nothing went from one merchant to another".into(), |r| r.told(&facts));
+    }
+    Ok(format!("in the last of {YEARS} years most of all {last}"))
 }
 
 /// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other

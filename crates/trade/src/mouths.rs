@@ -131,3 +131,7 @@ pub(crate) fn post(common: &Common, night: &Night, board: &mut Board) {
 
 /// What a sack goes for in a town, as far as somebody stands behind it who uses it there or further on.
 pub(crate) fn as_far_as_used(l: &WareLine, goes: f64) -> f64 { l.fetches.map_or(goes, |f| goes.min(f.to_f64())) }
+
+/// Of all that merchants buy in a town, the part that does not leave it again: it goes from one shelf to another in the same street, and neither of them has a
+/// customer more for it.
+pub(crate) fn stays_here(l: &WareLine) -> f64 { if l.carried.is_some() { (1.0 - l.went.to_f64() / l.carried.to_f64()).clamp(0.0, 1.0) } else { 0.0 } }
