@@ -427,3 +427,30 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
         weight: (now.to_f64() / usual.to_f64().max(1e-6) / 2.0) as f32,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A town that has always sold four horses a month at ten pounds, and then for two years a hundredth of one in a week at four thousand.
+    #[test]
+    fn a_hundredth_of_a_horse_is_no_price() {
+        let mut town = OfTown { cells: vec![Cell::default()], since: vec![Since::default()], year: vec![0], ..OfTown::default() };
+        let mut line = WareLine::default();
+        let mut sells = |line: &mut WareLine, week: i32, sold: f64, pounds: f64| {
+            let m = Met { price: Some(Price::from_f64(pounds)), sold: Amount::from_f64(sold), offered: Amount::from_f64(sold), ..Met::default() };
+            town.write(line, WareId(0), None, true, &m, Day(week * 7), 15.0, 1.0);
+        };
+        for week in 0..52 { sells(&mut line, week, 1.0, 10.0); }
+        for week in 52..156 { sells(&mut line, week, 0.01, 4000.0); }
+        let all = [line.going, line.told, line.slow, line.long].map(|p| p.map_or(0.0, Price::to_f64));
+        assert!(all.iter().all(|p| *p > 9.0 && *p < 400.0), "after two years of crumbs people go by {all:?}");
+        // And where only crumbs were ever sold, the first of them says no more than the next.
+        let mut line = WareLine::default();
+        let mut town = OfTown { cells: vec![Cell::default()], since: vec![Since::default()], year: vec![0], ..OfTown::default() };
+        let m = |pounds: f64| Met { price: Some(Price::from_f64(pounds)), sold: Amount::from_f64(0.001), offered: Amount::from_f64(0.001), ..Met::default() };
+        town.write(&mut line, WareId(0), None, true, &m(10.0), Day(0), 15.0, 1.0);
+        for week in 1..26 { town.write(&mut line, WareId(0), None, true, &m(4000.0), Day(week * 7), 15.0, 1.0); }
+        assert!(line.slow.is_some_and(|p| p.to_f64() < 400.0), "{:?}", line.slow);
+    }
+}
