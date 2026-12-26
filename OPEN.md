@@ -972,6 +972,9 @@ What each mender said of their own work, before anything had been run. Check in 
   lies still in a country without banks. (e) Coin put by for a works, a firm or a company stays on the site for a year when that stands still. (f) *The same field is let again every week* in some towns (seen with `iso-run coin` on planet 7:
   Swallowcote lets 1.15 million hectares of 116,000 by 1775, nearly all of tract 5049, which has no fields any more). The rents nobody can pay are struck out each month and counted as given up for lost, up to half a million pounds a year. It is older than this piece, and nobody has looked for the cause
   (`fields/owners.rs`, `let_ground`, `let_afresh`).
+  (g) *Coin that goes round makes things dear.* In one life of planet 5 to 1775, with one luck and by the program some hours before the last, food cost twice as much in the 1770s as in 0.15.0 (11.1 times the first price where it was 5.4), fields let for
+  3.4 pounds a hectare where it was 0.9, half the families had less than a month's income in hand where it was one in fifteen, and 283 works ran in 1775 where it was 747; the real wage was the same, wages in all were 5 in 100 higher, and nobody went hungry in either. The silver came four years
+  earlier there. Whether this is luck, the silver or the rule has not been weighed.
 
 ## The look of towns, after the twenty faults of 23 December 2026
 
