@@ -910,6 +910,30 @@ fn by_their_own_measure(world: &World, year: f64, house: f64) -> Result<String, 
     Ok(format!("they would work {would:.0} hours a year and give a house {sweeps:.1} a day"))
 }
 
+/// On the first evening what a works makes fetches what a run costs it, by the works that make it and not by the best way in the whole country. Once it was so for hardly
+/// any: two power stations in three stood still from the first morning, and spinners and bakers made a tenth to a half of what they were asked for.
+fn gets_its_costs(world: &World) -> Result<String, String> {
+    let (mut covered, mut all) = (0.0f64, 0.0f64);
+    let mut short: BTreeMap<String, f64> = BTreeMap::new();
+    for (id, _) in world.board().works.iter() {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Works(id)).into_iter().collect();
+        for (way, gross) in has.iter().filter_map(|(k, x)| Some((k.strip_suffix(".gross")?, *x))) {
+            let of = |what: &str| has.get(&format!("{way}.{what}")).copied().unwrap_or(0.0);
+            let worth = of("wished") * gross;
+            if worth <= 0.0 { continue; }
+            all += worth;
+            if of("brings") >= 0.85 * gross { covered += worth; } else { *short.entry(way.split('.').next().unwrap_or(way).to_string()).or_default() += worth; }
+        }
+    }
+    if all <= 0.0 { return Err("no works stands on the first evening".to_string()); }
+    let mut short: Vec<(String, f64)> = short.into_iter().collect();
+    short.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let worst = short.iter().take(8).map(|(name, x)| format!("{name} {:.1}", 100.0 * x / all)).collect::<Vec<_>>().join(", ");
+    let part = 100.0 * covered / all;
+    if part < 60.0 { return Err(format!("only {part:.0} in 100 of what works make fetches its cost on the first evening; the most of the rest: {worst}")); }
+    Ok(format!("{part:.0} in 100 of what works make fetches its cost on the first evening (of the rest: {worst})"))
+}
+
 /// No field is let twice: what the farms of a town have on lease is no more than what is farmed there. Tells the largest part of it.
 fn let_once(world: &World) -> Result<f64, String> {
     let mut most = 0.0f64;
@@ -1152,6 +1176,7 @@ fn later() -> Result<String, String> {
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
     let measure = by_their_own_measure(&world, 2650.0, 7.5)?;
+    let costs = gets_its_costs(&world)?;
     if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
     let ideas = known(&world);
@@ -1167,7 +1192,7 @@ fn later() -> Result<String, String> {
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;
     alike(&world, &again)?;
-    Ok(format!("{measure}; {} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{measure}; {costs}; {} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {
