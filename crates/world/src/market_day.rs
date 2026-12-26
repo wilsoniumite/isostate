@@ -151,6 +151,8 @@ pub(crate) struct Hall {
     slips: [Vec<(u32, u32)>; 2],
     pairs: Vec<market::Trusted>,
     days: Vec<i32>,
+    /// What each bid got, and what of that was paid today.
+    had: Vec<(Amount, Coin)>,
     lets: Vec<Coin>,
     let_out: Vec<(Party, Coin)>,
     /// The same by buyer and seller, in their order: how much somebody trusts somebody holds for all that he fetches there today.
@@ -286,6 +288,7 @@ impl Hall {
         };
         if let Ware::Good(good) = kind {
             let costs = (town.index() < sq.board.costs.rows()).then(|| sq.board.costs[(town, good)].cost).flatten().or(sq.board.wares[(town, ware)].slow);
+            crate::echo::note(town, good, &self.asks, &self.bids, &meeting.trades);
             crate::unmet::note(town, ware, sq.day, costs, &self.bids, &meeting.trades);
         }
         let mut met = Met {
@@ -299,7 +302,14 @@ impl Hall {
             offered: self.asks.iter().map(|a| a.amount).sum(),
             next: meeting.next,
             turned_away: meeting.turned_away,
+            ..Met::default()
         };
+        if matches!(kind, Ware::Good(_)) {
+            self.had.clear();
+            self.had.resize(self.bids.len(), (Amount::NONE, Coin::NONE));
+            for t in &meeting.trades { let h = &mut self.had[t.bid]; h.0 += t.amount; if !t.later { h.1 += t.price.of(t.amount); } }
+            met.use_offer = market::use_in_vain(&self.bids, &self.had);
+        }
         if meeting.price.is_none() { return met; }
         let mut coin = Coins::default();
         let first = self.promised.len();
@@ -315,6 +325,7 @@ impl Hall {
                         if !moved.is_some() { continue; }
                         met.sold += moved;
                         if bid.is_to_keep() { met.kept += moved; }
+                        if bid.is_to_use() { met.uses(moved, price); }
                         match self.let_out.binary_search_by_key(&ask.who, |l| l.0) {
                             Ok(n) => self.let_out[n].1 += costs,
                             Err(n) => self.let_out.insert(n, (ask.who, costs)),
@@ -339,6 +350,7 @@ impl Hall {
                     }
                     met.sold += moved;
                     if bid.is_to_keep() { met.kept += moved; }
+                    if bid.is_to_use() { met.uses(moved, price); }
                     self.trades.push(TradeDone { amount: moved, coin: paid, ..done });
                     self.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coin);
                 }

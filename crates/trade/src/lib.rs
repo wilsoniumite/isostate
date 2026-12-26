@@ -46,6 +46,7 @@ mod ice;
 mod legs;
 mod looking;
 mod manger;
+mod mouths;
 mod purses;
 mod rivals;
 mod sack;
@@ -304,6 +305,7 @@ impl Trade {
             if let Some(row) = self.common.rests.get_mut(town) { *row = rests; }
         }
         self.common.ask_at_inns(look);
+        self.common.how_far(look);
     }
 
     fn sweep(&mut self, look: &Look) {
@@ -466,10 +468,13 @@ impl Trade {
                 match (self.seats.get(id).copied(), ware) {
                     (Some(Seat::House(at)), Ware::Good(good)) => {
                         let counter = self.common.counter_h[good];
+                        // Of what other merchants buy here a part leaves the town again, and some of them only put it on a shelf across the street.
+                        let deals = matches!(t.buyer, Party::Merchant(id) if matches!(self.seats.get(id), Some(Seat::House(_))));
+                        let stays = if deals { mouths::stays_here(&common::line(look, t.town, t.ware)) } else { 0.0 };
                         let h = &mut self.houses[at as usize];
                         h.owed += t.later.to_f64() as f32;
                         h.trust.lets = (h.trust.lets - t.later).at_least_none();
-                        h.sold(look, t.town, good, t.amount, if matches!(t.buyer, Party::Group(_)) { counter } else { 0.0 });
+                        h.sold(look, t.town, good, t.amount, stays, if matches!(t.buyer, Party::Group(_)) { counter } else { 0.0 });
                     }
                     (Some(Seat::Carrier(at)), Ware::Good(good)) if Some(good) == self.common.journeys => {
                         self.carriers[at as usize].sold += t.amount.to_f64() as f32;
@@ -600,10 +605,11 @@ impl House {
         }
     }
 
-    fn sold(&mut self, look: &Look, town: TownId, good: GoodId, amount: Amount, counter_h: f32) {
+    fn sold(&mut self, look: &Look, town: TownId, good: GoodId, amount: Amount, stays: f64, counter_h: f32) {
         let Some(d) = self.desk_in(town) else { return };
         if let Ok(s) = self.find(good, d as u8) {
             self.shelves[s].sold += amount.to_f64() as f32;
+            self.shelves[s].passed += (amount.to_f64() * stays) as f32;
             self.shelves[s].stirred = look.day;
         }
         self.desks[d].due[0] += amount.to_f64() as f32 * counter_h;
@@ -732,6 +738,7 @@ impl Part for Trade {
                 (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
             }
         }
+        mouths::post(&self.common, night, board);
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());

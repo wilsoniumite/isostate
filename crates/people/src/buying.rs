@@ -171,7 +171,8 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
             } else {
                 // What is used up: until the next trip, and half of what the larder lacks at this price. Whoever has
                 // more there than he would keep at it eats from that first.
-                let rate = a_year * aisle.season;
+                let whole = if a_year > 0.0 && k.piece > 0.0 { shelf.takes_whole(ctx, g, h, w, (steps.price[n], &steps.at[n], ln_dear), every) } else { 1.0 };
+                let rate = a_year * aisle.season * whole;
                 // Of a street those come this week whose shelf is as low as it gets, and not those who came last week: with the mean of all of them before
                 // its eyes a group bought half of what it used up, until it had none left for the way to the next market. All of 1950 ate up its sugar in ten
                 // weeks and wore out its shirts, and the works that had made both stood still.

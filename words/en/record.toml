@@ -7,6 +7,8 @@
 
 "measure.price" = "Price"
 "tip.measure.price" = "What one costs here at the last market. Everybody who buys that week pays the same: what the last seller needed asks. Where there is no price, nobody sells it."
+"measure.use_price" = "Price paid by users"
+"tip.measure.use_price" = "What people and businesses paid who bought it to use it, on average over recent markets. Merchants who buy it to sell it again are not counted, nor farmers who buy it as seed. If the market price is far above this, it is they who are paying it."
 "measure.cost" = "Cost to make"
 "tip.measure.cost" = "What it would cost to make one here, by the cheapest way known in the town, at the prices of the day."
 "measure.made" = "Made"

@@ -25,6 +25,7 @@
 use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, goes_for, letter_weeks, letters_until, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
+use crate::mouths::as_far_as_used;
 use crate::seasons::lasting;
 use base::*;
 use board::Look;
@@ -183,17 +184,18 @@ impl House {
             // because the rest is on the road still. Else a shelf that has just been begun would be given up
             // before the first cart has come.
             let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
+            let custom = (s.sold - s.passed).max(0.0) as f64;
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
                 // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
                 let asks = if s.tag.0 > 0 { s.tag.to_f64() } else { s.worth as f64 };
-                (s.sold as f64 + common.wanted(&line, asks)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64)
+                (custom + common.wanted(&line, asks)[1] / WEEKS_IN_MONTH / others).max(s.sells as f64 * if s.sold > 0.0 { custom / s.sold as f64 } else { 1.0 })
             } else {
-                s.sold as f64
+                custom
             };
             s.sells += ((seen - s.sells as f64) * look.given(&FOLLOWS)) as f32;
-            s.sold = 0.0;
+            (s.sold, s.passed) = (0.0, 0.0);
         }
 
         crate::stores::lived(look, &mut s, &line);
@@ -216,6 +218,8 @@ impl House {
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),
         }
+        // And whatever the last one gave for it, he asks who will use it.
+        .map(|w| as_far_as_used(&line, w))
         .filter(|w| *w > 0.0)?;
 
         // How many weeks the shelf should last.
@@ -249,7 +253,7 @@ impl House {
         // lie until a harvest is worth what people are used to. A crumb that somebody rich took at a mad price says next to nothing of what a
         // herd of horses would bring (`WareLine::told`).
         let by_season = ahead / (ahead + every_day);
-        let soon = line.told.or(line.price).map_or(worth, |p| maths::lerp(p.to_f64(), worth, by_season));
+        let soon = line.told.or(line.price).map_or(worth, |p| maths::lerp(as_far_as_used(&line, p.to_f64()), worth, by_season));
         s.worth = soon as f32;
         // A good that fetches more than it costs to bring is brought in larger amounts, until
         // it does not. Everybody who sells it here does the same, each to their own part.
@@ -413,7 +417,7 @@ impl House {
                     let much = if trusted { would } else { would.min(most.to_f64() / at.to_f64().max(1e-9)) };
                     out.events.push(crate::house::Event::Bids { town, good, much });
                 }
-                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how | market::TO_KEEP, pledge: None });
+                out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how | market::TO_KEEP | market::TO_SELL, pledge: None });
             }
         }
     }

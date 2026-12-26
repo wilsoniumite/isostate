@@ -604,7 +604,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         if let Some((k, dry)) = order.iter().find(|(k, _)| tf.prices[*k as usize] > 0.0) {
             let good = lay.goods[*k as usize];
             let worth = (tf.prices[*k as usize] * DEARLY).min((bears * *dry as f64) as f32);
-            if worth > 0.0 { tf.wants.push(Want { good, amount: has(good) + wanted / dry * 0.25, worth, day: 0 }); }
+            if worth > 0.0 { tf.wants.push(Want { good, amount: has(good) + wanted / dry * 0.25, worth, day: 0, sows: false }); }
         }
     };
     fodder(tf, &lay.rough, grass, bare, bears[0]);
@@ -648,7 +648,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // A team that stands still costs a day's ploughing, so its feed may cost more than
         // usual, up to the hands' work that it saves.
         let worth = if price > 0.0 { (price * DEARLY as f64).min(saved[lay.good(good).map_or(0, |k| k as usize)] as f64) } else { asks_for(look, tf, good) };
-        if worth > 0.0 { tf.wants.push(Want { good, amount: n, worth: worth as f32, day: 0 }); }
+        if worth > 0.0 { tf.wants.push(Want { good, amount: n, worth: worth as f32, day: 0, sows: false }); }
     }
     keep_teams(look, lay, town, tf, yards);
     stock_up(look, lay, tf);
@@ -669,7 +669,7 @@ fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
         let worth = (tf.breed[h].worth as f64).min(price * DEARLY as f64);
         let good = lay.goods[herd.good as usize];
         if worth <= 0.0 || tf.wants.iter().any(|w| w.good == good) { continue; }
-        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0 });
+        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0, sows: false });
     }
 }
 
@@ -693,7 +693,7 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
         let price = lay.good(good).map(|k| tf.price(k)).filter(|p| *p > 0.0).or_else(|| cost::to_have(look, town, good)).unwrap_or(0.0);
         // Where a beast brings more than it saves here, whoever has one sells it and nobody sends for another.
         let worth = (price as f32 * DEARLY).min(saves);
-        if now < stands && worth > 0.0 && saves >= price as f32 { tf.wants.push(Want { good, amount: now + (stands - now) * TEAMS_A_WEEK, worth, day: 0 }); }
+        if now < stands && worth > 0.0 && saves >= price as f32 { tf.wants.push(Want { good, amount: now + (stands - now) * TEAMS_A_WEEK, worth, day: 0, sows: false }); }
     }
     if there >= 1.0 { return; }
     for job in 0..JOBS {
@@ -744,7 +744,7 @@ fn send_for_machines(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w:
         tf.needs[k] = needs;
         let lacks = needs - tf.fleet[k];
         if lacks > 0.01 && worth > 0.0 {
-            tf.wants.push(Want { good: lay.tool_goods[k], amount: tf.fleet[k] + (lacks * 0.12).max(lacks.min(0.2)), worth, day: 0 });
+            tf.wants.push(Want { good: lay.tool_goods[k], amount: tf.fleet[k] + (lacks * 0.12).max(lacks.min(0.2)), worth, day: 0, sows: false });
         }
     }
 }
@@ -802,7 +802,7 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         tf.backlog += hours;
         let left = wish[n] - there;
         // What it adds to their harvests, and not a share more than it cost last week: that climbed without an end.
-        if prices[n].is_some() && left > 0.0 { tf.wants.push(Want { good, amount: left * 0.25, worth: worth[n] / wish[n], day: 0 }); }
+        if prices[n].is_some() && left > 0.0 { tf.wants.push(Want { good, amount: left * 0.25, worth: worth[n] / wish[n], day: 0, sows: false }); }
     }
     let whole = takes.whole();
     if whole.is_empty() { return; }

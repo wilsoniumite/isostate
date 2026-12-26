@@ -113,6 +113,10 @@ pub struct Quote {
     /// What merchants carried off or would have: whoever hears of a want from afar has to know that it is somebody else who means to bring it on.
     carried: f32,
     to_carry: f32,
+    /// What went to those who use it themselves, what it is worth to them and what it can bring there at the most.
+    to_use: f32,
+    worth: f32,
+    fetches: f32,
     raw: bool,
 }
 
@@ -136,6 +140,9 @@ impl Quote {
             used: a(l.used),
             carried: a(l.carried),
             to_carry: a(l.to_carry),
+            to_use: a(l.to_use),
+            worth: p(l.worth),
+            fetches: p(l.fetches),
             raw: l.raw,
         }
     }
@@ -160,6 +167,9 @@ impl Quote {
             used: a(self.used),
             carried: a(self.carried),
             to_carry: a(self.to_carry),
+            to_use: a(self.to_use),
+            worth: p(self.worth),
+            fetches: p(self.fetches),
             raw: self.raw,
             met: day,
             ..WareLine::default()
@@ -338,6 +348,14 @@ impl Board {
 
     /// A ware in another town as somebody of this living has heard of it here: the last market of which news has
     /// come. In his own town he sees the board itself.
+    ///
+    /// Of a town from which no letters come people hear with the carts that go by way of others, `days` after it was so.
+    pub fn ware_told(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId, days: f64) -> WareLine {
+        if here == there || self.heard_until(here, lives, there).is_some() { return self.ware_heard(here, lives, there, ware); }
+        let meets = self.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        self.hearing.quote(there, ware, self.day - days.max(0.0).ceil() as i32, meets)
+    }
+    /// The same of those from which letters come.
     pub fn ware_heard(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId) -> WareLine {
         if here == there {
             return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };

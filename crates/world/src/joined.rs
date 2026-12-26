@@ -385,7 +385,9 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
                 offered: asks.iter().zip(&asks_in).filter(|(_, at)| **at == n).map(|(a, _)| a.amount).sum(),
                 next: meeting.next,
                 turned_away: meeting.turned_away,
-            },
+                ..Met::default()
+            }
+            .all_used(),
         ));
     }
 }

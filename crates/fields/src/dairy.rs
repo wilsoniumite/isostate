@@ -113,7 +113,7 @@ pub(crate) fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             // What the farms have themselves is in the barn already.
             if lay.good(*g).is_some() { continue; }
             let Some(price) = cost::to_have(look, town, *g) else { continue };
-            tf.wants.push(Want { good: *g, amount: runs * n * SALT_DAYS, worth: (price * 1.35) as f32, day: 0 });
+            tf.wants.push(Want { good: *g, amount: runs * n * SALT_DAYS, worth: (price * 1.35) as f32, day: 0, sows: false });
         }
     }
 }

@@ -184,10 +184,12 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     for t in towns {
         for l in b.wares.row_mut(t) {
             (l.price, l.going, l.told, l.slow, l.next, l.turned_away) = (None, None, None, None, None, None);
-            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
+            (l.use_paid, l.use_offer, l.worth, l.fetches) = (None, None, None, None);
+            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.to_use, &mut l.use_usual, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
         ware("price", &|l, v| l.price = Some(Price::from_f64(v)));
+        ware("use_price", &|l, v| l.use_paid = Some(Price::from_f64(v)));
         ware("made", &|l, v| l.made = month(v));
         ware("used", &|l, v| l.used = month(v));
         ware("sold", &|l, v| l.sold = month(v));

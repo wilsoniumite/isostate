@@ -14,6 +14,13 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Merchants who sold to one another** (26 December, `no_echo`; mended). Rye on planet 7 (small, luck 1) went from 4 to 1,000 pounds a tonne in 1750. Two echoes fed one another. Merchants went by what the last market in the next town had paid, and
+  that was paid by merchants; and the farms, who bought most of it, took it as seed at up to 1,100 pounds a tonne, because they reckoned next year's rye at the mean of those same prices. The market knows now who buys to use a thing, who to sell it again and who to sow it, the
+  board tells what users pay and what a load can bring to users here or in any other town less the way (`trade::mouths`, treaty *Who uses it in the end*), and merchants and seed go by that. Merchants laid out some 76,000 pounds a year for nobody on rye alone, and hundreds now.
+  Farmers had sown six times the rye for it (1,730 tonnes reaped in 1752, and 200 to 300 without the echo). `iso-run echo` lists what goes round, and a smoke test is the alarm. **What is left:** things of which a handful is used in a year (printing presses, pumps, cotton, antimony) still go through five to twenty hands' purchases for each one used, below what users pay and for some hundred pounds a
+  year in all: each merchant takes the last user's price for that of the next. And in January and February seed for spring sowing still costs up to ten times what bread corn does, for a few tonnes, in towns where nobody has kept any.
+* **Forty grams of cabbage** (26 December): a price as a power law of what is wanted has a buyer at any price, so the last vegetables of a season went for 80,000 pounds a tonne in grams. Whoever buys something to eat now buys a whole pound of it, out of what he has for that want until his next trip (`Shelf::takes_whole`). They end
+  near 1,200 (planet 7, small, luck 1); what homes use is the same with and without, on planets 5 and 7 for three years.
 * **A horse at a mad price** (26 December, `mad_prices`; a horse cost 618,791 pounds in Stella's country of 1826). Six causes, each by itself no small thing: farms that looked for one more horse offered none of
   theirs at any price; nineteen of twenty foals were killed for the hide, because all teams that could be had out of a yard counted as unsold; the old country had a third too few mares; feed and teams were
   held at 1.7 times the price of the day; a coach's horse was worth what coaches cost, which is their horses; and drills and hoes could be drawn by horses alone, so a horse was worth the spade beside ten thousand

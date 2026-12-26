@@ -504,6 +504,21 @@ pub struct WareLine {
     /// merchant's shelf (`market::TO_KEEP`).
     pub kept: Amount,
     pub to_keep: Amount,
+    /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
+    /// means to sell it again nor a farmer who sows it (`market::Bid::is_to_use`). What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
+    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those offered in
+    /// earnest who went without, seed among it.
+    pub to_use: Amount,
+    /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
+    pub use_usual: Amount,
+    pub use_paid: Option<Price>,
+    pub use_offer: Option<Price>,
+    /// What another load of it is worth to those who use it here: what they pay, less the waiting and the rot until all that lies here already and is on its
+    /// way is used up. And what it can bring here at the most, to them or to those who use it in another town, less the way there, as far as
+    /// news has come from it (`trade::mouths`). A merchant who asks what a sack fetches goes by no more than that: the last price may have been
+    /// paid by one who hoped to sell it to the next. None where nobody can say yet who uses it.
+    pub worth: Option<Price>,
+    pub fetches: Option<Price>,
     /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
@@ -546,6 +561,11 @@ impl WareLine {
         let costs = costs.filter(|c| *c > 0.0);
         pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
     }
+
+    /// So many pounds, and no more than what those pay who use it here; or, where nobody does, than what it can fetch elsewhere. For whoever thinks
+    /// of a price and would go by a merchant's hopes if he took the last one, or the mean of some years with such hopes in it. What it can fetch is no
+    /// measure where people eat it: that has in it what farmers offer for seed, and a farmer who went by it would go by himself.
+    pub fn as_used(&self, pounds: f64) -> f64 { self.use_paid.or(self.fetches).map_or(pounds, |p| pounds.min(p.to_f64())) }
 
     /// What it has cost here, or `costs` to make where that is more: at that all who go without would buy.
     pub fn was(&self, costs: Option<f64>) -> Option<f64> {
@@ -923,6 +943,8 @@ pub struct OffLand {
     /// in all the year round so many as a stock of it should last.
     pub weeks: f32,
     pub until: f32,
+    /// And how many measures that is, all barns, ricks and stores together.
+    pub lies: f32,
     /// Weeks from one harvest of it to the next; nought for what comes in all the year round.
     pub every: f32,
     /// What the fields of the town are to bear in a year, as they are sown or meant to be sown, with what will be left over of the last, beside what goes in a

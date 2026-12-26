@@ -282,6 +282,8 @@ pub struct Want {
     pub amount: f32,
     pub worth: f32,
     pub day: u8,
+    /// To put it into the ground.
+    pub sows: bool,
 }
 
 impl TownFarm {

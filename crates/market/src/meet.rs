@@ -345,6 +345,24 @@ fn in_earnest(bids: &[Bid], below: i64) -> Option<Price> {
     offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
 }
 
+pub(crate) fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> Option<Price> {
+    let mut offers: Vec<(i64, i64)> = Vec::new();
+    for (bid, (got, paid)) in bids.iter().zip(had).filter(|b| !b.0.is_to_sell()) {
+        let (mut had, mut coin) = (got.0, (bid.spend.0 - paid.0).max(0));
+        for (most, more) in bid.steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
+            let rest = more.0 - had.min(more.0);
+            had -= had.min(more.0);
+            let some = if bid.pays() == crate::NO_TRUST { within(rest, coin, most.0) } else { rest };
+            coin = (coin - costs(some, most.0)).max(0);
+            if some > 0 { offers.push((most.0, some)); }
+        }
+    }
+    offers.sort_unstable_by(|a, b| b.cmp(a));
+    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
+    let mut so_far = 0.0;
+    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
+}
+
 /// The highest price named below a price, by anybody who has coin; or by anybody, where some are trusted.
 fn keenest(bids: &[Bid], below: i64, all: bool) -> Option<Price> {
     bids.iter()

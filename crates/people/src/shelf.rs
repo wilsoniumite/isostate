@@ -53,6 +53,8 @@ pub(crate) fn every(givens: &Givens, part: f64) -> f64 {
     if part * trips * SELDOM > 1.0 { (1.0 / (trips * part)).round().max(1.0) } else { SELDOM }
 }
 
+/// Below this part of what a home spends until the next trip nobody asks what one piece of something costs.
+const SMALL_CHANGE: f64 = 0.005;
 /// Prices for which a buyer works out what it would take, beside the last price seen. Each
 /// stands to the next as the root of two, about.
 pub(crate) const RUNGS: [f64; 4] = [1.97, 1.39, 0.98, 0.69];
@@ -847,6 +849,22 @@ impl Shelf {
         let of_it = least * among.share_least(open, now.miss_least as f64) + more * among.share(open, now.miss as f64);
         let all = least + more;
         (of_it / gives, if all > 0.0 { (of_it / all).min(1.0) } else { 0.0 })
+    }
+
+    /// The part of a group's homes that take a thing at a price of which nobody can have less than one piece until the next trip in `every` years.
+    ///
+    /// By their shares alone a street of three hundred families wants forty grams of the last cabbage at ten thousand pounds a tonne, and forty
+    /// grams of cabbage made the price of the town. Nobody weighs out forty grams, and nobody gives for one dish what he has for the whole table of
+    /// that week. Homes differ in that, so they give it up one after another.
+    pub fn takes_whole(&self, ctx: &Ctx, g: &Group, h: usize, w: usize, (price, among, ln_dear): (f64, &Among, f64), every: f64) -> f64 {
+        let (kit, now) = (ctx.kit, &g.wants[w]);
+        let a_piece = price * kit.goods[h].piece;
+        let homes = g.hearths().max(1e-6);
+        // Of what costs a small part of the week's money a home takes as little or as much as it likes.
+        if a_piece * homes <= f64::from(g.spends) * every * SMALL_CHANGE { return 1.0; }
+        let (least, more) = units(&kit.wants[w], now, g.ln_worth, g.poor, self.needs(kit, w, among.least), among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
+        let on_it = (least * among.least + more * maths::exp(among.ln_more)) * every / homes;
+        if a_piece > on_it { cube(on_it / a_piece) } else { 1.0 }
     }
 
     /// What the homes here would give for something that serves them and is not to be had, or is of

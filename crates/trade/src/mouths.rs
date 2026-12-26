@@ -1,0 +1,145 @@
+//! Who uses it in the end? What another load of a thing can bring, by those who eat it, burn it or build with it, and not by what one merchant
+//! has just given another.
+//!
+//! In the spring of 1750 rye went from four pounds a tonne to eight hundred, and hardly anybody ate any. Each merchant saw what the
+//! last market had paid in the next town, bought and carried it there; and there every buyer was a merchant who had seen the same of the town where it
+//! came from. How *much* a town wanted they had always asked without one another ([`Common::wanted`]). What it *fetched* there they had not.
+//!
+//! A merchant of 1750 had a correspondent in every town he dealt with, who wrote him what millers, maltsters and bakers gave and how much of it lay in
+//! the granaries. Dealers did buy of dealers, and corn went through several hands. But every hand knew of a mouth at the end of the way, and
+//! whoever held more than the town would eat before the harvest knew that it would fall, and sold. So every evening is
+//! reckoned, for all that met that day:
+//!
+//! * what it is **worth** in a town to those who use it there: what they paid ([`WareLine::use_paid`]), and more where many of them went without
+//!   and had offered more, but no more than what was left on the stalls would have cost them; less the waiting and the rot until all is used that lies there already or is on the road and that will not be
+//!   needed before there is new corn;
+//! * and what it can **fetch** there at the most: that, or what it is worth in any other town, as far as news has come from it, less the way there.
+//!
+//! The second is made of the first alone, of all towns, and never of itself. So no hope is fed by a hope, whatever number of hands a load goes
+//! through: a town in the middle, where nobody eats any, pays for it what it is worth at the end of the road less the road. Whatever the markets
+//! say beyond that was paid by somebody who counts on another merchant, and no merchant goes by it (`common::goes_for`, `sack`).
+
+use crate::common::{Common, WEEKS_IN_YEAR};
+use base::*;
+use board::{Board, LivesOn, Look, Night, WareLine};
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+/// The cheapest way from one town to another, by whatever towns lie between: pounds for a tonne, and days on the road.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Far { pub to: TownId, pub tonne: f32, pub days: f32 }
+
+const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
+
+impl Common {
+    /// Every morning, when it is known what carriers ask: from a seventh of the towns, and from every one that is new, the way to all others.
+    pub fn how_far(&mut self, look: &Look) {
+        let towns = self.asked.len();
+        self.far.grow_to(towns, Vec::new());
+        // What it takes from each to those next to it, by whoever does it for least.
+        let next: Vec<Vec<Far>> = self.asked.iter().map(|row| row.iter().enumerate().filter_map(|(to, a)| {
+            let (tonne, days) = a.as_ref()?.least()?;
+            Some(Far { to: TownId::new(to), tonne: tonne as f32, days: days as f32 })
+        }).collect()).collect();
+        let today: Vec<TownId> = (0..towns).map(TownId::new).filter(|t| self.far[*t].is_empty() || (t.0 as i32 - look.day.0).rem_euclid(7) == 0).collect();
+        let found: Vec<Vec<Far>> = today.par_iter().map(|t| all_from(&next, *t)).collect();
+        for (t, far) in today.into_iter().zip(found) { self.far[t] = far; }
+    }
+}
+
+/// The way from one town to all that can be reached, in their order, itself among them.
+fn all_from(next: &[Vec<Far>], from: TownId) -> Vec<Far> {
+    let mut best: Vec<Option<Far>> = vec![None; next.len()];
+    // Pence are fine enough for the order, and whole numbers have one.
+    let mut open = BinaryHeap::from([(Reverse(0i64), Reverse(from.0))]);
+    best[from.index()] = Some(Far { to: from, tonne: 0.0, days: 0.0 });
+    let mut done = vec![false; next.len()];
+    while let Some((_, Reverse(at))) = open.pop() {
+        let at = at as usize;
+        if std::mem::replace(&mut done[at], true) { continue; }
+        let Some(here) = best[at] else { continue };
+        for n in &next[at] {
+            let there = Far { to: n.to, tonne: here.tonne + n.tonne, days: here.days + n.days };
+            if done[n.to.index()] || best[n.to.index()].is_some_and(|b| b.tonne <= there.tonne) { continue; }
+            best[n.to.index()] = Some(there);
+            open.push((Reverse((there.tonne as f64 * 240.0) as i64), Reverse(n.to.0)));
+        }
+    }
+    best.into_iter().flatten().collect()
+}
+
+/// What another load is worth to those who use it in this town: pounds for a measure. None where nobody has bought any to use and nobody asks for it.
+fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
+    let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
+    let offers = pounds(l.use_offer);
+    let pays = match pounds(l.use_paid) {
+        Some(paid) if offers.is_none_or(|o| o <= paid) => paid,
+        // Some went without who had offered more than the others paid. That says as much as they would have bought, beside what the others bought: one man who
+        // would give six hundred pounds for the valve of a pump made everybody send pumps there, a hundred and fifty of which lay unsold in the shops.
+        Some(paid) => {
+            let (lacks, had) = (l.lacking_here().to_f64(), l.to_use.max(l.use_usual).to_f64());
+            let share = if lacks > 0.0 { lacks / (lacks + had) } else { 0.0 };
+            paid * maths::pow(judging::would_pay(offers, Some(paid))?.0 / paid, share)
+        }
+        None => {
+            let costs = (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten().map(Price::to_f64);
+            judging::would_pay(Some(offers?), l.was(costs))?.0
+        }
+    };
+    // Where some was left on the stalls everybody who uses it could have had more of it for that, and did not want it. What was paid in the spring, when every new
+    // printer fitted out his shop, says nothing any more in autumn.
+    let pays = pounds(l.next).map_or(pays, |left| pays.min(left));
+    // What lies there, for how many weeks that is, and when there is more. What stands in shops is sold when it is sold.
+    let (lies, until) = match board.off_land(town, good) {
+        Some(x) => (x.lies as f64, x.until as f64),
+        None => (l.offered.to_f64() / WEEKS_IN_MONTH + common.crowd(town, good).road, 1.0),
+    };
+    let a_week = l.used.max(l.to_use).max(l.use_usual).to_f64() / WEEKS_IN_MONTH;
+    let over = if lies <= 0.0 { 0.0 } else { (lies / a_week.max(1e-12) - until).max(0.0) };
+    let loses = night.givens.get(&cost::WAITING) + calendar::DAYS_IN_YEAR as f64 * night.facts.goods[good].spoils_a_day;
+    Some(pays * maths::exp(-(loses * over / WEEKS_IN_YEAR).min(100.0)))
+}
+
+/// Every evening, when the lines of the day are written.
+pub(crate) fn post(common: &Common, night: &Night, board: &mut Board) {
+    let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).filter(|t| t.index() < board.wares.rows()).collect();
+    let goods: Vec<(GoodId, WareId)> = night.facts.find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| common.deals_in(*g)).collect();
+    let met = |board: &Board, t: TownId, w: WareId| board.wares[(t, w)].met == night.day;
+    let price = |p: Option<f64>| p.map(|p| Price::from_f64(p).max(Price(1)));
+    let all: &Board = board;
+    let worths: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| towns.iter().filter(|t| met(all, **t, *w)).map(|t| (*t, worth(common, night, all, *t, *g, &all.wares[(*t, *w)]))).collect()).collect();
+    for ((_, w), row) in goods.iter().zip(&worths) {
+        for (t, pays) in row { board.wares[(*t, *w)].worth = price(*pays); }
+    }
+    let all: &Board = board;
+    let brings: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| {
+        let today: Vec<TownId> = towns.iter().copied().filter(|t| met(all, *t, *w)).collect();
+        if today.is_empty() { return Vec::new(); }
+        let (pays_t, spoils) = (common.pays_t[*g] as f64, night.facts.goods[*g].spoils_a_day);
+        today.into_iter().map(|t| {
+            let far = common.far.get(t).map_or(&[][..], |f| f.as_slice());
+            let there = far.iter().filter(|f| f.to != t && f.to.index() < all.wares.rows() && !common.is_forbidden(f.to, *g)).filter_map(|f| {
+                let heard = all.ware_told(t, LivesOn::Business, f.to, *w, f.days as f64);
+                // In the first weeks no letter has come yet, and everybody goes by what has been so for years.
+                let worth = heard.worth.or(all.wares[(f.to, *w)].worth.filter(|_| heard == WareLine::default()))?.to_f64();
+                Some(worth * maths::exp(-spoils * f.days as f64) - f.tonne as f64 * pays_t)
+            });
+            let l = &all.wares[(t, *w)];
+            let best = there.chain(l.worth.map(Price::to_f64)).max_by(f64::total_cmp).map(|b| b.max(0.0));
+            // Only merchants have had any of it, and nobody is known who would use it.
+            (t, best.or((l.sold.is_some() && !l.used.is_some()).then_some(0.0)))
+        }).collect()
+    }).collect();
+    for ((_, w), row) in goods.iter().zip(&brings) {
+        for (t, b) in row { board.wares[(*t, *w)].fetches = price(*b); }
+    }
+}
+
+/// What a sack goes for in a town, as far as somebody stands behind it who uses it there or further on.
+pub(crate) fn as_far_as_used(l: &WareLine, goes: f64) -> f64 { l.fetches.map_or(goes, |f| goes.min(f.to_f64())) }
+
+/// Of all that merchants buy in a town, the part that does not leave it again: it goes from one shelf to another in the same street, and neither of them has a
+/// customer more for it.
+pub(crate) fn stays_here(l: &WareLine) -> f64 { if l.carried.is_some() { (1.0 - l.went.to_f64() / l.carried.to_f64()).clamp(0.0, 1.0) } else { 0.0 } }

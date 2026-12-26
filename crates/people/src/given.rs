@@ -57,6 +57,8 @@ base::givens! { pub GIVENS:
     // Going to market
     /// Errands of a household in a week, for everything together. What takes a small part of the purse is bought seldom and more at a time.
     TRIPS = 10.0, "a week", Chosen, "a guess; it also keeps the bids of thirty thousand groups countable";
+    /// Nobody at a stall weighs out less of what is sold by weight.
+    LEAST_WEIGHED_T = 0.00045, "tonnes", Chosen, "a pound of 0.4536 kg; spices and tea went by the ounce, so of what goes so far a week's worth for one head is enough";
     /// Goods half spoiled within so many days are eaten when they are bought.
     FRESH_DAYS = 10.0, "days", Chosen, "a week and a little over";
     /// Of a hunger people have heard from their parents before they live through one: once in so many years a harvest fails, for

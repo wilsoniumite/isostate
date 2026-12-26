@@ -64,6 +64,17 @@ pub(crate) struct Met {
     pub offered: Amount,
     pub next: Option<Price>,
     pub turned_away: Option<Price>,
+    /// Of what was sold, what went to those who use it themselves; the sum of what each paid for a measure, as a logarithm, times the measures; and what
+    /// those of them offered who went without.
+    pub to_use: Amount,
+    pub use_ln: f64,
+    pub use_offer: Option<Price>,
+}
+
+impl Met {
+    pub fn uses(&mut self, much: Amount, price: Price) { self.to_use += much; self.use_ln += much.to_f64() * maths::ln(price.to_f64().max(1e-9)); }
+    /// The whole market went to people who use it at one price, as on the first day and for all that nobody can sell again.
+    pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), use_offer: self.turned_away, ..self } }
 }
 
 /// What happened to goods outside the market.
@@ -91,6 +102,8 @@ struct Cell {
     years: f32,
     /// Pounds that were paid for it by the month, gliding like the figures on the line.
     month: f32,
+    /// What those bought who use it themselves in the last month and in the last year, gliding both, and the logarithm of what they paid for it, times that.
+    uses: [[f32; 2]; 2],
     /// Its price has run up and was told of, and has not come down again.
     ran: bool,
     /// Markets since each figure by the month last had something new.
@@ -146,6 +159,32 @@ impl Cell {
     }
 }
 
+/// Markets in a year that glides.
+const A_YEAR: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
+
+impl Cell {
+    /// One more market: what those pay who use it, by this market, by the month where they bought less at it than they are used to, and by the
+    /// year where that was so in all of the month.
+    fn used(&mut self, had: f64, ln: f64) -> Option<Price> {
+        for (sum, stays) in self.uses.iter_mut().zip([1.0 - 7.0 / 30.0, 1.0 - 1.0 / A_YEAR]) {
+            *sum = [sum[0] * stays as f32 + had as f32, sum[1] * stays as f32 + ln as f32];
+        }
+        let [month, year] = self.uses.map(|u| u.map(|x| x as f64));
+        if year[0] <= 1e-9 { return None; }
+        let a_week = year[0] / A_YEAR;
+        let fill = |sum: [f64; 2], usual: f64, else_ln: f64| { let missing = (usual - sum[0]).max(0.0); (sum[1] + else_ln * missing) / (sum[0] + missing).max(1e-12) };
+        let by_month = fill(month, a_week * 30.0 / 7.0, year[1] / year[0]);
+        Some(Price::from_f64(maths::exp(fill([had, ln], a_week, by_month))).max(Price(1)))
+    }
+    /// What those who use it buy in a month, on the mean of the last year.
+    fn usually_used(&self) -> Amount { Amount::from_f64(self.uses[1][0] as f64 * 30.0 / 7.0 / A_YEAR) }
+    /// On the first day: so much has been bought in every week for years, at one price.
+    fn has_used(&mut self, a_week: f64, price: Price) {
+        let ln = maths::ln(price.to_f64().max(1e-9));
+        self.uses = [30.0 / 7.0, A_YEAR].map(|weeks| [(a_week * weeks) as f32, (a_week * weeks * ln) as f32]);
+    }
+}
+
 /// A figure by the month after one more market.
 fn glide(stood: &mut Amount, new: i64, quiet: &mut u8) {
     *quiet = if new > 0 { 0 } else { quiet.saturating_add(1) };
@@ -191,7 +230,7 @@ impl Figures {
         let theirs = &self.towns[old.index()];
         let ours = OfTown {
             // How large a market is here has yet to be seen.
-            cells: theirs.cells.iter().map(|c| Cell { usual: 0.0, month: 0.0, quiet: [0; MONTHLY], ..*c }).collect(),
+            cells: theirs.cells.iter().map(|c| Cell { usual: 0.0, month: 0.0, uses: Default::default(), quiet: [0; MONTHLY], ..*c }).collect(),
             since: vec![Since::default(); theirs.since.len()],
             year: theirs.year.clone(),
             prices: theirs.prices.clone(),
@@ -238,6 +277,9 @@ impl Figures {
         (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
         line.long = Some(price);
         cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        cell.has_used(sold.min(used), price);
+        (line.to_use, line.use_usual) = (a_month(sold.min(used)), a_month(sold.min(used)));
+        line.use_paid = line.to_use.is_some().then_some(price);
         (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
         // On the evening of the next market every figure lets go of a week of it.
         cell.quiet = [0; MONTHLY];
@@ -368,6 +410,10 @@ impl OfTown {
         // The coin of the month glides as the amounts do, and is gone when they are.
         let (sold, now) = (line.sold.to_f64(), m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
         cell.month = if line.sold.is_some() { cell.month * (1.0 - 7.0 / 30.0) + now as f32 } else { 0.0 };
+        line.use_paid = if good.is_some() { cell.used(m.to_use.to_f64(), m.use_ln) } else { None };
+        line.to_use = if good.is_some() { Amount::from_f64(cell.uses[0][0] as f64) } else { Amount::NONE };
+        line.use_usual = if good.is_some() { cell.usually_used() } else { Amount::NONE };
+        line.use_offer = m.use_offer;
         line.going = line.sold.is_some().then(|| {
             let slow = line.slow.map_or(0.0, Price::to_f64);
             // Of this market's own size there was nothing to compare with the first time.

@@ -229,7 +229,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
                 let y = tf.yards.iter().find(|y| y.kind == kind as u16);
                 let amount = n * y.map_or(0.0, |y| y.runs) * 30.0 + y.and_then(|y| y.owed.iter().find(|o| o.0 == g)).map_or(0.0, |o| o.1);
                 // What the farms grow themselves is in the barn already.
-                if amount > 0.0 && price > 0.0 && lay.good(g).is_none() { tf.wants.push(Want { good: g, amount, worth: (price * offers) as f32, day: 0 }); }
+                if amount > 0.0 && price > 0.0 && lay.good(g).is_none() { tf.wants.push(Want { good: g, amount, worth: (price * offers) as f32, day: 0, sows: false }); }
             }
         }
 

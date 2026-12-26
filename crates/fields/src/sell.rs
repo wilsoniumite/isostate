@@ -187,7 +187,7 @@ fn buys(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId
             store: Some(store),
             steps: [step(1.0, 0.4), step(0.8, 0.3), step(0.62, 0.2), step(0.45, 0.1)],
             spend: coin.share(look.given(&SPEND_SHARE)),
-            days: how,
+            days: how | if w.sows { market::TO_SOW } else { 0 },
             pledge: None,
         };
         out.bid(town, look.facts.ware(Ware::Good(w.good)), bid);

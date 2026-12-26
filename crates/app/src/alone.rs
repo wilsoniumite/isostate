@@ -14,6 +14,7 @@ mod counts;
 mod dear;
 mod dearth;
 mod earlier;
+mod echo;
 mod edits;
 mod fears;
 mod figures;
@@ -101,6 +102,7 @@ static COMMANDS: &[Command] = &[
     towns::TOWNS,
     in_town::STREETS,
     wanted::WANTED,
+    echo::ECHO,
     stuck::STUCK,
     unmade::UNMADE,
     worth::WORTH,

@@ -248,6 +248,11 @@ impl Common {
     }
 }
 
+impl Asked {
+    /// Pounds for a tonne and days, by whoever takes it for least and whenever he has room for it.
+    pub fn least(&self) -> Option<(f64, f64)> { self.carts.iter().flatten().map(|t| (t.places[0].tonne, t.places[0].weeks * 7.0)).min_by(|a, b| a.0.total_cmp(&b.0)) }
+}
+
 impl Taken {
     /// For a measure that pays for so many tonnes and takes up so many: the place on the cart that is worth most to somebody who loses so much a week.
     /// `crumb` is the least that is worth a place, in measures.

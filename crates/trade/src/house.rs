@@ -122,6 +122,9 @@ pub(crate) struct Shelf {
     /// Sold in a week here, gliding; and since the last market day.
     pub sells: f32,
     pub sold: f32,
+    /// Of what was sold since then, what went to a merchant who has it for sale in the same town. That is no custom: with three shelves of pumps in a street
+    /// each sold them to the next, each took what he had sold for what the town uses, and laid in more.
+    pub passed: f32,
     /// How much he put out at his price on the last market day.
     pub put: f32,
     /// What a sack is thought to fetch here, by the last market day.
@@ -310,6 +313,7 @@ impl Shelf {
             buys: false,
             sells: 0.0,
             sold: 0.0,
+            passed: 0.0,
             put: 0.0,
             worth: 0.0,
             tag: Price(0),

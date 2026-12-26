@@ -17,6 +17,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use ui::{El, LinkKind, TextLook};
 use views::Fold;
 
+/// So many times what users pay is worth a line.
+const DEARER: f64 = 1.25;
 /// What merchants say of the price in each town.
 const WHY_DEAR: &str = "merchant.why_dear";
 
@@ -120,6 +122,11 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         ]));
         // A price that is shown is one at which somebody can buy today.
         if r.price.is_none() { out.push(term(c.w("good.nobody_sells"), TextLook::Faint, tip("good.nobody_sells"))); }
+        // Where the last price is well above what its users have paid, merchants are buying it to sell it again, or it has just grown scarce.
+        let users = town.filter(|t| t.index() < c.board().wares.rows()).and_then(|t| c.board().wares[(t, f.find.good_ware[good])].use_paid).map(Price::to_f64);
+        if let (Some(price), Some(users)) = (r.price, users) && f64::from(price) > DEARER * users {
+            out.push(pair(term(c.w("measure.use_price"), TextLook::Body, tip("measure.use_price").figure(c.good_figure(&["use_price"], good, town))), El::Text { text: words.short(users, c.unit_of(figures::PRICE, good)), look: TextLook::Number }));
+        }
     }
     // Why it is no cheaper here. What the other towns say of it stands further down.
     let mut said = c.run.player.card(Thing::Good(good)).map(|card| (*card).clone());
