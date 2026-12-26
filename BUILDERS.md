@@ -209,7 +209,9 @@ after they hear `Call::Opened`.
 
 ## How it should read
 
-Plain words, in the code as on the pages: `works`, `purse`, `shelf`, `reach`. Comments say
+**What the player reads uses the ordinary words of economics** (Stella, 26 December; design page 18): labour, transport, profit, supply, demand, shortage, expensive, average, zero, and *you*. Our own words stay in the code.
+
+Plain words, in the code: `works`, `purse`, `shelf`, `reach`. Comments say
 why, not what. The designer, Stella, reads some of this herself, and so will builders who
 know nothing but what they have just read.
 

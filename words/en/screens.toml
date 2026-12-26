@@ -2135,6 +2135,11 @@
 # ------------------------------------------------------------------ what's new
 
 "new.version" = "Version"
+"new.profit" = "The word profit has been discovered. It had been left over all along."
+"new.hold_ctrl" = "Hold Ctrl and the world shows you where it can be poked."
+"new.supply_met" = "Supply has met demand. They have a column each now, and one between them for how it went."
+"new.mad_line" = "One mad price no longer flattens everybody else's graph. It is given an arrow and asked to wait outside."
+"new.short_cards" = "Cards got shorter. Whatever you miss is one hover away, and it adds up."
 "new.kingdom" = "A horse no longer costs a kingdom. Kingdoms are available separately."
 "new.handcart" = "People have discovered that a cart also moves if you pull it yourself. The horses have asked for no further inventions of this kind and got none."
 "new.oxen_drill" = "Oxen may now pull a seed drill. Nobody had told them they could not; it was only written down that way."
