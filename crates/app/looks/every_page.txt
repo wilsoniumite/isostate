@@ -34,7 +34,7 @@ choose link:largest; check link; shot link
 choose bed:0; check bed; shot bed
 choose idea:pumping_engine; check idea; shot idea
 choose town:largest; at largest 9000
-open people; click "Wants"; check p_wants; shot p_wants
+open people; click "Needs"; check p_wants; shot p_wants
 click "Ages"; check p_ages; shot p_ages
 click "Machines"; check p_machines; shot p_machines
 open money; click "Banks"; check mo_banks; shot mo_banks

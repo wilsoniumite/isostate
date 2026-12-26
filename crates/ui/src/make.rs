@@ -66,6 +66,7 @@ pub(crate) fn is_absent<Act>(el: &El<Act>) -> bool { matches!(el, El::Nothing) }
 fn is_tall<Act>(el: &El<Act>) -> bool {
     match peel(el).0 {
         El::Panel { .. } | El::Scroll { .. } | El::Table(_) | El::Tree(_) | El::Fold { .. } => true,
+        El::Shade { kid, .. } | El::Change { kid, .. } => is_tall(kid),
         El::Row { kids, .. } => kids.iter().any(is_tall),
         El::Column { kids, .. } => {
             let there = kids.iter().filter(|k| !is_absent(k)).count();
@@ -177,6 +178,16 @@ impl<'a> Maker<'a> {
             El::Panel { pad, kid } => {
                 let (kids, needs, same) = self.kids(std::slice::from_ref(&**kid), before, Way::Down);
                 let (form, needs) = fit(Form { pad: [pad * z; 4], ..form }, needs);
+                (self.layouts.settle(old, form, 0, || Say::Nothing, kids, same), needs)
+            }
+            El::Change { kid, .. } => {
+                let (kids, needs, same) = self.kids(std::slice::from_ref(&**kid), before, Way::Down);
+                let (form, needs) = fit(form, needs);
+                (self.layouts.settle(old, form, 0, || Say::Nothing, kids, same), needs)
+            }
+            El::Shade { pad: [side, above], kid, .. } => {
+                let (kids, needs, same) = self.kids(std::slice::from_ref(&**kid), before, Way::Down);
+                let (form, needs) = fit(Form { pad: [side * z, above * z, side * z, above * z], ..form }, needs);
                 (self.layouts.settle(old, form, 0, || Say::Nothing, kids, same), needs)
             }
             El::Scroll { kid, .. } => {

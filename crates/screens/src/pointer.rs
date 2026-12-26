@@ -19,6 +19,8 @@ use ui::{Button, Doing, KeyName};
 
 #[derive(Default)]
 pub(crate) struct Mouse {
+    /// The key for changing things is held.
+    pub changing: bool,
     /// Points from the top left of the window.
     pub at: [f32; 2],
     /// It is in the window. Before it has first been moved nobody knows where it is.
@@ -61,6 +63,7 @@ impl State {
                 Doing::Wheel(by) => self.wheel(by),
                 Doing::Key { key, down, shift, ctrl } => self.key(key, down, shift, ctrl),
                 Doing::Leave => { self.down.clear(); self.mouse.there = false; }
+                Doing::Changing(on) => self.mouse.changing = on,
                 Doing::Typed(_) | Doing::Resized(_) => {}
             }
         }
@@ -240,8 +243,10 @@ impl State {
         run.mover = moving_at(run, spot, moves);
         let thing = run.mover.as_ref().map_or(thing, |m| m.of);
         let thing = meant(&sight, thing);
+        let changing = self.mouse.changing;
         self.act(Act::Choose(thing));
-        if twice { self.act(Act::GoTo(thing)); }
+        // On the map as on a card: with the key for changing held, all that can be changed about the thing.
+        if changing { self.act(Act::ChangeHere(thing, "", None)); } else if twice { self.act(Act::GoTo(thing)); }
     }
 
     /// Puts down what is in the hand.

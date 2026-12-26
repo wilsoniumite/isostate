@@ -19,6 +19,8 @@ pub(crate) const PRICE: &[&str] = &["price"];
 pub(crate) const COST: &[&str] = &["cost"];
 pub(crate) const MADE: &[&str] = &["made"];
 pub(crate) const USED: &[&str] = &["used"];
+pub(crate) const DEMAND: &[&str] = &["demand"];
+pub(crate) const BALANCE: &[&str] = &["balance"];
 /// The share of what was wanted that was not to be had.
 pub(crate) const WANT: &[&str] = &["want"];
 /// Weeks of use in store.

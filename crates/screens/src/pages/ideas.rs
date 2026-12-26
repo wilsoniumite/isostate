@@ -211,6 +211,12 @@ fn tree(c: &Ctx, stands: &[Stand], shown: &[IdeaId], branch: &str) -> El<Act> {
                 faint: matches!(s.state, State::Early(_) | State::Held) || (!branch.is_empty() && i.branch != branch),
                 act: Act::ChooseIdea(*id),
                 tip: Some(about(c, *id, s)),
+                // In a town it is taught or taken away at once, for that is all there is to say; elsewhere its form opens.
+                change: Some(match town {
+                    Some(town) if s.here > 0.0 => (Act::Edit(EditWhat::Unteach { town, idea: *id }), tip("change.unteach").says(Said::new("change.unteach.it").with(Arg::Town(town)).with(Arg::Idea(*id)))),
+                    Some(town) => (Act::Edit(EditWhat::Teach { town, idea: *id }), tip("change.teach").says(Said::new("change.teach.it").with(Arg::Town(town)).with(Arg::Idea(*id)))),
+                    None => (Act::ChangeHere(Thing::Idea(*id), "", None), tip("tools").title(Arg::Idea(*id))),
+                }),
             }
         })
         .collect();

@@ -67,6 +67,12 @@
 
 # In a narrow column of a table, whose head says the rest.
 "unit.pounds_a_year.short" = "£{0}"
+"unit.cubic_metres_a_year.alone" = "{0} m³"
+"unit.of_good_a_year.alone" = "{0}"
+"unit.kilograms_a_year.alone" = "{0} kg"
+"unit.tonnes_a_year.alone" = "{0} t"
+"unit.share_a_year.alone" = "{0}%"
+"unit.pounds_a_year.alone" = "£{0}"
 "unit.pounds_a_tonne_km.short" = "£{0}/tkm"
 "unit.pounds_a_tonne.short" = "£{0}/t"
 "unit.pounds_a_cubic_metre.short" = "£{0}/m³"

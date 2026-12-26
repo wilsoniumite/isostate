@@ -67,6 +67,9 @@ pub enum El<Act> {
     Fill(Box<El<Act>>),
     Sized { wide: Option<f32>, high: Option<f32>, kid: Box<El<Act>> },
     Panel { pad: f32, kid: Box<El<Act>> },
+    /// Darker paper, or none, behind something, with so much room round it: at the sides, and above and below. For every
+    /// other row of a list, for a headline number, for a warning.
+    Shade { pad: [f32; 2], ink: Option<[f32; 4]>, kid: Box<El<Act>> },
     /// Scrolls when it is higher than its place. Remembers where by its id.
     Scroll { id: ElId, kid: Box<El<Act>> },
     /// A long list, of which only the rows in view are made.
@@ -99,6 +102,9 @@ pub enum El<Act> {
     /// six always hang.
     Choices { id: ElId, choices: Vec<(String, Act, bool)>, hang: bool },
     Fold { id: ElId, head: Box<El<Act>>, open_at_first: bool, kid: Box<El<Act>> },
+    /// Something that can be changed where it stands. As long as the key for changing is held, it has a bright edge, a click on
+    /// it does this and nothing else, and its tooltip says what. Without an act it cannot be changed, and the tooltip says why.
+    Change { act: Option<Act>, tip: Tip, kid: Box<El<Act>> },
     Space(f32),
     Rule,
     Nothing,
@@ -166,12 +172,15 @@ pub struct Knot<Act> { pub text: String, pub value: f64, pub act: Option<Act>, p
 #[derive(Clone, Debug)]
 pub struct Tree<Act> { pub id: ElId, pub boxes: Vec<TreeBox<Act>>, pub joins: Vec<(usize, usize)>, pub rows: Vec<String> }
 #[derive(Clone, Debug)]
-pub struct TreeBox<Act> { pub icon: Option<Icon>, pub text: String, pub under: String, pub row: usize, pub fill: f32, pub near: bool, pub faint: bool, pub act: Act, pub tip: Option<Tip> }
+pub struct TreeBox<Act> { pub icon: Option<Icon>, pub text: String, pub under: String, pub row: usize, pub fill: f32, pub near: bool, pub faint: bool, pub act: Act, pub tip: Option<Tip>, pub change: Option<(Act, Tip)> }
 
 /// What the player did, in plain terms; made from the window's events by `app`. Places are in
 /// points of the window. One notch of the wheel away from the player is 1.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Doing { Move([f32; 2]), Press(Button), Release(Button), Wheel(f32), Key { key: KeyName, down: bool, shift: bool, ctrl: bool }, Typed(String), Resized([f32; 2]), Leave }
+pub enum Doing { Move([f32; 2]), Press(Button), Release(Button), Wheel(f32), Key { key: KeyName, down: bool, shift: bool, ctrl: bool }, Typed(String), Resized([f32; 2]), Leave,
+    /// The key for changing things went down or up: Ctrl, or ⌘ on a Mac.
+    Changing(bool),
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Button { Left, Right, Middle }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

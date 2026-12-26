@@ -1,9 +1,12 @@
 //! What is made, and out of what? The ranking of goods, which does here what the
 //! production page does in Factorio, and the families they can be opened by.
 //!
-//! With a town chosen the ranking is that town's. Amounts are by the year, as everywhere.
+//! With a town chosen the ranking is that town's. Amounts are those of the last twelve months: corn is reaped in one
+//! of them and eaten in all, and by the month every harvest good would be short for eleven months and drown the
+//! graph in the twelfth.
 
-use super::timeline::{Wanted, change, graph};
+use super::editing::{change, result};
+use super::timeline::{Wanted, graph_times};
 use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
@@ -29,35 +32,66 @@ pub(crate) struct GoodRow {
     pub inside: f64,
     pub price: Option<f64>,
     pub was: Option<f64>,
-    /// Pounds a year, and tonnes a year, of what is made.
+    /// All that was wanted: what was used, and what was asked for and not to be had.
+    pub demand: f64,
+    pub unmet: f64,
+    /// What one usually costs, in the pounds of the first year. Goods are ranked by this and never by the price of the
+    /// day, so that one that has gone mad does not stand above all others.
+    pub usual: f64,
+    /// By that, pounds a year of what is made; and tonnes a year of it.
     pub value: f64,
     pub weight: f64,
-    /// Share of what people wanted and could not get.
-    pub want: f64,
     pub grown: Option<f64>,
     /// How far it has strayed from its own trend: the change of the last year, less a tenth
     /// of the change of ten.
     pub strayed: Option<f64>,
 }
 
-/// What the rows can be sorted by. The heads of the table name the first few.
-const BY: [(&str, &str); 6] = [
-    ("goods.by.name", "goods.good"),
-    ("goods.by.value", "goods.made_used"),
-    ("goods.by.weight", ""),
-    ("goods.by.growth", ""),
-    ("goods.by.want", "goods.want"),
-    ("goods.by.strayed", ""),
-];
+/// What the rows can be sorted by, by the number of the column. The heads of the table name the first few.
+const BY: [&str; 8] = ["goods.by.name", "term.supply", "term.demand", "term.balance", "term.price", "goods.by.weight", "goods.by.growth", "goods.by.strayed"];
+/// Supply less demand. Whoever clicks its head looks for what is lacking.
+pub(crate) const BALANCE: usize = 3;
 
 /// One measure of every good so many years ago, read from a single page of the record.
 fn everywhere(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> {
     let day = c.day() - years * calendar::DAYS_IN_YEAR;
     if c.record.first().is_none_or(|f| f > day) { return BTreeMap::new(); }
+    on_day(c, names, town, day)
+}
+fn on_day(c: &Ctx, names: &[&str], town: Option<TownId>, day: Day) -> BTreeMap<WareId, f64> {
     let Some(measure) = names.iter().find_map(|n| record::MeasureId::of(n)) else { return BTreeMap::new() };
     let of = town.map_or(At::Region, At::Town);
     let ware = |at: At| match at { At::Ware(w) | At::TownWare(_, w) => Some(w), _ => None };
     c.record.everywhere(measure, of, day).into_iter().filter_map(|(at, v)| Some((ware(at)?, f64::from(v)))).collect()
+}
+
+/// The mean of the twelve months up to so many years ago, by the year. Of the first year, that of the months there are; and
+/// before the first of them is over, nothing.
+fn of_a_year(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> { over_months(c, years, |day| on_day(c, names, town, day)) }
+
+/// The same of one good, in every town.
+pub(crate) fn by_town(c: &Ctx, names: &[&str], ware: WareId) -> BTreeMap<TownId, f64> {
+    let Some(measure) = names.iter().find_map(|n| record::MeasureId::of(n)) else { return BTreeMap::new() };
+    over_months(c, 0, |day| c.record.everywhere(measure, At::Ware(ware), day).into_iter().filter_map(|(at, v)| if let At::TownWare(t, _) = at { Some((t, f64::from(v))) } else { None }).collect())
+}
+
+fn over_months<K: Ord + Copy>(c: &Ctx, years: i32, of: impl Fn(Day) -> BTreeMap<K, f64>) -> BTreeMap<K, f64> {
+    let Some(first) = c.record.first() else { return BTreeMap::new() };
+    let last = c.day().date();
+    // The middle of a month, from which a twelfth of a year always leads into the month before.
+    let last = Day::of(last.year - years, last.month, 15);
+    let mut all: BTreeMap<K, f64> = BTreeMap::new();
+    let mut months = 0;
+    for n in 0..12 {
+        let day = last - n * calendar::DAYS_IN_YEAR / 12;
+        if day.month_count() < first.month_count() { break; }
+        // The month at hand is told when it is over.
+        if n == 0 && years == 0 && !c.record.has_month(day) && c.record.last().is_some_and(|l| l.month_count() < day.month_count()) { continue; }
+        months += 1;
+        for (k, v) in of(day) { *all.entry(k).or_default() += v; }
+    }
+    for v in all.values_mut() { *v /= f64::from(months.max(1)); }
+    all
 }
 
 pub(crate) fn rows(c: &Ctx, town: Option<TownId>) -> std::sync::Arc<Vec<GoodRow>> {
@@ -69,19 +103,19 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<GoodRow> {
     let (b, f) = (c.board(), c.facts());
     let towns: Vec<TownId> = match town { Some(t) => vec![t], None => b.towns_alive().map(|t| t.0).collect() };
     let inside = inside_walls(c, town);
-    let (price_10, made_10) = (everywhere(c, figures::PRICE, town, 10), everywhere(c, figures::MADE, town, 10));
-    let made_1 = everywhere(c, figures::MADE, town, 1);
+    let price_10 = everywhere(c, figures::PRICE, town, 10);
+    let [made, used, demand, unmet] = [figures::MADE, figures::USED, figures::DEMAND, &["unmet"]].map(|m| of_a_year(c, m, town, 0));
+    let (made_1, made_10) = (of_a_year(c, figures::MADE, town, 1), of_a_year(c, figures::MADE, town, 10));
+    let steady = steady(c);
+    let level = c.record.level_on(c.day());
     let mut out = Vec::new();
     for (good, g) in f.goods.iter() {
         let Some(ware) = f.find.good_ware.get(good).copied() else { continue };
-        let (mut made, mut used, mut sold, mut coin, mut short) = (0.0, 0.0, 0.0, 0.0, 0.0);
+        let (mut sold, mut coin) = (0.0, 0.0);
         let mut quoted = Vec::new();
         for t in &towns {
             if t.index() >= b.wares.rows() { continue; }
             let w = &b.wares[(*t, ware)];
-            made += w.made.to_f64();
-            used += w.used.to_f64();
-            short += w.lacking_here().to_f64();
             // What is on sale and has not been sold yet has a price as well: the lowest asked.
             if let Some(p) = w.price.or(w.next) {
                 let n = w.sold.to_f64();
@@ -93,26 +127,40 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<GoodRow> {
         // The mean of what was paid; where nothing changed hands, of what is asked.
         let price = if sold > 0.0 { Some(coin / sold) } else if quoted.is_empty() { None } else { Some(quoted.iter().sum::<f64>() / quoted.len() as f64) };
         let was = price_10.get(&ware).copied();
+        let of = |list: &BTreeMap<WareId, f64>| list.get(&ware).copied().unwrap_or(0.0);
+        let (made, used, demand) = (of(&made), of(&used), of(&demand));
         // What nobody has ever made or sold here is no row. What was once made stays one.
         if made <= 0.0 && used <= 0.0 && price.is_none() && was.is_none() && !made_10.contains_key(&ware) && !once(c, good, town) { continue; }
-        let made = made * MONTHS;
         let grown = made_10.get(&ware).filter(|w| **w > 0.0).map(|w| made / w - 1.0);
+        // One that has only just been thought of has no usual price yet.
+        let usual = steady.get(&ware).copied().or(price.map(|p| p / level)).unwrap_or(0.0);
         let last = made_1.get(&ware).filter(|w| **w > 0.0).map(|w| made / w - 1.0);
         out.push(GoodRow {
             good,
             made,
-            used: used * MONTHS,
-            inside: inside.get(&good).copied().unwrap_or(0.0) * MONTHS,
+            used,
+            inside: (inside.get(&good).copied().unwrap_or(0.0) * MONTHS).min(made),
             price,
             was,
-            value: made * price.unwrap_or(0.0),
+            demand,
+            unmet: of(&unmet),
+            usual,
+            value: made * usual,
             weight: made * g.weight_t,
-            want: if short + sold > 0.0 { short / (short + sold) } else { 0.0 },
             grown,
             strayed: last.zip(grown).map(|(l, g)| l - g / 10.0),
         });
     }
     out
+}
+
+/// What each good usually costs. Asked for once a year, and each month of the first three, so that no rank moves for it
+/// in between. On an earlier day it is the same as today.
+pub(crate) fn steady(c: &Ctx) -> std::sync::Arc<BTreeMap<WareId, f64>> {
+    let (first, last) = (c.record.first().unwrap_or(c.day()), c.record.last().unwrap_or(c.day()));
+    let young = last - first < 3 * calendar::DAYS_IN_YEAR;
+    let when = if young { last.month_count() as u64 + 1_000_000 } else { last.year() as u64 };
+    c.run.worked.steady.get(when, c.run.read.as_ref().map_or(0, |r| u64::from(r.history.0)), || c.record.steady_prices())
 }
 
 /// Was it ever made here? The record tells the first of each good.
@@ -153,7 +201,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let shown: Vec<&GoodRow> = rows.iter().filter(|r| family.is_empty() || c.facts().goods[r.good].family == family).collect();
 
     let head = match town { Some(t) => c.say(&Said::new("goods.of_town").with(Arg::Town(t))), None => c.w("goods.of_region") };
-    let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b.0), Act::Sort(table, n), by.0 == n)).collect();
+    let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b), Act::Sort(table, n), by.0 == n)).collect();
     let families = std::iter::once(String::new())
         .chain(families(c))
         .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
@@ -191,16 +239,57 @@ fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
         .iter()
         .zip(own)
         .filter_map(|(r, ink)| {
-            let figure: Figure = figures::figure(&["made_value"], c.good_at(r.good, town))?;
+            let figure: Figure = c.good_figure(figures::MADE, r.good, town)?;
             Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink, behind: false })
         })
         .collect();
     if wanted.is_empty() { return El::Nothing; }
+    // How much is made of each, by what one usually costs: a line rises when more is made, and not when a price goes mad.
+    let usual: BTreeMap<Figure, f32> = wanted.iter().zip(&top).map(|(w, r)| (w.figure, r.usual as f32)).collect();
+    let mut lines = graph_times(c, wanted, c.run.span, c.run.by_ratio, &|f| usual.get(&f).copied().unwrap_or(1.0));
+    for l in &mut lines.lines { over_a_year(&mut l.points); }
+    lines.unit = Some(Unit::PoundsAYear);
     let spans = [(Some(10), "span.10"), (Some(50), "span.50"), (None, "span.all")];
     column(2.0, vec![
         row(6.0, vec![fill(term(c.w("goods.largest"), TextLook::Faint, tip("goods.largest"))), choices("goods.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect())]),
-        El::Graph { graph: graph(c, wanted, c.run.span, c.run.by_ratio), high: 120.0, pick: Some(|d| Act::ChooseDay(Some(d))) },
+        El::Graph { graph: lines, high: 120.0, pick: Some(|d| Act::ChooseDay(Some(d))) },
     ])
+}
+
+/// Each month as the mean of the twelve that end with it. The points of whole years stay as they are.
+fn over_a_year(points: &mut figures::Points) {
+    let was = points.clone();
+    for n in 1..was.len() {
+        let of_a_month = |n: usize| n > 0 && was[n].0 - was[n - 1].0 < 45;
+        if !of_a_month(n) || was[n].1.is_none() { continue; }
+        // A year that is told as one stands for its twelve months.
+        let (mut sum, mut months) = (0.0, 0);
+        for i in (0..=n).rev() {
+            if months == 12 { break; }
+            let Some(v) = was[i].1 else { break };
+            let many = if of_a_month(i) || i == 0 { 1 } else { 12 - months };
+            sum += v * many as f32;
+            months += many;
+        }
+        points[n].1 = Some(sum / months as f32);
+    }
+}
+
+/// What the four numbers of a good answer when the pointer rests on them, and whether it is short.
+pub(crate) struct Answers { pub supply: ui::Tip, pub demand: ui::Tip, pub balance: ui::Tip, pub price: ui::Tip, pub look: TextLook }
+pub(crate) fn told(c: &Ctx, r: &GoodRow, town: Option<TownId>) -> Answers {
+    let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
+    let about = |word: &'static str| tip(word).title(Arg::Good(r.good));
+    let supply = about("term.supply").figure(c.good_figure(figures::MADE, r.good, town)).part("goods.sold_on", r.made - r.inside, much).part("goods.inside", r.inside, much);
+    let supply = supply.says(Said::new("goods.worth_usually").with(Arg::Number(r.value, Unit::PoundsAYear)));
+    let demand = about("term.demand").figure(c.good_figure(figures::DEMAND, r.good, town)).part("term.used", r.demand - r.unmet, much).part("goods.unmet", r.unmet, much);
+    let over = r.made - r.demand;
+    let balance = about("term.balance").figure(c.good_figure(figures::BALANCE, r.good, town)).part("term.supply", r.made, much).part("term.demand", -r.demand, much).part("term.balance", over, much);
+    // A trifle beside all that is used is no news.
+    let look = if over.abs() < 0.05 * r.demand.max(r.made) { TextLook::Faint } else if over < 0.0 { TextLook::Bad } else { TextLook::Good };
+    let mut price = about("term.price").figure(c.good_figure(figures::PRICE, r.good, town));
+    if let Some(w) = r.was && let Some(p) = r.price { price = price.says(Said::new("goods.ten_years_ago").with(Arg::Number(w, each)).with(Arg::Number(p / w - 1.0, Unit::Share))); }
+    Answers { supply, demand, balance, price, look }
 }
 
 fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usize, bool), family: &str) -> El<Act> {
@@ -210,16 +299,17 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let mut names: Vec<(String, GoodId)> = rows.iter().map(|r| (c.thing(Thing::Good(r.good)), r.good)).collect();
     names.sort();
     let place: BTreeMap<GoodId, f64> = names.iter().enumerate().map(|(n, x)| (x.1, n as f64)).collect();
-    let largest = rows.iter().map(|r| r.made.max(r.used) * r.price.unwrap_or(0.0)).fold(1.0, f64::max);
     let ranked: Vec<Rank<&GoodRow>> = rows
         .into_iter()
         .map(|r| {
             let n = match by.0 {
                 0 => place[&r.good],
-                2 => r.weight,
-                3 => r.grown.unwrap_or(f64::NAN),
-                4 => r.want,
-                5 => r.strayed.map_or(f64::NAN, f64::abs),
+                2 => r.demand * r.usual,
+                BALANCE => (r.made - r.demand) * r.usual,
+                4 => r.price.unwrap_or(f64::NAN),
+                5 => r.weight,
+                6 => r.grown.unwrap_or(f64::NAN),
+                7 => r.strayed.map_or(f64::NAN, f64::abs),
                 _ => r.value,
             };
             // A star keeps a good at the top, whichever way the table is turned.
@@ -230,40 +320,36 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
     let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).0;
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
-        spare(head(c, "", 22.0, false, None), 4),
-        head(c, "goods.good", 126.0, false, Some(Act::Sort(table, 0))),
-        spare(head(c, "goods.made_used", 76.0, false, Some(Act::Sort(table, 1))), 2),
-        head(c, "term.price", 78.0, true, None),
-        spare(head(c, "goods.ten_years", 53.0, true, None), 3),
-        head(c, "term.want", 48.0, true, Some(Act::Sort(table, 4))),
+        spare(head(c, "", 20.0, false, None), 5),
+        spare(head(c, "", 30.0, false, None), 4),
+        head(c, "goods.good", 112.0, false, Some(Act::Sort(table, 0))),
+        head(c, "term.supply", 62.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.demand", 52.0, true, Some(Act::Sort(table, 2))),
+        head(c, "term.balance", 56.0, true, Some(Act::Sort(table, BALANCE))),
+        spare(head(c, "term.price", 72.0, true, Some(Act::Sort(table, 4))), 3),
     ];
+    // In a market goods are given or taken where their number stands. Of the whole region nothing can be set there.
+    let set = |g: GoodId, el: El<Act>| match town { Some(t) => change(c, Thing::Town(t), "goods", Some(crate::act::Pick::Good(g)), el), None => result("change.result.region", el) };
     let rows = rows
         .into_iter()
         .map(|(r, moved)| {
             let g = &f.goods[r.good];
             let gone = r.made <= 0.0;
-            let price = r.price.unwrap_or(0.0);
             let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
-            let bars = tip("goods.made_used")
-                .title(Arg::Good(r.good))
-                .figure(c.good_figure(figures::MADE, r.good, town))
-                .part("term.made", r.made, much)
-                .part("term.used", r.used, much)
-                .part("goods.inside", r.inside, much)
-                .part("term.value", r.value, Unit::PoundsAYear)
-                .part("term.weight", r.weight, Unit::TonnesAYear);
+            // The unit stands once in a row, with the supply.
+            let bare = |n: f64| c.st.words.short(n, Unit::OfGood);
+            let Answers { supply, demand, balance, price, look } = told(c, r, town);
+            let over = r.made - r.demand;
             TableRow {
                 key: g.key,
                 cells: vec![
                     El::Icon { icon: c.icon(if starred(r.good) { "star" } else { "star.off" }), size: 14.0, tip: Some(tip("goods.star")), act: Some(Act::Star(r.good)) },
-                    pictured::filled(c, Thing::Good(r.good), 24.0, El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None }),
-                    column(0.0, vec![
-                        El::Pair { a: (r.made * price / largest).powf(0.4) as f32, b: (r.used * price / largest).powf(0.4) as f32, hatched: if r.made > 0.0 { (r.inside / r.made) as f32 } else { 0.0 } },
-                        term(if gone { c.w("goods.not_made") } else { c.names.amount(r.good, r.made) }, TextLook::Faint, bars),
-                    ]),
-                    term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, tip("term.price").title(Arg::Good(r.good)).figure(c.good_figure(figures::PRICE, r.good, town))),
-                    change(c, r.price, r.was),
-                    if r.want > 0.005 { term(c.num(r.want, Unit::Share), if r.want > 0.1 { TextLook::Bad } else { TextLook::Small }, tip("term.want").title(Arg::Good(r.good)).figure(c.good_figure(figures::WANT, r.good, town))) } else { faint("") },
+                    pictured::filled(c, Thing::Good(r.good), 24.0, El::Nothing),
+                    El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None },
+                    set(r.good, term(if gone { "–".to_string() } else { c.st.words.short(r.made, much) }, TextLook::Number, supply)),
+                    set(r.good, term(bare(r.demand), TextLook::Number, demand)),
+                    term(c.st.words.short_change(over, Unit::OfGood), look, balance),
+                    term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, price),
                 ],
                 act: Some(Act::ChooseGood(r.good)),
                 grey: gone,
@@ -272,7 +358,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             }
         })
         .collect();
-    El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 34.0 })
+    El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 28.0 })
 }
 
 pub(crate) fn head(c: &Ctx, word: &'static str, wide: f32, right: bool, sort: Option<Act>) -> Head<Act> {

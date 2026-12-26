@@ -12,6 +12,8 @@ use base::Unit;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Write {
     Usual,
+    /// By itself beside its name, on a card or in a list: "£61.3M", and never that it is by the year. The heading says so.
+    Alone,
     /// Fits a narrow column: "£867k".
     Short,
     /// The figures alone.
@@ -23,6 +25,8 @@ pub(crate) enum Write {
 impl Words {
     /// A number as people write it: "£1.20", "12,400 t", "3.1%", "1 in 2,000".
     pub fn number(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Usual) }
+    /// The same where it stands by itself beside its name: "£61.3M".
+    pub fn alone(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Alone) }
     /// The same for a narrow place: "£867k", "24.3M".
     pub fn short(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Short) }
     /// Without its unit.
@@ -30,6 +34,11 @@ impl Words {
     /// With a plus or a minus before it, for what has changed: "+4%", "−£31".
     pub fn change(&self, value: f64, unit: Unit) -> String {
         let text = self.number(value, unit);
+        if value > 0.0 && text.chars().any(|c| ('1'..='9').contains(&c)) { format!("+{text}") } else { text }
+    }
+    /// The same for a narrow place: "+1.2k t", "−£31M".
+    pub fn short_change(&self, value: f64, unit: Unit) -> String {
+        let text = self.short(value, unit);
         if value > 0.0 && text.chars().any(|c| ('1'..='9').contains(&c)) { format!("+{text}") } else { text }
     }
     /// As it stands beside a graph, where `step` is what lies between two such marks.
@@ -59,16 +68,17 @@ impl Words {
             return format!("{}", value.round() as i64);
         }
         let (size, unit_key) = in_its_measure(value.abs(), unit, how);
-        let short = format!("{unit_key}.short");
-        let unit_key = if how == Write::Short && self.all.contains_key(&short) { &short } else { unit_key };
+        let other = match how { Write::Short => ".short", Write::Alone => ".alone", _ => "" };
+        let other = format!("{unit_key}{other}");
+        let unit_key = if self.all.contains_key(&other) { &other } else { unit_key };
         let figures = match unit {
             Unit::Share | Unit::ShareAYear => {
                 let hundred = size * 100.0;
                 // One in ten thousand is worth saying; one in ten million is nobody.
-                if how == Write::Usual && hundred > 0.0 && hundred < 0.01 {
+                if matches!(how, Write::Usual | Write::Alone) && hundred > 0.0 && hundred < 0.01 {
                     return if value < 0.0 { "−<0.01%".to_string() } else { self.with_unit(unit_key, &format!("<{}", self.grouped("0.01")), size) };
                 }
-                if how == Write::Usual && hundred > 0.0 && hundred < 0.1 {
+                if matches!(how, Write::Usual | Write::Alone) && hundred > 0.0 && hundred < 0.1 {
                     let one_in = self.found("number.one_in", "1 in {0}").replace("{0}", &self.grouped(&plain(two_figures(1.0 / size), 0)));
                     return if value < 0.0 { format!("−{one_in}") } else { one_in };
                 }
@@ -110,10 +120,10 @@ impl Words {
             let places = if n >= 99.95 { 0 } else if n >= 9.995 { 1 } else { 2 };
             self.found(key, usual).replace("{0}", &self.grouped(&trimmed(plain(n, places))))
         };
-        if how == Write::Short {
+        if matches!(how, Write::Short | Write::Alone) {
             if size >= 999_500_000.0 { return large(1e9, "number.b", "{0}bn"); }
             if size >= 999_500.0 { return large(1e6, "number.m", "{0}M"); }
-            if size >= 9_999.5 { return large(1e3, "number.k", "{0}k"); }
+            if size >= 9_999.5 && how == Write::Short { return large(1e3, "number.k", "{0}k"); }
         } else {
             if size >= 1e9 { return large(1e9, "number.billion", "{0} billion"); }
             if size >= 1e6 { return large(1e6, "number.million", "{0} million"); }

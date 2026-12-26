@@ -199,6 +199,7 @@ impl<Act: Clone> Show<'_, Act> {
         self.pen.pale = pale;
         self.reached(id, r);
         self.zone(id, r, Does::Press, b.tip.as_ref());
+        if let Some((act, tip)) = &b.change { self.changeable(Some(act), tip, r, id); }
     }
 
     /// The small round handle under a box: a minus, or how many hang hidden behind it.

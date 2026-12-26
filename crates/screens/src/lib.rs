@@ -57,6 +57,7 @@ mod parts;
 mod pointer;
 mod running;
 mod through;
+mod told;
 mod tool;
 mod twins;
 
@@ -207,6 +208,8 @@ impl Screens {
     pub fn act(&mut self, act: Act) { self.inside.st.act(act); }
     /// The toolkit, to be asked what stands where on the screen.
     pub fn ui(&mut self) -> &mut ui::Ui { &mut self.inside.ui }
+    /// All that is on the pages and in their tooltips, a line of JSON for each text.
+    pub fn told(&self) -> String { self.inside.told() }
     /// The page on show, for a command that opens one by name: "start", "planets", "credits".
     pub fn go_to(&mut self, page: &str) {
         let act = match page {

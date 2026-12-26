@@ -41,6 +41,17 @@ const MONTHS: [&str; 12] = [
     "month.july", "month.august", "month.september", "month.october", "month.november", "month.december",
 ];
 
+/// Signs that no text of ours has: before a key, between it and its phrase, and after that.
+const OPENS: char = '\u{E000}';
+const SAYS: char = '\u{E001}';
+const ENDS: char = '\u{E002}';
+/// Where the text itself begins, behind the keys of marked phrases.
+fn after_marks(text: &str) -> usize {
+    let mut at = 0;
+    while text[at..].starts_with(OPENS) && let Some(n) = text[at..].find(SAYS) { at += n + SAYS.len_utf8(); }
+    at
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Way { Full, Short, Bare, Low, Cap }
 
@@ -65,6 +76,16 @@ impl Words {
     pub fn written(&self) -> String {
         let quoted = |t: &str| toml::Value::String(t.to_string()).to_string();
         self.all.iter().map(|(key, text)| format!("{} = {}\n", quoted(key), quoted(text))).collect()
+    }
+
+    /// Every phrase with its key written into it, so that a text on the screen tells of which phrases it was put
+    /// together. What builds numbers and dates, and what is about grammar, stays as it is.
+    pub fn marked(mut self) -> Words {
+        const PLAIN: [&str; 8] = ["grammar.", "one.", "number.", "unit.", "date.", "month.", "a.", "language."];
+        for (key, text) in &mut self.all {
+            if !PLAIN.iter().any(|p| key.starts_with(p)) { *text = format!("{OPENS}{key}{SAYS}{text}{ENDS}"); }
+        }
+        self
     }
 
     /// The phrase itself. A key without a phrase is shown as the key, so that it is seen
@@ -175,7 +196,7 @@ impl Words {
     /// Does the language write its nouns small inside a sentence, and is this one no name?
     fn lowers(&self, text: &str) -> bool {
         self.all.get("grammar.lower_inside").is_some_and(|y| y == "yes") && {
-            let word = text.split_whitespace().next().unwrap_or("");
+            let word = text[after_marks(text)..].split_whitespace().next().unwrap_or("").trim_end_matches(ENDS);
             // "PVC", "X-rays" and "AI work" keep their capitals, and so does Portland cement.
             word.chars().nth(1).is_none_or(char::is_lowercase)
                 && !self.all.get("grammar.proper").is_some_and(|p| p.split_whitespace().any(|w| w == word))
@@ -241,6 +262,9 @@ fn gather(before: &str, table: &toml::Table, all: &mut BTreeMap<String, String>)
 
 /// Is what comes next the beginning of a sentence or a label?
 fn begins(so_far: &str) -> bool {
+    // Behind a mark that has just been opened nothing has been said yet.
+    let so_far = so_far.trim_end_matches(ENDS);
+    let so_far = if so_far.ends_with(SAYS) { &so_far[..so_far.rfind(OPENS).unwrap_or(0)] } else { so_far };
     so_far.trim_end().chars().next_back().is_none_or(|c| matches!(c, '.' | '!' | '?' | '·' | '"' | '“'))
 }
 
@@ -281,10 +305,12 @@ pub(crate) fn which_form(n: f64, forms: usize) -> usize {
 }
 
 fn with_small(text: &str) -> String {
+    let (marks, text) = text.split_at(after_marks(text));
     let mut c = text.chars();
-    c.next().map_or_else(String::new, |f| f.to_lowercase().chain(c).collect())
+    c.next().map_or_else(String::new, |f| marks.chars().chain(f.to_lowercase()).chain(c).collect())
 }
 fn with_large(text: &str) -> String {
+    let (marks, text) = text.split_at(after_marks(text));
     let mut c = text.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+    c.next().map_or_else(String::new, |f| marks.chars().chain(f.to_uppercase()).chain(c).collect())
 }

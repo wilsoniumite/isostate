@@ -62,6 +62,8 @@ impl<Act: Clone> Show<'_, Act> {
         for n in first..last {
             let (row, moved) = order[n];
             let on = rect(at.x, top + n as f32 * line, at.w - SCROLL_SIDE * z, line);
+            // Every other row on darker paper, so that the eye finds the number that belongs to a name.
+            if n % 2 == 1 { self.pen.fill(on, Look::stripe(), 0.0); }
             self.row(t, &t.rows[row], moved, &wide, on, id);
         }
         self.pen.unclip();
@@ -101,9 +103,9 @@ impl<Act: Clone> Show<'_, Act> {
         let z = self.z;
         let id = mix(table, row.key.0);
         if row.chosen {
-            self.pen.fill(at, Look::tan(), 4.0 * z);
+            self.pen.fill(at, Look::tan_warm(), 4.0 * z);
         } else if row.act.is_some() && self.pointed_at(at) {
-            self.pen.fill(at, Look::sand(), 4.0 * z);
+            self.pen.fill(at, Look::tan(), 4.0 * z);
         }
         if let Some(act) = &row.act {
             self.press(id, act);
@@ -141,6 +143,10 @@ impl<Act: Clone> Show<'_, Act> {
         let middle = |high: f32| rect(x, at.y + (at.h - high.min(at.h)) / 2.0, wide, high.min(at.h));
         match core {
             El::Nothing | El::Space(_) => {}
+            El::Change { act, tip, kid } => {
+                self.cell(kid, at, side, mix(id, 1));
+                self.changeable(act.as_ref(), tip, rect(at.x - z, at.y + 4.0 * z, at.w + 2.0 * z, (at.h - 8.0 * z).max(1.0)), id);
+            }
             El::Text { .. } | El::Term { .. } | El::Link { .. } => self.words_in(core, at, id, Some(side)),
             El::Bar { parts, high } => self.bar(parts, middle(high * z), id),
             El::Pair { a, b, hatched } => self.pair(*a, *b, *hatched, middle(13.0 * z)),

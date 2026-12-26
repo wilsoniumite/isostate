@@ -70,6 +70,11 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     }
     out.extend(pages::maps::pointer(&c));
     if st.put("menu") == "open" { out.push(menu(&c, room.rail)); }
+    if let Some((at, el)) = pages::editing::here(&c) {
+        let (w, high) = (340.0 * k, 330.0 * k);
+        let y = (at[1] + 10.0).min(st.size[1] - high).max(8.0);
+        out.push(place(Rect { x: (at[0] + 10.0).min(st.size[0] - w - 8.0).max(8.0), y, w, h: st.size[1] - y - 8.0 }, panel(el)));
+    }
     out
 }
 

@@ -2,8 +2,9 @@
 //! land, a street, a river; and of something on the move.
 
 use super::cards::{from_its_part, head, story, thing_link};
+use super::editing::{change, result};
 use super::goods::MONTHS;
-use super::timeline::{Wanted, graph, since, town_ink};
+use super::timeline::{Wanted, graph, town_ink};
 use super::{Ctx, pictured, tips};
 use crate::act::{Act, Side};
 use crate::figures;
@@ -89,24 +90,34 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     out.push(body(c.say(&t.why_here)));
 
     let people = c.figure(figures::PEOPLE, At::Town(id));
-    let was = c.ago(people, 10);
-    out.push(pair(term(c.w("term.people"), TextLook::Body, tip("term.people").figure(people)), row(8.0, vec![El::Text { text: c.num(f64::from(t.people), Unit::Count), look: TextLook::Number }, since(c, Some(f64::from(t.people)), was)])));
-    // Its market serves those on its land as well.
-    if t.country > 0 { out.push(line(c, "town.country", c.num(f64::from(t.country), Unit::Count), figures::ALL_PEOPLE, At::Town(id))); }
-    if let Some(l) = b.living.get(id) {
-        out.push(line(c, "term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, figures::REAL_WAGE, At::Town(id)));
-        out.push(line(c, "term.lives_to", c.num(f64::from(l.lives_to), Unit::Years), figures::LIVES_TO, At::Town(id)));
-        if l.hungry > 0 { out.push(pair(term(c.w("term.hungry"), TextLook::Body, tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))), El::Text { text: c.num(f64::from(l.hungry), Unit::Count), look: TextLook::Bad })); }
-        if l.hungry > 0 { out.extend(hungry_since(c, id)); }
-        if let Some(p) = b.councils.get(id).map(|x| x.poor).filter(|p| p.lacks >= 1.0) { out.extend(poor(c, &p)); }
-        if let Some((to, share)) = l.goes_to {
-            out.push(pair(term(c.w("town.goes_to"), TextLook::Body, tip("town.goes_to")), row(8.0, vec![thing_link(c, Thing::Town(to)), small(c.num(f64::from(share), Unit::Share))])));
-        }
-        if !l.moved_to.is_empty() {
-            out.push(faint(c.w("town.moved_to")));
-            out.push(column(1.0, l.moved_to.iter().take(3).map(|(t, n)| pair(thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*n) * MONTHS).round(), Unit::Count)))).collect()));
-        }
+    let living = b.living.get(id);
+    let poor_here = b.councils.get(id).map(|x| x.poor).filter(|p| p.lacks >= 1.0);
+    // Who goes without stands before everything else.
+    if let Some(l) = living.filter(|l| l.hungry > 0) {
+        out.push(alert(c.say(&Said::new("town.alert.hungry").with(Arg::Number(f64::from(l.hungry), Unit::Count))), tip("term.hungry").figure(c.figure(figures::HUNGRY, At::Town(id)))));
+        out.extend(hungry_since(c, id));
     }
+    if let Some(p) = &poor_here { out.push(alert(c.say(&Said::new("town.alert.no_bread").with(Arg::Number(f64::from(p.lacks), Unit::Count))), tip("town.no_bread"))); }
+
+    let at = At::Town(id);
+    let ten_years = |about: ui::Tip, now: f64| match c.ago(people, 10).filter(|w| *w > 0.0) { Some(w) => about.says(Said::new("town.ten_years").with(Arg::Number(w, Unit::Count)).with(Arg::Number(now / w - 1.0, Unit::Share))), None => about };
+    let one = |word: &'static str, value: String, about: ui::Tip| tile(c.w(word), value, TextLook::Heading, about);
+    let mut tiles = vec![change(c, Thing::Town(id), "people", None, one("term.people", c.st.words.short(f64::from(t.people), Unit::Count), ten_years(tip("term.people").figure(people), f64::from(t.people))))];
+    // Its market serves those on its land as well.
+    if t.country > 0 { tiles.push(one("town.country", c.st.words.short(f64::from(t.country), Unit::Count), tip("town.country").figure(c.figure(figures::ALL_PEOPLE, at)))); }
+    if let Some(l) = living {
+        tiles.push(result("change.result.town", one("term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, tip("term.real_wage").figure(c.figure(figures::REAL_WAGE, at)))));
+        tiles.push(result("change.result.town", one("town.lives_to", c.num(f64::from(l.lives_to).round(), Unit::Count), tip("term.lives_to").figure(c.figure(figures::LIVES_TO, at)))));
+    }
+    out.push(row(6.0, tiles));
+
+    let mut rows = Vec::new();
+    if let Some(p) = &poor_here { rows.push(poor(c, p)); }
+    if let Some(l) = living {
+        if let Some((to, share)) = l.goes_to { rows.push(pair(term(c.w("town.goes_to"), TextLook::Body, tip("town.goes_to")), row(8.0, vec![thing_link(c, Thing::Town(to)), small(c.num(f64::from(share), Unit::Share))]))); }
+        rows.extend(l.moved_to.iter().take(3).enumerate().map(|(n, (t, many))| pair(if n == 0 { body(c.w("town.moved_to")) } else { El::Nothing }, row(8.0, vec![thing_link(c, Thing::Town(*t)), small(c.num((f64::from(*many) * MONTHS).round(), Unit::Count))]))));
+    }
+    if !rows.is_empty() { out.push(striped(rows)); }
     out.push(hears(c, id));
     if let Some(f) = people { out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("term.people"), figure: f, ink: town_ink(c, id), behind: false }], c.run.span, c.run.by_ratio), high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
 
@@ -130,7 +141,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         let share = |w: &'static str, n: f32| pair(term(c.w(w), TextLook::Small, tip(w)), row(6.0, vec![wide(80.0, gauge(f64::from(n), inks::part(2), 6.0)), small(c.num(f64::from(n), Unit::Share))]));
         out.push(fold("town.council", term(c.w("town.council"), TextLook::Heading, tip("town.council")), false, column(3.0, vec![
             pair(term(c.w("council.rate"), TextLook::Small, tip("council.rate")), small(c.num(f64::from(council.rate), Unit::Share))),
-            pair(term(c.w("council.coin"), TextLook::Small, tip("council.coin")), small(c.num(council.coin.to_f64(), Unit::Pounds))),
+            pair(term(c.w("council.coin"), TextLook::Small, tip("council.coin")), change(c, Thing::Town(id), "coin", Some(crate::act::Pick::Whom(0)), small(c.num(council.coin.to_f64(), Unit::Pounds)))),
             share("council.water", council.water),
             share("council.drains", council.drains),
             share("council.schools", council.schools),
@@ -140,9 +151,8 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     }
 }
 
-/// Those who cannot buy their bread this week, who feeds them and what it costs the others.
-fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
-    let without = pair(term(c.w("town.no_bread"), TextLook::Body, tip("town.no_bread")), El::Text { text: c.num(f64::from(p.lacks), Unit::Count), look: TextLook::Number });
+/// Who feeds those that cannot buy their bread this week, and what it costs the others.
+fn poor(c: &Ctx, p: &board::PoorLine) -> El<Act> {
     let fed = if p.fed >= 1.0 {
         let of = Said::new("town.fed.of").with(Arg::Number(f64::from(p.fed.min(p.lacks)), Unit::Count)).with(Arg::Number(p.gives.to_f64(), Unit::Pounds)).with(Arg::Number(f64::from(p.rate), Unit::Share));
         small(c.say(&of))
@@ -152,7 +162,7 @@ fn poor(c: &Ctx, p: &board::PoorLine) -> Vec<El<Act>> {
         let by_head = c.facts().laws.iter().filter_map(|(id, l)| l.answers.get(laws.get(id)?.answer as usize)).any(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(3.0)));
         El::Text { text: c.w(if by_head { "town.fed.by_head" } else { "town.fed.nobody" }), look: TextLook::Bad }
     };
-    vec![without, pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)]
+    pair(term(c.w("town.fed"), TextLook::Body, tip("town.fed")), fed)
 }
 
 /// Since when a town goes hungry, and why, as it was told when that began. Not who died of it, nor who feeds them.
@@ -179,18 +189,17 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
         goods.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then(a.0.cmp(&b.0)));
         let whole: f64 = goods.iter().map(|g| g.1.0).sum();
         let word = if out { "town.sells" } else { "town.buys" };
-        let mut rows = vec![pair(term(c.w(word), TextLook::Heading, tip(word)), small(c.num(whole * MONTHS, Unit::PoundsAYear)))];
-        if goods.is_empty() { rows.push(small(c.w("town.no_trade"))); }
+        let head = pair(term(c.w(word), TextLook::Heading, tip(word)), small(c.st.words.short(whole * MONTHS, Unit::PoundsAYear)));
+        let mut rows = Vec::new();
         for (g, (coin, with)) in goods.iter().take(5) {
-            let most = with.iter().max_by(|a, b| a.1.total_cmp(b.1)).map(|m| *m.0);
-            let share = c.num(coin / whole.max(1e-9), Unit::Share);
-            rows.push(row(6.0, vec![
-                fill(pictured::good(c, *g)),
-                most.map_or(El::Nothing, |t| thing_link(c, Thing::Town(t))),
-                wide(58.0, row(0.0, vec![spring(), small(share)])),
-            ]));
+            // With whom stands in the tooltip, the largest first.
+            let mut with: Vec<_> = with.iter().collect();
+            with.sort_by(|a, b| b.1.total_cmp(a.1).then(a.0.cmp(b.0)));
+            let about = tip(if out { "town.sends" } else { "town.gets" }).title(Arg::Good(*g)).number(coin * MONTHS, Unit::PoundsAYear);
+            let about = with.iter().take(4).fold(about, |t, w| t.place(Thing::Town(*w.0)));
+            rows.push(row(6.0, vec![fill(pictured::good(c, *g)), term(c.num(coin / whole.max(1e-9), Unit::Share), TextLook::Small, about)]));
         }
-        column(2.0, rows)
+        fill(column(2.0, vec![head, if rows.is_empty() { faint(c.w("town.no_trade")) } else { striped(rows) }]))
     };
     // The gap between what a load fetches here and where it came from, taken together.
     let gap: f64 = b
@@ -203,7 +212,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
             Some((here - there).max(0.0) * f.a_month.to_f64())
         })
         .sum();
-    let mut out = vec![El::Rule, side(true), side(false)];
+    let mut out = vec![El::Rule, row(12.0, vec![side(true), side(false)])];
     if gap > 0.0 { out.push(pair(term(c.w("town.between"), TextLook::Body, tip("town.between")), small(c.num(gap * MONTHS, Unit::PoundsAYear)))); }
     column(6.0, out)
 }
@@ -235,57 +244,75 @@ pub(crate) fn power_word(p: Power) -> &'static str {
 fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     let b = c.board();
     let Some(w) = b.works.get(id) else { return };
-    out.push(head(c, Thing::Works(id), vec![thing_link(c, Thing::Town(w.town)), small(c.say(&Said::new("town.since").with(Arg::Year(w.since.year()))))]));
+    let (t, at) = (Thing::Works(id), At::Works(id));
     let gone = matches!(w.state, WorksState::Cold | WorksState::Derelict | WorksState::Gone);
     let state = state_word(w.state);
-    out.push(row(8.0, vec![term(c.w(state), if gone { TextLook::Bad } else { TextLook::Body }, tip(state)), if w.how_many > 1 { small(c.say(&Said::new("works.together").with(Arg::Number(f64::from(w.how_many), Unit::Count)))) } else { El::Nothing }]));
-    // A thing that has just closed answers as well: when, and why.
-    if gone && let Some(h) = c.so_far().about(Thing::Works(id)).into_iter().rev().find(|h| h.what == board::What::WorksClosed) {
-        out.push(El::Text { text: c.say(&Said::new("works.closed_on").with(Arg::Day(h.day))), look: TextLook::Bad });
-        if let Some(why) = &h.because { out.push(body(c.say(why))); }
-    }
-    for o in &w.makes {
-        let Some(r) = c.facts().recipes.get(o.recipe) else { continue };
-        let good = r.main();
-        out.push(pair(
-            pictured::good(c, good),
-            row(8.0, vec![El::Term { text: c.thing(Thing::Recipe(o.recipe)), look: TextLook::Small, tip: tip("kind.recipe").title(Arg::Recipe(o.recipe)), act: Some(Act::Choose(Thing::Recipe(o.recipe))) }, El::Text { text: c.names.amount(good, f64::from(o.a_month) * MONTHS), look: TextLook::Number }]),
-        ));
-    }
-    out.push(line(c, "term.hands", c.num(f64::from(w.hands), Unit::Count), figures::HANDS, At::Works(id)));
-    out.push(pair(term(c.w("term.busy"), TextLook::Body, tip("term.busy").figure(c.figure(figures::BUSY, At::Works(id)))), row(6.0, vec![wide(90.0, gauge(f64::from(w.busy), inks::navy(), 7.0)), small(c.num(f64::from(w.busy), Unit::Share))])));
-    let earns = El::Text { text: c.num(f64::from(w.earns), Unit::PoundsAYear), look: if w.earns >= 0.0 { TextLook::Good } else { TextLook::Bad } };
-    out.push(pair(term(c.w("term.earns"), TextLook::Body, tip("term.earns").figure(c.figure(figures::EARNS, At::Works(id)))), earns));
-    let power = power_word(w.power);
-    out.push(pair(term(c.w("term.power"), TextLook::Body, tip("term.power")), term(c.w(power), TextLook::Body, tip(power))));
+    let mut under = vec![thing_link(c, Thing::Town(w.town)), small(c.say(&Said::new("town.since").with(Arg::Year(w.since.year()))))];
+    if w.how_many > 1 { under.push(small(c.say(&Said::new("works.together").with(Arg::Number(f64::from(w.how_many), Unit::Count))))); }
+    if !gone { under.push(term(c.w(state), TextLook::Small, tip(state))); }
+    out.push(head(c, t, under));
 
-    // Where materials come from: what it takes, and who sends most of each to this town.
+    // What is wrong with it. A thing that has just closed answers as well: when, and why.
+    let mut wrong = Vec::new();
+    if gone {
+        let closed = c.so_far().about(t).into_iter().rev().find(|h| h.what == board::What::WorksClosed).cloned();
+        wrong.push(alert(closed.as_ref().map_or_else(|| c.w(state), |h| c.say(&Said::new("works.closed_on").with(Arg::Day(h.day)))), tip(state)));
+        if let Some(why) = closed.and_then(|h| h.because) { wrong.push(body(c.say(&why))); }
+    }
+    wrong.extend(super::cards::alerts(c, t));
+    if !wrong.is_empty() { out.push(column(3.0, wrong)); }
+
+    // The four numbers by which one works is held against another, each with what it is made of in its tooltip.
+    let year = super::cards::sum_of(c, t, "works.year");
+    let sales = year.first().map(|l| l.1).filter(|s| *s > 0.0);
+    let earns = f64::from(w.earns);
+    let good_or_bad = |n: f64| if n < 0.0 { TextLook::Bad } else { TextLook::Heading };
+    let profit = year.iter().fold(tip("term.earns").figure(c.figure(figures::EARNS, at)), |t, (w, n, u)| t.part(w.clone(), *n, *u));
+    let margin = tip("term.margin").part("term.earns", earns, Unit::PoundsAYear).part("works.year.sales", sales.unwrap_or(0.0), Unit::PoundsAYear);
+    out.push(row(6.0, vec![
+        result("change.result.works", tile(c.w("term.earns"), c.st.words.short(earns, Unit::PoundsAYear), good_or_bad(earns), profit)),
+        result("change.result.works", tile(c.w("term.margin"), sales.map_or_else(|| "–".to_string(), |s| c.num(earns / s, Unit::Share)), good_or_bad(earns), margin)),
+        change(c, Thing::Town(w.town), "people", None, tile(c.w("term.hands"), c.num(f64::from(w.hands), Unit::Count), TextLook::Heading, tip("term.hands").figure(c.figure(figures::HANDS, at)))),
+        result("change.result.works", tile(c.w("term.busy"), c.num(f64::from(w.busy), Unit::Share), TextLook::Heading, tip("term.busy").figure(c.figure(figures::BUSY, at)))),
+    ]));
+
+    // What goes in on the left and what comes out on the right. Where it comes from and goes to is in the tooltips.
     let mut takes: BTreeMap<GoodId, f64> = BTreeMap::new();
     for o in &w.makes {
         let Some(r) = c.facts().recipes.get(o.recipe) else { continue };
         for (g, n) in &r.takes { *takes.entry(*g).or_default() += f64::from(o.a_month) * MONTHS * n / r.makes[0].1.max(1e-9); }
     }
-    if !takes.is_empty() {
-        out.push(term(c.w("works.takes"), TextLook::Heading, tip("works.takes")));
-        out.push(column(2.0, takes.iter().map(|(g, n)| {
-            let from = b.flows.iter().filter(|f| f.good == *g && f.to == w.town).max_by_key(|f| f.a_month).map(|f| f.from);
-            row(8.0, vec![
-                fill(pictured::good(c, *g)),
-                thing_link(c, Thing::Town(from.unwrap_or(w.town))),
-                small(c.names.amount(*g, *n)),
-            ])
-        }).collect()));
-    }
-    let sent: Vec<TownId> = {
-        let main = w.makes.first().and_then(|o| c.facts().recipes.get(o.recipe)).map(|r| r.main());
-        let mut to: Vec<_> = b.flows.iter().filter(|f| Some(f.good) == main && f.from == w.town).collect();
-        to.sort_by(|x, y| y.a_month.cmp(&x.a_month).then(x.to.cmp(&y.to)));
-        to.iter().take(4).map(|f| f.to).collect()
-    };
-    if !sent.is_empty() {
-        out.push(faint(c.w("works.sends_to")));
-        out.push(row(8.0, sent.iter().map(|t| thing_link(c, Thing::Town(*t))).collect()));
-    }
+    let kept: Vec<(Thing, Said)> = super::cards::said_of(c, t, "works.keeps");
+    let amount = |g: GoodId, n: f64, about: ui::Tip| row(8.0, vec![fill(pictured::good(c, g)), change(c, Thing::Town(w.town), "goods", Some(crate::act::Pick::Good(g)), term(c.names.amount(g, n), TextLook::Number, about))]);
+    let inputs: Vec<El<Act>> = takes
+        .iter()
+        .map(|(g, n)| {
+            let from = b.flows.iter().filter(|f| f.good == *g && f.to == w.town).max_by_key(|f| f.a_month).map_or(w.town, |f| f.from);
+            let mut about = tip("works.input").title(Arg::Good(*g)).says(Said::new("works.input.from").with(Arg::Town(from)));
+            if let Some((_, s)) = kept.iter().find(|k| k.0 == Thing::Good(*g)) { about = about.says(Said::new("works.input.keeps").with(Arg::Name(c.say(s)))); }
+            amount(*g, *n, about.place(Thing::Town(from)))
+        })
+        .collect();
+    let mut gives: BTreeMap<GoodId, f64> = BTreeMap::new();
+    for o in &w.makes { if let Some(r) = c.facts().recipes.get(o.recipe) { *gives.entry(r.main()).or_default() += f64::from(o.a_month) * MONTHS; } }
+    let outputs: Vec<El<Act>> = gives
+        .iter()
+        .map(|(&good, n)| {
+            let mut to: Vec<_> = b.flows.iter().filter(|f| f.good == good && f.from == w.town).collect();
+            to.sort_by(|x, y| y.a_month.cmp(&x.a_month).then(x.to.cmp(&y.to)));
+            let about = tip("works.output").title(Arg::Good(good));
+            let about = if to.is_empty() { about.says(Said::new("works.output.here").with(Arg::Town(w.town))) } else { about.says(Said::new("works.output.to")) };
+            amount(good, *n, to.iter().take(4).fold(about, |t, f| t.place(Thing::Town(f.to))))
+        })
+        .collect();
+    let side = |word: &'static str, rows: Vec<El<Act>>| fill(column(2.0, vec![term(c.w(word), TextLook::Heading, tip(word)), if rows.is_empty() { faint(c.w("works.none")) } else { striped(rows) }]));
+    if !takes.is_empty() || !outputs.is_empty() { out.push(row(12.0, vec![side("works.inputs", inputs), side("works.outputs", outputs)])); }
+
+    let power = power_word(w.power);
+    let ways: std::collections::BTreeSet<RecipeId> = w.makes.iter().map(|o| o.recipe).collect();
+    let mut rows: Vec<El<Act>> = ways.into_iter().map(|recipe| pair(term(c.w("kind.recipe"), TextLook::Body, tip("kind.recipe")), thing_link(c, Thing::Recipe(recipe)))).collect();
+    rows.push(pair(term(c.w("term.power"), TextLook::Body, tip("term.power")), term(c.w(power), TextLook::Body, tip(power))));
+    out.push(striped(rows));
 }
 
 // ---------------------------------------------------------------- ways

@@ -40,11 +40,42 @@ fn tools_of(c: &Ctx, t: Thing) -> Vec<&'static str> {
     }
 }
 
+/// Something that can be changed where it stands, with the key for that held and a click. `what` is the edit, and without one all
+/// there are.
+pub(crate) fn change(c: &Ctx, t: Thing, what: &'static str, pick: Option<Pick>, el: El<Act>) -> El<Act> {
+    let all = tools_of(c, t);
+    if all.is_empty() || (!what.is_empty() && !all.contains(&what)) { return el; }
+    let word = if what.is_empty() { "tools".to_string() } else { format!("tool.{what}") };
+    changing(Some(Act::ChangeHere(t, what, pick)), tip(word).title(Arg::Name(c.w("change.here"))), el)
+}
+/// Something that comes about by itself. With the key held it says what would move it.
+pub(crate) fn result(says: &'static str, el: El<Act>) -> El<Act> { changing(None, tip("change.result").says(Said::new(says)), el) }
+
+/// What fills its row goes on filling it.
+fn changing(act: Option<Act>, tip: ui::Tip, el: El<Act>) -> El<Act> {
+    match el { El::Fill(kid) => El::Fill(Box::new(El::Change { act, tip, kid })), el => El::Change { act, tip, kid: Box::new(el) } }
+}
+
+/// The form beside the pointer, or the list of all that can be changed about the thing.
+pub(crate) fn here(c: &Ctx) -> Option<([f32; 2], El<Act>)> {
+    let t = c.run.tool.as_ref()?;
+    let at = t.at?;
+    let name = if t.what.is_empty() { c.w("tools") } else { c.w(&format!("tool.{}", t.what)) };
+    let head = row(8.0, vec![fill(heading(format!("{name}: {}", c.thing(t.thing)))), mark(c.icon("close"), 14.0, Act::CloseTool, tip("close"))]);
+    let inside = if t.what.is_empty() {
+        let one = |w: &'static str| { let word = format!("tool.{w}"); let text = c.w(&word); (text.clone(), tipped(text, Act::ChangeHere(t.thing, w, None), tip(word))) };
+        flowing(5.0, 44, tools_of(c, t.thing).into_iter().map(one).collect())
+    } else {
+        column(6.0, vec![form(c, t), when(c)])
+    };
+    Some((at, column(6.0, vec![head, inside])))
+}
+
 /// The edits at the foot of a card, folded away, and the one that is open.
 pub(crate) fn tools(c: &Ctx, t: Thing) -> El<Act> {
     let all = tools_of(c, t);
     if all.is_empty() { return El::Nothing; }
-    let open = c.run.tool.as_ref().filter(|x| x.thing == t);
+    let open = c.run.tool.as_ref().filter(|x| x.thing == t && x.at.is_none());
     let buttons = all
         .iter()
         .map(|w| {

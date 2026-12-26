@@ -9,7 +9,7 @@ use crate::graph::{Graph, GraphLine, Tick};
 use crate::hand::{Does, Wish};
 use crate::inside::{Glide, Show};
 use crate::look::{Look, blend, grown, rect, with_alpha};
-use crate::pen::Side;
+use crate::pen::{Point, Side};
 use crate::scale::{Marks, Scale, day_marks, scale_for};
 use crate::spread::spread;
 use crate::stack;
@@ -66,6 +66,7 @@ impl<Act: Clone> Show<'_, Act> {
             self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::faint(), at, Side::Middle);
             return;
         };
+        let hi = if g.stacked { hi } else { held_down(g, &whole, 0, g.from_nought, hi) };
         let (aim, marks) = scale_for(lo, hi, g.by_ratio && !g.stacked, g.from_nought || g.stacked, g.small, at.h / (30.0 * z));
         let scale = self.glide(id, aim);
         // The scales at the right, each with its numbers in the ink of its first line.
@@ -73,6 +74,7 @@ impl<Act: Clone> Show<'_, Act> {
             (1..=g.right.len()).map(|n| {
                 let of = g.right[n - 1];
                 let (lo, hi) = ends_of(g, &whole, n).unwrap_or((0.0, 1.0));
+                let hi = held_down(g, &whole, n, of.from_nought, hi);
                 let (aim, marks) = scale_for(lo, hi, g.by_ratio, of.from_nought, g.small, at.h / (30.0 * z));
                 let ink = g.lines.iter().enumerate().find(|(i, _)| on_scale(g, *i) == n).map_or(Look::faint(), |(_, l)| l.colour);
                 (self.glide(id ^ (n as u64) << 56, aim), self.scale_words(&marks, of.unit), ink, of.unit)
@@ -178,6 +180,10 @@ impl<Act: Clone> Show<'_, Act> {
                     self.pen.disc([f.x(now), of_line(n).y(v)], 5.0 * z, l.colour);
                 }
             }
+        }
+        if !g.stacked && !bare {
+            let units: Vec<Unit> = std::iter::once(unit).chain(right.iter().map(|r| r.3)).collect();
+            self.over_the_top(g, &fields, &units, line_high);
         }
         self.pen.unclip();
 
@@ -295,6 +301,30 @@ impl<Act: Clone> Show<'_, Act> {
         }
     }
 
+    /// An arrow where a line runs out at the top, with how high it goes there.
+    fn over_the_top(&mut self, g: &Graph, fields: &[Field], units: &[Unit], high: f32) {
+        let z = self.z;
+        let mut taken: Vec<(f32, f32)> = Vec::new();
+        for (n, l) in g.lines.iter().enumerate().filter(|(_, l)| !l.faint && !l.dashed) {
+            let on = on_scale(g, n).min(fields.len() - 1);
+            let f = &fields[on];
+            let peak = f.within(&l.points, |p| p.0).iter().filter_map(|p| p.1.map(|v| (p.0, v))).filter(|p| p.0.0 >= f.from && p.0.0 <= f.to).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
+            // The scale may still be gliding: only what is well above it runs out.
+            let Some((day, v)) = peak.filter(|p| p.1 > f.scale.hi * 1.02) else { continue };
+            let x = f.x(day);
+            let text = self.words.short(v as f64, units[on]);
+            let wide = self.pen.wide(&text, TextLook::Faint) + 9.0 * z;
+            let left = x + wide + 4.0 * z > f.at.x + f.at.w;
+            let (from, to) = if left { (x - wide - 4.0 * z, x + 4.0 * z) } else { (x - 4.0 * z, x + wide + 4.0 * z) };
+            let ink = blend(l.colour, Look::brown(), 0.3);
+            self.pen.wedge([x, f.at.y + 5.0 * z], 5.0 * z, Point::Up, ink);
+            if g.small || taken.iter().any(|t| from < t.1 && to > t.0) { continue; }
+            taken.push((from, to));
+            let place = if left { rect(from, f.at.y, wide - 5.0 * z, high) } else { rect(x + 9.0 * z, f.at.y, wide, high) };
+            self.pen.label(&text, TextLook::Faint, ink, place, if left { Side::Right } else { Side::Left });
+        }
+    }
+
     /// Writes the names at the ends of their lines, moved apart where the lines end close
     /// together, each joined to its line where it had to move far.
     fn names(&mut self, mut ends: Vec<End>, f: &Field, wide: f32, high: f32) {
@@ -371,7 +401,7 @@ impl<Act: Clone> Show<'_, Act> {
                 None => value_at(l, day),
             };
             let Some(v) = value else { continue };
-            if !g.stacked {
+            if !g.stacked && v <= fields[of_line(n)].scale.hi {
                 self.pen.disc([x, fields[of_line(n)].y(v)], 5.0 * z, l.colour);
             }
             said.push((l.colour, l.name.clone(), self.words.number(v as f64, units[of_line(n)]), v));
@@ -469,6 +499,63 @@ fn ends_of(g: &Graph, f: &Field, scale: usize) -> Option<(f32, f32)> {
         }
     }
     ends
+}
+
+/// The top of a scale that carries several lines. One of them may run away for a few years, as the price of a thing does
+/// that can hardly be had, and would press all the others flat. So the scale reaches no further than twice the height
+/// that the highest line keeps below for nineteen years in twenty, and what goes beyond runs out at the top.
+///
+/// Twice, because a line that has grown to this day is at its highest today: to cut it off there would be to hide what
+/// one looks for. And each line by itself, because the largest of eight is above the others all the time.
+fn held_down(g: &Graph, f: &Field, scale: usize, from_nought: bool, hi: f32) -> f32 {
+    if g.by_ratio || !from_nought { return hi; }
+    let usual: Vec<f32> = g.lines.iter().enumerate().filter(|(n, l)| on_scale(g, *n) == scale && !l.faint && !l.dashed).filter_map(|(_, l)| usual_height(f.within(&l.points, |p| p.0))).collect();
+    let most = usual.iter().copied().fold(0.0, f32::max);
+    if usual.len() < 2 || most <= 0.0 { hi } else { hi.min(most * 2.0) }
+}
+
+/// What a line keeps below for nineteen days in twenty. A figure of a year counts for a year, and one of a month for a month.
+fn usual_height(points: &[(Day, Option<f32>)]) -> Option<f32> {
+    let days = |n: usize| {
+        let (a, b) = if n > 0 { (n - 1, n) } else { (0, 1.min(points.len() - 1)) };
+        (points[b].0.0 - points[a].0.0).clamp(1, 370) as f32
+    };
+    let mut all: Vec<(f32, f32)> = points.iter().enumerate().filter_map(|(n, p)| Some((p.1.filter(|v| v.is_finite())?, days(n)))).collect();
+    all.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+    let most = all.iter().map(|p| p.1).sum::<f32>() * 0.95;
+    let mut so_far = 0.0;
+    all.iter().find(|p| { so_far += p.1; so_far >= most }).or(all.last()).map(|p| p.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(values: impl Iterator<Item = f32>) -> GraphLine {
+        GraphLine { name: "a".to_string(), points: values.enumerate().map(|(n, v)| (Day(n as i32 * 365), Some(v))).collect(), colour: [0.0; 4], dashed: false, faint: false, wide: 1.0 }
+    }
+    fn top(lines: Vec<GraphLine>) -> f32 {
+        let hi = lines.iter().flat_map(|l| &l.points).filter_map(|p| p.1).fold(0.0, f32::max);
+        let f = Field { at: rect(0.0, 0.0, 100.0, 100.0), from: 0, to: 100 * 365, scale: Scale::UNIT };
+        held_down(&Graph { lines, ..Graph::default() }, &f, 0, true, hi)
+    }
+
+    #[test]
+    fn a_line_that_runs_away_presses_no_other_flat() {
+        let mad = line((0..100).map(|n| if (70..73).contains(&n) { 600_000.0 } else { 40.0 }));
+        assert_eq!(top(vec![mad, line((0..100).map(|_| 30.0))]), 80.0);
+    }
+    #[test]
+    fn a_line_that_grows_to_this_day_is_seen_whole() {
+        assert_eq!(top(vec![line((0..100).map(|n| n as f32)), line((0..100).map(|_| 5.0))]), 99.0);
+        // Three in a hundred a year, for a hundred years.
+        let grown = line((0..100).map(|n| 1.03f32.powi(n)));
+        assert_eq!(top(vec![grown.clone(), line((0..100).map(|_| 1.0))]), grown.points[99].1.unwrap());
+    }
+    #[test]
+    fn a_line_by_itself_is_never_cut() {
+        assert_eq!(top(vec![line((0..100).map(|n| if n == 70 { 600_000.0 } else { 40.0 }))]), 600_000.0);
+    }
 }
 
 /// The points of a line on the screen, in pieces between the gaps. Where there are more

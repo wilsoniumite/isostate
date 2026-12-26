@@ -71,23 +71,27 @@ pub(crate) struct Wanted { pub name: String, pub figure: Figure, pub ink: Ink, p
 
 /// Lines over time with all that every graph has: the ticks of edits and great events, the
 /// year looked at, the other history dashed, and round it the shade of chance.
-pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: bool) -> Graph {
+pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: bool) -> Graph { graph_times(c, wanted, years, by_ratio, &|_| 1.0) }
+
+/// The same with each line taken so many times: an amount told by what one of it usually costs.
+pub(crate) fn graph_times(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: bool, times: &dyn Fn(Figure) -> f32) -> Graph {
     let to = c.record.last().unwrap_or(c.day());
     let from = years.map(|y| to - y * calendar::DAYS_IN_YEAR);
-    let in_span = |points: &Points| -> Points { points.iter().filter(|p| from.is_none_or(|f| p.0 >= f)).copied().collect() };
+    let in_span = |points: &Points, by: f32| -> Points { points.iter().filter(|p| from.is_none_or(|f| p.0 >= f)).map(|p| (p.0, p.1.map(|v| v * by))).collect() };
     let mut lines = Vec::new();
     let mut shade = None;
     let first = wanted.iter().find(|w| !w.behind).map(|w| w.figure);
     for w in &wanted {
-        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.line(w.figure)), colour: if w.behind { inks::faint(inks::grey(), 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
+        let by = times(w.figure);
+        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.line(w.figure), by), colour: if w.behind { inks::faint(inks::grey(), 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
         if w.behind { continue; }
         if let Some(other) = c.line_beside(w.figure) {
-            lines.push(GraphLine { name: String::new(), points: in_span(&other), colour: w.ink, dashed: true, faint: false, wide: 1.5 });
+            lines.push(GraphLine { name: String::new(), points: in_span(&other, by), colour: w.ink, dashed: true, faint: false, wide: 1.5 });
         }
         // One shade is enough to read; it goes with the first line.
         if shade.is_none() && Some(w.figure) == first {
             let spread = c.shade(w.figure);
-            if spread.len() > 1 { shade = Some(Shade { points: spread.into_iter().filter(|p| from.is_none_or(|f| p.0 >= f)).collect(), colour: inks::faint(w.ink, 0.16) }); }
+            if spread.len() > 1 { shade = Some(Shade { points: spread.into_iter().filter(|p| from.is_none_or(|f| p.0 >= f)).map(|p| (p.0, p.1 * by, p.2 * by)).collect(), colour: inks::faint(w.ink, 0.16) }); }
         }
     }
     let measure = first.map(|f| (f.measure.measure(), f.measure.unit_at(f.at, c.facts())));
@@ -126,7 +130,7 @@ pub(crate) fn small_graph(c: &Ctx, figure: Figure) -> Graph {
 /// What can be drawn for what is chosen. The first is shown until another is picked.
 fn measures(c: &Ctx) -> Vec<(&'static str, &'static [&'static str])> {
     if c.run.choice.good.is_some() {
-        vec![("term.price", figures::PRICE), ("term.made", figures::MADE), ("term.used", figures::USED), ("term.cost", figures::COST), ("term.want", figures::WANT), ("term.stores", figures::STORES)]
+        vec![("term.price", figures::PRICE), ("term.supply", figures::MADE), ("term.demand", figures::DEMAND), ("term.balance", figures::BALANCE), ("term.cost", figures::COST), ("term.want", figures::WANT), ("term.stores", figures::STORES)]
     } else {
         vec![("term.people", figures::PEOPLE), ("term.real_wage", figures::REAL_WAGE), ("term.wage", figures::WAGE), ("term.income", figures::INCOME), ("term.lives_to", figures::LIVES_TO), ("term.schooled", figures::SCHOOLED), ("term.hungry", figures::HUNGRY)]
     }

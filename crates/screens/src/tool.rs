@@ -18,6 +18,8 @@ pub(crate) struct Tool {
     pub thing: Thing,
     /// Which of the edits that stand on such a card: "coin", "goods", "teach".
     pub what: String,
+    /// Where on the screen its form stands, if it was opened there and not on the card.
+    pub at: Option<[f32; 2]>,
     pub good: Option<GoodId>,
     pub idea: Option<IdeaId>,
     pub recipe: Option<RecipeId>,
@@ -46,6 +48,7 @@ impl Tool {
         Tool {
             thing,
             what,
+            at: None,
             good: None,
             idea: None,
             recipe: None,

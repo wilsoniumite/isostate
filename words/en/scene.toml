@@ -49,8 +49,8 @@
 
 "given.scene.things.given.fields_a_farm" = "Fields to a farm"
 "tip.given.scene.things.given.fields_a_farm" = "One farmstead is drawn for so many fields of the size that is usual there."
-"given.scene.things.given.hands_a_farm" = "Hands to a farm"
-"tip.given.scene.things.given.hands_a_farm" = "No farmstead is drawn for fewer hands than this."
+"given.scene.things.given.hands_a_farm" = "Labour per farm"
+"tip.given.scene.things.given.hands_a_farm" = "No farmstead is drawn for less labour than this."
 
 "given.scene.things.given.leans" = "How flat a bank is"
 "tip.given.scene.things.given.leans" = "The side of a bank or a cutting goes so many metres sideways for each metre up."

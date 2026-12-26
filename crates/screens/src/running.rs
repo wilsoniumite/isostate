@@ -63,6 +63,8 @@ impl<T> Once<T> {
 #[derive(Default)]
 pub(crate) struct Worked {
     pub goods: Once<Vec<pages::goods::GoodRow>>,
+    /// What each good usually costs, for a year at a time.
+    pub steady: Once<BTreeMap<WareId, f64>>,
     pub towns: Once<Vec<pages::towns::TownRow>>,
     pub people: Once<pages::people::Folk>,
     /// All who live here, in town and country, and how many of them in the streets of a town.

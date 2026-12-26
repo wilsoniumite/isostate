@@ -159,11 +159,11 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
         head(c, "folk.who", 142.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 56.0, true, Some(Act::Sort(table, 1))),
-        head(c, "term.wage", 54.0, true, Some(Act::Sort(table, 2))),
-        spare(head(c, "folk.buys", 46.0, true, Some(Act::Sort(table, 3))), 4),
-        spare(head(c, "folk.income", 58.0, true, Some(Act::Sort(table, 4))), 2),
-        spare(head(c, "folk.idle", 46.0, true, Some(Act::Sort(table, 5))), 1),
+        head(c, "term.people", 50.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.wage", 42.0, true, Some(Act::Sort(table, 2))),
+        spare(head(c, "folk.buys", 62.0, true, Some(Act::Sort(table, 3))), 4),
+        spare(head(c, "folk.income", 54.0, true, Some(Act::Sort(table, 4))), 2),
+        spare(head(c, "folk.idle", 54.0, true, Some(Act::Sort(table, 5))), 1),
     ];
     let dash = || "–".to_string();
     // A trade is followed by people who live in one way, nearly always. Only where it is not so

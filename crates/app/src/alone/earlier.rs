@@ -31,7 +31,7 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
     run_to(&player, now)?;
     let out = |name: &str| PathBuf::from(format!("{name}.png"));
     let shelf = game::Shelf { folder: folder.join("no shelf") };
-    let mut walk = Walk::begin(painter, shelf, Settings::default(), [1600, 900], &out)?;
+    let mut walk = Walk::begin(painter, shelf, Settings::default(), [1600, 900], false, &out)?;
     walk.play(player);
     walk.choose("town:largest")?;
     // The largest that a map writes out in full.

@@ -60,6 +60,12 @@ macro_rules! steps_help {
                         land, without pages and names. `roll off` ends it
     glide PLACE METRES SECONDS   moves the eye there as a hand would that never stops: evenly
     words [NAME]        prints all that is written on the screen, under this name
+    ctrl [up]           holds the key for changing things down, or lets go of it
+    put WHAT [WHICH]    turns a tab or a list of a page: `put money.tab banks`
+    edit KIND:NAME EDIT opens the form of an edit on a thing's card: `edit town:largest coin`
+    tree NAME           writes beside the pictures all that the pages and their tooltips say, a line
+                        of JSON for each text, scrolled away or not, with the key of each phrase in it.
+                        In such a walk the texts are marked with their keys: take no pictures
     check               prints what is plainly wrong with it: texts cut or on one another,
                         keys in place of words, whatever is wider than its panel
 "
@@ -109,8 +115,9 @@ struct Roll { bare: bool, taken: usize, out: Sender<(usize, Vec<u8>)>, writer: J
 const A_SECOND: f32 = 30.0;
 
 impl<'a> Walk<'a> {
-    pub fn begin(painter: &'a mut Painter, shelf: Shelf, settings: Settings, size: [u32; 2], out: &'a dyn Fn(&str) -> PathBuf) -> Result<Walk<'a>, String> {
-        let mut screens = Screens::new(shelf, settings, carried::words("en")?, carried::TONGUES);
+    pub fn begin(painter: &'a mut Painter, shelf: Shelf, settings: Settings, size: [u32; 2], marked: bool, out: &'a dyn Fn(&str) -> PathBuf) -> Result<Walk<'a>, String> {
+        let words = carried::words("en")?;
+        let mut screens = Screens::new(shelf, settings, if marked { words.marked() } else { words }, carried::TONGUES);
         screens.ui().note(true);
         screens.hear(Doing::Resized(size.map(|s| s as f32)));
         Ok(Walk { painter, screens, size, out, faults: 0, roll: None })
@@ -207,7 +214,9 @@ impl<'a> Walk<'a> {
 
     pub fn go(&mut self, script: &str) -> Result<(), String> {
         for (n, step) in steps_of(script).into_iter().enumerate() {
-            self.step(&step).map_err(|why| format!("step {} of the script, \"{}\": {why}", n + 1, step.iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" ")))?;
+            let went = self.step(&step).map_err(|why| format!("step {} of the script, \"{}\": {why}", n + 1, step.iter().map(|w| w.0.as_str()).collect::<Vec<_>>().join(" ")));
+            // Whoever reads the words through wants all the others as well.
+            match went { Err(why) if script.contains("tree ") => eprintln!("{why}"), other => other? }
         }
         Ok(())
     }
@@ -368,6 +377,19 @@ impl<'a> Walk<'a> {
                 self.pass(0.05);
                 if let Some(name) = word(1) { println!("== {name}"); }
                 for w in self.screens.ui().written() { println!("{:5.0},{:<5.0} {:?}  {}", w.at.x, w.at.y, w.look, w.text); }
+            }
+            "ctrl" => { self.screens.hear(Doing::Changing(word(1) != Some("up"))); self.pass(0.1); }
+            "put" => { self.screens.act(Act::Put(want(1, "what is chosen")?.to_string(), word(2).unwrap_or("").to_string())); self.settle_soon()?; }
+            "edit" => {
+                let sight = self.sight()?;
+                self.screens.act(Act::EditWith(thing(want(1, "KIND:NAME")?, &sight)?, want(2, "an edit")?.to_string()));
+                self.settle_soon()?;
+            }
+            "tree" => {
+                self.settle()?;
+                let file = (self.out)(want(1, "a name")?).with_extension("jsonl");
+                if let Some(folder) = file.parent() { std::fs::create_dir_all(folder).map_err(|e| format!("{}: {e}", folder.display()))?; }
+                std::fs::write(&file, self.screens.told()).map_err(|e| format!("{}: {e}", file.display()))?;
             }
             "check" => {
                 self.settle()?;

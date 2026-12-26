@@ -22,6 +22,9 @@ fn fact(term: &'static str, value: Value) -> Block {
 }
 fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
 
+/// Of the price of what is made, so much for carriage is worth a warning.
+const DEAR_ROAD: f64 = 0.3;
+
 /// The names of the lines of a sum, in the order of [`crate::prospect::Prospect::lines`].
 const SUM: [&str; 9] = [
     "works.sum.price",
@@ -38,7 +41,7 @@ const SUM: [&str; 9] = [
 fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     let w = all.works.get(id)?;
     let facts = look.facts;
-    let mut out = vec![Block::Heading(Word::new("works.now"))];
+    let mut out = Vec::new();
     out.push(number("works.hands", hands(w, look), Unit::Count));
     out.push(number("works.busy", w.busy(facts), Unit::Share));
     out.extend(crate::masters::card(w, look));
@@ -71,6 +74,12 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         let p = &l.sum.parts;
         let paid = [p.goods, p.fuel, p.wages, p.ground, p.wear, p.waiting, p.carriage].map(|x| -(x as f64));
         let left = price + paid.iter().sum::<f64>();
+        // Bringing it all together takes a good part of what one fetches: no works stands that for long, and nothing else on
+        // its card says why.
+        let road = p.carriage as f64;
+        if price > 0.0 && road > DEAR_ROAD * price {
+            out.push(Block::Fact(Fact { term: Word::new("works.dear_road"), value: Value::Number(road / price, Unit::Share), parts: vec![(Word::new("works.sum.price"), price), (Word::new("works.sum.carriage"), road)], measure: None }));
+        }
         let lines = SUM.iter().map(|s| Word::new(*s)).zip(std::iter::once(price).chain(paid).chain([left])).collect();
         out.push(Block::Sum { term: Word::new("works.a_run"), lines, beside: None, unit: Unit::PoundsEach });
         out.push(number("works.skill", w.skill_of(l), Unit::Share));

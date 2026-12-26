@@ -263,6 +263,12 @@ impl Inside {
         painter.film(&self.st.drawn(&sheet), wide, high)
     }
 
+    /// All that the pages say just now, with what their tooltips would.
+    pub fn told(&self) -> String {
+        let places = self.st.places();
+        crate::told::told(&self.st, &places.iter().map(|p| &p.el).collect::<Vec<_>>())
+    }
+
     /// All of a picture but the painting. Gives what lies over the land, and whether anything
     /// has changed.
     fn go_on(&mut self, dots: f32, seconds: f32) -> (draw::Sheet, bool) {
@@ -635,7 +641,7 @@ impl<'a> Ctx<'a> {
 
     pub fn w(&self, key: &str) -> String { self.st.words.get(key).to_string() }
     pub fn say(&self, said: &Said) -> String { self.st.words.say(said, &self.names) }
-    pub fn num(&self, n: f64, unit: Unit) -> String { self.st.words.number(n, unit) }
+    pub fn num(&self, n: f64, unit: Unit) -> String { self.st.words.alone(n, unit) }
     pub fn thing(&self, thing: Thing) -> String { self.names.thing(thing) }
     pub fn arg(&self, arg: Arg) -> String { self.say(&Said::new("a.name").with(arg)) }
     pub fn icon(&self, key: &str) -> ui::Icon { self.st.icons.find(key) }

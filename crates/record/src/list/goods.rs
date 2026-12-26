@@ -20,6 +20,18 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("sold", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
     // Wanted at the old cost and not to be had.
     Measure::new("short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.short)).nought(),
+    // What those went without who would have used it here: neither merchants who would carry it off, whose customers are counted
+    // in the other town, nor whoever only wants to fill a store and asks for the same again each week.
+    Measure::new("unmet", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| (l.lacking_here() - l.to_keep).at_least_none())).nought(),
+    // All that was wanted here for use. A song and a haircut are used as they are sold, and nobody writes that down a second time.
+    Measure::new("demand", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| {
+        wares(s, |t, w, l| {
+            let gone_at_once = matches!(s.facts.wares[w], Ware::Good(g) if s.facts.goods[g].spoils_a_day > 0.99);
+            let used = if gone_at_once { l.used.max(l.sold) } else { l.used };
+            if let Some(v) = a_year(used + (l.lacking_here() - l.to_keep).at_least_none()) { put(At::TownWare(t, w), v); }
+        });
+    })
+    .nought(),
     // Brought from other towns and sent to them.
     Measure::new("came", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.came)).nought(),
     Measure::new("went", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.went)).nought(),
@@ -42,6 +54,7 @@ pub(super) const LIST: &[Measure] = &[
         wares(s, |t, w, l| if let Some(v) = less(a_year(l.made), a_year(l.used)) { put(At::TownWare(t, w), v); });
     })
     .two("made", "used", less),
+    Measure::new("balance", Unit::OfGoodAYear, TownWares, Sides, Mean, Add, |_, _| {}).two("made", "demand", less),
     // Of all that was wanted, the share that was not to be had.
     Measure::new("want", Unit::Share, TownWares, Even, Mean, Mean, |s, put| {
         wares(s, |t, w, l| if let Some(v) = share(a_year(l.short), a_year(l.sold)) { put(At::TownWare(t, w), v); });
