@@ -76,7 +76,8 @@ pub(crate) struct Rate {
     /// nought where everything becomes cheaper.
     pub dearer: f64,
     /// What a loan has to bring if it is to be better than leaving the coin in the till: the risk of its owners, losses, clerks, the empty till, and what
-    /// another house would give for it. Not what savers would like, nor that a pound will buy less: it buys less in the till as well.
+    /// another house would give for it. Not what savers would like, nor that a pound will buy less: it buys less in the till as well. Without end where a bad year would
+    /// take more than its owners have.
     pub at_least: f64,
 }
 
@@ -231,7 +232,8 @@ impl Bank {
             clerks,
             empty_till,
             dearer: cost::dearer(look),
-            at_least: self.elsewhere * (1.0 - part) + self.patience * geared * part + losses + clerks + empty_till,
+            // Beyond what its owners could make good in a bad year it is other people's coin that he puts at risk, and for that he has to have his whole price.
+            at_least: if geared <= 1.0 { self.elsewhere * (1.0 - part) + self.patience * geared * part + losses + clerks + empty_till } else { f64::INFINITY },
         })
     }
 

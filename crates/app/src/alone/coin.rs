@@ -448,6 +448,13 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         println!("  {:<62}{:>10.0}{:>6.1}{:>8}{:>10.0}{:>10.0}{}", in_words(w), l.coin.to_f64(), 100.0 * l.coin.to_f64() / lies.all().max(1e-9), l.purses, l.still.to_f64(), l.at_bank.to_f64(), if w.may_lie() { "   (may lie there)" } else { "" });
     }
     println!("  stuck: {:.0} pounds, {:.1} in 100 of all coin", lies.stuck(), 100.0 * lies.stuck() / lies.all().max(1e-9));
+    let mut fullest: Vec<(f64, f64, PurseId, Party, TownId)> = world.books().purses().filter(|(_, p)| !p.closed && !world::purses::whose(world.board(), p.owner).may_lie()).map(|(id, p)| (world.books().lay_still(id, world::books::A_YEAR).to_f64(), p.coin.to_f64(), id, p.owner, p.home)).filter(|x| x.0 >= 1.0).collect();
+    fullest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    println!("The purses in which most lies still: pounds that have not gone out for a year, pounds in all, whose, where, and what he reckons with");
+    for (still, coin, _, who, town) in fullest.iter().take(16) {
+        let thinks: String = world.thinks(*who).iter().filter(|t| t.1 != 0.0).take(40).map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.3}") } else { format!(" {n} {x:.0}") }).collect();
+        println!("  {still:>9.0}{coin:>10.0}  {:<20} {:<16}{}", format!("{who:?}"), world.board().towns.get(*town).map_or("", |t| t.name.as_str()), thinks);
+    }
     println!("\nThe banks that are open, with what they reckon with: a loan has to bring at least so much (at_least) to be better than none, and nobody lets it ask more than the law");
     for (id, b) in world.board().banks.iter().filter(|(_, b)| b.serves()) {
         println!("  {:<18}{}", world.board().towns.get(b.town).map_or("", |t| t.name.as_str()), world.thinks(Party::Bank(id)).iter().map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.4}") } else { format!(" {n} {x:.0}") }).collect::<String>());

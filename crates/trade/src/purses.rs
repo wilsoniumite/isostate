@@ -133,6 +133,9 @@ impl House {
                 let season = if s.buys { lasting(look, common.seasons.peak(s.good), self.habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * look.facts.goods[s.good].spoils_a_day) } else { 0.0 };
                 // What is laid in for a winter comes in autumn, and the coin for it has to be there by then.
                 let held = (s.want as f64).max(flows * season).max(s.sells as f64 * s.comes.map_or(0.0, |from| crate::ice::shut_weeks(common, from, self.desks[s.desk as usize].town)));
+                // For a cargo that nobody can bring to where he buys it no coin has to lie ready, only what he has of it counts.
+                let desk = &self.desks[s.desk as usize];
+                let held = if s.buys && held > 0.0 && !cost::is_to_be_had(look, desk.town, s.good) { held.min(desk.store.map_or(0.0, |x| look.books.has(x, s.good).to_f64())) } else { held };
                 held * each as f64
             })
             .sum()

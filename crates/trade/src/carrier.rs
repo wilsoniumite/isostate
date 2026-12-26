@@ -954,9 +954,11 @@ impl Carrier {
         });
 
         // What it lays out in a week, and the vehicles it still wants, stay in the purse. For beasts as much as the cheapest of them that would do: whoever lacks
-        // ten horses at three hundred pounds buys oxen for sixty.
+        // ten horses at three hundred pounds buys oxen for sixty. Not for those that nobody will sell him in the next months: one yard sat on four hundred thousand pounds for horses
+        // that nobody bred, year after year. When there are some he has what a yard keeps, his partners and the bank.
         let a_week = self.lays_out(look, common, needs);
-        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.cheapest(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
+        let on_sale = |g: GoodId| price_of(look, self.town, g).filter(|_| cost::is_to_be_had(look, self.town, g));
+        let lacking: f64 = needs.goods.iter().filter(|(good, _, stands)| *stands > common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).map(|(good, _, stands)| common.manger.cheapest(*good, on_sale).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
         // Without coin the hands go and the horses starve, and all that they would have earned is gone.
         let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
         crate::stores::paid_for(look, &mut self.broke, look.books.can_pay(purse).to_f64(), a_week);
