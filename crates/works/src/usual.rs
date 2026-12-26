@@ -132,6 +132,8 @@ pub struct OldYear {
     could_dig: Vec<f64>,
     /// By town and good: pounds for a measure of current and gas, by the ways in which works make them there ([`Plan::made_at`]).
     made_at: Vec<Vec<f64>>,
+    /// By good: measures of corn that the farms of the country grow in a year beyond what is asked of them ([`OldYear::sow_more`]).
+    barns: Vec<f64>,
     pub harvests: Harvests,
 }
 
@@ -260,6 +262,7 @@ impl OldYear {
             rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
             made_at: none(),
+            barns: vec![0.0; facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
     }
@@ -363,7 +366,29 @@ impl OldYear {
     /// What is asked of the land in a year, by town and good: all that is used and is not made, dug
     /// or left over from anything.
     pub fn asks_of_the_land(&self) -> Vec<Vec<f64>> {
+        let each = 1.0 / self.need.len().max(1) as f64;
+        self.bought_of_the_land().into_iter().map(|town| town.into_iter().zip(&self.barns).map(|(n, more)| n + more * each).collect()).collect()
+    }
+    fn bought_of_the_land(&self) -> Vec<Vec<f64>> {
         self.need.iter().zip(&self.make).zip(&self.beside).map(|((need, make), beside)| need.iter().zip(make).zip(beside).map(|((n, m), b)| (n - m - b).max(0.0)).collect()).collect()
+    }
+
+    /// The farms are to grow so many million kilocalories of corn more in a year, or less, beyond what is asked of them, and never less than that: of each kind that
+    /// keeps and that a house can bake or boil by itself in the measure in which it is wanted.
+    ///
+    /// A country has as many people as its land feeds at [`cost::EATS`] for each, beer, horses and loss counted (`towns::fed`). But its farms grew what
+    /// mills, presses and tables asked for in a year in which every one of them runs. In 1900 the towns were to live on sugar, oil and preserves, and on planet 3 the fields bore 1.18
+    /// million kilocalories a head, a third of a million of them corn. When the mills stood still everybody asked for corn, and at the end of the year it cost six times what it had.
+    pub fn sow_more(&mut self, look: &Look, more: f64) {
+        let facts = look.facts;
+        let food = cost::eaten_at_home(facts);
+        let keeps = |g: GoodId| maths::pow(1.0 - facts.goods[g].spoils_a_day.clamp(0.0, 1.0), 300.0) > 0.6;
+        let corn: Vec<bool> = facts.goods.ids().map(|g| food[g.index()] > 0.0 && keeps(g) && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|x| x.0 == g))).collect();
+        let bought = self.bought_of_the_land();
+        let asked = |g: usize| if corn[g] { bought.iter().map(|t| t[g]).sum::<f64>() } else { 0.0 };
+        let sum: f64 = (0..corn.len()).map(|g| asked(g) * food[g]).sum();
+        let all = (self.barns.iter().zip(&food).map(|(n, f)| n * f).sum::<f64>() + more).max(0.0);
+        self.barns = (0..corn.len()).map(|g| if sum > 0.0 { all * asked(g) / sum } else { 0.0 }).collect();
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
@@ -1134,7 +1159,7 @@ impl<'a> Plan<'a> {
                     wanted,
                     had,
                     at_home,
-                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
+                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0) + self.y.barns[g.index()] / self.towns() as f64)).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     larder,

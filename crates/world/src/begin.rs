@@ -390,9 +390,11 @@ impl World {
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             // In the first rounds the ground may be just as full as it should be of orchards alone, before
-            // anybody has asked for corn. A country whose fields bear not even half of what it eats is
-            // not through.
-            let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
+            // anybody has asked for corn. And a country whose fields bear less than its people eat by the measure by which the years between have let them be so many
+            // is not through: its farms sow more corn ([`works::OldYear::sow_more`]).
+            let lack = eaten.iter().sum::<f64>() - grown.iter().sum::<f64>();
+            if known || tried as f64 >= BOLD { year.sow_more(&look!(self), lack * LAST); }
+            let feeds = lack < CLOSE * eaten.iter().sum::<f64>();
             closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
