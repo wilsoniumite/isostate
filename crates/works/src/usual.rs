@@ -77,8 +77,11 @@ struct Living {
     school: f64,
     share: f64,
     hours: HandHours,
-    /// Pounds that an hour of rest is worth to them, and what they have for hire and for the bench by that.
+    /// What a pound more is worth to them, pounds that an hour of rest is, and what they have for hire and for the bench by that.
+    worth: f64,
     rest: f64,
+    /// How much likelier than in the best conditions they die.
+    dangers: [f64; 3],
     offers: HandHours,
     spent: SpentHours,
     income: [f64; 3],
@@ -104,8 +107,6 @@ pub struct OldYear {
     /// Tonnes that are dug in a year at each spot of a bed.
     dug_at: std::collections::BTreeMap<(BedId, Spot), f64>,
     folk: Vec<Vec<Living>>,
-    /// Hours of the mean day in each town for which `Living::hours` were counted.
-    day: Vec<f64>,
     /// How much of what is made for others each town makes, beside what it uses itself.
     drawn: Vec<f64>,
     /// Of the people of each town, the part that lives in its villages.
@@ -234,7 +235,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), worth: 0.0, rest: 0.0, dangers: [1.0; 3], offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -245,7 +246,6 @@ impl OldYear {
             digs: Vec::new(),
             dug_at: Default::default(),
             folk: opening.towns.iter().enumerate().map(living).collect(),
-            day: (0..towns).map(|t| cost::day_hours(look, TownId::new(t))).collect(),
             drawn: vec![1.0; towns],
             country: opening.towns.iter().map(|t| t.country_people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect(),
             // A guess, and soon forgotten: a sixth of what everybody earns.
@@ -263,14 +263,16 @@ impl OldYear {
 
     /// Goes round the ring so many times more, at the prices that stand on the board now.
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
-        // The custom has moved since they were last asked ([`OldYear::customs`]), and all that somebody can do goes by it.
-        for (t, (folk, day)) in self.folk.iter_mut().zip(&mut self.day).enumerate() {
-            let now = cost::day_hours(look, TownId::new(t));
-            let by = now / *day;
-            if by == 1.0 { continue; }
-            *day = now;
-            for h in folk.iter_mut().map(|w| &mut w.hours) { *h = HandHours { own: h.own * by, other: h.other * by, kitchen: h.kitchen * by, house: h.house * by }; }
-        }
+        // How many hands there are to a head goes by the ages, and those are being looked for with the rest; all that somebody can do goes by the
+        // custom, which has moved as well ([`OldYear::customs`]). So both are asked again, and how many are at rest at such ages.
+        self.folk.par_iter_mut().enumerate().for_each(|(t, folk)| {
+            let id = TownId::new(t);
+            let [at_rest, _] = asks.folk.at_rest(look, id);
+            for w in folk {
+                w.hours = asks.folk.hours(look, id, w.lives, w.trade, w.school);
+                if w.lives == LivesOn::Savings { w.share = at_rest; }
+            }
+        });
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
         // Who makes a thing of what falls off can turn to another way ([`Plan::ration`]). Whoever only wants a fire goes by its price.
@@ -314,6 +316,32 @@ impl OldYear {
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
+
+    /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
+    pub fn dangers(&self, opening: &Opening) -> [f64; 3] {
+        let (mut sum, mut all) = ([0.0; 3], 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk {
+                let n = w.share * (first.people + first.country_people) as f64;
+                for (s, d) in sum.iter_mut().zip(w.dangers) { *s += n * d; }
+                all += n;
+            }
+        }
+        sum.map(|s| if all > 0.0 { s / all } else { 1.0 })
+    }
+
+    /// What an hour of common work, paid so many pounds, is worth to those who live by their work: the middle one of them by ratio, for what
+    /// people make of it goes by ratio too. None before anybody has bought anything.
+    pub fn an_hour_is_worth(&self, pounds: f64, opening: &Opening) -> Option<f64> {
+        let (mut sum, mut all) = (0.0, 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk.iter().filter(|w| w.trade.is_some() && w.worth > 0.0) {
+                let n = w.share * (first.people + first.country_people) as f64;
+                (sum, all) = (sum + n * maths::ln(w.worth * pounds), all + n);
+            }
+        }
+        (all > 0.0).then(|| maths::exp(sum / all))
+    }
 
     /// The year of work to which the custom of each town has come by now, by what its people are paid in this plan and what rest is worth
     /// to them.
@@ -630,7 +658,7 @@ impl<'a> Plan<'a> {
                     if w.owns() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
-                    w.rest = basket.rest;
+                    (w.worth, w.rest, w.dangers) = (basket.worth, basket.rest, basket.dangers);
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.owns() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {

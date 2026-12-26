@@ -859,12 +859,12 @@ impl Shelf {
         let kit = ctx.kit;
         let k = &kit.goods[h];
         if self.offers[h].sure > 0.0 || k.serves.is_empty() || k.seat { return None; }
-        let homes: f64 = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.homes()).sum();
+        let homes: f64 = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.hearths()).sum();
         if homes <= 0.0 { return None; }
         // What a coin is worth to a home in the middle: that sets a worth on a want for which
         // nothing is sold here at all. It is what they would give for one unit more who had half
         // of what is enough.
-        let coin = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.ln_worth * g.homes()).sum::<f64>() / homes;
+        let coin = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.ln_worth * g.hearths()).sum::<f64>() / homes;
         let worth = |&(w, much): &(usize, f64)| much * if self.aisles[w].open() { self.aisles[w].more } else { maths::exp(-coin - kit.wants[w].scale) };
         let all: f64 = k.serves.iter().map(worth).sum();
         let main = k.serves.iter().copied().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))?;
@@ -875,7 +875,7 @@ impl Shelf {
         let mut line = WishLine { good: k.good, want: WantId::new(main.0), steps: [WishStep::default(); WISH_STEPS] };
         let mut pounds = all * 4.0;
         // What of each group is the same at every price.
-        let who: Vec<(&Group, f64, f64, f64)> = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| (g, g.homes(), would_open(kit, g, k), g.wants[main.0].ln_dear())).collect();
+        let who: Vec<(&Group, f64, f64, f64)> = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| (g, g.hearths(), would_open(kit, g, k), g.wants[main.0].ln_dear())).collect();
         for step in &mut line.steps {
             let among = self.among(ctx, main.0, pounds * own / main.1, (liking, self.most(kit, h)), &others);
             let (mut many, mut homes) = (0.0, 0.0);

@@ -106,7 +106,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     let drawn = watch!("old country drawn");
     let mut opening = towns::plan(&land, &ways, &facts, &givens, beginning, chance);
     if beginning.is_later() { told.laying(Said::new("world.begin.between").with(Arg::Year(beginning.as_of())), PLANNING)?; }
-    let harvest = crate::between::lived(&land, &facts, &givens, &mut opening, chance);
+    let (harvest, peopled) = crate::between::lived(&land, &facts, &givens, &mut opening, chance);
     // Whoever lands on empty land in a later year begins there as others did before him.
     let later = beginning.is_later() && beginning.start != board::Start::NewLand;
     if later {
@@ -154,19 +154,20 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         // need hardly a hand, and everybody would be sent to town. Then the towns are drawn, and the plan goes on
         // for those from where it stood.
         let half = maths::lerp(PRICES as f64, OPENING as f64, 0.4) as f32;
-        let (year, holds, found) = world.think_out(&opening, None, [PRICES, half], &told)?;
-        (opening.year, opening.holds) = (year, holds);
+        let found = world.think_out(&mut opening, &peopled, None, [PRICES, half], &told)?;
         told.laying(Said::new("world.begin.moving"), half)?;
+        // How dangerous life is there is known only now, and with it how many people the years between have left.
+        opening.past.people = peopled.with(&world.givens, found.danger).1;
         let (in_towns, pits) = world.who_goes_to_town(&opening);
         towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
         world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
         world.draw_towns(&mut opening);
         // By now it is known what a house costs, and so what a room lets for. The rest of the plan is made for those rents.
         world.rooms_let_for(&opening);
-        (opening.year, opening.holds, _) = world.think_out(&opening, Some(found), [half, OPENING], &told)?;
+        world.think_out(&mut opening, &peopled, Some(found), [half, OPENING], &told)?;
     } else {
         world.draw_towns(&mut opening);
-        (opening.year, opening.holds, _) = world.think_out(&opening, None, [PRICES, OPENING], &told)?;
+        world.think_out(&mut opening, &peopled, None, [PRICES, OPENING], &told)?;
     }
 
     told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
@@ -210,8 +211,15 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 
 /// How far the plan has got: for how much a hectare is let in each town, by the steps of the stair; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
-/// which there is only so much, but as many as anybody asked for; and what is wanted of the land.
-struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64> }
+/// which there is only so much, but as many as anybody asked for; what is wanted of the land; and how much likelier than in the best conditions
+/// the small, the grown and the old die.
+struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, danger: [f64; 3] }
+
+/// How far apart two tables of ages are: the part of the people who would have to be of another age.
+fn differ(a: &[f64], b: &[f64]) -> f64 {
+    let (x, y) = (a.iter().sum::<f64>().max(1e-9), b.iter().sum::<f64>().max(1e-9));
+    a.iter().zip(b).map(|(a, b)| (a / x - b / y).abs()).sum::<f64>() / 2.0
+}
 
 /// What each part says of a usual year, at one set of prices.
 struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, mended: Vec<board::Takes>, carts: board::Takes }
@@ -247,9 +255,12 @@ impl World {
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
     ///
+    /// How old they are follows from how they live, for people marry and die by that; and how many hands there are to a head goes by their
+    /// ages. So those are looked for with the rest (`peopled`).
+    ///
     /// `from` is where the plan stood when it was thought out before the people were parted between the
     /// towns and the land.
-    fn think_out(&mut self, opening: &Opening, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<(Vec<board::TownYear>, Vec<(TractId, [f32; 5])>, Found), Stopped> {
+    fn think_out(&mut self, opening: &mut Opening, peopled: &crate::between::Peopled, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<Found, Stopped> {
         told.laying(Said::new("world.begin.prices"), bar[0])?;
         let _step = watch!("first day thought out");
         let goods = self.facts.goods.len();
@@ -264,16 +275,18 @@ impl World {
         let usual = matter::Terms::default().hectare_hours;
         let found = from.filter(|f| f.lets.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut lets, mut fetch, mut alone, mut wanted } = found.unwrap_or_else(|| Found {
+        let Found { mut lets, mut fetch, mut alone, mut wanted, .. } = found.unwrap_or_else(|| Found {
             lets: vec![maths::ln(usual / LET_FOR) / maths::ln(A_STEP); opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
+            danger: people::USUAL,
         });
         let mut never = vec![false; goods];
         // The facts as they hold on this ground.
         let mut here = (*self.facts).clone();
         self.put_worth(&here, &lets, &never, &fetch);
+        if opening.past.ages.is_empty() { opening.past.ages = peopled.with(&self.givens, people::USUAL).0.ages(); }
         let (mut country, mut year) = {
             let look = look!(self);
             (fields::Country::draw(&look, opening), works::OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
@@ -303,6 +316,8 @@ impl World {
         self.leave_out(&mut country, &year, opening, &vain, &here, &lets, &mut never, &fetch);
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
+        // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
+        let was = people::an_hour_was_worth(opening.beginning.as_of() as f64);
         let mut closed = 0;
         // What is made of coal and ore pays for the pits of this country, and not for the shaft that the facts have in mind: by that one coal cost half of
         // what the black coal did that it was sorted out of.
@@ -315,6 +330,16 @@ impl World {
             let asks = self.asks(opening, &mut country, &wanted);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
+            // Rest and a clean house are weighed against an hour's pay in this country, and how much people work and
+            // earn for it goes by that in its turn: so the two are looked for together until they agree.
+            let own = year.an_hour_is_worth(self.givens.get(&cost::FIRST_WAGE), opening).map_or(self.board.measure.hour, |now| now / was);
+            let off = maths::ln(own / self.board.measure.hour);
+            self.board.measure.hour *= maths::exp(off * LAST);
+            // And the people are the children of the marriages and dangers that they have. Whoever lands where nobody has lived was born
+            // elsewhere, and of the dangers there nobody here knows more than what is usual.
+            let (now, _) = peopled.with(&self.givens, if opening.beginning.start == board::Start::NewLand { people::USUAL } else { year.dangers(opening) });
+            let older = differ(&opening.past.ages, &now.ages());
+            (opening.past.ages, opening.past.lives, opening.past.plans) = (now.ages(), now.expect(), now.plans());
             // How long people work by now goes by what they are paid, and what they are paid in a year by how long they work.
             if opening.beginning.is_later() { self.keep_customs(year.customs(&look!(self), &asks.with())); }
             let last = if tried == 0 && !known { 1.0 } else { LAST };
@@ -365,7 +390,7 @@ impl World {
             // anybody has asked for corn. A country whose fields bear not even half of what it eats is
             // not through.
             let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
-            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth { closed + 1 } else { 0 };
+            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
@@ -389,7 +414,9 @@ impl World {
         let asks = self.asks(opening, &mut country, &wanted);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
-        Ok((year.write(&look, opening, &asks.with()), country.holds(), Found { lets, fetch, alone, wanted }))
+        let years = year.write(&look, opening, &asks.with());
+        (opening.year, opening.holds) = (years, country.holds());
+        Ok(Found { lets, fetch, alone, wanted, danger: year.dangers(opening) })
     }
 
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs

@@ -140,7 +140,8 @@ base::givens! { pub GIVENS:
 
     // Work
     /// What an hour of rest is worth where people work the year of 1750, in the units of worth of
-    /// facts/people/wants.toml.
+    /// facts/people/wants.toml, to those of whom it was read. In the game it is told in the country's own measure (`Ctx::taste`),
+    /// as is HOUSE_WEIGHT.
     REST = 0.012, "worth", WorkedOut, "a third of what an hour's pay is worth to a labourer of 1750 by the reckoning at the head of wants.toml (0.036)";
     /// How much more a further hour of rest is worth as the year of work grows longer.
     REST_BENDS = 5.0, "power", WorkedOut, "by the same reckoning an hour's pay was worth 0.0197 in 1904, when people worked 2,650 hours, 0.0049 in 1950 (2,050) and 0.0018 in 2002 (1,600; comparison/reading/spending.md): each tenth off the year goes with some two fifths off that";
@@ -187,7 +188,7 @@ base::givens! { pub GIVENS:
 
     // The house
     /// As much housework as a home of ordinary size has a use for in a day, in hours by hand: beyond it nothing is cleaner.
-    HOUSE_ENOUGH = 13.0, "hours a day", WorkedOut, "with the two below it, from three readings: 5 hours a home about 1750, 7.5 about 1900 with a tap and a range, 7 in 2005 when machines did three sevenths of it (comparison/reading/spending.md, point 4)";
+    HOUSE_ENOUGH = 13.0, "hours a day", WorkedOut, "with the two below it, from three readings of whole households: 5 hours about 1750, 7.5 about 1900 with a tap and a range, 7 in 2005 when machines did three sevenths of it (comparison/reading/spending.md, point 4)";
     /// How soon it is enough, as in facts/people/wants.toml.
     HOUSE_SATES = 0.8, "power", WorkedOut, "the same";
     /// What it weighs beside the wants there.
@@ -196,10 +197,10 @@ base::givens! { pub GIVENS:
     HOUR_AT_FIRST = 1.8, "ratio", WorkedOut, "an hour's pay is worth three hours of rest to a labourer of 1750, and hers was 0.6 of that";
     /// Hours a day that a home of 1900 gave to what things and services have taken over since.
     HOUSE_BY_HAND = 7.5, "hours a day", Read, "54 hours a week of a man and a woman together in 1900 (Ramey and Francis 2009, table 4, in the same page); goods/house.toml says of each machine what it saves in such a home";
-    /// Rooms of a home that takes so much. One with more takes more by its rooms, to those who live
+    /// Rooms of a house that takes so much, for all who live round one hearth. One with more takes more by its rooms, to those who live
     /// in it or to their servants.
-    HOUSE_ROOMS = 3.0, "rooms", Unchecked, "two grown people and a child or two, at nine rooms to ten people as `towns` lays them out";
-    /// The same for each child under six.
+    HOUSE_ROOMS = 4.7, "rooms", WorkedOut, "England and Wales 1911: of 100 families 3 had one room, 8 two, 14 three, 25 four, 21 five, 14 six and 15 seven and more, the kitchen counted, for 4.36 heads (census, general report, section 6, visionofbritain.org.uk; those with more taken as eight). It is the kind of house of which 7.5 hours about 1900 were read; at the nine rooms to ten people as which `towns` lays them out the 4.75 heads of 1750 have 4.3";
+    /// And beside that for each child under six.
     CHILD_HOURS = 1.0, "hours", Chosen, "a guess: more for the first and less for the fourth; mothers of eleven western countries gave 54 minutes a day to the care of children in 1965 and 104 in 2012 (comparison/reading/children.md)";
     /// Days after the harvest by which a family has threshed and sold what pays for a loan on its field.
     THRESHES_DAYS = 90.0, "days", Chosen, "a guess: corn was threshed all through the winter, and rents were due at Christmas and Lady Day";
@@ -489,7 +490,7 @@ base::givens! { pub GIVENS:
     IN_SERVICE = 0.8, "share", Chosen, "a guess: girls left home before boys did, though they were paid half as much";
     /// How readily somebody of twenty leaves home to live by his own work, where that would just feed and house him: half as readily as where it would do so many times over.
     LEAVES_HOME = 0.5, "a year", WorkedOut, "with its curve of ages and those who leave to marry, people then leave at 19.1 on the mean; men did at 19.2 and women at 17.8 in England in 1851 (J. Day 2020, table 2)";
-    /// What somebody alone wants to live on, beside the least.
+    /// What somebody alone wants to live on, beside the least. How well a couple wants to live is no given: they go by the homes round them (`couples::ordinary`).
     PLAIN_LIVING = 1.3, "ratio", Chosen, "a guess";
     /// The part of its share of the family's coin that a child takes along.
     DOWRY = 0.5, "share", Chosen, "a guess";

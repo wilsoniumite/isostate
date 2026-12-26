@@ -46,6 +46,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
             coin: Coin::NONE,
             met: Vec::new(),
             hungry_months: 0.0,
+            at_bench: 0.0,
             own_hours: 0.0,
             spare_hours: 0.0,
             hour: 0.0,
@@ -63,12 +64,14 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     let (seen, effects) = (&board.groups, &board.effects);
     let least = |town: TownId| effects.to(Some(town), "share.least", None).unwrap_or(night.givens.get(&SHARE_LEAST));
     let serves = me.kit.as_ref().and_then(|k| k.serves);
+    let fills = cost::eaten_at_home(night.facts);
+    let fills = &fills;
     let lines: Vec<(GroupId, GroupLine)> = me
         .towns
         .par_iter()
         .flat_map_iter(|t| {
             let (enough, least) = (&enough, least(t.id));
-            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves)))
+            t.groups.iter().filter(move |g| g.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves, fills)))
         })
         .collect();
     for (id, line) in lines {
@@ -85,6 +88,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
     }
     board.dearer = me.dearer.a_year as f32;
+    board.measure.home = me.ordinary.home();
     board.living.grow_to(me.towns.len(), LivingLine::default());
     board.wishes.grow_to(me.towns.len(), Vec::new());
     for t in me.towns.iter().filter(|t| t.touched == night.day) {
@@ -94,7 +98,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
 }
 
-fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>, fills: &[f64]) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.able.own + g.able.other;
@@ -131,6 +135,10 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
         coin: coin + g.saved,
         met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
         hungry_months: g.hungry_months,
+        at_bench: g.store.filter(|_| !g.benches.is_empty()).map_or(0.0, |s| {
+            let worked = g.worked();
+            night.books.store(s).goods.iter().filter(|x| fills[x.0.index()] > 0.0).map(|(good, n)| g.benched_of(&worked, *good, n.to_f64()) * fills[good.index()]).sum::<f64>() as f32
+        }),
         own_hours: g.on_ground().iter().sum::<f64>() as f32,
         spare_hours: idle,
         hour: g.own.hour,
@@ -349,7 +357,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
     }
 
     if let Some(h) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.01 || h.beasts > 0.0) {
-        let homes = g.homes().max(1.0);
+        let homes = g.hearths().max(1.0);
         blocks.push(Block::Heading(Word::new("people.card.ground")));
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.holds"),
@@ -720,6 +728,9 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
     let town = &me.towns[g.kind.town.index()];
     let [own, other] = g.at_work();
     let free = g.free();
+    let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
+    let ctx = Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages);
+    let work = crate::hours::housework(&ctx, town, g);
     let mut out: Vec<(String, f64)> = vec![
         ("mouths".into(), g.mouths as f64),
         ("ln_worth".into(), g.ln_worth),
@@ -773,10 +784,17 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("wed".into(), g.wed() as f64 / (g.women() as f64).max(1.0)),
         ("widows".into(), g.widows() as f64 / (g.women() as f64).max(1.0)),
         ("lives_on".into(), town.living.cost().unwrap_or(0.0)),
-        ("ready".into(), {
-            let (kit, ages) = (me.kit.clone().unwrap_or_else(|| std::sync::Arc::new(Kit::new(look.facts, look.givens))), Ages::new(look.givens));
-            crate::couples::means(&Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages), town, g)
-        }),
+        ("ready".into(), crate::couples::means(&ctx, town, g)),
+        ("ready.home".into(), crate::couples::why_ready(&ctx, town, g)[0]),
+        ("ready.hope".into(), crate::couples::why_ready(&ctx, town, g)[1]),
+        ("ready.land".into(), crate::couples::why_ready(&ctx, town, g)[2]),
+        ("hearths".into(), g.hearths()),
+        ("house.house".into(), work.house),
+        ("house.old".into(), work.old),
+        ("house.small".into(), work.small),
+        ("house.kept".into(), work.kept),
+        ("house.at_work".into(), crate::hours::where_there_is_work(&ctx, town, g)),
+        ("would_work".into(), if g.poor || g.body < 1.0 { 0.0 } else { crate::hours::would_work(&ctx, town, g).unwrap_or(0.0) }),
         ("wish".into(), g.wish as f64),
         ("child_costs".into(), g.child_costs as f64),
         ("plans".into(), g.plans as f64),

@@ -35,7 +35,8 @@ pub(crate) fn scholar(ctx: &Ctx, town: &Town) -> Option<TradeId> {
 /// Hours a working day of a scholar that a whole group would pay for.
 fn wants(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId) -> f64 {
     if !matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) { return 0.0; }
-    let homes = g.homes().max(1e-6);
+    // It is the house that keeps one, as it keeps servants.
+    let homes = g.hearths().max(1e-6);
     let day = town.times.day_hours;
     let one = town.trades[trade.index()].hour * day * cost::WORK_DAYS;
     // How far the part of a usual purse goes towards keeping one. Families of one group differ: where the mean

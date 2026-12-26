@@ -67,6 +67,10 @@ The purse goes first to the least a body can live on, in its cheapest form. Afte
 
 A household sells some of its hours, uses some for its own house, children and land, and rests in the others. In 1750 the house takes a large part of a woman's year: water, fire, bread, washing, spinning. Piped water, gas, bought bread and the washing machine give those hours back. People hire themselves out only where that brings more than the same hours at home or on free land, which holds the wage up in a new country.
 
+**By their own measure.** What an evening is worth beside a day's pay was read of England and America. In our countries things cost far fewer hours than there, so an hour's pay is worth less to those who live here, and held against the English figure they would keep every Monday and sweep twice as long. A labourer weighs one more day against what a day's pay buys where he lives. So each country is asked once, by the plan of its first day, what an hour's pay is worth there, and rest and a clean house are told in that measure from then on. It stays as it is: when there is more to buy, or bread grows dearer, people work longer, and when they have plenty they work less.†
+
+**One house, one kitchen.** Housework belongs to the hearth round which parents, children, the old and the unmarried live, and not to each couple.†
+
 In the first release the length of the working year is given, by age, sex, custom and law. Later: households choose what to do with each further hour, and who works and how many children to raise become one decision.
 
 **Women's work.** In 1750 a woman's day is paid about half a man's. Part of the gap is strength in heavy work, part is years given to children, and part is trades, schools and agreements closed to her, which law and custom can change. Women's paid work grows when the house takes fewer hours, families are smaller, work asks for less strength, and perhaps when one wage no longer pays for a home: "I'm wondering if they were forced into the workforce by a changing w/r" (Stella, 3 Dec), the wage against the rent.
@@ -74,6 +78,8 @@ In the first release the length of the working year is given, by age, sex, custo
 ## Birth, age and death
 
 **Births** follow "the feeling of opportunity" (Stella, 19 Dec). People have more children, and sooner, where they live better than they did as children, where land or a place in a trade is to be had, and where rooms are cheap. They have fewer after a bad harvest, where children stay long at school, and where wages fall behind rents. Families also count the children who live. Where many die young, more are born. When medicine and clean water save them, births fall a generation later, and in between the region fills quickly.
+
+**When to marry.** Young people set up house when they can live as couples round them ordinarily do, sooner where there is free land and where they live better than their parents did. What is ordinary is what the couples of the country have in the first year of the game, in 1750 as in 1900 or 1990. A home of 1900 bought several times what one of 1700 did, and yet English women married at much the same age in both: but for some decades after 1800 and the 1950s and 1960s it has been 24 and later ever since 1550. So a rich country does not open with everybody marrying at once. What a country gains or loses after that first year moves its marriages for good.†
 
 **Children** help at home early and earn from about ten, until school or the law keeps them.
 
