@@ -406,9 +406,11 @@ impl Carrier {
             let waits: Vec<f64> = (0..self.work.len()).map(|k| self.work.iter().enumerate().filter(|(o, w)| medium(*o) == medium(k) && w.km > 0.5).map(|(_, w)| w.wait_days as f64).fold(0.0, f64::max)).collect();
             // Where nobody brings anything any more it is not the price that would help.
             let comes: Vec<bool> = (0..self.work.len()).map(|k| self.week.iter().zip(&self.work).enumerate().filter(|(o, _)| medium(*o) == medium(k)).map(|(_, (new, w))| new.km as f64 - 0.5 * 7.0 * w.km as f64).sum::<f64>() > 0.0).collect();
-            for ((w, days), comes) in self.work.iter_mut().zip(waits).zip(comes) {
+            // And never more than men with a handcart would ask, who are to be had everywhere: beyond that nobody waits for his horses.
+            let by_hand = self.by_hand(look, common);
+            for (((w, days), comes), most) in self.work.iter_mut().zip(waits).zip(comes).zip(by_hand) {
                 let weeks = if comes { days / 7.0 } else { 0.0 };
-                w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(1.0))).max(1.0) as f32;
+                w.dear = (w.dear as f64 * maths::pow(1.0 + self.habit.step.max(0.0), (weeks - 1.0).min(1.0))).min(most).max(1.0) as f32;
             }
             let now = self.fares_now(look, common);
             let used = self.work.iter().map(|w| w.km > 0.0 || w.people > 0.0);
@@ -471,6 +473,22 @@ impl Carrier {
             f.rate.tonne_m_up *= (w.dear as f64).max(1.0);
         }
         fares
+    }
+
+    /// On each kind of way, how many times as much as it costs him a tonne would cost whoever has neither cart nor beast: on his back, or on two wheels where there is a road. No end
+    /// to it on the water.
+    fn by_hand(&self, look: &Look, common: &Common) -> Vec<f64> {
+        let kinds = look.facts.way_kinds.rows();
+        seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &self.drawn(look, common), |sees| {
+            let bare = |c: &Kind| c.vehicle.is_none() && c.carries_t > 0.0 && c.burns.is_empty() && c.knows.iter().all(|i| (sees.knows)(*i));
+            let hands = |k: usize| kinds[k].carriers.iter().filter(|c| bare(c)).map(|c| kilometre(sees, c).whole() / c.carries_t).fold(f64::INFINITY, f64::min);
+            (0..kinds.len()).map(|k| {
+                if kinds[k].medium != Medium::Road { return f64::INFINITY; }
+                let Some(c) = self.sends(look, k, false).filter(|c| c.carries_t > 0.0) else { return f64::INFINITY };
+                let place = self.fares.get(k).map_or(0, |f| f.rate.carrier as usize);
+                hands(k) / (driven(sees, k, place, c).whole() / c.carries_t).max(1e-12)
+            }).collect()
+        })
     }
 
     /// Which of the facts' carriers it sends on a kind of way, for loads or for people.
