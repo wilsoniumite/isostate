@@ -217,6 +217,8 @@ impl People {
         // have had theirs.
         let mut paid_for: Vec<(GroupId, f64)> = Vec::new();
         let grant = granted(look);
+        let ages = crate::town::Ages::new(look.givens);
+        let ctx = Ctx::new(*look, kit, &self.faces, &self.free.found, &ages);
         for (i, s) in all.iter_mut().enumerate() {
             (s.home, s.group) = (self.now(s.home), self.now(s.group));
             // Of those who live together some may have died, and nobody noted whose they were.
@@ -252,8 +254,9 @@ impl People {
                 // he has less than a month to live on.
                 if let Some(f) = self.faces.get(s.at.index()).filter(|f| f.bare > 0.0) {
                     let living = cost::student_lives(look, f.bare, f.room);
-                    // Nobody pays for a place where none is to be had.
-                    let fees = self.studies.universities.iter().find(|u| u.town == s.at).map_or(0.0, |u| u.fees);
+                    // Nobody pays for a place where none is to be had, and nobody more than his family can spare.
+                    let spares = home.map_or(0.0, |h| crate::learning::can_spare(&ctx, h) / s.heads() as f64);
+                    let fees = self.studies.universities.iter().find(|u| u.town == s.at).map_or(0.0, |u| u.fees.min(spares));
                     let short = there.last_coin.to_f64() < living * there.grown_ups() as f64 / 12.0;
                     s.each = (fees + living * if short { 1.0 } else { 1.0 - grant }) as f32;
                 }
