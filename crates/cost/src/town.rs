@@ -97,16 +97,10 @@ pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     line.price.and(line.going.or(line.price)).map(Price::to_f64)
 }
 
-/// Was a load of it sold in the last month, or one whole beast? What nobody carries is sold as it is.
-fn by_the_load(look: &Look, good: GoodId, line: &WareLine) -> bool {
-    let sold = line.sold.to_f64();
-    match paid_t(look, good) {
-        Some(t) if t > 0.0 => if look.facts.goods[good].travels == Travels::OnFoot { sold >= 1.0 } else { sold * t >= look.given(&LOAD_T) },
-        _ => true,
-    }
-}
+/// Was a whole one of it sold in the last month ([`crate::a_whole_one`])?
+fn by_the_load(look: &Look, good: GoodId, line: &WareLine) -> bool { line.sold.to_f64() >= crate::a_whole_one(look.facts, look.givens, good) }
 
-/// The price of a thing of which a load was sold here in the last month: that is what it goes for, wherever else it is to be had.
+/// The price of a thing of which a whole one was sold here in the last month: that is what it goes for, wherever else it is to be had.
 pub(crate) fn in_earnest(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     let line = line(look, town, look.facts.find.good_ware[good])?;
     price(look, town, good).filter(|_| by_the_load(look, good, line))
@@ -344,9 +338,9 @@ impl<'t> Town<'t> {
         Had { each, way }
     }
 
-    /// What it goes for here; and where less than a load of it was sold in a month, or not one whole beast, what it costs to send for it, if that is
+    /// What it goes for here; and where less than a whole one of it was sold in a month, what it costs to send for it, if that is
     /// less. What the last crumb of a thing went for says what somebody gave who could not wait. Whoever reckons what a way, a wall or a year of work
-    /// costs has a load of it brought from where they have some. By a price that a hundredth of a horse had fetched, every
+    /// costs has one brought from where they have some. By a price that a hundredth of a horse had fetched, every
     /// carrier of a country once reckoned what a kilometre costs.
     pub fn or_brought(&self, good: GoodId, price: f64) -> Had {
         let whole = self.wares.get(self.facts().find.good_ware[good].index()).is_none_or(|l| by_the_load(&self.look, good, l));

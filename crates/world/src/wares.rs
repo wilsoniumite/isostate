@@ -17,7 +17,7 @@
 //!   outlasts weeks without a sale. After three years without one there is nothing left to be
 //!   the mean of, and it is gone.
 //! * **The going price** is the mean of the markets of the last thirty days, each weighed by what
-//!   was sold there. Where less was sold in them than is usual, what is missing counts at the slow
+//!   was sold there. Where less was sold in them than is usual, or than one whole thing (one horse, a sack of corn), what is missing counts at the slow
 //!   price. The last mark alone would do for whoever buys a loaf today; whoever adds up what a mill will cost
 //!   goes by this one.
 //! * **A new town** goes by the prices of the town that most of its land came from, the last
@@ -115,17 +115,21 @@ pub(crate) struct Figures { towns: Vec<OfTown> }
 impl Cell {
     /// One more week, or a whole life of them, at a price. Every market counts alike here, however little was sold at it: a year in which
     /// next to nothing was to be had is remembered longest of all.
-    fn lived(&mut self, price: Price, years: f64, remembers: f64) {
+    ///
+    /// But where less than a whole one of it was sold (`weighs` below 1) it counts by that part: nobody tells his children what a hundredth of a horse fetched.
+    fn lived(&mut self, price: Price, years: f64, remembers: f64, weighs: f64) {
         let left = maths::exp(-years / remembers.max(0.1)) as f32;
-        let (had, new) = (self.years * left, years as f32);
+        let (had, new) = (self.years * left, (years * weighs.min(1.0)) as f32);
         self.long = (self.long * had + maths::ln(price.to_f64().max(1e-9)) as f32 * new) / (had + new).max(1e-9);
         self.years = had + new;
     }
     fn long(&self) -> Option<Price> { (self.years > 0.0).then(|| Price::from_f64(maths::exp(self.long as f64)).max(Price(1))) }
 
-    /// Takes one more market into the slow price. It counts for as much as was sold there.
-    fn weigh(&mut self, price: Price, m: &Met) {
+    /// Takes one more market into the slow price. It counts for as much as was sold there, and beside a usual market of at least `least`: where
+    /// nothing but crumbs is ever sold they would else be the usual, and each say all there is to say.
+    fn weigh(&mut self, price: Price, m: &Met, least: f32) {
         let sold = m.sold.to_f64() as f32;
+        if self.markets == 0 { self.slow = price.to_f64() as f32; }
         if self.markets > 0 && self.usual <= 0.0 {
             // What is remembered here was never sold here. It counts as if each of its
             // markets had been as large as what came to this first one, wanted or offered.
@@ -135,7 +139,7 @@ impl Cell {
         let markets = self.markets as f32;
         self.usual += (sold - self.usual) / markets;
         // All that has been sold, this market's part among it: never less than that part.
-        let all = self.usual * markets;
+        let all = self.usual.max(least) * markets;
         if all > 0.0 {
             self.slow += (price.to_f64() as f32 - self.slow) * (sold / all);
         }
@@ -277,7 +281,7 @@ impl Figures {
                     };
                     let line = &mut row[ware.index()];
                     let raw = good.is_some_and(|g| all.find.raw[g]);
-                    let slow_was = memory.write(line, *ware, good, raw, m, day, remember);
+                    let slow_was = memory.write(line, *ware, good, raw, m, day, remember, good.map_or(0.0, |g| cost::a_whole_one(all, givens, g)));
                     let Some(good) = good else { continue };
                     if memory.runs(line, *ware, slow_was, ran, matters) {
                         told.push(price_ran(TownId::new(town), good, line, slow_was, day));
@@ -322,10 +326,14 @@ impl Figures {
 }
 
 impl OfTown {
-    /// One line, on the evening of its market. Gives back the slow price as it was before.
-    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day, remember: f64) -> Option<Price> {
+    /// One line, on the evening of its market. `whole` is the least of it that anybody sends for (`cost::a_whole_one`), and a usual month is taken to have
+    /// sold no less. Gives back the slow price as it was before.
+    #[allow(clippy::too_many_arguments)]
+    fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day, remember: f64, whole: f64) -> Option<Price> {
         let cell = &mut self.cells[ware.index()];
         line.raw = raw;
+        // Of one in a month, what is sold at each market.
+        let least = whole * 7.0 / 30.0;
         let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
         let slow_was = line.slow;
         line.met = day;
@@ -344,8 +352,8 @@ impl OfTown {
         match m.price.filter(|_| m.sold.is_some()) {
             Some(price) => {
                 cell.silent = 0;
-                cell.weigh(price, m);
-                cell.lived(price, 7.0 / calendar::DAYS_IN_YEAR as f64, remember);
+                cell.weigh(price, m, least as f32);
+                cell.lived(price, 7.0 / calendar::DAYS_IN_YEAR as f64, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
             }
             None => {
                 cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);
@@ -363,12 +371,12 @@ impl OfTown {
         line.going = line.sold.is_some().then(|| {
             let slow = line.slow.map_or(0.0, Price::to_f64);
             // Of this market's own size there was nothing to compare with the first time.
-            let missing = if slow > 0.0 { (cell.usual as f64 * 30.0 / 7.0 - sold).max(0.0) } else { 0.0 };
+            let missing = if slow > 0.0 { ((cell.usual as f64).max(least) * 30.0 / 7.0 - sold).max(0.0) } else { 0.0 };
             Price::from_f64((cell.month as f64 + slow * missing) / (sold + missing)).max(Price(1))
         });
         line.told = m.price.map(|p| {
             let (now, sold) = (p.to_f64(), m.sold.to_f64());
-            let missing = line.going.map_or(0.0, |_| (cell.usual as f64 - sold).max(0.0));
+            let missing = line.going.map_or(0.0, |_| ((cell.usual as f64).max(least) - sold).max(0.0));
             if sold + missing > 0.0 { Price::from_f64((now * sold + line.going.map_or(now, Price::to_f64) * missing) / (sold + missing)).max(Price(1)) } else { p }
         });
 

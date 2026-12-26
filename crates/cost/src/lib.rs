@@ -80,7 +80,7 @@ pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust,
 
 use base::*;
 use board::{CostLine, CostParts, Look};
-use facts::{Build, BuildPart, Catalogue, PartWay, Task, Travels};
+use facts::{Build, BuildPart, Catalogue, Measure, PartWay, Task, Travels};
 use land::GroundWork;
 use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
@@ -260,6 +260,13 @@ pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
         let had = with(look, town, |t| t.had(good));
         had.can().then_some(had.each)
     })
+}
+
+/// The least of a good that anybody sends for: one horse, one cart, a sack of corn. The books may move a hundredth of a horse in a week, since
+/// a street of families has one between them. But where less than one is sold in a month there is no price by which others could go.
+pub fn a_whole_one(facts: &Catalogue, givens: &Givens, good: GoodId) -> f64 {
+    let g = &facts.goods[good];
+    if g.measure == Measure::Piece { 1.0 } else if g.weight_t > 0.0 { givens.get(&given::SACK_T) / g.weight_t } else { 0.0 }
 }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
