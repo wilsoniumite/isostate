@@ -138,6 +138,8 @@
 "tip.building.card.behind" = "Years for which nobody has paid the menders. After some twenty-five of them roofs fall in."
 "building.card.orders" = "Orders waiting"
 "building.card.mended_a_year" = "Mended in a year"
+"building.card.menders" = "Who mends its houses and roads"
+"tip.building.card.menders" = "A shop of master masons and carpenters. An owner pays for the slates beforehand and for the work when it is done."
 "building.card.masters" = "Its masters"
 "tip.building.card.masters" = "Families that live by the work of the yard. They take home what it does not need."
 "building.card.held" = "Paid beforehand by owners"

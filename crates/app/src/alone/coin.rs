@@ -448,6 +448,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         println!("  {:<62}{:>10.0}{:>6.1}{:>8}{:>10.0}{:>10.0}{}", in_words(w), l.coin.to_f64(), 100.0 * l.coin.to_f64() / lies.all().max(1e-9), l.purses, l.still.to_f64(), l.at_bank.to_f64(), if w.may_lie() { "   (may lie there)" } else { "" });
     }
     println!("  stuck: {:.0} pounds, {:.1} in 100 of all coin", lies.stuck(), 100.0 * lies.stuck() / lies.all().max(1e-9));
+    println!("\nThe banks that are open, with what they reckon with: a loan has to bring at least so much (at_least) to be better than none, and nobody lets it ask more than the law");
+    for (id, b) in world.board().banks.iter().filter(|(_, b)| b.serves()) {
+        println!("  {:<18}{}", world.board().towns.get(b.town).map_or("", |t| t.name.as_str()), world.thinks(Party::Bank(id)).iter().map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.4}") } else { format!(" {n} {x:.0}") }).collect::<String>());
+    }
     println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
     for (town, purse, needs, a_year, waits) in world.yards_wait() {
         println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()));

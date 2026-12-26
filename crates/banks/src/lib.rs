@@ -212,6 +212,8 @@ impl Part for Banks {
         savers::come(look, tray);
     }
 
+    fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { if let Party::Bank(b) = who { self.banks.get(b).map_or(Vec::new(), |b| b.thinks(look)) } else { Vec::new() } }
+
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         self.paid_in(look, done);
         self.kept(look, done);

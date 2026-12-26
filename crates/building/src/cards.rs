@@ -179,6 +179,8 @@ impl Building {
         let (cost, floods) = self.rivers.iter().filter(|(p, _)| p.1.is_some_and(|s| s.town == id)).fold((0.0, 0u32), |s, (_, r)| (s.0 + r.a_year, s.1 + r.floods as u32));
         if floods > 0 { out.push(said("building.card.floods", &Said::new("building.flood.remembered").with(Arg::Number(floods as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(cost))))); }
         for w in self.walls.iter().filter(|w| w.before.is_some_and(|s| s.town == id) && w.metres > 0.0) { out.push(number("building.card.wall", w.high_m as f64, Unit::Metres)); }
+        // Who mends its roofs and roads.
+        if let Some(m) = self.menders.iter().find(|m| m.town == id) { out.push(Block::Links { term: Word::new("building.card.menders"), to: vec![(Thing::Project(m.id), None)] }); }
         (!out.is_empty()).then_some(out)
     }
 
