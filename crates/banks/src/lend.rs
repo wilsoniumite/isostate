@@ -254,22 +254,45 @@ impl Bank {
 
     /// How much it lends on a thing, beside the usual, so that a loan pays for itself
     /// at the most that can be asked. If not even the safest would, it asks that all the same as long as it is better than nothing: in the till the coin brings none.
+    /// None where it is not.
     ///
     /// Until 26 December 2026 it then lent to nobody. The law of 1750 lets nobody take more than five in a hundred, and as soon as people had seen prices rise for some
-    /// years a banker who added that to his rate would have had to ask six: so from the third year on every bank of a country sat on all that was brought to it, a third of
-    /// its coin, for as long as things became dearer.
+    /// years a banker who added that to his rate would have had to ask six.
     fn at_that_rate(&self, look: &Look, kind: LoanKind, more: f64, in_notes: f64, most: f64) -> Option<f64> {
-        let fits = |lends: f64| self.rate(look, kind, more, in_notes, lends).is_some_and(|r| r.whole() <= most);
-        if fits(1.0) { return Some(1.0); }
+        let rate = |lends: f64| self.rate(look, kind, more, in_notes, lends);
         // On less than this there is nothing at risk any more, and less would help nobody.
-        let (mut lo, mut hi) = (1.0 - at_risk(look, kind), 1.0);
-        if !fits(lo) { return self.rate(look, kind, more, in_notes, 1.0).filter(|r| r.asks(most).is_some()).map(|_| 1.0); }
-        for _ in 0..20 {
+        let safest = 1.0 - at_risk(look, kind);
+        let as_much_as = |fits: &dyn Fn(f64) -> bool| {
+            if fits(1.0) { return Some(1.0); }
+            if !fits(safest) { return None; }
+            let (mut lo, mut hi) = (safest, 1.0);
+            for _ in 0..20 {
+                let middle = (lo + hi) / 2.0;
+                if fits(middle) { lo = middle } else { hi = middle }
+            }
+            Some(lo)
+        };
+        as_much_as(&|lends| rate(lends).is_some_and(|r| r.whole() <= most)).or_else(|| as_much_as(&|lends| rate(lends).is_some_and(|r| r.asks(most).is_some())))
+    }
+
+    /// Of what is free, so much as it can lend on things as it usually does before the next pound would risk more of its owners' coin than the rate pays them for. It
+    /// offers this in parts, each a little dearer than the last.
+    ///
+    /// Until 26 December 2026 the first part was a quarter of the whole till, and of all the notes that a full till lets it write beside. A small house with half a million of
+    /// other people's savings would have had to begin with a million, forty times what stood behind it, found that too much, and lent nothing: the more was brought to a bank the less it lent.
+    fn lends_at_all(&self, look: &Look, kind: LoanKind, free: f64, room: f64, most: f64) -> f64 {
+        let fits = |more: f64| self.rate(look, kind, more, more.min(room), 1.0).is_some_and(|r| r.asks(most).is_some());
+        if fits(free) || !fits(look.given(&cost::LEAST_LOAN).min(free)) { return free; }
+        let (mut lo, mut hi) = (0.0, free);
+        for _ in 0..30 {
             let middle = (lo + hi) / 2.0;
             if fits(middle) { lo = middle } else { hi = middle }
         }
-        Some(lo)
+        lo
     }
+
+    /// More than a partner would want no banker asks, and no more than the law lets him.
+    pub fn most_asked(&self, look: &Look) -> f64 { cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, self.town))) }
 
     /// Offers what is free on the days on which loans meet in this town.
     pub fn offer(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
@@ -279,8 +302,7 @@ impl Bank {
             self.asks = [0.0; 2];
             return;
         }
-        // More than a partner would want no banker asks, and no more than the law lets him.
-        let most = cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, self.town)));
+        let most = self.most_asked(look);
         for kind in Ware::LOANS {
             let ware = look.facts.ware(Ware::Loan(kind));
             if !look.meets(self.town, ware) {
@@ -296,11 +318,12 @@ impl Bank {
                 let week = safe.map_or(0.0, |l| l.sold.to_f64() * 7.0 / 30.0);
                 free = (free - Coin::from_f64(week)).at_least_none();
             }
+            let room = look.books.paper(me).map_or(0, |p| p.room());
+            free = free.min(Coin::from_f64(self.lends_at_all(look, kind, free.to_f64(), Coin(room).to_f64(), most)));
             let part = free.0 / PARTS;
             if part <= 0 {
                 continue;
             }
-            let room = look.books.paper(me).map_or(0, |p| p.room());
             let notes = |lent: Coin| Coin(lent.0.min(room)).to_f64();
             let first = Coin(part);
             self.lends[at(kind)] = self.at_that_rate(look, kind, first.to_f64(), notes(first), most).unwrap_or(0.0);

@@ -451,6 +451,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     println!("\nThe banks that are open, with what they reckon with: a loan has to bring at least so much (at_least) to be better than none, and nobody lets it ask more than the law");
     for (id, b) in world.board().banks.iter().filter(|(_, b)| b.serves()) {
         println!("  {:<18}{}", world.board().towns.get(b.town).map_or("", |t| t.name.as_str()), world.thinks(Party::Bank(id)).iter().map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.4}") } else { format!(" {n} {x:.0}") }).collect::<String>());
+        for kind in Ware::LOANS {
+            let w = &world.board().wares[(b.town, facts.ware(Ware::Loan(kind)))];
+            println!("     {:<15}in a month lent {:.0}, offered {:.0}, asked for in vain at that rate {:.0} and at the old one {:.0}; at {:.4}", format!("{kind:?}").to_lowercase(), w.sold.to_f64(), w.offered.to_f64(), w.unmet.to_f64(), w.short.to_f64(), w.going.or(w.slow).map_or(f64::NAN, Price::to_f64));
+        }
     }
     println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
     for (town, purse, needs, a_year, waits) in world.yards_wait() {

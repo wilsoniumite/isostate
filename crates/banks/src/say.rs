@@ -184,6 +184,7 @@ impl Bank {
         let c = self.counted;
         let mut all: Vec<(String, f64)> = [("till", c.till), ("savers", c.savers), ("notes", c.notes), ("own", c.own()), ("lent", c.all_lent()), ("at_banks", c.to_banks), ("owners_wait", self.owners_wait)].into_iter().map(|(n, x)| (n.to_string(), x.to_f64())).collect();
         all.extend([("ready", self.ready()), ("restless", self.restless()), ("at_stake", self.at_stake(look)), ("one_name", cost::to_one_name(look, c.own())), ("pays", self.pays)].map(|(n, x)| (n.to_string(), x)));
+        all.push(("most".to_string(), self.most_asked(look)));
         for (kind, name) in [(LoanKind::Safe, "safe"), (LoanKind::Venture, "venture")] {
             let much = c.free().to_f64() * 0.1;
             all.push((format!("{name}.lends"), self.lends[at(kind)]));
