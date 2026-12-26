@@ -14,10 +14,15 @@ const STEPS: usize = 10;
 
 pub(crate) fn work_out(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Table<GoodId, Vec<(GoodId, f64)>> {
     let mut leaves: Table<GoodId, Vec<(GoodId, f64)>> = Table::filled(all.goods.len(), Vec::new());
+    let made = crate::makeup::as_known(all, known);
     for (scrap, g) in all.goods.iter() {
         let Some((stuffs, saved)) = &g.left_of else { continue };
         if g.weight_t <= 0.0 { continue; }
-        for (good, tonnes) in tonnes_in(all, scrap, stuffs, known).iter() {
+        // Old metal and broken glass are as much as is in the thing by its make-up, by which it is weighed as well. Rags are of several
+        // stuffs that no scale tells apart, and are followed by themselves.
+        let of: Vec<StuffId> = made.of[scrap].iter().map(|x| x.0).filter(|s| made.all[*s].kind == facts::stuffs::StuffKind::Solid).collect();
+        let within = if of.is_empty() { tonnes_in(all, scrap, stuffs, known) } else { Table::from_vec(made.of.rows().iter().map(|l| l.iter().filter(|x| of.contains(&x.0)).map(|x| x.1).sum()).collect()) };
+        for (good, tonnes) in within.iter() {
             // Too little to stoop for.
             if good == scrap || *tonnes <= all.goods[good].weight_t * 1.0e-3 { continue; }
             leaves[good].push((scrap, tonnes * saved / g.weight_t));

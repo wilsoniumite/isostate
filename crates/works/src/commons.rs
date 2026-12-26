@@ -104,7 +104,7 @@ impl Works {
 
     /// Goes over the places of one town: what has been dug too deep is left, and what is
     /// lacking is looked for.
-    fn places_of(&mut self, town: TownId, beds: &[(BedId, Vec<Spot>)], look: &Look) {
+    fn places_of(&mut self, town: TownId, beds: &[(BedId, Vec<Spot>)], only_heaps: bool, look: &Look) {
         let dug = std::mem::take(&mut self.dug);
         let cart = |at: Spot| {
             let tract = look.land.tract_at(at)?;
@@ -113,8 +113,14 @@ impl Works {
         let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).collect();
         goods.sort_unstable();
         goods.dedup();
-        for good in goods {
-            let now = self.commons.iter().position(|c| c.town == town && c.good == good && !c.left);
+        // A bed lasts for lifetimes and a heap for some weeks: a town has a place for each, and is not without clay for a quarter because
+        // somebody had found two barrows of it in the rubbish.
+        let old = |bed: BedId| look.land.beds[bed].heap.is_some();
+        let (heaps, natural): (Vec<_>, Vec<_>) = beds.iter().cloned().partition(|b| old(b.0));
+        for (good, in_heaps) in goods.into_iter().flat_map(|g| [(g, false), (g, true)]) {
+            if only_heaps && !in_heaps { continue; }
+            let beds = if in_heaps { &heaps } else { &natural };
+            let now = self.commons.iter().position(|c| c.town == town && c.good == good && !c.left && old(c.bed) == in_heaps);
             if let Some(n) = now {
                 let c = &mut self.commons[n];
                 let next = mine::next_ore(look, c.bed, c.at, dug.near(look, c.bed, c.at)).filter(|l| by_hand(look, l).is_some());
@@ -148,7 +154,13 @@ impl Works {
         let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 91, "where the villages dig")).map(|t| t.0).collect();
         for town in due {
             let beds = found_beds(look, town);
-            self.places_of(town, &beds, look);
+            self.places_of(town, &beds, false, look);
+        }
+        // What lies in heaps is weighed once a month, and is sooner gone than a bed.
+        let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "what lies in the heaps")).map(|t| t.0).collect();
+        for town in due {
+            let beds: Vec<_> = found_beds(look, town).into_iter().filter(|b| look.land.beds[b.0].heap.is_some()).collect();
+            self.places_of(town, &beds, true, look);
         }
         for (n, c) in self.commons.iter().enumerate() {
             let key = look.land.beds[c.bed].bed.key.and(c.at.x as i64 as u64).and(c.at.y as i64 as u64);

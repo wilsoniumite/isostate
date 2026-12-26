@@ -143,7 +143,6 @@ pub(crate) fn work_out(file: &raw::File, all: &Catalogue) -> Stuffs {
 }
 
 fn goods(file: &raw::File, all: &Catalogue, table: &Stuffs) -> (Table<GoodId, Vec<(StuffId, f64)>>, Table<GoodId, bool>) {
-    let weight = |g: GoodId| all.goods[g].weight_t;
     let damp = table.alone[REST];
     // Shares by weight, for those that are named.
     let mut share: Table<GoodId, Option<Row>> = Table::filled(all.goods.len(), None);
@@ -182,22 +181,44 @@ fn goods(file: &raw::File, all: &Catalogue, table: &Stuffs) -> (Table<GoodId, Ve
         share[id] = family(file, &g.family);
     }
     let named = share.clone();
+    let now = follow(all, table, share, &|r| !r.takes.is_empty());
+    let rows: Vec<Vec<(StuffId, f64)>> = all
+        .goods
+        .iter()
+        .map(|(id, g)| {
+            if g.weight_t <= 0.0 { return Vec::new(); }
+            filled(now[id].or_else(|| family(file, &g.family)).unwrap_or(NOTHING), g.weight_t, damp)
+        })
+        .collect();
+    (Table::from_vec(rows), Table::from_vec(named.rows().iter().map(Option::is_some).collect()))
+}
+
+fn family(file: &raw::File, family: &str) -> Option<Row> {
+    let mut row = NOTHING;
+    for (n, s) in file.stuff.iter().enumerate() { row[n] += s.families.get(family).copied().unwrap_or(0.0); }
+    row.iter().any(|x| *x > 0.0).then_some(row)
+}
+
+/// Follows make-ups from recipe to recipe, over those ways that are `open`: the mean of what goes into a thing.
+fn follow(all: &Catalogue, table: &Stuffs, share: Table<GoodId, Option<Row>>, open: &dyn Fn(&facts::Recipe) -> bool) -> Table<GoodId, Option<Row>> {
+    let weight = |g: GoodId| all.goods[g].weight_t;
+    let ways: Vec<&facts::Recipe> = all.recipes.rows().iter().filter(|r| r.digs.is_none() && open(r)).collect();
+    let mut made: Table<GoodId, Vec<&facts::Recipe>> = Table::filled(all.goods.len(), Vec::new());
+    for r in ways { made[r.main()].push(r); }
+    let named = share.clone();
     let mut now = share;
     for _ in 0..LONGEST.value as usize {
         let mut next = now.clone();
-        for (id, _) in all.goods.iter().filter(|(id, g)| g.weight_t > 0.0 && named[*id].is_none()) {
+        for id in all.goods.ids().filter(|id| weight(*id) > 0.0 && named[*id].is_none()) {
             let (mut sum, mut ways) = (NOTHING, 0.0);
-            for r in all.find.made_by[id].iter().map(|r| &all.recipes[*r]).filter(|r| r.main() == id && !r.takes.is_empty()) {
+            for r in &made[id] {
                 let mut row = NOTHING;
                 for (g, n) in &r.takes {
                     let Some(s) = &now[*g] else { continue };
                     for (a, b) in row.iter_mut().zip(s) { *a += b * n * weight(*g); }
                 }
                 // What burns, is washed out or only feeds the work is not in the thing.
-                for (n, x) in row.iter_mut().enumerate() {
-                    if n >= table.all.len() { break; }
-                    if !table.stays(id, StuffId::new(n)) { *x = 0.0; }
-                }
+                for (n, x) in row.iter_mut().enumerate().take(table.all.len()) { if !table.stays(id, StuffId::new(n)) { *x = 0.0; } }
                 let total: f64 = row.iter().sum();
                 if total <= 0.0 { continue; }
                 // More goes in than the thing weighs: the rest was cut off. Less: water or air came in.
@@ -210,25 +231,40 @@ fn goods(file: &raw::File, all: &Catalogue, table: &Stuffs) -> (Table<GoodId, Ve
         }
         now = next;
     }
-    let rows: Vec<Vec<(StuffId, f64)>> = all
-        .goods
-        .iter()
-        .map(|(id, g)| {
-            if g.weight_t <= 0.0 { return Vec::new(); }
-            let mut row = now[id].or_else(|| family(file, &g.family)).unwrap_or(NOTHING);
-            // Water, and what nobody watches, up to its weight.
-            let sum: f64 = row.iter().sum();
-            if sum > 1.0 { row.iter_mut().for_each(|x| *x /= sum); } else { row[damp.index()] += 1.0 - sum; }
-            row.iter().enumerate().filter(|(_, x)| x.abs() > 1e-9).map(|(n, x)| (StuffId::new(n), x * g.weight_t)).collect()
-        })
-        .collect();
-    (Table::from_vec(rows), Table::from_vec(named.rows().iter().map(Option::is_some).collect()))
+    now
 }
 
-fn family(file: &raw::File, family: &str) -> Option<Row> {
-    let mut row = NOTHING;
-    for (n, s) in file.stuff.iter().enumerate() { row[n] += s.families.get(family).copied().unwrap_or(0.0); }
-    row.iter().any(|x| *x > 0.0).then_some(row)
+/// Each share up to the whole weight, with water for what is missing.
+fn filled(mut row: Row, weight: f64, damp: StuffId) -> Vec<(StuffId, f64)> {
+    let sum: f64 = row.iter().sum();
+    if sum > 1.0 { row.iter_mut().for_each(|x| *x /= sum); } else { row[damp.index()] += 1.0 - sum; }
+    row.iter().enumerate().filter(|(_, x)| x.abs() > 1e-9).map(|(n, x)| (StuffId::new(n), x * weight)).collect()
+}
+
+/// The same table, with everything made as it is by whoever knows only so much: a cart of 1750 has no rubber on its wheels. What
+/// nobody knows yet how to make is what it will be.
+pub(crate) fn as_known(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Stuffs {
+    let mut table = all.stuffs.clone();
+    let damp = table.alone[REST];
+    let share: Table<GoodId, Option<Row>> = Table::from_vec(
+        all.goods
+            .iter()
+            .map(|(id, g)| {
+                (table.same[id] && g.weight_t > 0.0).then(|| {
+                    let mut row = NOTHING;
+                    for (s, t) in &table.of[id] { row[s.index()] += t / g.weight_t; }
+                    row
+                })
+            })
+            .collect(),
+    );
+    let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| known(*i));
+    let now = follow(all, &all.stuffs, share, &|r| !r.takes.is_empty() && knows(&r.knows) && r.plant.is_none_or(|b| knows(&all.builds[b].knows)));
+    for (id, g) in all.goods.iter() {
+        if table.same[id] || g.weight_t <= 0.0 { continue; }
+        if let Some(row) = now[id] { table.of[id] = filled(row, g.weight_t, damp); }
+    }
+    table
 }
 
 /// What digging a tonne of the good of an old ore takes out of its heap. A metal that lies there as its ash, more of that than it weighs.

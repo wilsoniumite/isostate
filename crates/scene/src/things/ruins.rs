@@ -6,15 +6,17 @@ use super::around::{Around, all_of};
 use super::index::Here;
 use super::put::*;
 use super::given;
+use super::seen;
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
 use board::Thing;
-use kit::{Detail, MinePart, PieceWhat};
-use land::{Site, SiteUse};
+use kit::{Detail, Ink, MinePart, PieceWhat};
+use land::{HeapPlace, Site, SiteUse};
 
 pub(super) fn put(b: &mut Bench, here: &Here) {
     let land = &here.sight.land;
+    heaps(b, here);
     for (id, around) in &here.ix.left {
         if !around.meets(&b.bounds) { continue; }
         let site = &land.sites[*id];
@@ -27,6 +29,41 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
             SiteUse::Pit => flooded(b, site),
             SiteUse::Mine | SiteUse::Tip => shaft(b, *id, site, age),
             _ => floor_in_the_grass(b, *id, site, age),
+        }
+    }
+}
+
+/// What lies behind a town or on the spot where something was given up, as large as it is and of the colour of what is most
+/// of it. The tips of mines stand with their mines.
+fn heaps(b: &mut Bench, here: &Here) {
+    let (land, facts) = (&here.sight.land, &here.sight.facts);
+    for (id, h) in land.heaps.iter() {
+        if matches!(h.place, HeapPlace::Works(_) | HeapPlace::Bank(_)) { continue; }
+        let tonnes = h.tonnes(&|g| facts.goods[g].weight_t);
+        if tonnes < 20.0 { continue; }
+        let steep = given::TIP_STEEP.value;
+        // By steps, so that a week's ashes draw nothing anew. Several beside one another rather than one like a hill.
+        let left = seen::steps(tonnes / 1.4);
+        let many = (left / 6000.0).ceil().clamp(1.0, 7.0);
+        let wide = (left / many / (0.3 * steep)).cbrt().clamp(2.0, 45.0);
+        let ring = |at: Spot| Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
+        let own = luck(h.key, "a heap");
+        let most = h.stuffs.iter().zip(facts.stuffs.all.rows()).max_by(|a, b| a.0.total_cmp(b.0)).map_or("", |x| x.1.name.as_str());
+        let ink = match most {
+            "ash" | "dung" | "food" | "clay" => Ink::Mud,
+            "brick" => Ink::RedBrick,
+            "stone" | "limestone" | "lime" => Ink::GreyStone,
+            "coal" | "slag" => Ink::Coal,
+            "rust" | "iron" => Ink::Ore,
+            "sand" | "glass" => Ink::Sand,
+            _ => Ink::Gravel,
+        };
+        for n in 0..many as i64 {
+            let at = if n == 0 { h.at } else { h.at.step(maths::TAU * (n as f64 / 6.0 + own.unit()), wide * LARGE * 0.9) };
+            let foot = ring(at);
+            if !touches(b, &foot.0) || !land.tract_at(at).is_some_and(|t| !land.tracts[t].is_water()) { continue; }
+            b.taken.push((foot, GroundInk::Scree));
+            Item::new(PieceWhat::Heap { ink, wide: dm(wide, 2.0) }, at, own.nth(n).between(0.0, maths::TAU), Thing::Heap(id)).turn(turn_of(own.nth(n))).put(b);
         }
     }
 }

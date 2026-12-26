@@ -695,6 +695,7 @@ impl Running {
             Thing::Street(x) => s.land.streets.get(x).and_then(|x| Some((x.line.at(x.line.length_m() / 2.0)?.0, 700.0))),
             Thing::Link(l) => s.ways.links.get(l).and_then(|l| Some((l.line.at(l.length_m / 2.0)?.0, (l.length_m * 1.4).clamp(1500.0, 200_000.0)))),
             Thing::Bed(b) => s.land.beds.get(b).map(|b| (b.edge.middle(), 6000.0)),
+            Thing::Heap(h) => s.land.heaps.get(h).map(|h| (h.at, 900.0)),
             Thing::Reach(r) => s.land.reaches.get(r).and_then(|r| Some((r.line.at(r.line.length_m() / 2.0)?.0, 6000.0))),
             Thing::Lake(l) => s.land.lakes.get(l).map(|l| (l.edge.middle(), 9000.0)),
             Thing::Works(w) => {

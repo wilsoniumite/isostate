@@ -420,6 +420,7 @@ impl<'a> Walk<'a> {
             "story" => Side::Story(chosen.ok_or("a story is told of something: choose it first")?),
             "chronicle" => Side::Chronicle,
             "making" => Side::Making(town),
+            "matter" => Side::Matter(None),
             "graphs" => Side::Graphs,
             "compare" => Side::Compare,
             "notes" => Side::Notes,

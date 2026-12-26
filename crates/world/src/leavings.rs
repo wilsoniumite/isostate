@@ -28,6 +28,7 @@ pub(crate) fn reckon(facts: &Catalogue, board: &mut Board) {
     let many = anywhere.iter().filter(|k| **k).count() as u32 + 1;
     if many == board.leaves_by { return; }
     board.leaves_by = many;
+    board.stuffs = std::sync::Arc::new(matter::made_of(facts, &|i| anywhere.get(i.index()).copied().unwrap_or(false)));
     board.leaves = std::sync::Arc::new(matter::leavings(facts, &|i| anywhere.get(i.index()).copied().unwrap_or(false)));
 }
 

@@ -57,6 +57,15 @@ impl Named for Names<'_> {
                     None => self.name(&what)?,
                 }
             }
+            Arg::Heap(h) => {
+                let h = self.sight?.land.heaps.get(*h)?;
+                match h.place {
+                    land::HeapPlace::Town(t) => self.say(Said::new("name.heap.town").with(Arg::Town(t))),
+                    land::HeapPlace::Works(w) => self.say(Said::new("name.heap.works").with(Arg::Works(w))),
+                    land::HeapPlace::Bank(b) => self.say(Said::new("name.heap.bank").with(Arg::Bed(b))),
+                    land::HeapPlace::Ruin(_) | land::HeapPlace::Site(_) => self.near("name.heap.ruin", h.at),
+                }
+            }
             Arg::Link(l) => self.link(*l)?,
             Arg::Group(g) => self.group(*g)?,
             Arg::Works(w) => {
@@ -304,6 +313,7 @@ pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
         Thing::Site(x) => Arg::Site(x),
         Thing::Link(x) => Arg::Link(x),
         Thing::Bed(x) => Arg::Bed(x),
+        Thing::Heap(x) => Arg::Heap(x),
         Thing::Works(x) => Arg::Works(x),
         Thing::Firm(x) => Arg::Firm(x),
         Thing::Group(x) => Arg::Group(x),
@@ -335,6 +345,7 @@ pub(crate) fn thing_of(arg: &Arg) -> Option<Thing> {
         Arg::Tract(x) => Thing::Tract(*x),
         Arg::Site(x) => Thing::Site(*x),
         Arg::Bed(x) => Thing::Bed(*x),
+        Arg::Heap(x) => Thing::Heap(*x),
         Arg::Link(x) => Thing::Link(*x),
         Arg::Group(x) => Thing::Group(*x),
         Arg::Works(x) => Thing::Works(*x),

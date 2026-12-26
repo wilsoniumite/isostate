@@ -828,7 +828,9 @@ impl Bench {
                 runs = (wanted - books.has(store, good).to_f64()).max(0.0) / gives;
             }
             let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { books.has(store, good).to_f64() * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
-            let can = runs.min(left / s.hours).min(there);
+            // Nor does anybody dig longer in a heap than there is something in it.
+            let lies = s.digs.as_ref().and_then(|d| ctx.look.land.beds.get(d.bed)).map_or(f64::MAX, |l| l.left.iter().map(|a| a.to_f64()).sum::<f64>() / s.tonnes.max(1e-12));
+            let can = runs.min(left / s.hours).min(there).min(lies);
             if n == 0 { (plan.held_up, plan.lacks) = held_up(books, store, s, runs, can, there); }
             if can > 0.0 && can.is_finite() {
                 left -= can * s.hours;

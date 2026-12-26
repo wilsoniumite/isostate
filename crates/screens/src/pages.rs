@@ -27,6 +27,7 @@ pub(crate) mod government;
 pub(crate) mod graphs;
 pub(crate) mod ideas;
 pub(crate) mod loading;
+pub(crate) mod of_matter;
 pub(crate) mod maps;
 pub(crate) mod money;
 pub(crate) mod news;

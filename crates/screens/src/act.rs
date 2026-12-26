@@ -100,6 +100,8 @@ pub enum Side {
     Chronicle,
     /// What goes in, what is made of it, and where it goes.
     Making(Option<TownId>),
+    /// Where the country's matter is, and one element of it by itself.
+    Matter(Option<u8>),
     /// Every graph there is.
     Graphs,
     Compare,

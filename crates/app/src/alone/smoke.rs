@@ -43,6 +43,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
+    Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
     Smoke { name: "whoever cannot buy bread is fed by the parish, and by nobody where the law says so", run: a_parish },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
@@ -560,6 +561,24 @@ fn food_adds_up() -> Result<String, String> {
     let [eaten, land, stores] = super::food::drawn_up(&mut world, &setup.facts, 60)?;
     let line = format!("{eaten:.0} million kilocalories eaten in two months; {land:.1} on the land and {stores:.1} in the stores went a way that nobody wrote down");
     if eaten > 0.0 && land.abs().max(stores.abs()) < 0.002 * eaten { Ok(line) } else { Err(line) }
+}
+
+/// The tonnes of fourteen elements that were in the ground, the soil, goods and walls when the counting began are there after some
+/// months, in those or in heaps, water and air (`iso-run matter --ledger`). What the scales say lies in the stores does lie there.
+/// And whatever was left lying is laid out as lodes for whoever digs.
+fn matter_adds_up() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 95, &setup)?;
+    let b = world.matter().ok_or("the counting never began")?;
+    let (gap, over) = super::ledger::gaps(&b);
+    let worst = gap.iter().zip(&over).map(|(g, o)| g.abs() / o.max(1.0)).fold(0.0, f64::max);
+    let unseen: f64 = b.unseen.iter().map(|u| u.1.abs() / u.2.max(1.0)).fold(0.0, f64::max);
+    let heaps: f64 = b.stuffs.iter().find(|s| s.0 == "heaps").map_or(0.0, |s| s.2.iter().sum());
+    let lodes = world.land().beds.rows().iter().filter(|l| l.heap.is_some() && l.left.iter().any(|a| a.is_some())).count();
+    let nothing = super::ledger::out_of_nothing(&b).into_iter().map(|x| x.1.abs()).fold(0.0, f64::max);
+    let line = format!("{:.0} tonnes weighed; {:.6} of an element missing at most, {:.6} of a good not weighed, {:.4} out of nothing by the recipes; {heaps:.0} tonnes in {} heaps, laid out as {lodes} lodes", b.moved, worst, unseen, nothing, b.heaps);
+    if worst <= super::ledger::CLOSES && unseen < 0.01 && heaps > 1.0 && lodes > 0 { Ok(line) } else { Err(line) }
 }
 
 /// All coin is taken from the people of a town. The overseers bring them bread within six weeks, out of a rate on those who still have

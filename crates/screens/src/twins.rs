@@ -27,6 +27,7 @@ pub(crate) fn thing(here: &Sight, there: &Sight, thing: Thing) -> Option<Thing> 
         Thing::Site(s) => Thing::Site(same(&l.sites, &m.sites, s, |x| x.key)?),
         Thing::Street(s) => Thing::Street(same(&l.streets, &m.streets, s, |x| x.key)?),
         Thing::Bed(d) => Thing::Bed(same(&l.beds, &m.beds, d, |x| x.bed.key)?),
+        Thing::Heap(h) => Thing::Heap(same(&l.heaps, &m.heaps, h, |x| x.key)?),
         Thing::Reach(r) => Thing::Reach(same(&l.reaches, &m.reaches, r, |x| x.key)?),
         Thing::Lake(k) => Thing::Lake(same(&l.lakes, &m.lakes, k, |x| x.key)?),
         Thing::Link(w) => Thing::Link(same(&here.ways.links, &there.ways.links, w, |x| x.key)?),

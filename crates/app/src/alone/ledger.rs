@@ -43,6 +43,9 @@ pub(crate) fn run(args: &mut Args) -> Result<(), String> {
     if !b.unseen.is_empty() {
         println!("\nin the stores and never weighed (tonnes, of so many there): {}", b.unseen.iter().take(20).map(|(g, x, all)| format!("{g} {x:.3} of {all:.1}")).collect::<Vec<_>>().join(", "));
     }
+    let mut faults = b.faults.clone();
+    faults.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if !faults.is_empty() { println!("\nout of nothing, by what was made: {}", faults.iter().take(14).map(|(g, t)| format!("{g} {t:.1}")).collect::<Vec<_>>().join(", ")); }
     let names: Vec<&str> = setup.facts.stuffs.all.rows().iter().map(|s| s.name.as_str()).collect();
     if stuffs {
         for (place, was, is) in &b.stuffs {
@@ -56,6 +59,12 @@ pub(crate) fn run(args: &mut Args) -> Result<(), String> {
     println!("\nwon out of heaps: {}", if won.is_empty() { "nothing yet".to_string() } else { won.iter().map(|(g, n, t)| format!("{g} {n:.1} ({t:.1} t)")).collect::<Vec<_>>().join(", ") });
     largest(&world, &setup.facts);
     if goods {
+        let mut there: Vec<f64> = vec![0.0; setup.facts.goods.len()];
+        for (_, s) in world.books().stores() { for (g, a) in &s.goods { there[g.index()] += a.to_f64() * setup.facts.goods[*g].weight_t; } }
+        let tally = world.books().tally();
+        let mut list: Vec<(f64, f64, GoodId)> = setup.facts.goods.ids().map(|g| (there[g.index()], tally.goods.get(g).map_or(0.0, |t| t.came.to_f64() * setup.facts.goods[g].weight_t), g)).filter(|x| x.0 > 1.0).collect();
+        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        println!("\ntonnes in the stores, and made ever since: {}", list.iter().take(40).map(|(t, c, g)| format!("{} {} ({})", setup.facts.goods[*g].name, short(*t).trim(), short(*c).trim())).collect::<Vec<_>>().join(", "));
         let old = &world.board().matter.old;
         println!("\nof what lies there of a good, the part that had been something else before");
         for (id, g) in setup.facts.goods.iter() { if let Some(x) = old.get(id.index()).filter(|x| **x > 0.001) { println!("  {:<24}{:>6.1} in a hundred", g.name, x * 100.0); } }

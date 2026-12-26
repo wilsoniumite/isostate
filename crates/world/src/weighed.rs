@@ -83,7 +83,33 @@ pub(crate) struct Ledger {
     won: Vec<[f64; 2]>,
     /// Tonnes of everything that ever went over the scales.
     moved: f64,
+    /// Tonnes that came out of the making of each good and had never gone in.
+    faults: BTreeMap<GoodId, f64>,
 }
+
+/// Runs of one kind in one place on one day: the same goods for the same reason, by whomever.
+#[derive(Clone, Debug)]
+struct Lot { who: Party, town: TownId, why: Why, rest: Rest, takes: Vec<(GoodId, f64)>, gives: Vec<(GoodId, f64)>, of: Vec<(GoodId, f64)> }
+
+/// What one thread has noted of the runs that it carried out, by what they are alike in.
+#[derive(Default)]
+pub(crate) struct Lots(BTreeMap<u64, Lot>);
+
+impl Lots {
+    /// In the order of the threads' work, which is the same on every machine.
+    pub fn join(&mut self, other: Lots) {
+        for (key, lot) in other.0 {
+            match self.0.get_mut(&key) {
+                None => { self.0.insert(key, lot); }
+                Some(l) => for (sums, more) in [(&mut l.takes, lot.takes), (&mut l.gives, lot.gives), (&mut l.of, lot.of)] {
+                    for (sum, x) in sums.iter_mut().zip(more) { sum.1 += x.1; }
+                },
+            }
+        }
+    }
+}
+
+const WHYS: [Why; 12] = [Why::Grown, Why::Dug, Why::Made, Why::UsedUp, Why::Eaten, Why::Burnt, Why::Built, Why::Spoiled, Why::Lost, Why::Scrapped, Why::ByHand, Why::Moved];
 
 /// What the scales have to see on a day. Lent to every thread.
 #[derive(Clone, Copy)]
@@ -91,7 +117,7 @@ pub(crate) struct Scales<'a> { facts: &'a Catalogue, board: &'a Board, ledger: &
 
 /// What one thread has weighed.
 #[derive(Default)]
-pub(crate) struct Slip { to: Vec<(To, Box<Row>)>, goods: BTreeMap<GoodId, (f64, f64, Box<Row>)>, moved: f64 }
+pub(crate) struct Slip { to: Vec<(To, Box<Row>)>, goods: BTreeMap<GoodId, (f64, f64, Box<Row>)>, faults: BTreeMap<GoodId, f64>, moved: f64 }
 
 impl Slip {
     fn put(&mut self, to: To, row: &Row, times: f64) {
@@ -107,6 +133,10 @@ impl Slip {
         self.put(To::Of(Account::Air), &falls.air, 1.0);
         self.put(To::Of(Account::Soil), &falls.soil, 1.0);
         self.put(To::Of(Account::Nowhere), &falls.nowhere, 1.0);
+    }
+    fn fault(&mut self, good: GoodId, nowhere: &Row) {
+        let tonnes: f64 = nowhere.iter().map(|x| x.abs()).sum();
+        if tonnes > 0.0 { *self.faults.entry(good).or_default() += tonnes; }
     }
     fn good(&mut self, good: GoodId, measures: f64, old: f64, row: &Row) {
         let g = self.goods.entry(good).or_insert_with(|| (0.0, 0.0, Box::new(NOTHING)));
@@ -131,7 +161,7 @@ impl<'a> Scales<'a> {
     fn made_of(&self, good: GoodId, measures: f64) -> (Row, f64) {
         let mut row = NOTHING;
         let Some(k) = self.ledger.kinds.get(good.index()).filter(|k| k.measures > 1e-6) else {
-            self.facts.stuffs.add(&mut row, good, measures);
+            self.board.stuffs.add(&mut row, good, measures);
             return (row, 0.0);
         };
         let part = measures / k.measures;
@@ -139,18 +169,47 @@ impl<'a> Scales<'a> {
         (row, k.old * part)
     }
 
-    /// A run in the books, of which so large a share was done.
+    /// A run in the books, of which so large a share was done. It is only noted down here: a hundred families that eat the same bread in the
+    /// same town are weighed together in the evening ([`Scales::weigh`]).
     #[allow(clippy::too_many_arguments)]
-    pub fn run(&self, who: Party, town: TownId, why: Why, rest: &Rest, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], share: f64, slip: &mut Slip) {
+    pub fn run(&self, who: Party, town: TownId, why: Why, rest: &Rest, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], share: f64, lots: &mut Lots) {
         if !self.on || share <= 0.0 { return; }
-        let t = &self.facts.stuffs;
-        let weighs = |g: &GoodId| self.facts.goods[*g].weight_t > 0.0;
         // Whole grains, as the books moved them.
         let much = |a: &Amount| (a.0.max(0) as f64 * share).floor() / ONE as f64;
+        let of: &[(GoodId, Amount)] = if let Rest::OutOf(of) = rest { of } else { &[] };
+        let place = match self.here(who, town) { HeapPlace::Works(w) => 1 << 32 | w.0 as u64, _ => town.0 as u64 };
+        let kind = match rest { Rest::Usual => 0, Rest::InHand => 1, Rest::OutOf(_) => 2, Rest::Stands => 3, Rest::Replaces => 4, Rest::TakenOut => 5, Rest::Coined => 6 };
+        let word = match why { Why::Bought(w) => 100 + w.0 as u64, why => WHYS.iter().position(|w| *w == why).unwrap_or(WHYS.len()) as u64 };
+        let mut key = Key(place).and(kind << 8 | word);
+        for list in [takes, gives, of] {
+            for (g, _) in list { key = key.and(g.0 as u64); }
+            key = key.and(u64::MAX);
+        }
+        let lot = lots.0.entry(key.0).or_insert_with(|| {
+            let none = |list: &[(GoodId, Amount)]| list.iter().map(|x| (x.0, 0.0)).collect();
+            Lot { who, town, why, rest: if let Rest::OutOf(_) = rest { Rest::OutOf(Vec::new()) } else { rest.clone() }, takes: none(takes), gives: none(gives), of: none(of) }
+        });
+        for (sums, list) in [(&mut lot.takes, takes), (&mut lot.gives, gives), (&mut lot.of, of)] {
+            for (sum, (_, a)) in sums.iter_mut().zip(list) { sum.1 += much(a); }
+        }
+    }
+
+    /// Weighs what was noted down on a day.
+    pub fn weigh(&self, lots: &Lots) -> Slip {
+        let mut slip = Slip::default();
+        for l in lots.0.values() { self.lot(l, &mut slip); }
+        slip
+    }
+
+    fn lot(&self, l: &Lot, slip: &mut Slip) {
+        let Lot { who, town, why, rest, takes, gives, of } = l;
+        let (who, town, why) = (*who, *town, *why);
+        let t = &*self.board.stuffs;
+        let weighs = |g: &GoodId| self.facts.goods[*g].weight_t > 0.0;
         // What burns and is used up was burnt, whatever word whoever used it up had for it.
         let (mut left, mut burnt, mut old, mut all) = (NOTHING, NOTHING, 0.0, 0.0);
         for (g, a) in takes.iter().filter(|x| weighs(&x.0)) {
-            let n = much(a);
+            let n = *a;
             if n <= 0.0 { continue; }
             let (row, was_old) = self.made_of(*g, n);
             slip.good(*g, -n, -was_old, &row.map(|x| -x));
@@ -162,18 +221,18 @@ impl<'a> Scales<'a> {
             slip.moved += tonnes;
         }
         let here = self.here(who, town);
-        let comes: Vec<(GoodId, f64)> = gives.iter().filter(|x| weighs(&x.0)).map(|(g, a)| (*g, much(a))).filter(|x| x.1 > 0.0).collect();
+        let comes: Vec<(GoodId, f64)> = gives.iter().filter(|x| weighs(&x.0)).map(|(g, a)| (*g, *a)).filter(|x| x.1 > 0.0).collect();
         slip.moved += comes.iter().map(|(g, n)| self.facts.goods[*g].weight_t * n).sum::<f64>();
         let how = match rest {
             Rest::InHand => return slip.put(To::Of(Account::InHand), &left, 1.0),
             Rest::Coined => return slip.put(To::Of(Account::Coin), &left, 1.0),
-            Rest::OutOf(of) => {
+            Rest::OutOf(_) => {
                 for (g, a) in of.iter().filter(|x| weighs(&x.0)) {
-                    let (row, was_old) = self.made_of(*g, much(a));
+                    let (row, was_old) = self.made_of(*g, *a);
                     slip.put(To::Of(Account::InHand), &row, -1.0);
                     for (a, b) in left.iter_mut().zip(&row) { *a += b; }
                     old += was_old;
-                    all += much(a) * self.facts.goods[*g].weight_t;
+                    all += a * self.facts.goods[*g].weight_t;
                 }
                 How::Made
             }
@@ -203,16 +262,18 @@ impl<'a> Scales<'a> {
         };
         if why == Why::Built && *rest == Rest::Usual { left = NOTHING; }
         // What comes out with nothing going in has a place that it comes from.
-        let from = match why {
+        let main = gives.first().map(|g| g.0);
+        let from = |g: GoodId| match why {
             _ if *rest == Rest::TakenOut => Some(To::Of(Account::Walls)),
-            Why::Dug => Some(To::Of(Account::Raised)),
+            // Only its ore was counted on the day on which it was broken. What else came up with it is out of the same hole.
+            Why::Dug => Some(To::Of(if Some(g) == main { Account::Raised } else { Account::Ground })),
             Why::Scrapped => Some(To::Heap(here)),
             _ if takes.is_empty() && how != How::Grown && !matches!(rest, Rest::OutOf(_)) => Some(To::Of(Account::Outside)),
             _ => None,
         };
         for (g, n) in comes {
             let tonnes = n * self.facts.goods[g].weight_t;
-            if let Some(from) = from {
+            if let Some(from) = from(g) {
                 let row = t.row_of([(g, n)]);
                 slip.put(from, &row, -1.0);
                 // Dug out of a heap or out of the ground: `raised` tells which, by what is in it (`dug`).
@@ -223,7 +284,14 @@ impl<'a> Scales<'a> {
                 slip.falls(here, &t.falls(&row.map(|x| -x), How::Grown));
                 slip.good(g, n, 0.0, &row);
             } else {
-                let row = t.becomes(&mut left, g, n);
+                let before = left;
+                let mut row = t.becomes(&mut left, g, n);
+                // Fire brick of cut stone is stone: what is always the same and yet has too little of it going in is as much
+                // of it as there is, and for the rest what did go in.
+                if let ([(only, _)], true) = (takes.as_slice(), how == How::Made) && self.is_poorer(*only, &left) {} else if t.lacks(&left) && t.is_earth(g) {
+                    left = before;
+                    row = t.becomes_mixed(&mut left, g, n);
+                }
                 // What is left of something worn out is old stuff through and through; and what is made of some old
                 // iron and some new is old by so much.
                 let was_old = if how == How::Worn { tonnes } else if all > 0.0 { tonnes * (old / all).clamp(0.0, 1.0) } else { 0.0 };
@@ -231,7 +299,23 @@ impl<'a> Scales<'a> {
             }
         }
         if burnt.iter().any(|x| *x != 0.0) { slip.falls(here, &t.falls(&burnt, How::Burnt)); }
-        if left.iter().any(|x| *x != 0.0) { slip.falls(here, &t.falls(&left, how)); }
+        if left.iter().all(|x| *x == 0.0) { return; }
+        // Ores that hold a little of another are gone over, and only that is picked out: what is left of the tonnes on the
+        // table is the same ore, poorer in it.
+        if let ([(g, _)], How::Made) = (takes.as_slice(), how) && self.is_poorer(*g, &left) {
+            slip.good(*g, 0.0, 0.0, &left);
+            return;
+        }
+        let falls = t.falls(&left, how);
+        if let Some(main) = gives.first().or(takes.first()) { slip.fault(main.0, &falls.nowhere); }
+        slip.falls(here, &falls);
+    }
+
+    /// Would what lies there of a good still be all there if this were left with it, though some of it is below nought?
+    fn is_poorer(&self, good: GoodId, left: &Row) -> bool {
+        let Some(k) = self.ledger.kinds.get(good.index()).filter(|k| k.measures > 1e-6) else { return false };
+        let solid = |n: usize| self.facts.stuffs.all.rows().get(n).is_some_and(|s| s.kind == StuffKind::Solid);
+        left.iter().enumerate().any(|(n, x)| *x < 0.0 && solid(n)) && left.iter().zip(&k.row).enumerate().all(|(n, (x, there))| !solid(n) || *x >= 0.0 || there + x >= 0.0)
     }
 }
 
@@ -276,7 +360,7 @@ pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
             GroundAct::TakeUp { place, share } => taken_up.push((*place, share.clamp(0.0, 1.0) as f64)),
             // A family puts it up out of what lies on its ground. What is made, a door or nails, it had bought, and that is in the books.
             GroundAct::House { houses: h, .. } | GroundAct::OnFarm { what: OnFarm::Put(h), .. } if facts.builds.get(h.build).is_some_and(|b| b.own_hands) => {
-                for d in built_of(facts, h.build, h.material, h.count as f64, 0.0) { if facts.find.raw[d.good] { facts.stuffs.add(&mut fetched, d.good, d.measures); } }
+                for d in built_of(facts, h.build, h.material, h.count as f64, 0.0) { if facts.find.raw[d.good] { world.board.stuffs.add(&mut fetched, d.good, d.measures); } }
             }
             GroundAct::Unhouse { street, build, built, count } => {
                 let Some(s) = land.streets.get(*street) else { continue };
@@ -346,9 +430,10 @@ impl World {
     /// The counting begins on the third evening: by then all that belongs to an old country has been laid out.
     pub(crate) fn begin_to_weigh(&mut self) {
         if self.ledger.since.is_some() { return; }
-        let n = self.facts.stuffs.all.len();
+        let stuffs = std::sync::Arc::clone(&self.board.stuffs);
+        let n = stuffs.all.len();
         assert!(n <= MOST_STUFFS, "more stuffs than there is room for");
-        let t = &self.facts.stuffs;
+        let t = &*stuffs;
         let mut now = vec![vec![0.0; MOST_STUFFS]; ACCOUNTS.len()];
         let mut kinds = vec![Kind { measures: 0.0, row: vec![0.0; MOST_STUFFS], old: 0.0 }; self.facts.goods.len()];
         for (_, s) in self.books.stores() { for (g, a) in &s.goods { kinds[g.index()].measures += a.to_f64(); } }
@@ -395,7 +480,7 @@ impl World {
     }
 
     fn row_of_heap(&self, h: &Heap) -> Row {
-        let mut row = self.facts.stuffs.row_of(h.whole.iter().copied());
+        let mut row = self.board.stuffs.row_of(h.whole.iter().copied());
         for (a, b) in row.iter_mut().zip(&h.stuffs) { *a += b; }
         row
     }
@@ -408,7 +493,7 @@ impl World {
 
     /// What everything that stands is built of, counted anew from the bills of what stands there today.
     pub(crate) fn stands_by_bill(&self) -> Row {
-        let (t, facts) = (&self.facts.stuffs, &*self.facts);
+        let (t, facts) = (&*self.board.stuffs, &*self.facts);
         let look = look!(self);
         let mut row = NOTHING;
         let mut add = |list: Vec<Down>| for d in list { t.add(&mut row, d.good, d.measures); };
@@ -432,8 +517,8 @@ impl World {
             HeapPlace::Town(t) => {
                 let (m, key) = middle(t).unwrap_or((at, Key(t.0 as u64)));
                 let turn = Chance::new(self.seed).who(key).why("where the rubbish goes").unit() * maths::TAU;
-                let people = self.board.towns.get(t).map_or(0.0, |t| t.people as f64);
-                (m.step(turn, 150.0 + 6.0 * maths::sqrt(people)), Some(t), key)
+                let built = self.board.towns.get(t).map_or(0.0, |t| t.built_m2.max(0) as f64);
+                (m.step(turn, 180.0 + 1.3 * maths::sqrt(built / maths::PI)), Some(t), key)
             }
             HeapPlace::Works(w) => {
                 let l = self.board.works.get(w);
@@ -462,8 +547,8 @@ impl World {
     fn pile(&mut self, f: Fell) {
         let whole = comes_out_whole(&self.facts);
         let id = self.heap_at(f.place, f.at, f.town, f.owner);
-        let facts = std::sync::Arc::clone(&self.facts);
-        let t = &facts.stuffs;
+        let (facts, stuffs) = (std::sync::Arc::clone(&self.facts), std::sync::Arc::clone(&self.board.stuffs));
+        let t = &*stuffs;
         for d in f.goods.iter().filter(|d| d.measures > 0.0) {
             let row = t.row_of([(d.good, d.measures)]);
             self.ledger.add(Account::Walls, &row, -1.0);
@@ -491,6 +576,7 @@ impl World {
     /// Enters in the ledger what was weighed.
     pub(crate) fn settle_slip(&mut self, slip: Slip) {
         self.ledger.moved += slip.moved;
+        for (g, t) in slip.faults { *self.ledger.faults.entry(g).or_default() += t; }
         for (to, row) in slip.to {
             match to {
                 To::Of(a) => self.ledger.add(a, &row, 1.0),
@@ -512,21 +598,29 @@ impl World {
             k.measures += n;
             k.old = (k.old + old).max(0.0);
             for (a, b) in k.row.iter_mut().zip(row.iter()) { *a += b; }
-            if k.measures <= 1e-6 {
-                let mut crumb = NOTHING;
-                for (c, x) in crumb.iter_mut().zip(&mut k.row) { *c = std::mem::take(x); }
-                (k.measures, k.old) = (k.measures.min(0.0), 0.0);
-                if k.measures > -1e-3 { k.measures = 0.0; }
-                self.ledger.add(Account::Nowhere, &crumb, 1.0);
-            }
+        }
+    }
+
+    /// In the evening, when all of the day has been weighed: of what is sold out no crumbs are left.
+    pub(crate) fn sweep(&mut self) {
+        for g in 0..self.ledger.kinds.len() {
+            let k = &mut self.ledger.kinds[g];
+            if k.measures > 1e-6 || k.measures == 0.0 && k.row.iter().all(|x| *x == 0.0) { continue; }
+            let mut crumb = NOTHING;
+            for (c, x) in crumb.iter_mut().zip(&mut k.row) { *c = std::mem::take(x); }
+            k.old = 0.0;
+            if k.measures.abs() < 1e-3 { k.measures = 0.0; }
+            self.ledger.add(Account::Nowhere, &crumb, 1.0);
+            let tonnes: f64 = crumb.iter().map(|x| x.abs()).sum();
+            if tonnes > 1e-3 { *self.ledger.faults.entry(GoodId::new(g)).or_default() += tonnes; }
         }
     }
 
     /// What was dug today comes out of its bed or its heap, and barren rock with it.
     pub(crate) fn weigh_digs(&mut self, digs: Digs) {
         if self.ledger.since.is_none() { return; }
-        let facts = std::sync::Arc::clone(&self.facts);
-        let t = &facts.stuffs;
+        let (facts, stuffs) = (std::sync::Arc::clone(&self.facts), std::sync::Arc::clone(&self.board.stuffs));
+        let t = &*stuffs;
         for (bed, out) in digs {
             let Some(l) = self.land.beds.get(bed) else { continue };
             let (ore, heap, grades) = (&facts.ores[l.bed.ore], l.heap, l.bed.grade);
@@ -594,7 +688,7 @@ impl World {
     pub(crate) fn by_hand_into_the_ground(&mut self, ore: OreId, tonnes: f64) {
         if self.ledger.since.is_none() { return; }
         let good = self.facts.ores[ore].good;
-        let row = self.facts.stuffs.row_of([(good, tonnes / self.facts.goods[good].weight_t.max(1e-12))]);
+        let row = self.board.stuffs.row_of([(good, tonnes / self.facts.goods[good].weight_t.max(1e-12))]);
         self.ledger.add(Account::Ground, &row, 1.0);
         self.ledger.add(Account::Outside, &row, -1.0);
     }
@@ -625,8 +719,8 @@ impl World {
     /// Once a month: rust, rot and rain; whose each heap is; and what each holds is laid out for whoever digs.
     pub(crate) fn month_of_heaps(&mut self) {
         if self.ledger.since.is_none() { return; }
-        let facts = std::sync::Arc::clone(&self.facts);
-        let t = &facts.stuffs;
+        let (facts, stuffs) = (std::sync::Arc::clone(&self.facts), std::sync::Arc::clone(&self.board.stuffs));
+        let t = &*stuffs;
         let whole = |g: GoodId| t.lies_years(g);
         const MONTH: f64 = 1.0 / 12.0;
         let half = |years: f64| 1.0 - maths::exp(-maths::ln(2.0) * MONTH / years);
@@ -774,7 +868,7 @@ impl World {
     // ------------------------------------------------------------ for whoever looks
 
     fn page_of_matter(&self) -> MatterPage {
-        let t = &self.facts.stuffs;
+        let t = &*self.board.stuffs;
         let places = [self.ledger.account(Account::Ground), self.ledger.account(Account::Soil), self.ledger.account(Account::Air), self.ledger.account(Account::Water), self.row_of_goods(), self.ledger.account(Account::Walls), self.row_of_heaps(), self.ledger.account(Account::Coin)];
         let old = self.ledger.kinds.iter().enumerate().map(|(g, k)| if k.measures > 1e-6 { (k.old / (k.measures * self.facts.goods[GoodId::new(g)].weight_t).max(1e-12)).clamp(0.0, 1.0) as f32 } else { 0.0 }).collect();
         MatterPage {
@@ -789,7 +883,7 @@ impl World {
     /// The whole ledger, for `iso-run matter --ledger` and the check.
     pub fn matter(&self) -> Option<Balance> {
         let l = &self.ledger;
-        let t = &self.facts.stuffs;
+        let t = &*self.board.stuffs;
         let since = l.since?;
         let mut rows: Vec<(&'static str, Row, Row)> = Vec::new();
         for (n, name) in ACCOUNTS.iter().enumerate() { rows.push((name, row(&l.start[n]), row(&l.now[n]))); }
@@ -813,6 +907,7 @@ impl World {
             by_bill: self.stands_by_bill()[..t.all.len()].to_vec(),
             unseen,
             moved: l.moved,
+            faults: l.faults.iter().map(|(g, t)| (self.facts.goods[*g].name.clone(), *t)).collect(),
             heaps: self.land.heaps.len(),
             won: self.facts.goods.iter().map(|(id, g)| (g.name.clone(), l.won[id.index()][1], l.won[id.index()][1] * g.weight_t)).filter(|x| x.1 > 0.0).collect(),
         })
@@ -843,6 +938,8 @@ pub struct Balance {
     /// Goods of which more or less lies in the stores than went over the scales: tonnes too many, and all there are.
     pub unseen: Vec<(String, f64, f64)>,
     pub moved: f64,
+    /// Tonnes that came out of the making of each good and had never gone in: faults of the facts.
+    pub faults: Vec<(String, f64)>,
     pub heaps: usize,
     /// What was won out of heaps: measures and tonnes.
     pub won: Vec<(String, f64, f64)>,
@@ -857,5 +954,5 @@ impl Weighed {
         let s = books.get_store(*store)?;
         Some(Weighed { who: s.owner, town: s.town, why: *why, rest: rest.clone(), takes: takes.clone(), gives: gives.clone() })
     }
-    pub fn on(self, scales: &Scales, share: f64, slip: &mut Slip) { scales.run(self.who, self.town, self.why, &self.rest, &self.takes, &self.gives, share, slip) }
+    pub fn on(self, scales: &Scales, share: f64, lots: &mut Lots) { scales.run(self.who, self.town, self.why, &self.rest, &self.takes, &self.gives, share, lots) }
 }

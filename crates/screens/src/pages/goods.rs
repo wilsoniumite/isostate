@@ -162,7 +162,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     // over an open graph, the lines above it go first.
     let high = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
     column(8.0, vec![
-        row(8.0, vec![fill(heading(head)), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
+        row(8.0, vec![fill(heading(head)), tipped(c.w("matter.page"), Act::Show(Side::Matter(None)), tip("matter.page")), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
         if high > 440.0 { largest(c, &rows, town) } else { El::Nothing },
         // Both hang in lists: side by side they would take the room of six rows.
         row(6.0, {

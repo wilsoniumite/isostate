@@ -182,7 +182,7 @@ source = "farmyard manure is a fifth dry and holds 5 kilograms of nitrogen a ton
 [[stuff]]
 key = "iron"
 holds = { Fe = 0.97 }
-goods = { cast_iron = 1.0, cast_iron_clean = 1.0, wrought_iron = 1.0, steel = 1.0, tool_steel = 1.0, magnet_steel = 1.0, rails = 1.0, steel_beams = 1.0, nails_screws = 1.0, iron_wire = 1.0, scrap_iron = 1.0, sheet_tinplate = 0.98, stainless_steel = 0.72, high_speed_steel = 0.76 }
+goods = { cast_iron = 1.0, cast_iron_clean = 1.0, wrought_iron = 1.0, steel = 1.0, tool_steel = 1.0, magnet_steel = 1.0, rails = 1.0, steel_beams = 1.0, nails_screws = 1.0, iron_wire = 1.0, scrap_iron = 1.0 }
 kind = "solid"
 back = "scrap_iron"
 whole = 0.9
@@ -204,7 +204,7 @@ source = "goethite is 62.9 in 100 iron"
 [[stuff]]
 key = "copper"
 holds = { Cu = 1.0 }
-goods = { copper = 1.0, copper_wire = 1.0, scrap_copper = 0.98, bronze = 0.88, brass = 0.67 }
+goods = { copper = 1.0, scrap_copper = 0.98 }
 kind = "solid"
 back = "scrap_copper"
 whole = 0.9
@@ -227,7 +227,7 @@ source = "copper oxide is 79.9 in 100 copper. The heat is that of a small shaft 
 [[stuff]]
 key = "lead"
 holds = { Pb = 1.0 }
-goods = { lead = 1.0, pewter = 0.1 }
+goods = { lead = 1.0 }
 kind = "solid"
 back = "lead"
 whole = 0.6
@@ -250,7 +250,7 @@ source = "litharge is 92.8 in 100 lead. In life the slags of Laurion were smelte
 [[stuff]]
 key = "zinc"
 holds = { Zn = 1.0 }
-goods = { zinc = 1.0, brass = 0.33 }
+goods = { zinc = 1.0 }
 kind = "solid"
 back = "zinc"
 whole = 0.6
@@ -273,7 +273,7 @@ source = "zinc oxide is 80.3 in 100 zinc; the heat of a retort, chosen"
 [[stuff]]
 key = "tin"
 holds = { Sn = 1.0 }
-goods = { tin = 1.0, pewter = 0.9, bronze = 0.12, sheet_tinplate = 0.02, scrap_copper = 0.02 }
+goods = { tin = 1.0, scrap_copper = 0.02 }
 kind = "solid"
 back = "tin"
 lies_years = 3000
@@ -329,7 +329,7 @@ source = "from memory"
 [[stuff]]
 key = "other_metal"
 holds = {}
-goods = { platinum = 1.0, mercury = 1.0, titanium = 1.0, manganese = 1.0, nickel = 1.0, tungsten = 1.0, chromium = 1.0, cobalt = 1.0, rare_earths = 1.0, lithium = 1.0, indium = 1.0, gallium = 1.0, antimony = 1.0, tungsten_wire = 1.0, carbide = 1.0, neodymium_magnets = 1.0, ferrite_magnets = 1.0, stainless_steel = 0.28, high_speed_steel = 0.24 }
+goods = { platinum = 1.0, mercury = 1.0, titanium = 1.0, manganese = 1.0, nickel = 1.0, tungsten = 1.0, chromium = 1.0, cobalt = 1.0, rare_earths = 1.0, lithium = 1.0, indium = 1.0, gallium = 1.0, antimony = 1.0, tungsten_wire = 1.0, carbide = 1.0, neodymium_magnets = 1.0, ferrite_magnets = 1.0 }
 kind = "solid"
 mark = "worked_out"
 source = "metals that nobody watches by themselves"
@@ -442,12 +442,12 @@ source = "window glass: 71 in 100 silica, 9 lime, 14 soda"
 
 [[stuff]]
 key = "slag"
-holds = { Ca = 0.2, Si = 0.16, Al = 0.05, Fe = 0.03 }
+holds = { Ca = 0.17, Si = 0.13, Al = 0.035, Fe = 0.02 }
 goods = { slag = 1.0 }
 kind = "solid"
 back = "slag"
 mark = "unchecked"
-source = "blast furnace slag, somewhat poorer in lime than now; from memory"
+source = "blast furnace slag from memory (lime 30 to 40 in 100, silica 33, alumina 12), poorer in all of them here, since the recipes take less stone than a real furnace"
 
 [[stuff]]
 key = "ash"
@@ -461,7 +461,7 @@ source = "coal ash, from memory. The dust yards of London sold it to the brickma
 [[stuff]]
 key = "salts"
 holds = {}
-goods = { salt = 1.0, rock_salt = 1.0, soda_potash = 1.0, chlorine_bleach = 1.0, hydrochloric_acid = 0.35, hydrofluoric_acid = 0.5, borax = 1.0, sylvite = 1.0, fluorite = 1.0, barite = 1.0 }
+goods = { salt = 1.0, soda_potash = 1.0, chlorine_bleach = 1.0, hydrochloric_acid = 0.35, hydrofluoric_acid = 0.5 }
 kind = "washes"
 lies_years = 1
 mark = "unchecked"

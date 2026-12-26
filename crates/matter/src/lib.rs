@@ -247,6 +247,9 @@ pub fn givens() -> Vec<&'static Given> {
 /// aluminium.
 pub fn leavings(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Table<GoodId, Vec<(GoodId, f64)>> { leavings::work_out(all, known) }
 
+/// What everything is made of by whoever knows only so much, for whoever weighs it: a cart of 1750 has no rubber on its wheels.
+pub fn made_of(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> facts::Stuffs { makeup::as_known(all, known) }
+
 /// Hours to bring in a tonne of what is worn out, for whoever trades in it.
 pub const PICKS_UP: f64 = closing::PICKS_UP;
 

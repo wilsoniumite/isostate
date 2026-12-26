@@ -144,6 +144,43 @@ impl Stuffs {
         row
     }
 
+    /// Is more of some element gone from it than there was? What the air gives does not count.
+    pub fn lacks(&self, left: &Row) -> bool {
+        let bare = self.bare(left);
+        let all: f64 = left.iter().map(|x| x.abs()).sum();
+        bare.iter().enumerate().any(|(e, x)| ![C, S, N, REST].contains(&e) && *x < -1e-6 * all.max(1e-9))
+    }
+
+    /// Is a good stone, brick, glass or earth of some kind, and no metal and no ore of one?
+    pub fn is_earth(&self, good: GoodId) -> bool {
+        const EARTHS: [usize; 3] = [7, 9, 10];
+        let list = self.of.get(good).map_or(&[][..], |l| l);
+        list.iter().max_by(|a, b| a.1.total_cmp(&b.1)).is_some_and(|(s, _)| {
+            let h = &self.all[*s].holds;
+            EARTHS.iter().map(|e| h[*e]).sum::<f64>() > 0.05 && h.iter().enumerate().all(|(e, x)| EARTHS.contains(&e) || e >= C || *x <= 0.05)
+        })
+    }
+
+    /// As [`Stuffs::becomes`] for a good that is always the same, where too little of that goes in: as much of it as there is, and the rest
+    /// of what does go in.
+    pub fn becomes_mixed(&self, left: &mut Row, good: GoodId, measures: f64) -> Row {
+        let mut same = NOTHING;
+        self.add(&mut same, good, measures);
+        let (needs, has) = (self.bare(&same), self.bare(left));
+        let part = needs.iter().zip(&has).enumerate().filter(|(e, (n, _))| ![C, S, N, REST].contains(e) && **n > 0.0).map(|(_, (n, h))| (h.max(0.0) / n).min(1.0)).fold(1.0, f64::min);
+        let tonnes: f64 = same.iter().sum();
+        for (l, s) in left.iter_mut().zip(&same) { *l -= s * part; }
+        let mut rest = NOTHING;
+        for (n, x) in left.iter().enumerate().take(self.all.len()) { if *x > 0.0 && self.all[StuffId::new(n)].kind == StuffKind::Solid { rest[n] = *x; } }
+        let there: f64 = rest.iter().sum();
+        let much = (tonnes * (1.0 - part)).min(there);
+        if there > 0.0 { rest.iter_mut().for_each(|x| *x *= much / there); }
+        rest[self.alone[REST].index()] += tonnes * (1.0 - part) - if there > 0.0 { much } else { 0.0 };
+        for (l, r) in left.iter_mut().zip(&rest) { *l -= r; }
+        for (r, s) in rest.iter_mut().zip(&same) { *r += s * part; }
+        rest
+    }
+
     /// The elements in a row of stuffs.
     pub fn bare(&self, row: &Row) -> Bare {
         let mut out = [0.0; ELEMENTS];

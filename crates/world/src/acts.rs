@@ -17,7 +17,7 @@ use crate::World;
 use crate::ear::{Ear, Heard};
 use crate::paid::{Crowd, Passed, key_of};
 use crate::wares::{Figures, Flow};
-use crate::weighed::{Digs, Scales, Slip, Weighed};
+use crate::weighed::{Digs, Lots, Scales, Weighed};
 use base::*;
 use board::{Board, Call, Done, Received, Tray, Who};
 use books::{Batch, BookAct, BookDone, Books, Terms, Why};
@@ -61,11 +61,11 @@ fn lift<A>(lists: &mut [&mut Vec<(Party, u32, A)>], turn: &Turn, empty: A) -> (P
 
 /// Beside a sheaf of runs: what was made and used in which town, and where scrap lies now.
 #[derive(Default)]
-struct Slips { flows: Vec<(TownId, GoodId, Flow, i64)>, heaps: Vec<(TownId, GoodId, StoreId)>, scales: Slip }
+struct Slips { flows: Vec<(TownId, GoodId, Flow, i64)>, heaps: Vec<(TownId, GoodId, StoreId)>, scales: Lots }
 
 /// Carries out the runs in all stores that see nothing else today. For each turn the answer, or None
 /// for whatever is still to be done in its turn.
-fn runs_first(books: &mut Books, figures: &mut Figures, heaps: &mut crate::leavings::Heaps, board: &Board, turns: &[Turn], lists: &[&mut Vec<(Party, u32, BookAct)>], scales: Scales, weighed: &mut Vec<Slip>) -> Vec<Option<BookDone>> {
+fn runs_first(books: &mut Books, figures: &mut Figures, heaps: &mut crate::leavings::Heaps, board: &Board, turns: &[Turn], lists: &[&mut Vec<(Party, u32, BookAct)>], scales: Scales, weighed: &mut Lots) -> Vec<Option<BookDone>> {
     const AT_ONCE: usize = 1024;
     let act = |n: u32| { let t = &turns[n as usize]; &lists[t.tray as usize][t.at as usize].2 };
     // Stores that see something else: goods go in or out, or they get another owner or come to
@@ -114,7 +114,7 @@ fn runs_first(books: &mut Books, figures: &mut Figures, heaps: &mut crate::leavi
         // Sums of whole numbers, and a list in its own order: it is the same whoever comes first.
         for (town, good, flow, much) in s.flows { figures.flow(town, good, flow, much); }
         heaps.extend(s.heaps);
-        weighed.push(s.scales);
+        weighed.join(s.scales);
     }
     let mut answers = vec![None; turns.len()];
     for ((_, n), share) in runs.iter().zip(shares) { answers[*n as usize] = Some(share.map_or(BookDone::Refused, BookDone::Ran)); }
@@ -128,7 +128,7 @@ impl World {
         let day = self.day;
         // Looked up while it still stands.
         let walls = crate::weighed::comes_down(self, trays);
-        let mut weighed: Vec<Slip> = Vec::new();
+        let mut weighed = Lots::default();
         let luck = Chance::new(self.seed).on(day).why("who comes first");
         let turns = watch!("carrying out/who comes first");
         let [book, ground, ways] = &mut self.bench.turns;
@@ -162,7 +162,7 @@ impl World {
             heaps: &mut self.heaps,
             list: Vec::new(),
             scales: Scales::of(&self.facts, &self.board, &self.ledger),
-            weighed: Slip::default(),
+            weighed: Lots::default(),
             day,
             ear: self.bench.ear.as_ref(),
             heard: &mut self.bench.heard,
@@ -216,7 +216,7 @@ impl World {
         done.calls.append(&mut on_book.1);
         done.ground.extend(on_ground.0);
         done.calls.extend(on_ground.1);
-        weighed.push(on_book.2);
+        weighed.join(on_book.2);
         let digs = on_ground.2;
         done.ways.extend(on_ways);
         trays.par_iter_mut().for_each(|t| {
@@ -226,7 +226,8 @@ impl World {
         });
         let _step = watch!("carrying out/what is left over");
         self.weigh_walls(walls);
-        for slip in weighed { self.settle_slip(slip); }
+        let slip = Scales::of(&self.facts, &self.board, &self.ledger).weigh(&weighed);
+        self.settle_slip(slip);
         self.weigh_digs(digs);
     }
 
@@ -282,7 +283,7 @@ struct Clerk<'w> {
     /// What a run takes, below nought, and gives.
     list: Vec<(GoodId, i64)>,
     scales: Scales<'w>,
-    weighed: Slip,
+    weighed: Lots,
     day: Day,
     ear: Option<&'w Ear>,
     heard: &'w mut Heard,

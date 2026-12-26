@@ -161,6 +161,8 @@ pub struct Board {
     /// what anybody here knows; and how many ideas that was reckoned with. By the world.
     pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
     pub leaves_by: u32,
+    /// And what everything is made of ([`facts::Stuffs`]), by the same. By the world.
+    pub stuffs: Arc<facts::Stuffs>,
     /// Where the country's matter is, once a month. By the world.
     pub matter: MatterPage,
     /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws

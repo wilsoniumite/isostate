@@ -127,6 +127,7 @@ fn sidebar(c: &Ctx, side: Side) -> El<Act> {
         Side::Story(t) => scroll("story", pages::story::of(c, t)),
         Side::Chronicle => scroll("chronicle", pages::story::chronicle(c)),
         Side::Making(t) => pages::graphs::making(c, t),
+        Side::Matter(e) => pages::of_matter::page(c, e),
         Side::Graphs => pages::graphs::page(c),
         Side::Compare => scroll("compare", pages::compare::card(c)),
         Side::Notes => scroll("notes", pages::notes::page(c)),
@@ -174,6 +175,7 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
         }
         Side::Chronicle => add(small(c.w("chronicle"))),
         Side::Making(_) => add(small(c.w("making"))),
+        Side::Matter(_) => add(small(c.w("matter.page"))),
         Side::Graphs => add(small(c.w("graphs"))),
         Side::Compare => add(small(c.w("page.compare"))),
         Side::Notes => add(small(c.w("page.notes"))),
@@ -428,6 +430,7 @@ pub(crate) fn kind_word(thing: Thing) -> &'static str {
         Thing::Street(_) => "kind.street",
         Thing::Link(_) => "kind.link",
         Thing::Bed(_) => "kind.bed",
+        Thing::Heap(_) => "kind.heap",
         Thing::Reach(_) => "kind.reach",
         Thing::Lake(_) => "kind.lake",
         Thing::Works(_) => "kind.works",
