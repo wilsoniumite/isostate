@@ -512,6 +512,8 @@ fn site(c: &Ctx, id: SiteId, out: &mut Vec<El<Act>>) {
 fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
     let Some(p) = c.board().projects.get(id) else { return };
     out.push(head(c, Thing::Project(id), vec![thing_link(c, Thing::Town(p.town))]));
+    // A shop that mends is never finished, and nobody begins it.
+    if c.board().menders.binary_search(&id).is_ok() { return; }
     let state = match p.state {
         board::ProjectState::Waiting => "project.waiting",
         board::ProjectState::Rising => "project.rising",

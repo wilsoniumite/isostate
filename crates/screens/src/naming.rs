@@ -214,6 +214,8 @@ impl<'a> Names<'a> {
     fn project(&self, id: ProjectId) -> Option<String> {
         use board::ProjectWhat::*;
         let p = self.sight?.board.projects.get(id)?;
+        // A menders' yard stands among the plans and is none.
+        if self.sight?.board.menders.binary_search(&id).is_ok() { return Some(self.say(Said::new("building.what.menders").with(Arg::Town(p.town)))); }
         let what = match &p.what {
             Plant { build, .. } | Homes { build, .. } | Farmhouse { build, .. } | Public { build, .. } | Ground { build, .. } | Dam { build, .. } | Net { build, .. } => Arg::Build(*build),
             Way { line, .. } => Arg::WayKind(line.kind),

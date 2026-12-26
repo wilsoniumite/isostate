@@ -62,7 +62,6 @@ impl Building {
                 } else {
                     let m = self.menders.iter().find(|m| m.id == id)?;
                     vec![
-                        said("building.card.what", &Said::new("building.what.menders").with(Arg::Town(m.town))),
                         number("building.card.orders", m.orders.len() as f64, Unit::Count),
                         number("building.card.mended_a_year", m.a_year, Unit::PoundsAYear),
                         number("building.card.coin", m.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
