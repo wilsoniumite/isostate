@@ -207,14 +207,14 @@ impl Hall {
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Open { owner: self.who, town });
     }
 
-    pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) }
+    pub fn coin(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) }
     /// What of it is there for the needs of the day.
     pub fn at_hand(&self, look: &Look) -> f64 { (self.coin(look) - self.laid_by - self.own_laid - self.held).max(0.0) }
     /// What of that is there for others, when those who sit at its desks have their pay for the next weeks. The government pays
     /// pensions, relief and what towns have of it out of this and no more. It goes as far as its clerks do: once it had paid
     /// them last, and within half a year a country of a million had nobody who asked for a tax, and no pensions either.
     pub fn for_others(&self, books: &Books, givens: &Givens) -> f64 {
-        let coin = self.purse.map_or(0.0, |p| books.coin(p).to_f64());
+        let coin = self.purse.map_or(0.0, |p| books.can_pay(p).to_f64());
         (coin - self.laid_by - self.held - self.need / 12.0 * givens.get(&IN_HAND) / 2.0).max(0.0)
     }
     /// Its debts, the oldest first: what it borrowed itself, and what came to it with a house
@@ -303,7 +303,7 @@ impl Hall {
     /// What came in for something it owns in another town goes into the chest at home.
     fn send_home(&self, look: &Look, tray: &mut Tray, home: PurseId) {
         for from in look.books.purses_of(self.who).into_iter().filter(|p| *p != home) {
-            let most = look.books.coin(from);
+            let most = look.books.can_pay(from);
             if most.is_some() { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Pay { from, to: home, most, why: Why::Moved }); }
         }
     }
@@ -319,7 +319,7 @@ impl Hall {
         let chest = (self.need + self.mending(look)) / 12.0 * look.given(&IN_HAND);
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
         let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
-        if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+        if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
         let none = (Price::default(), Amount::NONE);
         let mut wages = 0.0;
         for want in &self.hands {
@@ -426,7 +426,7 @@ impl Hall {
         const A_DAY: f64 = 0.5;
         if look.facts.goods[good].spoils_a_day < A_DAY { return; }
         match self.had.iter_mut().find(|h| h.0 == good) { Some(h) => h.1 += much.to_f64(), None => self.had.push((good, much.to_f64())) }
-        if let Some(store) = self.store { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::UsedUp }); }
+        if let Some(store) = self.store { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     }
 
     /// Somebody took a post.
@@ -468,7 +468,7 @@ impl Hall {
                 let gives: Vec<(GoodId, Amount)> = made.iter().map(|m| (m.0, m.1)).collect();
                 if !takes.is_empty() || !gives.is_empty() {
                     let why = if gives.is_empty() { Why::UsedUp } else { Why::Made };
-                    tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why });
+                    tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why, rest: books::Rest::Usual });
                 }
                 if let (Some((good, amount, least)), Some(purse)) = (made, self.purse) {
                     let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None };

@@ -295,6 +295,7 @@ pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
         Thing::Site(x) => Arg::Site(x),
         Thing::Link(x) => Arg::Link(x),
         Thing::Bed(x) => Arg::Bed(x),
+        Thing::Heap(x) => Arg::Heap(x),
         Thing::Works(x) => Arg::Works(x),
         Thing::Firm(x) => Arg::Firm(x),
         Thing::Group(x) => Arg::Group(x),

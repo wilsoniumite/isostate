@@ -62,10 +62,13 @@ impl Building {
                 } else {
                     let m = self.menders.iter().find(|m| m.id == id)?;
                     vec![
-                        said("building.card.what", &Said::new("building.what.menders").with(Arg::Town(m.town))),
                         number("building.card.orders", m.orders.len() as f64, Unit::Count),
                         number("building.card.mended_a_year", m.a_year, Unit::PoundsAYear),
-                        number("building.card.coin", m.purse.map_or(0.0, |p| look.books.coin(p).to_f64()), Unit::Pounds),
+                        number("building.card.coin", m.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
+                        number("building.card.done_of_it", if m.closed[0] > 0.0 { 1.0 - m.closed[1..].iter().sum::<f64>() / m.closed[0] } else { 1.0 }, Unit::Share),
+                        number("building.card.held", m.held(), Unit::Pounds),
+                        number("building.card.went_home", m.home, Unit::PoundsAYear),
+                        Block::Links { term: Word::new("building.card.masters"), to: look.books.owners(m.party()).into_iter().filter_map(|o| if let Party::Group(g) = o.1 { Some((Thing::Group(g), None)) } else { None }).collect() },
                     ]
                 }
             }
@@ -124,7 +127,7 @@ impl Building {
                 beside: None,
                 unit: Unit::PoundsAYear,
             },
-            number("building.card.coin", c.purse.map_or(0.0, |p| look.books.coin(p).to_f64()), Unit::Pounds),
+            number("building.card.coin", c.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
             number("building.card.laid_out", c.laid_out, Unit::Pounds),
             Block::Links { term: Word::new("building.card.lines"), to: c.links.iter().map(|l| (Thing::Link(*l), None)).collect() },
         ];
@@ -176,6 +179,8 @@ impl Building {
         let (cost, floods) = self.rivers.iter().filter(|(p, _)| p.1.is_some_and(|s| s.town == id)).fold((0.0, 0u32), |s, (_, r)| (s.0 + r.a_year, s.1 + r.floods as u32));
         if floods > 0 { out.push(said("building.card.floods", &Said::new("building.flood.remembered").with(Arg::Number(floods as f64, Unit::Count)).with(Arg::Coin(Coin::from_f64(cost))))); }
         for w in self.walls.iter().filter(|w| w.before.is_some_and(|s| s.town == id) && w.metres > 0.0) { out.push(number("building.card.wall", w.high_m as f64, Unit::Metres)); }
+        // Who mends its roofs and roads.
+        if let Some(m) = self.menders.iter().find(|m| m.town == id) { out.push(Block::Links { term: Word::new("building.card.menders"), to: vec![(Thing::Project(m.id), None)] }); }
         (!out.is_empty()).then_some(out)
     }
 
@@ -204,7 +209,7 @@ impl Building {
             if (c.standing == Standing::Raising) != c.raising.is_some() { out.push(format!("building: company {} does not know whether it is asking for coin", c.id.0)); }
         }
         for m in &self.menders {
-            if m.goods.iter().any(|g| g.1 < -1e-6) || m.hours.iter().any(|h| h.1 < -1e-6) { out.push(format!("building: the menders of town {} have done work nobody ordered", m.town.0)); }
+            if m.orders.iter().any(|o| o.goods.iter().any(|g| g.left < -1e-6) || o.hours.iter().any(|h| h.left < -1e-6)) { out.push(format!("building: the menders of town {} have done work nobody ordered", m.town.0)); }
         }
         out
     }

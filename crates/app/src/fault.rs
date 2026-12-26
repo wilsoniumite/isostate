@@ -134,3 +134,9 @@ fn show(title: &str, body: &str) {
         if std::process::Command::new(program).args(args).status().is_ok() { return; }
     }
 }
+
+/// The day on which the world stopped, and all that was found wrong with it: for the log, and for whoever tries things alone.
+pub fn why_stopped(why: &world::Stopped) -> String {
+    let what: Vec<String> = why.faults.iter().map(|f| f.what.clone()).chain(why.others.iter().cloned()).collect();
+    format!("the world stopped on {}: {}", crate::alone::names::written(why.day), what.join("; "))
+}

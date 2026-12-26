@@ -9,7 +9,9 @@
 //! | `money` | works, power, banks, what is built |
 //! | `roads` | ways and what passes on them, from town to town |
 //! | `others` | ore, ideas, councils and the state |
+//! | `country` | what an economist looks for: prices, money, debt, saving, how unequal |
 
+mod country;
 mod folk;
 mod goods;
 mod ground;
@@ -24,7 +26,7 @@ use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::TownLine;
 
-pub(crate) const PARTS: [&[Measure]; 6] = [goods::LIST, ground::LIST, folk::LIST, money::LIST, roads::LIST, others::LIST];
+pub(crate) const PARTS: [&[Measure]; 7] = [goods::LIST, ground::LIST, folk::LIST, money::LIST, roads::LIST, others::LIST, country::LIST];
 
 /// The board says what passed in the last thirty days; the record tells it by the year.
 pub(crate) const MONTHS_A_YEAR: f64 = DAYS_IN_YEAR as f64 / 30.0;

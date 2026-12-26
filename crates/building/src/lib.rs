@@ -41,7 +41,7 @@
 //!   was left of coin, goods and debts has passed to whoever it was built for. Houses are
 //!   the one thing that is entered by whoever hears it: `towns` puts them in their street.
 //! * The menders come to whoever owns a hall, a station, a quay, a dam, a pipe or a way.
-//!   They come to a landlord's houses when `towns` calls them, and he pays. Works mend their
+//!   They come to a landlord's houses when `towns` calls them, and he pays for what was done. Their yard belongs to masters of the trade. Works mend their
 //!   plants themselves, and councils the roads that belong to nobody.
 //! * `Call::GivenUp` comes after the coin that was left has gone back.
 //! * A company asks for its first coin with `Call::Stake` and takes it from nobody. It pays
@@ -221,8 +221,13 @@ impl Building {
         self.menders.iter().map(|m| {
             let has = |g: GoodId| m.yard.map_or(0.0, |y| look.books.has(y, g).to_f64());
             let each = |g: &(GoodId, f64)| prices::good(look, m.town, g.0).unwrap_or(0.0) * (g.1 - has(g.0)).max(0.0);
-            (m.town, m.purse, m.goods.iter().map(each).sum::<f64>(), m.a_year, m.goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
+            let goods = m.goods_left();
+            (m.town, m.purse, goods.iter().map(each).sum::<f64>(), m.a_year, goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
         }).collect()
+    }
+    /// Of all that was wanted of the menders of a town in a year: what was done of it, and what was left undone for want of goods, of hands, and of coin in the owner's purse. The four are one.
+    pub fn yards_done(&self) -> Vec<(TownId, [f64; 4])> {
+        self.menders.iter().map(|m| { let [all, goods, hours, coin] = m.closed.map(|x| x / m.closed[0].max(1e-9)); (m.town, [if all > 0.0 { 1.0 - goods - hours - coin } else { 0.0 }, goods, hours, coin]) }).collect()
     }
     /// What each site waits for: the good that holds it up, the pounds that it has still to lay out, whether it stands still, and whether
     /// its purse could pay for the next two weeks. For `iso-run stuck`.

@@ -1,0 +1,496 @@
+# What things are made of, coarsely enough to be counted (design page 6, "Matter stays").
+#
+# Matter is neither made nor lost. Whatever is dug, reaped, made, built, worn, burnt or given up is
+# afterwards somewhere, as so many tonnes of so many of these stuffs: in a good, in walls, in a heap,
+# in the ground, in water or in the air. What gets lost is order.
+#
+# holds        shares by weight of the fourteen elements that are watched (`facts::WATCHED`). What is
+#              missing to 1 is oxygen, hydrogen and all the rest
+# goods        which goods are this, and what share of their weight. What is missing to 1, if no other
+#              stuff names the good either, is water. Goods that nobody names follow from their recipes,
+#              ores from their minerals: a new plough or a new ore needs no line here
+# families     the same for every good of a family that nobody names and nothing makes
+# kind         air: it floats. fuel: burnt when it goes into a fire, or is used up. living: eaten, and it
+#              rots. cloth: worn out, and it rots. solid: it lies. washes: rain and rivers take it.
+#              shut: counted whole and worked by nobody
+# binds        what loose elements are laid down as when a thing has been through a fire: the ones with
+#              the lowest number first, each as far as all that it holds is there
+# back         the good that somebody gets who picks it out of a heap: what went before, and never the
+#              finished thing. Fired brick is never clay again, it is broken brick for floors and roads
+# smelts_mj    megajoules a tonne to win that good, where a fire has to do it
+# whole        of a hundred pieces of it in walls that are taken down with care, the share that is as
+#              good as new, if they were not worn
+# holds_fast   how firmly it sits in the wall, on the scale by which rock is hewn (Mohs)
+# lies_years   until half of what lies in a heap has become something else, and `into` what. Without
+#              `into` it goes to the air and the soil
+#
+# The shares of the elements are chemistry (formula and atomic weight), rounded, or the usual analysis
+# from memory. `whole` and `holds_fast` are guesses beside a few things that are known: the NAHB took
+# half an hour for a window and spent half of all hours on pulling nails and sorting (Riverdale case
+# study, 1997, figures read in a summary and not in the report); lime lets go of a brick and cement
+# does not, which is why bricks of before 1900 are the ones that are sold again.
+
+# ------------ air and water
+
+[[stuff]]
+key = "carbon_in_air"
+holds = { C = 1.0 }
+kind = "air"
+mark = "worked_out"
+source = "carbon alone; its oxygen is counted with the rest"
+
+[[stuff]]
+key = "nitrogen"
+holds = { N = 1.0 }
+kind = "air"
+mark = "worked_out"
+source = "the element"
+
+[[stuff]]
+key = "sulphur_in_air"
+holds = { S = 1.0 }
+kind = "air"
+mark = "worked_out"
+source = "sulphur alone, as with carbon"
+
+[[stuff]]
+key = "damp"
+holds = {}
+kind = "air"
+mark = "worked_out"
+source = "oxygen, hydrogen, and all that nobody watches"
+
+# ------------ what burns, rots and is worn
+
+[[stuff]]
+key = "wood"
+holds = { C = 0.45 }
+goods = { timber = 1.0, sawn_timber = 1.0, plywood = 1.0, firewood = 1.0, barrels_boxes = 1.0, bark = 1.0 }
+families = { wood = 1.0 }
+kind = "fuel"
+back = "firewood"
+whole = 0.8
+holds_fast = 1.5
+lies_years = 20
+mark = "unchecked"
+source = "half of dry wood is carbon, and a tenth of what is sold as dry is water; from memory"
+
+[[stuff]]
+key = "char"
+holds = { C = 0.9 }
+goods = { charcoal = 1.0, graphite = 1.0, carbon_electrodes = 1.0 }
+kind = "fuel"
+back = "charcoal"
+lies_years = 500
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "coal"
+holds = { C = 0.78, S = 0.01, N = 0.012, Si = 0.02, Al = 0.011 }
+goods = { coal = 1.0, coking_coal = 1.0, black_coal = 1.0, anthracite = 1.0, coke = 1.0, brown_coal = 0.6, peat = 0.55 }
+kind = "fuel"
+back = "coal"
+lies_years = 300
+mark = "unchecked"
+source = "a bituminous coal with a tenth of ash, from memory; lignite and peat by the carbon in them"
+
+[[stuff]]
+key = "oil"
+holds = { C = 0.84 }
+goods = { crude_oil = 1.0, lamp_oil = 1.0, lubricating_oil = 1.0, petrol = 1.0, fuel_oil = 1.0, diesel = 1.0, asphalt = 1.0, candles = 1.0, coal_tar = 1.0, natural_gas = 0.89, town_gas = 0.4, ethylene = 1.0 }
+kind = "fuel"
+back = "fuel_oil"
+lies_years = 60
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "plastic"
+holds = { C = 0.7 }
+goods = { polyethylene = 1.0, pvc = 0.55, nylon = 0.9, polyester = 0.9, nylon_cloth = 0.9, film = 0.9, natural_rubber = 1.0, synthetic_rubber = 1.0 }
+kind = "solid"
+back = "polyethylene"
+whole = 0.3
+holds_fast = 1.0
+lies_years = 400
+mark = "chosen"
+source = "carbon by formula; that all of it can be sorted and melted again, as something worse, is kinder than life is"
+
+[[stuff]]
+key = "cloth"
+holds = { C = 0.42 }
+goods = { flax = 1.0, hemp = 1.0, seed_cotton = 1.0, cotton = 1.0, linen_yarn = 1.0, cotton_yarn = 1.0, linen = 1.0, cotton_cloth = 1.0, canvas = 1.0, rope = 1.0, rags = 1.0, worn_cloth = 1.0, plant_dyes = 1.0 }
+families = { cloth = 1.0 }
+kind = "cloth"
+back = "rags"
+lies_years = 3
+mark = "unchecked"
+source = "cellulose is 44 in 100 carbon"
+
+[[stuff]]
+key = "hide"
+holds = { C = 0.45, N = 0.13 }
+goods = { wool = 1.0, wool_yarn = 1.0, yarn = 1.0, raw_silk = 1.0, woollen_cloth = 1.0, silk_cloth = 1.0, leather = 0.9, glue = 0.9, hides = 0.35, cattle = 0.03, oxen = 0.03, buffaloes = 0.03, sheep = 0.06, goats = 0.04, horses = 0.03, camels = 0.03, reindeer = 0.03 }
+kind = "cloth"
+lies_years = 6
+mark = "unchecked"
+source = "wool, silk and leather are 15 to 17 in 100 nitrogen when dry; from memory"
+
+[[stuff]]
+key = "paper"
+holds = { C = 0.38 }
+goods = { wood_pulp = 1.0, paper = 1.0, cardboard = 1.0, books_newspapers = 1.0, waste_paper = 1.0 }
+kind = "cloth"
+back = "waste_paper"
+lies_years = 3
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "food"
+holds = { C = 0.42, N = 0.018, P = 0.003 }
+goods = { milk = 0.13, beer = 0.05, wine = 0.09, spirits = 0.35, vegetables = 0.1, potatoes = 0.22, fruit = 0.15, sugar_cane = 0.28, sugar_beet = 0.23, meat = 0.35, fish = 0.25, eggs = 0.25, bread = 0.62, clover_roots = 0.2, cattle = 0.3, oxen = 0.3, buffaloes = 0.3, sheep = 0.3, pigs = 0.4, goats = 0.3, horses = 0.3, camels = 0.3, reindeer = 0.3, poultry = 0.3, bees = 0.3, bones = 0.1, preserved_meat = 0.5, canned_food = 0.25, frozen_food = 0.25, butter_cheese = 0.7, vegetable_oil = 1.0, tallow = 1.0 }
+families = { food = 0.86 }
+kind = "living"
+lies_years = 0.2
+mark = "unchecked"
+source = "dry matter of each, and two to three in a hundred of nitrogen in it; from memory"
+
+[[stuff]]
+key = "bone"
+holds = { Ca = 0.24, P = 0.11, N = 0.04, C = 0.14 }
+goods = { bones = 0.85, cattle = 0.045, oxen = 0.045, buffaloes = 0.045, sheep = 0.04, pigs = 0.03, goats = 0.04, horses = 0.05, camels = 0.05, reindeer = 0.04, poultry = 0.03 }
+kind = "living"
+back = "bones"
+lies_years = 30
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "dung"
+holds = { C = 0.4, N = 0.025, P = 0.006 }
+goods = { manure = 0.22 }
+kind = "living"
+back = "manure"
+lies_years = 1
+mark = "unchecked"
+source = "farmyard manure is a fifth dry and holds 5 kilograms of nitrogen a tonne; from memory"
+
+# ------------ metals, and what fire, rain and time make of them
+
+[[stuff]]
+key = "iron"
+holds = { Fe = 0.97 }
+goods = { cast_iron = 1.0, cast_iron_clean = 1.0, wrought_iron = 1.0, steel = 1.0, tool_steel = 1.0, magnet_steel = 1.0, rails = 1.0, steel_beams = 1.0, nails_screws = 1.0, iron_wire = 1.0, scrap_iron = 1.0 }
+kind = "solid"
+back = "scrap_iron"
+whole = 0.9
+holds_fast = 2.5
+lies_years = 60
+into = "rust"
+mark = "unchecked"
+source = "from memory; a plate in wet soil rusts by a twentieth of a millimetre a year"
+
+[[stuff]]
+key = "rust"
+holds = { Fe = 0.61 }
+binds = 6
+kind = "solid"
+back = "limonite"
+mark = "worked_out"
+source = "goethite is 62.9 in 100 iron"
+
+[[stuff]]
+key = "copper"
+holds = { Cu = 1.0 }
+goods = { copper = 1.0, scrap_copper = 0.98 }
+kind = "solid"
+back = "scrap_copper"
+whole = 0.9
+holds_fast = 2.0
+lies_years = 3000
+into = "copper_ash"
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "copper_ash"
+holds = { Cu = 0.8 }
+binds = 7
+kind = "solid"
+back = "scrap_copper"
+smelts_mj = 15000
+mark = "worked_out"
+source = "copper oxide is 79.9 in 100 copper. The heat is that of a small shaft furnace, chosen"
+
+[[stuff]]
+key = "lead"
+holds = { Pb = 1.0 }
+goods = { lead = 1.0 }
+kind = "solid"
+back = "lead"
+whole = 0.6
+holds_fast = 1.5
+lies_years = 3000
+into = "lead_ash"
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "lead_ash"
+holds = { Pb = 0.93 }
+binds = 8
+kind = "solid"
+back = "lead"
+smelts_mj = 9000
+mark = "worked_out"
+source = "litharge is 92.8 in 100 lead. In life the slags of Laurion were smelted again for their lead from 1864 on (Wikipedia, Mines of Laurion). The heat is chosen"
+
+[[stuff]]
+key = "zinc"
+holds = { Zn = 1.0 }
+goods = { zinc = 1.0 }
+kind = "solid"
+back = "zinc"
+whole = 0.6
+holds_fast = 1.5
+lies_years = 200
+into = "zinc_ash"
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "zinc_ash"
+holds = { Zn = 0.8 }
+binds = 9
+kind = "solid"
+back = "zinc"
+smelts_mj = 40000
+mark = "worked_out"
+source = "zinc oxide is 80.3 in 100 zinc; the heat of a retort, chosen"
+
+[[stuff]]
+key = "tin"
+holds = { Sn = 1.0 }
+goods = { tin = 1.0, scrap_copper = 0.02 }
+kind = "solid"
+back = "tin"
+lies_years = 3000
+into = "tin_ash"
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "tin_ash"
+holds = { Sn = 0.79 }
+binds = 10
+kind = "solid"
+back = "tin"
+smelts_mj = 12000
+mark = "worked_out"
+source = "tin oxide is 78.8 in 100 tin; the heat is chosen"
+
+[[stuff]]
+key = "silver"
+holds = { Ag = 1.0 }
+goods = { silver = 1.0 }
+binds = 11
+kind = "solid"
+back = "silver"
+smelts_mj = 60000
+mark = "worked_out"
+source = "the element; it lies in slag and coin as itself. The heat of cupelling it out of lead is chosen"
+
+[[stuff]]
+key = "gold"
+holds = { Au = 1.0 }
+goods = { gold = 1.0 }
+binds = 12
+kind = "solid"
+back = "gold"
+smelts_mj = 60000
+mark = "worked_out"
+source = "the element"
+
+[[stuff]]
+key = "aluminium"
+holds = { Al = 1.0 }
+goods = { aluminium = 1.0, scrap_aluminium = 1.0 }
+kind = "solid"
+back = "scrap_aluminium"
+whole = 0.8
+holds_fast = 2.0
+lies_years = 5000
+into = "alumina"
+mark = "unchecked"
+source = "from memory"
+
+[[stuff]]
+key = "other_metal"
+holds = {}
+goods = { platinum = 1.0, mercury = 1.0, titanium = 1.0, manganese = 1.0, nickel = 1.0, tungsten = 1.0, chromium = 1.0, cobalt = 1.0, rare_earths = 1.0, lithium = 1.0, indium = 1.0, gallium = 1.0, antimony = 1.0, tungsten_wire = 1.0, carbide = 1.0, neodymium_magnets = 1.0, ferrite_magnets = 1.0 }
+kind = "solid"
+mark = "worked_out"
+source = "metals that nobody watches by themselves"
+
+# ------------ earth, stone and what is made of them
+
+[[stuff]]
+key = "phosphate"
+holds = { P = 0.43 }
+binds = 1
+kind = "solid"
+back = "phosphorite"
+mark = "worked_out"
+source = "phosphorus pentoxide is 43.6 in 100 phosphorus; its lime is counted with the lime"
+
+[[stuff]]
+key = "gypsum"
+holds = { Ca = 0.232, S = 0.186 }
+goods = { gypsum = 1.0, plasterboard = 0.95 }
+binds = 2
+kind = "solid"
+back = "gypsum"
+whole = 0.2
+holds_fast = 1.5
+mark = "worked_out"
+source = "gypsum is 23.3 in 100 calcium and 18.6 sulphur"
+
+[[stuff]]
+key = "clay"
+holds = { Al = 0.19, Si = 0.23 }
+goods = { clay = 1.0, fireclay = 1.0, china_clay = 1.0, cement = 0.25 }
+binds = 3
+kind = "solid"
+back = "clay"
+mark = "unchecked"
+source = "between kaolinite (21 in 100 of each) and a brick earth; its iron is left out"
+
+[[stuff]]
+key = "limestone"
+holds = { Ca = 0.395, C = 0.118 }
+goods = { limestone = 1.0 }
+binds = 4
+kind = "solid"
+back = "limestone"
+mark = "worked_out"
+source = "calcite is 40.0 in 100 calcium and 12.0 carbon"
+
+[[stuff]]
+key = "sand"
+holds = { Si = 0.45 }
+goods = { sand_gravel = 1.0, quartz_sand = 1.0, concrete_parts = 0.83 }
+binds = 5
+kind = "solid"
+back = "sand_gravel"
+mark = "worked_out"
+source = "quartz is 46.7 in 100 silicon"
+
+[[stuff]]
+key = "alumina"
+holds = { Al = 0.5 }
+binds = 13
+kind = "solid"
+back = "bauxite"
+mark = "worked_out"
+source = "between alumina (52.9 in 100 aluminium) and its hydrate"
+
+[[stuff]]
+key = "lime"
+holds = { Ca = 0.69 }
+goods = { lime = 1.0, cement = 0.62, concrete_parts = 0.12 }
+binds = 14
+kind = "solid"
+lies_years = 1.5
+into = "limestone"
+mark = "worked_out"
+source = "burnt lime is 71.5 in 100 calcium. In the wall it takes its carbon back out of the air, and is limestone again: old mortar can be burnt to lime once more"
+
+[[stuff]]
+key = "stone"
+holds = { Si = 0.28, Al = 0.05, Ca = 0.05, Fe = 0.03 }
+goods = { building_stone = 1.0, slate_stone = 1.0 }
+kind = "solid"
+back = "building_stone"
+whole = 0.85
+holds_fast = 2.5
+mark = "unchecked"
+source = "about the mean of the crust (Clarke), from memory"
+
+[[stuff]]
+key = "brick"
+holds = { Si = 0.26, Al = 0.19 }
+goods = { bricks = 1.0, roof_tiles = 1.0, firebrick = 1.0, pottery = 1.0, porcelain = 1.0, baths_basins = 1.0 }
+kind = "solid"
+back = "sand_gravel"
+whole = 0.65
+holds_fast = 2.5
+mark = "unchecked"
+source = "clay without its water"
+
+[[stuff]]
+key = "glass"
+holds = { Si = 0.33, Ca = 0.065 }
+goods = { glass = 1.0, bottles = 1.0, glass_wool = 1.0, optical_fibre = 0.5, broken_glass = 1.0 }
+kind = "solid"
+back = "broken_glass"
+whole = 0.35
+holds_fast = 1.0
+mark = "worked_out"
+source = "window glass: 71 in 100 silica, 9 lime, 14 soda"
+
+[[stuff]]
+key = "slag"
+holds = { Ca = 0.17, Si = 0.13, Al = 0.035, Fe = 0.02 }
+goods = { slag = 1.0 }
+kind = "solid"
+back = "slag"
+mark = "unchecked"
+source = "blast furnace slag from memory (lime 30 to 40 in 100, silica 33, alumina 12), poorer in all of them here, since the recipes take less stone than a real furnace"
+
+[[stuff]]
+key = "ash"
+holds = { Si = 0.19, Al = 0.09 }
+binds = 0
+kind = "solid"
+back = "clay"
+mark = "unchecked"
+source = "coal ash, from memory. The dust yards of London sold it to the brickmakers, who mixed it with their clay"
+
+[[stuff]]
+key = "salts"
+holds = {}
+goods = { salt = 1.0, soda_potash = 1.0, chlorine_bleach = 1.0, hydrochloric_acid = 0.35, hydrofluoric_acid = 0.5 }
+kind = "washes"
+lies_years = 1
+mark = "unchecked"
+source = "sodium, potassium, chlorine and their like, which nobody watches"
+
+[[stuff]]
+key = "sulphur"
+holds = { S = 1.0 }
+goods = { sulphur = 1.0, native_sulphur = 1.0, sulphuric_acid = 0.33 }
+kind = "solid"
+back = "sulphur"
+lies_years = 20
+mark = "worked_out"
+source = "the element; sulphuric acid is 32.7 in 100 sulphur"
+
+# ------------ counted whole
+
+[[stuff]]
+key = "shut_away"
+holds = {}
+goods = { saltpetre = 1.0, explosives = 1.0 }
+kind = "shut"
+mark = "chosen"
+source = "counted by weight alone. When they are used up they are gone into the air and the ground, and nothing is won back"
+
+[[stuff]]
+key = "spent_fuel"
+holds = {}
+goods = { uranium_fuel = 1.0, pitchblende = 1.0 }
+kind = "shut"
+mark = "chosen"
+source = "a heap that nobody works"

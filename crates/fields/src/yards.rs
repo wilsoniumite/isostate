@@ -61,7 +61,7 @@ pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: Store
         }
         takes.retain(|t| t.1.is_some());
         let gives = kind.gives.iter().map(|(k, n)| (lay.goods[*k as usize], whole(*n))).filter(|t| t.1.is_some()).collect();
-        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made });
+        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
     }
 }
 
@@ -284,7 +284,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     let hope = cost::Hope { a_year, grows: 0.0, years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
     if hope.worth() <= bill.coin { return; }
     let Some(purse) = tf.purse else { return };
-    let own = (look.books.coin(purse).to_f64() * 0.1).min(bill.coin);
+    let own = (look.books.can_pay(purse).to_f64() * 0.1).min(bill.coin);
     place(tf, kind).rising = new as f32;
     out.call(Call::Build(Box::new(Plan {
         for_whom: Party::Farms(town),

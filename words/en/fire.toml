@@ -186,6 +186,8 @@
 "tip.good.neodymium_magnets" = "The strongest there are, for small motors, wind turbines and electric cars."
 "good.scrap_iron" = "Scrap iron"
 "tip.good.scrap_iron" = "Old iron and steel, and the ends cut off in works. An electric furnace makes new steel of it."
+"good.broken_glass" = "Broken glass"
+"tip.good.broken_glass" = "Panes and bottles that broke. It melts sooner than sand, and wants no soda."
 "good.scrap_copper" = "Scrap copper"
 "tip.good.scrap_copper" = "Old wire, pipes and brass."
 "good.scrap_aluminium" = "Scrap aluminium"

@@ -50,7 +50,7 @@
 mod balance;
 mod baths;
 mod book;
-mod formula;
+pub(crate) mod formula;
 mod furnaces;
 mod heat;
 mod kilns;

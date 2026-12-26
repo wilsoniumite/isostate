@@ -90,6 +90,7 @@ a key that stands twice.
 | an ore | `royalty` | the share of the price at the pit that whoever holds the ground gets, where this ore has a custom of its own |
 | an ask | `held_m`, `still`, `dug` in its `size` | a wall that floors hold upright, so many metres apart; a rope that never runs; a basin in the ground, whose walls stand by their weight |
 | an ore | `wanted_for` | the element it is dug for, by its sign: where a planet has much of that, it has more and richer ore |
+| a stuff | `goods`, `back`, `binds`, `into` | what things are made of, for counting (`nature/stuffs.toml`). A new good needs no line there: it is made of what goes into it. Only one that is nothing but iron, or glass, or brick is named under that stuff. What can be won back out of ruins and heaps follows from this too, and nobody writes a way for it. `iso-run matter --made-of` prints all of it, and which recipes give more of an element than goes into them |
 | a material | `knows`, `magnet_kj_m3` | ideas it waits for in every use; how strong a magnet it makes |
 | an ask | `never` | materials that will not do there, whatever their numbers say |
 
@@ -107,7 +108,7 @@ an hour of a doctor is also one of somebody at a sick bed, for whatever an idea 
 
 | File | Holds |
 |---|---|
-| `nature/*.toml` | elements, minerals, ores, rocks, materials, processes |
+| `nature/*.toml` | elements, minerals, ores, rocks, stuffs, materials, processes |
 | `goods/<family>.toml` | goods of one family, their hand recipes, helpers and plants |
 | `ask/*.toml` | recipes by property |
 | `builds/*.toml` | houses, public buildings, pieces of ways, farm and water works |

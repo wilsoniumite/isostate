@@ -6,15 +6,17 @@ use super::around::{Around, all_of};
 use super::index::Here;
 use super::put::*;
 use super::given;
+use super::seen;
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
 use board::Thing;
-use kit::{Detail, MinePart, PieceWhat};
-use land::{Site, SiteUse};
+use kit::{Detail, Ink, MinePart, PieceWhat};
+use land::{HeapPlace, Site, SiteUse};
 
 pub(super) fn put(b: &mut Bench, here: &Here) {
     let land = &here.sight.land;
+    heaps(b, here);
     for (id, around) in &here.ix.left {
         if !around.meets(&b.bounds) { continue; }
         let site = &land.sites[*id];
@@ -27,6 +29,61 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
             SiteUse::Pit => flooded(b, site),
             SiteUse::Mine | SiteUse::Tip => shaft(b, *id, site, age),
             _ => floor_in_the_grass(b, *id, site, age),
+        }
+    }
+}
+
+/// What lies behind a town or on the spot where something was given up, as large as it is and of the colour of what is most
+/// of it. The tips of mines stand with their mines.
+fn heaps(b: &mut Bench, here: &Here) {
+    let (land, facts) = (&here.sight.land, &here.sight.facts);
+    for (id, h) in land.heaps.iter() {
+        if matches!(h.place, HeapPlace::Works(_) | HeapPlace::Bank(_)) { continue; }
+        let tonnes = h.tonnes(&|g| facts.goods[g].weight_t);
+        if tonnes < 20.0 { continue; }
+        let steep = given::TIP_STEEP.value;
+        // By steps, so that a week's ashes draw nothing anew. Several beside one another rather than one like a hill.
+        // Of a town's rubbish only what its own streets threw away lies here; the villages have theirs behind their barns.
+        let towns_own = match h.place {
+            HeapPlace::Town(t) => here.sight.board.towns.get(t).map_or(1.0, |t| t.people as f64 / (t.people as f64 + t.country as f64).max(1.0)),
+            _ => 1.0,
+        };
+        let left = seen::steps(tonnes * towns_own / 1.4);
+        let own = luck(h.key, "a heap");
+        let most = h.stuffs.iter().zip(facts.stuffs.all.rows()).max_by(|a, b| a.0.total_cmp(b.0)).map_or("", |x| x.1.name.as_str());
+        let ink = match most {
+            "ash" | "dung" | "food" | "clay" => Ink::Mud,
+            "brick" => Ink::RedBrick,
+            "stone" | "limestone" | "lime" => Ink::GreyStone,
+            "coal" | "slag" => Ink::Coal,
+            "rust" | "iron" => Ink::Ore,
+            "sand" | "glass" => Ink::Sand,
+            _ => Ink::Gravel,
+        };
+        let largest = (left / (0.3 * steep)).cbrt().clamp(2.0, 26.0);
+        let whole = geo::Bounds::of(&[0, 1, 2, 3].map(|k| h.at.step(maths::TAU * k as f64 / 4.0, 4.0 * largest * LARGE)));
+        if !whole.meets(&b.bounds) { continue; }
+        // Not on a road and not in a yard: where there is no room for a large one there are several small ones, further round.
+        let near = Around::of(here, &whole);
+        let mut lie: Vec<(Spot, f64)> = Vec::new();
+        let mut rest = left;
+        for wide in [largest, 0.6 * largest, 0.35 * largest].into_iter().filter(|w| *w >= 2.0) {
+            let ring = |at: Spot| Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
+            let spots = std::iter::once(h.at).chain((1..40).map(|k| h.at.step(k as f64 * maths::TAU * 0.381_966 + maths::TAU * own.unit(), 0.62 * wide * LARGE * (k as f64).sqrt())));
+            for at in spots {
+                if rest <= 0.0 || lie.len() >= 8 { break; }
+                if lie.iter().any(|l| l.0.far(at) < 0.42 * (l.1 + wide) * LARGE) { continue; }
+                if !near.is_free_ring(here.sight, &ring(at), &all_of) || !land.tract_at(at).is_some_and(|t| !land.tracts[t].is_water()) { continue; }
+                rest -= 0.3 * steep * wide * wide * wide;
+                lie.push((at, wide));
+            }
+        }
+        for (n, (at, wide)) in lie.into_iter().enumerate() {
+            let foot = Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
+            if !touches(b, &foot.0) { continue; }
+            b.taken.push((foot, GroundInk::Scree));
+            let own = own.nth(n as i64);
+            Item::new(PieceWhat::Heap { ink, wide: dm(wide, 2.0) }, at, own.between(0.0, maths::TAU), Thing::Heap(id)).turn(turn_of(own)).put(b);
         }
     }
 }

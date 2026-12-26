@@ -279,8 +279,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     to(&mut b.treasury.spent, of.region("state_spends"), &|w| Some(w) != silver);
     if let Some(v) = of.region("state_hands") { b.treasury.hands = v as f32; }
     if let Some(v) = of.region("state_clerks") { b.treasury.clerks = v as f32; }
-    for (key, one) in [("coin_farms", &mut b.lies.farms), ("coin_merchants", &mut b.lies.merchants), ("coin_building", &mut b.lies.building)] {
-        if let Some(v) = of.region(key) { *one = Coin::from_f64(v); }
+    for w in board::Whose::ALL {
+        let one = &mut b.lies.of[w as usize];
+        for (what, is) in [("coin", &mut one.coin), ("still", &mut one.still)] { if let Some(v) = of.region(&format!("{what}_{}", w.name())) { *is = Coin::from_f64(v); } }
     }
     if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
@@ -382,6 +383,9 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "land_use", "fields", "grass", "woods", "built", "wild_land", "area", "owner", "market_km", "ore_left", "warmth", "rain", "way_km", "way_year", "full",
     "km_paths", "km_roads", "km_canals", "km_rails", "km_pipes", "km_wires", "carried_road", "carried_canal", "carried_river", "carried_sea", "carried_rail",
     "ridden_road", "ridden_rail", "ridden_water", "ridden_air", "rate_road", "rate_boat", "rate_rail", "carriage", "parks", "public_buildings",
+    // What an economist looks for is added up over all that was paid, owed, begun and had.
+    "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
+    "unequal_income", "unequal_wealth", "bought_many", "adds",
 ];
 
 /// Which figures a sight tells otherwise than they are written down for a day, each with how many

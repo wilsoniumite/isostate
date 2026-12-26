@@ -445,7 +445,7 @@ impl Part for State {
         // What nobody upholds in a town stands on its own page, which is read before that of the region.
         for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], order::posted(&c.order, night.facts)); }
 
-        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.coin(p));
+        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.can_pay(p));
         board.treasury = TreasuryLine {
             coin: coin(&self.hall),
             free: Coin::from_f64(self.hall.for_others(night.books, night.givens)),
@@ -466,18 +466,6 @@ impl Part for State {
             clerks: if self.stands { self.seen_to() as f32 } else { 0.0 },
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
-        if night.day.0.rem_euclid(7) == 0 || board.lies == board::CoinLies::default() {
-            let mut lies = board::CoinLies::default();
-            for (_, p) in night.books.purses() {
-                match p.owner {
-                    Party::Farms(_) => lies.farms += p.coin,
-                    Party::Merchant(_) => lies.merchants += p.coin,
-                    Party::Project(_) => lies.building += p.coin,
-                    _ => {}
-                }
-            }
-            board.lies = lies;
-        }
         board.councils.grow_to(self.councils.len(), Default::default());
         for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line() }; }
         // The churches of its villages stand on a council's list behind its own houses.

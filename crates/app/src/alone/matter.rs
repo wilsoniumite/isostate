@@ -41,6 +41,13 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --who            by whom each way of making could ever be run: homes, small diggings, mines,
                    works, farm yards, councils, or nobody. By the rules that the parts of the
                    economy go by themselves
+  --made-of        what every good is made of, what can be won back out of a heap and for how many hours,
+                   and which recipes give more of an element than goes into them
+  --ledger         lives a country for some months and draws up where its matter is: tonnes of
+                   fourteen elements in the ground, soil, air, water, goods, walls and heaps,
+                   at the beginning and now. Takes what `iso-run run` takes for a country, and
+                   --months N (default 12), --stuffs for each stuff, --goods for how much of
+                   each good had been something else before
   --hangs-on       what a land goes without: whole kinds of land by their weather, two things
                    lacking at once, and each ore and each crop by itself; with --year only
                    by what is known then, where a later way round is no help yet
@@ -53,6 +60,7 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
 };
 
 fn run(args: &mut Args) -> Result<(), String> {
+    if args.flag("ledger") { return super::ledger::run(args); }
     let words = carried::words("en")?;
     let mut physics = physics(args)?;
     if args.flag("as-if-written") {
@@ -68,8 +76,13 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
     let (hangs_on, who, real, food) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"), args.flag("food"));
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
+    let made_of = args.flag("made-of");
     args.done()?;
     let facts = &worked.catalogue;
+    if made_of {
+        what_of(facts, &worked.report);
+        return Ok(());
+    }
 
     if let Some(name) = good {
         let id = facts.good(&name).ok_or_else(|| unknown("good", &name, facts.find.good.keys().cloned()))?;
@@ -114,6 +127,26 @@ fn run(args: &mut Args) -> Result<(), String> {
     found(facts, &worked.report, all);
     let bad = worked.report.cannot.len() + worked.report.unbalanced.len() + worked.report.never_thought_of.len();
     if strict && bad > 0 { Err(format!("\n{bad} things are wrong with the facts")) } else { Ok(()) }
+}
+
+/// What everything is made of, what can be won back out of a heap and for how many hours, and which recipes give
+/// more of an element than goes into them.
+fn what_of(facts: &Catalogue, report: &Report) {
+    let t = &facts.stuffs;
+    for (id, g) in facts.goods.iter().filter(|(_, g)| g.weight_t > 0.0) {
+        let of: Vec<String> = t.of[id].iter().map(|(s, x)| format!("{} {:.3}", t.all[*s].name, x / g.weight_t)).collect();
+        println!("{:<22} {:>9.4} t  {}", g.name, g.weight_t, of.join(", "));
+    }
+    println!("\n{:<26} {:<20} hours for a tonne of it, by how rich the heap is", "what lies in heaps", "gives");
+    for (id, o) in facts.ores.iter().filter(|(_, o)| o.is_old()) {
+        let ways: Vec<String> = facts.recipes.rows().iter().filter(|r| r.digs == Some(id) && r.at_home).map(|r| {
+            let hours: f64 = r.hours.iter().map(|h| h.hours).sum::<f64>() / (r.makes[0].1 * facts.goods[r.main()].weight_t).max(1e-12);
+            format!("{:.4}: {hours:.1}", r.lies.map_or(0.0, |l| l.from_grade))
+        }).collect();
+        println!("{:<26} {:<20} {}", o.name, facts.goods[o.good].name, ways.join("  "));
+    }
+    println!("\nout of nothing: {} (recipe, element, tonnes for a tonne of what is made)", report.out_of_nothing.len());
+    for (r, e, x) in &report.out_of_nothing { println!("  {r:<60} {e:<3} {x:.3}"); }
 }
 
 /// Families sow for their bread what a kitchen can use, and a country eats what its mills make as well. Where the two
@@ -162,7 +195,7 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
 /// not one of the great ores, mostly hides a second way that nobody wrote down.
 fn hanging(facts: &Catalogue, year: i32) {
     if year != i32::MAX { println!("With what history knew by {year}\n"); }
-    let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
+    let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.iter().filter(|(_, o)| !o.is_old()).map(|o| o.0).collect(), facts.crops.ids().collect());
     climates(facts, &ores, &crops, year);
     kindred(facts, &ores, &crops, year);
     pairs(facts, &ores, &crops, year);

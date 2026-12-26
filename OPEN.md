@@ -14,6 +14,32 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **A horse at a mad price** (26 December, `mad_prices`; a horse cost 618,791 pounds in Stella's country of 1826). Six causes, each by itself no small thing: farms that looked for one more horse offered none of
+  theirs at any price; nineteen of twenty foals were killed for the hide, because all teams that could be had out of a yard counted as unsold; the old country had a third too few mares; feed and teams were
+  held at 1.7 times the price of the day; a coach's horse was worth what coaches cost, which is their horses; and drills and hoes could be drawn by horses alone, so a horse was worth the spade beside ten thousand
+  oxen at six pounds. A seventh of the same kind for all that works mend with: they bid so many times the price of the day. Her region lived again from 1750 (planet 1, whole, some 800,000 people), before and
+  after: a head used 2.40 and 3.87 in 1764 and 2.14 and 3.75 in 1767, at the first day's prices; prices stood at 6.6 and 2.5 times those; 904,000 and 993,000 people. Small regions of planets 5 and 7 to the end of
+  1756 under lucks 2 and 5: homes used 3.92, 4.08, 4.05 and 3.91 before, 4.18, 4.22, 4.33 and 4.11 after. `iso-run coin` prints for each year what stands dearest beside its cost, a horse, an ox, hay, a cart, a tonne to the next town and the works that run. Weak or left:
+  - A yard is short of horses as a whole: it does not do a part of its loads by hand while the horses that it has do the rest. The handcart takes over a kind of way altogether where it is cheaper, and else only holds the fare and the bid down.
+  - What a man with a handcart moves is from memory, and so is the ox behind a drill (it is derived from the draught of each beast, like the carts').
+  - Farmers with a dear beast keep about half of the young to breed from, whatever the price, since the worth of a mare follows the price of her foals. So a shortage lasts for some years longer than it should.
+  - Carts fall to two thirds in ten years on planets 5 and 7 and go for two to four times what they cost to make. Not looked into.
+  - The alarm of `iso-run coin` still finds one: rock salt stood in Eelbridge (planet 5, luck 1) for 18 months at 454 times its cost, and china clay goes for 500 to 600 times its cost in single years on planet 7 with luck 2. A works that has
+    all but one small thing for a run gives what the whole run leaves over for that thing (`works/market_day.rs`, `holds_up`), which is true for one week and is told to the country as the price. Nobody asked yet why no one digs them.
+  - Salt stands at 100 to 180 times its cost in Stella's region from the sixties on, and is sold by the sixty tonnes a month: nobody makes enough of it. That is a want and no crumb, and was not looked into.
+  - Camels go for 15 to 25 times what the sums say that one costs to rear, a few a month. The sums leave out most of the keep of a mother.
+  - The alarm of `iso-run check` lives two years, and the old program passes it: it took a dozen years to run away. In long lives `iso-run coin` says at the end what stood so for a year. The memory of prices has a test of its own (`world/wares.rs`).
+* **Matter stays** (26 December, `matter_stays`; the law stands in design page 6, the treaty under that name). What was seen in the making and is left:
+  - Sorting takes its by-ore out of too little: `galena.fluorite_sorting_*` and its like take one tonne of fluorite for one of galena, though twenty go over the table
+    (`matter/nature/kilns.rs`, "the rest is still what it was"). The ledger lays that at *nowhere*: 195 tonnes in eight years on planet 5. `iso-run matter --made-of` lists 300 such ways, nearly all of
+    them small.
+  - Old metal and broken glass are taken from a thing by its usual make-up and not by what went into this one, which leaves some tens of tonnes a year at *nowhere*.
+  - Herds, standing woods and people are on no scale. A calf is made of air and soil on the day on which it is sold, and so is a felled oak. So the air gives in 1750 more carbon than it gets.
+  - Whoever takes down a house for others is nobody's trade by name. Families dig in ruins as they dig clay, and a small firm may do it with hired hands, like any row of small pits. No shipbreaker, no dealer in old
+    doors, and no price for old ones beside new ones: an old door is a door or it is firewood.
+  - Which parts a house was built of is taken from what is cheapest today and not from what went into it then, so walls and heaps can lie some parts in a hundred apart (`--stuffs` prints both).
+  - Leaner than one part in five hundred nobody has a way of picking a stuff out, and one in thirty thousand for metals. Nickel, chromium, tungsten, rubber and leather have none at all, or one kinder than life.
+  - On the first day no country has heaps from the centuries before, but for the houses that lie in the grass.
 * **people** (own_measure, 25 December 2026, and what the second reader saw of it): (a) **A country that opens in 1900 gets worse after its third year.** With the piece in version 0.15.0 (planet 7, lucks 1 and 2, six years) 27,500 and 57,100 of 650,000 people are hungry at the end of 1905, where 2,400 and
   10,400 of 475,000 are without it; births fall from 24 to 14 and 15.6 for 1,000 (23 without), and hardly anybody marries: the readiness goes from 0.8 to 0.1. Two things are seen. What a home has falls to well under half after the first year in either case (warmth met 0.30 after three months and 0.09 after two years), and marriages are held against that
   first year for good. And with rest and the house weighed as in England only 2,900 are hungry in 1905, with as many people (one luck): why cheap rest brings hunger there and takes it away in 1750 nobody knows. The version before with 660,000 people in it (`--full 1.4`) has 12,600. 1990 holds for its two years. (b) The ordinary home is that of the first year for good.
@@ -23,7 +49,6 @@ each in the code first: some were done by their owner in the same hour.
   in seven years (six lucks; on planet 7 not at all), though a head has more, since it works two fifths longer. (g) An hour's pay is worth 1.2 to 1.4 times as much on the first evening as in the plan. (h) What a clean house and a hot dinner are worth is still told only by fewer sicknesses and a little for the table, so hours that leave the kitchen look like pure gain in every sheet.
   `iso-run worth` prints both kinds of hours beside each other for that reason. (i) Prices remembered for years are still held against today's wages (`judging/ahead.rs`, `fields/choose.rs`), and who clears land is still held back by the town's old list of work. (j) A farm is counted by the couple where a family looks for ground (`people/own.rs`, `learning.rs`: FARM_HA times `homes`) and by the
   hearth everywhere else. (k) That a new letting ends as much of the old leases seemed to bring hunger on planet 5 (four lucks): over four further lucks it does not (411 and 439 hungry on the mean of the year ends).
-
 * **At the bench** (25 December, `at_the_bench`; why nobody made what was wanted is in `.claude/reports/why_nobody_makes_it.md`, its parts 1 to 4 are built, 5 was tried and left out). Hours in which a bench stands still
   are lent to other work of the same family, a thing is judged by one price, and where most go home without it whoever makes it works till dark. Counted again by the second reader with his mends in, lucks 1, 2, 5 and 6 on the main of six o'clock, with and without:
   made without silver in 1751 and 1752 667 and 606 thousand pounds for 451 and 442 on planet 5, 392 and 373 for 293 and 286 on planet 7; homes used 1,203 and 1,185 for 1,027 and 1,060, 704 and 731 for 641 and 683;
@@ -968,6 +993,29 @@ What each mender said of their own work, before anything had been run. Check in 
   thousand hours a month in a small region: enough for benches and for no office house in 1750. Nobody insures anything.
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
+
+* **Where coin lies now** (26 December, `nothing_stuck`; `iso-run coin` prints all of it: whose the coin is and what of it nobody has touched for a year, the purses in which most lies still,
+  what each bank reckons with, and what of all that wants mending is done). (a) *The yards are empty, the tills are full.* On planet 5 the menders have 1 to 3 in 100 of all coin where they had up to 20, on planet 7
+  1 to 2 where they had 17, and on Stella's planet 1 to 3 until 1770 and 7 by 1780, where they had 49 in 1764. But a bank lends only to somebody who asks and can pay it back, at five in a hundred by the law of 1750, and he is soon
+  found: on Stella's planet in 1758 the largest till held £3.9 million of £11.5, offered all of it, lent £8,400 in a month and had nobody go away without a safe loan. So coin is not stuck by being
+  asked for in vain any more; it is saved by those who have more than they spend, and nobody has a use for it. Whether bankers with idle coin should ask less than the savers' three in a hundred and their losses is not decided, nor who
+  else would borrow: councils and the state could. Ventures are another matter: there £154,000 a month was asked for in vain in one town, and a banker of £11,000 is right not to lend it. Banks own as little as on the day on which they
+  opened, since their owners take home what they earn. (b) *Banks lose much*: one learnt within three years on planet 7 that it loses 13 in 100 a year on safe loans, mostly to merchants against goods, and then lends less, rightly. Whether the pledge is read too
+  kindly has not been looked into. In each of three lives of Stella's planet most banks fell between 1760 and 1775, and with this rule works and merchants lose their coin there as families do. (c) *Mending waits for timber.* A quarter to a half of what wants mending is done, and most of the rest waits for
+  timber, boards and doors, which the sites that rise bid away from the menders. The old yard finished its orders with less work than they took: when it was rich it took so much off the price of an order that a tenth of the work counted as all of it. So its houses were
+  sounder than they had a right to be (72 of 1000 far gone in 1758 on Stella's planet, where it is some 135 now, and 550 by 1780). That country goes under with the old program as with the new: timber at forty times its price, a real wage of a fifth, tens of thousands hungry from 1758 on, and nobody has looked for the cause. (d) The great farms keep fourteen weeks' outlay in hand all the year round (`KEEP_WEEKS`), also when the harvest has just been sold: that is most of what
+  lies still in a country without banks. (e) Coin put by for a works, a firm or a company stays on the site for a year when that stands still. (f) *The same field is let again every week* in some towns (seen with `iso-run coin` on planet 7:
+  Swallowcote lets 1.15 million hectares of 116,000 by 1775, nearly all of tract 5049, which has no fields any more). The rents nobody can pay are struck out each month and counted as given up for lost, up to half a million pounds a year. It is older than this piece, and nobody has looked for the cause
+  (`fields/owners.rs`, `let_ground`, `let_afresh`).
+  (g) *Coin that goes round makes things dear.* In one life of planet 5 to 1775, with one luck and by the program some hours before the last, food cost twice as much in the 1770s as in 0.15.0 (11.1 times the first price where it was 5.4), fields let for
+  3.4 pounds a hectare where it was 0.9, half the families had less than a month's income in hand where it was one in fifteen, and 283 works ran in 1775 where it was 747; the real wage was the same, wages in all were 5 in 100 higher, and nobody went hungry in either. The silver came four years
+  earlier there. Whether this is luck, the silver or the rule has not been weighed.
+
+* **The country in figures (26 December 2026).** (1) What the board says was made in the first months is the plan of the first day and not what anybody made (`world/wares.rs`, `stands_good`): on planet 5
+  (`--quick --cut 120,160 --before 0`) output stands at 11.5 million pounds a year at the end of January 1750 and at 2.4 in June, for the plan has thirty times as many horses, clocks, lamps, stoves and jewels made as are
+  made afterwards (horses 1.8 million a year in January, 55,000 in July). So the mean of 1750 is nearly twice too high, on every line that has output in it, and hard times are reckoned from the second year on.
+  (2) `output` leaves out rents, trade, carriage and the state's own work; an economist would have them in. (3) How unequal wealth is goes by coin, savings and shares: nobody names a price for the ground and the houses of a
+  family. (4) Prices of a single market day make the price level jump by a tenth from month to month in so small a country; "Over twelve months" on the page smooths it.
 
 ## The look of towns, after the twenty faults of 23 December 2026
 

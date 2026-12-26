@@ -44,6 +44,8 @@ pub struct Program {
     painter: Option<Painter>,
     window: Option<Arc<Window>>,
     sound: Sound,
+    /// The world has stopped, and why is in the log.
+    stopped: bool,
     /// What was in view when it was last looked over for the sounds, and the seconds since.
     heard: scene::Heard,
     since_heard: f32,
@@ -78,6 +80,7 @@ impl Program {
             painter: None,
             window: None,
             sound,
+            stopped: false,
             heard: scene::Heard::default(),
             since_heard: HEARD_EVERY,
             knows_goods: false,
@@ -182,6 +185,12 @@ impl Program {
         self.sound.hear(&self.heard, seconds);
         for name in self.screens.rings() { self.sound.play(name); }
         for line in self.sound.told() { self.log.line(&line); }
+        // Why a world stopped is written down once. Whoever plays sees a page that says so, and closes it.
+        match self.screens.standing().and_then(|s| s.stopped) {
+            Some(why) if !self.stopped => { self.log.line(&crate::fault::why_stopped(&why)); self.stopped = true; }
+            Some(_) => {}
+            None => self.stopped = false,
+        }
         self.follow_settings();
     }
 

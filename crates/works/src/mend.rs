@@ -105,7 +105,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         if w.mends[n].hours.is_empty() || w.mends[n].done >= 1.0 {
             w.mends[n].done = 1.0;
             let takes = w.mends[n].goods.iter().map(|(g, a)| (*g, Amount::from_f64(*a).min(look.books.has(store, *g)))).filter(|x| x.1.is_some()).collect();
-            tray.book(who, tag::of(tag::MEND, n), BookAct::Run { store, takes, gives: Vec::new(), why: Why::Built });
+            tray.book(who, tag::of(tag::MEND, n), BookAct::Run { store, takes, gives: Vec::new(), why: Why::Built, rest: books::Rest::Replaces });
             // One at a time: the answers are told apart by their place in the list.
             return;
         }
@@ -133,21 +133,48 @@ pub fn sell_old(id: WorksId, w: &mut Workplace, goods: &[(GoodId, f64)], look: &
     let Some(store) = w.store else { return };
     let found: Vec<(GoodId, Amount)> = look.board.leavings(goods.iter().copied()).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
     if found.is_empty() { return; }
-    tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: found, why: Why::Scrapped });
+    tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: found, why: Why::Scrapped, rest: books::Rest::Usual });
 }
 
-/// Everything a line was built of and all that was bought for it since, for the day it is
-/// pulled down.
-pub fn all_of(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> { taken_out(look, town, line, patience, false) }
-
-/// The same where the walls, the floors and the roof stay.
-pub fn all_but_shell(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> { taken_out(look, town, line, patience, true) }
-
-fn taken_out(look: &Look, town: TownId, line: &Line, patience: f64, shell_stays: bool) -> Vec<(GoodId, f64)> {
-    let mut all: Vec<(GoodId, f64)> = line.machines.iter().map(|m| (m.good, m.count)).collect();
+/// Takes down what a line stood in and what was bought for it since, all of it, or all but the walls, the floors
+/// and the roof. Nothing of it is gone: a loom that still runs is sold as a loom, and all the rest lies there, on ground
+/// that is somebody's. What is worth the hours is picked out by whoever wants it.
+pub fn take_down(id: WorksId, w: &mut Workplace, line: &Line, shell_stays: bool, look: &Look, tray: &mut Tray) {
+    let mut down: Vec<land::Down> = Vec::new();
+    let mut runs: Vec<(GoodId, Amount)> = Vec::new();
+    for m in &line.machines {
+        // Of many, as many as have still that part of their life before them; the others are old iron.
+        let sound = (1.0 - m.worn / m.count.max(1e-9)).clamp(0.0, 1.0);
+        let whole = Amount::from_f64(m.count * sound);
+        if whole.is_some() && w.store.is_some() { runs.push((m.good, whole)); }
+        let rest = m.count - if w.store.is_some() { whole.to_f64() } else { 0.0 };
+        if rest > 0.0 { down.push(land::Down { good: m.good, measures: rest, sound: 0.0 }); }
+    }
     for part in 0..line.worn.len() {
         let shell = look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell);
         if shell && (shell_stays || line.hired > 0.99) { continue; }
+        let Some(bill) = bill_of(look, w.town, line, part, 1.0, w.mind.patience) else { continue };
+        let sound = (1.0 - line.worn[part]).clamp(0.0, 1.0);
+        down.extend(bill.goods.into_iter().map(|(good, measures)| land::Down { good, measures, sound }));
+    }
+    if let (Some(store), false) = (w.store, runs.is_empty()) {
+        tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: runs, why: Why::Moved, rest: books::Rest::TakenOut });
+    }
+    pile(id, w, down, tray);
+}
+
+/// Behind the works, where it has ground of its own; else with the rubbish of its town.
+fn pile(id: WorksId, w: &Workplace, goods: Vec<land::Down>, tray: &mut Tray) {
+    if goods.is_empty() { return; }
+    let place = if w.site.is_some() { land::HeapPlace::Works(id) } else { land::HeapPlace::Town(w.town) };
+    tray.ground(Party::Works(id), 0, land::GroundAct::Pile { place, at: w.at, town: Some(w.town), owner: Party::Works(id), goods });
+}
+
+/// What a line would be built of today, with all that was bought for it since: what is in it.
+pub fn all_of(look: &Look, town: TownId, line: &Line, patience: f64) -> Vec<(GoodId, f64)> {
+    let mut all: Vec<(GoodId, f64)> = line.machines.iter().map(|m| (m.good, m.count)).collect();
+    for part in 0..line.worn.len() {
+        if look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell) && line.hired > 0.99 { continue; }
         if let Some(bill) = bill_of(look, town, line, part, 1.0, patience) {
             for (g, a) in bill.goods { put(&mut all, g, a); }
         }
@@ -155,9 +182,10 @@ fn taken_out(look: &Look, town: TownId, line: &Line, patience: f64, shell_stays:
     all
 }
 
-/// Once a month: worn tools and machines go to whoever melts them.
+/// Once a month: worn tools and machines go to whoever melts them, and what he does not pick up lies on the tip.
 pub fn sell_worn(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if w.store.is_none() || w.old.is_empty() { return; }
     let old = std::mem::take(&mut w.old);
+    pile(id, w, old.iter().map(|(good, measures)| land::Down { good: *good, measures: *measures, sound: 0.0 }).collect(), tray);
     sell_old(id, w, &old, look, tray);
 }

@@ -61,7 +61,7 @@ pub(crate) fn week(house: &House, look: &Look, common: &Common, out: &mut Out) {
         let theirs = who.and_then(|g| look.books.store_at(Party::Group(g), desk.town));
         out.tray.book(house.party(), 0, match theirs {
             Some(to) => BookAct::Move { from: store, to, good, most: much, why: Why::Lost },
-            None => BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Lost },
+            None => BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Lost, rest: books::Rest::Usual },
         });
     }
 }

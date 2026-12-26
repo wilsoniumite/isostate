@@ -70,7 +70,8 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
         known[lode.bed.ore].push((bed, lode.edge.middle()));
     }
     let mut out = Vec::new();
-    for (id, ore) in ores.iter() {
+    // Nobody bores for a ruin.
+    for (id, ore) in ores.iter().filter(|(_, o)| !o.is_old()) {
         let good = &look.facts.goods[ore.good];
         let weight = good.weight_t.max(1e-9);
         let ware = look.facts.find.good_ware[ore.good];
@@ -143,8 +144,8 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         .filter(|h| h.holder != Party::Nobody && h.what != Use::Way)
         .max_by(|a, b| a.m2.cmp(&b.m2).then(b.holder.cmp(&a.holder)))?
         .holder;
-    let purse = look.books.purses_of(holder).into_iter().max_by(|a, b| look.books.coin(*a).cmp(&look.books.coin(*b)).then(b.cmp(a)))?;
-    let has = look.books.coin(purse).to_f64();
+    let purse = look.books.purses_of(holder).into_iter().max_by(|a, b| look.books.can_pay(*a).cmp(&look.books.can_pay(*b)).then(b.cmp(a)))?;
+    let has = look.books.can_pay(purse).to_f64();
     let asked = metres.iter().find(|m| m.0 == town).map(|m| m.1);
     let metre = match asked {
         Some(m) => m,

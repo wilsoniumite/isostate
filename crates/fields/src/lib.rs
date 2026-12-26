@@ -282,7 +282,7 @@ impl Fields {
         let who = Party::Farms(town);
         tray.book(who, TAG_PAY, BookAct::Coin { purse, coin: Coin::from_f64(first.coin as f64) });
         let gives: Vec<(GoodId, Amount)> = first.stores.iter().map(|(g, n)| (*g, Amount::from_f64(*n as f64))).filter(|(_, n)| n.is_some()).collect();
-        tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown });
+        tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual });
     }
 
     /// The town whose farms a tract comes to when somebody says that it sells in this one. That
@@ -542,8 +542,9 @@ impl Part for Fields {
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
             if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
-            let shares = tf.rears.iter().chain(&tf.churned).chain([&tf.winters.carries, &tf.winters.lent, &tf.winters.finds, &tf.winters.visited, &tf.let_share]);
-            if let Some(x) = shares.clone().find(|x| !(0.0..=1.0001).contains(*x)) { out.push(format!("fields: a share on the farms of town {t} is {x}")); }
+            let ones = [("what winter fodder carries", tf.winters.carries), ("what is lent for the winter", tf.winters.lent), ("what beasts find", tf.winters.finds), ("what guests graze", tf.winters.visited), ("what is let", tf.let_share)];
+            let of_each = tf.rears.iter().map(|x| ("the young that are reared", *x)).chain(tf.churned.iter().map(|x| ("the milk that is churned", *x)));
+            if let Some((what, x)) = of_each.chain(ones).find(|(_, x)| !(0.0..=1.0001).contains(x)) { out.push(format!("fields: a share on the farms of town {t} ({what}) is {x}")); }
             held::check(t, tf, &mut out);
             if tf.store.is_some_and(|s| look.books.store(s).town != TownId(t as u32)) { out.push(format!("fields: the barn of town {t} stands in another town")); }
         }

@@ -67,7 +67,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)).filter(|w| turns.get(w.town.index()) == Some(&true)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
             let Some(purse) = look.books.purse_at(Party::Firm(id), w.town) else { continue };
-            works[w.town.index()].push(Pays { purse, worth: site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64(), spare: look.books.coin(purse).to_f64() });
+            works[w.town.index()].push(Pays { purse, worth: site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64(), spare: look.books.can_pay(purse).to_f64() });
         }
     }
     let on_table = cost::eaten_at_home(look.facts);
@@ -97,7 +97,7 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
     if let (Some(chest), true) = (chest, need > 0.0) {
         pays.extend(round.pays);
         if let Some(purse) = look.books.purses_of(Party::Farms(t)).first() {
-            pays.push(Pays { purse: *purse, worth: council::great_farm(s, look, t), spare: look.books.coin(*purse).to_f64() });
+            pays.push(Pays { purse: *purse, worth: council::great_farm(s, look, t), spare: look.books.can_pay(*purse).to_f64() });
         }
         pays.retain(|p| p.worth > 0.0 && p.spare > 0.0);
         let (rate, comes) = laid(look, &pays, need);
@@ -128,7 +128,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
     for id in groups {
         let g = &look.board.groups[*id];
         let Some(purse) = look.books.purse_at(Party::Group(*id), t) else { continue };
-        let (hungry, coin) = (g.hungry_months > 0.0, look.books.coin(purse).to_f64());
+        let (hungry, coin) = (g.hungry_months > 0.0, look.books.can_pay(purse).to_f64());
         let mouths = (g.women + g.men) as f64 + g.children as f64 * want.young;
         let eats = want.least * mouths / WEEKS;
         // The law's part of a bare living is reckoned for a usual year. In a dear one the bread alone costs more, and nobody

@@ -17,11 +17,17 @@ use record::At;
 use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
+/// From this part of all the coin on the page says that much of it lies still. Up to a sixth are the weeks' wages that every house has in hand. A word for the reader, and nothing goes by it.
+const STUCK: f64 = 0.2;
+
 /// Coin that people were paid, by what it was paid for, and the purses, by the year.
 pub(crate) struct Sums {
     pub why: Vec<(String, f64)>,
     /// Coin in the purses of people, firms, banks, councils and the state.
-    pub purses: Vec<(&'static str, f64)>,
+    pub purses: Vec<(String, f64)>,
+    /// What of that has not gone out for a year, but for families and banks, the most first; and all the coin there is.
+    pub still: Vec<(String, f64)>,
+    pub all: f64,
     pub lent: f64,
     pub saved: f64,
 }
@@ -36,14 +42,15 @@ fn work_out(c: &Ctx) -> Sums {
     for p in b.paid.iter().filter(|p| matches!(p.to, Who::People(_))) { *to_people.entry(why(&p.why)).or_default() += p.coin.to_f64() * MONTHS; }
     let mut why: Vec<(String, f64)> = to_people.into_iter().filter(|p| p.1 > 0.0).collect();
     why.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    let mut purses: Vec<(&'static str, f64)> = LIVINGS.iter().map(|l| (lives_on(*l), b.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == *l).map(|g| g.coin.to_f64()).sum())).collect();
-    purses.push(("money.firms", b.firms.rows().iter().filter(|f| f.gone.is_none()).map(|f| f.coin.to_f64()).sum()));
-    purses.push(("money.banks", b.banks.rows().iter().filter(|x| x.gone.is_none()).map(|x| x.till.to_f64()).sum()));
-    let lies = &b.lies;
-    purses.extend([("measure.coin_farms", lies.farms), ("measure.coin_merchants", lies.merchants), ("measure.coin_building", lies.building)].map(|(w, n)| (w, n.to_f64())));
-    purses.push(("money.public", b.treasury.coin.to_f64() + b.councils.rows().iter().map(|x| x.coin.to_f64()).sum::<f64>()));
+    let mut purses: Vec<(String, f64)> = LIVINGS.iter().map(|l| (lives_on(*l).to_string(), b.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == *l).map(|g| g.coin.to_f64()).sum())).collect();
+    // In whose hands all the rest is, and what of it nobody has touched for a year.
+    let others = || board::Whose::ALL.into_iter().filter(|w| !matches!(w, board::Whose::Families | board::Whose::Banks));
+    purses.extend(others().map(|w| (format!("measure.coin_{}", w.name()), b.lies[w].coin.to_f64())));
+    purses.push(("money.banks".to_string(), b.banks.rows().iter().filter(|x| x.gone.is_none()).map(|x| x.till.to_f64()).sum()));
+    let mut still: Vec<(String, f64)> = others().map(|w| (format!("measure.coin_{}", w.name()), b.lies[w].still.to_f64())).filter(|s| s.1 >= 1.0).collect();
+    still.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let banks = || b.banks.rows().iter().filter(|x| x.gone.is_none());
-    Sums { why, purses, lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }
+    Sums { why, purses, still, all: b.lies.all(), lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }
 }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {
@@ -56,7 +63,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         _ => scroll("money.income", income(c)),
     };
     column(8.0, vec![
-        heading(c.w("page.money")),
+        row(8.0, vec![fill(heading(c.w("page.money"))), tipped(c.w("figures"), Act::Show(crate::act::Side::Figures), tip("figures"))]),
         choices("money.tabs", tabs.iter().map(|t| (c.w(t.1), Act::Put("money.tab".to_string(), t.0.to_string()), t.0 == tab)).collect()),
         fill(content),
     ])
@@ -103,11 +110,20 @@ fn income(c: &Ctx) -> El<Act> {
         out.push(El::Rule);
         out.push(term(c.w("money.paid"), TextLook::Heading, tip("money.paid")));
         out.extend(legend(c, &paid, Unit::PoundsAYear));
-        let purses: Vec<(String, f64)> = s.purses.iter().map(|p| (p.0.to_string(), p.1)).collect();
+        let purses: Vec<(String, f64)> = s.purses.iter().filter(|p| p.1 >= 1.0).cloned().collect();
         out.push(El::Rule);
         out.push(term(c.w("money.purses"), TextLook::Heading, tip("money.purses")));
         out.push(whole_bar(&purses, Unit::Pounds));
         out.extend(legend(c, &purses, Unit::Pounds));
+        // What of it lies still, by whose it is. In a sound country it is little.
+        let stuck: f64 = s.still.iter().map(|p| p.1).sum();
+        out.push(El::Rule);
+        out.push(term(c.w("money.still"), TextLook::Heading, tip("money.still").number(stuck, Unit::Pounds)));
+        out.push(small(c.say(&Said::new(if stuck > STUCK * s.all { "money.still.much" } else { "money.still.little" }).with(Arg::Number(stuck / s.all.max(1.0), Unit::Share)))));
+        out.extend(s.still.iter().map(|(word, n)| {
+            let key = word.replacen("coin_", "still_", 1);
+            pair(term(c.w(word), TextLook::Body, tip(key).number(*n, Unit::Pounds)), row(0.0, vec![small(c.num(*n, Unit::Pounds)), right(46.0, faint(c.num(n / s.all.max(1e-9), Unit::Share)))]))
+        }));
         out.push(El::Rule);
         out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Region))), body(c.num(s.lent, Unit::Pounds))));
         out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Region))), body(c.num(s.saved, Unit::Pounds))));

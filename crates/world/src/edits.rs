@@ -193,7 +193,8 @@ impl World {
                     tonnes: [0.0, clean, 0.0],
                     shows: *top_m <= 0.0,
                 };
-                let lode = Lode { left: bed.tonnes.map(Amount::from_f64), edge: edge.clone(), bed };
+                let lode = Lode { left: bed.tonnes.map(Amount::from_f64), edge: edge.clone(), bed, heap: None };
+                self.by_hand_into_the_ground(*ore, clean);
                 match self.land.act(GroundAct::Lay { bed: Box::new(lode) }, day) {
                     Ok(GroundDone::Bed(id)) => {
                         tray.tell(told(day, vec![Thing::Bed(id)], Some(edge.middle()), Said::new("world.hand.ore_laid").with(Arg::Ore(*ore))));
@@ -205,6 +206,7 @@ impl World {
             EditWhat::TakeOre { bed } => {
                 let Some(lode) = self.land.beds.get(*bed) else { return Some(false) };
                 let (ore, at, tonnes) = (lode.bed.ore, lode.edge.middle(), lode.left);
+                if lode.heap.is_none() { self.by_hand_into_the_ground(ore, -tonnes.iter().map(|a| a.to_f64()).sum::<f64>()); }
                 let done = self.land.act(GroundAct::Dig { bed: *bed, tonnes }, day).is_ok();
                 tray.tell(told(day, vec![Thing::Bed(*bed)], Some(at), Said::new("world.hand.ore_taken").with(Arg::Ore(ore))));
                 done

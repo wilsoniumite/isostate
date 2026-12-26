@@ -162,7 +162,7 @@ impl<'c> Closing<'c> {
             if let Some(asked) = town.offered(g).filter(|a| *a < brought.each) { brought = Had::here(asked); }
             if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
         };
-        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), Had::here)).collect();
+        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), |p| town.or_brought(g, p))).collect();
         fn blank<T>(n: usize) -> Vec<Cell<Option<T>>> {
             (0..n).map(|_| Cell::new(None)).collect()
         }
@@ -485,6 +485,9 @@ impl<'c> Closing<'c> {
     }
 }
 
+/// The board counts sales by the last thirty days.
+const MONTHS: f64 = calendar::DAYS_IN_YEAR as f64 / 30.0;
+
 /// The ore that is known of under this town's land and round it: which, how deep where it
 /// is nearest, and how rich what is left of it.
 fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
@@ -498,6 +501,14 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
             continue;
         }
         let Some(lode) = look.land.beds.get(id) else { continue };
+        // What a thing costs is what the next one costs, and the one after it. Three old doors in a ruin make no door cheaper
+        // for a town that hangs a hundred in a year.
+        if lode.heap.is_some() {
+            let good = look.facts.ores[lode.bed.ore].good;
+            let lies = lode.left.iter().map(|a| a.to_f64()).sum::<f64>() / look.facts.goods[good].weight_t.max(1e-12);
+            if town.id.index() >= look.board.wares.rows() { continue; }
+            if lies < look.board.wares[(town.id, look.facts.find.good_ware[good])].sold.to_f64() * MONTHS { continue; }
+        }
         let at = if lode.edge.holds(here.middle) {
             here.middle
         } else {

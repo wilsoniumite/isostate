@@ -245,6 +245,15 @@ base::givens! { pub GIVENS:
     // Keeping up
     /// Weeks of work the menders of a town like to have before them.
     MENDERS_WEEKS = 8.0, "weeks", Chosen, "a guess";
+    /// Weeks of work for which the masters of a menders' yard have coin of their own in hand: the hands are paid on Saturday, the slates when they are
+    /// fetched, and the owner pays when he sees what was done.
+    MENDERS_FLOAT = 4.0, "weeks", Chosen, "a guess: a week until the work is done, one until the bill is paid, and as much again for one that is paid late";
+    /// They take home what is over when it is more than this part of it.
+    MENDERS_OVER = 0.1, "share", Chosen, "a guess: nobody shares out pence";
+    /// Weeks after which an owner has back what he gave for work that nobody has begun.
+    ORDER_LIES = 26.0, "weeks", Chosen, "a guess: whoever has not come before the winter is not coming";
+    /// Hands to one master mason, himself among them.
+    HANDS_A_MASTER = 4.0, "people", Chosen, "a guess: a master, two journeymen and a boy";
 
     /// People in one house of a village, and houses that draw from one well.
     IN_A_HOUSE = 4.75, "people", ReadBefore, "England, seventeenth to nineteenth century (P. Laslett)";

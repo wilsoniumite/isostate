@@ -46,6 +46,7 @@ pub(crate) fn fall_due(b: &mut Books, day: Day) -> Vec<Kept> {
         pay_all(b, on, deals, &mut kept);
     }
     b.morning = b.morning.max(day);
+    b.still.note(&b.purses, day);
     kept
 }
 

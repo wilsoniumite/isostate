@@ -212,7 +212,7 @@ pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 
 /// how long the finished thing would last (`life_of`).
 pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, years: f64, patience: f64) -> f64 {
     let who = Party::Project(id);
-    let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
+    let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p).to_f64()).sum();
     let mut yard = Has::default();
     for s in look.books.stores_of(who) { yard.join(goods(look, s)); }
     let bill = line.bill.to_f64();

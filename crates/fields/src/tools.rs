@@ -125,7 +125,10 @@ impl Default for Tool {
     fn default() -> Self { Self { helper: NONE, does: 1.0, cost: 0.0, worth: 0.0 } }
 }
 
-pub fn learn(all: &Catalogue, farmhand: Option<TradeId>) -> (Vec<HelperLay>, Vec<Vec<u16>>, Vec<GoodId>) {
+/// Whatever goes at a walk behind one beast goes behind any other that draws, as with the carts (`trade::manger`): so beside each tool of the facts with
+/// horses before it there is the same with oxen, camels or buffaloes, unless the facts have one of their own. `years` are those for which a beast works. As long as a
+/// drill and a hoe could be drawn by horses alone, a horse was worth to a farm whatever the spade would have cost, in a country full of oxen for six pounds.
+pub fn learn(all: &Catalogue, farmhand: Option<TradeId>, years: &dyn Fn(GoodId) -> f64) -> (Vec<HelperLay>, Vec<Vec<u16>>, Vec<GoodId>) {
     let mut list = Vec::new();
     let mut by_job = vec![Vec::new(); JOBS];
     let mut goods: Vec<GoodId> = Vec::new();
@@ -154,6 +157,28 @@ pub fn learn(all: &Catalogue, farmhand: Option<TradeId>) -> (Vec<HelperLay>, Vec
             burns: h.burns.iter().map(|(g, a)| (*g, *a as f32)).collect(),
             upkeep: h.upkeep_share as f32,
         });
+    }
+    let pullers = cost::pullers(all);
+    let Some(horse) = pullers.first().map(|b| b.good) else { return (list, by_job, goods) };
+    for at in 0..list.len() {
+        let Some(wears) = list[at].burns.iter().find(|b| b.0 == horse).map(|b| b.1 as f64) else { continue };
+        for b in &pullers[1..] {
+            let jobs: Vec<usize> = (0..JOBS).filter(|job| by_job[*job].contains(&(at as u16)) && !by_job[*job].iter().any(|k| list[*k as usize].burns.iter().any(|x| x.0 == b.good))).collect();
+            if jobs.is_empty() { continue; }
+            let mut team = list[at].clone();
+            // It is behind the beasts for as many hours of its own, and gets as much further in one as they go faster.
+            team.does *= b.pace as f32;
+            // So many of them for each hour, beside those of a horse.
+            let stand = b.many / b.hours.max(1e-6);
+            for (g, much) in &mut team.burns {
+                let eaten = &all.goods[*g];
+                if *g == horse { (*g, *much) = (b.good, (wears * stand * years(horse) / years(b.good)) as f32); }
+                else if eaten.fodder.is_some_and(|f| f.rough > 0.0) { *much *= (stand * b.rough) as f32; }
+                else if eaten.fodder.is_some() || eaten.family == "food" { *much *= (stand * b.corn) as f32; }
+            }
+            for job in jobs { by_job[job].push(list.len() as u16); }
+            list.push(team);
+        }
     }
     (list, by_job, goods)
 }
@@ -266,9 +291,16 @@ fn an_hour(look: &Look, lay: &Lay, town: TownId, h: &HelperLay, wage: f64, price
 /// It was once held against the spade alone. By that a horse is worth two hundred pounds wherever an hour costs a penny, though a
 /// yoke of oxen for ten does the same field.
 pub fn beast_saves(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, good: GoodId) -> f64 {
+    tf.using(job).filter_map(|(tool, _)| Some((lay.helpers.get(tool.helper as usize)?, tool.does as f64))).map(|(h, does)| helper_saves(look, lay, town, tf, job, h, does, good)).fold(0.0, f64::max)
+}
+
+/// The same for one kind of team, whether the farms mean to go on with it or not.
+#[allow(clippy::too_many_arguments)]
+pub fn helper_saves(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, h: &HelperLay, does: f64, good: GoodId) -> f64 {
     let (wage, own) = (tf.wage as f64, crate::prices::patience(look, tf.key));
     let years = cost::works_years(look, good).unwrap_or(1.0).max(0.1);
     let takes = |h: &HelperLay| h.burns.iter().find(|b| b.0 == good).map(|b| b.1 as f64);
+    let Some(n) = takes(h) else { return 0.0 };
     let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
     let season = season_hours(look, job);
     // An hour of a team or a machine and the waiting for its price, for each hand's hour that it does. `new` is the part of its beasts that
@@ -277,27 +309,21 @@ pub fn beast_saves(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usi
         let price = cost::to_have(look, town, look.facts.helpers[h.helper].good).filter(|p| p.is_finite())?;
         Some(an_hour(look, lay, town, h, wage, price, tf.turns, new)? + price * own / season)
     };
-    let mut best = 0.0f64;
-    for (tool, _) in tf.using(job) {
-        let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-        let Some(n) = takes(h) else { continue };
-        let others = lay.tools_for[job].iter().map(|k| &lay.helpers[*k as usize]).filter(|o| takes(o).is_none()).filter(|o| {
-            let ideas = &look.facts.helpers[o.helper].knows;
-            crate::prices::knows(look, town, ideas) && cost::newest(look.facts, ideas).is_none_or(|i| tf.part_with(look, i) > 0.0)
-        });
-        let others = others.filter_map(|o| {
-            let does = does_here(look, town, o);
-            let there = stands(look, o, does as f32, tf.yearly[job]).map(|(g, stands)| if stands > 0.0 { (has(g) / stands as f64).min(1.0) } else { 1.0 }).fold(1.0, f64::min);
-            // Beasts that nobody sells and nobody has are no way to do anything.
-            let to_be_had = o.burns.iter().filter(|b| cost::works_years(look, b.0).is_some()).all(|b| there >= 1.0 || crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(b.0))).is_some_and(|l| l.price.or(l.next).is_some()));
-            if !to_be_had { return None; }
-            Some(hour(o, 1.0 - there)? / does)
-        });
-        let other = others.fold(wage, f64::min);
-        let Some(bare) = hour(h, 0.0) else { continue };
-        best = best.max((other * tool.does as f64 - bare) / n.max(1e-9) * maths::annuity(own, years) / years);
-    }
-    best
+    let others = lay.tools_for[job].iter().map(|k| &lay.helpers[*k as usize]).filter(|o| takes(o).is_none()).filter(|o| {
+        let ideas = &look.facts.helpers[o.helper].knows;
+        crate::prices::knows(look, town, ideas) && cost::newest(look.facts, ideas).is_none_or(|i| tf.part_with(look, i) > 0.0)
+    });
+    let others = others.filter_map(|o| {
+        let does = does_here(look, town, o);
+        let there = stands(look, o, does as f32, tf.yearly[job]).map(|(g, stands)| if stands > 0.0 { (has(g) / stands as f64).min(1.0) } else { 1.0 }).fold(1.0, f64::min);
+        // Beasts that nobody sells and nobody has are no way to do anything.
+        let to_be_had = o.burns.iter().filter(|b| cost::works_years(look, b.0).is_some()).all(|b| there >= 1.0 || crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(b.0))).is_some_and(|l| l.price.or(l.next).is_some()));
+        if !to_be_had { return None; }
+        Some(hour(o, 1.0 - there)? / does)
+    });
+    let other = others.fold(wage, f64::min);
+    let Some(bare) = hour(h, 0.0) else { return 0.0 };
+    ((other * does - bare) / n.max(1e-9) * maths::annuity(own, years) / years).max(0.0)
 }
 
 // ---------------------------------------------------------------- taking to a new one

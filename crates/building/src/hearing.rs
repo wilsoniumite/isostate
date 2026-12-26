@@ -4,7 +4,7 @@
 use crate::account::Account;
 use crate::company::{Standing, Stop};
 use crate::joins::Place;
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::names::Named;
 use crate::project::{Also, Over, Phase, Project, tag};
 use crate::{Building, SELF, begin, built_call, given, links, prices, roads};
@@ -105,8 +105,9 @@ impl Building {
                         self.mended(finished);
                     }
                     // Nothing could be taken: the week's work is not done, and nothing is lost.
-                    _ if *which == tag::USE => self.menders[i].doing = None,
+                    _ if *which == tag::USE => self.menders[i].doing.clear(),
                     BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
+                    BookDone::Refused => self.menders[i].paid(*which, Coin::NONE),
                     _ => {}
                 }
             }
@@ -188,7 +189,7 @@ impl Building {
         let each = links::price_of(look, town, &one);
         if each <= 0.0 { return; }
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, s.holder, Minded::Site(site), &one, bill.to_f64() / each, 0.0, 0.0, Vec::new());
+        self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(site), needs: &one, times: bill.to_f64() / each, years: 0.0, sounder: 0.0, rows: Vec::new(), all: false });
     }
 
     /// Somebody owes more than they have. Whoever takes over gets their ways and what was
@@ -243,7 +244,8 @@ impl Building {
         self.town_works.retain(|w| w.town != town);
         self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
         if let Some(i) = self.menders.iter().position(|m| m.town == town) {
-            // Their coin and their slates go to the menders next door, if there are any.
+            // Whoever ordered something has his coin back, the masters have theirs, and the slates go to the menders next door, if there are any.
+            self.menders[i].winds_up(look, tray);
             let Some(t) = into else { return };
             let to = self.menders_of(look, t, tray);
             let (from, to) = (Party::Project(self.menders[i].id), Party::Project(self.menders[to].id));

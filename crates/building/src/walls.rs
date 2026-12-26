@@ -12,7 +12,7 @@
 //! for all of it, and pay out of the purse that they have in common. A bank is as high as the
 //! highest water anybody remembers and somewhat more, so one day a higher one comes over it.
 
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::project::{Project, tag};
 use crate::{Building, SELF, begin, bill, given, links, prices};
 use base::*;
@@ -214,7 +214,7 @@ impl Building {
         if each <= 0.0 { return; }
         let sounder = if matches!(what, Minded::Link(_)) { 1.0 } else { 0.0 };
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, owner, what, &one, pounds / each, 0.0, sounder, rows);
+        self.menders[at].offer(look, tray, Asked { owner, what, needs: &one, times: pounds / each, years: 0.0, sounder, rows, all: false });
     }
 
     fn worth_of_site(&self, look: &Look, town: TownId, site: SiteId) -> Option<f64> {
@@ -285,7 +285,7 @@ impl Building {
         let lasts = bill::life(look, build, &[], years).unwrap_or(years);
         let a_year = bill.coin / maths::annuity(patience, lasts).max(1e-6) + bill.upkeep;
         if r.a_year <= a_year { return; }
-        let own = look.books.coin(purse).to_f64() * look.given(&given::WALL_PUTS);
+        let own = look.books.can_pay(purse).to_f64() * look.given(&given::WALL_PUTS);
         if own < bill.coin * look.given(&given::WALL_LEAST) { return; }
         let Some(tract) = line.at(line.length_m() / 2.0).and_then(|m| look.land.tract_at(m.0)) else { return };
         // A bank is staked by its foot: metres of it times the width of that.
@@ -339,7 +339,7 @@ impl Building {
             let what = Minded::Wall(i as u32);
             let years = { let b = self.behind.entry(what).or_insert(0.0); *b += 1.0; *b };
             let at = self.menders_of(look, w.at, tray);
-            self.menders[at].offer(look, tray, w.holder, what, &one, w.size * years as f64, years, 0.0, Vec::new());
+            self.menders[at].offer(look, tray, Asked { owner: w.holder, what, needs: &one, times: w.size * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 <= look.given(&given::WALL_ROTS) { continue; }
             self.behind.remove(&what);
             self.walls[i].metres = 0.0;

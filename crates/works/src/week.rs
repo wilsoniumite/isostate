@@ -212,7 +212,7 @@ fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // The bars, the doors and the flue, in hours of whoever works there most.
     let Some(trade) = sum.hands.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0) else { return };
     let hours = line.paid * look.given(&GRATE) / cost::wage(look, w.town, trade).max(1e-9);
-    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
+    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, at: Vec::new(), years: 0.0, since: look.day });
     let line = &mut w.lines[n];
     (line.sum, line.fuel) = (sum, Some(fuel));
     if !w.small {
@@ -244,7 +244,10 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     let ripe: f64 = w.lines[n].ripening.iter().filter(|r| r.0 <= look.day).map(|r| r.1).sum();
     if ripe > 0.0 {
         w.lines[n].ripening.retain(|r| r.0 > look.day);
-        tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why: Why::Made });
+        let of = times(&w.lines[n].sum.takes, ripe);
+        // Peat that was cut in May has dried by July: it was dug, and only what was used up in digging it had been in hand.
+        let why = if recipe.digs.is_some() { Why::Dug } else { Why::Made };
+        tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why, rest: books::Rest::OutOf(of) });
         fresh += ripe * out;
     }
     let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
@@ -399,6 +402,7 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
     let recipe = &facts.recipes[w.lines[n].recipe];
     w.lines[n].using.clear();
     let mut takes: Vec<(GoodId, Amount)> = Vec::with_capacity(w.lines[n].sum.takes.len());
+    let mut vat: Vec<(GoodId, Amount)> = Vec::new();
     for t in 0..w.lines[n].sum.takes.len() {
         let (good, amount) = w.lines[n].sum.takes[t];
         let Some(k) = w.shelf(good) else { continue };
@@ -411,6 +415,7 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let from_vat = wants.min(shelf.drawn);
         shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
         let rest = wants - from_vat;
+        if from_vat > 0.0 { vat.push((good, Amount::from_f64(from_vat))); }
         let take = if drives {
             // What the horse has not had today it does not want tomorrow as well.
             rest.min(has)
@@ -427,9 +432,10 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let take = Amount::from_f64(take);
         if take.is_some() { takes.push((good, take)); }
     }
+    let rest = if recipe.days >= 7.0 { books::Rest::InHand } else if vat.is_empty() { books::Rest::Usual } else { books::Rest::OutOf(vat) };
     let gives = if recipe.days >= 7.0 { Vec::new() } else { times(&recipe.makes, runs) };
     w.lines[n].asked = runs;
-    tray.book(Party::Works(id), tag::of(tag::RUN, n), BookAct::Run { store, takes, gives, why });
+    tray.book(Party::Works(id), tag::of(tag::RUN, n), BookAct::Run { store, takes, gives, why, rest });
 }
 
 /// So many runs of a plant were really done this week.

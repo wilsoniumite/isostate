@@ -28,6 +28,7 @@
 //! way that wears powder is open without it too, in more hours the harder the rock is.
 
 use super::draft::{HAND, NATURE};
+use crate::makeup::{is_old, is_whole};
 use base::{Mark, maths};
 use facts::load::{Lies, TIMBER, main_product};
 use facts::{BuildKind, Here, Origin, Travels, Worked, raw};
@@ -86,6 +87,8 @@ base::givens! { pub(crate) GIVENS:
     PROPS = 0.012, "cubic metres a tonne", Unchecked, "as in facts/goods/metal.toml";
     /// Rock that a mine of size 1 brings up in a year.
     A_YEAR = 15_000.0, "tonnes", Unchecked, "two shafts, as in facts/goods/metal.toml";
+    /// How hot a fire wins a metal out of slag and ash.
+    SMELTED_AT = 1000.0, "degrees", Unchecked, "charcoal in a small shaft; lead comes sooner, tin and copper about there. From memory";
     /// Two richnesses nearer than this are dug by one recipe.
     ALIKE = 2.5, "times", Chosen, "keeps an ore to two or three recipes for each depth";
 }
@@ -199,7 +202,9 @@ fn is_loose(formed: &raw::Formed) -> bool {
 /// Mohs of what has to be broken to get at an ore. A lean one is a little of it in much of
 /// something else, and that is mostly quartz.
 fn rock_of(ore: &raw::Ore, formed: &raw::Formed) -> f64 {
-    if is_loose(formed) {
+    if formed.origin == Origin::LeftByPeople {
+        ore.hardness
+    } else if is_loose(formed) {
         1.0
     } else if formed.grade[1] < 0.3 {
         QUARTZ
@@ -213,7 +218,8 @@ pub(crate) fn spread(file: &raw::File, here: &Here) -> (Vec<Digging>, BTreeSet<S
     let mut all = Vec::new();
     let mut stood_for = BTreeSet::new();
     let mut sellers: BTreeMap<&str, usize> = BTreeMap::new();
-    for ore in &file.ore {
+    // What lies in heaps goes by its own name, and an ore of the ground keeps the one it had.
+    for ore in file.ore.iter().filter(|o| !is_old(o)) {
         *sellers.entry(ore.good.as_str()).or_default() += 1;
     }
     for ore in file.ore.iter().filter(|o| in_ground(o)) {
@@ -223,11 +229,12 @@ pub(crate) fn spread(file: &raw::File, here: &Here) -> (Vec<Digging>, BTreeSet<S
         let written: Vec<&raw::Recipe> = file
             .recipe
             .iter()
-            .filter(|r| r.takes.values().all(|n| *n <= 0.0) && main_product(&r.key, &r.makes) == Some(ore.good.as_str()))
+            // Nobody drives a gallery into a rubbish tip because somebody wrote how it is done in a hill.
+            .filter(|r| !is_old(ore) && r.takes.values().all(|n| *n <= 0.0) && main_product(&r.key, &r.makes) == Some(ore.good.as_str()))
             .collect();
         let nobody_wrote = written.is_empty();
         // Two ores may be sold as one good. Then the name has to say which is meant.
-        let which = if sellers[ore.good.as_str()] > 1 { format!("+{}", ore.key) } else { String::new() };
+        let which = if is_old(ore) || sellers.get(ore.good.as_str()).is_some_and(|n| *n > 1) { format!("+{}", ore.key) } else { String::new() };
         for recipe in written {
             let meant = ground.meant(recipe, file);
             stood_for.insert(recipe.key.clone());
@@ -335,7 +342,8 @@ impl<'a> Ground<'a> {
         if self.top_m < 10.0 {
             ways.push(Way::Gathered);
         }
-        if self.top_m < 30.0 {
+        // A house is taken down by hand, and what is sorted out of a tip by the thimble too.
+        if self.top_m < 30.0 && !is_whole(self.ore) {
             ways.push(Way::Open);
         }
         // Nobody drives a gallery through sand.
@@ -472,7 +480,7 @@ impl<'a> Ground<'a> {
         let ore = self.ore;
         let known = |key: &str| file.good.iter().any(|g| g.key == key);
         let ordinary = self.commonest.grade[1];
-        let lean = ordinary < 0.6 && !self.flows;
+        let lean = ordinary < 0.6 && !self.flows && !is_whole(ore);
         let rock = if lean { 1.0 / (ordinary * SAVED.value) } else { 1.0 / ordinary };
         let hard = rock_of(ore, self.commonest);
         let density = if ordinary < 0.3 { 2.7 } else { ore.density.max(0.5) };
@@ -490,6 +498,18 @@ impl<'a> Ground<'a> {
             source: "nobody wrote this way down: worked out from hardness, weight and richness".to_string(),
             ..Default::default()
         };
+        if is_old(ore) {
+            // By the tonne, however small the thing is; and nobody looks for what nobody here has ever heard of making.
+            if let Some(g) = file.good.iter().find(|g| g.key == ore.good) { r.makes.insert(ore.good.clone(), 1000.0 / g.weight_kg.max(1e-9)); }
+            let year = |r: &&raw::Recipe| r.knows.iter().map(|k| file.idea.iter().find(|i| i.key == *k).map_or(i32::MAX, |i| i.year)).max().unwrap_or(i32::MIN);
+            let made = file.recipe.iter().filter(|r| r.takes.values().any(|n| *n > 0.0) && main_product(&r.key, &r.makes) == Some(ore.good.as_str()));
+            r.knows = made.min_by_key(year).map_or(Vec::new(), |r| r.knows.clone());
+        }
+        // Sorted and heated once more: what a fire does to it costs what it burns.
+        if ore.smelts_mj > 0.0 {
+            r.heat_mj = ore.smelts_mj;
+            r.heat_c = SMELTED_AT.value;
+        }
         let mut wears = |key: &str, amount: f64| {
             if known(key) {
                 r.wears.insert(key.to_string(), amount);

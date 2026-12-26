@@ -126,7 +126,7 @@ fn opened(all: &mut Works, id: WorksId, purse: PurseId, store: StoreId, look: &L
         let who = Party::Works(id);
         if gift.coin > 0.0 { tray.book(who, 0, BookAct::Coin { purse, coin: Coin::from_f64(gift.coin) }); }
         let gives: Vec<(GoodId, Amount)> = gift.goods.iter().map(|(g, a)| (*g, Amount::from_f64(*a))).filter(|g| g.1.is_some()).collect();
-        if !gives.is_empty() { tray.book(who, 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+        if !gives.is_empty() { tray.book(who, 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
     }
 }
 
@@ -199,7 +199,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     // Milk goes into the vat the next morning, whatever day the cheese is made.
                     shelf.drawing += amount;
                     let takes = vec![(good, Amount::from_f64(shelf.drawing))];
-                    tray.book(Party::Works(id), tag::of(tag::DRAW, s), BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
+                    tray.book(Party::Works(id), tag::of(tag::DRAW, s), BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::InHand });
                 }
             }
             Ware::Hours(trade) => {

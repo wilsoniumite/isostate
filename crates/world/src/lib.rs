@@ -33,6 +33,7 @@
 //! | `ear` | listening to a few, for `iso-run follow` |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
+//! | `weighed` | matter stays: what everything is made of, where it goes, and the heaps |
 //! | `fair` | a market without end beside the parts, for trials of one of them |
 //! | `almanac` | years of weather and harvests over a region where nobody lives |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
@@ -93,9 +94,11 @@ mod market_day;
 mod paid;
 mod parts;
 mod old_debts;
+pub mod purses;
 mod standing;
 pub mod unmet;
 mod wares;
+pub mod weighed;
 
 /// For whoever reads the promises of a world from outside.
 pub use people::{Lacks, OpenBench, Seat, listen_to_runs};
@@ -153,6 +156,8 @@ pub struct World {
     pub(crate) coin: paid::Passed,
     /// Where scrap and rags lie that nobody deals in.
     pub(crate) heaps: leavings::Heaps,
+    /// Where all matter is ([`weighed`]).
+    pub(crate) ledger: weighed::Ledger,
     /// What happened before the first day, until somebody takes it down.
     pub(crate) before: Vec<Happening>,
     pub(crate) bench: day::Bench,
@@ -272,6 +277,8 @@ impl World {
     pub fn benches_wait(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.parts.people.waiting(town) }
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }
     pub fn yards_wait(&self) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> { self.parts.building.yards_wait(&look!(self)) }
+    /// Of all that wanted mending in a town in a year, what was done, and what was not for want of goods, of hands and of coin.
+    pub fn yards_done(&self) -> Vec<(TownId, [f64; 4])> { self.parts.building.yards_done() }
     pub fn sites_wait(&self) -> Vec<(ProjectId, TownId, Option<GoodId>, f64, bool, bool)> { self.parts.building.waiting(&look!(self)) }
     /// What a room lets for beside what one costs to build, town by town ([`towns::RoomsPay`]).
     pub fn rooms_pay(&self) -> Vec<(TownId, towns::RoomsPay)> { self.parts.towns.rooms_pay(&look!(self)) }

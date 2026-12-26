@@ -25,10 +25,10 @@
 //!
 //! `list/` says what is remembered. At the end of a month `gather` reads it all from the
 //! sight and adds it up by town and region, `pack` writes it into a [`Page`], and `fold`
-//! makes a year of twelve months. A page is cut into tiles of a few thousand figures, each
+//! makes a year of twelve months; `linked` works out the price levels, which need the year before. A page is cut into tiles of a few thousand figures, each
 //! pressed by itself, so one figure is found without unpacking the rest; most pages hold
 //! only what is unlike an earlier one, the first of its year or of its decade. `ask` and
-//! `lately` read them again, `family` knows which tract was cut from which, `told` keeps
+//! `lately` read them again, `like` names the series of our own time that a line has its like in, `family` knows which tract was cut from which, `told` keeps
 //! the happenings. `marks` notices what no single part of the economy could: that a price
 //! has run away, or that a town has passed ten thousand. `known` says what a town is known for. `then` puts the figures of an earlier
 //! month back into a board. `twins` finds a figure of one
@@ -43,6 +43,8 @@ mod fold;
 mod gather;
 mod known;
 mod lately;
+pub mod like;
+mod linked;
 mod list;
 mod marks;
 pub mod measures;

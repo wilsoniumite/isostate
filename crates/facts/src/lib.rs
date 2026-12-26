@@ -18,11 +18,13 @@ mod given;
 pub mod load;
 pub mod raw;
 mod standing;
+pub mod stuffs;
 
 pub use catalogue::*;
 pub use given::{GIVENS, GROUND_HOURS, HAND_KW, LEARNING, YEAR_HOURS};
 pub use load::{Trouble, load, load_from};
 pub use standing::{Standing, standing};
+pub use stuffs::{How, Old, Stuffs};
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

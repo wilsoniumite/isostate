@@ -360,7 +360,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         if *tonnes <= 0.0 { continue; }
         // It is brought home tomorrow, and the pit is that much larger.
         let gives = step.gives.iter().map(|&(g, n)| (g, Amount::from_f64(n * step.pending))).filter(|x| x.1.is_some()).collect();
-        tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug });
+        tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug, rest: books::Rest::Usual });
         making::wears(*who, store, step, step.pending, &mut tray);
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
@@ -468,7 +468,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let eaten = Amount::from_f64(bought - kept);
         enjoy(kit, g, h, eaten.to_f64(), shelf.beyond_walking(kit, h));
         if let Some(store) = g.store.filter(|_| eaten.is_some()) {
-            tray.book(g.party(), TAG_USE, BookAct::Run { store, takes: vec![(good, eaten)], gives: Vec::new(), why: Why::Eaten });
+            tray.book(g.party(), TAG_USE, BookAct::Run { store, takes: vec![(good, eaten)], gives: Vec::new(), why: Why::Eaten, rest: books::Rest::Usual });
         }
     }
     tray
@@ -784,7 +784,7 @@ impl People {
                 }
             }
             if !gives.is_empty() {
-                tray.book(who, TAG_OPEN, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand });
+                tray.book(who, TAG_OPEN, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual });
             }
         }
     }

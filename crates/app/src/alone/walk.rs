@@ -81,7 +81,7 @@ const PAGES: [(&str, Page); 9] = [
     ("rules", Page::Rules),
 ];
 /// What the panel holds beside the pages of the rail.
-const SIDES: [&str; 9] = ["area", "story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
+const SIDES: [&str; 11] = ["area", "story", "chronicle", "making", "matter", "graphs", "figures", "compare", "notes", "find", "surprise"];
 
 pub(crate) fn is_outside(page: &str) -> bool { OUTSIDE.contains(&page) }
 
@@ -393,7 +393,7 @@ impl<'a> Walk<'a> {
     fn until(&mut self, what: &str, there: impl Fn(&Screens) -> bool) -> Result<(), String> {
         let mut told = now();
         while !there(&self.screens) {
-            if self.screens.standing().is_some_and(|s| s.stopped.is_some()) { return Err("the world stopped".to_string()); }
+            if let Some(why) = self.screens.standing().and_then(|s| s.stopped) { return Err(crate::fault::why_stopped(&why)); }
             if told.elapsed() > Duration::from_secs(10) {
                 told = now();
                 eprintln!("waiting for {what}: {}", self.screens.waits_for());
@@ -420,7 +420,9 @@ impl<'a> Walk<'a> {
             "story" => Side::Story(chosen.ok_or("a story is told of something: choose it first")?),
             "chronicle" => Side::Chronicle,
             "making" => Side::Making(town),
+            "matter" => Side::Matter(None),
             "graphs" => Side::Graphs,
+            "figures" => Side::Figures,
             "compare" => Side::Compare,
             "notes" => Side::Notes,
             "find" => Side::Find,
@@ -643,6 +645,11 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
             None if let Some(kind) = f.find.way_kind.get(name) => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none() && x.kind == *kind).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).map(|x| x.0).ok_or_else(|| none("way"))?,
             None => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none()).max_by(|a, b| (a.1.tonnes[0] + a.1.tonnes[1]).total_cmp(&(b.1.tonnes[0] + b.1.tonnes[1]))).map(|x| x.0).ok_or_else(|| none("way"))?,
         }),
+        // By number, or the largest.
+        "heap" => {
+            let weighs = |g: GoodId| f.goods[g].weight_t;
+            Thing::Heap(match number { Some(n) => HeapId(n), None => l.heaps.iter().max_by(|a, b| a.1.tonnes(&weighs).total_cmp(&b.1.tonnes(&weighs)).then(b.0.cmp(&a.0))).map(|h| h.0).ok_or("there are no heaps")? })
+        }
         "bed" => Thing::Bed(BedId(match number { Some(n) => n, None => by_name(name, &mut l.beds.iter().map(|(i, x)| (i.0, f.ores[x.bed.ore].name.clone())), "bed of ore")? })),
         "reach" => Thing::Reach(ReachId(number.unwrap_or(0))),
         "lake" => Thing::Lake(LakeId(number.unwrap_or(0))),

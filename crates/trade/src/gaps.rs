@@ -138,7 +138,7 @@ impl Trade {
         let mut out = Vec::new();
         for c in self.carriers.iter().filter(|c| c.stands()) {
             let (hired, wants) = c.hands(look, &self.common);
-            let coin = c.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+            let coin = c.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
             let back: f64 = c.homes.iter().map(|h| h.back as f64).sum();
             let home_part = if back > 0.0 { c.homes.iter().map(|h| (h.back * h.part) as f64).sum::<f64>() / back } else { 1.0 };
             let (all, better) = c.work.iter().flat_map(|w| w.comes.iter().enumerate()).fold((0.0, 0.0), |s, (n, h)| (s.0 + *h as f64, s.1 + if n > 0 { *h as f64 } else { 0.0 }));
@@ -319,7 +319,7 @@ impl House {
             // What `send_on` cuts a load by. It is that which keeps the gap open where what is left of the load is less than
             // would close the gap in a week: a house may well mean to send more than anybody there would buy.
             let as_good_as_all = goes.min(b.taken) * look.given(&AS_GOOD_AS_ALL);
-            let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.coin(purse).to_f64());
+            let coin = self.desks[f].open().map_or(0.0, |(purse, _)| look.books.can_pay(purse).to_f64());
             // What the first has no room for the others may take.
             let room: f64 = common.ways(look, b.from, b.to, b.good, b.there).filter(|w| w.waits <= look.given(&CLEARS_DAYS) && w.pounds - way.pounds < p.top).map(|w| w.room).sum();
             return if room < as_good_as_all { Says::FewCarts } else if coin < way.pounds * as_good_as_all { Says::NoCoin } else { Says::Sends };

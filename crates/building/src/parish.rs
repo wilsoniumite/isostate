@@ -2,7 +2,7 @@
 //! water, and the yearly round of the menders to halls and pipes.
 
 use crate::links::{dearest_road, parish, town_near};
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::names::Named;
 use crate::project::{Also, tag};
 use crate::traffic;
@@ -53,7 +53,7 @@ impl Building {
                 (Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::from_f64(r.cost), a_year: Coin::from_f64(r.saves), own: Coin::NONE, why: r.why }, begin::Extra::default())
             }
         };
-        let own = own.min(plan.cost).min(look.books.coin(purse));
+        let own = own.min(plan.cost).min(look.books.can_pay(purse));
         self.begin(look, Plan { for_whom: who, purse, own, ..plan }, extra, tray);
     }
 
@@ -114,7 +114,7 @@ impl Building {
     fn build_a_quay(&mut self, look: &Look, tray: &mut Tray, town: TownId) -> bool {
         let Ok(q) = self.quay_for(look, town) else { return false };
         let Some((who, purse)) = parish(look, town) else { return false };
-        let own = Coin::from_f64(q.cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
+        let own = Coin::from_f64(q.cost).min(look.books.can_pay(purse).share(look.given(&given::QUAY_PUTS)));
         if own.to_f64() < q.cost * look.given(&given::QUAY_LEAST) { return false; }
         let plan = Plan { for_whom: who, purse, cost: Coin::from_f64(q.cost), own, ..q.plan };
         self.begin(look, plan, begin::Extra { also: q.also, ..begin::Extra::default() }, tray).is_some()
@@ -123,7 +123,7 @@ impl Building {
     /// What somebody makes of the waterside of a town, for whoever asks why there is no quay: what it would save in a year, what it
     /// would cost, what the council could put into it, and what speaks against it.
     pub(crate) fn thinks_of_a_quay(&self, look: &Look, town: TownId) -> QuayThought {
-        let bears = parish(look, town).map_or(0.0, |(_, p)| look.books.coin(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
+        let bears = parish(look, town).map_or(0.0, |(_, p)| look.books.can_pay(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
         let within = begin::radius_m(look, town) + 2500.0;
         let lands = || look.board.towns.get(town).map_or(Vec::new(), |t| self.landed(look, t.middle, within).into_iter().map(|l| (l.at, l.tonnes, l.quay)).collect());
         let thought = |tonnes, gains, cost, end| QuayThought { town, tonnes, gains, cost, bears, end, lands: lands() };
@@ -289,7 +289,7 @@ impl Building {
             let years = { let b = self.behind.entry(Minded::Site(id)).or_insert(0.0); *b += 1.0; *b };
             let Some(one) = self.wear_of_one(look, town, build, minded, s.holder) else { continue };
             let at = self.menders_of(look, town, tray);
-            self.menders[at].offer(look, tray, s.holder, Minded::Site(id), &one, size * years as f64, years, 0.0, Vec::new());
+            self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(id), needs: &one, times: size * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 > cost::stands_unmended(look, build, None) {
                 tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, s.holder) });
                 self.behind.remove(&Minded::Site(id));

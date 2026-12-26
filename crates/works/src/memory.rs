@@ -380,6 +380,9 @@ pub struct Mend {
     /// How many times its price the mending would still be worth, and how many years it will
     /// last.
     pub bears: f64,
+    /// Pounds for a measure of each of its goods on the day on which that was reckoned. By the price of the day it was so many times whatever somebody
+    /// had last paid: a pottery that lacked moulds bid fifty times the price of gypsum in one week and fifty times that in the next, up to 280,000 pounds a tonne.
+    pub at: Vec<(GoodId, f64)>,
     pub years: f64,
     pub since: Day,
 }
@@ -664,7 +667,7 @@ impl Workplace {
 
     /// Coin that is not spoken for.
     pub fn free(&self, look: &Look) -> f64 {
-        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+        self.purse.map_or(0.0, |p| (look.books.can_pay(p) - self.pledged).to_f64().max(0.0))
     }
 
     /// The part of it that can be laid out: not what has to go to others within the month for goods that were had on trust.
@@ -692,13 +695,13 @@ impl Firm {
 
     /// All it was worth before it lost any of it.
     pub(crate) fn had(&self, givens: &Givens, day: Day, books: &books::Books) -> f64 {
-        let free = self.purse.map_or(0.0, |p| (books.coin(p) - self.pledged).to_f64().max(0.0));
+        let free = self.purse.map_or(0.0, |p| (books.can_pay(p) - self.pledged).to_f64().max(0.0));
         self.worth.max(free) + self.lived.lost_in_all(givens, day)
     }
 
     /// Coin that is not promised to a plan.
     pub fn free(&self, look: &Look) -> f64 {
-        self.purse.map_or(0.0, |p| (look.books.coin(p) - self.pledged).to_f64().max(0.0))
+        self.purse.map_or(0.0, |p| (look.books.can_pay(p) - self.pledged).to_f64().max(0.0))
     }
 }
 

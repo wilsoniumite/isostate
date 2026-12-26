@@ -133,6 +133,13 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     }
     out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, since(c, Some(o.made), c.ago(made, 10))])));
     out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
+    // Matter stays: some of it was a ruin, a rag or an old kettle.
+    let m = &c.board().matter;
+    if let Some(old) = m.old.get(good.index()).filter(|x| **x >= 0.001) {
+        let [year, ever] = m.won.get(good.index()).copied().unwrap_or_default();
+        let about = tip("world.old_share").part("world.won_back", f64::from(year), Unit::OfGoodAYear).part("world.won_ever", f64::from(ever), Unit::OfGood);
+        out.push(pair(term(c.w("world.old_share"), TextLook::Body, about), El::Text { text: c.num(f64::from(*old), Unit::Share), look: TextLook::Number }));
+    }
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();
     out.push(row(5.0, list.into_iter().map(|v| {
         let on = c.run.views.iter().position(|x| x.view == v && x.ware == Some(f.find.good_ware[good]));

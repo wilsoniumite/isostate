@@ -68,6 +68,10 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     if st.words.has(&own) { sentences.push(st.w(&own)); }
     sentences.extend(entries(SAYS).map(&say));
     for s in sentences { out.push(body(s)); }
+    // The series of our own time that shows the same, where there is one.
+    // Of a country or a town, and not of one bank or one works.
+    let measure = figure.filter(|f| matches!(f.at, At::Region | At::Town(_))).map(|f| f.measure).or_else(|| tip.term.0.strip_prefix("measure.").and_then(record::MeasureId::of));
+    if let Some(like) = measure.and_then(|m| fred(st, m)) { out.push(small(like)); }
 
     // Links: other terms, places in the region, a page of Wikipedia, and the same number
     // everywhere, on the map.
@@ -83,11 +87,23 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     {
         links.push(pictured(st.icons.find("map"), st.w("tip.on_the_map"), false, Act::View(chosen), None));
     }
+    if let (Some(f), Some(c)) = (figure, &ctx) && let Some(series) = super::lookup::series_of(c, f) {
+        links.push(pictured(st.icons.find("graph"), st.w("figures.look_up"), false, Act::LookUp(series), None));
+    }
     for said in entries(WEB) {
         if let Some(Arg::Name(page)) = said.args.first() { links.push(link(st.w("tip.wikipedia"), LinkKind::Web, Act::Web(wikipedia(page)))); }
     }
     if !links.is_empty() { out.push(row(10.0, links)); }
     column(6.0, out)
+}
+
+/// "Like GDP at FRED", and how ours differs. The one table of that is in `record::like`.
+pub(crate) fn fred(st: &State, measure: record::MeasureId) -> Option<String> {
+    let series = record::like::like(measure)?;
+    let names = match series { [one] => one.to_string(), [a, b] => st.say(&Said::new("like.and").with(Arg::Name(a.to_string())).with(Arg::Name(b.to_string()))), more => more.join(", ") };
+    let but = format!("like.{}", measure.measure().key);
+    let said = if st.words.has(&but) { Said::new("like.but").with(Arg::Name(names)).with(Arg::Phrase(Word::from(but))) } else { Said::new("like").with(Arg::Name(names)) };
+    Some(st.say(&said))
 }
 
 fn parts_tip(word: &Word) -> Tip { tip(word.clone()) }

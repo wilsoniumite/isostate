@@ -482,7 +482,7 @@ impl Lay {
         self.fodder(look);
         self.first_hours(look);
         self.first_cart(all);
-        let (helpers, tools_for, tool_goods) = crate::tools::learn(all, farmhand);
+        let (helpers, tools_for, tool_goods) = crate::tools::learn(all, farmhand, &|g| cost::works_years(look, g).unwrap_or(1.0).max(0.1));
         self.helpers = helpers;
         self.tools_for = tools_for;
         self.tool_goods = tool_goods;

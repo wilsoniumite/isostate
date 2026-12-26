@@ -104,6 +104,7 @@ pub enum Arg {
     Tract(TractId),
     Site(SiteId),
     Bed(BedId),
+    Heap(HeapId),
     Link(LinkId),
     Group(GroupId),
     Works(WorksId),

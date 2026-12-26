@@ -99,6 +99,8 @@ pub struct Land {
     pub lakes: Table<LakeId, Pond>,
     /// The ore under the region, with what is left of it.
     pub beds: Table<BedId, Lode>,
+    /// What people left lying. The world weighs it and writes it; nobody else does.
+    pub heaps: Table<HeapId, Heap>,
     /// What people have cut, filled and flooded, in the order it was done.
     pub shaped: Vec<Shaping>,
     /// For finding things by place. Kept up by every act; built again by [`Land::wake`].
@@ -407,6 +409,48 @@ pub struct Lode {
     pub edge: Ring,
     /// Tonnes of clean ore left: rich, ordinary, lean.
     pub left: [Amount; 3],
+    /// It is no bed but what lies in a heap that people left.
+    pub heap: Option<HeapId>,
+}
+
+/// What was left by people, and lies somewhere: a ruin, a town's rubbish, the tip of a works, the bank of a mine.
+/// Kept by what it is made of and not by what it was; only what still hangs whole in its walls has its name.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Heap {
+    pub key: Key,
+    pub place: HeapPlace,
+    pub at: Spot,
+    pub town: Option<TownId>,
+    pub owner: Party,
+    pub since: Day,
+    /// Tonnes of each stuff.
+    pub stuffs: Vec<f64>,
+    /// Measures of goods that could be taken out as they are.
+    pub whole: Vec<(GoodId, f64)>,
+}
+
+/// One heap for each of these, so that they can be found again and stay few.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum HeapPlace {
+    /// Outside its last houses, with the rubble of those that came down.
+    Town(TownId),
+    /// Behind a works.
+    Works(WorksId),
+    /// Barren rock and washings beside the holes in a bed.
+    Bank(BedId),
+    /// What was given up half built, or stood on a site and fell.
+    Ruin(ProjectId),
+    Site(SiteId),
+}
+
+/// A good and how sound it was when it came down: the share of its life that it had not yet lived.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Down { pub good: GoodId, pub measures: f64, pub sound: f32 }
+
+impl Heap {
+    /// What one of these goods weighs has to be said by whoever knows the facts.
+    pub fn tonnes(&self, weighs: &dyn Fn(GoodId) -> f64) -> f64 { self.stuffs.iter().sum::<f64>() + self.whole.iter().map(|(g, n)| weighs(*g) * n).sum::<f64>() }
+    pub fn whole_of(&self, good: GoodId) -> f64 { self.whole.iter().find(|w| w.0 == good).map_or(0.0, |w| w.1) }
 }
 
 /// Ground moved by people.
@@ -629,6 +673,10 @@ pub enum GroundAct {
     Dig { bed: BedId, tonnes: [Amount; 3] },
     /// By the player's hand.
     Lay { bed: Box<Lode> },
+    /// Something was taken down or given up, and all of it stays where it stood. The world puts it on the heap.
+    Pile { place: HeapPlace, at: Spot, town: Option<TownId>, owner: Party, goods: Vec<Down> },
+    /// Somebody goes on building where such a heap lies, and so large a share of what is left of it goes back into the walls.
+    TakeUp { place: HeapPlace, share: f32 },
     Flood { dam: SiteId, edge: Ring, level_m: f32 },
 }
 

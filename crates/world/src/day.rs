@@ -91,9 +91,10 @@ impl World {
         }
         {
             let _step = watch!("morning/spoiling");
-            let before = self.weigh_stores();
+            let (before, went) = (self.weigh_stores(), self.went());
             self.books.spoil(&self.facts);
             self.note_spoiled(before);
+            self.weigh_spoiled(&went);
         }
         self.by_hand(edits, &mut done, &mut news);
         drop(morning);
@@ -118,7 +119,7 @@ impl World {
 
         // 3. It is carried out, and then today's markets meet.
         done.calls.append(&mut self.calls);
-        trays.push(crate::leavings::pulled_down(self, &trays));
+        trays.push(crate::purses::of_the_dead(self));
         {
             let _step = watch!("carrying out");
             self.carry_out(&mut trays, &mut done);
@@ -133,7 +134,7 @@ impl World {
         }
         {
             let _step = watch!("what sours");
-            let before = self.weigh_stores();
+            let (before, went) = (self.weigh_stores(), self.went());
             let fresh = |good: GoodId| self.facts.goods.get(good).is_some_and(|g| books::sours(g.spoils_a_day));
             let mut bought: Vec<(Party, TownId, GoodId, Amount)> = done.trades.iter().filter_map(|t| match self.facts.wares[t.ware] { facts::Ware::Good(g) if fresh(g) => Some((t.buyer, t.town, g, t.amount)), _ => None }).collect();
             bought.sort_unstable_by_key(|b| (b.0, b.1, b.2));
@@ -142,6 +143,7 @@ impl World {
             let met: Vec<(TownId, GoodId)> = self.board.towns.ids().flat_map(|t| goods.iter().map(move |g| (t, *g))).filter(|(t, g)| look.meets(*t, self.facts.ware(facts::Ware::Good(*g)))).collect();
             self.books.sour(&self.facts, &|town, good| met.binary_search(&(town, good)).is_ok(), &bought);
             self.note_spoiled(before);
+            self.weigh_spoiled(&went);
         }
         {
             let _step = watch!("trays put away");
@@ -154,6 +156,9 @@ impl World {
         self.evening(done, tomorrow, &mut news, false);
 
         let month_end = day.is_month_end();
+        self.sweep();
+        if month_end { self.month_of_heaps(); }
+        if self.ledger_waits() { self.begin_to_weigh(); }
         if month_end {
             let _step = watch!("the month's check");
             self.month()?;
@@ -259,6 +264,7 @@ impl World {
             self.parts.post(&night, &mut self.board);
         }
         crate::leavings::reckon(&self.facts, &mut self.board);
+        crate::purses::count(&self.books, &mut self.board, day);
 
         // Rows for the towns that were founded today. They have a market from tomorrow, and
         // begin with the prices of the town their land came from, the older town first.

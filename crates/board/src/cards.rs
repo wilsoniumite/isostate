@@ -11,6 +11,8 @@ pub enum Thing {
     Works(WorksId), Firm(FirmId), Group(GroupId), Bank(BankId), Project(ProjectId),
     Good(GoodId), Recipe(RecipeId), Idea(IdeaId), Law(LawId), Trade(TradeId), Want(WantId), WayKind(WayKindId),
     Plant(PlantId), Animal(AnimalId),
+    /// What people left lying: a town's rubbish, the tip of a works, the bank of a mine, a ruin.
+    Heap(HeapId),
 }
 
 impl Thing {

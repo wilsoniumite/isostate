@@ -19,7 +19,7 @@ impl Building {
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, board, id) { board.projects[id] = line; }
         }
-        board.half_built = self.half_built(night.day, night.givens);
+        board.half_built = self.half_built(night);
         board.dams.clear();
         board.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
         board.town_lakes.clear();
@@ -31,6 +31,8 @@ impl Building {
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.wells = self.wells.seen();
+        board.menders = self.menders.iter().map(|m| m.id).collect();
+        board.menders.sort_unstable();
         board.trams.clear();
         board.trams.extend(Self::tram_lines(&self.trams, night.ways));
         board.buses.clear();

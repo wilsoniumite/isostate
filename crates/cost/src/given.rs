@@ -46,6 +46,13 @@ base::givens! { pub GIVENS:
     /// And on loans for something that has yet to be built and to earn.
     LOSES_VENTURE = 0.01, "a year", ReadBefore, "comparison/reading/banks.md: lenders wrote off 0.5 to 1.1 in a hundred a year in ordinary times and 1.5 to 2.7 in the worst (Gent, pp. 233-234; Banking Profits, p. 84). Whole loan books; new works alone may lose more";
 
+    /// Days between two times that somebody works out what a coin is worth to him, and looks whether there are too many in the drawer.
+    RECKONS_DAYS = 30.0, "days", Chosen, "a household looks at its purse about once a month";
+    /// Hours that it takes to go to the bank, stand in line and come home with the coin, out of the time in which they earn.
+    TO_THE_BANK = 1.0, "hours", Chosen, "a guess: the bank stands in the town where they come to market, so the way is made already";
+    /// The least that a bank opens a book for, for one home, before savings banks.
+    SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
+
     // Goods on trust
     /// How long whoever sells to a trade waits for his money, in the middle. Each house has a custom of its own.
     TRUST_DAYS = 120.0, "days", Read, "P. Earle, The Making of the English Middle Class (1989), on London 1660 to 1730: wholesalers normally gave retailers three, four or six months";
@@ -183,6 +190,8 @@ base::givens! { pub GIVENS:
     DIGS_TO = 1.5, "times", Chosen, "no market area is round";
 
     // Carriage
+    /// Of what is counted by the tonne nobody sends for less than this. Of what is counted by the piece, for less than one.
+    SACK_T = 0.05, "tonnes", Chosen, "a sack that one man lifts";
     /// Room on a cart for each tonne it can pull. What is bulkier pays for the room.
     CART_M3 = 3.0, "m3 a tonne", Unchecked, "a farm wagon of three tonnes holds about nine cubic metres, from memory";
     /// What it costs to walk a beast along a road, beside carrying its weight.

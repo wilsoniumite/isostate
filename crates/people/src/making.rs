@@ -828,7 +828,9 @@ impl Bench {
                 runs = (wanted - books.has(store, good).to_f64()).max(0.0) / gives;
             }
             let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { books.has(store, good).to_f64() * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
-            let can = runs.min(left / s.hours).min(there);
+            // Nor does anybody dig longer in a heap than there is something in it.
+            let lies = s.digs.as_ref().and_then(|d| ctx.look.land.beds.get(d.bed)).map_or(f64::MAX, |l| l.left.iter().map(|a| a.to_f64()).sum::<f64>() / s.tonnes.max(1e-12));
+            let can = runs.min(left / s.hours).min(there).min(lies);
             if n == 0 { (plan.held_up, plan.lacks) = held_up(books, store, s, runs, can, there); }
             if can > 0.0 && can.is_finite() {
                 left -= can * s.hours;
@@ -888,7 +890,7 @@ fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &m
         tray.ground(Party::Group(who), tag, land::GroundAct::Dig { bed: dig.bed, tonnes });
         return;
     }
-    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made });
+    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made, rest: books::Rest::Usual });
     wears(who, store, s, runs, tray);
 }
 
@@ -898,7 +900,7 @@ fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &m
 pub(crate) fn wears(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mut Tray) {
     for &(good, much) in &s.wears {
         let much = Amount::from_f64(much * runs);
-        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Made }); }
+        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Made, rest: books::Rest::Usual }); }
     }
 }
 

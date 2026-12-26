@@ -27,6 +27,8 @@ pub(crate) mod government;
 pub(crate) mod graphs;
 pub(crate) mod ideas;
 pub(crate) mod loading;
+pub(crate) mod lookup;
+pub(crate) mod of_matter;
 pub(crate) mod maps;
 pub(crate) mod money;
 pub(crate) mod news;
@@ -733,6 +735,8 @@ impl State {
         let wide = match self.run.as_ref().and_then(|r| r.side) {
             Some(Side::Page(Page::Ideas)) if self.put("ideas.as") != "lines" => 814.0,
             Some(Side::Making(_)) => 600.0,
+            // Shelves on the left and one large graph: as much as there is.
+            Some(Side::Figures) => 1240.0,
             _ => 450.0 * (w / 1280.0).clamp(1.0, 1.2),
         };
         let panel = (wide * k).min(w - side - rail - 4.0 * gap).max(300.0);

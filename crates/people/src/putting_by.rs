@@ -82,7 +82,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
             let times = |list: &[(GoodId, f64)], runs: f64| list.iter().map(|&(g, n)| (g, Amount::from_f64(n * runs))).filter(|x| x.1.is_some()).collect::<Vec<_>>();
             let (uses, gives) = (times(&way.takes, runs), times(makes, runs * way.left));
             if uses.is_empty() || gives.is_empty() { continue; }
-            tray.book(g.party(), 0, BookAct::Run { store, takes: uses, gives, why: Why::Made });
+            tray.book(g.party(), 0, BookAct::Run { store, takes: uses, gives, why: Why::Made, rest: books::Rest::Usual });
         }
     }
 }

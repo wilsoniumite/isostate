@@ -51,7 +51,7 @@ pub fn hired(look: &Look, town: TownId, tf: &mut TownFarm, trade: &TradeDone, ou
     let Some(Terms::Job { trade: kind, hours_a_day, wage }) = look.books.get_deal(deal).map(|d| d.terms.clone()) else { return };
     // What all of them cost in the weeks for which a farm looks ahead.
     let whole = (tf.hands as f64 * tf.wage as f64).max(trade.amount.to_f64() * wage.to_f64()) * look.given(&PAID_AHEAD_DAYS);
-    let coin = look.books.coin(purse).to_f64();
+    let coin = look.books.can_pay(purse).to_f64();
     let part = (1.0 - coin / whole.max(1e-9)).min(look.given(&MOST_IN_CORN));
     if part <= 0.05 { return; }
     let corn = wage.to_f64() * part;

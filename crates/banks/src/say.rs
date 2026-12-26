@@ -85,6 +85,9 @@ impl Bank {
                 beside: None,
                 unit: Unit::ShareAYear,
             });
+            // Whoever may not take that takes what he may.
+            let takes = self.asks[at(kind)];
+            if self.lends[at(kind)] > 0.0 && takes > 0.0 && takes < rate.whole() - 5e-4 { blocks.push(fact("banks.card.takes", takes, Unit::ShareAYear)); }
         }
 
         if self.door == Door::Notary {
@@ -171,5 +174,24 @@ fn thing(who: Party) -> Option<Thing> {
         Party::Farms(town) | Party::Council(town) => Some(Thing::Town(town)),
         Party::State => Some(Thing::Region),
         Party::Merchant(_) | Party::Nobody | Party::Hand => None,
+    }
+}
+
+impl Bank {
+    /// What it reckons with, for `iso-run follow` and `iso-run coin`: what it holds, how restless that is, and what the next tenth of the till would have to bring if it were lent.
+    pub fn thinks(&self, look: &Look) -> Vec<(String, f64)> {
+        if self.door != Door::Open { return Vec::new(); }
+        let c = self.counted;
+        let mut all: Vec<(String, f64)> = [("till", c.till), ("savers", c.savers), ("notes", c.notes), ("own", c.own()), ("lent", c.all_lent()), ("at_banks", c.to_banks), ("owners_wait", self.owners_wait)].into_iter().map(|(n, x)| (n.to_string(), x.to_f64())).collect();
+        all.extend([("ready", self.ready()), ("restless", self.restless()), ("at_stake", self.at_stake(look)), ("one_name", cost::to_one_name(look, c.own())), ("pays", self.pays)].map(|(n, x)| (n.to_string(), x)));
+        all.push(("most".to_string(), self.most_asked(look)));
+        for (kind, name) in [(LoanKind::Safe, "safe"), (LoanKind::Venture, "venture")] {
+            let much = c.free().to_f64() * 0.1;
+            all.push((format!("{name}.lends"), self.lends[at(kind)]));
+            all.push((format!("{name}.asks"), self.asks[at(kind)]));
+            let Some(r) = self.rate(look, kind, much, much, 1.0) else { continue };
+            all.extend([("savers", r.savers), ("owners", r.owners), ("losses", r.losses), ("clerks", r.clerks), ("empty_till", r.empty_till), ("dearer", r.dearer), ("at_least", r.at_least)].map(|(n, x)| (format!("{name}.{n}"), x)));
+        }
+        all
     }
 }

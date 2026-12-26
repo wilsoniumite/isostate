@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 /// So many atoms of each element, by the chemist's sign, in the smallest piece of a stuff.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) struct Atoms(BTreeMap<String, f64>);
+pub(crate) struct Atoms(BTreeMap<String, f64>);
 
 impl Atoms {
     /// None when it cannot be read to its end.

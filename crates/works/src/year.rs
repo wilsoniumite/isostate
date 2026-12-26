@@ -477,7 +477,8 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
         if w.lines[n].cold.is_some() { continue; }
         let Some((due, bears)) = worth_mending(w, n, look) else { continue };
         for (part, share, bill) in due {
-            w.mends.push(Mend { line: n, part, share, goods: bill.goods, hours: bill.hours, done: 0.0, bears, years: bill.years, since: look.day });
+            let at = bill.goods.iter().filter_map(|(g, _)| Some((*g, cost::to_have(look, w.town, *g)?))).collect();
+            w.mends.push(Mend { line: n, part, share, goods: bill.goods, hours: bill.hours, done: 0.0, bears, at, years: bill.years, since: look.day });
         }
     }
 }

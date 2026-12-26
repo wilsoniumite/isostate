@@ -90,11 +90,10 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
     best
 }
 
-/// What stood in it goes to whoever melts it.
+/// What stood in it is sold, and the rest lies behind it.
 fn clear_out(id: WorksId, w: &mut Workplace, walls: Vec<Walls>, look: &Look, tray: &mut Tray) {
     for line in std::mem::take(&mut w.lines) {
-        let goods = mend::all_but_shell(look, w.town, &line, w.mind.patience);
-        mend::sell_old(id, w, &goods, look, tray);
+        mend::take_down(id, w, &line, true, look, tray);
     }
     w.mends.clear();
     w.walls = walls;

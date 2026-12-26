@@ -43,12 +43,14 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
+    Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
     Smoke { name: "whoever cannot buy bread is fed by the parish, and by nobody where the law says so", run: a_parish },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "every purse is somebody's, and nobody but families and banks holds more and more coin that never moves", run: coin_goes_round },
     Smoke { name: "small shops have masters who sit in them, take home what is over and hand them on", run: masters },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
@@ -56,6 +58,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
     Smoke { name: "an ironworks that did better than its founder's sums makes others think of one, and of anything else a little less", run: a_success_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
+    Smoke { name: "nothing stands for a year at a hundred times what it costs to make while hardly any of it is sold", run: no_mad_prices },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -583,6 +586,24 @@ fn food_adds_up() -> Result<String, String> {
     if eaten > 0.0 && land.abs().max(stores.abs()) < 0.002 * eaten { Ok(line) } else { Err(line) }
 }
 
+/// The tonnes of fourteen elements that were in the ground, the soil, goods and walls when the counting began are there after some
+/// months, in those or in heaps, water and air (`iso-run matter --ledger`). What the scales say lies in the stores does lie there.
+/// And whatever was left lying is laid out as lodes for whoever digs.
+fn matter_adds_up() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 95, &setup)?;
+    let b = world.matter().ok_or("the counting never began")?;
+    let (gap, over) = super::ledger::gaps(&b);
+    let worst = gap.iter().zip(&over).map(|(g, o)| g.abs() / o.max(1.0)).fold(0.0, f64::max);
+    let unseen: f64 = b.unseen.iter().map(|u| u.1.abs() / u.2.max(1.0)).fold(0.0, f64::max);
+    let heaps: f64 = b.stuffs.iter().find(|s| s.0 == "heaps").map_or(0.0, |s| s.2.iter().sum());
+    let lodes = world.land().beds.rows().iter().filter(|l| l.heap.is_some() && l.left.iter().any(|a| a.is_some())).count();
+    let nothing = super::ledger::out_of_nothing(&b).into_iter().map(|x| x.1.abs()).fold(0.0, f64::max);
+    let line = format!("{:.0} tonnes weighed; {:.6} of an element missing at most, {:.6} of a good not weighed, {:.4} out of nothing by the recipes; {heaps:.0} tonnes in {} heaps, laid out as {lodes} lodes", b.moved, worst, unseen, nothing, b.heaps);
+    if worst <= super::ledger::CLOSES && unseen < 0.01 && heaps > 1.0 && lodes > 0 { Ok(line) } else { Err(line) }
+}
+
 /// All coin is taken from the people of a town. The overseers bring them bread within six weeks, out of a rate on those who still have
 /// some. Then the law has nobody feed the hungry, and nobody does.
 fn a_parish() -> Result<String, String> {
@@ -675,6 +696,35 @@ fn on_trust() -> Result<String, String> {
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
 }
 
+/// Two years are lived. Coin that has not gone out for a year may lie in a family's drawer and in the till of a bank. If any others hold more than a trifle
+/// of all the coin so, and more of it a year later, then something asks for coin and does nothing with it, as building sites, power stations and
+/// the menders' yards did, one after the other. An alarm and no rule of the game. And whoever mends roofs has masters who live by it, and mends some.
+fn coin_goes_round() -> Result<String, String> {
+    /// From this part of all coin on it is no trifle. A house that pays its hands every Saturday has some weeks' wages in hand all the year round: of farms, merchants and
+    /// works these are up to six in a hundred each. The menders' yards of old had seventeen in the fifth year.
+    const A_TRIFLE: f64 = 0.1;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let yards = |w: &World| -> [usize; 3] {
+        let (board, books) = (w.board(), w.books());
+        let owned = board.menders.iter().filter(|p| !books.owners(Party::Project(**p)).is_empty()).count();
+        [board.menders.len(), owned, w.yards_wait().iter().filter(|y| y.3 > 0.0).count()]
+    };
+    live(&mut world, 380, &setup)?;
+    let was = world.board().lies;
+    live(&mut world, 350, &setup)?;
+    let now = world.board().lies;
+    let all = now.all();
+    if all <= 0.0 { return Err("nobody counted the coin".to_string()); }
+    for w in board::Whose::ALL.into_iter().filter(|w| !w.may_lie()) {
+        let (then, still) = (was[w].still.to_f64(), now[w].still.to_f64());
+        if still > A_TRIFLE * all && still > then { return Err(format!("coin gets stuck: {still:.0} of {all:.0} pounds have not moved for a year and belong to {}; a year ago it was {then:.0}", super::coin::in_words(w))); }
+    }
+    let [there, owned, busy] = yards(&world);
+    if there == 0 || owned < there || busy == 0 { return Err(format!("of {there} menders' yards {owned} have masters and {busy} have had orders")); }
+    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {there} menders' yards have masters, {busy} of them had work", 100.0 * now.stuck() / all))
+}
+
 /// On the first morning nearly every small shop is some family's, who give it their hours; within some weeks they have taken coin home from it. A shop whose
 /// masters live by its trade is in a firm of theirs, and the board says how many shops, hours and heads at the table there are.
 fn masters() -> Result<String, String> {
@@ -692,6 +742,25 @@ fn masters() -> Result<String, String> {
     if home <= 0.0 { return Err("no master took anything home".to_string()); }
     if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
     Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
+}
+
+/// The alarm that was missing when a horse cost 618,791 pounds and forty to rear. It is no test of prices, which may be what they like where somebody buys
+/// and sells: it asks whether anything has run away with nobody there to stop it.
+fn no_mad_prices() -> Result<String, String> {
+    const YEARS: i32 = 2;
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    let facts = setup.facts.clone();
+    let first = super::worth::prices_of(&world, &setup)?;
+    let mut alarm = super::dear::Alarm::default();
+    for _ in 0..YEARS * calendar::DAYS_IN_YEAR {
+        let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        if done.month_end { alarm.month(&world, &facts, &first); }
+    }
+    let mad = alarm.since(&world, &facts, 12);
+    if !mad.is_empty() { return Err(mad.join("\n")); }
+    let dearest = super::dear::stands(&world, &facts, &first).into_iter().next().ok_or("nothing is sold")?;
+    Ok(format!("after {YEARS} years the dearest beside its cost is {} at {:.0} times that", facts.goods[dearest.good].name, dearest.times()))
 }
 
 /// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other

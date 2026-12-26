@@ -216,7 +216,7 @@ fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>) -> Table<GoodId, bool
     }
     // A good that no recipe makes is not what is missing here: the facts are.
     for (g, ways) in all.find.made_by.iter() {
-        if ways.is_empty() && !all.ores.iter().any(|(_, o)| o.good == g) {
+        if ways.is_empty() && !all.ores.iter().any(|(_, o)| o.good == g && !o.is_old()) {
             can[g] = true;
         }
     }

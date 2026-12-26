@@ -114,7 +114,7 @@ pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
     g.unit = Some(Unit::Count);
     g.lines = vec![GraphLine { name: c.w("measure.all_people"), points: all.line.clone(), colour: inks::navy(), dashed: false, faint: false, wide: 2.4 }];
     out.push(El::Graph { graph: g, high: 150.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
-    out.push(row(6.0, vec![tipped(c.w("making"), Act::Show(Side::Making(None)), tip("making")), tipped(c.w("graphs"), Act::Show(Side::Graphs), tip("graphs")), button(c.w("page.news"), Act::Open(crate::Page::News))]));
+    out.push(row(6.0, vec![tipped(c.w("making"), Act::Show(Side::Making(None)), tip("making")), tipped(c.w("graphs"), Act::Show(Side::Graphs), tip("graphs")), tipped(c.w("figures"), Act::Show(Side::Figures), tip("figures")), button(c.w("page.news"), Act::Open(crate::Page::News))]));
 
     out.push(El::Rule);
     let mut decade = i32::MIN;

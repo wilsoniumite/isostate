@@ -3,7 +3,7 @@
 //! whether it is still worth having at all.
 
 use crate::company::{Leg, Venture};
-use crate::menders::Minded;
+use crate::menders::{Asked, Minded};
 use crate::project::{Reckons, tag};
 use crate::traffic::{self, Case, Goes, Waiting};
 use crate::{Building, SELF, begin, bill, given, prices, promote, roads, stretch};
@@ -175,7 +175,7 @@ impl Building {
         self.costs_a_year.insert(id, costs as f32);
         let years = { let b = self.behind.entry(Minded::Link(id)).or_insert(0.0); *b += 1.0; *b };
         let at = self.menders_of(look, town, tray);
-        self.menders[at].offer(look, tray, l.owner, Minded::Link(id), &all, years as f64, years, (1.0 - l.sound).max(0.0), Vec::new());
+        self.menders[at].offer(look, tray, Asked { owner: l.owner, what: Minded::Link(id), needs: &all, times: years as f64, years, sounder: (1.0 - l.sound).max(0.0), rows: Vec::new(), all: true });
         costs
     }
 
@@ -605,7 +605,7 @@ impl Building {
         let what = ProjectWhat::Way { line: Box::new(line), lanes, ends };
         let mut plan = Plan { for_whom: owner, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
         let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
-        let own = Coin::from_f64(cost).min(look.books.coin(purse).share(look.given(&given::LINE_PUTS)));
+        let own = Coin::from_f64(cost).min(look.books.can_pay(purse).share(look.given(&given::LINE_PUTS)));
         if own.to_f64() < cost * look.given(&given::OWNERS_PUT) { return false; }
         plan.cost = Coin::from_f64(cost);
         plan.own = own;

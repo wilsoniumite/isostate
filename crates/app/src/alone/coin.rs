@@ -25,7 +25,9 @@ pub(crate) const COIN: Command = Command {
 iso-run coin: lives a region and prints for every year, a head and at the first day's prices, what was made (less
 what was used up in making it) and what homes used, by kinds of goods; the hours that a head works and where; coin,
 silver that was struck, notes, goods on trust and loans; what went from purse to purse; prices and wages beside
-those of the first day; whose the coin is, and what lies still; and what is owed, in pounds of the day. At the end
+those of the first day; whose the coin is, and what lies still; and what is owed, in pounds of the day. While it lives it says
+of each year which five goods stood dearest beside what they cost to make, what a horse, an ox, hay and a cart went for, what a tonne to the next
+town cost, and how many works ran with how many hands. At the end
 what was sold by the handful at prices that ran off, leases, loans and jobs by when they were agreed, the dearest
 leases of fields, what each town's farms reckon with, and the menders' yards.
 
@@ -185,6 +187,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let mut added = world.books().tally().coin_added.to_f64();
     let last = Day::of(to, Month(0), 1);
     let mut by_the_handful: Vec<String> = Vec::new();
+    let mut alarm = super::dear::Alarm::default();
     let begun = crate::pace::now();
     let mut begins = true;
     while world.today() + 1 < last {
@@ -212,7 +215,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         for h in &done.happenings {
             match h.what { board::What::FirmFounded => y.begun[0] += 1.0, board::What::WorksOpened => y.begun[1] += 1.0, board::What::FirmFailed => y.begun[2] += 1.0, _ => {} }
         }
-        if done.month_end { month(&world, &facts, &mut y); }
+        if done.month_end { month(&world, &facts, &mut y); alarm.month(&world, &facts, &first); }
         if !day.is_year_end() { continue; }
 
         // ---- the year is over
@@ -294,6 +297,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let menders: Vec<PurseId> = yards.iter().filter_map(|y| y.1).collect();
         for (id, p) in books.purses() { lies[whose(&world, &menders, id, p.owner)] += p.coin.to_f64(); }
         for (n, name) in WHOSE.iter().enumerate() { put(&format!("coin of {name}"), lies[n]); }
+        // What of it nobody has touched for a year, and what lies at banks beside it, by the count that the page of money shows.
+        for w in board::Whose::ALL { put(&format!("not gone out for a year: {}", w.name()), board.lies[w].still.to_f64()); }
+        put("  that lies stuck, % of all coin", 100.0 * board.lies.stuck() / board.lies.all().max(1e-9));
+        for w in board::Whose::ALL { if !matches!(w, board::Whose::Banks | board::Whose::Nobody) { put(&format!("at a bank: {}", w.name()), board.lies[w].at_bank.to_f64()); } }
         put("menders: stuff still to buy for orders", yards.iter().map(|y| y.2).sum());
         put("  paid to them in a year", yards.iter().map(|y| y.3).sum());
         let (mut stakes, mut bare, mut over) = (0.0, 0.0, 0.0);
@@ -377,6 +384,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         put("lives to", living.2 / f64::max(living.0, 1.0));
         put("hungry", living.3);
         eprintln!("{} {:.0} s: {:.0} people, a head makes {:.3} and uses {:.3}; {:.0} pounds of coin, prices {:.3}", written(day), begun.elapsed().as_secs_f64(), people, all / people, home.iter().sum::<f64>() / people, coin, index(&|_| true));
+        eprintln!("{}", super::dear::line(&world, &facts, &first));
         sheet.rows.push((day, row));
         if let Some(out) = &out {
             std::fs::write(out.join("years.csv"), sheet.write()).and_then(|_| std::fs::write(out.join("goods.csv"), &by_good)).map_err(|e| e.to_string())?;
@@ -384,6 +392,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         }
     }
     sheet.print();
+    let mad = alarm.since(&world, &facts, 12);
+    println!("\nStood in a town for a year and longer at more than {:.0} times its cost, with hardly any of it sold: {}", super::dear::MAD, if mad.is_empty() { "nothing".to_string() } else { mad.join("; ") });
     if !by_the_handful.is_empty() { println!("\nWhat was sold at a hundred times the first day's price and more: measures in the year, and for how much\n{}", by_the_handful.join("\n")); }
     let mut let_: BTreeMap<(&str, i32), [f64; 4]> = BTreeMap::new();
     let today = world.today();
@@ -437,11 +447,52 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     }
     println!("\nCoin of those in trade, by how they stand: purses, pounds in them, and in those that hold a hundred and more");
     for (how, r) in &stands { println!("  {how:<28}{:>8.0}{:>10.0}{:>10.0}", r[0], r[1], r[2]); }
-    println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
-    for (town, purse, needs, a_year, waits) in world.yards_wait() {
-        println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()));
+    let lies = &world.board().lies;
+    println!("\nWhose all the coin is, by the count of the last week: pounds, in 100 of all, in how many purses, what of it has not gone out for a year, and what they have at banks beside it");
+    for w in board::Whose::ALL {
+        let l = lies[w];
+        println!("  {:<62}{:>10.0}{:>6.1}{:>8}{:>10.0}{:>10.0}{}", in_words(w), l.coin.to_f64(), 100.0 * l.coin.to_f64() / lies.all().max(1e-9), l.purses, l.still.to_f64(), l.at_bank.to_f64(), if w.may_lie() { "   (may lie there)" } else { "" });
+    }
+    println!("  stuck: {:.0} pounds, {:.1} in 100 of all coin", lies.stuck(), 100.0 * lies.stuck() / lies.all().max(1e-9));
+    let mut fullest: Vec<(f64, f64, PurseId, Party, TownId)> = world.books().purses().filter(|(_, p)| !p.closed && !world::purses::whose(world.board(), p.owner).may_lie()).map(|(id, p)| (world.books().lay_still(id, world::books::A_YEAR).to_f64(), p.coin.to_f64(), id, p.owner, p.home)).filter(|x| x.0 >= 1.0).collect();
+    fullest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    println!("The purses in which most lies still: pounds that have not gone out for a year, pounds in all, whose, where, and what he reckons with");
+    for (still, coin, _, who, town) in fullest.iter().take(16) {
+        let thinks: String = world.thinks(*who).iter().filter(|t| t.1 != 0.0).take(40).map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.3}") } else { format!(" {n} {x:.0}") }).collect();
+        println!("  {still:>9.0}{coin:>10.0}  {:<20} {:<16}{}", format!("{who:?}"), world.board().towns.get(*town).map_or("", |t| t.name.as_str()), thinks);
+    }
+    println!("\nThe banks that are open, with what they reckon with: a loan has to bring at least so much (at_least) to be better than none, and nobody lets it ask more than the law");
+    for (id, b) in world.board().banks.iter().filter(|(_, b)| b.serves()) {
+        println!("  {:<18}{}", world.board().towns.get(b.town).map_or("", |t| t.name.as_str()), world.thinks(Party::Bank(id)).iter().map(|(n, x)| if x.abs() < 10.0 { format!(" {n} {x:.4}") } else { format!(" {n} {x:.0}") }).collect::<String>());
+        for kind in Ware::LOANS {
+            let w = &world.board().wares[(b.town, facts.ware(Ware::Loan(kind)))];
+            println!("     {:<15}in a month lent {:.0}, offered {:.0}, asked for in vain at that rate {:.0} and at the old one {:.0}; at {:.4}", format!("{kind:?}").to_lowercase(), w.sold.to_f64(), w.offered.to_f64(), w.unmet.to_f64(), w.short.to_f64(), w.going.or(w.slow).map_or(f64::NAN, Price::to_f64));
+        }
+    }
+    println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most; and of all that wanted mending in that year, in 100, what was done, and what was not for want of goods, of hands and of coin");
+    for ((town, purse, needs, a_year, waits), (_, [done, goods, hands, coin])) in world.yards_wait().into_iter().zip(world.yards_done()) {
+        println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {:<20}{:>5.0}{:>5.0}{:>5.0}{:>5.0}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()), 100.0 * done, 100.0 * goods, 100.0 * hands, 100.0 * coin);
     }
     Ok(())
+}
+
+/// Whose a purse is, for somebody who has never seen the code.
+pub(crate) fn in_words(w: board::Whose) -> &'static str {
+    use board::Whose::*;
+    match w {
+        Families => "families, in a drawer at home",
+        Shops => "small shops, whose masters work in them",
+        Works => "works with hired hands, and the firms that own them",
+        Merchants => "merchants and carriers",
+        Farms => "the great farms of each town",
+        Banks => "banks, in the till",
+        Sites => "building sites: houses, works and ways that are not finished",
+        Menders => "masons and carpenters who mend roofs, halls and bridges",
+        Lines => "companies that own railways, canals and turnpikes",
+        Councils => "councils of the towns",
+        State => "the government",
+        Nobody => "nobody: families that died out, houses that were wound up",
+    }
 }
 
 /// By whom, and off what: the ground, a pit, a bench at home, a works.

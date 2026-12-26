@@ -139,7 +139,7 @@ impl Building {
     fn lay_a_tram(&mut self, look: &Look, tray: &mut Tray, town: TownId, kind: WayKindId) -> bool {
         let Ok(t) = self.tram_for(look, town, kind) else { return false };
         let Some((who @ Party::Council(_), purse)) = links::parish(look, town) else { return false };
-        let own = Coin::from_f64(t.cost).min(look.books.coin(purse).share(look.given(&given::QUAY_PUTS)));
+        let own = Coin::from_f64(t.cost).min(look.books.can_pay(purse).share(look.given(&given::QUAY_PUTS)));
         if own.to_f64() < t.cost * look.given(&given::QUAY_LEAST) { return false; }
         let plan = Plan { for_whom: who, purse, own, ..t.plan };
         self.begin(look, plan, begin::Extra { toll: t.toll, ..begin::Extra::default() }, tray).is_some()
@@ -147,7 +147,7 @@ impl Building {
 
     /// What somebody makes of rails in the streets of a town, for whoever asks why there are none.
     pub(crate) fn thinks_of_a_tram(&self, look: &Look, town: TownId) -> TramThought {
-        let bears = links::parish(look, town).map_or(0.0, |(_, p)| look.books.coin(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
+        let bears = links::parish(look, town).map_or(0.0, |(_, p)| look.books.can_pay(p).share(look.given(&given::QUAY_PUTS)).to_f64() / look.given(&given::QUAY_LEAST).max(0.01));
         let mut out = TramThought { town, bears, sum: TramSum::default(), end: NoTram::NotKnown };
         for (id, kind) in look.facts.way_kinds.iter().filter(|(_, k)| is_tram(k)) {
             if !prices::knows(look, town, &kind.knows) { continue; }

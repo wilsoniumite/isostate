@@ -67,12 +67,12 @@ iso-run view: lives a game to a day, or takes a kept one, and photographs it.
   --bare            without the names of towns and the figures of a map
   --page NAME       as a player sees it, with this page open: goods, towns, people, ideas,
                     money, government, news, edits, rules; story, chronicle, making, graphs,
-                    compare, notes, find. In the season and the light of the day itself.
+                    figures, compare, notes, find, matter. In the season and the light of the day itself.
                     Outside a game: start, planets, beginning, settings, credits, whats_new,
                     games. No region is lived for these, and --shelf says whose games they show
   --choose KIND:NAME  with this chosen, and its card open if there is no --page. Can be given
                     several times. town, village, works, firm, group, bank, project, street, tract,
-                    site, link, bed, reach, lake by number, by name or by their town (then the
+                    site, link, bed, heap, reach, lake by number, by name or by their town (then the
                     largest there), or \"largest\"; tract also by EAST,NORTH; good, recipe, idea,
                     law, trade, want, way_kind, plant, animal by their name in the facts
   --script STEPS    a walk through the screens, step by step; see below

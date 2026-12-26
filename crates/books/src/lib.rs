@@ -50,6 +50,7 @@ mod desk;
 mod due;
 mod index;
 mod notes;
+mod still;
 mod stock;
 mod together;
 pub mod trust;
@@ -57,6 +58,7 @@ pub mod trust;
 pub use together::Batch;
 
 pub use notes::Paper;
+pub use still::A_YEAR;
 pub use trust::{Known, Name};
 
 use base::*;
@@ -92,6 +94,8 @@ pub struct Books {
     /// How people have paid for what they had on trust.
     pub(crate) trust: trust::Names,
     pub(crate) tally: Tally,
+    /// How much of what lies in each purse has lain there for how long.
+    pub(crate) still: still::Still,
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
     /// For finding things. Follows from the rest, so it is not kept but made again.
@@ -108,6 +112,7 @@ struct Written {
     paper: Table<BankId, Paper>,
     trust: trust::Names,
     tally: Tally,
+    still: still::Still,
     morning: Day,
 }
 
@@ -116,7 +121,7 @@ impl From<Written> for Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
         let mut trust = w.trust;
         trust.find_sellers();
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, morning: w.morning, index }
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, still: w.still, morning: w.morning, index }
     }
 }
 
@@ -264,6 +269,29 @@ pub struct Kept { pub deal: DealId, pub due: Coin, pub paid: Coin }
 
 // ---------------------------------------------------------------- acting
 
+/// Where that part of a run goes that does not come out of it. Matter stays: the books only count goods, and the world
+/// weighs what is left over and puts it where this says.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Rest {
+    /// Where its reason says. What was eaten goes to the fields and out with the breath, what was burnt up the
+    /// chimney and onto the ash heap, what was worn out onto the rubbish, and what was left over in making
+    /// something lies beside the bench.
+    #[default]
+    Usual,
+    /// Nowhere yet: it was put into something that takes weeks, and lies in the works until that is ready.
+    InHand,
+    /// What comes out now was put in hand before, and of this.
+    OutOf(Vec<(GoodId, Amount)>),
+    /// Into something that stands: walls, rails, a machine that is fitted.
+    Stands,
+    /// Into the place of something that was worn. As much of the same comes down, and lies there.
+    Replaces,
+    /// What comes out had stood somewhere and still runs: a loom out of a mill that is cleared.
+    TakenOut,
+    /// Struck into coin.
+    Coined,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum BookAct {
     /// A purse and a store for somebody new. They can be used from the next day.
@@ -282,8 +310,8 @@ pub enum BookAct {
     Move { from: StoreId, to: StoreId, good: GoodId, most: Amount, why: Why },
     /// Carries out a run of a recipe, a harvest or a meal: takes everything in `takes`
     /// or, if some is missing, the same smaller share of all; then adds that share of
-    /// `gives`.
-    Run { store: StoreId, takes: Vec<(GoodId, Amount)>, gives: Vec<(GoodId, Amount)>, why: Why },
+    /// `gives`. What goes in and does not come out is somewhere all the same, and `rest` says where.
+    Run { store: StoreId, takes: Vec<(GoodId, Amount)>, gives: Vec<(GoodId, Amount)>, why: Why, rest: Rest },
     /// Writes a promise down. No coin moves, with one exception: savings agreed with
     /// something `owed` are opened by paying that in, as far as the saver has it. Whoever
     /// already has a savings book at that bank, or shares in that firm, gets them added to
@@ -467,6 +495,9 @@ impl Books {
     pub fn all_paper(&self) -> Coin { self.paper.rows().iter().map(|p| p.out).sum() }
     /// What a purse can pay: its coin, and savings it can draw today.
     pub fn can_pay(&self, purse: PurseId) -> Coin { act::can_pay(self, purse) }
+
+    /// Of the coin in a purse, what has not gone out for so many months of four weeks, beside the one that has begun ([`A_YEAR`] of them are a year).
+    pub fn lay_still(&self, purse: PurseId, months: usize) -> Coin { self.still.lay(purse, months).min(self.coin(purse)) }
 
     /// The only door. Never fails halfway.
     pub fn act(&mut self, act: BookAct, day: Day) -> BookDone { act::act(self, act, day) }

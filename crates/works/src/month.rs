@@ -226,7 +226,7 @@ impl Works {
         let keeps = w.keeps(look);
         let first = unpaid(look, who);
         let over = masters::over(id, w, look);
-        let has = (look.books.coin(up) - firm.pledged).to_f64().max(0.0);
+        let has = (look.books.can_pay(up) - firm.pledged).to_f64().max(0.0);
         let cold = w.is_cold();
         if over > keeps * look.given(&OVER_FROM) + 1.0 {
             let rest = over - masters::pays_lenders(id, w, over, look, tray);

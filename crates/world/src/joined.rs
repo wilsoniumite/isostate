@@ -346,7 +346,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
         by_ask[a] += moved.to_f64();
         let gone = moved.share(share);
         if let Some(store) = bid.store.filter(|_| gone.is_some()) {
-            books.act(BookAct::Run { store, takes: vec![(good, gone)], gives: Vec::new(), why: Why::Lost }, day);
+            books.act(BookAct::Run { store, takes: vec![(good, gone)], gives: Vec::new(), why: Why::Lost, rest: books::Rest::Usual }, day);
             figures.flow(town, good, Flow::Used, gone.0);
         }
         let hall = &mut halls[town.index()];

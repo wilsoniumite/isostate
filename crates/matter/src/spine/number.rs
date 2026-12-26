@@ -68,7 +68,7 @@ pub(crate) fn number(making: Making<'_>) -> (Catalogue, BTreeSet<(String, String
     all.plants = sorted(&file.plant, |p| p.key.clone(), |p| plant(p, &keys));
     all.animals = sorted(&file.animal, |a| a.key.clone(), animal);
     all.rocks = sorted(&file.rock, |r| r.key.clone(), |r| rock(r, &keys, here));
-    all.ores = sorted(&file.ore, |o| o.key.clone(), |o| ore(o, &keys));
+    all.ores = sorted(&file.ore, ore_order, |o| ore(o, &keys));
     all.helpers = helpers(file, &mut keys, hands, &all);
     all.told = keys.told.take().0;
     all.index();
@@ -119,6 +119,9 @@ fn that_can_be_laid<'a>(ways: &'a [raw::WayKind], builds: &[DraftBuild<'_>], not
     standing
 }
 
+/// What lies in heaps stands behind all that a planet lays down, so that an ore of a planet keeps its number.
+fn ore_order(o: &&raw::Ore) -> (bool, String) { (crate::makeup::is_old(o), o.key.clone()) }
+
 fn in_order<R, K: Ord>(rows: impl IntoIterator<Item = R>, key: impl Fn(&R) -> K) -> Vec<R> {
     let mut rows: Vec<R> = rows.into_iter().collect();
     rows.sort_by_cached_key(key);
@@ -167,7 +170,7 @@ impl Keys {
             ideas: counted(file.idea.iter().map(|i| i.key.clone())),
             ways: counted(ways.iter().map(|w| w.key.clone())),
             rocks: counted(file.rock.iter().map(|r| r.key.clone())),
-            ores: counted(file.ore.iter().map(|o| o.key.clone())),
+            ores: in_order(&file.ore, |o| ore_order(o)).into_iter().enumerate().map(|(n, o)| (o.key.clone(), OreId::new(n))).collect(),
             recipes: Vec::new(),
             notes,
             told: Default::default(),
@@ -774,6 +777,7 @@ fn ore(o: &raw::Ore, keys: &Keys) -> Ore {
         shows: o.shows,
         key_ground: o.key_ground,
         royalty: Some(o.royalty).filter(|share| *share > 0.0),
+        old: None,
     }
 }
 

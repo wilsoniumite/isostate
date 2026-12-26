@@ -25,6 +25,7 @@ pub struct File {
     pub mineral: Vec<Mineral>,
     pub ore: Vec<Ore>,
     pub rock: Vec<Rock>,
+    pub stuff: Vec<Stuff>,
     pub material: Vec<Material>,
     pub process: Vec<Process>,
     pub good: Vec<Good>,
@@ -115,6 +116,9 @@ pub struct Ore {
     /// What whoever holds the ground gets of the price at the pit, as a share, where this ore
     /// has a custom of its own. Nought: the usual (`cost::given::ROYALTY`).
     pub royalty: f64,
+    /// Megajoules a tonne of the good, where a fire has to win it out of what is dug. For what lies in heaps:
+    /// there it is worked out from the stuffs and nobody writes it.
+    pub smelts_mj: f64,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
@@ -159,6 +163,8 @@ pub enum Origin {
     #[default]
     OrdinaryRock,
     SeaWater,
+    /// Nobody laid it but people: a ruin, a tip, the bank of a mine. No planet has any.
+    LeftByPeople,
 }
 
 /// One way an ore comes to lie somewhere, with the usual size of what is found.
@@ -206,6 +212,56 @@ pub struct Rock {
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
+}
+
+/// What things are made of, for counting: so many shares of so many elements, and what becomes of it when
+/// it lies (`facts/nature/stuffs.toml`).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stuff {
+    pub key: String,
+    /// Shares by weight, by the chemist's sign. The rest is oxygen, hydrogen and what nobody watches.
+    pub holds: Bill,
+    /// Goods that are this, and what share of their weight.
+    pub goods: Bill,
+    /// The same for the raw goods of a whole family that nobody names.
+    pub families: Bill,
+    pub kind: StuffKind,
+    /// Its turn among the stuffs that loose elements are laid down as after a fire.
+    pub binds: Option<u8>,
+    /// The good that comes of it when it is picked out of a heap.
+    pub back: Option<String>,
+    pub smelts_mj: f64,
+    /// Share of the pieces that come out of a wall whole.
+    pub whole: f64,
+    /// Mohs of what holds them there.
+    pub holds_fast: f64,
+    /// Years until half of what lies has become something else. Nought: it stays what it is.
+    pub lies_years: f64,
+    pub into: Option<String>,
+    pub mark: Mark,
+    /// Fields that are surer than the rest, by name. See `marks` of a good.
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StuffKind {
+    /// It floats.
+    Air,
+    /// Burnt when it is used up or goes into a fire.
+    Fuel,
+    /// Eaten, and it rots.
+    Living,
+    /// Worn, and it rots.
+    Cloth,
+    #[default]
+    Solid,
+    /// Rain and rivers take it.
+    Washes,
+    /// Counted by weight alone, and worked by nobody.
+    Shut,
 }
 
 /// A stuff with properties, for recipes that ask for a property and no name.

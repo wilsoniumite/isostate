@@ -879,6 +879,8 @@ fn first_shares(all: &Catalogue, gives: &[(GoodId, f64)]) -> Vec<f64> {
 /// richer lode somewhere, and it is soon gone.
 fn ordinary(all: &Catalogue, r: &facts::Recipe) -> bool {
     let (Some(ore), Some(lies)) = (r.digs.map(|o| &all.ores[o]), r.lies) else { return true };
+    // What people left lying is no way of making a thing: there is as much of it as there is.
+    if ore.is_old() { return false; }
     let washed = |f: &facts::Formed| matches!(f.origin, facts::Origin::RiverGravel | facts::Origin::Beach);
     let within = |grade: f64| grade >= lies.from_grade && grade <= lies.to_grade;
     // Each way of digging is for lodes or for gravel, and is held against its own.

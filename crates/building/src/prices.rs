@@ -23,6 +23,10 @@ pub fn good(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     seen.map(|p| p.to_f64()).or_else(|| cost::to_have(look, town, good))
 }
 
+/// What a ware has cost for as long as people remember. By it the parts of a work are weighed against one another: a beam holds up as much of a roof in a year in which
+/// timber is forty times as dear.
+pub fn as_ever(look: &Look, town: TownId, ware: WareId) -> Option<f64> { line(look, town, ware).and_then(|w| w.long.or(w.slow)).map(|p| p.to_f64()).filter(|p| *p > 0.0) }
+
 /// Pounds for an hour of a trade. Everybody asks `cost`, so one question has one answer.
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 { cost::wage(look, town, trade) }
 
@@ -47,7 +51,7 @@ pub const WEEK_DAYS: f64 = books::WORKING_DAYS as f64;
 /// What whoever builds may spend out of his purse. In the chest of the government lies more than it has for roads: the pay of its
 /// own clerks, and what it has borrowed for the towns.
 pub fn may_spend(look: &Look, who: Party, purse: PurseId) -> Coin {
-    let has = look.books.coin(purse);
+    let has = look.books.can_pay(purse);
     if who == Party::State { has.min(look.board.treasury.free) } else { has }
 }
 
@@ -58,7 +62,7 @@ pub fn purse_of(books: &Books, who: Party, town: TownId) -> Option<PurseId> {
         .purses_of(who)
         .into_iter()
         .filter(|p| !books.purse(*p).closed)
-        .max_by_key(|p| (books.purse(*p).home == town, books.coin(*p), std::cmp::Reverse(*p)))
+        .max_by_key(|p| (books.purse(*p).home == town, books.can_pay(*p), std::cmp::Reverse(*p)))
 }
 
 /// Is this town still there?

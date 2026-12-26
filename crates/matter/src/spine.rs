@@ -50,6 +50,7 @@ pub(crate) fn made_ready(facts: &raw::File) -> facts::Standing {
     let mut whole = facts.clone();
     lodes::without_powder(&mut whole);
     let mut ready = facts::standing(&whole);
+    crate::makeup::add_old(&mut ready.file);
     let written = std::mem::take(&mut ready.file.recipe);
     for recipe in &written {
         for (mut one, spared) in told_out(recipe, |r| &r.instead, raw::Recipe::without) {

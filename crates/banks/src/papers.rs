@@ -135,7 +135,7 @@ impl Bank {
         };
         if matches!(against, Pledge::Goods(_)) {
             // The cargo is not on the shelf yet. The coin that will buy it is in the purse.
-            bears += look.books.coin(deal.from_purse).to_f64();
+            bears += look.books.can_pay(deal.from_purse).to_f64();
         }
         // Under a law that caps interest a bank lends less on each thing. And to one name never more than it could
         // bear to lose, whatever he brings; what others have lent him is their affair.
@@ -253,7 +253,7 @@ impl Bank {
             // A month at the least: whoever is nearly done still has everybody to pay.
             let days = (line.ready - look.day).max(30) as f64;
             let month = rest * 30.0 / days;
-            let has = look.books.coin(deal.from_purse).to_f64();
+            let has = look.books.can_pay(deal.from_purse).to_f64();
             // What stands still although there is coin for a month waits for something else.
             let waits = line.state == ProjectState::Stopped && has >= month;
             // Two loans on one plant are one promise.
@@ -390,7 +390,7 @@ fn best_waiting(look: &Look, town: TownId, waiting: &Waiting) -> Option<(Party, 
             // A railway company that still gathers its founders' coin asks no lender. Neither
             // does whoever has the coin for all of it, and waits for the ground.
             let who = Party::Project(*id);
-            let has: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.coin(p)).sum();
+            let has: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p)).sum();
             line.for_whom != who && has < line.bill
         })
         .map(|(_, line)| (line.for_whom, (line.a_year.to_f64() / line.bill.to_f64()) as f32))

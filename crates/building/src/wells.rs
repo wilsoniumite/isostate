@@ -64,7 +64,7 @@ impl Building {
         let why = Said::new("building.well.saves").with(Arg::Village(id)).with(Arg::Number(homes, Unit::Count));
         let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
         let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { return };
-        let has = look.books.coin(purse).to_f64() * look.given(&given::PARISH_PUTS);
+        let has = look.books.can_pay(purse).to_f64() * look.given(&given::PARISH_PUTS);
         if (gains - upkeep) * years < cost || has < cost { return; }
         (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(cost), Coin::from_f64(gains - upkeep), Coin::from_f64(cost));
         if let Some(p) = self.begin(look, plan, begin::Extra::default(), tray) { self.wells.sinking.insert(p, id); }

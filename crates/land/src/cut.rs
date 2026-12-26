@@ -104,7 +104,7 @@ fn lodes(planet: &Planet, region: &Region) -> Table<BedId, Lode> {
         if share <= 0.001 { continue; }
         // Rounding may not make more of it than there is.
         let share = share.min(1.0);
-        out.add(Lode { left: bed.tonnes.map(|t| Amount::from_f64(t.max(0.0) * share)), bed: bed.clone(), edge });
+        out.add(Lode { left: bed.tonnes.map(|t| Amount::from_f64(t.max(0.0) * share)), bed: bed.clone(), edge, heap: None });
     }
     out
 }

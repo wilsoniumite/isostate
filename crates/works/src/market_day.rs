@@ -262,8 +262,8 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     };
     let soon = store[3];
     if now + soon <= 0.0 { return; }
-    let mends = w.mends.iter().filter(|m| of(&m.goods, good) > 0.0).map(|m| m.bears).fold(0.0, f64::max);
-    let bears = bears(w, good, look).max(holds_up(w, good, look)).max(usual * mends).max(machine::worth(w, good, look));
+    let mends = w.mends.iter().filter(|m| of(&m.goods, good) > 0.0).map(|m| m.bears * of(&m.at, good)).fold(0.0, f64::max);
+    let bears = bears(w, good, look).max(holds_up(w, good, look)).max(mends).max(machine::worth(w, good, look));
     if bears <= 0.0 { return; }
     // Wages come first. What is left goes to the goods by their weight in what it buys, and
     // something small is bought whole.
@@ -444,7 +444,7 @@ pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
         let hours = Amount::from_f64(p.want - p.have);
         if p.want - p.have < 0.05 || !hours.is_some() { continue; }
         let steps = [(Price::from_f64(p.usual), hours), none, none, none];
-        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
+        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
     }
 }
 

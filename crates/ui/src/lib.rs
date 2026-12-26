@@ -43,7 +43,7 @@ mod stack;
 mod table;
 mod tree;
 
-pub use graph::{Graph, GraphLine, Shade, Tick};
+pub use graph::{Graph, GraphLine, RightScale, Shade, Tick};
 pub use icons::Icons;
 pub use letters::Ruler;
 pub use look::Look;

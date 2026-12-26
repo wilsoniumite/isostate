@@ -3,7 +3,7 @@
 //! Knows: which figure each view lays over the land, and how.
 //! Does not know: how the figure came about, or how a colour gets onto the card.
 //! Promises: one more view is one more line in [`views`], and one more graph one more in
-//! [`graphs`]. Map, graph, card and the number under the pointer all read the record.
+//! [`graphs`]. `figures` has the shelves of lines to look up. Map, graph, card and the number under the pointer all read the record.
 //!
 //! # How a view comes about
 //!
@@ -29,6 +29,7 @@ mod change;
 pub mod colour;
 mod country;
 mod ends;
+pub mod figures;
 mod folk;
 mod goods;
 pub mod graphs;

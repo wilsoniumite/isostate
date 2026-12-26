@@ -136,7 +136,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     let Some(purse) = tf.purse else { return };
     let who = Party::Farms(town);
     let books = look.books;
-    let coin = books.coin(purse).to_f64();
+    let coin = books.can_pay(purse).to_f64();
 
     let (mut wages, mut rents) = (0.0, 0.0);
     let (mut jobs, mut leases, mut loans, mut owners) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
