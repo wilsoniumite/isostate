@@ -130,4 +130,4 @@ pub(crate) fn post(common: &Common, night: &Night, board: &mut Board) {
 }
 
 /// What a sack goes for in a town, as far as somebody stands behind it who uses it there or further on.
-pub(crate) fn as_far_as_used(l: &WareLine, goes: f64) -> f64 { if true { return goes; } l.fetches.map_or(goes, |f| goes.min(f.to_f64())) }
+pub(crate) fn as_far_as_used(l: &WareLine, goes: f64) -> f64 { l.fetches.map_or(goes, |f| goes.min(f.to_f64())) }

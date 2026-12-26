@@ -325,7 +325,7 @@ impl Hall {
                         if !moved.is_some() { continue; }
                         met.sold += moved;
                         if bid.is_to_keep() { met.kept += moved; }
-                        if !bid.is_to_sell() { met.uses(moved, price); }
+                        if bid.is_to_use() { met.uses(moved, price); }
                         match self.let_out.binary_search_by_key(&ask.who, |l| l.0) {
                             Ok(n) => self.let_out[n].1 += costs,
                             Err(n) => self.let_out.insert(n, (ask.who, costs)),
@@ -350,7 +350,7 @@ impl Hall {
                     }
                     met.sold += moved;
                     if bid.is_to_keep() { met.kept += moved; }
-                    if !bid.is_to_sell() { met.uses(moved, price); }
+                    if bid.is_to_use() { met.uses(moved, price); }
                     self.trades.push(TradeDone { amount: moved, coin: paid, ..done });
                     self.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coin);
                 }

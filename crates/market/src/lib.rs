@@ -228,13 +228,18 @@ pub const TO_KEEP: i32 = 4;
 /// And beside that: he has no use for it himself and means to sell it again, here or elsewhere. What he gives says what he believes that
 /// others will give him, and nothing of what it is worth to anybody.
 pub const TO_SELL: i32 = 8;
+/// Or he puts it into the ground, and it comes back as more of the same. What seed is worth goes by what the corn of next year will bring, so
+/// it says no more than a merchant's bid about what corn is worth to anybody who eats it.
+pub const TO_SOW: i32 = 16;
 
 impl Bid {
     /// Of goods alone, and so is the next: for all else `days` are days.
     pub fn is_to_keep(&self) -> bool { self.days & TO_KEEP != 0 }
     pub fn is_to_sell(&self) -> bool { self.days & TO_SELL != 0 }
+    /// He eats it, burns it, wears it out or makes something else of it.
+    pub fn is_to_use(&self) -> bool { self.days & (TO_SELL | TO_SOW) == 0 }
     /// Which of the three it is.
-    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL) }
+    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

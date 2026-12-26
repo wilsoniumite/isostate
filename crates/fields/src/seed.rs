@@ -177,10 +177,11 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
         // It is the corn of next year that he will have to sell, so he goes by the mean of some years, and
         // by the work in it where nobody has ever sold any. Going by the price of today, seed that was dear
         // in March made next year's corn look dear, and for that he gave more for seed: barley went from 6
-        // pounds a tonne to 847 in four weeks.
+        // pounds a tonne to 847 in four weeks. And by what those paid who eat it, there or further on: rye went to a thousand in 1750, when the merchants gave
+        // more to one another each week, and the farms, who bought it to sow it, gave most of all, since next year's rye was to bring as much.
         let usual = |k: u16| {
             let ware = look.facts.ware(facts::Ware::Good(lay.goods[k as usize]));
-            crate::prices::line(look, town, ware).and_then(|l| l.slow).map_or((lay.hours_in[k as usize] * tf.wage) as f64, Price::to_f64)
+            crate::prices::line(look, town, ware).and_then(|l| Some(l.as_used(l.slow?.to_f64()))).unwrap_or((lay.hours_in[k as usize] * tf.wage) as f64)
         };
         let brings: f64 = crop.gives.iter().map(|(k, n)| tonnes * *n as f64 * week::net_of(look, lay, tf, *k, tf.road, usual(*k))).sum();
         let hours: f32 = (0..JOBS).filter(|j| !matches!(*j, PLOUGHING)).map(|j| crop.hours[j] * week::by_hand(lay, tf, j, lay.place[i].level)).sum();
@@ -211,7 +212,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
         let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
             tf.wants.retain(|w| w.good != good);
-            tf.wants.push(Want { good, amount: there + wants, worth, day: 0 });
+            tf.wants.push(Want { good, amount: there + wants, worth, day: 0, sows: true });
         }
     }
     tell(look, lay, town, tf, fields, bare, mostly.1, out);

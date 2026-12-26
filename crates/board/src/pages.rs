@@ -488,10 +488,10 @@ pub struct WareLine {
     /// merchant's shelf (`market::TO_KEEP`).
     pub kept: Amount,
     pub to_keep: Amount,
-    /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and no merchant who
-    /// means to sell it again. What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
-    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those of them offered in
-    /// earnest who went without.
+    /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
+    /// means to sell it again nor a farmer who sows it (`market::Bid::is_to_use`). What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
+    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those offered in
+    /// earnest who went without, seed among it.
     pub to_use: Amount,
     /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
     pub use_usual: Amount,
@@ -545,6 +545,10 @@ impl WareLine {
         let costs = costs.filter(|c| *c > 0.0);
         pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
     }
+
+    /// So many pounds, and no more than what those pay who use it here or it can fetch elsewhere, where that is known: for whoever thinks
+    /// of a price and would go by a merchant's hopes if he took the last one, or the mean of some years with such hopes in it.
+    pub fn as_used(&self, pounds: f64) -> f64 { self.use_paid.max(self.fetches).map_or(pounds, |p| pounds.min(p.to_f64())) }
 
     /// What it has cost here, or `costs` to make where that is more: at that all who go without would buy.
     pub fn was(&self, costs: Option<f64>) -> Option<f64> {
