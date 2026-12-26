@@ -25,7 +25,6 @@ pub(crate) struct OfGood {
     /// By the year.
     pub made: f64,
     pub used: f64,
-    pub price: Option<f64>,
     pub makers: Vec<(TownId, f64)>,
     pub works: Vec<(WorksId, f64)>,
     pub takers: Vec<(TownId, f64)>,
@@ -43,25 +42,16 @@ pub(crate) fn of(c: &Ctx, good: GoodId, town: Option<TownId>) -> std::sync::Arc<
 fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
     let (b, f) = (c.board(), c.facts());
     let ware = f.find.good_ware[good];
+    // Over the last twelve months, as in the list of goods: a harvest is reaped in one of them.
+    let (made_in, wanted_in, unmet_in) = (super::goods::by_town(c, figures::MADE, ware), super::goods::by_town(c, figures::DEMAND, ware), super::goods::by_town(c, &["unmet"], ware));
     let (mut makers, mut takers) = (Vec::new(), Vec::new());
-    let (mut made, mut used, mut sold, mut coin) = (0.0, 0.0, 0.0, 0.0);
-    let mut asked = Vec::new();
+    let (mut made, mut used) = (0.0, 0.0);
     for (t, _) in b.towns_alive() {
-        if t.index() >= b.wares.rows() { continue; }
-        let w = &b.wares[(t, ware)];
-        let (m, u) = (w.made.to_f64() * MONTHS, w.used.to_f64() * MONTHS);
+        let of = |list: &BTreeMap<TownId, f64>| list.get(&t).copied().unwrap_or(0.0);
+        let (m, u) = (of(&made_in), of(&wanted_in) - of(&unmet_in));
         if m > 0.0 { makers.push((t, m)); }
         if u > 0.0 { takers.push((t, u)); }
-        if town.is_none_or(|x| x == t) {
-            made += m;
-            used += u;
-            // Also where nobody has bought any yet: the lowest at which it is on sale.
-            if let Some(p) = w.price.or(w.next).map(Price::to_f64) {
-                sold += w.sold.to_f64();
-                coin += p * w.sold.to_f64();
-                asked.push(p);
-            }
-        }
+        if town.is_none_or(|x| x == t) { made += m; used += u; }
     }
     let most = |list: &mut Vec<(TownId, f64)>| list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     most(&mut makers);
@@ -84,9 +74,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
     into.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut ways: Vec<(RecipeId, f64)> = ways.into_iter().collect();
     ways.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    // The mean of what was paid; where nothing changed hands, of what is asked.
-    let price = if sold > 0.0 { Some(coin / sold) } else if asked.is_empty() { None } else { Some(asked.iter().sum::<f64>() / asked.len() as f64) };
-    OfGood { made, used, price, makers, works, takers, into, ways }
+    OfGood { made, used, makers, works, takers, into, ways }
 }
 
 /// Is one made of the other, by any way there is? Then a step from one to the other goes on
@@ -118,9 +106,21 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     if let Some(chain) = chain(c) { out.push(chain); }
 
     // The three questions, each with its map.
-    let was = c.ago(c.good_figure(figures::PRICE, good, town), 10);
-    let made = c.good_figure(figures::MADE, good, town);
-    out.push(pair(term(c.w("term.price"), TextLook::Body, tip("term.price").figure(c.good_figure(figures::PRICE, good, town))), row(8.0, vec![number(c, o.price, c.unit_of(figures::PRICE, good)), since(c, o.price, was)])));
+    // The same four numbers as in the list of goods, in the same order.
+    let rows = super::goods::rows(c, town);
+    if let Some(r) = rows.iter().find(|r| r.good == good) {
+        let super::goods::Answers { supply, demand, balance, price, look } = super::goods::told(c, r, town);
+        let (much, words) = (c.unit_of(figures::MADE, good), &c.st.words);
+        let set = |el: El<Act>| match town { Some(t) => super::editing::change(c, Thing::Town(t), "goods", Some(crate::act::Pick::Good(good)), el), None => super::editing::result("change.result.region", el) };
+        out.push(row(6.0, vec![
+            set(tile(c.w("term.supply"), words.short(r.made, much), TextLook::Heading, supply)),
+            set(tile(c.w("term.demand"), words.short(r.demand, much), TextLook::Heading, demand)),
+            tile(c.w("term.balance"), words.short_change(r.made - r.demand, much), if look == TextLook::Faint { TextLook::Heading } else { look }, balance),
+            tile(c.w("term.price"), r.price.map_or_else(|| "–".to_string(), |p| words.short(p, c.unit_of(figures::PRICE, good))), TextLook::Heading, price),
+        ]));
+        // A price that is shown is one at which somebody can buy today.
+        if r.price.is_none() { out.push(term(c.w("good.nobody_sells"), TextLook::Faint, tip("good.nobody_sells"))); }
+    }
     // Why it is no cheaper here. What the other towns say of it stands further down.
     let mut said = c.run.player.card(Thing::Good(good)).map(|card| (*card).clone());
     if let (Some(t), Some(card)) = (town, &mut said) {
@@ -131,8 +131,6 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
             to.retain(|x| x.0 != Thing::Town(t));
         }
     }
-    out.push(pair(term(c.w("term.made"), TextLook::Body, tip("term.made").figure(made)), row(8.0, vec![El::Text { text: c.num(o.made, c.unit_of(figures::MADE, good)), look: TextLook::Number }, since(c, Some(o.made), c.ago(made, 10))])));
-    out.push(pair(term(c.w("term.used"), TextLook::Body, tip("term.used").figure(c.good_figure(figures::USED, good, town))), El::Text { text: c.num(o.used, c.unit_of(figures::MADE, good)), look: TextLook::Number }));
     // Matter stays: some of it was a ruin, a rag or an old kettle.
     let m = &c.board().matter;
     if let Some(old) = m.old.get(good.index()).filter(|x| **x >= 0.001) {
@@ -160,14 +158,6 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     if let Some(card) = said { out.push(cards::blocks(c, &card)); }
     out.push(cards::story(c, Thing::Good(good), 8));
     column(8.0, out)
-}
-
-fn number(c: &Ctx, n: Option<f64>, unit: Unit) -> El<Act> {
-    match n {
-        Some(n) => El::Text { text: c.num(n, unit), look: TextLook::Number },
-        // A price that is shown is one at which somebody can buy today.
-        None => term(c.w("good.nobody_sells"), TextLook::Faint, tip("good.nobody_sells")),
-    }
 }
 
 /// The way that was come: from nails to wire to steel to iron ore.

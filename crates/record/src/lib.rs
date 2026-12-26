@@ -53,6 +53,7 @@ mod pack;
 mod pairs;
 mod papers;
 mod place;
+mod steady;
 mod story;
 mod then;
 mod told;
@@ -72,6 +73,7 @@ use facts::Catalogue;
 use land::Land;
 use measures::number_of;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use ways::Ways;
 
@@ -192,6 +194,11 @@ impl Record {
     /// ware in that town, `At::Group` every want of that group. Places that have none of it
     /// are left out, so a town that makes no nails is not in the list of `made`.
     pub fn everywhere(&self, measure: MeasureId, of: At, day: Day) -> Vec<(At, f32)> { ask::everywhere(self, measure, of, day) }
+    /// What each good usually costs, in the pounds of the first year: the middle of its prices over all its years,
+    /// with the rise of all prices taken out. For holding goods against one another.
+    pub fn steady_prices(&self) -> BTreeMap<WareId, f64> { steady::prices(self) }
+    /// How many pounds of a day bought what one bought in the beginning.
+    pub fn level_on(&self, day: Day) -> f64 { ask::page_of(self, day).map_or(1.0, |p| steady::level(self, p)) }
     /// Tracts, works, groups or banks added up for each town, by the rule of the measure.
     pub fn by_town(&self, measure: MeasureId, day: Day) -> Vec<(TownId, f32)> { ask::by_town(self, measure, day) }
     /// The range of a measure over a stretch of time, leaving out this share of the most

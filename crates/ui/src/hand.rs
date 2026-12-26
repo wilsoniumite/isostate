@@ -92,6 +92,8 @@ pub(crate) struct Hand {
     pub caret_at: Option<f32>,
     pub wishes: Vec<(u64, Wish)>,
     pub shift: bool,
+    /// The key for changing things is held.
+    pub changing: bool,
 }
 
 /// A line being typed. While somebody types, the box shows this and not what the page says.
@@ -205,6 +207,7 @@ impl Inside {
             }
             Doing::Release(Button::Left) => self.release(),
             Doing::Release(_) => self.hand.maps = false,
+            Doing::Changing(on) => self.hand.changing = *on,
             Doing::Wheel(turns) => self.wheel(*turns),
             Doing::Typed(text) => self.typed(text),
             Doing::Key { key, down, shift, ctrl } => {

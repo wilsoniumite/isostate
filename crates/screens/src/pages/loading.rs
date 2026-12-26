@@ -169,7 +169,7 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     // Somebody's first game: while they wait they can read how one gets about in it.
     if st.games.len() <= 1 {
         let k = st.settings.text.max(1.0);
-        out.push(place(draw::Rect { x: 24.0, y: 24.0, w: (350.0 * k).min(st.size[0] - 48.0), h: 196.0 * k }, panel(super::questions::ways_about(st))));
+        out.push(place(draw::Rect { x: 24.0, y: 24.0, w: (350.0 * k).min(st.size[0] - 48.0), h: 220.0 * k }, panel(super::questions::ways_about(st))));
     }
     out
 }

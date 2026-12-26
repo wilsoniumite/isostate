@@ -26,7 +26,10 @@ pub enum Act {
     // Maps
     View(views::Chosen), Unview(usize), ViewSet(usize), KeepSet(String), Compare2(Option<Day>), Slice(bool), HideAll(bool), Loop(Option<(Day, Day)>), PictureSheet,
     // Changing
-    Edit(EditWhat), EditWith(Thing, String), Amount(String), Brush(Option<String>),
+    Edit(EditWhat), EditWith(Thing, String),
+    /// The form of an edit beside the pointer, with what has been picked for it already. Without a name all that can be changed
+    /// about the thing.
+    ChangeHere(Thing, &'static str, Option<Pick>), Amount(String), Brush(Option<String>),
     // Tables and graphs
     Sort(ElKey, usize), Star(GoodId), Span(Option<i32>), ByRatio(bool), Pin(Thing),
     Setting(String, String), Typed(String, String), Nothing,

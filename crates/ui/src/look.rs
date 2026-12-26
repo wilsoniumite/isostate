@@ -111,6 +111,10 @@ impl Look {
     pub fn tan_warm() -> Rgba { paper().tan_warm }
     /// Hairlines, and the edge of a box that is typed in.
     pub fn hair() -> Rgba { paper().hair }
+    /// Behind every other row, so that the eye finds the number that belongs to a name.
+    pub fn stripe() -> Rgba { blend(Self::cream(), Self::tan(), 0.45) }
+    /// Behind what is out of the ordinary.
+    pub fn warning() -> Rgba { blend(Self::cream(), Self::falls(), 0.16) }
     pub fn edge() -> Rgba { paper().edge }
     /// The brown everything is written in, and the paler one for what matters less. The
     /// paler one still stands out five to one from its paper.

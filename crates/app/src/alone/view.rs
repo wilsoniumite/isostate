@@ -566,7 +566,8 @@ pub(crate) fn with_pages(painter: &mut Painter, player: Option<(Player, Arc<Sigh
         narrow_focus: first.is_some_and(|c| c.focus),
         ..Settings::default()
     };
-    let mut walk = Walk::begin(painter, shelf, settings, size, file_of)?;
+    let steps = |c: &&Camera, one: &str| c.script.as_ref().is_some_and(|s| s.split([';', '\n']).any(|l| l.trim().starts_with(one)));
+    let mut walk = Walk::begin(painter, shelf, settings, size, cameras.iter().any(|c| steps(c, "tree")), file_of)?;
     let place = player.map(|(player, sight)| {
         let back = player.standing().looking_at.map(|_| sight.day);
         walk.play(player);
@@ -582,7 +583,7 @@ pub(crate) fn with_pages(painter: &mut Painter, player: Option<(Player, Arc<Sigh
         // A walk takes its own pictures, unless there is none in it.
         if let Some(script) = &camera.script {
             walk.go(script)?;
-            if ["shot", "snap", "roll", "check", "words"].iter().any(|s| script.split([';', '\n']).any(|l| l.trim().starts_with(s))) { continue; }
+            if ["shot", "snap", "roll", "check", "words", "tree"].iter().any(|s| script.split([';', '\n']).any(|l| l.trim().starts_with(s))) { continue; }
         }
         walk.settle()?;
         walk.shot(&camera.name)?;

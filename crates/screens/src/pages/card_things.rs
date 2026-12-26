@@ -40,9 +40,14 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let Some(f) = b.firms.get(id) else { return };
     out.push(head(c, Thing::Firm(id), vec![thing_link(c, Thing::Town(f.home)), small(c.say(&Said::new("town.since").with(Arg::Year(f.founded.year()))))]));
     if let Some(d) = f.gone { out.push(El::Text { text: c.say(&Said::new("firm.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
-    out.push(fact(c, "firm.coin", f.coin.to_f64(), Unit::Pounds));
-    out.push(fact(c, "firm.owes", f.owes.to_f64(), Unit::Pounds));
-    out.push(fact(c, "firm.worth", f.worth.to_f64(), Unit::Pounds));
+    let one = |word: &'static str, n: f64, unit: Unit| tile(c.w(word), c.st.words.short(n, unit), if n < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, unit));
+    let earned = f.earned.to_f64();
+    out.push(row(6.0, vec![
+        super::editing::result("change.result.works", one("term.earns", earned, Unit::PoundsAYear)),
+        one("firm.worth", f.worth.to_f64(), Unit::Pounds),
+        super::editing::change(c, Thing::Firm(id), "coin", None, one("firm.coin", f.coin.to_f64(), Unit::Pounds)),
+        one("firm.owes", f.owes.to_f64(), Unit::Pounds),
+    ]));
     // Its profits over time: what all its works earned, added up.
     let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
     if !mine.is_empty() {
@@ -58,7 +63,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let whole: f64 = f.owners.iter().map(|o| f64::from(o.1)).sum();
     if whole > 0.0 {
         out.push(term(c.w("firm.owners"), TextLook::Heading, tip("firm.owners")));
-        out.push(column(2.0, f.owners.iter().take(6).map(|(p, n)| pair(thing_of_party(*p).map_or_else(|| small(c.say(&party(*p))), |t| thing_link(c, t)), small(c.num(f64::from(*n) / whole, Unit::Share)))).collect()));
+        out.push(striped(f.owners.iter().take(6).map(|(p, n)| pair(thing_of_party(*p).map_or_else(|| small(c.say(&party(*p))), |t| thing_link(c, t)), small(c.num(f64::from(*n) / whole, Unit::Share)))).collect()));
     }
     let building: Vec<El<Act>> = b
         .projects
@@ -83,14 +88,18 @@ fn bank(c: &Ctx, id: BankId, out: &mut Vec<El<Act>>) {
     if b.door == board::Door::Shut && b.gone.is_none() { out.push(El::Text { text: c.w("bank.shut"), look: TextLook::Bad }); }
     if b.stopped && b.door == board::Door::Open { out.push(El::Text { text: c.w("bank.stopped"), look: TextLook::Bad }); }
     if let Some(d) = b.gone { out.push(El::Text { text: c.say(&Said::new("bank.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
-    out.push(pair(term(c.w("bank.lent"), TextLook::Body, tip("bank.lent").figure(c.figure(figures::LENT, At::Bank(id)))), body(c.num(b.lent.to_f64(), Unit::Pounds))));
-    out.push(pair(term(c.w("bank.savers"), TextLook::Body, tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Bank(id)))), body(c.num(b.owes_savers.to_f64(), Unit::Pounds))));
     let shut = b.door == board::Door::Shut;
-    if !shut { out.push(fact(c, "bank.notes", b.notes.to_f64(), Unit::Pounds)); }
-    out.push(fact(c, "bank.till", b.till.to_f64(), Unit::Pounds));
-    // It pays no interest any more, and turns away everybody.
+    let coin = |word: &'static str, n: f64, about: ui::Tip| tile(c.w(word), c.st.words.short(n, Unit::Pounds), TextLook::Heading, about.number(n, Unit::Pounds));
+    let mut tiles = vec![
+        coin("bank.lent", b.lent.to_f64(), tip("bank.lent").figure(c.figure(figures::LENT, At::Bank(id)))),
+        coin("bank.savers", b.owes_savers.to_f64(), tip("bank.savers").figure(c.figure(figures::DEPOSITS, At::Bank(id)))),
+        super::editing::change(c, Thing::Bank(id), "coin", None, coin("bank.till", b.till.to_f64(), tip("bank.till"))),
+    ];
+    // Once it is shut it pays no interest any more, and turns away everybody.
+    if !shut { tiles.push(tile(c.w("bank.pays"), c.num(f64::from(b.pays), Unit::ShareAYear), TextLook::Heading, tip("bank.pays").figure(c.figure(figures::SAVINGS_RATE, At::Bank(id))))); }
+    out.push(row(6.0, tiles));
     if shut { return; }
-    out.push(pair(term(c.w("bank.pays"), TextLook::Body, tip("bank.pays").figure(c.figure(figures::SAVINGS_RATE, At::Bank(id)))), body(c.num(f64::from(b.pays), Unit::ShareAYear))));
+    out.push(fact(c, "bank.notes", b.notes.to_f64(), Unit::Pounds));
     if let Some((who, rate)) = &b.refused {
         out.push(pair(term(c.w("bank.refused"), TextLook::Body, tip("bank.refused").part("bank.refused.back", f64::from(*rate), Unit::ShareAYear)), thing_of_party(*who).map_or_else(|| small(c.say(&party(*who))), |t| thing_link(c, t))));
     }
@@ -109,17 +118,19 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
         if let Some(h) = heir { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
     }
     let heads = f64::from(g.women + g.men + g.children);
-    out.push(pair(
-        term(c.w("term.people"), TextLook::Body, tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
-        El::Text { text: c.num(heads, Unit::Count), look: TextLook::Number },
-    ));
-    out.push(pair(term(c.w("group.lives_on"), TextLook::Body, tip(lives_on(g.lives_on))), small(c.w(lives_on(g.lives_on)))));
-    out.push(pair(term(c.w("group.at_work"), TextLook::Body, tip("group.at_work").part("group.looking", f64::from(g.looking), Unit::Count)), small(c.num(f64::from(g.at_work), Unit::Count))));
-    out.push(pair(term(c.w("term.income"), TextLook::Body, tip("term.income").figure(c.figure(figures::INCOME, At::Group(id)))), El::Text { text: c.num(f64::from(g.income.iter().sum::<f32>()), Unit::PoundsAYear), look: TextLook::Number }));
-    out.push(fact(c, "group.coin", g.coin.to_f64(), Unit::Pounds));
-    out.push(fact(c, "group.rooms", if heads > 0.0 { f64::from(g.rooms) / heads } else { 0.0 }, Unit::Ratio));
-    out.push(fact(c, "group.school", f64::from(g.school_years), Unit::Years));
-    if g.hungry_months > 0.5 { out.push(El::Text { text: c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), look: TextLook::Bad }); }
+    if g.hungry_months > 0.5 { out.push(alert(c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), tip("term.hungry"))); }
+    let one = |word: &'static str, n: f64, unit: Unit, about: ui::Tip| tile(c.w(word), c.st.words.short(n, unit), TextLook::Heading, about);
+    out.push(row(6.0, vec![
+        one("term.people", heads, Unit::Count, tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
+        super::editing::result("change.result.town", one("term.income", f64::from(g.income.iter().sum::<f32>()), Unit::PoundsAYear, tip("term.income").figure(c.figure(figures::INCOME, At::Group(id))))),
+        super::editing::change(c, Thing::Group(id), "coin", None, one("group.coin", g.coin.to_f64(), Unit::Pounds, tip("group.coin").number(g.coin.to_f64(), Unit::Pounds))),
+        one("group.at_work", f64::from(g.at_work), Unit::Count, tip("group.at_work").part("group.at_work", f64::from(g.at_work), Unit::Count).part("group.looking", f64::from(g.looking), Unit::Count)),
+    ]));
+    out.push(striped(vec![
+        pair(term(c.w("group.lives_on"), TextLook::Body, tip(lives_on(g.lives_on))), small(c.w(lives_on(g.lives_on)))),
+        fact(c, "group.rooms", if heads > 0.0 { f64::from(g.rooms) / heads } else { 0.0 }, Unit::Ratio),
+        fact(c, "group.school", f64::from(g.school_years), Unit::Years),
+    ]));
     if let Some(t) = g.trade {
         out.push(term(c.say(&Said::new("group.trade").with(Arg::Trade(t)).with(Arg::Town(g.town))), TextLook::Heading, tip("trade.workers")));
         out.extend(of_the_trade(c, t, Some(g.town)));

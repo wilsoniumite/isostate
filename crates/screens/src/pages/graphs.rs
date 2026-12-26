@@ -64,7 +64,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let list = all.iter().map(|g| (c.w(&g.name().0), Act::Put("graphs.which".to_string(), g.key.to_string()), g.key == spec.key)).collect();
     let spans = [(None, "span.all"), (Some(50), "span.50"), (Some(10), "span.10")];
     let mut out = vec![
-        row(8.0, vec![fill(term(c.w("graphs"), TextLook::Heading, tip("graphs"))), choices("graphs.which", list), tipped(c.w("figures"), Act::Show(Side::Figures), tip("figures"))]),
+        row(8.0, vec![choices("graphs.which", list), spring(), tipped(c.w("figures"), Act::Show(Side::Figures), tip("figures"))]),
         body(c.w(&spec.question().0)),
         about_line(c, spec),
         row(6.0, vec![

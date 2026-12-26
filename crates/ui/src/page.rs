@@ -44,6 +44,14 @@ impl<Act: Clone> Show<'_, Act> {
                 self.kids(std::slice::from_ref(&**kid), laid, [at.x, at.y], id);
                 self.depth -= 1;
             }
+            El::Change { act, tip, kid } => {
+                self.kids(std::slice::from_ref(&**kid), laid, [at.x, at.y], id);
+                self.changeable(act.as_ref(), tip, at, id);
+            }
+            El::Shade { ink, kid, .. } => {
+                if let Some(ink) = ink { self.pen.fill(at, *ink, 4.0 * z); }
+                self.kids(std::slice::from_ref(&**kid), laid, [at.x, at.y], id);
+            }
             El::Scroll { id: name, kid } => {
                 let id = named(*name);
                 let high = laid.kids.first().map_or(0.0, |k| self.layouts.at(k).h);
@@ -74,6 +82,20 @@ impl<Act: Clone> Show<'_, Act> {
             El::Rule => self.pen.fill(at, Look::hair(), 0.0),
             El::Space(_) | El::Nothing | El::Fill(_) | El::Sized { .. } => {}
         }
+    }
+
+    /// The bright edge round something that can be changed, while the key for that is held. It lies over what stands there,
+    /// so a click changes the thing and does not follow its link.
+    pub(crate) fn changeable(&mut self, act: Option<&Act>, tip: &Tip, at: Rect, id: u64) {
+        if !self.hand.changing { return; }
+        let (z, id) = (self.z, mix(id, 0xc7a9));
+        let on = crate::look::grown(at, 2.0 * z);
+        if let Some(act) = act {
+            self.press(id, act);
+            let tint = with_alpha(Look::orange(), if self.is_hot(id) { 0.22 } else { 0.07 });
+            self.pen.frame(on, tint, 5.0 * z, 1.5 * z, Look::orange());
+        }
+        self.zone(id, on, if act.is_some() { Does::Press } else { Does::Tells }, Some(tip));
     }
 
     /// The handle beside something that scrolls. Nothing when all of it can be seen.

@@ -7,7 +7,7 @@ use crate::inks::{self, Ink};
 use base::*;
 use board::Thing;
 use record::Figure;
-use ui::{El, ElId, Icon, LinkKind, TextLook, Tip};
+use ui::{El, ElId, Icon, LinkKind, Look, TextLook, Tip};
 
 pub(crate) type E = El<Act>;
 
@@ -51,6 +51,18 @@ pub(crate) fn mark(icon: Icon, size: f32, act: Act, tip: Tip) -> E { El::Icon { 
 
 /// Something at the left and its number at the right, as on a bill.
 pub(crate) fn pair(left: E, right: E) -> E { row(8.0, vec![fill(left), right]) }
+
+/// Rows under one another on paper that is darker behind every other one.
+pub(crate) fn striped(rows: Vec<E>) -> E {
+    let rows = rows.into_iter().filter(|r| !matches!(r, El::Nothing)).enumerate();
+    column(0.0, rows.map(|(n, kid)| El::Shade { pad: [6.0, 3.0], ink: (n % 2 == 1).then(Look::stripe), kid: Box::new(kid) }).collect())
+}
+/// A headline number under its name. The same ones stand in the same places on every card of a kind.
+pub(crate) fn tile(name: impl Into<String>, value: impl Into<String>, look: TextLook, about: Tip) -> E {
+    fill(El::Shade { pad: [8.0, 5.0], ink: Some(Look::stripe()), kid: Box::new(column(0.0, vec![term(name, TextLook::Faint, about.clone()), term(value, look, about)])) })
+}
+/// Something out of the ordinary, that whoever opens the card should see first.
+pub(crate) fn alert(t: impl Into<String>, about: Tip) -> E { El::Shade { pad: [8.0, 5.0], ink: Some(Look::warning()), kid: Box::new(term(t, TextLook::Bad, about)) } }
 
 /// One of several, side by side.
 pub(crate) fn choices(name: &str, all: Vec<(String, Act, bool)>) -> E { El::Choices { id: id(name), choices: all, hang: false } }

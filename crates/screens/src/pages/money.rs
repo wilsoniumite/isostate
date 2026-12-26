@@ -2,7 +2,7 @@
 //! return; purses by way of living; what each bank holds, lends and asks; the largest firms
 //! and those that failed.
 
-use super::goods::{MONTHS, head, spare};
+use super::goods::{head, spare};
 use super::timeline::{Wanted, graph};
 use super::{Ctx, cards, people};
 use crate::act::Act;
@@ -12,17 +12,15 @@ use crate::inks;
 use crate::naming::{LIVINGS, lives_on, snake};
 use crate::parts::*;
 use base::*;
-use board::{Thing, What, Who};
+use board::{Thing, What};
 use record::At;
-use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
 /// From this part of all the coin on the page says that much of it lies still. Up to a sixth are the weeks' wages that every house has in hand. A word for the reader, and nothing goes by it.
 const STUCK: f64 = 0.2;
 
-/// Coin that people were paid, by what it was paid for, and the purses, by the year.
+/// The purses, and what lies in them.
 pub(crate) struct Sums {
-    pub why: Vec<(String, f64)>,
     /// Coin in the purses of people, firms, banks, councils and the state.
     pub purses: Vec<(String, f64)>,
     /// What of that has not gone out for a year, but for families and banks, the most first; and all the coin there is.
@@ -38,10 +36,6 @@ pub(crate) fn why(reason: &impl std::fmt::Debug) -> String { snake(&format!("{re
 
 fn work_out(c: &Ctx) -> Sums {
     let b = c.board();
-    let mut to_people: BTreeMap<String, f64> = BTreeMap::new();
-    for p in b.paid.iter().filter(|p| matches!(p.to, Who::People(_))) { *to_people.entry(why(&p.why)).or_default() += p.coin.to_f64() * MONTHS; }
-    let mut why: Vec<(String, f64)> = to_people.into_iter().filter(|p| p.1 > 0.0).collect();
-    why.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut purses: Vec<(String, f64)> = LIVINGS.iter().map(|l| (lives_on(*l).to_string(), b.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == *l).map(|g| g.coin.to_f64()).sum())).collect();
     // In whose hands all the rest is, and what of it nobody has touched for a year.
     let others = || board::Whose::ALL.into_iter().filter(|w| !matches!(w, board::Whose::Families | board::Whose::Banks));
@@ -50,7 +44,7 @@ fn work_out(c: &Ctx) -> Sums {
     let mut still: Vec<(String, f64)> = others().map(|w| (format!("measure.coin_{}", w.name()), b.lies[w].still.to_f64())).filter(|s| s.1 >= 1.0).collect();
     still.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let banks = || b.banks.rows().iter().filter(|x| x.gone.is_none());
-    Sums { why, purses, still, all: b.lies.all(), lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }
+    Sums { purses, still, all: b.lies.all(), lent: banks().map(|x| x.lent.to_f64()).sum(), saved: banks().map(|x| x.owes_savers.to_f64()).sum() }
 }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {
@@ -106,10 +100,6 @@ fn income(c: &Ctx) -> El<Act> {
         out.push(El::Graph { graph: g, high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     if town.is_none() {
-        let paid: Vec<(String, f64)> = s.why.iter().take(8).map(|p| (format!("why.{}", p.0), p.1)).collect();
-        out.push(El::Rule);
-        out.push(term(c.w("money.paid"), TextLook::Heading, tip("money.paid")));
-        out.extend(legend(c, &paid, Unit::PoundsAYear));
         let purses: Vec<(String, f64)> = s.purses.iter().filter(|p| p.1 >= 1.0).cloned().collect();
         out.push(El::Rule);
         out.push(term(c.w("money.purses"), TextLook::Heading, tip("money.purses")));
@@ -156,10 +146,10 @@ fn banks(c: &Ctx) -> El<Act> {
     let rows = c.st.orders.arrange(table, 0, by, ranked);
     if rows.is_empty() { return small(c.w("money.no_banks")); }
     let heads = vec![
-        head(c, "kind.bank", 112.0, false, Some(Act::Sort(table, 0))),
+        head(c, "kind.bank", 106.0, false, Some(Act::Sort(table, 0))),
         head(c, "bank.lent", 72.0, true, Some(Act::Sort(table, 1))),
         spare(head(c, "bank.savers", 72.0, true, Some(Act::Sort(table, 2))), 2),
-        spare(head(c, "bank.pays", 46.0, true, Some(Act::Sort(table, 3))), 1),
+        spare(head(c, "bank.pays", 54.0, true, Some(Act::Sort(table, 3))), 1),
         head(c, "bank.asks", 46.0, true, Some(Act::Sort(table, 4))),
         spare(head(c, "bank.asks_venture", 54.0, true, Some(Act::Sort(table, 5))), 3),
     ];

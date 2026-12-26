@@ -31,7 +31,7 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
     run_to(&player, now)?;
     let out = |name: &str| PathBuf::from(format!("{name}.png"));
     let shelf = game::Shelf { folder: folder.join("no shelf") };
-    let mut walk = Walk::begin(painter, shelf, Settings::default(), [1600, 900], &out)?;
+    let mut walk = Walk::begin(painter, shelf, Settings::default(), [1600, 900], false, &out)?;
     walk.play(player);
     walk.choose("town:largest")?;
     // The largest that a map writes out in full.
@@ -83,9 +83,9 @@ pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut 
 /// How many people a town has on the day on show, wherever that is told.
 fn places(walk: &mut Walk, town: TownId) -> Result<Vec<Said>, String> {
     let mut out: Vec<Said> = Vec::new();
-    // The card: the word, and the number at the end of its line.
+    // The card: the word, and the number that stands under it as a headline.
     walk.go("wait 0.1")?;
-    let (at, card) = beside(walk, "People", TextLook::Body, TextLook::Number).ok_or("the card of the town has no line for its people")?;
+    let (at, card) = below(walk, "People").ok_or("the card of the town has no headline number for its people")?;
     out.push(("on its card", card));
     // The tooltip of the word has the word again, as a heading.
     walk.go(&format!("hover {},{}", at[0], at[1]))?;
@@ -118,6 +118,15 @@ fn under_the_name(walk: &mut Walk, name: &str) -> Option<f64> {
     let middle = title.at.x + title.at.w / 2.0;
     let under = all.iter().filter(on_map).find(|w| w.look == TextLook::Faint && (w.at.x + w.at.w / 2.0 - middle).abs() < 12.0 && (title.at.y..title.at.y + 40.0).contains(&w.at.y) && w.at.y > title.at.y)?;
     under.text.replace(',', "").parse().ok()
+}
+
+/// The headline number under a word on a card.
+fn below(walk: &mut Walk, word: &str) -> Option<([f32; 2], f64)> {
+    let all = walk.screens.ui().written();
+    all.iter().filter(|w| w.text == word && w.look == TextLook::Faint && w.seen.w > 1.0).find_map(|w| {
+        let value = all.iter().find(|n| n.look == TextLook::Heading && (n.at.x - w.at.x).abs() < 4.0 && n.at.y > w.at.y && n.at.y < w.at.y + 36.0)?;
+        Some(([w.seen.x + 4.0, w.seen.y + w.seen.h / 2.0], value.text.replace(',', "").parse().ok()?))
+    })
 }
 
 /// The number that stands at the end of the line on which a word stands.

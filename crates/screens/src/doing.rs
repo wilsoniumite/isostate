@@ -314,6 +314,18 @@ impl State {
                 let same = run.tool.as_ref().is_some_and(|t| t.thing == thing && t.what == what);
                 run.tool = (!same).then(|| Tool::new(thing, what));
             },
+            Act::ChangeHere(thing, what, pick) => {
+                let mouse = self.mouse.at;
+                let Some(run) = &mut self.run else { return };
+                run.placing = None;
+                run.preview = None;
+                // From the list of all that can be changed to one of them: the form stays where the list was.
+                let at = run.tool.as_ref().filter(|t| t.thing == thing && t.what.is_empty()).and_then(|t| t.at).unwrap_or(mouse);
+                run.tool = Some(Tool { at: Some(at), ..Tool::new(thing, what.to_string()) });
+                if let Some(pick) = pick { self.pick(pick); }
+                let writes = match what { "rename" => "tool.text", "coin" | "people" => "tool.amount", "goods" if pick.is_some() => "tool.amount", _ => "" };
+                if !writes.is_empty() { self.focus = Some(crate::parts::id(writes)); }
+            }
             Act::DrawArea => if let Some(run) = &mut self.run { run.tool = None; run.preview = None; run.placing = Some(Placing::Area { points: Vec::new() }); },
             Act::LetGoOfArea => if let Some(run) = &mut self.run { run.area = None; if run.side == Some(Side::Area) { run.show(None); } },
             Act::CloseTool => if let Some(run) = &mut self.run { run.tool = None; run.placing = None; run.preview = None; },
@@ -331,9 +343,10 @@ impl State {
             // ---------------------------------------------------- tables and graphs
             Act::Sort(table, column) => {
                 let was = self.sorts.get(&table).copied();
-                // Names and years begin with the small, numbers with the large; the same head
+                // Names and years begin with the small, numbers with the large, and what is left over with what is lacking; the same head
                 // clicked again turns the table round.
-                let large = match was { Some((c, large)) if c == column => !large, _ => column != 0 };
+                let short_first = table == crate::parts::id("goods") && column == crate::pages::goods::BALANCE;
+                let large = match was { Some((c, large)) if c == column => !large, _ => column != 0 && !short_first };
                 self.sorts.insert(table, (column, large));
                 self.orders.forget(table);
             }

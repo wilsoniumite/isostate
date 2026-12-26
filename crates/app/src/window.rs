@@ -164,6 +164,7 @@ impl Program {
     /// would drift on for ever.
     fn let_go(&mut self) {
         for key in std::mem::take(&mut self.held) { self.hear(Doing::Key { key, down: false, shift: false, ctrl: false }); }
+        if self.commands() { self.hear(Doing::Changing(false)); }
         self.with = ModifiersState::empty();
     }
 
@@ -290,7 +291,11 @@ impl ApplicationHandler for Program {
                 self.told.occluded = occluded;
                 self.look_whether_seen();
             }
-            WindowEvent::ModifiersChanged(with) => self.with = with.state(),
+            WindowEvent::ModifiersChanged(with) => {
+                let was = self.commands();
+                self.with = with.state();
+                if self.commands() != was { self.hear(Doing::Changing(!was)); }
+            }
             WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
                 let down = event.state == ElementState::Pressed;
                 // Keys that were already down when the window came to the front are not meant

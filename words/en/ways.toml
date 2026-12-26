@@ -10,7 +10,7 @@
 "ways.piece.bridge" = "Bridge"
 "tip.ways.piece.bridge" = "Over water or over another way. A metre of it costs more the deeper the water is."
 "ways.piece.viaduct" = "Viaduct"
-"tip.ways.piece.viaduct" = "Arches on piers, where a bank would be dearer. The foot of a pier carries all that stands on it, so twice the height costs far more than twice as much."
+"tip.ways.piece.viaduct" = "Arches on piers, where a bank would be more expensive. The foot of a pier carries all that stands on it, so twice the height costs far more than twice as much."
 "ways.piece.tunnel" = "Tunnel"
 "tip.ways.piece.tunnel" = "Dug where going through is cheaper than going round or over, all the loads to come counted in. How deep it lies hardly matters."
 "ways.piece.lock" = "Lock"

@@ -48,10 +48,17 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     if !tip.parts.is_empty() {
         let whole = tip.parts.iter().all(|p| p.1 >= 0.0) && tip.parts.len() > 1 && tip.parts.iter().all(|p| p.2 == tip.parts[0].2);
         if whole { out.push(bar(tip.parts.iter().enumerate().map(|(i, p)| (p.1, inks::part(i), None)).collect(), 7.0)); }
-        for (word, n, unit) in &tip.parts {
+        // Lines of a sum, with what they come to as the last: that stands under a rule.
+        let adds_up = tip.parts.len() > 2 && {
+            let (last, before) = (tip.parts[tip.parts.len() - 1].1, tip.parts[..tip.parts.len() - 1].iter().map(|p| p.1).sum::<f64>());
+            tip.parts.iter().any(|p| p.1 < 0.0) && (last - before).abs() <= 0.005 * tip.parts.iter().map(|p| p.1.abs()).fold(0.0, f64::max)
+        };
+        for (i, (word, n, unit)) in tip.parts.iter().enumerate() {
+            let total = adds_up && i + 1 == tip.parts.len();
+            if total { out.push(El::Rule); }
             let name = name_of(st, &names, &word.0);
             let label = if st.words.has(&format!("tip.{}", word.0)) { term(name, TextLook::Small, parts_tip(word)) } else { small(name) };
-            out.push(pair(label, small(st.words.number(*n, *unit))));
+            out.push(pair(label, if total { El::Text { text: st.words.alone(*n, *unit), look: if *n < 0.0 { TextLook::Bad } else { TextLook::Number } } } else { small(st.words.alone(*n, *unit)) }));
         }
     }
 

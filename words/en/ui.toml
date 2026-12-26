@@ -30,7 +30,7 @@
 "unit.pounds_a_tonne" = "£{0} a tonne"
 "unit.pounds_a_cubic_metre" = "£{0} a m³"
 "unit.pounds_an_hour" = "£{0} an hour"
-"unit.pounds_a_head" = "£{0} a head"
+"unit.pounds_a_head" = "£{0} per person"
 "unit.pounds_a_hectare" = "£{0} a hectare"
 "unit.pounds_a_square_km" = "£{0} a km²"
 # A wage below ten pence. {0} are the pence.
@@ -52,7 +52,7 @@
 "unit.hectares" = "{0} ha"
 "unit.square_km" = "{0} km²"
 "unit.per_square_km" = "{0} a km²"
-"unit.per_head" = "{0} a head"
+"unit.per_head" = "{0} per person"
 "unit.per_hectare" = "{0} a hectare"
 "unit.cubic_metres" = "{0} m³"
 "unit.cubic_metres_a_year" = "{0} m³ a year"
@@ -67,6 +67,12 @@
 
 # In a narrow column of a table, whose head says the rest.
 "unit.pounds_a_year.short" = "£{0}"
+"unit.cubic_metres_a_year.alone" = "{0} m³"
+"unit.of_good_a_year.alone" = "{0}"
+"unit.kilograms_a_year.alone" = "{0} kg"
+"unit.tonnes_a_year.alone" = "{0} t"
+"unit.share_a_year.alone" = "{0}%"
+"unit.pounds_a_year.alone" = "£{0}"
 "unit.pounds_a_tonne_km.short" = "£{0}/tkm"
 "unit.pounds_a_tonne.short" = "£{0}/t"
 "unit.pounds_a_cubic_metre.short" = "£{0}/m³"
