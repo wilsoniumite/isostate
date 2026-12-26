@@ -6,7 +6,7 @@
 "knowing.first" = "{0}: first in {1}"
 "knowing.learnt" = "{1} learns of {0}"
 "knowing.learnt_from" = "{1} learns of {0} from {2}"
-"knowing.forgotten" = "Nobody in {1} can do {0} any more"
+"knowing.forgotten" = "No one in {1} can do {0} any more"
 "knowing.forgotten.everywhere" = "{0} is forgotten. {1} was the last to know it"
 
 "knowing.because.makes" = "{0} makes or uses {2} of the region's {1}"

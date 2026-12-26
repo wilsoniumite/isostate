@@ -7,5 +7,5 @@
 "matter.lacks.both" = "Needs {0} and {1}, and has neither"
 "matter.lacks.several" = "No {0}, no {1}, and {2} more missing"
 "matter.lacks.fire" = "Nothing here burns hot enough"
-"matter.lacks.way" = "Nobody has found a way to make it"
+"matter.lacks.way" = "No one has found a way to make it"
 "tip.matter.lacks" = "Something at the bottom of its chain is not in this ground or on these fields. No good comes in from outside a region, so what cannot be begun here is never had."

@@ -30,7 +30,7 @@
 "people.hunger.no_work" = "{0} of the workers have no work to buy it with"
 # {0} weeks
 "people.hunger.stores" = "All the food in the stores of the town and its farms would last {0}"
-"people.hunger.no_coin" = "There is food for {0} in the stores, and they have too little coin for it"
+"people.hunger.no_coin" = "There is food for {0} in the stores, but they have too little money to buy it"
 "people.hunger.no_food" = "There is no food for sale"
 # {0} the good, {1} the town
 "people.first_made" = "The first {0} made and sold in {1}"
@@ -108,8 +108,8 @@
 "people.card.turned" = "What they cut back on as prices rose"
 "tip.people.card.turned" = "What a head of them had of it in the last year, beside the year before, and what they had more of for the same want. A year that goes on is not counted yet."
 # {0} and {1} so much in the year before and in the last, {2} how many times as dear
-"people.turned.less" = "{0} a head, then {1}, at {2} times the price"
-"people.turned.more" = "{0} a head, then {1}, in its place"
+"people.turned.less" = "{0} per person, then {1}, at {2} times the price"
+"people.turned.more" = "{0} per person, then {1}, instead"
 "people.turned.instead" = "In its place"
 "tip.people.turned.instead" = "What they had more of for the same want."
 "people.turned.nothing" = "Nothing. They did without"
@@ -208,7 +208,7 @@
 "tip.people.card.hopes" = "Some always think better of a plan than they are told, and some worse. Everybody is wrong in a way of his own, for as long as he lives. What they hear of other works moves what they expect of one that they begin themselves, and not this."
 "people.card.loses_loans" = "Losses they expect on loans"
 "tip.people.card.loses_loans" = "Of every pound lent for a year on something that has yet to be built. They begin with what attorneys say, and go by what they have lost themselves."
-"people.card.loses_bank" = "Reckon to lose at a bank"
+"people.card.loses_bank" = "Losses they expect at a bank"
 "tip.people.card.loses_bank" = "Share of a bank deposit they expect to lose in a year. They trust banks until they hear of one failing. If the fear outweighs the interest, they withdraw their money and keep it at home."
 "people.card.ground_kept" = "How well it is kept"
 "tip.people.card.ground_kept" = "How much of the work that their ground asked for they have done lately. What is left undone goes to those who did it, and a family that cannot keep its ground lets some of it go."
@@ -241,7 +241,7 @@
 
 "people.trade.years" = "Years to learn it"
 "people.trade.school" = "At school"
-"people.trade.beside" = "Beside somebody who knows it"
+"people.trade.beside" = "Learning on the job"
 "people.trade.hands" = "Can do it"
 "tip.people.trade.hands" = "Working days that all who know the trade could give, counted as people."
 "people.trade.learners" = "Learning it"
@@ -306,7 +306,7 @@
 "people.card.rooms.farm" = "Their own, on the farm"
 "people.card.rooms.street" = "Their own, in a street"
 "people.card.rooms.rented" = "Rented"
-"people.card.lodged" = "Sleep in somebody else's corner"
+"people.card.lodged" = "Sleep in someone else's home"
 "tip.people.card.lodged" = "Eight people can lie down in a room and no more. Those who are over were taken in by others."
 "people.card.roofless" = "Have no roof"
 "tip.people.card.roofless" = "Nobody had a corner left for them. Their fire warms the sky, a fever finds them sooner, and a frost kills them."

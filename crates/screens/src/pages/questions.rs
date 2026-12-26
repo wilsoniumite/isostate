@@ -69,5 +69,6 @@ pub(crate) fn ways_about(st: &super::State) -> El<Act> {
         line(key("play"), "ways_about.play"),
         line(st.w("ways_about.rest"), "ways_about.ask"),
         line(st.w("ways_about.click"), "ways_about.choose"),
+        line(st.w(if cfg!(target_os = "macos") { "ways_about.cmd_click" } else { "ways_about.ctrl_click" }), "ways_about.change"),
     ])
 }

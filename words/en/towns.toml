@@ -61,7 +61,7 @@
 "towns.built" = "{0} × {1} built in {2}"
 "towns.fell" = "{0} houses fell down in {1}, the oldest a {2} of {3}"
 "towns.fell.empty_since" = "It had stood empty since {0} and no one had repaired it"
-"towns.fell.nobody_mended" = "Nobody mended them"
+"towns.fell.nobody_mended" = "No one repaired them"
 "towns.overtook" = "{0} is larger than {1} now"
 "towns.overtook.first" = "{0} has overtaken {1} and is the largest town"
 

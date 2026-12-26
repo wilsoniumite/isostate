@@ -22,7 +22,7 @@
 "building.why.taken" = "Somebody else built there first"
 "building.why.under_water" = "The ground lies under water"
 "building.why.owner_refuses" = "The owner of the ground would not sell"
-"building.why.not_known" = "Nobody here knows how to build it, or something it needs cannot be had"
+"building.why.not_known" = "No one here knows how to build it, or something it needs isn't available"
 "building.why.no_lender" = "No one would lend enough to start"
 "building.why.too_dear" = "It would cost another {0}, more than it would be worth"
 "building.why.sold_as_it_stands" = "To finish it would take {0} and too long: it is for sale as it stands"
@@ -39,7 +39,7 @@
 "building.stopped.not_worth_the_rest" = "Finishing it would cost {0}, more than it would be worth"
 "building.closed.no_traffic" = "Tolls brought {0} a year and repairs cost {1}"
 "building.closed.by_hand" = "You closed it"
-"building.fell.nobody_mended" = "Nobody paid for repairs for many years"
+"building.fell.nobody_mended" = "No one paid for repairs for many years"
 
 # ------------------------------------------------------------------ news
 

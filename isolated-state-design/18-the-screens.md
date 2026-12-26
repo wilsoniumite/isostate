@@ -76,7 +76,7 @@ A click on the thing itself chooses it, and its card opens in the panel. Whateve
 | Click on | Its card shows |
 |---|---|
 | A town, by its name or a building | When it was founded and why there, its people and market area, what a wage buys, what it sells and buys, with whom, and what carriage and merchants take in between, its rents, what it knows, its story |
-| A works | What it makes and by which recipe, its firm, its hands, how much of it is in use, where materials come from and goods go, what it earned. The sum its founders did (price less materials, fuel, wages, carriage and ground) beside the same sum for the next best place.† What it has done since, in order: grew, changed its recipe, laid off, closed, each with its reason |
+| A works | Profit, margin, labour and capacity used; its inputs beside its outputs, with where they come from and go to in the tooltips; its recipe and its firm. The sum its founders did (price less materials, fuel, wages, transport and land), and what the next best place would have come to.† What it has done since, in order: grew, changed its recipe, laid off, closed, each with its reason |
 | A firm, from one of its works | Its works and owners, its profits over time, what it holds, owes and is building |
 | A road, bridge, canal or railway | When it was built, by whom and for how much, what passes each way, the toll, how full it is, what it saves against the next best way† |
 | A mine, or ore on the map | The ore, how deep and how rich, who found it, how many years the known part lasts |
@@ -84,13 +84,21 @@ A click on the thing itself chooses it, and its card opens in the panel. Whateve
 | A street or a house | Who lives and works there, rent, storeys, since when |
 | A train, cart, boat or animal | What it is, what it carries, from where to where. The view follows it until let go |
 
+**How a card is built** (Stella and Claude, 26 Dec). What is wrong stands at the top, in red and in a sentence: it cannot find labour, transport eats a third of the price, people go hungry. Then up to four headline numbers, the same ones in the same places on every card of a kind, so that ten works can be clicked through and compared. Then what goes in beside what comes out. Every other row is shaded.
+
+"Putting breakdowns in tooltips allows cards to be a lot denser with only headline numbers." So a sum shows only what it comes to, and its lines stand in the tooltip of that number. They have to add up to it. A heading that is hard to name is mostly a part that should not be there.
+
 ## Goods
 
 *What is made, and out of what?*
 
 Three hundred goods are too many to step through, so there is no next and no previous. A good is found by typing part of its name, by opening its family ([7](07-the-goods.md)), in the ranking, or by clicking its name anywhere.
 
-**The ranking** is the page as it opens, and does here what the production page does in Factorio. Each good has a row: made and used as two bars, the price and its change over ten years, and the share of what people wanted and could not get. What a works uses up within its own walls, such as coke in an ironworks, is hatched. Above the rows the largest goods run as lines over ten years, fifty, or all. The rows sort by value, weight, growth, want, or how far a good has strayed from its own trend, and a star keeps a good at the top. With a town chosen, the ranking is that town's.
+**The ranking** is the page as it opens, and does here what the production page does in Factorio. Each good has a row: supply, demand and balance, each in the good's own unit and over the last twelve months, and the price. "Those, by the way, should be the terms we should use" (Stella, 26 Dec). Demand is what was used and what was asked for in vain. The rows sort by any of these, by weight, growth, or how far a good has strayed from its own trend, and a star keeps a good at the top.
+
+Goods are held against one another by a **steady price**: the middle of a good's yearly prices over all years, with the rise of all prices taken out of each. "Use the historic all-time median price times the current throughput of that good" (Stella, 26 Dec). So the ranking and the lines above it move when more is made, and not when a price goes mad.
+
+Above the rows the largest goods run as lines over ten years, fifty, or all. No graph with several lines is ruled by one that runs away: its scale reaches to twice the height that the highest line keeps below for nineteen years in twenty, and what goes beyond has an arrow and its number at the top.† With a town chosen, the ranking is that town's.
 
 **The card of a good** begins with who makes it, where it goes and what it costs. Then:
 
@@ -146,6 +154,10 @@ The season can be held still, or set with a slider, while the years go on. The l
 
 An edit stands on the card of the thing it changes. There is no bar of tools, "because there's just too much to edit, and I don't want that to be the method that people edit" (Stella, 17 Dec).
 
+**Control and click** (⌘ on a Mac) changes a thing where it stands: "control clicking in the ideas panel for that town", and "control click in general could change a thing" (Stella, 26 Dec). While the key is held, whatever can be changed has a bright edge. A click opens its form beside the pointer, and Enter does it. In the idea tree of a town an idea is taught or taken away at once. A title, or a thing on the map, opens the list of all that can be changed about it. A result, such as profit, a wage or a price, cannot be set: with the key held it says what would move it.
+
+The same edits stand folded at the foot of the card, for whoever does not know the key.
+
 | On the card of | The player can |
 |---|---|
 | Anything with a name | Rename it |
@@ -183,7 +195,7 @@ It opens after a moment. If the pointer stays, a small ring fills and the toolti
 
 There are three kinds of link. A term (blue, dotted) opens its tooltip. A thing in the region (brown, solid) takes the view there. Wikipedia (plum, with an arrow) opens in the browser.
 
-A label is one to three words long and uses the ordinary term of economics or of the trade, always the same one. What these pages call hands are *workers* on the screen. Tooltips are matter of fact and in the present tense. News and names may use the words of their time, and a joke where it fits. Every number has its unit: tonnes or the good's own count, a price for each, shares in per cent.
+A label is one to three words long and uses the ordinary term of economics or of the trade, always the same one. What these pages call hands, carriage, coin and waiting are *labour*, *transport*, *money* and *return* or *cost of capital* on the screen, and what is left over is *profit*. The player is *you*. Tooltips are matter of fact and in the present tense. News and names may use the words of their time, and a joke where it fits. Every number has its unit: tonnes or the good's own count, a price for each, shares in per cent. A number that stands by itself is short (£61.3M), and that it is by the year is said once, in the heading.
 
 ## Notes, kept games, settings
 
@@ -217,6 +229,7 @@ The player changes what is true of the world or what a body needs: gravity, the 
 ## Open
 
 - How long the pointer rests before a tooltip opens, and before it locks.
+- How the rest of the language should sound. Some six hundred phrases were put into ordinary words on 26 December, and Stella expects another pass.
 - Whether a second card can stand beside the first, to compare two towns.
 - How many histories of one game are kept, and how the timeline shows more than two.
 - How two hundred ideas fold so that the tree fits a small screen.
