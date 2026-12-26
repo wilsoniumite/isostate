@@ -178,8 +178,10 @@ pub fn hard_times(record: &Record) -> Vec<(Day, Day)> {
     let over = record.last().map_or(i32::MIN, |d| if d.is_year_end() { d.year() } else { d.year() - 1 });
     let years: Vec<(i32, f32)> = record.yearly(figure).into_iter().filter(|y| y.0 <= over).filter_map(|(y, v)| v.map(|v| (y, v))).collect();
     let mut out: Vec<(Day, Day)> = Vec::new();
-    for (i, (year, made)) in years.iter().enumerate().skip(1) {
-        if years[i.saturating_sub(2)..i].iter().any(|b| b.1 <= *made) { continue; }
+    // In the first months of a country it is told what was made before anybody lived there, as whoever laid it out thought it was: with that
+    // no year can be compared.
+    for (i, (year, made)) in years.iter().enumerate().skip(2) {
+        if years[(i - 2).max(1)..i].iter().any(|b| b.1 <= *made) { continue; }
         let (from, to) = (Day::of(*year, Month(0), 1), Day::of(year + 1, Month(0), 1));
         match out.last_mut() { Some(last) if last.1 == from => last.1 = to, _ => out.push((from, to)) }
     }
