@@ -39,6 +39,8 @@ struct Vein {
     /// Tonnes there at the last look, and dug in the year before it.
     left_t: f64,
     dug_t: f64,
+    /// The heap that it is what lies in, if it is no bed. When that is gone another has its number.
+    heap: Option<HeapId>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -60,13 +62,17 @@ fn apart(a: &Bounds, s: Spot) -> f64 {
 }
 
 impl Below {
-    /// Follows the land: beds can be laid down by the player's hand.
-    pub fn keep_up(&mut self, land: &Land) {
-        for bed in (self.beds.len()..land.beds.len()).map(BedId::new) {
-            // What people have piled up themselves nobody has to find.
-            let heap = land.beds[bed].heap.and_then(|h| land.heaps.get(h));
-            let known = heap.map_or(Vein::default(), |h| Vein { found: Some(h.since), by: h.town, share: 1.0, ..Vein::default() });
-            self.beds.add(Vein { left_t: tonnes(land, bed), ..known });
+    /// Follows the land: beds can be laid down by the player's hand, and what lies in a heap becomes one when it is worth digging.
+    ///
+    /// People need not find what they have piled up themselves. But it is known as ore from that day, and not from the day on which the first cart was tipped there:
+    /// dated by the heap, it stood on the map of a month in which nobody had written it down, and one that had the number of an older heap had its day as well.
+    pub fn keep_up(&mut self, land: &Land, day: Day) {
+        for bed in land.beds.ids() {
+            let heap = land.beds[bed].heap;
+            if self.beds.get(bed).is_some_and(|v| v.heap == heap) { continue; }
+            let known = heap.and_then(|h| land.heaps.get(h)).map_or(Vein::default(), |h| Vein { found: Some(day), by: h.town, share: 1.0, ..Vein::default() });
+            let vein = Vein { left_t: tonnes(land, bed), heap, ..known };
+            if let Some(v) = self.beds.get_mut(bed) { *v = vein } else { self.beds.add(vein); }
         }
         if self.boxed == self.beds.len() { return; }
         self.boxes.clear();
@@ -154,7 +160,7 @@ impl Below {
 /// What the region knows of its ground on the first day: in old country every bed that
 /// shows, on new land those within a day's journey of the landing. Never a hidden seam.
 pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
-    k.below.keep_up(look.land);
+    k.below.keep_up(look.land, look.day);
     let mut old = vec![false; look.land.tracts.len()];
     for t in &opening.old_country {
         if let Some(o) = old.get_mut(t.index()) { *o = true; }
@@ -194,7 +200,7 @@ pub(crate) fn first_day(k: &mut Knowing, look: &Look, opening: &Opening) {
 /// Somebody has seen it. From tomorrow it is told in that town, and later in the others.
 pub(crate) fn find(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId, by: Option<TownId>, at: Option<Spot>, because: Said) {
     if k.below.is_known(bed) || look.land.beds.get(bed).is_none() { return; }
-    k.below.keep_up(look.land);
+    k.below.keep_up(look.land, look.day);
     let v = &mut k.below.beds[bed];
     v.found = Some(look.day);
     v.by = by;
@@ -221,7 +227,7 @@ pub(crate) fn find(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId, by
 }
 
 pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
-    k.below.keep_up(look.land);
+    k.below.keep_up(look.land, look.day);
     for bed in k.below.beds.ids() {
         let Some(lode) = look.land.beds.get(bed) else { continue };
         if k.below.is_known(bed) {
