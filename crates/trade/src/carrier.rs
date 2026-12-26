@@ -819,6 +819,7 @@ impl Carrier {
     /// ([`Carrier::day`]), and carries less, before he gives so much for them.
     fn saves(&self, look: &Look, common: &Common, good: GoodId) -> f64 {
         let has = |_: GoodId| false;
+        let stands = |g: GoodId| self.store.is_some_and(|s| look.books.has(s, g).is_some());
         let own = common.manger.beasts.iter().position(|b| b.good == good);
         let drawn = self.drawn(look, common);
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, &drawn, |sees| {
@@ -830,6 +831,8 @@ impl Carrier {
                 if own.is_some_and(|own| own >= common.manger.teams(k, place).len()) { continue; }
                 let each = |c: &Kind| if loads { c.carries_t } else { c.seats }.max(1e-6);
                 let haul = |c: &Kind| if loads { 2.0 * c.load_hours_t * sees.hour / sees.haul_km } else { sees.time / c.km_an_hour.max(0.01) };
+                // An engine that stands in the yard is paid for, as when he chooses what to go with ([`fares`]): another has to be cheaper than running it.
+                let paid_for = |c: &Kind, k: &Kilometre| if loads && c.vehicle.is_some_and(|v| v != good && stands(v)) { (k.vehicle + k.waiting) / each(c) } else { 0.0 };
                 // What a kilometre costs with it at two prices says how much of it there is in one. Both lie high, for below what the
                 // butcher gives a beast costs nothing.
                 let at = |pounds: f64| {
@@ -859,7 +862,10 @@ impl Carrier {
                 let dry = !matches!(kinds[k].medium, Medium::Sea | Medium::Air);
                 let of = |n: usize| kinds[n].carriers.iter().enumerate().map(move |(at, o)| (n, at, o));
                 let feet = (0..kinds.len()).filter(|n| dry && kinds[*n].medium == Medium::Road).flat_map(of).filter(|o| o.2.vehicle.is_none());
-                let other = of(k).chain(feet).filter(without).map(|(n, at, o)| driven(sees, n, at, o).whole() / each(o) + haul(o)).fold(f64::INFINITY, f64::min);
+                // Only what he could really go with instead. What has no price here is guessed at next to nothing: a goods train that burns diesel oil, when
+                // nobody had ever sold any, made coal worth nothing to a railway of 1900. So none bought coal, and all of them stood still in the third month.
+                let other = of(k).chain(feet).filter(without).filter_map(|(n, at, o)| Some(driven(sees, n, at, o)).filter(|k| k.sure).map(|k| k.whole() / each(o) - paid_for(o, &k) + haul(o))).fold(f64::INFINITY, f64::min);
+                let free = free - paid_for(c, &one);
                 // Where nothing else goes at all, there is no saying what it is worth.
                 if pound > 0.0 { most = most.max(((other - free - haul(c)) / pound).min(bears)); }
             }
