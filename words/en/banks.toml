@@ -81,6 +81,8 @@
 "banks.card.empty_till" = "Empty till"
 "tip.banks.card.empty_till" = "The fear of being short when people come for their savings or bring notes. Next to nothing while a tenth of what they could ask for is ready."
 "banks.card.in_all" = "In all"
+"banks.card.takes" = "It takes no more than"
+"tip.banks.card.takes" = "The law or the wishes of partners let nobody ask more. The bank lends all the same, for in the till the coin would bring nothing."
 "banks.card.attorney" = "An attorney"
 "tip.banks.card.attorney" = "He knows who has coin to spare and who wants some, writes the papers for them and minds them. He takes in no savings and lends nothing himself. Where much is lent he may become a banker."
 "banks.card.minds" = "Lent through this office"

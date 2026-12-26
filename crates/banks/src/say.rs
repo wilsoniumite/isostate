@@ -85,6 +85,9 @@ impl Bank {
                 beside: None,
                 unit: Unit::ShareAYear,
             });
+            // Whoever may not take that takes what he may.
+            let takes = self.asks[at(kind)];
+            if self.lends[at(kind)] > 0.0 && takes > 0.0 && takes < rate.whole() - 5e-4 { blocks.push(fact("banks.card.takes", takes, Unit::ShareAYear)); }
         }
 
         if self.door == Door::Notary {
