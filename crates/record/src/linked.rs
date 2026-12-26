@@ -77,8 +77,8 @@ pub(crate) fn fill(r: &Record, s: &Sight, all: &mut [Figures]) {
         let month = r.months.iter().find(|p| p.day.year() == year.day.year() && p.day.date().month == s.day.date().month);
         let bought = month.map_or(of_year, |p| lists.bought(|k| lists.on(r, p, k), |k| one_on(p, k), "price")[0].clone());
         on(year, living).zip(between(&was, &cost, [&bought, &buy])).map(|(level, by)| level * by)
-    } else if let Some(month) = r.months.last() {
-        // In the first year from month to month.
+    } else if let Some(month) = r.months.first() {
+        // In the first year against its first month. From month to month every whim of a market would stay in the level for good.
         let [bought, was] = lists.bought(|k| lists.on(r, month, k), |k| one_on(month, k), "price");
         on(month, living).zip(between(&was, &cost, [&bought, &buy])).map(|(level, by)| level * by)
     } else { Some(FIRST) };

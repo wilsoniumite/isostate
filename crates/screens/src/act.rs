@@ -69,6 +69,10 @@ pub enum Act {
     LetGoOfArea,
     /// A small choice a page keeps for itself: which tab, which column.
     Put(String, String),
+    /// Opens the country in figures at a line, by the name it has there ([`views::figures::Series`]).
+    LookUp(String),
+    /// Writes the lines that are looked at there into a sheet.
+    WriteFigures,
     /// Every phrase of the game goes into a file, to be put into another language.
     WriteWords,
     /// The next key pressed will do this.
@@ -104,6 +108,8 @@ pub enum Side {
     Matter(Option<u8>),
     /// Every graph there is.
     Graphs,
+    /// The country in figures: any line looked up, turned and laid beside others.
+    Figures,
     Compare,
     Notes,
     Find,

@@ -81,7 +81,7 @@ const PAGES: [(&str, Page); 9] = [
     ("rules", Page::Rules),
 ];
 /// What the panel holds beside the pages of the rail.
-const SIDES: [&str; 10] = ["area", "story", "chronicle", "making", "matter", "graphs", "compare", "notes", "find", "surprise"];
+const SIDES: [&str; 11] = ["area", "story", "chronicle", "making", "matter", "graphs", "figures", "compare", "notes", "find", "surprise"];
 
 pub(crate) fn is_outside(page: &str) -> bool { OUTSIDE.contains(&page) }
 
@@ -422,6 +422,7 @@ impl<'a> Walk<'a> {
             "making" => Side::Making(town),
             "matter" => Side::Matter(None),
             "graphs" => Side::Graphs,
+            "figures" => Side::Figures,
             "compare" => Side::Compare,
             "notes" => Side::Notes,
             "find" => Side::Find,

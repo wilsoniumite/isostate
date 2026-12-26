@@ -69,6 +69,8 @@ pub(crate) struct Worked {
     pub heads: Once<[u32; 2]>,
     pub ideas: Once<Vec<pages::ideas::Stand>>,
     pub making: Once<views::graphs::Plotted>,
+    /// Years in which the country made less than in the year before.
+    pub hard: Once<Vec<(Day, Day)>>,
     pub outward: Once<views::graphs::Plotted>,
     pub graph: Once<views::graphs::Plotted>,
     pub money: Once<pages::money::Sums>,

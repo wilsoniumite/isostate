@@ -63,7 +63,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         _ => scroll("money.income", income(c)),
     };
     column(8.0, vec![
-        heading(c.w("page.money")),
+        row(8.0, vec![fill(heading(c.w("page.money"))), tipped(c.w("figures"), Act::Show(crate::act::Side::Figures), tip("figures"))]),
         choices("money.tabs", tabs.iter().map(|t| (c.w(t.1), Act::Put("money.tab".to_string(), t.0.to_string()), t.0 == tab)).collect()),
         fill(content),
     ])

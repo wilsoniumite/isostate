@@ -20,7 +20,18 @@ pub struct Graph {
     pub stacked: bool,
     pub unit: Option<Unit>,
     pub small: bool,
+    /// Stretches of time that are shaded grey behind the lines, such as hard times.
+    pub bands: Vec<(Day, Day)>,
+    /// Scales on the right for lines that count in something else, and for each line on which it stands: 0 is the one
+    /// on the left, 1 the first of these. A line that is not named stands on the left. The names at the ends of the
+    /// lines give way to these numbers.
+    pub right: Vec<RightScale>,
+    pub stands_on: Vec<usize>,
 }
+
+/// A scale at the right edge. Its numbers have the ink of the first line on it.
+#[derive(Clone, Copy, Debug)]
+pub struct RightScale { pub unit: Unit, pub from_nought: bool }
 
 /// Named at its end. A gap in what is known is a gap in the line.
 #[derive(Clone, Debug)]

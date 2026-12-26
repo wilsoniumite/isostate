@@ -107,7 +107,7 @@ pub(crate) fn graph(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_ratio: 
         from_nought: !by_ratio && measure.is_none_or(|m| m.0.scale != Scale::Sides),
         stacked: false,
         unit: measure.map(|m| m.1),
-        small: false,
+        ..Graph::default()
     }
 }
 
@@ -195,6 +195,7 @@ fn big(c: &Ctx, at: Rect, head: String, word: &'static str, list: Vec<(String, A
             choices("graph.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), run.span == s.0)).collect()),
             toggle(c.w("graph.by_ratio"), run.by_ratio, Act::ByRatio(!run.by_ratio), Some(tip("graph.by_ratio"))),
             tipped(c.w("graphs.more"), Act::Show(crate::act::Side::Graphs), tip("graphs")),
+            tipped(c.w("figures"), Act::Show(crate::act::Side::Figures), tip("figures")),
         ]),
         fill(El::Graph { graph: g, high: (at.h / c.st.settings.text.max(1.0) - 62.0).max(40.0), pick: Some(|d| Act::ChooseDay(Some(d))) }),
     ]);

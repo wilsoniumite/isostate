@@ -61,13 +61,23 @@ impl<Act: Clone> Show<'_, Act> {
 
         // How high the scale reaches.
         let whole = Field { at, from, to, scale: Scale::UNIT };
-        let ends = if g.stacked { Some((0.0, 1.0)) } else { ends_of(g, &whole) };
+        let ends = if g.stacked { Some((0.0, 1.0)) } else { ends_of(g, &whole, 0).or_else(|| if g.right.is_empty() { None } else { Some((0.0, 1.0)) }) };
         let Some((lo, hi)) = ends else {
             self.pen.label(self.words.find("ui.graph.nothing").unwrap_or("–"), TextLook::Small, Look::faint(), at, Side::Middle);
             return;
         };
         let (aim, marks) = scale_for(lo, hi, g.by_ratio && !g.stacked, g.from_nought || g.stacked, g.small, at.h / (30.0 * z));
         let scale = self.glide(id, aim);
+        // The scales at the right, each with its numbers in the ink of its first line.
+        let right: Vec<(Scale, Vec<(f32, String)>, Rgba, Unit)> = if bare || g.stacked { Vec::new() } else {
+            (1..=g.right.len()).map(|n| {
+                let of = g.right[n - 1];
+                let (lo, hi) = ends_of(g, &whole, n).unwrap_or((0.0, 1.0));
+                let (aim, marks) = scale_for(lo, hi, g.by_ratio, of.from_nought, g.small, at.h / (30.0 * z));
+                let ink = g.lines.iter().enumerate().find(|(i, _)| on_scale(g, *i) == n).map_or(Look::faint(), |(_, l)| l.colour);
+                (self.glide(id ^ (n as u64) << 56, aim), self.scale_words(&marks, of.unit), ink, of.unit)
+            }).collect()
+        };
 
         // Room for the numbers on the left, the names on the right and the years below.
         let mut plot = at;
@@ -79,7 +89,7 @@ impl<Act: Clone> Show<'_, Act> {
         }
         // One line under its own term needs no name.
         let alone = g.small && g.lines.iter().filter(|l| !l.faint).count() < 2;
-        let named = !bare && !alone && g.lines.iter().any(|l| !l.name.is_empty());
+        let named = !bare && !alone && right.is_empty() && g.lines.iter().any(|l| !l.name.is_empty());
         let names = if named {
             let widest = g.lines.iter().map(|l| self.pen.wide(&l.name, TextLook::Small)).fold(0.0, f32::max);
             (widest + 2.0).min(at.w * 0.34)
@@ -87,6 +97,8 @@ impl<Act: Clone> Show<'_, Act> {
             0.0
         };
         plot.w -= if named { names + 9.0 * z } else { 3.0 * z };
+        let widths: Vec<f32> = right.iter().map(|r| r.1.iter().map(|n| self.pen.wide(&n.1, TextLook::Faint)).fold(0.0, f32::max) + 8.0 * z).collect();
+        plot.w -= widths.iter().sum::<f32>();
         if !bare {
             plot.h -= line_high;
             // Half a line above, for the number at the very top, or a strip for the ticks.
@@ -98,7 +110,24 @@ impl<Act: Clone> Show<'_, Act> {
             return;
         }
         let f = Field { at: plot, from, to, scale };
+        // On which field each line lies: the same place, by another scale.
+        let mut fields = vec![f];
+        fields.extend(right.iter().map(|r| Field { scale: r.0, ..f }));
+        let of_line = |n: usize| fields[on_scale(g, n).min(fields.len() - 1)];
 
+        for (a, b) in &g.bands {
+            let (x0, x1) = (f.x(Day(a.0.clamp(from, to))), f.x(Day(b.0.clamp(from, to))));
+            if x1 > x0 { self.pen.fill(rect(x0, plot.y, x1 - x0, plot.h), with_alpha(Look::faint(), 0.16), 0.0); }
+        }
+        let mut x = plot.x + plot.w;
+        for ((_, marks, ink, _), (field, wide)) in right.iter().zip(fields[1..].iter().zip(&widths)) {
+            for (value, text) in marks {
+                let y = field.y(*value);
+                if y < plot.y - 1.0 || y > plot.y + plot.h + 1.0 { continue; }
+                self.pen.label(text, TextLook::Faint, blend(*ink, Look::brown(), 0.3), rect(x + 6.0 * z, y - line_high / 2.0, wide - 6.0 * z, line_high), Side::Left);
+            }
+            x += wide;
+        }
         for (value, text) in &numbers {
             let y = f.y(*value);
             if y < plot.y - 1.0 || y > plot.y + plot.h + 1.0 {
@@ -134,8 +163,8 @@ impl<Act: Clone> Show<'_, Act> {
             ends = self.stacked(g, &f);
         } else {
             // What is faint lies behind what is not.
-            for l in g.lines.iter().filter(|l| l.faint).chain(g.lines.iter().filter(|l| !l.faint)) {
-                self.trace(l, &f);
+            for faint in [true, false] {
+                for (n, l) in g.lines.iter().enumerate().filter(|(_, l)| l.faint == faint) { self.trace(l, &of_line(n)); }
             }
             for l in &g.lines {
                 if let Some((x, y)) = end_of(l, &f) {
@@ -144,9 +173,9 @@ impl<Act: Clone> Show<'_, Act> {
             }
         }
         if let Some(now) = g.now.filter(|_| !g.stacked) {
-            for l in g.lines.iter().filter(|l| !l.faint) {
+            for (n, l) in g.lines.iter().enumerate().filter(|(_, l)| !l.faint) {
                 if let Some(v) = value_at(l, now) {
-                    self.pen.disc([f.x(now), f.y(v)], 5.0 * z, l.colour);
+                    self.pen.disc([f.x(now), of_line(n).y(v)], 5.0 * z, l.colour);
                 }
             }
         }
@@ -162,7 +191,8 @@ impl<Act: Clone> Show<'_, Act> {
         let feels = grown(plot, 4.0 * z);
         self.zone(id, feels, if pick.is_some() { Does::Year { from, to, x: plot.x, w: plot.w } } else { Does::Tells }, None);
         if !bare && self.pointed_at(feels) {
-            self.read_out(g, &f, unit, line_high);
+            let units: Vec<Unit> = std::iter::once(unit).chain(right.iter().map(|r| r.3)).collect();
+            self.read_out(g, &fields, &units, line_high);
         }
     }
 
@@ -313,8 +343,10 @@ impl<Act: Clone> Show<'_, Act> {
     }
 
     /// What every line says in the year under the pointer.
-    fn read_out(&mut self, g: &Graph, f: &Field, unit: Unit, high: f32) {
+    fn read_out(&mut self, g: &Graph, fields: &[Field], units: &[Unit], high: f32) {
         let z = self.z;
+        let f = &fields[0];
+        let of_line = |n: usize| on_scale(g, n).min(fields.len() - 1);
         let Some(p) = self.hand.at else { return };
         // The nearest day on which something is known.
         let wanted = f.day(p[0]);
@@ -340,9 +372,9 @@ impl<Act: Clone> Show<'_, Act> {
             };
             let Some(v) = value else { continue };
             if !g.stacked {
-                self.pen.disc([x, f.y(v)], 5.0 * z, l.colour);
+                self.pen.disc([x, fields[of_line(n)].y(v)], 5.0 * z, l.colour);
             }
-            said.push((l.colour, l.name.clone(), self.words.number(v as f64, unit), v));
+            said.push((l.colour, l.name.clone(), self.words.number(v as f64, units[of_line(n)]), v));
         }
         if said.len() > READ_OUT {
             // The largest ones, in their old order.
@@ -411,15 +443,18 @@ pub(crate) fn value_at(l: &GraphLine, day: Day) -> Option<f32> {
     if day.0 - p.0.0 > 370 { None } else { p.1 }
 }
 
-/// The least and the most of everything that is drawn.
-fn ends_of(g: &Graph, f: &Field) -> Option<(f32, f32)> {
+/// Which scale a line stands on, 0 being the one on the left.
+fn on_scale(g: &Graph, line: usize) -> usize { g.stands_on.get(line).copied().unwrap_or(0).min(g.right.len()) }
+
+/// The least and the most of everything that is drawn on one scale.
+fn ends_of(g: &Graph, f: &Field, scale: usize) -> Option<(f32, f32)> {
     let mut ends: Option<(f32, f32)> = None;
     let mut take = |v: f32| {
         if v.is_finite() && !(g.by_ratio && v <= 0.0) {
             ends = Some(ends.map_or((v, v), |(lo, hi)| (lo.min(v), hi.max(v))));
         }
     };
-    for l in &g.lines {
+    for (_, l) in g.lines.iter().enumerate().filter(|(n, _)| on_scale(g, *n) == scale) {
         for p in f.within(&l.points, |p| p.0) {
             if let Some(v) = p.1 {
                 take(v);
@@ -427,7 +462,7 @@ fn ends_of(g: &Graph, f: &Field) -> Option<(f32, f32)> {
         }
     }
     // The shade belongs to the picture only where there is a line in it.
-    if let Some(s) = &g.shade {
+    if let Some(s) = g.shade.as_ref().filter(|_| scale == 0) {
         for p in f.within(&s.points, |p| p.0) {
             take(p.1);
             take(p.2);

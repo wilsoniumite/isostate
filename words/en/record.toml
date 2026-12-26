@@ -713,7 +713,7 @@
 "measure.wages_share" = "Wages in income"
 "tip.measure.wages_share" = "Of everything that people have to live on, the part that is wages. The rest comes from their own trade or land, from rents, from shares and as relief."
 "measure.in_use" = "Works in use"
-"tip.measure.in_use" = "Of what the works and mines that stand could make, the part that they do make. Each counts for the hands it has when all of it runs. Ruins are left out."
+"tip.measure.in_use" = "Of what the works and mines that stand could make, the part that they do make. Each counts for the worth of what it could make. Ruins are left out."
 
 "measure.money_base" = "Coin (M0)"
 "tip.measure.money_base" = "All the silver, copper and gold in purses, drawers and tills, those of banks among them. The notes of banks are only promises of it, and are left out."
@@ -790,4 +790,4 @@
 "like.investment_share" = "ours has mending and what councils and the state build in it"
 "like.homes_begun" = "ours counts houses over a whole year, theirs homes at the pace of one month"
 "like.own_roof" = "ours counts people and not homes"
-"like.in_use" = "ours counts works and mines by their hands"
+"like.in_use" = "ours has every workshop in it, theirs only industry"

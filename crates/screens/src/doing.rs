@@ -362,6 +362,25 @@ impl State {
                 self.puts.insert("settings.language.said".to_string(), said);
                 self.spoken = (self.tongues.all)(&self.shelf.folder);
             }
+            Act::LookUp(series) => {
+                for old in ["figures.over", "figures.by", "figures.said"] { self.puts.remove(old); }
+                self.puts.insert("figures.first".to_string(), series);
+                self.act(Act::Show(Side::Figures));
+            }
+            Act::WriteFigures => {
+                let sheet = self.game_ctx().map(|c| crate::pages::lookup::sheet(&c));
+                if let Some((name, text)) = sheet {
+                    let folder = self.shelf.folder.join("figures");
+                    let file = folder.join(safe(&format!("{name}.csv")));
+                    let done = std::fs::create_dir_all(&folder).and_then(|_| std::fs::write(&file, text));
+                    let said = match done {
+                        Ok(()) => Said::new("figures.written").with(Arg::Name(file.display().to_string())),
+                        Err(why) => Said::new("figures.not_written").with(Arg::Name(why.to_string())),
+                    };
+                    let said = self.say(&said);
+                    self.puts.insert("figures.said".to_string(), said);
+                }
+            }
             Act::Typed(field, text) => {
                 if let Some(run) = &mut self.run {
                     match field.as_str() {
