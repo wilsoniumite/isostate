@@ -1391,7 +1391,7 @@
 "tip.money.banks" = "What is not lent out."
 "money.still" = "Coin that lies still"
 "tip.money.still" = "Coin that nobody has touched for a year. What people keep in a drawer is not counted, nor what banks have in the till."
-"money.still.little" = "{0} of all coin. The rest goes from hand to hand."
+"money.still.little" = "{0} of all coin. Most of that is what every house keeps in hand for the next weeks."
 "money.still.much" = "{0} of all coin. It buys nothing and is lent to nobody, so others earn less. See whose it is and what they wait for."
 "money.notes" = "Notes that go from hand to hand"
 "tip.money.notes" = "Paper of banks, with which people pay as they do with coin. It comes on top of the coin there is, and banks owe all of it."

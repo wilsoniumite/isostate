@@ -17,8 +17,8 @@ use record::At;
 use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
-/// From this part of all the coin on the page says that much of it lies still: a word for the reader, and nothing goes by it.
-const STUCK: f64 = 0.05;
+/// From this part of all the coin on the page says that much of it lies still. Up to a sixth are the weeks' wages that every house has in hand. A word for the reader, and nothing goes by it.
+const STUCK: f64 = 0.2;
 
 /// Coin that people were paid, by what it was paid for, and the purses, by the year.
 pub(crate) struct Sums {

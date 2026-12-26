@@ -659,8 +659,9 @@ fn on_trust() -> Result<String, String> {
 /// of all the coin so, and more of it a year later, then something asks for coin and does nothing with it, as building sites, power stations and
 /// the menders' yards did, one after the other. An alarm and no rule of the game. And whoever mends roofs has masters who live by it, and mends some.
 fn coin_goes_round() -> Result<String, String> {
-    /// From this part of all coin on it is no trifle.
-    const A_TRIFLE: f64 = 0.03;
+    /// From this part of all coin on it is no trifle. A house that pays its hands every Saturday has some weeks' wages in hand all the year round: of farms, merchants and
+    /// works these are up to six in a hundred each. The menders' yards of old had seventeen in the fifth year.
+    const A_TRIFLE: f64 = 0.1;
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
     let yards = |w: &World| -> [usize; 3] {
