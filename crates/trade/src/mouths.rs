@@ -11,7 +11,7 @@
 //! reckoned, for all that met that day:
 //!
 //! * what it is **worth** in a town to those who use it there: what they paid ([`WareLine::use_paid`]), and more where some of them went without
-//!   and had offered more; less the waiting and the rot until all is used that lies there already or is on the road and that will not be
+//!   and had offered more, but no more than what was left on the stalls would have cost them; less the waiting and the rot until all is used that lies there already or is on the road and that will not be
 //!   needed before there is new corn;
 //! * and what it can **fetch** there at the most: that, or what it is worth in any other town, as far as news has come from it, less the way there.
 //!
@@ -83,6 +83,9 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
             judging::would_pay(Some(offers?), l.was(costs))?.0
         }
     };
+    // Where some was left on the stalls everybody who uses it could have had more of it for that, and did not want it. What was paid in the spring, when every new
+    // printer fitted out his shop, says nothing any more in autumn.
+    let pays = pounds(l.next).map_or(pays, |left| pays.min(left));
     // What lies there, for how many weeks that is, and when there is more. What stands in shops is sold when it is sold.
     let (lies, until) = match board.off_land(town, good) {
         Some(x) => (x.lies as f64, x.until as f64),
