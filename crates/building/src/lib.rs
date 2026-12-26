@@ -225,6 +225,10 @@ impl Building {
             (m.town, m.purse, goods.iter().map(each).sum::<f64>(), m.a_year, goods.iter().max_by(|a, b| each(a).total_cmp(&each(b))).map(|g| g.0))
         }).collect()
     }
+    /// Of all that was wanted of the menders of a town in a year: what was done of it, and what was left undone for want of goods, of hands, and of coin in the owner's purse. The four are one.
+    pub fn yards_done(&self) -> Vec<(TownId, [f64; 4])> {
+        self.menders.iter().map(|m| { let [all, goods, hours, coin] = m.closed.map(|x| x / m.closed[0].max(1e-9)); (m.town, [if all > 0.0 { 1.0 - goods - hours - coin } else { 0.0 }, goods, hours, coin]) }).collect()
+    }
     /// What each site waits for: the good that holds it up, the pounds that it has still to lay out, whether it stands still, and whether
     /// its purse could pay for the next two weeks. For `iso-run stuck`.
     pub fn waiting(&self, look: &Look) -> Vec<(ProjectId, TownId, Option<GoodId>, f64, bool, bool)> {

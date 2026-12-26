@@ -8,7 +8,7 @@
 //!
 //! **An owner pays for what has been done.** At the beginning he gives what the stuff costs that is to be had, and a master who has nothing in hand asks
 //! the first weeks' wages of him too. The rest is asked for week by week as it goes in. A tile that nobody makes is asked for in the market and not of
-//! him: his roof lacks it, and he keeps his coin. An order on which nothing goes on is closed, and what he gave for it goes back to him.
+//! him: his roof lacks it, and he keeps his coin. What he gave for stuff that has not come goes back to him, and an order on which nothing goes on is closed.
 //!
 //! What goes in is reckoned at what it costs on that day. What prices take from the yard beside that it puts on its bills until its masters have again in
 //! hand what they need; what they leave over is theirs.
@@ -128,6 +128,9 @@ pub struct Menders {
     pub crafts: Vec<(TradeId, f64)>,
     /// Pounds that went home to the masters in the last year, gliding.
     pub home: f64,
+    /// Of what was wanted in the last year and is closed, gliding: all of it, and what was left undone for want of goods, for want of hands and because its owner could not pay. Weighed
+    /// as in [`Order::whole`].
+    pub closed: [f64; 4],
     pub serial: u32,
 }
 
@@ -170,6 +173,7 @@ impl Menders {
             let old = self.orders.remove(i);
             self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
+            self.counts(&old);
         }
         let left = self.goods_left();
         let spare = |g: GoodId| (look.books.has(yard, g).to_f64() - left.iter().find(|x| x.0 == g).map_or(0.0, |x| x.1)).max(0.0);
@@ -194,7 +198,8 @@ impl Menders {
         let mut o = Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: a.what, owner: a.owner, from, goods, hours, costs, whole, done: 0.0, told: 0.0, paid: 0.0, comes_to: 0.0, owes: 0.0, years: a.years, sounder: a.sounder, rows: a.rows };
         // Nobody orders what he cannot pay in the end.
         let can = (prices::may_spend(look, a.owner, from).to_f64() / (costs * on_top)).min(1.0);
-        if can < LEAST_PART { return; }
+        if can < LEAST_PART { return self.unpaid(whole); }
+        self.unpaid((1.0 - can) * o.whole);
         o.less(can);
         // A master who has something in hand pays the hands himself until the week is done.
         let lacks = (Self::in_hand(look, self.a_year + o.costs) - self.own(look)).max(0.0);
@@ -211,6 +216,14 @@ impl Menders {
         self.orders.push(o);
     }
 
+    fn unpaid(&mut self, much: f64) { (self.closed[0], self.closed[3]) = (self.closed[0] + much, self.closed[3] + much); }
+
+    /// An order is closed: what became of it.
+    fn counts(&mut self, o: &Order) {
+        let left: [f64; 3] = [o.whole, o.goods.iter().map(|g| g.left * g.each).sum(), o.hours.iter().map(|h| h.left * h.each).sum()];
+        for (all, one) in self.closed.iter_mut().zip(left) { *all += one; }
+    }
+
     /// What was given for an order and has not been used goes back.
     fn gives_back(&self, o: &Order, purse: PurseId, tray: &mut Tray) {
         let back = Coin::from_f64(o.his());
@@ -223,6 +236,7 @@ impl Menders {
         if let Some(i) = self.offers.iter().position(|o| o.tag == which) {
             let mut o = self.offers.remove(i);
             let share = (coin / o.owes).min(1.0);
+            self.unpaid((1.0 - share) * o.whole);
             if share >= LEAST_PART { if share < 1.0 { o.less(share); } }
             (o.paid, o.owes) = (coin, 0.0);
             // For next to nothing nobody comes; but he has paid that, and it goes back when the order is closed.
@@ -352,7 +366,7 @@ impl Menders {
         let weekday = look.day.of_week() as u64 == self.key.0 % 7;
         if weekday {
             self.jobs.retain(|j| stands(look, me, j));
-            for x in [&mut self.a_year, &mut self.home] { *x *= 1.0 - 1.0 / WEEKS_IN_YEAR; }
+            for x in [&mut self.a_year, &mut self.home].into_iter().chain(&mut self.closed) { *x *= 1.0 - 1.0 / WEEKS_IN_YEAR; }
             self.crafts.iter_mut().for_each(|c| c.1 *= 1.0 - 1.0 / WEEKS_IN_YEAR);
             self.closes(look, tray, purse);
             done = self.mend(look, tray, yard);
@@ -450,17 +464,22 @@ impl Menders {
         done
     }
 
-    /// Orders that are done leave the row, and so do those with which nothing goes on. Whoever owes something for last week is asked again.
+    /// Orders that are done leave the row, and so do those with which nothing goes on. Whoever owes something for last week is asked again. Where the hands have done what they can and the
+    /// tiles have not come for some weeks the owner has his coin back, and need not think of it; the yard goes on asking for them, and he pays when they are on his roof. After a year,
+    /// or when he orders the next year's mending, that is over too.
     fn closes(&mut self, look: &Look, tray: &mut Tray, purse: PurseId) {
         let (waits, lies) = (look.given(&given::MENDERS_WEEKS) as i32 * 7, look.given(&given::ORDER_LIES) as i32 * 7);
         let mut over = Vec::new();
         self.orders.retain(|o| {
             let idle = look.day - o.went_on;
-            let gone = o.owes <= 0.0 && o.is_done() || idle > if o.owes > 0.0 || o.waits_for_goods() { waits } else { lies };
+            let gone = o.owes <= 0.0 && o.is_done() || idle > if o.owes > 0.0 { waits } else if o.waits_for_goods() { calendar::DAYS_IN_YEAR } else { lies };
             if gone { over.push(o.clone()); }
             !gone
         });
+        let idle: Vec<Order> = self.orders.iter_mut().filter(|o| look.day - o.went_on > waits && o.owes <= 0.0 && o.waits_for_goods() && o.his() > 0.0).map(|o| { let was = o.clone(); o.paid = o.comes_to; was }).collect();
+        for o in &idle { self.gives_back(o, purse, tray); }
         for o in &over { self.gives_back(o, purse, tray); }
+        for o in &over { self.counts(o); }
         for o in self.orders.iter().filter(|o| o.owes > 0.0) {
             tray.book(self.party(), o.tag, BookAct::Pay { from: o.from, to: purse, most: Coin::from_f64(o.owes), why: mending(look) });
         }
@@ -527,6 +546,7 @@ impl Building {
             a_year: 0.0,
             crafts: Vec::new(),
             home: 0.0,
+            closed: [0.0; 4],
             serial: 0,
         });
         self.fresh.push(id);

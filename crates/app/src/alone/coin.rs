@@ -463,9 +463,9 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
             println!("     {:<15}in a month lent {:.0}, offered {:.0}, asked for in vain at that rate {:.0} and at the old one {:.0}; at {:.4}", format!("{kind:?}").to_lowercase(), w.sold.to_f64(), w.offered.to_f64(), w.unmet.to_f64(), w.short.to_f64(), w.going.or(w.slow).map_or(f64::NAN, Price::to_f64));
         }
     }
-    println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most");
-    for (town, purse, needs, a_year, waits) in world.yards_wait() {
-        println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()));
+    println!("\nThe menders' yards: pounds in the purse, for stuff still to be bought for what they were paid for, paid to them in a year, and what they wait for most; and of all that wanted mending in that year, in 100, what was done, and what was not for want of goods, of hands and of coin");
+    for ((town, purse, needs, a_year, waits), (_, [done, goods, hands, coin])) in world.yards_wait().into_iter().zip(world.yards_done()) {
+        println!("  {:<18}{:>10.0}{:>10.0}{:>10.0}  {:<20}{:>5.0}{:>5.0}{:>5.0}{:>5.0}", world.board().towns.get(town).map_or("", |t| t.name.as_str()), purse.map_or(0.0, |p| world.books().coin(p).to_f64()), needs, a_year, waits.map_or("", |g| facts.goods[g].name.as_str()), 100.0 * done, 100.0 * goods, 100.0 * hands, 100.0 * coin);
     }
     Ok(())
 }

@@ -66,6 +66,7 @@ impl Building {
                         number("building.card.orders", m.orders.len() as f64, Unit::Count),
                         number("building.card.mended_a_year", m.a_year, Unit::PoundsAYear),
                         number("building.card.coin", m.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()), Unit::Pounds),
+                        number("building.card.done_of_it", if m.closed[0] > 0.0 { 1.0 - m.closed[1..].iter().sum::<f64>() / m.closed[0] } else { 1.0 }, Unit::Share),
                         number("building.card.held", m.held(), Unit::Pounds),
                         number("building.card.went_home", m.home, Unit::PoundsAYear),
                         Block::Links { term: Word::new("building.card.masters"), to: look.books.owners(m.party()).into_iter().filter_map(|o| if let Party::Group(g) = o.1 { Some((Thing::Group(g), None)) } else { None }).collect() },

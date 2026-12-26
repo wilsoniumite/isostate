@@ -142,6 +142,8 @@
 "tip.building.card.menders" = "A shop of master masons and carpenters. An owner pays for the slates beforehand and for the work when it is done."
 "building.card.masters" = "Its masters"
 "tip.building.card.masters" = "Families that live by the work of the yard. They take home what it does not need."
+"building.card.done_of_it" = "Of what wanted mending, done"
+"tip.building.card.done_of_it" = "The rest was left undone, for want of slates and timber, of hands, or of coin in the owner's purse. Owners pay only for what was done."
 "building.card.held" = "Paid beforehand by owners"
 "tip.building.card.held" = "Coin for slates and timber that have not been bought yet. If nobody can bring them it goes back."
 "building.card.went_home" = "Went home to the masters"
