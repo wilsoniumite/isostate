@@ -298,6 +298,8 @@ base::givens! { pub GIVENS:
     BY_A_MASTER = 2.0, "ratio", Chosen, "a guess: surgeons were bound for seven years where a doctor of medicine studied for three or four";
     /// How much more the town where somebody has studied, or grew up, draws him than any other where he would live as well.
     KNOWS_PEOPLE = 0.25, "share", Chosen, "a guess: friends, teachers, a first customer";
+    /// Of the students who have too little to eat where they study, the part that goes home to eat in a week.
+    HOME_TO_EAT = 0.25, "share", Chosen, "a guess: most of them within two months, for he writes first and waits for what comes";
     /// Months of school in a year.
     SCHOOL_MONTHS = 10.0, "months", Unchecked, "from memory";
     /// The age from which hardly anybody begins a trade that takes more than two years.

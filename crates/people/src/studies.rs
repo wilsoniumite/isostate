@@ -14,8 +14,9 @@
 //!
 //! Students are a group of people like any other ([`LivesOn::Study`]), one for each ten years of
 //! birth in a town, whatever they study. Who of them came from which family, for what and since
-//! when is kept beside it ([`Study`]), because it is the family that pays, week by week. If it
-//! falls into want its student comes home without his trade.
+//! when is kept beside it ([`Study`]), because it is the family that pays, week by week. What the law
+//! promises on top comes by the month, and seldom all of it: while it has not come the family sends that
+//! too. If the family falls into want, or he himself has too little to eat there, he comes home without his trade.
 //!
 //! **Where there are fewer places than students, whoever came first has one.** If a few teachers
 //! were shared out among everybody, all of them would learn a little and nobody would ever finish.
@@ -107,7 +108,7 @@ impl Studies {
     /// Where one can study today, and for how much. A university is known by the places it offers.
     pub fn look_about(&mut self, look: &Look, kit: &Kit, faces: &[Face]) {
         self.universities.clear();
-        let grant = look.board.effects.to(None, "law.university_paid", None).unwrap_or(0.0).clamp(0.0, 1.0);
+        let grant = granted(look);
         if let Some(h) = kit.schools[STUDY] {
             let ware = kit.goods[h as usize].ware;
             for (n, f) in faces.iter().enumerate().filter(|(n, f)| f.alive && f.bare > 0.0 && *n < look.board.wares.rows()) {
@@ -125,6 +126,9 @@ impl Studies {
         }
     }
 }
+
+/// The part of a student's living that the law pays.
+fn granted(look: &Look) -> f64 { look.board.effects.to(None, "law.university_paid", None).unwrap_or(0.0).clamp(0.0, 1.0) }
 
 /// Months of study that a group of students would buy in a year.
 pub(crate) fn months_wanted(look: &Look, g: &Group) -> f64 { g.grown_ups() as f64 * look.given(&SCHOOL_MONTHS) }
@@ -173,8 +177,9 @@ impl People {
         let Some(home) = self.group(g.home) else { return };
         let n = (g.n[0] + g.n[1]) as f64;
         let each = g.to.fees + g.to.living * (1.0 - g.to.grant);
-        // A quarter of a year goes in the trunk.
-        let coin = Coin::from_f64(each * n / 4.0).min(home.last_coin.at_least_none());
+        // A quarter of a year goes in the trunk, also of what the law will pay: it pays by the month, and late. When only the family's own part went
+        // along, ninety thousand students of 1990 came to their towns with not a pound for bread, and ate nothing until the state knew of them.
+        let coin = Coin::from_f64((g.to.fees + g.to.living) * n / 4.0).min(home.last_coin.at_least_none());
         let to = Kind { town: g.to.town, lives: LivesOn::Study, trade: None, born: decade(g.born) };
         let mut p = Pass::from(home, to, PassWhy::Studies);
         (p.grown, p.skill, p.learnt, p.school, p.childhood, p.coin) = (vec![Cell { born: g.born, n: g.n, ..Cell::default() }], 0.0, [0.0; 2], g.school, g.childhood, coin);
@@ -211,6 +216,7 @@ impl People {
         // Months that each group has paid for, and what is left of them once those who came before
         // have had theirs.
         let mut paid_for: Vec<(GroupId, f64)> = Vec::new();
+        let grant = granted(look);
         for (i, s) in all.iter_mut().enumerate() {
             (s.home, s.group) = (self.now(s.home), self.now(s.group));
             // Of those who live together some may have died, and nobody noted whose they were.
@@ -232,14 +238,25 @@ impl People {
             let years = look.day.years_since(s.since);
             let home = self.group(s.home);
             let want = home.is_none_or(|h| h.poor || h.body < 1.0);
+            // And whoever has too little to eat there goes home to eat.
+            let starves = there.body < 1.0 && there.hungry_months > 0.0;
             let luck = look.luck(home.map_or(there.key, |h| h.key), "called home").nth(i as i64);
             if s.had >= s.needs {
                 done.push((*s, true));
                 s.n = [0; 2];
-            } else if years > 2.0 * s.needs as f64 + 1.0 || s.waited > 1.0 || (want && luck.happens(1.0 / 26.0)) {
+            } else if years > 2.0 * s.needs as f64 + 1.0 || s.waited > 1.0 || (want && luck.happens(1.0 / 26.0)) || (starves && luck.happens(look.given(&HOME_TO_EAT))) {
                 done.push((*s, false));
                 s.n = [0; 2];
             } else if let (Some(from), Some(to)) = (home.and_then(|h| h.purse), there.purse) {
+                // What a year costs there by now, and not what it cost when he went. And what the law has promised and has not paid: he writes home when
+                // he has less than a month to live on.
+                if let Some(f) = self.faces.get(s.at.index()).filter(|f| f.bare > 0.0) {
+                    let living = cost::student_lives(look, f.bare, f.room);
+                    // Nobody pays for a place where none is to be had.
+                    let fees = self.studies.universities.iter().find(|u| u.town == s.at).map_or(0.0, |u| u.fees);
+                    let short = there.last_coin.to_f64() < living * there.grown_ups() as f64 / 12.0;
+                    s.each = (fees + living * if short { 1.0 } else { 1.0 - grant }) as f32;
+                }
                 let most = Coin::from_f64(s.each as f64 * s.heads() as f64 * WEEK);
                 if from != to && most.is_some() { tray.book(Party::Group(s.home), TAG_KIN, BookAct::Pay { from, to, most, why: Why::Relief }); }
             }
