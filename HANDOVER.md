@@ -59,11 +59,10 @@ a workflow of its own: a builder, then a second pair of eyes that tries to refut
 before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
 their branches are not merged, their brief is.
 
-**State of 25 December, half past ten in the evening.** 0.15.0 is out. The week's usage stood at some 94 in 100, renewed on 31 December;
-Stella expects some on Sunday, 27 December. **One builder is still at work: `own_measure`** (row 0f, the piece that matters most): copy `D:/WS/isostate-work/copies/own-measure`, branch `piece/own-measure`, tags `ready/own-measure-N`; after it a second reader. If it was cut off, its commits
-stand: read them, take main in, prove with `prove2.sh NAME late1` (all parts side by side, some half an hour), then merge. It touches how everybody lives, so walk through both beginnings after it (`scratch/manager/look014/walk.txt` and `look0141/walk.txt`), and give it a version of its own.
-After that, in this order: towns that hardly grow (G9), the works of a later year that stand idle within a quarter (G3), `true_sums` (G8), the investigation of row 0g (why an hour makes no more in 1799 than in 1750), `pages_sorted` (G7), and the great looking-around (G11) before
-Stella's big playtest, which begins when the features list is done.
+**State of 26 December, five in the morning.** 0.16.0 is out: matter that is never lost (`matter_stays`), menders who are masters and coin that goes to banks (`nothing_stuck`), built in one night without a second reader, at Stella's wish. The week's usage stood at 95 in 100, renewed on 31 December; Stella expects some on Sunday, 27 December.
+**One builder is at work: `figures`** (row G15, a page like the public economic data she knows; copy `D:/WS/isostate-work/copies/figures`, tags `ready/figures-1` and `-2`, by eight o'clock). Merge it, smoke tests, a walk, and a small version. **Finished and not merged: `piece/own-measure`** (both readers through; better for 1750, but a start in 1900 grows worse after its third year,
+see the end of its second reader's report in the task output w8579gfuj, and later starts open with a third more people): understand 1900 first, take main in, then a version of its own. Then: what the banks do over decades (ten countries to 1780 lie in `scratch/manager/night`: planet 5 with luck 2 had food at eleven times its price where 0.15.0 had six; many banks break on loans to
+merchants), a field that is let again every week (`nothing_stuck.md`), towns that hardly grow (G9), the works of a later year (G3), a game that says what goes wrong (G13), `true_sums` (G8), row 0g, the worlds to try things on, `pages_sorted` (G7), and the great looking-around (G11) before Stella's big playtest. She plays 0.16.0 herself: read what she says into `.claude/reports/`.
 
 A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` before removing one.
 
@@ -75,7 +74,7 @@ December: "don't pace yourself at all on this. Go full speed", and wind down onl
 
 ## Versions
 
-**0.15.0** (tag `v0.15.0`, commit `535b8bc0`, 25 December, late in the evening) is the newest: most people get enough to eat, and new land can be played. **0.14.0** (tag `v0.14.0`, commit `a20ead8f`, that afternoon): masters in their own shops, and towns that keep their people. 0.13.0 (tag `v0.13.0`, commit `c036c418`, that morning) was the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
+**0.16.0** (tag `v0.16.0`, commit `d86997a8`, 26 December, before dawn) is the newest. Before it **0.15.0** (tag `v0.15.0`, commit `535b8bc0`, 25 December, late in the evening): most people get enough to eat, and new land can be played. **0.14.0** (tag `v0.14.0`, commit `a20ead8f`, that afternoon): masters in their own shops, and towns that keep their people. 0.13.0 (tag `v0.13.0`, commit `c036c418`, that morning) was the first in which people really eat, and the first for Mac and Linux as well. No person has played the Mac or the Linux one: say so where they are offered.
 Pushing `main` and putting out versions needs no asking (Stella, 24 December: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you."); no commit that is on GitHub is
 rewritten, and nothing there is deleted.
 
