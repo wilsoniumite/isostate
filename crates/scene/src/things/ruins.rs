@@ -49,9 +49,6 @@ fn heaps(b: &mut Bench, here: &Here) {
             _ => 1.0,
         };
         let left = seen::steps(tonnes * towns_own / 1.4);
-        let many = (left / 3000.0).ceil().clamp(1.0, 7.0);
-        let wide = (left / many / (0.3 * steep)).cbrt().clamp(2.0, 45.0);
-        let ring = |at: Spot| Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
         let own = luck(h.key, "a heap");
         let most = h.stuffs.iter().zip(facts.stuffs.all.rows()).max_by(|a, b| a.0.total_cmp(b.0)).map_or("", |x| x.1.name.as_str());
         let ink = match most {
@@ -63,17 +60,30 @@ fn heaps(b: &mut Bench, here: &Here) {
             "sand" | "glass" => Ink::Sand,
             _ => Ink::Gravel,
         };
-        let whole = geo::Bounds::of(&[0, 1, 2, 3].map(|k| h.at.step(maths::TAU * k as f64 / 4.0, 3.5 * wide * LARGE)));
+        let largest = (left / (0.3 * steep)).cbrt().clamp(2.0, 26.0);
+        let whole = geo::Bounds::of(&[0, 1, 2, 3].map(|k| h.at.step(maths::TAU * k as f64 / 4.0, 4.0 * largest * LARGE)));
         if !whole.meets(&b.bounds) { continue; }
+        // Not on a road and not in a yard: where there is no room for a large one there are several small ones, further round.
         let near = Around::of(here, &whole);
-        // Not on a road and not in a yard: beside the first one, and then in a second ring round it.
-        let spots = std::iter::once(h.at).chain((0..18).map(|k| h.at.step(maths::TAU * (k as f64 / if k < 6 { 6.0 } else { 12.0 } + own.unit()), wide * LARGE * if k < 6 { 0.9 } else { 1.8 })));
-        let free = |at: &Spot| near.is_free_ring(here.sight, &ring(*at), &all_of) && land.tract_at(*at).is_some_and(|t| !land.tracts[t].is_water());
-        for (n, at) in spots.filter(free).take(many as usize).enumerate() {
-            let (n, foot) = (n as i64, ring(at));
+        let mut lie: Vec<(Spot, f64)> = Vec::new();
+        let mut rest = left;
+        for wide in [largest, 0.6 * largest, 0.35 * largest].into_iter().filter(|w| *w >= 2.0) {
+            let ring = |at: Spot| Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
+            let spots = std::iter::once(h.at).chain((1..40).map(|k| h.at.step(k as f64 * maths::TAU * 0.381_966 + maths::TAU * own.unit(), 0.62 * wide * LARGE * (k as f64).sqrt())));
+            for at in spots {
+                if rest <= 0.0 || lie.len() >= 8 { break; }
+                if lie.iter().any(|l| l.0.far(at) < 0.42 * (l.1 + wide) * LARGE) { continue; }
+                if !near.is_free_ring(here.sight, &ring(at), &all_of) || !land.tract_at(at).is_some_and(|t| !land.tracts[t].is_water()) { continue; }
+                rest -= 0.3 * steep * wide * wide * wide;
+                lie.push((at, wide));
+            }
+        }
+        for (n, (at, wide)) in lie.into_iter().enumerate() {
+            let foot = Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
             if !touches(b, &foot.0) { continue; }
             b.taken.push((foot, GroundInk::Scree));
-            Item::new(PieceWhat::Heap { ink, wide: dm(wide, 2.0) }, at, own.nth(n).between(0.0, maths::TAU), Thing::Heap(id)).turn(turn_of(own.nth(n))).put(b);
+            let own = own.nth(n as i64);
+            Item::new(PieceWhat::Heap { ink, wide: dm(wide, 2.0) }, at, own.between(0.0, maths::TAU), Thing::Heap(id)).turn(turn_of(own)).put(b);
         }
     }
 }
