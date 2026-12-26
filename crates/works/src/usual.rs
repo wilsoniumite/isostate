@@ -130,7 +130,7 @@ pub struct OldYear {
     rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
-    /// By town and good: pounds for a measure of what is made, by the ways in which the plan makes it ([`Plan::made_at`]).
+    /// By town and good: pounds for a measure of current and gas, by the ways in which works make them there ([`Plan::made_at`]).
     made_at: Vec<Vec<f64>>,
     pub harvests: Harvests,
 }
@@ -321,7 +321,7 @@ impl OldYear {
 
     pub fn owners_have(&self) -> f64 { self.owners }
 
-    /// Pounds for a measure of each good in each town, as it is made in this plan. Nought for what is not made, and cannot be sent there.
+    /// Pounds for a measure of what comes by wire or pipe alone, in each town, as works make it there in this plan. Nought for all else.
     pub fn made_at(&self) -> &[Vec<f64>] { &self.made_at }
 
     /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
@@ -884,27 +884,19 @@ impl<'a> Plan<'a> {
         (0..self.look.facts.goods.len()).into_par_iter().flat_map_iter(one).collect()
     }
 
-    /// What a measure of each thing that is made comes to in each town, by the ways in which it is made there, on the mean of what comes by each
-    /// of them; and no more than in the next town, with the cart. Current out of a dam costs next to nothing, and there is only so much of it, so
-    /// the price is made by those who burn coal.
+    /// What a measure of current, gas and whatever else comes by wire or pipe alone costs in each town in which works make it, on the mean of what comes by each of the ways in which
+    /// they do. Current out of a dam costs next to nothing, and there is only so much of it, so the price is made by those who burn coal. Nought for everything else.
     fn made_at(&self) -> Vec<Vec<f64>> {
-        let (look, goods) = (self.look, self.look.facts.goods.len());
+        let goods = &self.look.facts.goods;
         let one = |t: usize, g: usize| {
             let much = self.y.make[t][g];
-            if much <= 0.0 || self.felled[g] > 0.0 || self.off_the_land[g] { return 0.0; }
+            if much <= 0.0 || !matches!(goods[GoodId::new(g)].travels, Travels::Wire | Travels::Pipe) { return 0.0; }
             let parts = self.parts(t, g, much);
-            let (sum, all) = parts.iter().filter(|p| p.0.dam.is_none()).fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
+            let works = parts.iter().filter(|p| p.0.dam.is_none() && matches!(p.0.place, Place::Plant(_)));
+            let (sum, all) = works.fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
             if all > 0.0 { sum / all } else { 0.0 }
         };
-        let own: Vec<Vec<f64>> = (0..self.towns()).into_par_iter().map(|t| (0..goods).map(|g| one(t, g)).collect()).collect();
-        let cart = tonne_km(look, self.asks) * look.given(&WINDS) / 1000.0;
-        let comes = |t: usize, g: usize| {
-            if !self.sent[g] { return own[t][g]; }
-            let weighs = look.facts.goods[GoodId::new(g)].weight_t;
-            let least = (0..self.towns()).filter(|u| own[*u][g] > 0.0).map(|u| own[u][g] + self.at[u].far(self.at[t]) * cart * weighs).fold(f64::INFINITY, f64::min);
-            if least.is_finite() { least } else { 0.0 }
-        };
-        (0..self.towns()).map(|t| (0..goods).map(|g| comes(t, g)).collect()).collect()
+        (0..self.towns()).into_par_iter().map(|t| (0..goods.len()).map(|g| one(t, g)).collect()).collect()
     }
 
     /// Tonnes and kilometres on the roads out of each town in a year.

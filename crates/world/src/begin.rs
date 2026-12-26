@@ -212,7 +212,7 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 /// How far the plan has got: for how much a hectare is let in each town, by the steps of the stair; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
 /// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
-/// country it costs there, by the ways in which it is made ([`World::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
+/// country it costs there, if it cannot be sent ([`World::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
 struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
@@ -494,11 +494,11 @@ impl World {
         least
     }
 
-    /// What is made fetches in each town what it costs there, by the ways in which the plan makes it.
+    /// Current and gas fetch in each town what they cost there, by the ways in which works make them there ([`works::OldYear::made_at`]).
     ///
-    /// The first prices are those of the cheapest way in the whole country ([`World::put_worth`]), and hardly any works goes by that way, or has its coal at the pit's
-    /// mouth. In 1900 current stood at what it cost beside the coal mine. In the other towns it cost twice that, so on the first morning two power stations in three stood
-    /// still, and with them within weeks whoever lacked current; and a mill that spun at a tenth more than the best way made nothing either, since a run did not pay.
+    /// The first prices are those of the cheapest way in the whole country ([`World::put_worth`]), with coal at the mouth of the pit. In 1900 current stood in every town at what it
+    /// cost beside the coal mine. Where wood and peat were burnt for it, it cost twice that, so on the first morning two power stations in three stood still, and with them within
+    /// weeks whoever lacked current.
     fn put_made(&mut self, dearer: &[Vec<f64>], fetch: &[Option<f64>]) {
         self.board.day = self.board.day + 1;
         for (t, row) in dearer.iter().enumerate() {
@@ -517,7 +517,9 @@ impl World {
     fn made_dearer(&self, year: &works::OldYear, dearer: &mut [Vec<f64>], fetch: &[Option<f64>], wanted: &[f64]) -> f64 {
         let (mut off, mut all) = (0.0, 0.0);
         for (t, (row, costs)) in dearer.iter_mut().zip(year.made_at()).enumerate() {
-            for (g, times) in row.iter_mut().enumerate().filter(|(g, _)| fetch[*g].is_none() && costs[*g] > 0.0) {
+            for (g, times) in row.iter_mut().enumerate() {
+                // What nobody makes there any more has the price of the country again, and not the last that it had.
+                if fetch[g].is_some() || costs[g] <= 0.0 { *times = 1.0; continue; }
                 let Some(now) = self.board.wares[(TownId::new(t), self.facts.find.good_ware[GoodId::new(g)])].price.map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
                 let step = maths::ln(costs[g] / now);
                 *times *= maths::exp(step * LAST);
