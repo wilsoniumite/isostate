@@ -28,7 +28,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
             board::put_would_have(&mut board.would_have, TownId(t as u32), board::Users::Farms, would_have);
         }
     }
-    held::post(f, night.givens, board);
+    held::post(f, night.facts, night.givens, board);
     board.floods.clone_from(&f.floods);
     board.carries.clone_from(&f.carries);
     board.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();

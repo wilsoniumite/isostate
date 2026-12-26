@@ -235,7 +235,7 @@ impl House {
         let s = &mut self.shelves[at];
         s.buys = true;
         s.sells = (uses * share) as f32;
-        s.worth = price.to_f64() as f32;
+        s.worth = crate::mouths::as_far_as_used(&l, price.to_f64()) as f32;
     }
 
     /// Now and then something is tried that is sold at home and that nobody has offered over

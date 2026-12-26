@@ -1137,13 +1137,22 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 // ---------------------------------------------------------------- the board
 
-pub(crate) fn post(f: &Fields, givens: &Givens, board: &mut board::Board) {
+pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board: &mut board::Board) {
     board.holdings.clear();
-    board.off_land = Table::from_vec(f.towns.iter().map(|tf| {
-        let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).filter(|((_, least), lies)| **least > 0.0 || lies.weeks > 0.0).map(|((g, least), lies)| board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32 }).collect();
+    let a_week = 7.0 / calendar::DAYS_IN_YEAR as f64;
+    let wares = &board.wares;
+    let off_land: Vec<Vec<board::OffLand>> = f.towns.iter().enumerate().map(|(t, tf)| {
+        let line = |good: GoodId| (t < wares.rows()).then(|| &wares[(TownId(t as u32), facts.find.good_ware[good])]);
+        let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).enumerate().filter(|(_, ((_, least), lies))| **least > 0.0 || lies.weeks > 0.0).map(|(k, ((g, least), lies))| {
+            // Where nobody uses any there is no telling for how many weeks it is, and there is what lies in the stores.
+            let much = if lies.weeks.is_finite() { lies.weeks * tf.goes.get(k).map_or(0.0, |x| x.max(0.0) as f64) * a_week } else { 0.0 };
+            let much = much.max(line(*g).map_or(0.0, |l| l.stored.to_f64()));
+            board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, lies: much as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32 }
+        }).collect();
         list.sort_unstable_by_key(|x| x.good);
         list
-    }).collect());
+    }).collect();
+    board.off_land = Table::from_vec(off_land);
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);

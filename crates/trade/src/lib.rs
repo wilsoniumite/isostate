@@ -46,6 +46,7 @@ mod ice;
 mod legs;
 mod looking;
 mod manger;
+mod mouths;
 mod purses;
 mod rivals;
 mod sack;
@@ -304,6 +305,7 @@ impl Trade {
             if let Some(row) = self.common.rests.get_mut(town) { *row = rests; }
         }
         self.common.ask_at_inns(look);
+        self.common.how_far(look);
     }
 
     fn sweep(&mut self, look: &Look) {
@@ -732,6 +734,7 @@ impl Part for Trade {
                 (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
             }
         }
+        mouths::post(&self.common, night, board);
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());

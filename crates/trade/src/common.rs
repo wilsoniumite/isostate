@@ -3,6 +3,7 @@
 
 use crate::given::*;
 use crate::legs::{Homeward, Inn, Leg};
+use crate::mouths::as_far_as_used;
 use crate::seasons::Seasons;
 use base::*;
 use board::{LivesOn, Look, WareLine};
@@ -112,6 +113,8 @@ pub(crate) struct Common {
     /// anew every morning; where there is none yet it is reckoned when somebody asks.
     #[serde(skip)]
     pub asked: Vec<Vec<Option<Box<crate::legs::Asked>>>>,
+    /// The cheapest way from each town to all others, over whatever towns lie between ([`crate::mouths`]).
+    pub far: Table<TownId, Vec<crate::mouths::Far>>,
     /// What stands beside what on the stalls, and what each town used of all of it in the last month. Made anew every morning.
     #[serde(skip)]
     pub beside: crate::beside::Beside,
@@ -432,11 +435,13 @@ pub(crate) fn letters_until(look: &Look, from: TownId, to: TownId) -> Day {
 /// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
 /// market had none he hears what those offered who went home without, and reckons with the middle between that and what it
 /// costs to have by now in his own town, like everybody ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
-/// all, whatever people remember of one.
+/// all, whatever people remember of one. And never more than it can bring to somebody who uses it, there or further on: what was paid
+/// beyond that was paid by merchants who looked at one another ([`crate::mouths`]).
 pub(crate) fn goes_for(look: &Look, own: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
-    if l.price.is_some() { return l.going.or(l.price).map(Price::to_f64); }
-    if l.turned_away.is_some() { return judging::would_pay(l.keenest(), l.was(cost::to_have(look, own, good))).map(|w| w.0); }
-    l.going.map(Price::to_f64)
+    let goes = if l.price.is_some() { l.going.or(l.price).map(Price::to_f64) }
+        else if l.turned_away.is_some() { judging::would_pay(l.keenest(), l.was(cost::to_have(look, own, good))).map(|w| w.0) }
+        else { l.going.map(Price::to_f64) };
+    goes.map(|g| as_far_as_used(l, g))
 }
 pub(crate) fn price_of(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     line(look, town, look.facts.ware(Ware::Good(good))).price.map(Price::to_f64).filter(|p| *p > 0.0)

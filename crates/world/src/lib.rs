@@ -96,6 +96,7 @@ mod parts;
 mod old_debts;
 pub mod purses;
 mod standing;
+pub mod echo;
 pub mod unmet;
 mod wares;
 pub mod weighed;

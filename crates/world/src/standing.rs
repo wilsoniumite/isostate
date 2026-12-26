@@ -208,7 +208,7 @@ fn house(s: &Stall, luck: Chance) -> (Vec<Struck>, Met) {
     }
     let again = Amount::from_f64(again);
     let lacks = Amount((wanted - there * ONE).max(0));
-    (struck, Met { price, sold: again, unmet: Amount::NONE, kept: Amount::NONE, to_keep: Amount::NONE, short: lacks.min(again), offered: Amount((there - let_out) * ONE) + again, next: None, turned_away: None })
+    (struck, Met { price, sold: again, unmet: Amount::NONE, kept: Amount::NONE, to_keep: Amount::NONE, short: lacks.min(again), offered: Amount((there - let_out) * ONE) + again, ..Met::default() })
 }
 
 /// Who works for whom at one stall, and what a usual month there looks like.
@@ -252,8 +252,7 @@ fn bring_together(s: &Stall, wage: Price, luck: Chance) -> (Vec<Struck>, Met) {
         to_keep: Amount::NONE,
         short: Amount((wanted - sold).max(0)),
         offered: Amount(there - sold + again),
-        next: None,
-        turned_away: None,
+        ..Met::default()
     };
     (struck, met)
 }

@@ -488,6 +488,21 @@ pub struct WareLine {
     /// merchant's shelf (`market::TO_KEEP`).
     pub kept: Amount,
     pub to_keep: Amount,
+    /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and no merchant who
+    /// means to sell it again. What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
+    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those of them offered in
+    /// earnest who went without.
+    pub to_use: Amount,
+    /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
+    pub use_usual: Amount,
+    pub use_paid: Option<Price>,
+    pub use_offer: Option<Price>,
+    /// What another load of it is worth to those who use it here: what they pay, less the waiting and the rot until all that lies here already and is on its
+    /// way is used up. And what it can bring here at the most, to them or to those who use it in another town, less the way there, as far as
+    /// news has come from it (`trade::mouths`). A merchant who asks what a sack fetches goes by no more than that: the last price may have been
+    /// paid by one who hoped to sell it to the next. None where nobody can say yet who uses it.
+    pub worth: Option<Price>,
+    pub fetches: Option<Price>,
     /// The cheapest source not needed, and what those offered in earnest who went without. The first
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
@@ -905,6 +920,8 @@ pub struct OffLand {
     /// in all the year round so many as a stock of it should last.
     pub weeks: f32,
     pub until: f32,
+    /// And how many measures that is, all barns, ricks and stores together.
+    pub lies: f32,
     /// Weeks from one harvest of it to the next; nought for what comes in all the year round.
     pub every: f32,
     /// What the fields of the town are to bear in a year, as they are sown or meant to be sown, with what will be left over of the last, beside what goes in a

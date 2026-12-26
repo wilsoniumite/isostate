@@ -225,12 +225,16 @@ pub const TRUST_FIRST: i32 = 2;
 /// Beside one of the three: what he comes for is to lie somewhere, against a week in which there is none or until somebody asks
 /// for it, and nothing stands still and nobody goes hungry this week if he does not get it ([`Meeting::to_keep`]).
 pub const TO_KEEP: i32 = 4;
+/// And beside that: he has no use for it himself and means to sell it again, here or elsewhere. What he gives says what he believes that
+/// others will give him, and nothing of what it is worth to anybody.
+pub const TO_SELL: i32 = 8;
 
 impl Bid {
     /// Of goods alone, and so is the next: for all else `days` are days.
     pub fn is_to_keep(&self) -> bool { self.days & TO_KEEP != 0 }
+    pub fn is_to_sell(&self) -> bool { self.days & TO_SELL != 0 }
     /// Which of the three it is.
-    pub fn pays(&self) -> i32 { self.days & !TO_KEEP }
+    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,6 +300,10 @@ pub struct Meeting {
     /// anything, it is all that was wanted.
     pub short: Amount,
 }
+
+/// What those offered in earnest who went without and would have used it themselves, each as far as the coin goes that he has left: as
+/// [`Meeting::turned_away`], but without whoever only means to sell it again. `had` says what each bid got, and what of that was paid today.
+pub fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> Option<Price> { meet::use_in_vain(bids, had) }
 
 /// Sources from the cheapest up, buyers from the keenest down, until they meet.
 ///
