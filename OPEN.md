@@ -24,6 +24,8 @@ each in the code first: some were done by their owner in the same hour.
   - What a man with a handcart moves is from memory, and so is the ox behind a drill (it is derived from the draught of each beast, like the carts').
   - Farmers with a dear beast keep about half of the young to breed from, whatever the price, since the worth of a mare follows the price of her foals. So a shortage lasts for some years longer than it should.
   - Carts fall to two thirds in ten years on planets 5 and 7 and go for two to four times what they cost to make. Not looked into.
+  - The alarm of `iso-run coin` still finds one: rock salt stood in Eelbridge (planet 5, luck 1) for 18 months at 454 times its cost, and china clay goes for 500 to 600 times its cost in single years on planet 7 with luck 2. A works that has
+    all but one small thing for a run gives what the whole run leaves over for that thing (`works/market_day.rs`, `holds_up`), which is true for one week and is told to the country as the price. Nobody asked yet why no one digs them.
   - Salt stands at 100 to 180 times its cost in Stella's region from the sixties on, and is sold by the sixty tonnes a month: nobody makes enough of it. That is a want and no crumb, and was not looked into.
   - Camels go for 15 to 25 times what the sums say that one costs to rear, a few a month. The sums leave out most of the keep of a mother.
   - The alarm of `iso-run check` lives two years, and the old program passes it: it took a dozen years to run away. In long lives `iso-run coin` says at the end what stood so for a year. The memory of prices has a test of its own (`world/wares.rs`).
