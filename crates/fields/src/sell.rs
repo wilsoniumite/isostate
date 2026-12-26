@@ -85,6 +85,9 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     tf.bound = (soon - comes).max(0.0) as f32;
 }
 
+/// A hair more than one's own bid: enough that the two never meet.
+const MORE_THAN_BID: f32 = 1.001;
+
 #[allow(clippy::too_many_arguments)]
 fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, weekday: u8, out: &mut Tray) {
     let who = Party::Farms(town);
@@ -127,8 +130,10 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
             };
             for (amount, least) in asks.asks(look.givens) { offer(amount, least); }
         }
-        // And that not for less than they would give for more of it.
-        if buys.is_none_or(|w| w < tf.held_at[k]) { offer(held, tf.held_at[k] as f64); }
+        // And that for what it is worth to them, whoever asks: a farmer who would give a hundred pounds for one more horse parts
+        // with one from the plough for a thousand. Always for more than they would give themselves, or they would sell to one another. As long as
+        // nobody who looked for another beast had one for sale, a town full of horses sold a hundredth of one in a week, and that for thousands.
+        offer(held, buys.map_or(tf.held_at[k], |w| tf.held_at[k].max(w * MORE_THAN_BID)) as f64);
         // For more than it would bring in the ground a farmer lets even the seed go. Not while he looks
         // for more of it himself, or he would sell it to himself for whatever he would give; and not
         // before he has reckoned what it is worth to him, in his first week.

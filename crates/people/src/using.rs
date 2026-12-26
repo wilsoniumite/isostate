@@ -54,7 +54,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         if stock[h] > 0.0 && k.lasts > 0.0 {
             for &(slot, much) in &k.uses {
                 need[slot as usize] += stock[h] * much;
-                worth[slot as usize] += stock[h] * much * town.shelf.bears(ctx, h, slot).unwrap_or(f64::INFINITY);
+                worth[slot as usize] += stock[h] * much * town.shelf.bears(ctx, g, h, slot);
             }
         }
     }
