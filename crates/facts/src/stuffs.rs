@@ -170,6 +170,10 @@ impl Stuffs {
         let part = needs.iter().zip(&has).enumerate().filter(|(e, (n, _))| ![C, S, N, REST].contains(e) && **n > 0.0).map(|(_, (n, h))| (h.max(0.0) / n).min(1.0)).fold(1.0, f64::min);
         let tonnes: f64 = same.iter().sum();
         for (l, s) in left.iter_mut().zip(&same) { *l -= s * part; }
+        // Some of it went in as another stuff than it comes out: what is left is reckoned anew from its elements.
+        let mut falls = Falls { here: NOTHING, air: NOTHING, soil: NOTHING, nowhere: NOTHING };
+        self.laid_down(self.bare(left), &mut falls);
+        for (n, l) in left.iter_mut().enumerate() { *l = falls.here[n] + falls.air[n] + falls.nowhere[n]; }
         let mut rest = NOTHING;
         for (n, x) in left.iter().enumerate().take(self.all.len()) { if *x > 0.0 && self.all[StuffId::new(n)].kind == StuffKind::Solid { rest[n] = *x; } }
         let there: f64 = rest.iter().sum();

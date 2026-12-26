@@ -245,7 +245,9 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     if ripe > 0.0 {
         w.lines[n].ripening.retain(|r| r.0 > look.day);
         let of = times(&w.lines[n].sum.takes, ripe);
-        tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why: Why::Made, rest: books::Rest::OutOf(of) });
+        // Peat that was cut in May has dried by July: it was dug, and only what was used up in digging it had been in hand.
+        let why = if recipe.digs.is_some() { Why::Dug } else { Why::Made };
+        tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why, rest: books::Rest::OutOf(of) });
         fresh += ripe * out;
     }
     let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;

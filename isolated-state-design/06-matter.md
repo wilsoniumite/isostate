@@ -125,7 +125,49 @@ A works is made the same way, from bricks, timber, iron and hours ([8](08-buildi
 
 **Size.** A furnace twice as wide, high and deep holds eight times as much, and has four times the wall to build and to lose heat through. One person minds a large vat as easily as a small one. So great works are cheaper by the tonne in steel, glass, chemicals and power, and hardly at all in tailoring. No rule adds a bonus for being large.†
 
-**Scrap.** An old boiler is iron and an old wire is copper. Both are sold again, at some loss. After three generations of iron, a region can make much of its steel from scrap.†
+**Scrap.** ([Matter stays](#matter-stays) has the rest of it.) An old boiler is iron and an old wire is copper. Both are sold again, at some loss. After three generations of iron, a region can make much of its steel from scrap.†
+
+## Matter stays
+
+"We want to be accounting like our physics. So matter should never get locked up. Like, it might sit in the ruins, but the only
+reason it should sit in the ruins is because it's expensive to get the stuff out. It shouldn't be impossible [...] When you're
+recycling something, you will always get 100% of the matter back, but not necessarily 100% of the effort that went into like
+forming it into a nice window." (Stella, 26 Dec 2026)
+
+**The law.** Matter is neither made nor lost. Whatever is dug, reaped, built, worn, burnt or given up is afterwards somewhere, as so
+many tonnes of so many stuffs: in a good, in walls, on a heap, in the ground, the soil, the water or the air. What is lost is
+order: first the shape (a window), then the stuff (glass among bricks and mortar), then its purity (iron as rust in the soil, coal as
+gas in the air). Getting it back can always be done, and costs the more hours, heat and carting the more order is gone. So
+nothing is forbidden and nothing is for nothing. A thing lies there as long as a new one is cheaper.
+
+**Stuffs.** Some forty of them (`facts/nature/stuffs.toml`: wood, iron, rust, brick, glass, lime, ash, dung ...), each so many
+parts of fourteen elements. A few goods are said to be one of them, an ore is what its minerals say, and everything else is
+what went into it: a plough is iron and wood because its recipes take iron and wood, and a pipe is lead in one town and
+elm in the next. Nobody writes down what a new machine is made of.
+
+**Heaps.** Every town has its rubbish, every works its tip, every bed its bank, every ruin its rubble. Each lies on somebody's ground, who
+has a part of the price of what is taken out. Kettles fall to pieces and come back as scrap and as rust. Houses that come down leave
+their bricks, beams and doors: as many still whole as were sound and survive the crowbar, the rest as what they are made of. Meals and dung go to
+the fields, smoke to the air, salt to the rivers. Iron rusts, wood rots, fresh lime is limestone again after a year or two.
+
+**One rule for the way back.** A heap is dug like an ore. The share of a stuff in it is its grade, its depth is nought, and it has a
+road to the market like a mine. One tonne of rubble takes some hours to turn over, so a tonne of something that is a hundredth of
+it takes a hundred times as many: the line on which the prices of metals lie from iron to gold, and those of what is won from the air and the sea
+(Sherwood's plot, from memory †). No list says what can be won back. What comes out is what went before the finished thing: broken brick
+for floors and roads and never clay, limestone where there was mortar, broken glass that melts sooner than sand, scrap, rags, firewood. Lead, tin
+and copper in slag want a fire besides. A door that still hangs in its frame is an ore of doors, and a rich one. A loom that still
+runs is sold as a loom when its mill is cleared.
+
+**In life.** Mining at Laurion began again in 1864 with the slag that the Athenians had left, for the lead and silver still in it. Roman bricks
+stand in churches. The dust yards of London sorted ashes for the brickmakers. When four flats were taken down by hand at Riverdale in 1997 a
+window took half an hour, and half of all hours went into pulling nails and sorting (read in summaries, not in the report).
+
+**The ledger.** `iso-run matter --ledger` draws up fourteen elements in every place, at the beginning and now. It closes, since every
+run in the books says where the rest of it goes. What a recipe gives beyond what goes into it stands in a row of its own, *nowhere*, with the good
+it happened at: that is a fault in the facts, and some are left.
+
+**Left out.** Saltpetre and explosives are counted by weight alone, as used up into air and ground. Spent fuel is a heap that nobody
+works. Nobody wins nickel, chromium or tungsten back out of a mixture, which is less than the law asks.
 
 ## Several goods from one run
 
