@@ -14,6 +14,10 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Merchants who sell to one another** (26 December, seen by printing who bids). Rye on planet 7 (small, luck 1) goes from 4 to 800 pounds a tonne within half a year and stays there, while nobody uses it (half a tonne a year in Greyclearing, 430 on offer) and barns fill with it: every
+  buyer is a merchant, who reckons with what it fetches in the next town (`common::goes_for`), where every buyer is a merchant too. How *much* a town wants they reckon without one another (`Common::wanted`), what it *fetches* there they do not. Farmers see the price and may sow for it. Not mended.
+* **Forty grams of cabbage** (26 December): a price as a power law of what is wanted has a buyer at any price, so the last vegetables of a season went for 80,000 pounds a tonne in grams. Whoever buys something to eat now buys a whole pound of it, out of what he has for that want until his next trip (`Shelf::takes_whole`). They end
+  near 1,200 (planet 7, small, luck 1); what homes use is the same with and without, on planets 5 and 7 for three years.
 * **A horse at a mad price** (26 December, `mad_prices`; a horse cost 618,791 pounds in Stella's country of 1826). Six causes, each by itself no small thing: farms that looked for one more horse offered none of
   theirs at any price; nineteen of twenty foals were killed for the hide, because all teams that could be had out of a yard counted as unsold; the old country had a third too few mares; feed and teams were
   held at 1.7 times the price of the day; a coach's horse was worth what coaches cost, which is their horses; and drills and hoes could be drawn by horses alone, so a horse was worth the spade beside ten thousand

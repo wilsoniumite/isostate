@@ -182,6 +182,8 @@ pub(crate) struct HomeGood {
     pub heal: Option<u16>,
     /// Tonnes of one measure on a cart. Nought for what walks, or comes by wire or pipe.
     pub tonnes: f64,
+    /// Of what is eaten, the least that one home takes away with it, in measures: one whole, or a pound of what is weighed. Nought for all else.
+    pub piece: f64,
     /// Hours of hands at home before a measure of it can be eaten: corn that has to be ground.
     pub by_hand: f64,
     /// It grows on the land.
@@ -336,6 +338,12 @@ impl Kit {
             if let Some(n) = always { first = n; }
             let runs = !g.uses.is_empty() || eaten || matches!(g.travels, Travels::Never | Travels::Pipe);
             let home = g.serves.iter().any(|s| Some(s.0) == home_things);
+            let piece = match g.measure {
+                // For a coat one saves for months, for a dish nobody does.
+                _ if !eaten || g.lasts_years > 0.0 || g.weight_t <= 0.0 => 0.0,
+                facts::Measure::Piece => 1.0,
+                _ => serves.iter().filter(|s| s.1 > 0.0).map(|s| wants[s.0].enough * 7.0 / 365.0 / s.1).fold(givens.get(&LEAST_WEIGHED_T) / g.weight_t, f64::min),
+            };
             goods.push(HomeGood {
                 good: id,
                 ware: all.ware(Ware::Good(id)),
@@ -361,6 +369,7 @@ impl Kit {
                 heals_by,
                 heal,
                 tonnes: on_a_cart(g),
+                piece,
                 by_hand,
                 grown: grown[id.index()],
                 smoked: if g.smoked { g.weight_t * 1000.0 } else { 0.0 },
