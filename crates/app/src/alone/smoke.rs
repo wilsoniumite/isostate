@@ -58,6 +58,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
     Smoke { name: "an ironworks that did better than its founder's sums makes others think of one, and of anything else a little less", run: a_success_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
+    Smoke { name: "nothing stands for a year at a hundred times what it costs to make while hardly any of it is sold", run: no_mad_prices },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -720,6 +721,25 @@ fn masters() -> Result<String, String> {
     if home <= 0.0 { return Err("no master took anything home".to_string()); }
     if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
     Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
+}
+
+/// The alarm that was missing when a horse cost 618,791 pounds and forty to rear. It is no test of prices, which may be what they like where somebody buys
+/// and sells: it asks whether anything has run away with nobody there to stop it.
+fn no_mad_prices() -> Result<String, String> {
+    const YEARS: i32 = 2;
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    let facts = setup.facts.clone();
+    let first = super::worth::prices_of(&world, &setup)?;
+    let mut alarm = super::dear::Alarm::default();
+    for _ in 0..YEARS * calendar::DAYS_IN_YEAR {
+        let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        if done.month_end { alarm.month(&world, &facts, &first); }
+    }
+    let mad = alarm.since(&world, &facts, 12);
+    if !mad.is_empty() { return Err(mad.join("\n")); }
+    let dearest = super::dear::stands(&world, &facts, &first).into_iter().next().ok_or("nothing is sold")?;
+    Ok(format!("after {YEARS} years the dearest beside its cost is {} at {:.0} times that", facts.goods[dearest.good].name, dearest.times()))
 }
 
 /// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other

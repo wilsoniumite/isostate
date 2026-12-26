@@ -148,8 +148,14 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         // On its feet one brings the price, if somebody takes it: when more stand at the market than are sold, fewer are driven there next week and
         // the others are killed at home; and more again when all of them went. Where the knife makes more of it all but a few are killed. But whatever brings so much
         // alive that it pays to wait for the one buyer in ten is not killed for its hide: so it went with nearly every young horse, at a hundred times what the hide brought.
-        let line = line(look, town, all.ware(Ware::Good(lay.goods[herd.good as usize])));
-        let goes = line.filter(|l| l.offered.is_some()).map_or(1.0, |l| (l.sold.to_f64() / l.offered.to_f64()).min(1.0));
+        //
+        // Those that stand there are what of this lies unsold in the farmers' own yards, and not all that anybody has on offer: a team can be had out of any yard for what it
+        // saves there, and so can a merchant's horse for twice the price. As long as those were counted, one in a hundred of them was sold, and nineteen foals in twenty were
+        // killed for the hide in a country that had no horses left and gave a hundred pounds for one.
+        let k = herd.good as usize;
+        let sold = line(look, town, all.ware(Ware::Good(lay.goods[k]))).map_or(0.0, |l| l.sold.to_f64());
+        let unsold = (tf.store.map_or(0.0, |s| look.books.has(s, lay.goods[k]).to_f64()) - tf.hold[k] as f64).max(0.0);
+        let goes = if unsold > 0.0 { sold / (sold + unsold) } else { 1.0 };
         let few = look.given(&A_FEW_GO);
         let would = if herd.killed.is_empty() || tf.price(herd.good) * goes > yard { 1.0 } else if yard > tf.price(herd.good) { few } else { (tf.on_foot[h] as f64 * goes / look.given(&MOST_GO)).clamp(few, 1.0) };
         tf.on_foot[h] += (would as f32 - tf.on_foot[h]) * A_WEEK;

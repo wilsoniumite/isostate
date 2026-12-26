@@ -187,6 +187,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let mut added = world.books().tally().coin_added.to_f64();
     let last = Day::of(to, Month(0), 1);
     let mut by_the_handful: Vec<String> = Vec::new();
+    let mut alarm = super::dear::Alarm::default();
     let begun = crate::pace::now();
     let mut begins = true;
     while world.today() + 1 < last {
@@ -214,7 +215,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         for h in &done.happenings {
             match h.what { board::What::FirmFounded => y.begun[0] += 1.0, board::What::WorksOpened => y.begun[1] += 1.0, board::What::FirmFailed => y.begun[2] += 1.0, _ => {} }
         }
-        if done.month_end { month(&world, &facts, &mut y); }
+        if done.month_end { month(&world, &facts, &mut y); alarm.month(&world, &facts, &first); }
         if !day.is_year_end() { continue; }
 
         // ---- the year is over
@@ -391,6 +392,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         }
     }
     sheet.print();
+    let mad = alarm.since(&world, &facts, 12);
+    println!("\nStood in a town for a year and longer at more than {:.0} times its cost, with hardly any of it sold: {}", super::dear::MAD, if mad.is_empty() { "nothing".to_string() } else { mad.join("; ") });
     if !by_the_handful.is_empty() { println!("\nWhat was sold at a hundred times the first day's price and more: measures in the year, and for how much\n{}", by_the_handful.join("\n")); }
     let mut let_: BTreeMap<(&str, i32), [f64; 4]> = BTreeMap::new();
     let today = world.today();

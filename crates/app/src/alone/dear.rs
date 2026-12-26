@@ -35,9 +35,7 @@ pub(crate) fn stands(world: &World, facts: &Catalogue, first: &[f64]) -> Vec<Sta
     let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).filter(|t| t.index() < board.wares.rows()).collect();
     let mut out = Vec::new();
     for good in facts.goods.ids() {
-        let mut costs: Vec<f64> = towns.iter().filter(|t| t.index() < board.costs.rows()).filter_map(|t| board.costs[(*t, good)].cost).map(Price::to_f64).filter(|p| *p > 0.0).collect();
-        costs.sort_by(f64::total_cmp);
-        let costs = costs.get(costs.len() / 2).copied().unwrap_or(0.0).max(first.get(good.index()).copied().unwrap_or(0.0));
+        let costs = costs(world, &towns, good, first);
         let (mut sold, mut paid, mut most, mut lies) = (0.0, 0.0, 0.0f64, 0.0);
         for line in towns.iter().map(|t| &board.wares[(*t, facts.ware(Ware::Good(good)))]) {
             lies += line.stored.to_f64();
@@ -48,6 +46,49 @@ pub(crate) fn stands(world: &World, facts: &Catalogue, first: &[f64]) -> Vec<Sta
     }
     out.sort_by(|a, b| b.times().total_cmp(&a.times()).then(a.good.cmp(&b.good)));
     out
+}
+
+/// What costs so much to make in the middle of all towns, or on the first day if that is more.
+fn costs(world: &World, towns: &[TownId], good: GoodId, first: &[f64]) -> f64 {
+    let board = world.board();
+    let mut costs: Vec<f64> = towns.iter().filter(|t| t.index() < board.costs.rows()).filter_map(|t| board.costs[(*t, good)].cost).map(Price::to_f64).filter(|p| *p > 0.0).collect();
+    costs.sort_by(f64::total_cmp);
+    costs.get(costs.len() / 2).copied().unwrap_or(0.0).max(first.get(good.index()).copied().unwrap_or(0.0))
+}
+
+/// For how many months running each good has stood in each town at more than [`MAD`] times its cost, while next to nothing of it was sold there:
+/// less than a hundredth of what lies there, or less than one whole one.
+#[derive(Default)]
+pub(crate) struct Alarm { months: std::collections::BTreeMap<(TownId, GoodId), u32>, pub longest: Vec<(u32, TownId, GoodId, f64)> }
+
+impl Alarm {
+    /// On the last evening of a month.
+    pub fn month(&mut self, world: &World, facts: &Catalogue, first: &[f64]) {
+        let board = world.board();
+        let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).filter(|t| t.index() < board.wares.rows()).collect();
+        let was = std::mem::take(&mut self.months);
+        for good in facts.goods.ids() {
+            let costs = costs(world, &towns, good, first);
+            if costs <= 0.0 { continue; }
+            for town in &towns {
+                let line = &board.wares[(*town, facts.ware(Ware::Good(good)))];
+                let Some(each) = line.going.map(Price::to_f64).filter(|p| *p > MAD * costs) else { continue };
+                if line.sold.to_f64() >= cost::a_whole_one(facts, world.givens(), good).max(0.01 * line.stored.to_f64()) { continue; }
+                let n = was.get(&(*town, good)).map_or(1, |n| n + 1);
+                self.months.insert((*town, good), n);
+                match self.longest.iter_mut().find(|l| l.1 == *town && l.2 == good) {
+                    Some(l) => if n >= l.0 { *l = (n, *town, good, each / costs) },
+                    None => self.longest.push((n, *town, good, each / costs)),
+                }
+            }
+        }
+    }
+    /// Those that stood so for that many months or longer, in words.
+    pub fn since(&self, world: &World, facts: &Catalogue, months: u32) -> Vec<String> {
+        let mut all: Vec<_> = self.longest.iter().filter(|l| l.0 >= months).collect();
+        all.sort_by(|a, b| b.0.cmp(&a.0).then(b.3.total_cmp(&a.3)));
+        all.into_iter().map(|(n, town, good, times)| format!("{} in {} for {n} months, at {times:.0} times its cost", facts.goods[*good].name, world.board().towns.get(*town).map_or("a town that is gone", |t| t.name.as_str()))).collect()
+    }
 }
 
 /// Pounds for a tonne to the next town, in the middle of all towns and in the dearest.
