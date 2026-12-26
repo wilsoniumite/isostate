@@ -57,7 +57,9 @@ fn year(c: &Ctx) -> i32 {
 }
 
 fn name_of(c: &Ctx, s: Series) -> String {
-    let word = c.w(&s.about().word().0);
+    // Two lines that have one word on their maps are told apart here.
+    let own = format!("figures.name.{}", s.about().key);
+    let word = if c.st.words.has(&own) { c.w(&own) } else { c.w(&s.about().word().0) };
     match s.ware { Some(w) => format!("{} · {word}", c.arg(Arg::Ware(w))), None => word }
 }
 

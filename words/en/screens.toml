@@ -2246,6 +2246,9 @@
 "figures.from.carriers" = "from the count of the ways and what passes on them"
 "figures.from.land" = "from the roll of ground and houses"
 
+"figures.name.without_work_share" = "Without work, of all who would"
+"figures.unit.of_good" = "in its own measure"
+"figures.unit.of_good_a_year" = "in its own measure, a year"
 "figures.unit.count" = "number"
 "figures.unit.pounds" = "pounds"
 "figures.unit.pounds_a_year" = "pounds a year"
