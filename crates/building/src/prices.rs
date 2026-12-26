@@ -23,6 +23,10 @@ pub fn good(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     seen.map(|p| p.to_f64()).or_else(|| cost::to_have(look, town, good))
 }
 
+/// What a ware has cost for as long as people remember. By it the parts of a work are weighed against one another: a beam holds up as much of a roof in a year in which
+/// timber is forty times as dear.
+pub fn as_ever(look: &Look, town: TownId, ware: WareId) -> Option<f64> { line(look, town, ware).and_then(|w| w.long.or(w.slow)).map(|p| p.to_f64()).filter(|p| *p > 0.0) }
+
 /// Pounds for an hour of a trade. Everybody asks `cost`, so one question has one answer.
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 { cost::wage(look, town, trade) }
 

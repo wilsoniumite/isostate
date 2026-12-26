@@ -33,7 +33,7 @@ use ways::WayAct;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Minded { Link(LinkId), Site(SiteId), Net(u32), Wall(u32), Houses(StreetId, Party) }
 
-/// So much of something has still to go into an order, and pounds that one of it cost when it was ordered.
+/// So much of something has still to go into an order, and pounds for one of it as it has cost for as long as people remember: by these it is weighed how much of the work is done.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Part<T> { pub of: T, pub left: f64, pub each: f64 }
 
@@ -64,7 +64,9 @@ pub struct Order {
     pub from: PurseId,
     pub goods: Vec<Part<GoodId>>,
     pub hours: Vec<Part<TradeId>>,
-    /// Pounds, all at the prices of the day on which it was ordered: the whole of it, what of that is done, and what of that has been told.
+    /// Pounds that it was to cost by the prices of the day.
+    pub costs: f64,
+    /// The whole of it, what of that is done, and what of that has been told: in pounds as everything has always cost.
     pub whole: f64,
     pub done: f64,
     pub told: f64,
@@ -89,6 +91,7 @@ impl Order {
         self.goods.iter_mut().for_each(|g| g.left *= share);
         self.hours.iter_mut().for_each(|h| h.left *= share);
         self.whole *= share;
+        self.costs *= share;
         self.years *= share as f32;
         self.sounder *= share as f32;
         for r in &mut self.rows {
@@ -165,34 +168,36 @@ impl Menders {
         // Whatever still waits of an older order for the same thing is counted in this one. What he gave for it is his.
         if a.all && let Some(i) = self.orders.iter().position(|o| o.what == a.what && o.owner == a.owner) {
             let old = self.orders.remove(i);
-            self.a_year = (self.a_year - (old.whole - old.done)).max(0.0);
+            self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
         }
         let left = self.goods_left();
         let spare = |g: GoodId| (look.books.has(yard, g).to_f64() - left.iter().find(|x| x.0 == g).map_or(0.0, |x| x.1)).max(0.0);
         // The stuff that he pays beforehand is that which can be brought and does not lie there yet.
-        let (mut goods, mut stuff) = (Vec::new(), 0.0);
+        let (mut goods, mut stuff, mut costs) = (Vec::new(), 0.0, 0.0);
         for (g, n) in &a.needs.goods {
             // What nobody can bring at any price is mended with what there is.
             let Some(each) = prices::good(look, self.town, *g) else { continue };
             let n = n * a.times;
             if n <= CRUMB { continue; }
-            goods.push(Part { of: *g, left: n, each });
+            costs += each * n;
+            goods.push(Part { of: *g, left: n, each: prices::as_ever(look, self.town, look.facts.ware(Ware::Good(*g))).unwrap_or(each) });
             if cost::is_to_be_had(look, self.town, *g) { stuff += each * (n - spare(*g)).max(0.0); }
         }
-        let hours: Vec<Part<TradeId>> = a.needs.hours.iter().map(|(t, h)| Part { of: *t, left: h * a.times, each: prices::wage(look, self.town, *t) }).filter(|h| h.left > CRUMB).collect();
-        let wages: f64 = hours.iter().map(|h| h.each * h.left).sum();
-        let whole = wages + goods.iter().map(|g| g.each * g.left).sum::<f64>();
-        if whole <= 0.0 { return; }
+        let hours: Vec<Part<TradeId>> = a.needs.hours.iter().map(|(t, h)| Part { of: *t, left: h * a.times, each: prices::as_ever(look, self.town, look.facts.ware(Ware::Hours(*t))).unwrap_or_else(|| prices::wage(look, self.town, *t)) }).filter(|h| h.left > CRUMB).collect();
+        let wages: f64 = hours.iter().map(|h| prices::wage(look, self.town, h.of) * h.left).sum();
+        costs += wages;
+        let whole = hours.iter().map(|h| h.each * h.left).sum::<f64>() + goods.iter().map(|g| g.each * g.left).sum::<f64>();
+        if whole <= 0.0 || costs <= 0.0 { return; }
         let on_top = self.on_top(look);
         self.serial = (self.serial + 1) % 50_000;
-        let mut o = Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: a.what, owner: a.owner, from, goods, hours, whole, done: 0.0, told: 0.0, paid: 0.0, comes_to: 0.0, owes: 0.0, years: a.years, sounder: a.sounder, rows: a.rows };
+        let mut o = Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: a.what, owner: a.owner, from, goods, hours, costs, whole, done: 0.0, told: 0.0, paid: 0.0, comes_to: 0.0, owes: 0.0, years: a.years, sounder: a.sounder, rows: a.rows };
         // Nobody orders what he cannot pay in the end.
-        let can = (prices::may_spend(look, a.owner, from).to_f64() / (whole * on_top)).min(1.0);
+        let can = (prices::may_spend(look, a.owner, from).to_f64() / (costs * on_top)).min(1.0);
         if can < LEAST_PART { return; }
         o.less(can);
         // A master who has something in hand pays the hands himself until the week is done.
-        let lacks = (Self::in_hand(look, self.a_year + o.whole) - self.own(look)).max(0.0);
+        let lacks = (Self::in_hand(look, self.a_year + o.costs) - self.own(look)).max(0.0);
         let first = Coin::from_f64((stuff + lacks.min(wages)) * can * on_top);
         if first.is_none() { return self.takes_on(o); }
         o.owes = first.to_f64();
@@ -201,7 +206,7 @@ impl Menders {
     }
 
     fn takes_on(&mut self, o: Order) {
-        self.a_year += o.whole;
+        self.a_year += o.costs;
         for h in &o.hours { put(&mut self.crafts, h.of, h.left); }
         self.orders.push(o);
     }
@@ -221,7 +226,7 @@ impl Menders {
             if share >= LEAST_PART { if share < 1.0 { o.less(share); } }
             (o.paid, o.owes) = (coin, 0.0);
             // For next to nothing nobody comes; but he has paid that, and it goes back when the order is closed.
-            if share < LEAST_PART { o.goods.clear(); o.hours.clear(); o.whole = 0.0; if coin <= 0.0 { return; } }
+            if share < LEAST_PART { o.goods.clear(); o.hours.clear(); (o.whole, o.costs) = (0.0, 0.0); if coin <= 0.0 { return; } }
             self.takes_on(o);
         } else if let Some(o) = self.orders.iter_mut().find(|o| o.tag == which) {
             o.paid += coin;
@@ -250,7 +255,7 @@ impl Menders {
         // What the masters have in hand themselves is a part of the coin that lies there.
         let (coin, lies) = (stuff * 0.5 + work, goods.iter().map(|g| (g.of, Amount::from_f64(g.left * 0.5))).filter(|g| g.1.is_some()).collect::<Vec<_>>());
         let paid = (coin - Self::in_hand(look, self.a_year)).max(0.0);
-        self.orders.push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
+        self.orders.push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(coin) });
         if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand }); }
         let none = (Price::default(), Amount::NONE);
