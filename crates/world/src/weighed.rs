@@ -37,8 +37,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use ways::{PieceWhat, WayAct};
 
 base::givens! { pub GIVENS:
-    /// Kilograms of a thing in a heap below which nobody has ever gone to look for it.
-    WORTH_A_LOOK = 200.0, "kg", Chosen, "a barrow or two";
+    /// Kilograms of a stuff in a heap below which nobody goes to look for it, and of a thing that is still whole.
+    WORTH_A_LOOK = 1000.0, "kg", Chosen, "a cartload";
+    WORTH_A_HAND = 50.0, "kg", Chosen, "a door, or as much as two carry";
     /// Of the clean ore that is broken, the part that the washing floor loses, where ore is lean enough to be
     /// washed. It lies on the bank with the rock.
     WASHED_AWAY = 0.1, "share", Unchecked, "the rest of `matter`'s SAVED";
@@ -81,6 +82,8 @@ pub(crate) struct Ledger {
     spare: BTreeMap<OreId, Vec<BedId>>,
     /// Measures of each good that came out of heaps: in a year, gliding, and ever since.
     won: Vec<[f64; 2]>,
+    /// Pounds for one of each good, on the mean of the towns that sell it; without end where nobody does. Once a month.
+    worth: Vec<f64>,
     /// Tonnes of everything that ever went over the scales.
     moved: f64,
     /// Tonnes that came out of the making of each good and had never gone in.
@@ -337,12 +340,14 @@ pub(crate) struct Walls { pub fell: Vec<Fell>, pub taken_up: Vec<(HeapPlace, f64
 pub(crate) struct Fell { place: HeapPlace, at: Spot, town: Option<TownId>, owner: Party, goods: Vec<Down> }
 
 /// What so many of a build were built of, part by part, and how much of its life each part has before it when it
-/// is so many years old: of each part the way with the material that it shows, or else the one written first.
-pub(crate) fn built_of(facts: &Catalogue, build: BuildId, material: Option<MaterialId>, many: f64, age: f64) -> Vec<Down> {
+/// is so many years old: of each part the way with the material that it shows, or else the one that costs least of what is sold in
+/// the country (`worth`, pounds each). Nobody has a beam of aluminium in his roof because that stands first in the list.
+pub(crate) fn built_of(facts: &Catalogue, worth: &[f64], build: BuildId, material: Option<MaterialId>, many: f64, age: f64) -> Vec<Down> {
     let Some(b) = facts.builds.get(build) else { return Vec::new() };
+    let cost = |w: &facts::PartWay| w.goods.iter().map(|(g, a)| a * worth.get(g.index()).copied().unwrap_or(f64::INFINITY)).sum::<f64>();
     b.parts
         .iter()
-        .filter_map(|p| p.ways.iter().find(|w| material.is_some() && w.material == material).or(p.ways.first()))
+        .filter_map(|p| p.ways.iter().find(|w| material.is_some() && w.material == material).or_else(|| p.ways.iter().min_by(|a, b| cost(a).total_cmp(&cost(b)))))
         .flat_map(|w| w.goods.iter().map(move |(g, a)| Down { good: *g, measures: a * many, sound: if w.years > 0.0 { (1.0 - age / w.years).clamp(0.0, 1.0) as f32 } else { 1.0 } }))
         .collect()
 }
@@ -351,16 +356,16 @@ pub(crate) fn built_of(facts: &Catalogue, build: BuildId, material: Option<Mater
 pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
     let (mut out, mut taken_up, mut fetched) = (Vec::new(), Vec::new(), NOTHING);
     if world.ledger.since.is_none() { return Walls { fell: out, taken_up, fetched }; }
-    let (land, facts, year) = (&world.land, &world.facts, world.day.year());
+    let (land, facts, year, worth) = (&world.land, &world.facts, world.day.year(), world.ledger.worth.as_slice());
     let nearest = |at: Spot| world.board.towns_alive().min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
-    let houses = |h: &land::Houses, count: u32| built_of(facts, h.build, h.material, count.min(h.count) as f64, (year - h.built).max(0) as f64);
+    let houses = |h: &land::Houses, count: u32| built_of(facts, worth, h.build, h.material, count.min(h.count) as f64, (year - h.built).max(0) as f64);
     for (who, _, act) in trays.iter().flat_map(|t| &t.ground) {
         match act {
             GroundAct::Pile { place, at, town, owner, goods } => out.push(Fell { place: *place, at: *at, town: *town, owner: *owner, goods: goods.clone() }),
             GroundAct::TakeUp { place, share } => taken_up.push((*place, share.clamp(0.0, 1.0) as f64)),
             // A family puts it up out of what lies on its ground. What is made, a door or nails, it had bought, and that is in the books.
             GroundAct::House { houses: h, .. } | GroundAct::OnFarm { what: OnFarm::Put(h), .. } if facts.builds.get(h.build).is_some_and(|b| b.own_hands) => {
-                for d in built_of(facts, h.build, h.material, h.count as f64, 0.0) { if facts.find.raw[d.good] { world.board.stuffs.add(&mut fetched, d.good, d.measures); } }
+                for d in built_of(facts, worth, h.build, h.material, h.count as f64, 0.0) { if facts.find.raw[d.good] { world.board.stuffs.add(&mut fetched, d.good, d.measures); } }
             }
             GroundAct::Unhouse { street, build, built, count } => {
                 let Some(s) = land.streets.get(*street) else { continue };
@@ -388,7 +393,7 @@ pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
                 let land::SiteUse::Public(_) = s.what else { continue };
                 let look = look!(world);
                 let Some((build, size)) = world.parts.building.built_there(&look, *site) else { continue };
-                out.push(Fell { place: HeapPlace::Site(*site), at: s.gate, town: s.town, owner: s.holder, goods: built_of(facts, build, None, size, world.day.years_since(s.since)) });
+                out.push(Fell { place: HeapPlace::Site(*site), at: s.gate, town: s.town, owner: s.holder, goods: built_of(facts, worth, build, None, size, world.day.years_since(s.since)) });
             }
             _ => {}
         }
@@ -399,21 +404,21 @@ pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
         let Some(l) = world.ways.links.get(*link).filter(|l| l.closed.is_none()) else { continue };
         let at = l.line.at(l.line.length_m() / 2.0).map_or(l.line.0[0], |m| m.0);
         let Some(town) = nearest(at) else { continue };
-        out.push(Fell { place: HeapPlace::Town(town), at: Spot::default(), town: Some(town), owner: l.owner, goods: way_of(facts, l, !left, world.day.years_since(l.opened)) });
+        out.push(Fell { place: HeapPlace::Town(town), at: Spot::default(), town: Some(town), owner: l.owner, goods: way_of(facts, worth, l, !left, world.day.years_since(l.opened)) });
     }
     Walls { fell: out, taken_up, fetched }
 }
 
-fn way_of(facts: &Catalogue, l: &ways::Link, bridges: bool, age: f64) -> Vec<Down> {
+fn way_of(facts: &Catalogue, worth: &[f64], l: &ways::Link, bridges: bool, age: f64) -> Vec<Down> {
     let kind = &facts.way_kinds[l.kind];
-    let mut goods: Vec<Down> = kind.metre.iter().flat_map(|(b, many)| built_of(facts, *b, None, many * l.length_m * l.lanes.max(1) as f64, age)).collect();
+    let mut goods: Vec<Down> = kind.metre.iter().flat_map(|(b, many)| built_of(facts, worth, *b, None, many * l.length_m * l.lanes.max(1) as f64, age)).collect();
     for p in l.pieces.iter().filter(|_| bridges) {
         let over = match p.what {
             PieceWhat::Bridge => p.by.or(kind.bridge),
             PieceWhat::Viaduct => kind.viaduct,
             _ => None,
         };
-        if let Some(b) = over { goods.extend(built_of(facts, b, p.material, (p.to_m - p.from_m).max(0.0) as f64, age)); }
+        if let Some(b) = over { goods.extend(built_of(facts, worth, b, p.material, (p.to_m - p.from_m).max(0.0) as f64, age)); }
     }
     goods
 }
@@ -438,6 +443,7 @@ impl World {
         let mut kinds = vec![Kind { measures: 0.0, row: vec![0.0; MOST_STUFFS], old: 0.0 }; self.facts.goods.len()];
         for (_, s) in self.books.stores() { for (g, a) in &s.goods { kinds[g.index()].measures += a.to_f64(); } }
         for (g, k) in kinds.iter_mut().enumerate() { k.row = t.row_of([(GoodId::new(g), k.measures)]).to_vec(); }
+        self.ledger.worth = self.what_is_sold();
         now[Account::Walls as usize] = self.stands_by_bill().to_vec();
         now[Account::InHand as usize] = t.row_of(self.parts.works.in_hand()).to_vec();
         let mut ground = NOTHING;
@@ -452,13 +458,13 @@ impl World {
         for (name, share) in EARTH {
             if let Some((id, _)) = t.all.iter().find(|s| s.1.name == name) { now[Account::Soil as usize][id.index()] = earth * share; }
         }
-        self.ledger = Ledger { since: Some(self.day), start: now.clone(), now, start_goods: Vec::new(), start_heaps: vec![0.0; MOST_STUFFS], kinds, won: vec![[0.0; 2]; self.facts.goods.len()], ..Ledger::default() };
+        self.ledger = Ledger { since: Some(self.day), start: now.clone(), now, start_goods: Vec::new(), start_heaps: vec![0.0; MOST_STUFFS], kinds, won: vec![[0.0; 2]; self.facts.goods.len()], worth: std::mem::take(&mut self.ledger.worth), ..Ledger::default() };
         self.ledger.start_goods = self.row_of_goods().to_vec();
         // What old houses had left in the grass before anybody counted.
         let mut fell: Vec<Fell> = Vec::new();
         for (_, s) in self.land.streets.iter().filter(|(_, s)| s.gone.is_none()) {
             for f in &s.fallen {
-                let goods = built_of(&self.facts, f.build, f.material, f.count as f64, (f.fell.year() - f.built).max(0) as f64);
+                let goods = built_of(&self.facts, &self.ledger.worth, f.build, f.material, f.count as f64, (f.fell.year() - f.built).max(0) as f64);
                 fell.push(Fell { place: HeapPlace::Town(s.town), at: Spot::default(), town: Some(s.town), owner: Party::Council(s.town), goods });
             }
         }
@@ -471,6 +477,15 @@ impl World {
             self.ledger.start = self.ledger.now.clone();
         }
         self.month_of_heaps();
+    }
+
+    fn what_is_sold(&self) -> Vec<f64> {
+        let towns: Vec<TownId> = self.board.towns_alive().map(|t| t.0).filter(|t| t.index() < self.board.wares.rows()).collect();
+        self.facts.goods.ids().map(|g| {
+            let ware = self.facts.find.good_ware[g];
+            let (sum, many) = towns.iter().filter_map(|t| { let l = &self.board.wares[(*t, ware)]; l.slow.or(l.going).or(l.price) }).fold((0.0, 0.0), |a, p| (a.0 + p.to_f64(), a.1 + 1.0));
+            if many > 0.0 { sum / many } else { f64::INFINITY }
+        }).collect()
     }
 
     fn row_of_goods(&self) -> Row {
@@ -493,19 +508,42 @@ impl World {
 
     /// What everything that stands is built of, counted anew from the bills of what stands there today.
     pub(crate) fn stands_by_bill(&self) -> Row {
-        let (t, facts) = (&*self.board.stuffs, &*self.facts);
+        let (t, facts, worth) = (&*self.board.stuffs, &*self.facts, self.ledger.worth.as_slice());
         let look = look!(self);
         let mut row = NOTHING;
         let mut add = |list: Vec<Down>| for d in list { t.add(&mut row, d.good, d.measures); };
-        for s in self.land.streets.rows().iter().filter(|s| s.gone.is_none()) { for h in &s.houses { add(built_of(facts, h.build, h.material, h.count as f64, 0.0)); } }
-        for x in self.land.tracts.rows().iter().filter(|x| x.into.is_empty()) { for h in &x.homes { add(built_of(facts, h.build, h.material, h.count as f64, 0.0)); } }
+        for s in self.land.streets.rows().iter().filter(|s| s.gone.is_none()) { for h in &s.houses { add(built_of(facts, worth, h.build, h.material, h.count as f64, 0.0)); } }
+        for x in self.land.tracts.rows().iter().filter(|x| x.into.is_empty()) { for h in &x.homes { add(built_of(facts, worth, h.build, h.material, h.count as f64, 0.0)); } }
         for (id, s) in self.land.sites.iter().filter(|(_, s)| s.gone.is_none()) {
             if !matches!(s.what, land::SiteUse::Public(_)) { continue; }
-            if let Some((build, size)) = self.parts.building.built_there(&look, id) { add(built_of(facts, build, None, size, 0.0)); }
+            if let Some((build, size)) = self.parts.building.built_there(&look, id) { add(built_of(facts, worth, build, None, size, 0.0)); }
         }
-        for (id, l) in self.ways.links.iter().filter(|(_, l)| l.closed.is_none()) { if !self.ways.is_natural(id) { add(way_of(facts, l, true, 0.0)); } }
+        for (id, l) in self.ways.links.iter().filter(|(_, l)| l.closed.is_none()) { if !self.ways.is_natural(id) { add(way_of(facts, worth, l, true, 0.0)); } }
         for (g, n) in self.parts.works.stands(&look) { t.add(&mut row, g, n); }
         row
+    }
+
+    /// Beyond the last houses of a town, on the side on which they end soonest: nobody carts ashes further than he has to. Never into
+    /// the water, unless there is nothing else.
+    fn outside(&self, town: TownId, middle: Spot, key: Key) -> Spot {
+        const SIDES: usize = 12;
+        const BEYOND_M: f64 = 110.0;
+        let built = self.board.towns.get(town).map_or(0.0, |t| t.built_m2.max(0) as f64);
+        let most = 3.0 * maths::sqrt(built / maths::PI) + 200.0;
+        let corners: Vec<Spot> = self.land.streets.rows().iter().filter(|s| s.town == town && s.gone.is_none()).flat_map(|s| s.line.0.iter().copied()).filter(|s| s.far(middle) < most).collect();
+        let turn = Chance::new(self.seed).who(key).why("where the rubbish goes").unit();
+        let side = |k: usize| {
+            let angle = maths::TAU * (k as f64 + turn) / SIDES as f64;
+            let (x, y) = (maths::cos(angle), maths::sin(angle));
+            let (mx, my) = middle.km();
+            // How far the houses go on that side, in a strip as wide as the heap and the yards beside it.
+            let out = corners.iter().map(|c| { let (cx, cy) = c.km(); (((cx - mx) * x + (cy - my) * y) * 1000.0, (((cy - my) * x - (cx - mx) * y) * 1000.0).abs()) }).filter(|c| c.1 < 1.5 * BEYOND_M).map(|c| c.0).fold(0.0, f64::max) + BEYOND_M;
+            let at = middle.step(angle, out);
+            let dry = self.land.tract_at(at).and_then(|t| self.land.tracts.get(t)).is_some_and(|t| !t.is_water()) && self.land.under(at).is_some_and(|u| u.wet == land::Wet::Dry);
+            (dry, out, at)
+        };
+        let all: Vec<(bool, f64, Spot)> = (0..SIDES).map(side).collect();
+        all.iter().filter(|s| s.0).min_by(|a, b| a.1.total_cmp(&b.1)).or(all.first()).map_or(middle, |s| s.2)
     }
 
     /// The heap at a place, laid there today if there was none.
@@ -513,12 +551,9 @@ impl World {
         if let Some(id) = self.ledger.places.get(&place) { return *id; }
         let middle = |t: TownId| self.board.towns.get(t).map(|t| (t.middle, t.key));
         let (at, town, key) = match place {
-            // Outside the last houses, on a side that is the town's own luck.
             HeapPlace::Town(t) => {
                 let (m, key) = middle(t).unwrap_or((at, Key(t.0 as u64)));
-                let turn = Chance::new(self.seed).who(key).why("where the rubbish goes").unit() * maths::TAU;
-                let built = self.board.towns.get(t).map_or(0.0, |t| t.built_m2.max(0) as f64);
-                (m.step(turn, 180.0 + 1.3 * maths::sqrt(built / maths::PI)), Some(t), key)
+                (self.outside(t, m, key), Some(t), key)
             }
             HeapPlace::Works(w) => {
                 let l = self.board.works.get(w);
@@ -547,7 +582,7 @@ impl World {
     fn pile(&mut self, f: Fell) {
         let whole = comes_out_whole(&self.facts);
         let id = self.heap_at(f.place, f.at, f.town, f.owner);
-        let (facts, stuffs) = (std::sync::Arc::clone(&self.facts), std::sync::Arc::clone(&self.board.stuffs));
+        let stuffs = std::sync::Arc::clone(&self.board.stuffs);
         let t = &*stuffs;
         for d in f.goods.iter().filter(|d| d.measures > 0.0) {
             let row = t.row_of([(d.good, d.measures)]);
@@ -719,7 +754,7 @@ impl World {
     /// Once a month: rust, rot and rain; whose each heap is; and what each holds is laid out for whoever digs.
     pub(crate) fn month_of_heaps(&mut self) {
         if self.ledger.since.is_none() { return; }
-        let (facts, stuffs) = (std::sync::Arc::clone(&self.facts), std::sync::Arc::clone(&self.board.stuffs));
+        let stuffs = std::sync::Arc::clone(&self.board.stuffs);
         let t = &*stuffs;
         let whole = |g: GoodId| t.lies_years(g);
         const MONTH: f64 = 1.0 / 12.0;
@@ -765,9 +800,16 @@ impl World {
         for id in self.land.heaps.ids() {
             let owner = self.whose(id);
             self.land.heaps[id].owner = owner;
+            // Where the town is no more it lies in the country of the next one.
+            let h = &self.land.heaps[id];
+            if h.town.is_none_or(|t| self.board.towns.get(t).is_none_or(|t| t.gone.is_some())) {
+                let market = self.land.tract_at(h.at).and_then(|t| self.board.tracts.get(t)).and_then(|t| t.market);
+                self.land.heaps[id].town = market;
+            }
             self.lay_open(id);
         }
         for w in &mut self.ledger.won { w[0] *= 1.0 - MONTH; if w[0] < 1e-9 { w[0] = 0.0; } }
+        self.ledger.worth = self.what_is_sold();
         self.board.matter = self.page_of_matter();
     }
 
@@ -800,7 +842,7 @@ impl World {
     /// Lays a heap out as so many lodes at the surface, one for each thing that could be had of it.
     fn lay_open(&mut self, id: HeapId) {
         let facts = std::sync::Arc::clone(&self.facts);
-        let least = self.givens.get(&WORTH_A_LOOK) / 1000.0;
+        let least = [&WORTH_A_LOOK, &WORTH_A_HAND].map(|g| self.givens.get(g) / 1000.0);
         let h = self.land.heaps[id].clone();
         let all = h.tonnes(&|g| facts.goods[g].weight_t);
         let wide = maths::sqrt((all / self.givens.get(&HEAPED) / maths::PI).max(9.0));
@@ -809,6 +851,7 @@ impl World {
             let (tonnes, grade) = self.lies_of(&h, ore, all).unwrap_or((0.0, 0.0));
             // Nobody has a way of finding it where it is thinner than any way was written for.
             let found = facts.find.made_by[ore.good].iter().any(|r| facts.recipes[*r].digs == Some(ore_id) && facts.recipes[*r].lies.is_some_and(|l| l.holds(0.0, grade)));
+            let least = least[usize::from(ore.old == Some(Old::Whole))];
             let worth = tonnes >= if had.is_some() { 0.1 * least } else { least } && found;
             if !worth {
                 if let Some(bed) = had {

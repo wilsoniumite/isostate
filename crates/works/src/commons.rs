@@ -67,6 +67,8 @@ fn by_hand(look: &Look, lode: &Working) -> Option<f64> {
 pub fn spots(look: &Look, bed: BedId) -> Vec<Spot> {
     let Some(lode) = look.land.beds.get(bed) else { return Vec::new() };
     let middle = lode.edge.middle();
+    // One walks round a heap, and it is the same from every side.
+    if lode.heap.is_some() { return vec![middle]; }
     let inside = lode.edge.0.iter().flat_map(|c| [c.toward(middle, 0.1), c.toward(middle, 0.4)]);
     inside.chain([middle]).filter(|s| lode.edge.holds(*s)).collect()
 }

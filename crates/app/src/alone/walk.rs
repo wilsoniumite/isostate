@@ -81,7 +81,7 @@ const PAGES: [(&str, Page); 9] = [
     ("rules", Page::Rules),
 ];
 /// What the panel holds beside the pages of the rail.
-const SIDES: [&str; 9] = ["area", "story", "chronicle", "making", "graphs", "compare", "notes", "find", "surprise"];
+const SIDES: [&str; 10] = ["area", "story", "chronicle", "making", "matter", "graphs", "compare", "notes", "find", "surprise"];
 
 pub(crate) fn is_outside(page: &str) -> bool { OUTSIDE.contains(&page) }
 
@@ -644,6 +644,11 @@ fn thing(text: &str, sight: &Sight) -> Result<Thing, String> {
             None if let Some(kind) = f.find.way_kind.get(name) => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none() && x.kind == *kind).max_by(|a, b| a.1.length_m.total_cmp(&b.1.length_m)).map(|x| x.0).ok_or_else(|| none("way"))?,
             None => sight.ways.links.iter().filter(|(_, x)| x.closed.is_none()).max_by(|a, b| (a.1.tonnes[0] + a.1.tonnes[1]).total_cmp(&(b.1.tonnes[0] + b.1.tonnes[1]))).map(|x| x.0).ok_or_else(|| none("way"))?,
         }),
+        // By number, or the largest.
+        "heap" => {
+            let weighs = |g: GoodId| f.goods[g].weight_t;
+            Thing::Heap(match number { Some(n) => HeapId(n), None => l.heaps.iter().max_by(|a, b| a.1.tonnes(&weighs).total_cmp(&b.1.tonnes(&weighs)).then(b.0.cmp(&a.0))).map(|h| h.0).ok_or("there are no heaps")? })
+        }
         "bed" => Thing::Bed(BedId(match number { Some(n) => n, None => by_name(name, &mut l.beds.iter().map(|(i, x)| (i.0, f.ores[x.bed.ore].name.clone())), "bed of ore")? })),
         "reach" => Thing::Reach(ReachId(number.unwrap_or(0))),
         "lake" => Thing::Lake(LakeId(number.unwrap_or(0))),

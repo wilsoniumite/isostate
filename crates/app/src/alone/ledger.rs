@@ -83,7 +83,7 @@ fn largest(world: &World, facts: &facts::Catalogue) {
         let mut of: Vec<(f64, &str)> = h.stuffs.iter().zip(facts.stuffs.all.rows()).map(|(x, s)| (*x, s.name.as_str())).collect();
         of.sort_by(|a, b| b.0.total_cmp(&a.0));
         let whole: Vec<String> = h.whole.iter().filter(|w| w.1 > 0.05).map(|(g, n)| format!("{n:.1} {}", facts.goods[*g].name)).collect();
-        println!("  {:>10} t  {:<28} {:?}: {}{}", short(*t).trim(), format!("{:?}", h.place), h.owner, of.iter().take(5).map(|(x, n)| format!("{n} {:.0}%", 100.0 * x / t)).collect::<Vec<_>>().join(", "), if whole.is_empty() { String::new() } else { format!("; whole: {}", whole.join(", ")) });
+        println!("  {:>10} t  {:<28} at {:.2},{:.2}  {:?}: {}{}", short(*t).trim(), format!("{:?}", h.place), h.at.km().0, h.at.km().1, h.owner, of.iter().take(5).map(|(x, n)| format!("{n} {:.0}%", 100.0 * x / t)).collect::<Vec<_>>().join(", "), if whole.is_empty() { String::new() } else { format!("; whole: {}", whole.join(", ")) });
     }
 }
 
