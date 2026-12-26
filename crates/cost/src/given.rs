@@ -190,6 +190,8 @@ base::givens! { pub GIVENS:
     DIGS_TO = 1.5, "times", Chosen, "no market area is round";
 
     // Carriage
+    /// Of what is counted by the tonne nobody sends for less than this. Of what is counted by the piece, for less than one.
+    SACK_T = 0.05, "tonnes", Chosen, "a sack that one man lifts";
     /// Room on a cart for each tonne it can pull. What is bulkier pays for the room.
     CART_M3 = 3.0, "m3 a tonne", Unchecked, "a farm wagon of three tonnes holds about nine cubic metres, from memory";
     /// What it costs to walk a beast along a road, beside carrying its weight.

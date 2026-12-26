@@ -212,7 +212,7 @@ fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // The bars, the doors and the flue, in hours of whoever works there most.
     let Some(trade) = sum.hands.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map(|h| h.0) else { return };
     let hours = line.paid * look.given(&GRATE) / cost::wage(look, w.town, trade).max(1e-9);
-    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, years: 0.0, since: look.day });
+    w.mends.push(Mend { line: n, part: GRATE_PART, share: 0.0, goods: Vec::new(), hours: vec![(trade, hours)], done: 0.0, bears: 1.0, at: Vec::new(), years: 0.0, since: look.day });
     let line = &mut w.lines[n];
     (line.sum, line.fuel) = (sum, Some(fuel));
     if !w.small {

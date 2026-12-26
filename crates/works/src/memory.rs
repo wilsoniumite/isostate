@@ -380,6 +380,9 @@ pub struct Mend {
     /// How many times its price the mending would still be worth, and how many years it will
     /// last.
     pub bears: f64,
+    /// Pounds for a measure of each of its goods on the day on which that was reckoned. By the price of the day it was so many times whatever somebody
+    /// had last paid: a pottery that lacked moulds bid fifty times the price of gypsum in one week and fifty times that in the next, up to 280,000 pounds a tonne.
+    pub at: Vec<(GoodId, f64)>,
     pub years: f64,
     pub since: Day,
 }

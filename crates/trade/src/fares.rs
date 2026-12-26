@@ -376,7 +376,7 @@ pub(crate) fn worn_road(look: &Look, fares: &[Fare]) -> Option<usize> {
 }
 
 /// What carriers ask over the whole region, for the board: the carrier that most of them
-/// send, at the mean of what those ask who send it. A town counts by its people.
+/// send, at the mean by ratio of what those ask who send it. A town counts by its people.
 ///
 /// Or, `at_cost`, what it costs them, without what they ask more while carts are short. That is what a farmer goes by who takes his own corn
 /// and timber to market with his own team.
@@ -408,29 +408,26 @@ pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier], at_cost:
             // Where anybody can carry, those who cannot have no say.
             votes.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.total_cmp(&a.2)).then(a.0.cmp(&b.0)));
             let (carrier, known, _) = votes[0];
-            let mut mean = Rate { carrier, ..Rate::default() };
-            let mut whole = 0.0;
-            for (w, fares) in &ask {
-                let r = &fares[k].rate;
-                if r.carrier != carrier || (r.tonne_km < NO_WAY) != known {
-                    continue;
-                }
-                whole += w;
-                mean.tonne_km += w * r.tonne_km;
-                mean.tonne_m_up += w * r.tonne_m_up;
-                mean.tonne_load += w * r.tonne_load;
-                mean.person_km += w * r.person_km;
-                mean.hours_km += w * r.hours_km;
-                mean.hours_load += w * r.hours_load;
-                mean.weary += w * r.weary.max(1.0);
-                mean.tonne_among += w * r.tonne_among;
-                mean.person_among += w * r.person_among;
-                mean.hours_among += w * r.hours_among;
+            let those: Vec<(f64, Rate)> = ask.iter().map(|(w, fares)| (*w, fares[k].rate)).filter(|(_, r)| r.carrier == carrier && (r.tonne_km < NO_WAY) == known).collect();
+            let whole = those.iter().map(|x| x.0).sum::<f64>().max(1e-9);
+            // By ratio, as people think of prices: one town in which a horse costs what a manor does makes no way dearer in the others.
+            let mean = |of: &dyn Fn(&Rate) -> f64| {
+                if those.iter().any(|(_, r)| of(r) <= 0.0) { return those.iter().map(|(w, r)| w * of(r)).sum::<f64>() / whole; }
+                maths::exp(those.iter().map(|(w, r)| w * maths::ln(of(r))).sum::<f64>() / whole)
+            };
+            Rate {
+                carrier,
+                tonne_km: mean(&|r| r.tonne_km),
+                tonne_m_up: mean(&|r| r.tonne_m_up),
+                tonne_load: mean(&|r| r.tonne_load),
+                person_km: mean(&|r| r.person_km),
+                hours_km: mean(&|r| r.hours_km),
+                hours_load: mean(&|r| r.hours_load),
+                weary: mean(&|r| r.weary.max(1.0)),
+                tonne_among: mean(&|r| r.tonne_among),
+                person_among: mean(&|r| r.person_among),
+                hours_among: mean(&|r| r.hours_among),
             }
-            for part in [&mut mean.tonne_km, &mut mean.tonne_m_up, &mut mean.tonne_load, &mut mean.person_km, &mut mean.hours_km, &mut mean.hours_load, &mut mean.weary, &mut mean.tonne_among, &mut mean.person_among, &mut mean.hours_among] {
-                *part /= whole.max(1e-9);
-            }
-            mean
         })
         .collect();
     rates(look, kinds)

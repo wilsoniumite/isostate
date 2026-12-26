@@ -435,9 +435,13 @@ impl Country {
                 for (k, n) in &herd.gives { gives[*k as usize] += (n * heads) as f64; }
                 let grown = (heads * herd.young * live) as f64;
                 for (k, n) in &herd.calf { gives[*k as usize] += (heads * (herd.born - herd.young) * live * n) as f64; }
-                // What is bred to draw or to be ridden goes to whoever wants it, and the others are
-                // killed in the yard when they are grown.
-                if herd.killed.is_empty() || draws[herd.good as usize] { gives[herd.good as usize] += grown; } else {
+                // What is bred to draw or to be ridden goes to whoever wants it, but for those that take the place of the old mares, whom nobody puts before a cart any more. The
+                // others are killed in the yard when they are grown.
+                if draws[herd.good as usize] {
+                    let old = (heads / herd.life) as f64;
+                    gives[herd.good as usize] += (grown - old).max(0.0);
+                    for (k, n) in &herd.killed { gives[*k as usize] += old.min(grown) * *n as f64; }
+                } else if herd.killed.is_empty() { gives[herd.good as usize] += grown; } else {
                     for (k, n) in &herd.killed { gives[*k as usize] += grown * *n as f64; }
                     jobs[tools::OTHER] += grown * herd.weight as f64 * kill;
                 }
@@ -774,7 +778,10 @@ fn as_wanted(f: &Fields, look: &Look, rules: &SoilRules, minds: &mut [choose::Ve
         // And those that are not brought up are veal.
         let small = (herd.born - herd.young) as f64 * live;
         let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64)).chain(herd.calf.iter().map(|g| (g.0 as usize, small * g.1 as f64)));
-        if herd.killed.is_empty() || draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, grown)]).collect(); }
+        // Of those that draw some take the place of the old ones, as in [`Country::year`]. As long as all were taken to be for sale the old country had a third
+        // too few mares, and lost a tenth of its horses in every year.
+        if draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, (grown - 1.0 / herd.life as f64).max(0.0))]).collect(); }
+        if herd.killed.is_empty() { return alive.chain([(herd.good as usize, grown)]).collect(); }
         alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
     };
     // Asked for every herd of every farm in every round, and always the same.

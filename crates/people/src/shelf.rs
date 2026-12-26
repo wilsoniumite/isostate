@@ -892,14 +892,23 @@ impl Shelf {
 
     /// What a measure of something is worth to a home for the sake of a thing that runs on it: what
     /// the thing gives would cost so much another way, and everything else that it uses has to be
-    /// paid out of the same. None where nothing else shows what it is worth.
-    pub fn bears(&self, ctx: &Ctx, h: usize, slot: u16) -> Option<f64> {
+    /// paid out of the same. And no more than the group gives for a unit of that want at all.
+    ///
+    /// Another way is one that does not run on the same. By the mean of everything that serves the want a horse was worth what a coach costs, which
+    /// is mostly what its horses cost: so a town that sold a hundredth of a horse in a week gave three thousand pounds for it, and thirty thousand after that.
+    pub fn bears(&self, ctx: &Ctx, g: &Group, h: usize, slot: u16) -> f64 {
         let k = &ctx.kit.goods[h];
-        let gives: f64 = k.serves.iter().map(|&(w, much)| much * self.aisles[w].more).sum();
-        let much = k.uses.iter().find(|u| u.0 == slot)?.1;
-        if gives <= 0.0 || much <= 0.0 { return None; }
+        let Some(much) = k.uses.iter().find(|u| u.0 == slot).map(|u| u.1).filter(|m| *m > 0.0) else { return 0.0 };
+        let another = |w: usize| {
+            let others = ctx.kit.wants[w].goods.iter().map(|b| *b as usize).filter(|b| *b != h && self.on_sale(ctx.kit, *b, w) && ctx.kit.goods[*b].uses.iter().all(|u| u.0 != slot));
+            let (pull, cost) = others.map(|b| &self.offers[b]).fold((0.0, 0.0), |s, o| (s.0 + o.pull * o.sure, s.1 + o.pull * o.sure * o.unit));
+            if pull > 0.0 { cost / pull } else { f64::INFINITY }
+        };
+        // What somebody gives for one unit more who has half of what is enough.
+        let worth = |w: usize| if g.ln_worth == 0.0 { f64::INFINITY } else { maths::exp(-g.ln_worth - ctx.kit.wants[w].scale) };
+        let gives: f64 = k.serves.iter().map(|&(w, n)| n * another(w).min(worth(w))).sum();
         let rest: f64 = k.uses.iter().filter(|u| u.0 != slot).map(|&(s, n)| n * self.offers[ctx.kit.slots[s as usize] as usize].price).sum();
-        Some(((gives - rest) / much).max(0.0))
+        ((gives - rest) / much).max(0.0)
     }
 
     /// Pounds for a month of a level of school here, or what it would cost if somebody taught. None where nobody

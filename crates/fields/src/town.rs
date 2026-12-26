@@ -475,7 +475,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     minds += hours * h.mind;
                     if hours * does > most {
                         most = hours * does;
-                        tf.teams[job].helper = lay.helpers.iter().position(|k| k.helper == h.helper).map_or(crate::plot::NONE, |k| k as u16);
+                        tf.teams[job].helper = lay.helpers.iter().position(|k| std::ptr::eq(k, h)).map_or(crate::plot::NONE, |k| k as u16);
                     }
                     tf.teams[job].part = (done / level.max(1e-6)).min(1.0);
                     runs.push((h, hours));

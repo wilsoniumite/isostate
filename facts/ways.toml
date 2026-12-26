@@ -8,7 +8,10 @@
 #                 `seats` likewise are the people usually in it, not the places.
 #   km_an_hour    over the day, with stops, baiting, waiting for wind, tide or a clear road.
 #                 `on_foot` carries nobody's goods (carries_t nought) and costs a traveller
-#                 nothing but time; a load on somebody's back is the `porter`.
+#                 nothing but time; a load on somebody's back is the `porter`, and what one man
+#                 draws on two wheels the `handcart`. Nothing is counted for that cart: a few boards, which
+#                 last for years. From memory: 250 kg out and home half empty, 15 to 20 km in a day with stops.
+#                 So no load on a road ever costs more than hands do, however dear horses are.
 #   crew          hands at work at one time. Ten seamen who take turns day and night are four.
 #                 Guards, shunters and ground crews have their share in it.
 #   life_km       of one piece of the vehicle as goods/vehicle.toml counts it. Where the
@@ -132,6 +135,19 @@ load_hours_t = 0
 fills_t_day = 1000
 
 [[way.carriers]]
+key = "handcart_on_earth"
+vehicle = ""
+carries_t = 0.19
+seats = 0
+km_an_hour = 2.3
+hours_a_day = 8
+crew = 1
+craft = "labourer"
+climb = 14
+load_hours_t = 1
+fills_t_day = 200
+
+[[way.carriers]]
 key = "cart_on_earth"
 vehicle = "cart"
 life_km = 38000
@@ -234,6 +250,19 @@ crew = 0
 climb = 8
 load_hours_t = 0
 fills_t_day = 1000
+
+[[way.carriers]]
+key = "handcart"
+vehicle = ""
+carries_t = 0.22
+seats = 0
+km_an_hour = 2.6
+hours_a_day = 8
+crew = 1
+craft = "labourer"
+climb = 18
+load_hours_t = 1
+fills_t_day = 400
 
 [[way.carriers]]
 key = "cart"
@@ -353,6 +382,19 @@ load_hours_t = 0
 fills_t_day = 1000
 
 [[way.carriers]]
+key = "handcart_on_stone"
+vehicle = ""
+carries_t = 0.24
+seats = 0
+km_an_hour = 2.8
+hours_a_day = 8
+crew = 1
+craft = "labourer"
+climb = 22
+load_hours_t = 1
+fills_t_day = 400
+
+[[way.carriers]]
 key = "wagon_on_stone"
 vehicle = "cart"
 life_km = 26000
@@ -457,6 +499,19 @@ crew = 0
 climb = 8
 load_hours_t = 0
 fills_t_day = 1000
+
+[[way.carriers]]
+key = "handcart_on_tar"
+vehicle = ""
+carries_t = 0.26
+seats = 0
+km_an_hour = 3.0
+hours_a_day = 8
+crew = 1
+craft = "labourer"
+climb = 26
+load_hours_t = 1
+fills_t_day = 400
 
 [[way.carriers]]
 key = "wagon_on_tar"

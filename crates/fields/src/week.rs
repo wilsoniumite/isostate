@@ -587,14 +587,15 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let mut wanted = (a_month * months - ricks).max(a_month * bin.min(months));
         if wanted <= 0.0 { return; }
         // The cheapest is fed first, so that is what is kept. It would be sold for what the
-        // beasts are worth, and for no less than what is bid for more of it.
+        // beasts are worth, and for no less than whoever has no beasts would keep his own for ([`judging::Ahead`]). It was once let go at so many times the price
+        // of the day. Then every load that somebody had to have made the next one so many times dearer, and the price of hay ran away by the cartload.
         let mut order = list.to_vec();
         order.sort_by(|a, b| (tf.worth(a.0) / a.1 as f64).total_cmp(&(tf.worth(b.0) / b.1 as f64)).then(a.0.cmp(&b.0)));
         for (k, dry) in &order {
             let there = has(lay.goods[*k as usize]);
             let keeps = there.min(wanted / dry);
             tf.hold[*k as usize] += keeps;
-            tf.held_at[*k as usize] = ((bears * *dry as f64) as f32).max(tf.prices[*k as usize] * LET_GO);
+            tf.held_at[*k as usize] = ((bears * *dry as f64) as f32).max(tf.keeps[*k as usize]);
             wanted -= keeps * dry;
             if wanted <= 0.0 { return; }
         }
@@ -616,14 +617,21 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let mut burns = Load::default();
     // And the beasts that have to stand in the yards for them.
     let mut yards = Load::default();
+    // What a measure of each saves in hands.
+    let mut saved = vec![0.0f32; lay.goods.len()];
     for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
         let hours = tf.level[job].max(tf.need[job] * 0.3) * part * h.share / tool.does * 7.0;
         for (g, n) in stands(look, h, tool.does, tf.yearly[job] * part) { yards.add(g, n); }
         // A team's oats go to somebody else only for more than the hands' work it saves.
-        let bill: f32 = h.burns.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
+        let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
+        let bill: f32 = h.burns.iter().copied().chain(turns).map(|(g, n)| lay.good(g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
         let times = if bill > 0.0 { (tool.does - h.mind).max(0.0) * tf.wage / bill } else { 0.0 };
-        for k in h.burns.iter().filter_map(|(g, _)| lay.good(*g)).map(|k| k as usize) { tf.held_at[k] = tf.held_at[k].max(tf.prices[k] * times); }
+        // The beasts themselves have a sum of their own ([`keep_teams`]): against the spade alone each was held at many times what a yoke of oxen costs.
+        for k in h.burns.iter().copied().chain(turns).filter(|b| cost::works_years(look, b.0).is_none()).filter_map(|(g, _)| lay.good(g)).map(|k| k as usize) {
+            saved[k] = saved[k].max(tf.prices[k] * times);
+            tf.held_at[k] = tf.held_at[k].max(saved[k]);
+        }
         // A day without oats is a day on which hands do all of it.
         let weeks = |g: GoodId| crate::feed::weeks(look, town, tf, g, times as f64) as f32;
         for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) { burns.add(*g, hours * n * weeks(*g)); }
@@ -633,13 +641,13 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let there = has(good);
         if let Some(k) = lay.good(good).map(|k| k as usize) {
             tf.hold[k] += n.min(there);
-            tf.held_at[k] = tf.held_at[k].max(tf.prices[k] * LET_GO);
+            tf.held_at[k] = tf.held_at[k].max(tf.keeps[k]);
         }
         if there >= n { continue; }
         let price = lay.good(good).map(|k| tf.price(k)).filter(|p| *p > 0.0).unwrap_or(0.0);
         // A team that stands still costs a day's ploughing, so its feed may cost more than
-        // usual, though not without end.
-        let worth = if price > 0.0 { price * DEARLY as f64 } else { asks_for(look, tf, good) };
+        // usual, up to the hands' work that it saves.
+        let worth = if price > 0.0 { (price * DEARLY as f64).min(saved[lay.good(good).map_or(0, |k| k as usize)] as f64) } else { asks_for(look, tf, good) };
         if worth > 0.0 { tf.wants.push(Want { good, amount: n, worth: worth as f32, day: 0 }); }
     }
     keep_teams(look, lay, town, tf, yards);
@@ -694,7 +702,8 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
                 if mean.iter().any(|y| y.0 == good) { continue; }
                 let Some(k) = lay.good(good).map(|k| k as usize) else { continue };
                 tf.hold[k] = tf.hold[k].max((stands * (1.0 - there)).min(has(good)));
-                tf.held_at[k] = tf.held_at[k].max(tf.prices[k] * LET_GO);
+                // Until then they do the work, and for what they save by it somebody can have them.
+                tf.held_at[k] = tf.held_at[k].max(crate::tools::helper_saves(look, lay, town, tf, job, h, h.does as f64, good) as f32);
             }
         }
     }
@@ -702,10 +711,8 @@ fn keep_teams(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, yards: Lo
 /// The part of the beasts still missing that is sent for each week.
 pub(crate) const TEAMS_A_WEEK: f32 = 0.1;
 
-/// So many times what a farmer expects to pay he gives for feed when beasts stand hungry,
-/// and for a little more than that he lets go of what he has.
+/// So many times what a farmer expects to pay he gives for feed when beasts stand hungry, and for a team that he lacks.
 const DEARLY: f32 = 1.6;
-const LET_GO: f32 = 1.7;
 
 /// The most the farms would pay for a good that does not grow here: a third more than
 /// what it costs to have.

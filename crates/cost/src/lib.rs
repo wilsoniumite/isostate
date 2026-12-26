@@ -80,7 +80,7 @@ pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust,
 
 use base::*;
 use board::{CostLine, CostParts, Look};
-use facts::{Build, BuildPart, Catalogue, PartWay, Task, Travels};
+use facts::{Build, BuildPart, Catalogue, Measure, PartWay, Task, Travels};
 use land::GroundWork;
 use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
@@ -251,15 +251,26 @@ pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience:
 }
 
 /// Pounds for one measure of a good brought into a town: its price there, or its cost
-/// where nobody sells it, or its price elsewhere and the way.
+/// where nobody sells it, or its price elsewhere and the way; the last also where only a crumb of it was sold, and for more.
 ///
 /// Of the last two the lesser. That a town could make steel in a pit in the ground does not
 /// keep anybody there from sending for it.
 pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
-    town::price(look, town, good).or_else(|| {
+    town::in_earnest(look, town, good).or_else(|| {
         let had = with(look, town, |t| t.had(good));
         had.can().then_some(had.each)
     })
+}
+
+/// The least of a good that anybody sends for: one horse, one cart, a sack of corn, a cartload of coal, stone or hay. The books may move a hundredth of a horse in a week, since
+/// a street of families has one between them. But where less than one is sold in a month there is no price by which others could go: a builder whose
+/// oven waited for forty kilograms of gypsum gave 342 pounds a tonne for them, and merchants bought five tonnes on the strength of it.
+pub fn a_whole_one(facts: &Catalogue, givens: &Givens, good: GoodId) -> f64 {
+    let g = &facts.goods[good];
+    if g.measure == Measure::Piece { return 1.0; }
+    if g.weight_t <= 0.0 { return 0.0; }
+    // What is dug, felled or mown and thrown on a cart is fetched by the cart.
+    givens.get(if g.travels == Travels::Loose && facts.find.raw[good] { &given::LOAD_T } else { &given::SACK_T }) / g.weight_t
 }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
