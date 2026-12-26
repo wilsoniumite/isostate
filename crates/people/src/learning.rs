@@ -191,9 +191,19 @@ pub(crate) fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
 
 /// The most that parents give for a month of a child's school: what the family can spare, shared among all the
 /// months that its children should have. Nobody buys lessons who has not enough to eat, or whose purse does not reach
-/// for the least of everything. Students live on what was agreed with their people.
+/// for the least of everything.
+///
+/// Students give for a place what they have beyond a living. They gave whatever was asked once: where few taught and many came, forty thousand of them bid
+/// all that their people and the state had sent for bread into the price of a month's lessons, and starved beside full stalls.
 pub(crate) fn would_give(ctx: &Ctx, g: &Group, level: usize) -> f64 {
-    if level == STUDY { return f64::INFINITY; }
+    if level == STUDY {
+        let months = g.school_need[STUDY] as f64;
+        let Some(f) = ctx.faces.get(g.kind.town.index()).filter(|_| months > 0.0) else { return 0.0 };
+        let living = cost::student_lives(&ctx.look, f.bare, f.room) * g.grown_ups() as f64;
+        let has = g.income.iter().map(|x| *x as f64).sum::<f64>() + g.last_coin.to_f64();
+        // A month's living stays in the purse. And some pence for ink he always has.
+        return (has - living * 13.0 / 12.0).max(living * 0.02) / months;
+    }
     let months = (g.school_need[FIRST] + g.school_need[HIGH_SCHOOL]) as f64;
     if months > 0.0 && !g.poor && g.body >= 1.0 && g.hungry_months <= 0.0 { can_spare(ctx, g) / months } else { 0.0 }
 }
