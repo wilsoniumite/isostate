@@ -102,9 +102,11 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     let at = At::Town(id);
     let ten_years = |about: ui::Tip, now: f64| match c.ago(people, 10).filter(|w| *w > 0.0) { Some(w) => about.says(Said::new("town.ten_years").with(Arg::Number(w, Unit::Count)).with(Arg::Number(now / w - 1.0, Unit::Share))), None => about };
     let one = |word: &'static str, value: String, about: ui::Tip| tile(c.w(word), value, TextLook::Heading, about);
-    let mut tiles = vec![change(c, Thing::Town(id), "people", None, one("term.people", c.st.words.short(f64::from(t.people), Unit::Count), ten_years(tip("term.people").figure(people), f64::from(t.people))))];
+    // People are counted one by one as long as there is room for it.
+    let heads = |n: f64| if n < 99_999.5 { c.num(n, Unit::Count) } else { c.st.words.short(n, Unit::Count) };
+    let mut tiles = vec![change(c, Thing::Town(id), "people", None, one("term.people", heads(f64::from(t.people)), ten_years(tip("term.people").figure(people), f64::from(t.people))))];
     // Its market serves those on its land as well.
-    if t.country > 0 { tiles.push(one("town.country", c.st.words.short(f64::from(t.country), Unit::Count), tip("town.country").figure(c.figure(figures::ALL_PEOPLE, at)))); }
+    if t.country > 0 { tiles.push(one("town.country", heads(f64::from(t.country)), tip("town.country").figure(c.figure(figures::ALL_PEOPLE, at)))); }
     if let Some(l) = living {
         tiles.push(result("change.result.town", one("term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, tip("term.real_wage").figure(c.figure(figures::REAL_WAGE, at)))));
         tiles.push(result("change.result.town", one("town.lives_to", c.num(f64::from(l.lives_to).round(), Unit::Count), tip("term.lives_to").figure(c.figure(figures::LIVES_TO, at)))));
