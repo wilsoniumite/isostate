@@ -183,7 +183,9 @@ impl People {
         let to = Kind { town: g.to.town, lives: LivesOn::Study, trade: None, born: decade(g.born) };
         let mut p = Pass::from(home, to, PassWhy::Studies);
         (p.grown, p.skill, p.learnt, p.school, p.childhood, p.coin) = (vec![Cell { born: g.born, n: g.n, ..Cell::default() }], 0.0, [0.0; 2], g.school, g.childhood, coin);
-        p.income[crate::group::RELIEF] = (each * n) as f32;
+        // What his people send and what the law pays is what he lives on, and he reckons with both. With his people's part alone, which is nothing where the law
+        // pays for everything, he took himself for a beggar and hardly bought bread for the coin that he had.
+        p.income[crate::group::RELIEF] = ((g.to.fees + g.to.living) * n) as f32;
         if let Some(home) = self.group_mut(g.home) { home.last_coin -= coin; }
         self.pass(look, kit, p, tray);
         let Some(house) = self.towns[to.town.index()].groups.iter_mut().find(|x| x.kind == to) else { return };
