@@ -5,7 +5,7 @@
 //! What lines there are and how they are turned stands in `views::figures`. What is chosen here is kept in `State::puts`, by
 //! names that begin with "figures.".
 
-use super::{Ctx, tips};
+use super::Ctx;
 use crate::act::Act;
 use crate::figures::Points;
 use crate::inks;
@@ -118,7 +118,6 @@ fn shelves(c: &Ctx, all: &Chosen) -> El<Act> {
             let here = all.lines.first().is_some_and(|f| s.lines.iter().any(|l| l.0 == f.about().key));
             out.push(fold(&format!("figures.shelf.{}", s.key), body(c.w(&format!("figures.shelf.{}", s.key))), here, column(3.0, lines)));
         }
-        out.push(faint(c.w("figures.goods_too")));
     } else {
         let hits = |text: &str| { let text = text.to_lowercase(); words.iter().all(|w| text.contains(w)) };
         let mut found: Vec<Series> = SHELVES.iter().flat_map(|s| s.lines).filter_map(|l| Series::of(l.0)).filter(|s| {
@@ -177,13 +176,14 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     let whose = c.w(&format!("figures.from.{}", first.from()));
     let unit = unit_in_words(c, first, all.how, lines[0].unit);
     let said = [unit, whose].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
-    head.push(faint(match all.town { Some(_) if !lines[0].own_town => format!("{said} · {}", c.w("figures.whole_only")), _ => said }));
-
-    if let Some(like) = tips::fred(c.st, first.measure).filter(|_| all.by.is_none()) { head.push(faint(like)); }
+    let said = match all.town { Some(_) if !lines[0].own_town => format!("{said} · {}", c.w("figures.whole_only")), _ => said };
+    // The number of the series that is like it, as a word; how ours differs stands in the tooltip of the title.
+    let like = record::like::like(first.measure).filter(|_| all.by.is_none()).map(|l| c.say(&Said::new("like.short").with(Arg::Name(l.join(", ")))));
+    head.push(faint([Some(said), like].into_iter().flatten().collect::<Vec<_>>().join(" · ")));
 
     // What each says last, and beside a year before.
     let last = |s: &Shown| shelf::last(&s.points, c.day());
-    let mut used = 96.0;
+    let mut used = 78.0;
     for (n, s) in lines.iter().enumerate() {
         let (value, when, change) = match last(s) {
             Some((day, v, change)) => (c.num(f64::from(v), s.unit), c.month(day), change),

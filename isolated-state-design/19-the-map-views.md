@@ -154,10 +154,17 @@ A view can also just be left on while the game runs, with everything else hidden
 | Ages† | People | Who is young, who is old? |
 | Outward from a town† | Rent and the use of the land, by distance from the market | Where do the rings lie, and what breaks them? |
 | Dots† | A dot for each town, one number against another | Do large towns pay better? |
+| The country in figures | A page of its own, from Money, from the graphs, and from the tooltip of any number that stands there | How do output, prices, money, work and debt move together? |
 
 The graph outward from a town is the picture in the book that gave the game its name ([1](01-the-game.md)). Von Thünen drew rings on an even plain. Here a river or a railway pulls them out of shape, and one can see by how much.†
 
 Rules for all of them: lines are named at their ends. A town keeps its colour from graph to graph. Amounts start at nought, and long growth can be drawn by ratio. Prices and wages can be read by the month. The ticks of edits and great events stand on every graph over time. A gap in what is known is a gap in the line. A click on a year goes to that year.
+
+**The country in figures** is where one looks a line up, as economists do at FRED, the public collection of the Federal Reserve Bank of St. Louis (Stella, 26 December 2026: "can I get like a little in game FRED?"). Shelves of lines stand on the left, with a box that finds them by their name, by a good, or by the number of the FRED series that shows the same. On the right is one large graph with what it counts in, whose books it comes from, the last value and the change on a year. It can be shown as it is, as change on a year, or with 100 in a year one picks, and by ratio. Two more lines can be laid over it, each with a scale of its own where it counts in something else, and one line can be divided by another. All of it can be written into a sheet. A year is grey in which the country made less than in the year before, in steady prices: whole years, because each has one harvest, and output alone, because in a poor country somebody goes hungry in good years too.
+
+Where a line of ours shows the same as a series of FRED, its tooltip says which and how the two differ. The game opens nothing there, and the page has neither that bank's name nor its colours. Two lines have no like in life, because only here the books know every payment: how often a pound really changes hands, and what part of the money nobody has touched for a year.
+
+Price levels are linked from year to year by the middle of two lists, what was bought then and what is bought now (Irving Fisher's index). By the old list alone they would run away upward in three hundred years of good and bad harvests, by the new one alone downward.
 
 ## Signs that it works
 

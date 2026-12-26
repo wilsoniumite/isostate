@@ -20,6 +20,7 @@ open government; check government_t; shot government_t
 open story; check story; shot story
 open making; check making; shot making
 open graphs; check graphs; shot graphs
+open figures; check figures; shot figures
 open chronicle; check chronicle; shot chronicle
 open notes; check notes; shot notes
 open find; check find; shot find

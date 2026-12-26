@@ -762,6 +762,7 @@
 # St. Louis. {0} are the names of the series there. The table itself is in crates/record/src/like.rs.
 "like" = "Like {0} at FRED."
 "like.but" = "Like {0} at FRED; {1}."
+"like.short" = "like {0} at FRED"
 "like.and" = "{0} and {1}"
 "like.output" = "ours leaves out rents, trade, carriage and what the state does, and shows the seasons"
 "like.output_steady" = "ours is in pounds of the first year"
