@@ -139,6 +139,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
         carried: Vec::new(),
         changed: Vec::new(),
         heaps: Default::default(),
+        ledger: Default::default(),
         before: Vec::new(),
         bench: Bench::default(),
     };

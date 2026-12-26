@@ -157,7 +157,7 @@ impl Menders {
         self.a_year = (stuff + work) / part;
         let lies: Vec<(GoodId, Amount)> = goods.iter().map(|(g, n)| (*g, Amount::from_f64(n * 0.5))).filter(|g| g.1.is_some()).collect();
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(stuff * 0.5 + work) });
-        if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand }); }
+        if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand, rest: books::Rest::Usual }); }
         let none = (Price::default(), Amount::NONE);
         for (t, h) in &year.hours {
             let a_day = Amount::from_f64(h / cost::WORK_DAYS);
@@ -230,7 +230,7 @@ impl Menders {
         if takes.is_empty() { return self.did(look, tray, 1.0); }
         // The old gutter comes down when the new one goes up.
         let gives = look.board.leavings(takes.iter().map(|(g, a)| (*g, a.to_f64()))).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
-        tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives, why: Why::Built });
+        tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives, why: Why::Built, rest: books::Rest::Replaces });
         Vec::new()
     }
 

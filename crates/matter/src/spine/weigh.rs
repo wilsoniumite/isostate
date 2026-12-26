@@ -71,7 +71,7 @@ pub(crate) fn marks(file: &raw::File) -> BTreeMap<Mark, usize> {
         ($($list:ident),*) => { $( count(&file.$list, |e| (e.mark, e.source.as_str()), &mut all); )* };
     }
     count!(
-        element, mineral, ore, rock, material, process, good, recipe, ask, build, helper, trade, want, idea, way, crop, herd, plant, animal
+        element, mineral, ore, rock, stuff, material, process, good, recipe, ask, build, helper, trade, want, idea, way, crop, herd, plant, animal
     );
     for law in &file.law {
         count(&law.answers, |a| (a.mark, a.source.as_str()), &mut all);

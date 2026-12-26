@@ -151,7 +151,7 @@ fn common(planet: &Planet, ore: &Ore) -> f64 {
 pub(crate) fn lay(planet: &Planet, all: &Catalogue) -> Table<BedId, Bed> {
     if planet.old_net.is_empty() || planet.net.is_empty() || planet.past.marks.is_empty() { return Table::new(); }
     let ground = Ground::of(planet, all);
-    let ores: Vec<OreId> = all.ores.ids().collect();
+    let ores: Vec<OreId> = all.ores.iter().filter(|(_, o)| !o.is_old()).map(|o| o.0).collect();
     let beds: Vec<Vec<Bed>> = ores.par_iter().map(|o| of_ore(&ground, *o)).collect();
     Table::from_vec(beds.into_iter().flatten().collect())
 }

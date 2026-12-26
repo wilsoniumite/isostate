@@ -63,7 +63,10 @@ impl Below {
     /// Follows the land: beds can be laid down by the player's hand.
     pub fn keep_up(&mut self, land: &Land) {
         for bed in (self.beds.len()..land.beds.len()).map(BedId::new) {
-            self.beds.add(Vein { left_t: tonnes(land, bed), ..Vein::default() });
+            // What people have piled up themselves nobody has to find.
+            let heap = land.beds[bed].heap.and_then(|h| land.heaps.get(h));
+            let known = heap.map_or(Vein::default(), |h| Vein { found: Some(h.since), by: h.town, share: 1.0, ..Vein::default() });
+            self.beds.add(Vein { left_t: tonnes(land, bed), ..known });
         }
         if self.boxed == self.beds.len() { return; }
         self.boxes.clear();

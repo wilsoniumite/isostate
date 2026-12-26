@@ -269,6 +269,8 @@ pub(crate) fn boats_within(land: &Land, at: Spot, most_m: f64) -> Option<(Wet, f
 
 pub(crate) fn lode_top_m(land: &Land, bed: BedId, at: Spot) -> Option<f64> {
     let l = land.beds.get(bed)?;
+    // A heap lies on whatever ground there is.
+    if l.heap.is_some() { return Some(0.0); }
     let middle = land.region.to_spot(l.bed.middle, land.radius_km).unwrap_or_else(|| l.edge.middle());
     let ((ax, ay), (mx, my)) = (at.km(), middle.km());
     let dips_to = l.bed.dips_to as f64;

@@ -529,7 +529,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             tf.account.took(lay, Way::Teams, &Load::default(), &used);
             let takes = used.whole();
             if !takes.is_empty() {
-                out.book(Party::Farms(TownId(t as u32)), TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp });
+                out.book(Party::Farms(TownId(t as u32)), TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
             }
             out
         })
@@ -785,9 +785,9 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / 30.0;
 
     let takes = eaten.whole();
-    if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp }); }
+    if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     let gives = brought.whole();
-    if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown }); }
+    if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     crate::yards::run(look, lay, town, tf, store, &mut out);
     out
 }

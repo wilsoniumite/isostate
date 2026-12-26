@@ -282,7 +282,7 @@ impl Fields {
         let who = Party::Farms(town);
         tray.book(who, TAG_PAY, BookAct::Coin { purse, coin: Coin::from_f64(first.coin as f64) });
         let gives: Vec<(GoodId, Amount)> = first.stores.iter().map(|(g, n)| (*g, Amount::from_f64(*n as f64))).filter(|(_, n)| n.is_some()).collect();
-        tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown });
+        tray.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual });
     }
 
     /// The town whose farms a tract comes to when somebody says that it sells in this one. That

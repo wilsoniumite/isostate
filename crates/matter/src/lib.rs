@@ -15,6 +15,7 @@ mod closing;
 mod inner;
 mod lacking;
 mod leavings;
+mod makeup;
 mod nature;
 mod property;
 mod spine;
@@ -56,6 +57,9 @@ pub struct Report {
     /// Recipes written by hand that give more of a metal than their ore holds: which, the sign of
     /// the metal, and how many times too much.
     pub from_nowhere: Vec<(String, String, f64)>,
+    /// The same laid on the scales of every element that is watched: which recipe, which element, and tonnes
+    /// too much for a tonne of what it makes.
+    pub out_of_nothing: Vec<(String, String, f64)>,
     /// How many numbers carry each mark.
     pub marks: BTreeMap<Mark, usize>,
     /// How each level contributed: nature, property, hand.
@@ -90,6 +94,13 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     let (nature, property) = rayon::join(|| nature::grow(file, here), || property::grow(file, here));
     let mut joined = spine::join(file, here, &hands, nature, property);
     joined.notes.extend(set_aside);
+    let stuffs = makeup::work_out(file, &joined.catalogue);
+    for ore in &file.ore {
+        let Some(id) = joined.catalogue.find.ore.get(&ore.key).copied() else { continue };
+        let old = makeup::old_of(ore, joined.catalogue.ores[id].good, &stuffs, &joined.catalogue);
+        joined.catalogue.ores[id].old = old;
+    }
+    joined.catalogue.stuffs = stuffs;
     let report = report(&physics.facts, &joined);
     Ok(Worked { catalogue: joined.catalogue, report })
 }
@@ -201,7 +212,7 @@ fn report(facts: &raw::File, joined: &spine::Joined) -> Report {
         .recipes
         .rows()
         .iter()
-        .filter(|r| r.knows.iter().all(|i| old(*i)))
+        .filter(|r| r.knows.iter().all(|i| old(*i)) && r.digs.is_none_or(|o| !all.ores[o].is_old()))
         .flat_map(|r| r.makes.iter().map(|(g, _)| *g))
         .collect();
     let no_first_way = known.into_iter().filter(|g| !begun[*g]).map(|g| all.goods[g].name.clone()).collect();
@@ -212,6 +223,7 @@ fn report(facts: &raw::File, joined: &spine::Joined) -> Report {
         no_first_way,
         unbalanced: joined.unbalanced.clone(),
         from_nowhere: nature::metal_from_nowhere(facts),
+        out_of_nothing: makeup::out_of_nothing(all).into_iter().map(|(r, e, x)| (r, e.to_string(), x)).collect(),
         marks: spine::weigh::marks(facts),
         levels: joined.levels,
         left_out: joined.notes.iter().cloned().collect(),
@@ -226,6 +238,7 @@ pub fn givens() -> Vec<&'static Given> {
     all.extend(spine::number::givens());
     all.extend(burning::GIVENS);
     all.extend(closing::GIVENS);
+    all.extend(makeup::GIVENS);
     all
 }
 

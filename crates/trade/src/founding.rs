@@ -135,7 +135,7 @@ impl Trade {
                 }
                 let stock: Vec<(GoodId, Amount)> = h.first_stock.iter().filter(|s| s.0 as usize == d && s.2.is_some()).map(|s| (s.1, s.2)).collect();
                 h.first_stock.retain(|s| s.0 as usize != d);
-                if !stock.is_empty() { tray.book(me, 0, BookAct::Run { store, takes: Vec::new(), gives: stock, why: Why::ByHand }); }
+                if !stock.is_empty() { tray.book(me, 0, BookAct::Run { store, takes: Vec::new(), gives: stock, why: Why::ByHand, rest: books::Rest::Usual }); }
                 // Only in its first days: a desk opened later is its own affair.
                 if look.day - h.since > 7 {
                     h.from = None;

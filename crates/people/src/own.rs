@@ -189,7 +189,7 @@ pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mu
         if much.is_none() { continue; }
         enjoy(ctx.kit, g, h, much.to_f64(), 1.0);
         eaten(ctx, g, k.good, much.to_f64());
-        tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why: Why::Eaten });
+        tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why: Why::Eaten, rest: books::Rest::Usual });
     }
 }
 

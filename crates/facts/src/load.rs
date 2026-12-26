@@ -134,7 +134,7 @@ macro_rules! kinds {
 }
 
 kinds! {
-    element Element, mineral Mineral, ore Ore, rock Rock, material Material, process Process,
+    element Element, mineral Mineral, ore Ore, rock Rock, stuff Stuff, material Material, process Process,
     good Good, recipe Recipe, ask PropertyRecipe, build Build, helper Helper, trade Trade,
     want Want, sickness Sickness, idea Idea, law Law, way WayKind, crop Crop, herd Herd, plant Plant, animal Animal,
 }
@@ -420,7 +420,7 @@ pub(crate) fn index(all: &mut Catalogue) {
         // for it: food for which nobody had to buy anything first.
         let on_the_farm = recipe.plant.is_some_and(|b| all.builds[b].kind == crate::raw::BuildKind::Farm);
         let caught = recipe.takes.is_empty() && recipe.makes.first().is_some_and(|m| all.goods[m.0].family == "food");
-        if recipe.digs.is_some() || on_the_farm || caught {
+        if recipe.digs.is_some_and(|o| !all.ores[o].is_old()) || on_the_farm || caught {
             for (good, _) in &recipe.makes { find.raw[*good] = true; }
         }
     }

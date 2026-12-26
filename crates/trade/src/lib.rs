@@ -625,7 +625,7 @@ impl House {
         let due = &mut self.desks[d].due[service];
         *due = (*due - amount.to_f64() as f32).max(0.0);
         if let Some(store) = self.desks[d].store {
-            tray.book(self.party(), 0, BookAct::Run { store, takes: vec![(good, amount)], gives: Vec::new(), why: Why::UsedUp });
+            tray.book(self.party(), 0, BookAct::Run { store, takes: vec![(good, amount)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
         }
     }
 }
@@ -778,7 +778,7 @@ impl Part for Trade {
                 if h.shelves[shelf].paid <= 0.0 && let Some(costs) = cost::to_have(look, *town, *good) { h.shelves[shelf].paid = costs as f32; }
                 let what = vec![(*good, Amount(amount.0.abs()))];
                 let (takes, gives) = if amount.0 < 0 { (what, Vec::new()) } else { (Vec::new(), what) };
-                tray.book(Party::Hand, 0, BookAct::Run { store, takes, gives, why: Why::ByHand });
+                tray.book(Party::Hand, 0, BookAct::Run { store, takes, gives, why: Why::ByHand, rest: books::Rest::Usual });
                 self.settle(look, events, tray);
                 true
             }

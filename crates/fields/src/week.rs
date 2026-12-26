@@ -759,7 +759,7 @@ fn as_ever(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w: &Work, ou
     }
     for (g, n) in yards.0 { gives.add(g, (n - look.books.has(store, g).to_f64() as f32).max(0.0)); }
     let whole = gives.whole();
-    if !whole.is_empty() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives: whole, why: Why::ByHand }); }
+    if !whole.is_empty() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives: whole, why: Why::ByHand, rest: books::Rest::Usual }); }
 }
 
 /// Lime, fertiliser and dung: what lies in the barn goes out to the tracts that wanted it,
@@ -800,7 +800,7 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     let whole = takes.whole();
     if whole.is_empty() { return; }
     if let Some(store) = tf.store {
-        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: whole, gives: Vec::new(), why: Why::UsedUp });
+        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: whole, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
         for i in list {
             let farm = &rows.farms[*i as usize];
             let share = [0, 1, 2].map(|n| if takes_it(farm, n) { share[n] } else { 0.0 });

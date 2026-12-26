@@ -220,7 +220,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         } else {
             Why::UsedUp
         };
-        tray.book(g.party(), TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why });
+        tray.book(g.party(), TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why, rest: books::Rest::Usual });
     }
 }
 
@@ -257,7 +257,7 @@ pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut 
             let share = (low / all).min(1.0) * ctx.given(&LARDER_WET);
             let eaten = |good: GoodId| ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].lasts <= 0.0 && ctx.kit.goods[h].serves.iter().any(|(w, _)| Some(*w) == ctx.kit.food));
             let takes: Vec<(GoodId, Amount)> = look.books.store(store).goods.iter().filter(|(good, _)| eaten(*good)).map(|(good, a)| (*good, a.share(share))).filter(|x| x.1.is_some()).collect();
-            if !takes.is_empty() { tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled }); }
+            if !takes.is_empty() { tray.book(g.party(), TAG_USE, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled, rest: books::Rest::Usual }); }
         }
     }
 }

@@ -5,7 +5,7 @@
 //! different from the land as it was cut: who holds what, what was split, and everything
 //! that people have put there.
 
-use crate::{Beside, Holding, Houses, Land, Lode, Pond, Shaping, Site, Street, Tract};
+use crate::{Beside, Heap, Holding, Houses, Land, Lode, Pond, Shaping, Site, Street, Tract};
 use base::keep::{Unreadable, from_bytes, to_bytes};
 use base::*;
 use serde::{Deserialize, Serialize};
@@ -25,6 +25,7 @@ struct Kept {
     lakes: Vec<Pond>,
     left: Vec<[Amount; 3]>,
     beds: Vec<Lode>,
+    heaps: Table<HeapId, Heap>,
     shaped: Vec<Shaping>,
 }
 
@@ -49,6 +50,7 @@ pub(crate) fn keep(land: &Land, first: &Land) -> Vec<u8> {
         lakes: land.lakes.rows()[first.lakes.len()..].to_vec(),
         left: land.beds.rows()[..first.beds.len()].iter().map(|b| b.left).collect(),
         beds: land.beds.rows()[first.beds.len()..].to_vec(),
+        heaps: land.heaps.clone(),
         shaped: land.shaped.clone(),
     })
 }
@@ -71,6 +73,7 @@ pub(crate) fn fetch(first: &Land, bytes: &[u8]) -> Result<Land, Unreadable> {
     for b in kept.beds { land.beds.add(b); }
     land.sites = kept.sites;
     land.streets = kept.streets;
+    land.heaps = kept.heaps;
     land.shaped = kept.shaped;
     land.wake();
     Ok(land)

@@ -427,7 +427,7 @@ fn home(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, 
             h.brings += (n.to_f64() * tf.price(k as u16)) as f32;
             gives.push((*good, n));
         }
-        if !gives.is_empty() { out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store: *store, takes: Vec::new(), gives, why: Why::Grown }); }
+        if !gives.is_empty() { out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store: *store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     }
     for side in 0..2 {
         for (k, n) in s.barn[side].iter_mut().enumerate().filter(|(k, _)| goes[*k]) {

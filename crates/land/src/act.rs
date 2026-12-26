@@ -70,11 +70,13 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
             Ok(GroundDone::Tonnes(out))
         }
         GroundAct::Lay { bed } => {
-            let Lode { bed, edge, left } = *bed;
+            let Lode { bed, edge, left, heap } = *bed;
             let edge = shapes::tidy(&edge).ok_or(Refused::OutsideRegion)?;
             if ask::tract_at(land, shapes::inner_spot(&edge)).is_none() { return Err(Refused::OutsideRegion); }
-            Ok(GroundDone::Bed(land.beds.add(Lode { bed, edge, left: left.map(Amount::at_least_none) })))
+            Ok(GroundDone::Bed(land.beds.add(Lode { bed, edge, left: left.map(Amount::at_least_none), heap })))
         }
+        // The land only knows where a heap lies; what is in it, and what a door weighs, the world knows.
+        GroundAct::Pile { .. } | GroundAct::TakeUp { .. } => Ok(GroundDone::Done),
         GroundAct::Flood { dam, edge, level_m } => flood(land, dam, &edge, level_m, day),
     }
 }

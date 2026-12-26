@@ -161,6 +161,8 @@ pub struct Board {
     /// what anybody here knows; and how many ideas that was reckoned with. By the world.
     pub leaves: Arc<Table<GoodId, Vec<(GoodId, f64)>>>,
     pub leaves_by: u32,
+    /// Where the country's matter is, once a month. By the world.
+    pub matter: MatterPage,
     /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws
     /// it itself where there is no row yet. It follows from their names and never changes, so it is
     /// not kept with a game. By the world.
@@ -705,6 +707,26 @@ pub struct LodeLine {
     pub known_t: f64,
     pub dug_t: f64,
     pub years_left: Option<f32>,
+}
+
+/// Where the matter of a region is ([`MatterPage::PLACES`]): nothing of it is ever made or lost, it only changes its place and its shape.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MatterPage {
+    /// The day on which it was counted. None in the first days of a game.
+    pub on: Option<Day>,
+    /// Tonnes of each watched element (`facts::stuffs::WATCHED`, and the rest) in each place.
+    pub elements: Vec<Vec<f32>>,
+    /// Tonnes of each stuff in each place.
+    pub stuffs: Vec<Vec<f32>>,
+    /// Of each good that lies somewhere, the part that had been something else before: out of ruins and tips, or of rags and scrap.
+    pub old: Vec<f32>,
+    /// Measures of each good that were won out of heaps, in the last year and ever since.
+    pub won: Vec<[f32; 2]>,
+}
+
+impl MatterPage {
+    /// What the rows are, in their order.
+    pub const PLACES: [&'static str; 8] = ["ground", "soil", "air", "water", "goods", "walls", "heaps", "coin"];
 }
 
 /// What a group lives on (design page 9).

@@ -872,7 +872,7 @@ impl Project {
         if takes.is_empty() {
             self.did(look, tray, 1.0);
         } else {
-            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built });
+            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
         }
     }
 

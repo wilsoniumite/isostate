@@ -456,7 +456,7 @@ impl Carrier {
         }
         let weeks = look.given(&FEED_WEEKS);
         let gives: Vec<(GoodId, Amount)> = self.needs(look, common).goods.iter().map(|(good, a_day, stands)| (*good, Amount::from_f64(a_day * 7.0 * weeks + stands))).filter(|g| g.1.is_some()).collect();
-        if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+        if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
     }
 
     pub(crate) fn reckon_fares(&mut self, look: &Look, common: &Common) { self.fares = self.fares_now(look, common); }
@@ -873,7 +873,7 @@ impl Carrier {
         let seats = Amount::from_f64(km);
         let mut gives = vec![(good, seats)];
         gives.extend(from_the_butcher(common, &takes));
-        out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::Made });
+        out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
         let least = Price::from_f64(ride.pays + person_toll(look, common, self.town));
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
@@ -892,7 +892,7 @@ impl Carrier {
                 for (g, n) in used_up(look, common, store, c, part * t.km as f64 / c.seats.max(1e-6), &mut self.owed) { add(&mut takes, g, n); }
             }
             let gives = from_the_butcher(common, &takes);
-            if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::UsedUp }); }
+            if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }
         }
     }
 
@@ -915,7 +915,7 @@ impl Carrier {
             let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
             self.worn_on[k] = if c.burns.iter().any(late) { look.given(&cost::BLUNT) as f32 } else { 1.0 };
             if !takes.is_empty() {
-                out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp });
+                out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual });
             }
         }
 
@@ -927,7 +927,7 @@ impl Carrier {
             let mut takes = common.manger.hay().map_or(Vec::new(), |(hay, each)| common.manger.takes(hay, learn * b.eats * each * 7.0, |g| look.books.has(store, g).to_f64()));
             takes.retain(|t| t.1.is_some());
             takes.push((steer, done));
-            out.tray.book(me, 0, BookAct::Run { store, takes, gives: vec![(b.good, done)], why: Why::Made });
+            out.tray.book(me, 0, BookAct::Run { store, takes, gives: vec![(b.good, done)], why: Why::Made, rest: books::Rest::Usual });
         }
 
         let mut tolls = std::mem::take(&mut self.tolls);

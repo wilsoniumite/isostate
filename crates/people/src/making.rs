@@ -888,7 +888,7 @@ fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &m
         tray.ground(Party::Group(who), tag, land::GroundAct::Dig { bed: dig.bed, tonnes });
         return;
     }
-    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made });
+    tray.book(Party::Group(who), tag, BookAct::Run { store, takes: times(&s.takes), gives: times(&s.gives), why: Why::Made, rest: books::Rest::Usual });
     wears(who, store, s, runs, tray);
 }
 
@@ -898,7 +898,7 @@ fn run(who: GroupId, store: StoreId, s: &mut Step, runs: f64, tag: u32, tray: &m
 pub(crate) fn wears(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mut Tray) {
     for &(good, much) in &s.wears {
         let much = Amount::from_f64(much * runs);
-        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Made }); }
+        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Made, rest: books::Rest::Usual }); }
     }
 }
 

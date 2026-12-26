@@ -324,7 +324,7 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray, sent: f64) {
     let lies = look.books.has(store, silver);
     if lies.is_some() {
         let tag = s.slips.write(look.day, Asked::Silver(lies));
-        tray.book(Party::State, tag, BookAct::Run { store, takes: vec![(silver, lies)], gives: Vec::new(), why: Why::UsedUp });
+        tray.book(Party::State, tag, BookAct::Run { store, takes: vec![(silver, lies)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Coined });
     }
     let ware = look.facts.find.good_ware[silver];
     for (to, much) in std::mem::take(&mut s.owes_for_silver) { pay_for_silver(s, look, tray, [purse, to], much, ware); }

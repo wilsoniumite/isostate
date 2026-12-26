@@ -303,6 +303,8 @@ fn at(g: &Ground, ore: &Ore, f: &Formed, luck: Chance, p: usize, out: &mut Vec<S
                 if let Some(l) = column.iter().find(|l| good(l)) { found(l.age as usize, 1.0, l.from_m + now.cover_m, Lie::Layer); }
             }
         }
+        // People leave it, and there are none yet.
+        Origin::LeftByPeople => {}
         Origin::SeaWater => {
             if g.to_sea[p].is_some() && (g.to_sea[p].km as f64) < g.spacing_km * 1.3 { found(last, 1.0, 0.0, Lie::Coast); }
         }

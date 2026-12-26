@@ -25,7 +25,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             if !store_stands(b, from) || !store_stands(b, to) { return BookDone::Refused; }
             BookDone::Moved(shift(b, from, to, good, most))
         }
-        BookAct::Run { store, takes, gives, why: _ } => run(b, store, &takes, &gives),
+        BookAct::Run { store, takes, gives, why: _, .. } => run(b, store, &takes, &gives),
         BookAct::Agree(deal) => agree(b, deal, day),
         BookAct::Alter { deal, terms, until } => alter(b, deal, terms, until),
         BookAct::End { deal } => end(b, deal, day),

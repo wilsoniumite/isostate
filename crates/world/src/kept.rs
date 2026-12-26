@@ -130,6 +130,7 @@ struct Writing<'a> {
     calls: &'a [Call],
     carried: Vec<Laying<'a>>,
     heaps: &'a crate::leavings::Heaps,
+    ledger: &'a crate::weighed::Ledger,
     before: &'a [Happening],
 }
 
@@ -149,6 +150,7 @@ struct Written {
     calls: Vec<Call>,
     carried: Vec<Laid>,
     heaps: crate::leavings::Heaps,
+    ledger: crate::weighed::Ledger,
     before: Vec<Happening>,
 }
 
@@ -200,6 +202,7 @@ pub(crate) fn keep_year(w: &World) -> Vec<u8> {
         calls: &w.calls,
         carried: laying(w),
         heaps: &w.heaps,
+        ledger: &w.ledger,
         before: &w.before,
     };
     let mut out = FORM.to_le_bytes().to_vec();
@@ -255,6 +258,7 @@ pub(crate) fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, Un
         figures: figures?,
         coin: from_bytes::<Passed>(&year.coin.0)?,
         heaps: year.heaps,
+        ledger: year.ledger,
         before: year.before,
         bench: Default::default(),
     };

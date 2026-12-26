@@ -99,7 +99,9 @@ pub fn tonnes(look: &Look, good: GoodId) -> f64 {
 pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Working> {
     let lode = look.land.beds.get(bed)?;
     let b = &lode.bed;
-    let class = (0..3).find(|c| lode.left[*c].to_f64() > 1.0 && b.grade[*c] > 0.0)?;
+    let class = (0..3).find(|c| lode.left[*c].to_f64() > if lode.heap.is_some() { 0.0 } else { 1.0 } && b.grade[*c] > 0.0)?;
+    // A heap is dug from its edge, and is no deeper for having been dug.
+    if lode.heap.is_some() { return Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: 0.0, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false }); }
     let area = lode.edge.area_m2().max(1.0);
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / area).min(1.0);

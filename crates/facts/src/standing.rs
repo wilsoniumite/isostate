@@ -35,6 +35,7 @@ pub fn standing(file: &File) -> Standing {
         sift(&mut file.mineral, &mut set_aside, |m, lost| mineral(m, &names, lost));
         sift(&mut file.ore, &mut set_aside, |o, lost| ore(o, &names, lost));
         sift(&mut file.rock, &mut set_aside, |r, lost| rock(r, &names, lost));
+        sift(&mut file.stuff, &mut set_aside, |s, lost| stuff(s, &names, lost));
         sift(&mut file.material, &mut set_aside, |m, _| material(m, &names));
         sift(&mut file.process, &mut set_aside, |p, lost| process(p, &names, lost));
         sift(&mut file.good, &mut set_aside, |g, lost| good(g, &names, lost));
@@ -200,6 +201,17 @@ fn ore(o: &mut raw::Ore, names: &Names, lost: &mut Vec<String>) -> Stands {
         lost.push("a way of being formed whose grades are no shares of the rock, or whose ranges run backwards".to_string());
     }
     if o.formed.is_empty() { Err("it never says how it came to lie there".to_string()) } else { Ok(()) }
+}
+
+/// A stuff stands without the goods that nobody has written.
+fn stuff(s: &mut raw::Stuff, names: &Names, lost: &mut Vec<String>) -> Stands {
+    names.keep_lines("element", &mut s.holds, "its share of", lost);
+    bill("holds", &s.holds)?;
+    if s.holds.values().sum::<f64>() > 1.0 { return Err("it holds more than all of itself".to_string()); }
+    // Goods without an entry are no loss: the list only says what those that are there are made of.
+    s.goods.retain(|key, share| names.has("good", key) && *share > 0.0);
+    if s.back.as_ref().is_some_and(|key| !names.has("good", key)) { lost.push(format!("what comes of it: there is no good \"{}\"", s.back.take().unwrap_or_default())); }
+    Ok(())
 }
 
 fn rock(r: &mut raw::Rock, names: &Names, lost: &mut Vec<String>) -> Stands {

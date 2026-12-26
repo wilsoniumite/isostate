@@ -195,7 +195,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
             let spare = (there - in_barn(lay, tf, k) - tf.hold[k as usize]).max(0.0);
             let lends = lacks[1].min(spare);
             if lends > 1e-3 {
-                out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: vec![(good, Amount::from_f64(lends as f64))], gives: Vec::new(), why: Why::UsedUp });
+                out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: vec![(good, Amount::from_f64(lends as f64))], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
                 gains(lay, &mut tf.small, c, lends);
                 tf.small.owes += lends * price * (1.0 + look.given(&SEED_LENT) as f32);
                 tf.lent += lends;
@@ -305,7 +305,7 @@ pub(crate) fn eaten(look: &Look, lay: &Lay, town: TownId, s: &mut Small, out: &m
         }).filter(|g| g.1.is_some()).collect();
         h.seed *= 1.0 - share;
         s.eaten += wants.min(feeds * part);
-        if !gives.is_empty() { out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown }); }
+        if !gives.is_empty() { out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     }
     for (seed, n) in s.seed.iter_mut().zip(goes) { *seed = (*seed - n).max(0.0); }
 }

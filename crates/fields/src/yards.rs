@@ -61,7 +61,7 @@ pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: Store
         }
         takes.retain(|t| t.1.is_some());
         let gives = kind.gives.iter().map(|(k, n)| (lay.goods[*k as usize], whole(*n))).filter(|t| t.1.is_some()).collect();
-        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made });
+        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
     }
 }
 

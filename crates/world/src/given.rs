@@ -45,6 +45,7 @@ pub(crate) fn all() -> Vec<&'static Given> {
         banks::GIVENS,
         state::GIVENS,
         knowing::GIVENS,
+        crate::weighed::GIVENS,
         GIVENS,
     ];
     for list in lists {

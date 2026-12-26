@@ -319,7 +319,7 @@ impl Hall {
         let chest = (self.need + self.mending(look)) / 12.0 * look.given(&IN_HAND);
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
         let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
-        if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+        if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
         let none = (Price::default(), Amount::NONE);
         let mut wages = 0.0;
         for want in &self.hands {
@@ -426,7 +426,7 @@ impl Hall {
         const A_DAY: f64 = 0.5;
         if look.facts.goods[good].spoils_a_day < A_DAY { return; }
         match self.had.iter_mut().find(|h| h.0 == good) { Some(h) => h.1 += much.to_f64(), None => self.had.push((good, much.to_f64())) }
-        if let Some(store) = self.store { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::UsedUp }); }
+        if let Some(store) = self.store { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     }
 
     /// Somebody took a post.
@@ -468,7 +468,7 @@ impl Hall {
                 let gives: Vec<(GoodId, Amount)> = made.iter().map(|m| (m.0, m.1)).collect();
                 if !takes.is_empty() || !gives.is_empty() {
                     let why = if gives.is_empty() { Why::UsedUp } else { Why::Made };
-                    tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why });
+                    tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes, gives, why, rest: books::Rest::Usual });
                 }
                 if let (Some((good, amount, least)), Some(purse)) = (made, self.purse) {
                     let ask = market::Ask { who: self.who, purse, store: Some(store), amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None };

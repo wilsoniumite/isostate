@@ -32,6 +32,8 @@ pub struct Catalogue {
     pub animals: Table<AnimalId, Animal>,
     pub rocks: Table<RockId, Rock>,
     pub ores: Table<OreId, Ore>,
+    /// What everything is made of, for whoever counts.
+    pub stuffs: crate::Stuffs,
     /// Everything a market can trade.
     pub wares: Table<WareId, Ware>,
     /// Where the numbers of recipes and builds come from ([`Recipe::told`]). Each text stands once,
@@ -652,6 +654,11 @@ pub struct Rock {
     pub ink: String,
 }
 
+impl Ore {
+    /// Does it lie only where people left it? No planet has any, and nobody can count on it.
+    pub fn is_old(&self) -> bool { self.formed.iter().any(|f| f.origin == Origin::LeftByPeople) }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Ore {
     pub key: Key,
@@ -669,6 +676,8 @@ pub struct Ore {
     /// What whoever holds the ground gets of the price at the pit, where this ore has a custom
     /// of its own.
     pub royalty: Option<f64>,
+    /// Set for what lies only where people left it: in ruins, tips and the banks of mines.
+    pub old: Option<crate::Old>,
 }
 
 impl Catalogue {

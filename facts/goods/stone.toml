@@ -1116,6 +1116,122 @@ wikipedia = "Glass bottle"
 mark = "unchecked"
 source = "bottles and jars, about 2,000 to the tonne, used again some times; one is taken as a sixteenth of a chair"
 
+[[good]]
+key = "broken_glass"
+family = "stone"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "loose"
+wikipedia = "Cullet"
+mark = "unchecked"
+source = "panes and bottles, broken; it lies closer than either. That half is picked up is a guess: it cuts, and lies in small pieces"
+left_of = { of = ["glass", "bottles"], saved = 0.5 }
+
+# Glass that is melted again wants no soda and a cooler fire, and nothing else has to be found out first: every
+# glasshouse threw its own broken glass back into the pot. The hours are those of the same house, less the mixing;
+# the fire a quarter less, since nothing has to be brought to react (from memory: ten parts of broken glass in the
+# pot save two to three of the heat).
+
+[[recipe]]
+key = "glass.broken"
+makes = { glass = 1.0 }
+takes = { broken_glass = 1.08 }
+heat_mj = 49000
+hours = { hauling = 12.0, tending = 90.0, judging = 3.0 }
+moves = [{ tonnes = 6, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_c = 1350
+plant = "glass_cone"
+runs_a_year = 200
+wears = { fireclay = 0.12, tools = 0.002 }
+days = 4
+mark = "unchecked"
+instead = { fireclay = { takes = { clay = 0.2, quartz_sand = 0.2 }, hours = { hauling = 1.0, tending = 6.0 } } }
+source = "the way of glass.crown, with broken glass in the pot and nothing else"
+
+[[recipe]]
+key = "glass.broken_cylinder"
+makes = { glass = 1.0 }
+takes = { broken_glass = 1.06 }
+heat_mj = 30000
+hours = { hauling = 6.0, tending = 48.0, judging = 1.5 }
+moves = [{ tonnes = 4, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_c = 1400
+plant = "sheet_glass_works"
+runs_a_year = 1500
+wears = { fireclay = 0.06, tools = 0.001 }
+days = 4
+knows = ["sheet_glass"]
+mark = "unchecked"
+instead = { fireclay = { takes = { clay = 0.1, quartz_sand = 0.1 }, hours = { hauling = 0.5, tending = 3.0 } } }
+source = "the way of glass.cylinder, with broken glass in the pot and nothing else"
+
+[[recipe]]
+key = "glass.broken_forest"
+makes = { glass = 1.0 }
+takes = { broken_glass = 1.12 }
+heat_mj = 112000
+hours = { hauling = 126.0, tending = 1172.0, judging = 25.0 }
+moves = [{ tonnes = 12, along_m = 60, up_m = 1 }]
+craft = "founder"
+heat_c = 1300
+at_home = true
+wears = { clay = 0.3 }
+days = 5
+mark = "unchecked"
+source = "the way of glass.forest, with broken glass in the pot and nothing else"
+
+[[recipe]]
+key = "bottles.broken"
+makes = { bottles = 1.0 }
+takes = { broken_glass = 1.06 }
+heat_mj = 34000
+hours = { hauling = 6.0, tending = 48.0, judging = 1.0 }
+moves = [{ tonnes = 5, along_m = 50, up_m = 2 }]
+craft = "founder"
+heat_c = 1300
+plant = "glass_cone"
+runs_a_year = 400
+wears = { fireclay = 0.08, tools = 0.002 }
+days = 3
+mark = "unchecked"
+instead = { fireclay = { takes = { clay = 0.14, quartz_sand = 0.14 }, hours = { hauling = 0.7, tending = 4.0 } } }
+source = "the way of bottles.blown, with broken glass in the pot and nothing else"
+
+[[recipe]]
+key = "bottles.broken_home"
+makes = { bottles = 1.0 }
+takes = { broken_glass = 1.1 }
+heat_mj = 98000
+hours = { hauling = 101.0, tending = 922.0, judging = 9.0 }
+moves = [{ tonnes = 11, along_m = 60, up_m = 1 }]
+craft = "founder"
+heat_c = 1250
+at_home = true
+wears = { clay = 0.25 }
+days = 3
+mark = "unchecked"
+source = "the way of bottles.home, with broken glass in the pot and nothing else"
+
+[[recipe]]
+key = "bottles.broken_machine"
+makes = { bottles = 1.0 }
+takes = { broken_glass = 1.04 }
+heat_mj = 10500
+hours = { hauling = 0.3, tending = 3.5, judging = 0.2 }
+moves = [{ tonnes = 2.0, along_m = 80, up_m = 4 }]
+craft = "machine_hand"
+heat_c = 1500
+power_kwh = 180
+plant = "sheet_glass_works"
+runs_a_year = 8000
+wears = { firebrick = 0.012, cast_iron = 0.003 }
+days = 1
+knows = ["sheet_glass", "bottle_machine"]
+mark = "unchecked"
+source = "the way of bottles.machine, with broken glass in the pot and nothing else"
+
 [[recipe]]
 key = "glass.forest"
 makes = { glass = 1.0 }

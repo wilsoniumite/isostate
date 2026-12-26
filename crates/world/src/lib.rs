@@ -33,6 +33,7 @@
 //! | `ear` | listening to a few, for `iso-run follow` |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
+//! | `weighed` | matter stays: what everything is made of, where it goes, and the heaps |
 //! | `fair` | a market without end beside the parts, for trials of one of them |
 //! | `almanac` | years of weather and harvests over a region where nobody lives |
 //! | `differ`, `hands` | which part of two worlds is not the same; so many threads. For checks |
@@ -96,6 +97,7 @@ mod old_debts;
 mod standing;
 pub mod unmet;
 mod wares;
+pub mod weighed;
 
 /// For whoever reads the promises of a world from outside.
 pub use people::{Lacks, OpenBench, Seat, listen_to_runs};
@@ -153,6 +155,8 @@ pub struct World {
     pub(crate) coin: paid::Passed,
     /// Where scrap and rags lie that nobody deals in.
     pub(crate) heaps: leavings::Heaps,
+    /// Where all matter is ([`weighed`]).
+    pub(crate) ledger: weighed::Ledger,
     /// What happened before the first day, until somebody takes it down.
     pub(crate) before: Vec<Happening>,
     pub(crate) bench: day::Bench,

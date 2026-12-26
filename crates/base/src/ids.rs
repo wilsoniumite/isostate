@@ -47,6 +47,8 @@ ids! {
     RockId,
     /// A mineral that is dug: magnetite, hematite, black coal.
     OreId,
+    /// What things are made of, for counting: wood, iron, glass, brick.
+    StuffId,
     /// A kind of way: path, dirt road, railway.
     WayKindId,
     /// Anything a market can trade: goods, hours of a trade, rooms, ground, loans.
@@ -63,6 +65,8 @@ ids! {
     StreetId,
     /// A body of ore in the ground.
     BedId,
+    /// What was left by people: a ruin, a tip, the bank of a mine.
+    HeapId,
     /// A stretch of river between two meetings.
     ReachId,
     LakeId,

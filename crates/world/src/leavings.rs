@@ -7,17 +7,16 @@
 //!
 //! Nobody but a works or a merchant deals in such things. So on the day on which a town trades
 //! scrap, whatever lies in its houses and barns is offered there, for what it costs to bring it
-//! in. What nobody wants stays where it is.
+//! in. What nobody wants stays where it is. What is not picked up lies on the rubbish of the town (`weighed`), and so does
+//! what comes down with a house: whoever wants it out of there digs it.
 
 use crate::World;
 use base::*;
 use board::{Board, Look, Tray};
 use books::{BookAct, Books, Why};
 use facts::{Catalogue, Task};
-use land::GroundAct;
 use market::Ask;
 use std::collections::BTreeSet;
-use ways::{PieceWhat, WayAct};
 
 /// Where something lies that was left of something else.
 pub(crate) type Heaps = BTreeSet<(TownId, GoodId, StoreId)>;
@@ -39,7 +38,7 @@ fn wears_away(why: Why, gives: &[(GoodId, Amount)], owner: Party) -> bool { why 
 
 /// Adds to a run in which goods wear out what is left of them, and notes where it lies.
 pub(crate) fn left(board: &Board, books: &Books, act: &mut BookAct, heaps: &mut Heaps) {
-    let BookAct::Run { store, takes, gives, why } = act else { return };
+    let BookAct::Run { store, takes, gives, why, .. } = act else { return };
     if !books.get_store(*store).is_some_and(|s| wears_away(*why, gives, s.owner)) { return; }
     let left = left_of(board, takes);
     if left.is_empty() { return; }
@@ -140,62 +139,6 @@ fn brought_in(look: &Look, town: TownId, good: GoodId) -> Option<Price> {
     let hauler = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0)?;
     let hours = matter::PICKS_UP * look.facts.goods[good].weight_t;
     Some(Price::from_f64(hours * cost::wage(look, town, hauler)).max(Price(1)))
-}
-
-// ---------------------------------------------------------------- what is pulled down
-
-/// Houses that come down today and ways that are taken up: whoever owned them, or has bought them
-/// out to build there, has the nails and the rails. A run for each, to be carried out with the
-/// rest of the day.
-pub(crate) fn pulled_down(world: &World, trays: &[Tray]) -> Tray {
-    let mut tray = Tray::new();
-    let mut give = |who: Party, goods: Vec<(GoodId, f64)>| {
-        let gives: Vec<(GoodId, Amount)> = world.board.leavings(goods).into_iter().map(|(g, a)| (g, Amount::from_f64(a))).filter(|x| x.1.is_some()).collect();
-        let Some(store) = world.books.stores_of(who).first().copied().filter(|_| !gives.is_empty()) else { return };
-        tray.book(who, NOBODY_ASKS, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Scrapped });
-    };
-    for (who, _, act) in trays.iter().flat_map(|t| &t.ground) {
-        let (street, build, built, count) = match act {
-            GroundAct::Unhouse { street, build, built, count } => (street, build, built, count),
-            GroundAct::Fall { street, row, count } => (street, &row.build, &row.built, count),
-            _ => continue,
-        };
-        let Some(s) = world.land.streets.get(*street) else { continue };
-        let Some(h) = s.houses.iter().find(|h| h.build == *build && h.built == *built) else { continue };
-        let who = if matches!(who, Party::Nobody) { h.owner } else { *who };
-        give(who, built_of(&world.facts, *build, h.material, (*count).min(h.count) as f64));
-    }
-    for (_, _, act) in trays.iter().flat_map(|t| &t.ways) {
-        // A way that is only left has its rails taken up, and its bridges stand.
-        let (link, left) = match act { WayAct::Close { link } => (link, false), WayAct::Leave { link } => (link, true), _ => continue };
-        let Some(l) = world.ways.links.get(*link).filter(|l| l.closed.is_none()) else { continue };
-        let kind = &world.facts.way_kinds[l.kind];
-        let mut goods: Vec<(GoodId, f64)> = kind.metre.iter().flat_map(|(b, many)| built_of(&world.facts, *b, None, many * l.length_m * l.lanes.max(1) as f64)).collect();
-        for p in l.pieces.iter().filter(|_| !left) {
-            let over = match p.what {
-                PieceWhat::Bridge => p.by.or(kind.bridge),
-                PieceWhat::Viaduct => kind.viaduct,
-                _ => None,
-            };
-            if let Some(b) = over { goods.extend(built_of(&world.facts, b, p.material, (p.to_m - p.from_m).max(0.0) as f64)); }
-        }
-        give(l.owner, goods);
-    }
-    tray
-}
-
-/// An answer that nobody waits for.
-const NOBODY_ASKS: u32 = u32::MAX;
-
-/// What so many of a build were built of: of each part the way with the material it shows, or
-/// else the one that is written first.
-fn built_of(facts: &Catalogue, build: BuildId, material: Option<MaterialId>, many: f64) -> Vec<(GoodId, f64)> {
-    let Some(b) = facts.builds.get(build) else { return Vec::new() };
-    b.parts
-        .iter()
-        .filter_map(|p| p.ways.iter().find(|w| material.is_some() && w.material == material).or(p.ways.first()))
-        .flat_map(|w| w.goods.iter().map(|(g, a)| (*g, a * many)))
-        .collect()
 }
 
 /// Whoever takes over what somebody had takes over the heap in the yard as well.

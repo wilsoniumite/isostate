@@ -272,7 +272,7 @@ pub fn put_up(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         let Some((good, takes)) = ready else { continue };
         put(&mut taken, good, takes);
         w.lines[n].fitting = Some((good, takes));
-        tray.book(Party::Works(id), tag::of(tag::FIT, n), BookAct::Run { store, takes: vec![(good, Amount::from_f64(takes))], gives: Vec::new(), why: Why::Built });
+        tray.book(Party::Works(id), tag::of(tag::FIT, n), BookAct::Run { store, takes: vec![(good, Amount::from_f64(takes))], gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
     }
 }
 

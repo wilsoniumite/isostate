@@ -28,7 +28,7 @@ impl Books {
         &mut self,
         runs: &[(StoreId, u32)],
         what: impl Fn(u32, StoreId, &Store, &mut N) -> Batch<'a> + Sync,
-        saw: impl Fn(&Store, &Batch, f64, &mut N) + Sync,
+        saw: impl Fn(u32, &Store, &Batch, f64, &mut N) + Sync,
     ) -> (Vec<Option<f64>>, Vec<N>) {
         // Each piece of the list with the row of stores it is about.
         let mut pieces: Vec<(usize, &mut [Store], &[(StoreId, u32)])> = Vec::new();
@@ -57,7 +57,7 @@ impl Books {
                         sums[good.index()][0] += went.0;
                         sums[good.index()][1] += came.0;
                     });
-                    saw(store, &batch, share, &mut notes);
+                    saw(*which, store, &batch, share, &mut notes);
                     Some(share)
                 })
                 .collect();

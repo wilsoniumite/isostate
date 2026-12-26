@@ -264,6 +264,29 @@ pub struct Kept { pub deal: DealId, pub due: Coin, pub paid: Coin }
 
 // ---------------------------------------------------------------- acting
 
+/// Where that part of a run goes that does not come out of it. Matter stays: the books only count goods, and the world
+/// weighs what is left over and puts it where this says.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub enum Rest {
+    /// Where its reason says. What was eaten goes to the fields and out with the breath, what was burnt up the
+    /// chimney and onto the ash heap, what was worn out onto the rubbish, and what was left over in making
+    /// something lies beside the bench.
+    #[default]
+    Usual,
+    /// Nowhere yet: it was put into something that takes weeks, and lies in the works until that is ready.
+    InHand,
+    /// What comes out now was put in hand before, and of this.
+    OutOf(Vec<(GoodId, Amount)>),
+    /// Into something that stands: walls, rails, a machine that is fitted.
+    Stands,
+    /// Into the place of something that was worn. As much of the same comes down, and lies there.
+    Replaces,
+    /// What comes out had stood somewhere and still runs: a loom out of a mill that is cleared.
+    TakenOut,
+    /// Struck into coin.
+    Coined,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum BookAct {
     /// A purse and a store for somebody new. They can be used from the next day.
@@ -282,8 +305,8 @@ pub enum BookAct {
     Move { from: StoreId, to: StoreId, good: GoodId, most: Amount, why: Why },
     /// Carries out a run of a recipe, a harvest or a meal: takes everything in `takes`
     /// or, if some is missing, the same smaller share of all; then adds that share of
-    /// `gives`.
-    Run { store: StoreId, takes: Vec<(GoodId, Amount)>, gives: Vec<(GoodId, Amount)>, why: Why },
+    /// `gives`. What goes in and does not come out is somewhere all the same, and `rest` says where.
+    Run { store: StoreId, takes: Vec<(GoodId, Amount)>, gives: Vec<(GoodId, Amount)>, why: Why, rest: Rest },
     /// Writes a promise down. No coin moves, with one exception: savings agreed with
     /// something `owed` are opened by paying that in, as far as the saver has it. Whoever
     /// already has a savings book at that bank, or shares in that firm, gets them added to

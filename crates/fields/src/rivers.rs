@@ -313,7 +313,7 @@ impl Fields {
             let spoils = |g: GoodId| matches!(look.facts.goods[g].family.as_str(), "food");
             let takes: Vec<(GoodId, Amount)> = look.books.store(store).goods.iter().filter(|(g, _)| spoils(*g)).map(|(g, a)| (*g, a.share(share))).filter(|x| x.1.is_some()).collect();
             if takes.is_empty() { continue; }
-            tray.book(Party::Farms(TownId(t as u32)), TAG_FLOOD, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled });
+            tray.book(Party::Farms(TownId(t as u32)), TAG_FLOOD, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled, rest: books::Rest::Usual });
         }
     }
 }

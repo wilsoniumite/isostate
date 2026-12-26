@@ -139,7 +139,7 @@ impl Fair {
                 if !look.meets(town, ware) { continue; }
                 if let (Some(user), Some(price)) = (self.users.iter().find(|u| (u.0, u.1) == (town, *good)), self.price(*good, look.day.year())) {
                     let had = look.books.has(store, *good);
-                    if had.is_some() { tray.book(who, 0, BookAct::Run { store, takes: vec![(*good, had)], gives: Vec::new(), why: Why::UsedUp }); }
+                    if had.is_some() { tray.book(who, 0, BookAct::Run { store, takes: vec![(*good, had)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
                     let none = (Price(0), Amount::NONE);
                     let most = Price::from_f64(price * 3.0);
                     tray.bid(town, ware, Bid { who, purse, store: Some(store), steps: [(most, Amount::from_f64(user.2)), none, none, none], spend: Coin::from_f64(COIN * 0.01), days: 0, pledge: None });
@@ -153,7 +153,7 @@ impl Fair {
                 let much = Amount::from_f64(STOCK.min(COIN * 0.01 / price));
                 tray.bid(town, ware, Bid { who, purse, store: Some(store), steps: [(Price::from_f64(price * GIVES).max(Price(1)), much), none, none, none], spend: Coin::from_f64(COIN * 0.01), days: 0, pledge: None });
             }
-            if !gives.is_empty() { tray.book(who, 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand }); }
+            if !gives.is_empty() { tray.book(who, 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
         }
         for c in &self.carts {
             for (from, to) in [(c.from, c.to), (c.to, c.from)] {

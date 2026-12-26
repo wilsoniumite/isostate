@@ -233,6 +233,17 @@ impl Works {
 
     /// How works stand today and what ended them until now, in plain lines: for `iso-run run --works`. Those are idle that did
     /// less than a tenth of what they could.
+    /// What has gone into vats, pits and kilns and is not ready yet, by the good.
+    pub fn in_hand(&self) -> Vec<(GoodId, f64)> {
+        self.works.rows().iter().flat_map(|w| &w.lines).flat_map(|l| {
+            let runs: f64 = l.ripening.iter().map(|r| r.1).sum();
+            l.sum.takes.iter().map(move |(g, a)| (*g, a * runs))
+        }).filter(|x| x.1 > 0.0).collect()
+    }
+    /// What all works that stand are built of, with the machines in them.
+    pub fn stands(&self, look: &Look) -> Vec<(GoodId, f64)> {
+        self.works.rows().iter().filter(|w| w.state != WorksState::Gone).flat_map(|w| w.lines.iter().flat_map(|l| mend::all_of(look, w.town, l, w.mind.patience))).collect()
+    }
     pub fn how_they_stand(&self, look: &Look) -> Vec<String> {
         let mut out = Vec::new();
         for small in [true, false] {

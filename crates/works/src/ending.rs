@@ -39,8 +39,7 @@ impl Works {
         crate::premises::gives_back(id, w, tray);
         crate::mend::sell_worn(id, w, look, tray);
         for line in std::mem::take(&mut w.lines) {
-            let goods = crate::mend::all_of(look, w.town, &line, w.mind.patience);
-            crate::mend::sell_old(id, w, &goods, look, tray);
+            crate::mend::take_down(id, w, &line, false, look, tray);
         }
         w.mends.clear();
         w.for_sale = None;

@@ -56,7 +56,8 @@ impl Ground<'_> {
     }
 
     fn open(&self, r: &Recipe) -> bool {
-        !r.forbidden && self.knows(&r.knows) && r.plant.is_none_or(|b| self.knows(&self.all.builds[b].knows))
+        // What people left lying is no way of making a thing.
+        !r.forbidden && r.digs.is_none_or(|o| !self.all.ores[o].is_old()) && self.knows(&r.knows) && r.plant.is_none_or(|b| self.knows(&self.all.builds[b].knows))
     }
 
     /// Goods that can be begun with land and hands, and all that can be made of those in
