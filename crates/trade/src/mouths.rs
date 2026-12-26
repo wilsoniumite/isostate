@@ -10,7 +10,7 @@
 //! whoever held more than the town would eat before the harvest knew that it would fall, and sold. So every evening is
 //! reckoned, for all that met that day:
 //!
-//! * what it is **worth** in a town to those who use it there: what they paid ([`WareLine::use_paid`]), and more where some of them went without
+//! * what it is **worth** in a town to those who use it there: what they paid ([`WareLine::use_paid`]), and more where many of them went without
 //!   and had offered more, but no more than what was left on the stalls would have cost them; less the waiting and the rot until all is used that lies there already or is on the road and that will not be
 //!   needed before there is new corn;
 //! * and what it can **fetch** there at the most: that, or what it is worth in any other town, as far as news has come from it, less the way there.
@@ -76,8 +76,13 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
     let offers = pounds(l.use_offer);
     let pays = match pounds(l.use_paid) {
         Some(paid) if offers.is_none_or(|o| o <= paid) => paid,
-        // Some went without who had offered more than the others paid.
-        Some(paid) => judging::would_pay(offers, Some(paid))?.0,
+        // Some went without who had offered more than the others paid. That says as much as they would have bought, beside what the others bought: one man who
+        // would give six hundred pounds for the valve of a pump made everybody send pumps there, a hundred and fifty of which lay unsold in the shops.
+        Some(paid) => {
+            let (lacks, had) = (l.lacking_here().to_f64(), l.to_use.max(l.use_usual).to_f64());
+            let share = if lacks > 0.0 { lacks / (lacks + had) } else { 0.0 };
+            paid * maths::pow(judging::would_pay(offers, Some(paid))?.0 / paid, share)
+        }
         None => {
             let costs = (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten().map(Price::to_f64);
             judging::would_pay(Some(offers?), l.was(costs))?.0
