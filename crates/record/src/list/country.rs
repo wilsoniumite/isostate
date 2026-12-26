@@ -54,8 +54,8 @@ pub(super) const LIST: &[Measure] = &[
         towns(s, put, |t, _| s.board.living.get(t).map(|l| at_work[t.index()] * l.works.all()).filter(|h| *h > 0.0));
     }),
     Measure::new("wages_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("income_wages", "income", beside),
-    // Of what the plants that stand could make, the part that they do, each weighed by the worth of what it could make. One that
-    // stands still weighs as much as those of its kind and size that run.
+    // Of what the plants that stand could make, the part that they do, each weighed by the hands it has when all of it runs, also one
+    // that stands still.
     Measure::new("in_use", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("works_hands"), in_use).grain(Steps(0.005)),
     // ------------------------------------------------------------ money
     // Coin wherever it lies, without the paper that banks have written.
@@ -165,25 +165,20 @@ fn builds(l: &PaidLine) -> bool { l.from == Who::Projects && l.to != Who::Projec
 
 // ---------------------------------------------------------------- works
 
+/// More than so much of it runs: then the hands in it are those that the work needs. Where little runs its master sits there all the same,
+/// and by him a shop would seem to want a hundred.
+const RUNS_WELL: f32 = 0.5;
+
 fn in_use(s: &Sight, put: Put) {
-    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict) && w.how_many > 0 && w.town.index() < s.board.wares.rows());
+    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict) && w.how_many > 0);
     let size = |w: &board::WorksLine| w.size as f64 * w.how_many as f64;
-    let worth = |w: &board::WorksLine| -> f64 {
-        w.makes.iter().filter_map(|o| {
-            let good = s.facts.recipes.get(o.recipe)?.makes.first()?.0;
-            let line = &s.board.wares[(w.town, s.facts.find.good_ware[good])];
-            line.price.or(line.slow).map(|p| p.to_f64() * o.a_month as f64)
-        }).sum()
-    };
-    // What a plant of each kind makes for its size when all of it runs, in pounds. Hands would not do for this: in a shop that has
-    // nothing to do its master sits all the same.
+    // Hands to each measure of size, for every kind of plant, when all of it runs.
     let mut full = vec![(0.0f64, 0.0f64); s.facts.builds.len()];
-    for w in all() { if let Some(sum) = w.plant.and_then(|p| full.get_mut(p.index())) { *sum = (sum.0 + worth(w), sum.1 + size(w) * w.busy as f64); } }
+    for w in all().filter(|w| w.busy > RUNS_WELL) { if let Some(sum) = w.plant.and_then(|p| full.get_mut(p.index())) { *sum = (sum.0 + w.hands as f64, sum.1 + size(w) * w.busy as f64); } }
     let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
     for w in all() {
-        // Of a kind that runs nowhere nobody can say how much it could do.
-        let Some((pounds, runs)) = w.plant.and_then(|p| full.get(p.index())).filter(|f| f.1 > 0.0) else { continue };
-        let could = pounds / runs * size(w);
+        // Of a kind that nowhere runs well, by the hands that are there.
+        let could = w.plant.and_then(|p| full.get(p.index())).filter(|f| f.1 > 0.0).map_or(w.hands as f64, |(hands, runs)| hands / runs * size(w));
         if let Some(sum) = sums.get_mut(w.town.index()) { *sum = (sum.0 + could * w.busy as f64, sum.1 + could); }
     }
     let (does, could) = sums.iter().fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
