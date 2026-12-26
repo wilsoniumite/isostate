@@ -29,6 +29,16 @@
   where a number stands alone (`Words::alone`).
 * **For testing:** `iso-run view --script` has `tree` (all that a page and its tooltips say, with the key of each phrase), `put`, `edit`, `ctrl`.
 
+## How it was tried
+
+* All 52 smoke tests pass, on the branch with 0.16.2 merged in. The one for earlier days first failed and was right: demand was not put back on the
+  board. It is now (`then.rs`), and the test reads the headline number of the town card where it read a line.
+* The history is the same to the last bit as that of `main` in five countries: planets 7 and 5 from 1750 with two kinds of luck each, and planet 7
+  from 1900. The start of 1990 was still running when this was written.
+* Unit tests of `ui`, `record` and `market` pass, four of them new.
+* Every page and a card of each kind were walked through in a country of 1800 and in three of 1752, and `check` finds nothing cut or lying on something else.
+* Ctrl-click was driven like a hand would: money to a firm and an idea to a town stand on the page of edits afterwards, and the form for a good opens with that good.
+
 ## What is known to be weak
 
 * The encyclopedia (goods, recipes, ideas, minerals) and many long tooltips still have the old voice. Stella wants another pass later.
