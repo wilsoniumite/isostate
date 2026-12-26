@@ -496,7 +496,7 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     out.push(pair(term(c.w("tract.weather"), TextLook::Small, tip("tract.weather")), small(c.say(&Said::new("tract.warmth").with(Arg::Number(f64::from(cold), Unit::Degrees)).with(Arg::Number(f64::from(hot), Unit::Degrees)).with(Arg::Number(f64::from(t.rain_mm.iter().sum::<f32>()), Unit::Millimetres))))));
     out.push(El::Bar { parts: (0..12).map(|m| (1.0 / 12.0, inks::shade(inks::navy(), t.rain_mm[m] / wettest), Some(tip(format!("month.{}", super::frame::MONTHS[m])).part("tract.rain", f64::from(t.rain_mm[m]), Unit::Millimetres).part("tract.warm", f64::from(t.warmth_c[m]), Unit::Degrees)))).collect(), high: 8.0 });
     // What lies below, where somebody knows of it.
-    let beds: Vec<El<Act>> = land.beds.iter().filter(|(id, l)| l.edge.holds(spot) && c.board().lodes.get(*id).is_some_and(|x| x.found.is_some())).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
+    let beds: Vec<El<Act>> = land.beds.iter().filter(|(id, l)| l.heap.is_none() && l.edge.holds(spot) && c.board().lodes.get(*id).is_some_and(|x| x.found.is_some())).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
     if !beds.is_empty() { out.push(faint(c.w("tract.below"))); out.push(column(1.0, beds)); }
 }
 

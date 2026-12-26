@@ -195,7 +195,7 @@ fn found(facts: &Catalogue, report: &Report, all: bool) {
 /// not one of the great ores, mostly hides a second way that nobody wrote down.
 fn hanging(facts: &Catalogue, year: i32) {
     if year != i32::MAX { println!("With what history knew by {year}\n"); }
-    let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.ids().collect(), facts.crops.ids().collect());
+    let (ores, crops): (Vec<OreId>, Vec<CropId>) = (facts.ores.iter().filter(|(_, o)| !o.is_old()).map(|o| o.0).collect(), facts.crops.ids().collect());
     climates(facts, &ores, &crops, year);
     kindred(facts, &ores, &crops, year);
     pairs(facts, &ores, &crops, year);

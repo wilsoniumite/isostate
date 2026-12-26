@@ -246,7 +246,7 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
         "raise" | "lower" => body_of(vec![meant(c, t, vec![("amount.metre", 1.0), ("amount.ten_metres", 10.0), ("amount.hundred_metres", 100.0)], c.w("tool.metres")), row(6.0, vec![spring(), on_the_map(c, &t.what, true)])]),
         "level" | "smooth" | "take_ore" => body_of(vec![small(c.w(&format!("tip.tool.{}", t.what))), row(6.0, vec![spring(), on_the_map(c, &t.what, true)])]),
         "ore" => {
-            let list = f.ores.iter().map(|(o, _)| (c.arg(Arg::Ore(o)), Pick::Ore(o), t.ore == Some(o))).collect();
+            let list = f.ores.iter().filter(|(_, o)| !o.is_old()).map(|(o, _)| (c.arg(Arg::Ore(o)), Pick::Ore(o), t.ore == Some(o))).collect();
             body_of(vec![picker(c, t, "tool.ore.find", list), row(6.0, vec![spring(), on_the_map(c, "ore", t.ore.is_some())])])
         }
         "cover" => {

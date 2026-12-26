@@ -192,7 +192,7 @@ fn about(planet: &Planet, facts: &Catalogue, words: &Words) {
             b.1 += bed.tonnes.iter().sum::<f64>() / 1.0e6;
         }
     }
-    for (id, ore) in facts.ores.iter() {
+    for (id, ore) in facts.ores.iter().filter(|(_, o)| !o.is_old()) {
         let (many, mt) = beds[id.0 as usize];
         println!("  {:<18} {many:>5}  {mt:>12.1}{}", ore.name, if many == 0 { "   none" } else { "" });
     }

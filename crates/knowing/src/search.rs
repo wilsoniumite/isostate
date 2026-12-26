@@ -70,7 +70,8 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
         known[lode.bed.ore].push((bed, lode.edge.middle()));
     }
     let mut out = Vec::new();
-    for (id, ore) in ores.iter() {
+    // Nobody bores for a ruin.
+    for (id, ore) in ores.iter().filter(|(_, o)| !o.is_old()) {
         let good = &look.facts.goods[ore.good];
         let weight = good.weight_t.max(1e-9);
         let ware = look.facts.find.good_ware[ore.good];

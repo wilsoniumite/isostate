@@ -134,7 +134,17 @@ fn heap(w: &World, id: HeapId) -> Option<Card> {
             let line = &w.board.wares[(town, w.facts.find.good_ware[ore.good])];
             let Some(price) = line.going.or(line.price).or(line.next).map(|p| p.to_f64()) else { continue };
             let (brings, costs) = (price * tonnes / good.weight_t.max(1e-12), hours * tonnes * an_hour);
-            let said = Said::new(if brings > costs { "world.heap.pays" } else { "world.heap.does_not_pay" }).with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Number(brings, Unit::Pounds)).with(Arg::Number(costs, Unit::Pounds));
+            let from = match &ore.old {
+                Some(facts::Old::Out(of)) => of.first().map(|(s, _)| Word::from(format!("stuff.{}", stuffs[*s].name))),
+                _ => None,
+            };
+            let said = Said::new(match (&from, brings > costs) {
+                (None, true) => "world.heap.whole_pays",
+                (None, false) => "world.heap.whole_does_not_pay",
+                (_, true) => "world.heap.pays",
+                (_, false) => "world.heap.does_not_pay",
+            });
+            let said = said.with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Number(brings, Unit::Pounds)).with(Arg::Number(costs, Unit::Pounds)).with(Arg::Phrase(from.unwrap_or(Word::new("world.heap.still_whole"))));
             lines.push((brings - costs, fact(format!("good.{}", good.name), Value::Said(said))));
         }
         lines.sort_by(|a, b| b.0.total_cmp(&a.0));

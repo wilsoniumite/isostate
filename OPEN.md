@@ -14,6 +14,17 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **Matter stays** (26 December, `matter_stays`; the law stands in design page 6, the treaty under that name). What was seen in the making and is left:
+  - Sorting takes its by-ore out of too little: `galena.fluorite_sorting_*` and its like take one tonne of fluorite for one of galena, though twenty go over the table
+    (`matter/nature/kilns.rs`, "the rest is still what it was"). The ledger lays that at *nowhere*: 195 tonnes in eight years on planet 5. `iso-run matter --made-of` lists 300 such ways, nearly all of
+    them small.
+  - Old metal and broken glass are taken from a thing by its usual make-up and not by what went into this one, which leaves some tens of tonnes a year at *nowhere*.
+  - Herds, standing woods and people are on no scale. A calf is made of air and soil on the day on which it is sold, and so is a felled oak. So the air gives in 1750 more carbon than it gets.
+  - Whoever takes down a house for others is nobody's trade by name. Families dig in ruins as they dig clay, and a small firm may do it with hired hands, like any row of small pits. No shipbreaker, no dealer in old
+    doors, and no price for old ones beside new ones: an old door is a door or it is firewood.
+  - Which parts a house was built of is taken from what is cheapest today and not from what went into it then, so walls and heaps can lie some parts in a hundred apart (`--stuffs` prints both).
+  - Leaner than one part in five hundred nobody has a way of picking a stuff out, and one in thirty thousand for metals. Nickel, chromium, tungsten, rubber and leather have none at all, or one kinder than life.
+  - On the first day no country has heaps from the centuries before, but for the houses that lie in the grass.
 * **At the bench** (25 December, `at_the_bench`; why nobody made what was wanted is in `.claude/reports/why_nobody_makes_it.md`, its parts 1 to 4 are built, 5 was tried and left out). Hours in which a bench stands still
   are lent to other work of the same family, a thing is judged by one price, and where most go home without it whoever makes it works till dark. Counted again by the second reader with his mends in, lucks 1, 2, 5 and 6 on the main of six o'clock, with and without:
   made without silver in 1751 and 1752 667 and 606 thousand pounds for 451 and 442 on planet 5, 392 and 373 for 293 and 286 on planet 7; homes used 1,203 and 1,185 for 1,027 and 1,060, 704 and 731 for 641 and 683;

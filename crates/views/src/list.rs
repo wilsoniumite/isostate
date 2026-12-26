@@ -221,7 +221,7 @@ pub(crate) fn sets(sight: &Sight) -> Vec<Set> {
     // What is bought first of all: food.
     let first_want = all.wants.iter().min_by_key(|w| w.1.order).map(|w| w.0);
     let feeds = |g: GoodId| all.goods[g].serves.iter().any(|s| Some(s.0) == first_want);
-    let dug = |g: GoodId| all.ores.iter().any(|o| o.1.good == g);
+    let dug = |g: GoodId| all.ores.iter().any(|o| o.1.good == g && !o.1.is_old());
     let ware = |g: Option<GoodId>| g.map(|g| all.ware(Ware::Good(g)));
     let food = ware(most(&feeds).or_else(|| first_want.and_then(|w| all.find.serves.get(w)).and_then(|l| l.first().copied())));
     let ore = ware(most(&dug)).or(food);

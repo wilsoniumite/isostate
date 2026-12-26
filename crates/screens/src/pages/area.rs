@@ -118,7 +118,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         out.push(term(c.w("area.made"), TextLook::Heading, tip("area.made")));
         out.extend(made.iter().take(6).map(|(g, n)| pair(thing_link(c, Thing::Good(*g)), small(c.num(*n, Unit::PoundsAYear)))));
     }
-    let beds: Vec<El<Act>> = c.sight.land.beds.iter().filter(|(id, l)| area.holds(l.edge.middle()) && b.lodes.get(*id).is_some_and(|x| x.found.is_some())).take(8).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
+    let beds: Vec<El<Act>> = c.sight.land.beds.iter().filter(|(id, l)| l.heap.is_none() && area.holds(l.edge.middle()) && b.lodes.get(*id).is_some_and(|x| x.found.is_some())).take(8).map(|(id, _)| thing_link(c, Thing::Bed(id))).collect();
     if !beds.is_empty() {
         out.push(term(c.w("tract.below"), TextLook::Heading, tip("area.beds")));
         out.push(column(1.0, beds));

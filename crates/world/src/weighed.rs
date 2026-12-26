@@ -667,7 +667,11 @@ impl World {
             let mut slip = Slip::default();
             match (heap, &ore.old) {
                 (Some(h), Some(Old::Whole)) => {
-                    if let Some(w) = self.land.heaps[h].whole.iter_mut().find(|w| w.0 == ore.good) { w.1 = (w.1 - tonnes / weight).max(0.0); }
+                    let there = self.land.heaps[h].whole.iter_mut().find(|w| w.0 == ore.good);
+                    let took = there.map_or(0.0, |w| { let t = w.1.min(tonnes / weight); w.1 -= t; t });
+                    // Somebody had gone on building with it since it was last counted: it comes out of his walls.
+                    let short = t.row_of([(ore.good, tonnes / weight - took)]);
+                    self.ledger.add(Account::Walls, &short, -1.0);
                 }
                 (Some(h), Some(Old::Out(of))) => {
                     let mut took = NOTHING;

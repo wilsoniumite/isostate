@@ -268,7 +268,7 @@ pub(crate) fn ground_cost(asked: &Asked, _: Day) -> Numbers {
 fn ore_places(asked: &Asked) -> Vec<OreId> {
     let sight = asked.sight;
     let mut first: BTreeMap<OreId, Day> = BTreeMap::new();
-    for (bed, l) in sight.land.beds.iter() {
+    for (bed, l) in sight.land.beds.iter().filter(|(_, l)| l.heap.is_none()) {
         let Some(found) = sight.board.lodes.get(bed).and_then(|l| l.found).filter(|d| *d <= asked.day) else { continue };
         let day = first.entry(l.bed.ore).or_insert(found);
         *day = (*day).min(found);
@@ -279,7 +279,7 @@ fn ore_places(asked: &Asked) -> Vec<OreId> {
     let mut order: Vec<OreId> = order.into_iter().map(|o| o.3).collect();
     if asked.chosen.unknown_too {
         // What nobody has found comes behind what is known, in the order of the facts.
-        let mut rest: Vec<OreId> = sight.land.beds.rows().iter().map(|b| b.bed.ore).filter(|o| !order.contains(o)).collect();
+        let mut rest: Vec<OreId> = sight.land.beds.rows().iter().filter(|b| b.heap.is_none()).map(|b| b.bed.ore).filter(|o| !order.contains(o)).collect();
         rest.sort_unstable();
         rest.dedup();
         order.extend(rest);
@@ -287,9 +287,9 @@ fn ore_places(asked: &Asked) -> Vec<OreId> {
     order
 }
 
-/// Is a bed of the ore that was asked for, if one was?
+/// Is a bed of the ore that was asked for, if one was? What lies in heaps is on no map of the ground.
 fn wanted(asked: &Asked, bed: &land::Lode) -> bool {
-    asked.good().is_none_or(|g| asked.sight.facts.ores.get(bed.bed.ore).is_some_and(|o| o.good == g))
+    bed.heap.is_none() && asked.good().is_none_or(|g| asked.sight.facts.ores.get(bed.bed.ore).is_some_and(|o| o.good == g))
 }
 
 /// Known ore hatched, closer where it is richer; a cross for a hole that found nothing. A
