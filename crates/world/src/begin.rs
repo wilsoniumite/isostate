@@ -211,9 +211,9 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 
 /// How far the plan has got: for how much a hectare is let in each town, by the steps of the stair; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
-/// which there is only so much, but as many as anybody asked for; what is wanted of the land; and how much likelier than in the best conditions
-/// the small, the grown and the old die.
-struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, danger: [f64; 3] }
+/// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
+/// country it costs there, by the ways in which it is made ([`World::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
+struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
 fn differ(a: &[f64], b: &[f64]) -> f64 {
@@ -275,11 +275,12 @@ impl World {
         let usual = matter::Terms::default().hectare_hours;
         let found = from.filter(|f| f.lets.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut lets, mut fetch, mut alone, mut wanted, .. } = found.unwrap_or_else(|| Found {
+        let Found { mut lets, mut fetch, mut alone, mut wanted, mut dearer, .. } = found.unwrap_or_else(|| Found {
             lets: vec![maths::ln(usual / LET_FOR) / maths::ln(A_STEP); opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
+            dearer: vec![vec![1.0; goods]; opening.towns.len()],
             danger: people::USUAL,
         });
         let mut never = vec![false; goods];
@@ -327,9 +328,11 @@ impl World {
             told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / TRIED as f32)?;
             let corn = self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
             at_the_pit = self.put_dug(&year, opening, &fetch);
+            self.put_made(&dearer, &fetch);
             let asks = self.asks(opening, &mut country, &wanted);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
+            let moved = if opening.beginning.start == board::Start::NewLand { 0.0 } else { self.made_dearer(&year, &mut dearer, &fetch, &wanted) };
             // Rest and a clean house are weighed against an hour's pay in this country, and how much people work and
             // earn for it goes by that in its turn: so the two are looked for together until they agree.
             let own = year.an_hour_is_worth(self.givens.get(&cost::FIRST_WAGE), opening).map_or(self.board.measure.hour, |now| now / was);
@@ -390,7 +393,7 @@ impl World {
             // anybody has asked for corn. A country whose fields bear not even half of what it eats is
             // not through.
             let feeds = grown.iter().sum::<f64>() * 2.0 > eaten.iter().sum::<f64>();
-            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
+            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
@@ -405,6 +408,7 @@ impl World {
         }
         self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
         self.put_dug(&year, opening, &fetch);
+        self.put_made(&dearer, &fetch);
         self.board.day = last_night;
         for _ in 0..CLOSED {
             let asks = self.asks(opening, &mut country, &wanted);
@@ -416,7 +420,7 @@ impl World {
         year.go_on(&look, opening, &asks.with(), CLOSES);
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
-        Ok(Found { lets, fetch, alone, wanted, danger: year.dangers(opening) })
+        Ok(Found { lets, fetch, alone, wanted, dearer, danger: year.dangers(opening) })
     }
 
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
@@ -488,6 +492,39 @@ impl World {
             }
         }
         least
+    }
+
+    /// What is made fetches in each town what it costs there, by the ways in which the plan makes it.
+    ///
+    /// The first prices are those of the cheapest way in the whole country ([`World::put_worth`]), and hardly any works goes by that way, or has its coal at the pit's
+    /// mouth. In 1900 current stood at what it cost beside the coal mine. In the other towns it cost twice that, so on the first morning two power stations in three stood
+    /// still, and with them within weeks whoever lacked current; and a mill that spun at a tenth more than the best way made nothing either, since a run did not pay.
+    fn put_made(&mut self, dearer: &[Vec<f64>], fetch: &[Option<f64>]) {
+        self.board.day = self.board.day + 1;
+        for (t, row) in dearer.iter().enumerate() {
+            for (g, times) in row.iter().enumerate().filter(|(g, x)| **x != 1.0 && fetch[*g].is_none()) {
+                let (town, ware) = (TownId::new(t), self.facts.find.good_ware[GoodId::new(g)]);
+                let line = &mut self.board.wares[(town, ware)];
+                let Some(price) = line.price.map(|p| Price::from_f64(p.to_f64() * times).max(Price(1))) else { continue };
+                (line.price, line.slow) = (Some(price), Some(price));
+                self.figures.guess(town, ware, price);
+            }
+        }
+    }
+
+    /// Goes a part of the way to what the plan says that each thing costs where it is made, since that was reckoned with the last prices of all that goes into it. Tells how
+    /// far off they still are: by worth, on the mean of all that is wanted.
+    fn made_dearer(&self, year: &works::OldYear, dearer: &mut [Vec<f64>], fetch: &[Option<f64>], wanted: &[f64]) -> f64 {
+        let (mut off, mut all) = (0.0, 0.0);
+        for (t, (row, costs)) in dearer.iter_mut().zip(year.made_at()).enumerate() {
+            for (g, times) in row.iter_mut().enumerate().filter(|(g, _)| fetch[*g].is_none() && costs[*g] > 0.0) {
+                let Some(now) = self.board.wares[(TownId::new(t), self.facts.find.good_ware[GoodId::new(g)])].price.map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
+                let step = maths::ln(costs[g] / now);
+                *times *= maths::exp(step * LAST);
+                (off, all) = (off + step.abs().min(1.0) * now * wanted[g], all + now * wanted[g]);
+            }
+        }
+        if all > 0.0 { off / all } else { 0.0 }
     }
 
     /// Puts on the board what everything fetches in each town where a hectare is let for so much

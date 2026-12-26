@@ -130,6 +130,8 @@ pub struct OldYear {
     rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
+    /// By town and good: pounds for a measure of what is made, by the ways in which the plan makes it ([`Plan::made_at`]).
+    made_at: Vec<Vec<f64>>,
     pub harvests: Harvests,
 }
 
@@ -257,6 +259,7 @@ impl OldYear {
             can_make: vec![false; facts.goods.len()],
             rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
+            made_at: none(),
             harvests: Harvests::of(look, opening),
         }
     }
@@ -299,12 +302,13 @@ impl OldYear {
             }
             (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
         }).collect();
+        let made_at = plan.made_at();
         // How deep they have got is asked again in the next round.
         let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
             let tonne = mine::tonnes(look, GoodId::new(g));
             pits.iter().enumerate().map(move |(k, p)| (g, k, (p.at.bed, p.at.at), tonne))
         }).map(|(g, k, spot, tonne)| (spot, plan.y.digs.get(g).and_then(|d| d.get(k)).copied().unwrap_or(0.0) * tonne)).collect();
-        (self.left_to_burn, self.can_make, self.could_dig, self.rationed) = (left_to_burn, can_make, could_dig, rationed);
+        (self.left_to_burn, self.can_make, self.could_dig, self.rationed, self.made_at) = (left_to_burn, can_make, could_dig, rationed, made_at);
         if opening.beginning.start != board::Start::NewLand {
             for (spot, tonnes) in dug { let was = self.dug_at.entry(spot).or_insert(0.0); *was += (tonnes - *was) * TOWARDS; }
         }
@@ -316,6 +320,9 @@ impl OldYear {
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
+
+    /// Pounds for a measure of each good in each town, as it is made in this plan. Nought for what is not made, and cannot be sent there.
+    pub fn made_at(&self) -> &[Vec<f64>] { &self.made_at }
 
     /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
     pub fn dangers(&self, opening: &Opening) -> [f64; 3] {
@@ -875,6 +882,29 @@ impl<'a> Plan<'a> {
             out
         };
         (0..self.look.facts.goods.len()).into_par_iter().flat_map_iter(one).collect()
+    }
+
+    /// What a measure of each thing that is made comes to in each town, by the ways in which it is made there, on the mean of what comes by each
+    /// of them; and no more than in the next town, with the cart. Current out of a dam costs next to nothing, and there is only so much of it, so
+    /// the price is made by those who burn coal.
+    fn made_at(&self) -> Vec<Vec<f64>> {
+        let (look, goods) = (self.look, self.look.facts.goods.len());
+        let one = |t: usize, g: usize| {
+            let much = self.y.make[t][g];
+            if much <= 0.0 || self.felled[g] > 0.0 || self.off_the_land[g] { return 0.0; }
+            let parts = self.parts(t, g, much);
+            let (sum, all) = parts.iter().filter(|p| p.0.dam.is_none()).fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
+            if all > 0.0 { sum / all } else { 0.0 }
+        };
+        let own: Vec<Vec<f64>> = (0..self.towns()).into_par_iter().map(|t| (0..goods).map(|g| one(t, g)).collect()).collect();
+        let cart = tonne_km(look, self.asks) * look.given(&WINDS) / 1000.0;
+        let comes = |t: usize, g: usize| {
+            if !self.sent[g] { return own[t][g]; }
+            let weighs = look.facts.goods[GoodId::new(g)].weight_t;
+            let least = (0..self.towns()).filter(|u| own[*u][g] > 0.0).map(|u| own[u][g] + self.at[u].far(self.at[t]) * cart * weighs).fold(f64::INFINITY, f64::min);
+            if least.is_finite() { least } else { 0.0 }
+        };
+        (0..self.towns()).map(|t| (0..goods).map(|g| comes(t, g)).collect()).collect()
     }
 
     /// Tonnes and kilometres on the roads out of each town in a year.
