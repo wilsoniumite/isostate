@@ -363,8 +363,10 @@ impl State {
                 self.spoken = (self.tongues.all)(&self.shelf.folder);
             }
             Act::LookUp(series) => {
-                for old in ["figures.over", "figures.by", "figures.said"] { self.puts.remove(old); }
-                self.puts.insert("figures.first".to_string(), series);
+                for old in ["figures.over", "figures.by", "figures.said", "figures.where"] { self.puts.remove(old); }
+                let (series, town) = series.split_once('@').map_or((series.as_str(), None), |(s, t)| (s, Some(t)));
+                if let Some(t) = town { self.puts.insert("figures.where".to_string(), t.to_string()); }
+                self.puts.insert("figures.first".to_string(), series.to_string());
                 self.act(Act::Show(Side::Figures));
             }
             Act::WriteFigures => {

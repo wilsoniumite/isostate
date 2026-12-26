@@ -21,8 +21,13 @@ use views::figures::{self as shelf, SHELVES, Series, Turned};
 const LINES: usize = 3;
 /// A panel narrower than this shows the shelves or the graph, and not both.
 const BOTH: f32 = 600.0;
+/// A graph lower than this says nothing.
+const LEAST_HIGH: f32 = 170.0;
 /// So many lines are found at once.
 const FOUND: usize = 40;
+
+/// A line this many times as high as another has a scale of its own, though both count in pounds.
+const APART: f32 = 10.0;
 
 /// What is chosen on the page.
 struct Chosen { lines: Vec<Series>, by: Option<Series>, how: Turned, over_a_year: bool, town: Option<TownId> }
@@ -41,7 +46,7 @@ fn chosen(c: &Ctx) -> Chosen {
         "from" => Turned::From(year(c)),
         _ => Turned::AsItIs,
     };
-    let over_a_year = match c.st.put("figures.over_a_year") { "yes" => true, "no" => false, _ => lines.first().is_some_and(|s| shelf::has_seasons(*s)) };
+    let over_a_year = match c.st.put("figures.over_a_year") { "yes" => true, "no" => false, _ => lines.iter().any(|s| shelf::has_seasons(*s)) };
     Chosen { lines, over_a_year, by: read(c.st.put("figures.by")), how, town }
 }
 
@@ -123,8 +128,9 @@ fn shelves(c: &Ctx, all: &Chosen) -> El<Act> {
     } else {
         let hits = |text: &str| { let text = text.to_lowercase(); words.iter().all(|w| text.contains(w)) };
         let mut found: Vec<Series> = SHELVES.iter().flat_map(|s| s.lines).filter_map(|l| Series::of(l.0)).filter(|s| {
-            // By its own name, or by the number of the series that is like it.
-            hits(&name_of(c, *s)) || record::like::like(s.measure).is_some_and(|l| l.iter().any(|x| hits(x)))
+            // By its own name, by what it is called elsewhere, or by the number of the series that is like it.
+            let also = format!("figures.also.{}", s.about().key);
+            hits(&name_of(c, *s)) || (c.st.words.has(&also) && hits(&c.w(&also))) || record::like::like(s.measure).is_some_and(|l| l.iter().any(|x| hits(x)))
         }).collect();
         for (g, _) in c.facts().goods.iter().filter(|(g, _)| hits(&c.thing(Thing::Good(*g)))) { found.extend(shelf::of_good(c.sight, g)); }
         let more = found.len() > FOUND;
@@ -172,9 +178,13 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     let mut places = vec![(c.w("name.region"), put("figures.where", String::new()), all.town.is_none())];
     places.extend(towns.into_iter().map(|(t, _)| (c.thing(Thing::Town(t)), put("figures.where", t.0.to_string()), all.town == Some(t))));
     let about = tip(first.about().word()).figure(Some(first.at(all.town).0));
-    let mut top = vec![fill(term(lines[0].name.clone(), TextLook::Title, about)), hanging("figures.where", places)];
-    top.extend(turn);
-    let mut head = vec![row(8.0, top)];
+    // In a narrow panel the title has a row of its own.
+    let narrow = turn.is_some();
+    let places = hanging("figures.where", places);
+    let mut head = match turn {
+        Some(turn) => vec![row(8.0, vec![places, spring(), turn]), term(lines[0].name.clone(), TextLook::Heading, about)],
+        None => vec![row(8.0, vec![fill(term(lines[0].name.clone(), TextLook::Title, about)), places])],
+    };
     let whose = c.w(&format!("figures.from.{}", first.from()));
     let unit = unit_in_words(c, first, all.how, lines[0].unit);
     let said = [unit, whose].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ");
@@ -193,11 +203,10 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
         };
         let change = change.filter(|_| all.how != Turned::Change).map(|by| c.say(&Said::new("figures.on_a_year").with(Arg::Name(c.st.words.change(f64::from(by), Unit::Share)))));
         let mut kids = vec![wide(14.0, El::Bar { parts: vec![(1.0, ink(n), None)], high: 4.0 })];
-        if n > 0 { kids.push(small(s.name.clone())); }
+        if n > 0 { kids.push(term(s.name.clone(), TextLook::Small, tip(all.lines[n].about().word()).title(Arg::Name(s.name.clone())).figure(Some(all.lines[n].at(all.town).0)))); }
         kids.push(El::Text { text: value, look: if n == 0 { TextLook::Number } else { TextLook::Body } });
         kids.push(faint([when, change.unwrap_or_default()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · ")));
         if n > 0 {
-            kids.push(faint(unit_in_words(c, all.lines[n], all.how, s.unit)));
             kids.push(spring());
             let rest = all.lines[1..].iter().filter(|x| **x != all.lines[n]).map(Series::write).collect::<Vec<_>>().join(",");
             kids.push(mark(c.icon("close"), 12.0, put("figures.over", rest), tip("figures.take_off")));
@@ -224,14 +233,14 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     head.push(row(8.0, turns));
     used += 64.0;
 
-    // Lines that count in the same share a scale; each other unit has one of its own at the right.
+    // Lines that count in the same share a scale, where one can be seen beside the other; the rest have scales of their own at the right.
     let mut g = super::timeline::graph(c, Vec::new(), c.run.span, c.run.by_ratio);
-    let mut units: Vec<String> = Vec::new();
+    let mut scales: Vec<(Unit, f32)> = Vec::new();
     let sides = |n: usize| all.how == Turned::Change || (all.how == Turned::AsItIs && all.lines[n].about().scale == Scale::Sides);
     for (n, s) in lines.iter().enumerate() {
-        // By the words for it: pounds a year of the whole country and of a head are two things.
-        let counts_in = format!("{:?} {}", s.unit, unit_in_words(c, all.lines[n], all.how, s.unit));
-        let scale = units.iter().position(|u| *u == counts_in).unwrap_or_else(|| { units.push(counts_in); units.len() - 1 });
+        // Pounds of a head beside pounds of the whole country would lie flat on the floor.
+        let most = s.points.iter().filter_map(|p| p.1).fold(0.0f32, |m, v| m.max(v.abs()));
+        let scale = scales.iter().position(|(u, m)| *u == s.unit && most.max(*m) < APART * most.min(*m)).unwrap_or_else(|| { scales.push((s.unit, most)); scales.len() - 1 });
         let from_nought = !g.by_ratio && !sides(n) && !matches!(all.how, Turned::From(_));
         if scale == 0 { g.unit = Some(s.unit); if n == 0 { g.from_nought = from_nought; } } else if scale > g.right.len() { g.right.push(RightScale { unit: s.unit, from_nought }); }
         g.lines.push(GraphLine { name: s.name.clone(), points: s.points.clone(), colour: ink(n), dashed: false, faint: false, wide: if n == 0 { 2.2 } else { 1.8 } });
@@ -248,7 +257,11 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     let said = c.st.put("figures.said");
     used += if said.is_empty() { 34.0 } else { 52.0 };
     let mut out = head;
-    out.push(fill(El::Graph { graph: g, high: (high_pt - 30.0 - used).max(120.0), pick: Some(|d| Act::ChooseDay(Some(d))) }));
+    // Where large letters leave no room for it the page scrolls.
+    let left = high_pt - 30.0 - used;
+    let scrolls = narrow || left < LEAST_HIGH;
+    let drawn = El::Graph { graph: g, high: left.max(LEAST_HIGH), pick: Some(|d| Act::ChooseDay(Some(d))) };
+    out.push(if scrolls { drawn } else { fill(drawn) });
     out.push(row(8.0, vec![
         wide(14.0, El::Bar { parts: vec![(1.0, inks::faint(inks::grey(), 0.35), None)], high: 10.0 }),
         term(c.w("figures.hard_times"), TextLook::Faint, tip("figures.hard_times")),
@@ -256,18 +269,19 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
         tipped(c.w("figures.write"), Act::WriteFigures, tip("figures.write")),
     ]));
     if !said.is_empty() { out.push(faint(said.to_string())); }
-    column(6.0, out)
+    if scrolls { scroll("figures.page", column(6.0, out)) } else { column(6.0, out) }
 }
 
 // ---------------------------------------------------------------- from elsewhere
 
-/// By what name a figure of a tooltip is looked up here. None for a works, a field or a family, which are no lines of the country.
+/// By what name a figure of a tooltip is looked up here, with its town behind it: "price:12@3". None for a works, a field or a family, which are no lines of the country.
 pub(crate) fn series_of(c: &Ctx, f: Figure) -> Option<String> {
     use record::At;
     let ware = match f.at { At::Ware(w) | At::TownWare(_, w) => Some(w), At::Region | At::Town(_) => None, _ => return None };
     let s = Series { measure: f.measure, ware };
     let on_a_shelf = SHELVES.iter().flat_map(|x| x.lines).any(|l| l.0 == s.about().key) || (ware.is_some() && shelf::OF_GOODS.contains(&s.about().key));
-    (on_a_shelf && Series::read(&s.write(), c.facts().wares.len()).is_some() && c.run.side != Some(crate::act::Side::Figures)).then(|| s.write())
+    let town = match f.at { At::Town(t) | At::TownWare(t, _) => format!("@{}", t.0), _ => String::new() };
+    (on_a_shelf && Series::read(&s.write(), c.facts().wares.len()).is_some() && c.run.side != Some(crate::act::Side::Figures)).then(|| s.write() + &town)
 }
 
 /// What is on the graph as a sheet, and what to call it.

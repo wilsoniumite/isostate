@@ -69,7 +69,8 @@ pub(crate) fn tell(st: &State, tip: &Tip) -> El<Act> {
     sentences.extend(entries(SAYS).map(&say));
     for s in sentences { out.push(body(s)); }
     // The series of our own time that shows the same, where there is one.
-    let measure = figure.map(|f| f.measure).or_else(|| tip.term.0.strip_prefix("measure.").and_then(record::MeasureId::of));
+    // Of a country or a town, and not of one bank or one works.
+    let measure = figure.filter(|f| matches!(f.at, At::Region | At::Town(_))).map(|f| f.measure).or_else(|| tip.term.0.strip_prefix("measure.").and_then(record::MeasureId::of));
     if let Some(like) = measure.and_then(|m| fred(st, m)) { out.push(small(like)); }
 
     // Links: other terms, places in the region, a page of Wikipedia, and the same number
