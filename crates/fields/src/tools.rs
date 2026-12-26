@@ -125,7 +125,10 @@ impl Default for Tool {
     fn default() -> Self { Self { helper: NONE, does: 1.0, cost: 0.0, worth: 0.0 } }
 }
 
-pub fn learn(all: &Catalogue, farmhand: Option<TradeId>) -> (Vec<HelperLay>, Vec<Vec<u16>>, Vec<GoodId>) {
+/// Whatever goes at a walk behind one beast goes behind any other that draws, as with the carts (`trade::manger`): so beside each tool of the facts with
+/// horses before it there is the same with oxen, camels or buffaloes, unless the facts have one of their own. `years` are those for which a beast works. As long as a
+/// drill and a hoe could be drawn by horses alone, a horse was worth to a farm whatever the spade would have cost, in a country full of oxen for six pounds.
+pub fn learn(all: &Catalogue, farmhand: Option<TradeId>, years: &dyn Fn(GoodId) -> f64) -> (Vec<HelperLay>, Vec<Vec<u16>>, Vec<GoodId>) {
     let mut list = Vec::new();
     let mut by_job = vec![Vec::new(); JOBS];
     let mut goods: Vec<GoodId> = Vec::new();
@@ -154,6 +157,28 @@ pub fn learn(all: &Catalogue, farmhand: Option<TradeId>) -> (Vec<HelperLay>, Vec
             burns: h.burns.iter().map(|(g, a)| (*g, *a as f32)).collect(),
             upkeep: h.upkeep_share as f32,
         });
+    }
+    let pullers = cost::pullers(all);
+    let Some(horse) = pullers.first().map(|b| b.good) else { return (list, by_job, goods) };
+    for at in 0..list.len() {
+        let Some(wears) = list[at].burns.iter().find(|b| b.0 == horse).map(|b| b.1 as f64) else { continue };
+        for b in &pullers[1..] {
+            let jobs: Vec<usize> = (0..JOBS).filter(|job| by_job[*job].contains(&(at as u16)) && !by_job[*job].iter().any(|k| list[*k as usize].burns.iter().any(|x| x.0 == b.good))).collect();
+            if jobs.is_empty() { continue; }
+            let mut team = list[at].clone();
+            // It is behind the beasts for as many hours of its own, and gets as much further in one as they go faster.
+            team.does *= b.pace as f32;
+            // So many of them for each hour, beside those of a horse.
+            let stand = b.many / b.hours.max(1e-6);
+            for (g, much) in &mut team.burns {
+                let eaten = &all.goods[*g];
+                if *g == horse { (*g, *much) = (b.good, (wears * stand * years(horse) / years(b.good)) as f32); }
+                else if eaten.fodder.is_some_and(|f| f.rough > 0.0) { *much *= (stand * b.rough) as f32; }
+                else if eaten.fodder.is_some() || eaten.family == "food" { *much *= (stand * b.corn) as f32; }
+            }
+            for job in jobs { by_job[job].push(list.len() as u16); }
+            list.push(team);
+        }
     }
     (list, by_job, goods)
 }
