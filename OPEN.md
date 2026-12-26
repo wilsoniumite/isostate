@@ -969,7 +969,7 @@ What each mender said of their own work, before anything had been run. Check in 
   kindly has not been looked into. On Stella's planet most banks fell in the 1760s, and with this rule works and merchants lose their coin there as families do. (c) *Mending waits for timber.* A quarter to a half of what wants mending is done, and most of the rest waits for
   timber, boards and doors, which the sites that rise bid away from the menders. The old yard finished its orders with less work than they took: when it was rich it took so much off the price of an order that a tenth of the work counted as all of it. So its houses were
   sounder than they had a right to be (72 of 1000 far gone in 1758 on Stella's planet, where it is 143 now). (d) The great farms keep fourteen weeks' outlay in hand all the year round (`KEEP_WEEKS`), also when the harvest has just been sold: that is most of what
-  lies still in a country without banks. (e) Coin put by for a works, a firm or a company stays on the site when that stands still, and goes to a bank if there is one. (f) *The same field is let again every week* in some towns (seen with `iso-run coin` on planet 7:
+  lies still in a country without banks. (e) Coin put by for a works, a firm or a company stays on the site for a year when that stands still. (f) *The same field is let again every week* in some towns (seen with `iso-run coin` on planet 7:
   Swallowcote lets 1.15 million hectares of 116,000 by 1775, nearly all of tract 5049, which has no fields any more). The rents nobody can pay are struck out each month and counted as given up for lost, up to half a million pounds a year. It is older than this piece, and nobody has looked for the cause
   (`fields/owners.rs`, `let_ground`, `let_afresh`).
 
