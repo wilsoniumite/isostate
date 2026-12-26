@@ -14,6 +14,16 @@ each in the code first: some were done by their owner in the same hour.
 
 ## Known to be weak
 
+* **A horse at a mad price** (26 December, `mad_prices`; a horse cost 618,791 pounds in Stella's country of 1826). Six causes, each by itself no small thing: farms that looked for one more horse offered none of
+  theirs at any price; nineteen of twenty foals were killed for the hide, because all teams that could be had out of a yard counted as unsold; the old country had a third too few mares; feed and teams were
+  held at 1.7 times the price of the day; a coach's horse was worth what coaches cost, which is their horses; and drills and hoes could be drawn by horses alone, so a horse was worth the spade beside ten thousand
+  oxen at six pounds. `iso-run coin` prints for each year what stands dearest beside its cost, a horse, an ox, hay, a cart, a tonne to the next town and the works that run. Weak or left:
+  - A yard is short of horses as a whole: it does not do a part of its loads by hand while the horses that it has do the rest. The handcart takes over a kind of way altogether where it is cheaper, and else only holds the fare and the bid down.
+  - What a man with a handcart moves is from memory, and so is the ox behind a drill (it is derived from the draught of each beast, like the carts').
+  - Farmers with a dear beast keep about half of the young to breed from, whatever the price, since the worth of a mare follows the price of her foals. So a shortage lasts for some years longer than it should.
+  - Carts fall to two thirds in ten years on planets 5 and 7 and go for two to four times what they cost to make. Not looked into.
+  - Camels go for 15 to 25 times what the sums say that one costs to rear, a few a month. The sums leave out most of the keep of a mother.
+  - The alarm of `iso-run check` lives two years, and the old program passes it: it took a dozen years to run away. In long lives `iso-run coin` says at the end what stood so for a year. The memory of prices has a test of its own (`world/wares.rs`).
 * **Matter stays** (26 December, `matter_stays`; the law stands in design page 6, the treaty under that name). What was seen in the making and is left:
   - Sorting takes its by-ore out of too little: `galena.fluorite_sorting_*` and its like take one tonne of fluorite for one of galena, though twenty go over the table
     (`matter/nature/kilns.rs`, "the rest is still what it was"). The ledger lays that at *nowhere*: 195 tonnes in eight years on planet 5. `iso-run matter --made-of` lists 300 such ways, nearly all of

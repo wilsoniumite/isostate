@@ -454,7 +454,7 @@ pub struct WareLine {
     /// What it cost at the last market. None: nobody sells it here.
     pub price: Option<Price>,
     /// What it goes for these weeks, every market of the last month weighed by what was sold there; and
-    /// where less was sold in it than is usual, the slow price for the rest. So a crumb at a mad
+    /// where less was sold in it than is usual, or than one whole thing (`cost::a_whole_one`), the slow price for the rest. So a crumb at a mad
     /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
     /// bill or a plan takes this one. None where nothing has been sold for a month.
     pub going: Option<Price>,
