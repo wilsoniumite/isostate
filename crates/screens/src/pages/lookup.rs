@@ -196,7 +196,9 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     head.push(faint([Some(said), like].into_iter().flatten().collect::<Vec<_>>().join(" · ")));
 
     // What each says last, and beside a year before.
-    let last = |s: &Shown| shelf::last(&s.points, c.day());
+    // Of the whole month that is on show, as every card and tooltip has it.
+    let month = Day::of_month_count(c.day().month_count() + 1) - 1;
+    let last = |s: &Shown| shelf::last(&s.points, month);
     let mut used = 78.0;
     for (n, s) in lines.iter().enumerate() {
         let (value, when, change) = match last(s) {

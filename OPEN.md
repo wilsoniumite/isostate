@@ -987,6 +987,12 @@ What each mender said of their own work, before anything had been run. Check in 
   3.4 pounds a hectare where it was 0.9, half the families had less than a month's income in hand where it was one in fifteen, and 283 works ran in 1775 where it was 747; the real wage was the same, wages in all were 5 in 100 higher, and nobody went hungry in either. The silver came four years
   earlier there. Whether this is luck, the silver or the rule has not been weighed.
 
+* **The country in figures (26 December 2026).** (1) What the board says was made in the first months is the plan of the first day and not what anybody made (`world/wares.rs`, `stands_good`): on planet 5
+  (`--quick --cut 120,160 --before 0`) output stands at 11.5 million pounds a year at the end of January 1750 and at 2.4 in June, for the plan has thirty times as many horses, clocks, lamps, stoves and jewels made as are
+  made afterwards (horses 1.8 million a year in January, 55,000 in July). So the mean of 1750 is nearly twice too high, on every line that has output in it, and hard times are reckoned from the second year on.
+  (2) `output` leaves out rents, trade, carriage and the state's own work; an economist would have them in. (3) How unequal wealth is goes by coin, savings and shares: nobody names a price for the ground and the houses of a
+  family. (4) Prices of a single market day make the price level jump by a tenth from month to month in so small a country; "Over twelve months" on the page smooths it.
+
 ## The look of towns, after the twenty faults of 23 December 2026
 
 The full list is in `.claude/reports/townstrue.json`. From afar a town keeps its true size, as decided
