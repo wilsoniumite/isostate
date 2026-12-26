@@ -25,7 +25,7 @@ const BOTH: f32 = 600.0;
 const FOUND: usize = 40;
 
 /// What is chosen on the page.
-struct Chosen { lines: Vec<Series>, by: Option<Series>, how: Turned, town: Option<TownId> }
+struct Chosen { lines: Vec<Series>, by: Option<Series>, how: Turned, over_a_year: bool, town: Option<TownId> }
 
 /// One line as it is drawn.
 struct Shown { name: String, unit: Unit, points: Points, beside: Option<Points>, own_town: bool }
@@ -41,7 +41,8 @@ fn chosen(c: &Ctx) -> Chosen {
         "from" => Turned::From(year(c)),
         _ => Turned::AsItIs,
     };
-    Chosen { lines, by: read(c.st.put("figures.by")), how, town }
+    let over_a_year = match c.st.put("figures.over_a_year") { "yes" => true, "no" => false, _ => lines.first().is_some_and(|s| shelf::has_seasons(*s)) };
+    Chosen { lines, over_a_year, by: read(c.st.put("figures.by")), how, town }
 }
 
 /// The year that has 100, as it was typed; the first one that is known where nothing sensible was.
@@ -77,7 +78,7 @@ fn shown(c: &Ctx, all: &Chosen) -> Vec<Shown> {
         let of = |line: &dyn Fn(Figure) -> Option<std::sync::Arc<Points>>| -> Option<Points> {
             let points = line(figure)?;
             let points = match by { Some((_, f)) => shelf::divided(&points, &*line(f)?), None => (*points).clone() };
-            Some(shelf::turned(&points, all.how))
+            Some(shelf::turned(&if all.over_a_year { shelf::over_a_year(&points) } else { points }, all.how))
         };
         let name = match by { Some((d, _)) => c.say(&Said::new("figures.beside").with(Arg::Name(name_of(c, *s))).with(Arg::Name(name_of(c, d)))), None => name_of(c, *s) };
         let unit = match (all.how, by) {
@@ -90,7 +91,8 @@ fn shown(c: &Ctx, all: &Chosen) -> Vec<Shown> {
     }).collect()
 }
 
-fn ink(n: usize) -> inks::Ink { [inks::navy(), inks::orange(), inks::rises()][n % 3] }
+/// Three inks that are far apart also for eyes that see red and green alike.
+fn ink(n: usize) -> inks::Ink { inks::part([0, 4, 2][n % 3]) }
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {
     let k = c.st.settings.text.max(1.0);
@@ -147,7 +149,7 @@ fn entry(c: &Ctx, all: &Chosen, s: Series) -> El<Act> {
     let mut over: Vec<Series> = all.lines[1.min(all.lines.len())..].to_vec();
     if laid { over.retain(|x| *x != s); } else { over.push(s); }
     let over = over.iter().map(Series::write).collect::<Vec<_>>().join(",");
-    let small_act = |text: &str, on: bool, act: Act, word: &'static str| El::Term { text: text.to_string(), look: if on { TextLook::Heading } else { TextLook::Faint }, tip: tip(word), act: Some(act) };
+    let small_act = |text: &str, on: bool, act: Act, word: &'static str| El::Term { text: text.to_string(), look: if on { TextLook::Body } else { TextLook::Faint }, tip: tip(word), act: Some(act) };
     let divides = all.by == Some(s);
     row(6.0, vec![
         fill(El::Term { text: name_of(c, s), look: if first { TextLook::Heading } else { TextLook::Small }, tip: about, act: Some(Act::Put("figures.first".to_string(), s.write())) }),
@@ -218,15 +220,18 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     let mut turns = vec![choices("figures.how", hows.iter().map(|h| (c.w(h.1), put("figures.how", h.0.to_string()), h.2)).collect())];
     if let Turned::From(y) = all.how { turns.push(wide(58.0, El::Input { id: id("figures.year"), text: c.st.typed("figures.year").to_string(), hint: y.to_string(), act: |t| Act::Typed("figures.year".to_string(), t) })); }
     turns.push(spring());
+    turns.push(toggle(c.w("figures.over_a_year"), all.over_a_year, put("figures.over_a_year", if all.over_a_year { "no" } else { "yes" }.to_string()), Some(tip("figures.over_a_year"))));
     head.push(row(8.0, turns));
     used += 64.0;
 
     // Lines that count in the same share a scale; each other unit has one of its own at the right.
     let mut g = super::timeline::graph(c, Vec::new(), c.run.span, c.run.by_ratio);
-    let mut units: Vec<Unit> = Vec::new();
+    let mut units: Vec<String> = Vec::new();
     let sides = |n: usize| all.how == Turned::Change || (all.how == Turned::AsItIs && all.lines[n].about().scale == Scale::Sides);
     for (n, s) in lines.iter().enumerate() {
-        let scale = units.iter().position(|u| *u == s.unit).unwrap_or_else(|| { units.push(s.unit); units.len() - 1 });
+        // By the words for it: pounds a year of the whole country and of a head are two things.
+        let counts_in = format!("{:?} {}", s.unit, unit_in_words(c, all.lines[n], all.how, s.unit));
+        let scale = units.iter().position(|u| *u == counts_in).unwrap_or_else(|| { units.push(counts_in); units.len() - 1 });
         let from_nought = !g.by_ratio && !sides(n) && !matches!(all.how, Turned::From(_));
         if scale == 0 { g.unit = Some(s.unit); if n == 0 { g.from_nought = from_nought; } } else if scale > g.right.len() { g.right.push(RightScale { unit: s.unit, from_nought }); }
         g.lines.push(GraphLine { name: s.name.clone(), points: s.points.clone(), colour: ink(n), dashed: false, faint: false, wide: if n == 0 { 2.2 } else { 1.8 } });

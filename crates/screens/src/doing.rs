@@ -674,6 +674,8 @@ impl State {
             },
             "chain" => if let (Some(run), Ok(n)) = (&mut self.run, value.parse::<usize>()) { run.chain.truncate(n); },
             _ => {
+                // What was written is no longer what is shown.
+                if what.starts_with("figures.") { self.puts.remove("figures.said"); }
                 if value.is_empty() { self.puts.remove(&what); } else { self.puts.insert(what, value); }
                 self.orders.forget_all();
             }

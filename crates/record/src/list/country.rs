@@ -95,7 +95,7 @@ pub(super) const LIST: &[Measure] = &[
     // Houses on which work began in the last 365 days, in streets and among the fields.
     Measure::new("homes_begun", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
         let mut many = vec![0.0; s.board.towns.len()];
-        for p in s.board.projects.rows().iter().filter(|p| s.day - p.since < DAYS_IN_YEAR && p.since <= s.day) {
+        for p in s.board.projects.rows().iter().filter(|p| s.board.day - p.since < DAYS_IN_YEAR && p.since <= s.board.day) {
             if let ProjectWhat::Homes { count, .. } | ProjectWhat::Farmhouse { count, .. } = p.what && let Some(n) = many.get_mut(p.town.index()) { *n += count as f64; }
         }
         by_town(s, put, &many);

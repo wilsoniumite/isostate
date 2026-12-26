@@ -122,6 +122,27 @@ pub fn turned(points: &Points, how: Turned) -> Points {
     }
 }
 
+/// The mean of the last twelve months at every month: a line without its seasons. In the first year of which there are months, the year before
+/// stands for those that are lacking.
+pub fn over_a_year(points: &Points) -> Points {
+    (0..points.len()).map(|i| {
+        let (day, now) = points[i];
+        if now.is_none() || is_year(points, i) { return (day, now); }
+        let from = points.partition_point(|p| p.0 <= day - calendar::DAYS_IN_YEAR + 3);
+        let (mut sum, mut many, mut year) = (0.0f64, 0, None);
+        for k in from.min(i)..=i {
+            if is_year(points, k) { year = points[k].1; } else if let Some(v) = points[k].1 { sum += v as f64; many += 1; }
+        }
+        // A year stands at its last day, so for some months only the one before it is in reach.
+        let year = year.or_else(|| from.checked_sub(1).filter(|k| is_year(points, *k)).and_then(|k| points[k].1));
+        let lacking = (12 - many.min(12)) as f64;
+        (day, match year { Some(y) => Some(((sum + y as f64 * lacking) / (many as f64 + lacking)) as f32), None if lacking == 0.0 => Some((sum / many as f64) as f32), None => None })
+    }).collect()
+}
+
+/// Is it a line that a harvest lifts every autumn, so that one would rather see it over twelve months?
+pub fn has_seasons(s: Series) -> bool { matches!(s.about().key, "output" | "output_steady" | "output_head" | "output_head_steady" | "output_hour" | "turns_output") }
+
 /// One line beside another, on the days that both know.
 pub fn divided(a: &Points, b: &Points) -> Points {
     a.iter()
@@ -147,17 +168,19 @@ pub fn last(points: &Points, upto: Day) -> Option<(Day, f32, Option<f32>)> {
 
 // ---------------------------------------------------------------- hard times
 
-/// Years in which the country made less than in the year before, in steady prices, joined where they follow one another.
+/// Years in which the country made less than in either of the two years before, in steady prices, joined where they follow one another.
 ///
-/// By whole years, because a year has one harvest: two half years held against each other would make every winter a slump.
-/// And by output alone: in a poor country somebody goes hungry in the best of years. A year that is not over yet is left open.
+/// By whole years, because a year has one harvest: two half years held against each other would make every winter a slump. Against two
+/// years, because after one rich harvest a usual one is no misfortune. And by output alone: in a poor country somebody goes hungry in the
+/// best of years. A year that is not over yet is left open.
 pub fn hard_times(record: &Record) -> Vec<(Day, Day)> {
     let Some(figure) = Figure::of("output_steady", At::Region) else { return Vec::new() };
     let over = record.last().map_or(i32::MIN, |d| if d.is_year_end() { d.year() } else { d.year() - 1 });
     let years: Vec<(i32, f32)> = record.yearly(figure).into_iter().filter(|y| y.0 <= over).filter_map(|(y, v)| v.map(|v| (y, v))).collect();
     let mut out: Vec<(Day, Day)> = Vec::new();
-    for pair in years.windows(2).filter(|p| p[1].0 == p[0].0 + 1 && p[1].1 < p[0].1) {
-        let (from, to) = (Day::of(pair[1].0, Month(0), 1), Day::of(pair[1].0 + 1, Month(0), 1));
+    for (i, (year, made)) in years.iter().enumerate().skip(1) {
+        if years[i.saturating_sub(2)..i].iter().any(|b| b.1 <= *made) { continue; }
+        let (from, to) = (Day::of(*year, Month(0), 1), Day::of(year + 1, Month(0), 1));
         match out.last_mut() { Some(last) if last.1 == from => last.1 = to, _ => out.push((from, to)) }
     }
     out
