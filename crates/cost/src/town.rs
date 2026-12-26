@@ -97,6 +97,21 @@ pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     line.price.and(line.going.or(line.price)).map(Price::to_f64)
 }
 
+/// Was a load of it sold in the last month, or one whole beast? What nobody carries is sold as it is.
+fn by_the_load(look: &Look, good: GoodId, line: &WareLine) -> bool {
+    let sold = line.sold.to_f64();
+    match paid_t(look, good) {
+        Some(t) if t > 0.0 => if look.facts.goods[good].travels == Travels::OnFoot { sold >= 1.0 } else { sold * t >= look.given(&LOAD_T) },
+        _ => true,
+    }
+}
+
+/// The price of a thing of which a load was sold here in the last month: that is what it goes for, wherever else it is to be had.
+pub(crate) fn in_earnest(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let line = line(look, town, look.facts.find.good_ware[good])?;
+    price(look, town, good).filter(|_| by_the_load(look, good, line))
+}
+
 /// What somebody of a trade was last paid here for an hour, or in the last years.
 pub(crate) fn paid(look: &Look, town: TownId, trade: TradeId) -> Option<f64> {
     let line = line(look, town, look.facts.find.trade_ware[trade])?;
@@ -329,6 +344,17 @@ impl<'t> Town<'t> {
         Had { each, way }
     }
 
+    /// What it goes for here; and where less than a load of it was sold in a month, or not one whole beast, what it costs to send for it, if that is
+    /// less. What the last crumb of a thing went for says what somebody gave who could not wait. Whoever reckons what a way, a wall or a year of work
+    /// costs has a load of it brought from where they have some. By a price that a hundredth of a horse had fetched, every
+    /// carrier of a country once reckoned what a kilometre costs.
+    pub fn or_brought(&self, good: GoodId, price: f64) -> Had {
+        let whole = self.wares.get(self.facts().find.good_ware[good].index()).is_none_or(|l| by_the_load(&self.look, good, l));
+        if whole { return Had::here(price); }
+        let brought = self.brought(good);
+        if brought.each < price { brought } else { Had::here(price) }
+    }
+
     /// An ore that is known of under another town within reach, where nobody has begun to dig it for
     /// sale: what a measure would cost there, and the way from there. Whoever wants it can open the
     /// pit, or have it opened (`works::prospect`). Without this a thing that takes two ores from
@@ -547,9 +573,7 @@ impl Shelf for Town<'_> {
     /// near and no other town has a price for it this week: a power station does not give up its gas
     /// for petrol because the pipe was empty on one market day.
     fn had(&self, good: GoodId) -> Had {
-        if let Some(price) = self.price(good) {
-            return Had::here(price);
-        }
+        if let Some(price) = self.price(good) { return self.or_brought(good, price); }
         let own = self.as_ever(good, self.own(good));
         let brought = self.brought(good);
         let dug = self.dug_elsewhere(good);

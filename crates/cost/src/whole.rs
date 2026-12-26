@@ -162,7 +162,7 @@ impl<'c> Closing<'c> {
             if let Some(asked) = town.offered(g).filter(|a| *a < brought.each) { brought = Had::here(asked); }
             if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
         };
-        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), Had::here)).collect();
+        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), |p| town.or_brought(g, p))).collect();
         fn blank<T>(n: usize) -> Vec<Cell<Option<T>>> {
             (0..n).map(|_| Cell::new(None)).collect()
         }

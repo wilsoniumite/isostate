@@ -25,7 +25,9 @@ pub(crate) const COIN: Command = Command {
 iso-run coin: lives a region and prints for every year, a head and at the first day's prices, what was made (less
 what was used up in making it) and what homes used, by kinds of goods; the hours that a head works and where; coin,
 silver that was struck, notes, goods on trust and loans; what went from purse to purse; prices and wages beside
-those of the first day; whose the coin is, and what lies still; and what is owed, in pounds of the day. At the end
+those of the first day; whose the coin is, and what lies still; and what is owed, in pounds of the day. While it lives it says
+of each year which five goods stood dearest beside what they cost to make, what a horse, an ox, hay and a cart went for, what a tonne to the next
+town cost, and how many works ran with how many hands. At the end
 what was sold by the handful at prices that ran off, leases, loans and jobs by when they were agreed, the dearest
 leases of fields, what each town's farms reckon with, and the menders' yards.
 
@@ -381,6 +383,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         put("lives to", living.2 / f64::max(living.0, 1.0));
         put("hungry", living.3);
         eprintln!("{} {:.0} s: {:.0} people, a head makes {:.3} and uses {:.3}; {:.0} pounds of coin, prices {:.3}", written(day), begun.elapsed().as_secs_f64(), people, all / people, home.iter().sum::<f64>() / people, coin, index(&|_| true));
+        eprintln!("{}", super::dear::line(&world, &facts, &first));
         sheet.rows.push((day, row));
         if let Some(out) = &out {
             std::fs::write(out.join("years.csv"), sheet.write()).and_then(|_| std::fs::write(out.join("goods.csv"), &by_good)).map_err(|e| e.to_string())?;

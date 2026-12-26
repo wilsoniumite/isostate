@@ -11,6 +11,7 @@ mod chains;
 mod coin;
 mod compare;
 mod counts;
+mod dear;
 mod dearth;
 mod earlier;
 mod edits;

@@ -251,12 +251,12 @@ pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience:
 }
 
 /// Pounds for one measure of a good brought into a town: its price there, or its cost
-/// where nobody sells it, or its price elsewhere and the way.
+/// where nobody sells it, or its price elsewhere and the way; the last also where only a crumb of it was sold, and for more.
 ///
 /// Of the last two the lesser. That a town could make steel in a pit in the ground does not
 /// keep anybody there from sending for it.
 pub fn to_have(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
-    town::price(look, town, good).or_else(|| {
+    town::in_earnest(look, town, good).or_else(|| {
         let had = with(look, town, |t| t.had(good));
         had.can().then_some(had.each)
     })

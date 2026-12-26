@@ -155,6 +155,8 @@ struct Needs {
     goods: Vec<(GoodId, f64, f64)>,
 }
 
+/// A hair more than anything he bids himself, so that he never buys his own horse.
+const MORE_THAN_BID: f64 = 1.001;
 /// Pounds at which a price is tried to see how much of it there is in a kilometre: more than any butcher gives.
 const FAR_UP: f64 = 1000.0;
 
@@ -671,14 +673,19 @@ impl Carrier {
                 Some((n, times)) => {
                     let (stands, has) = (n.2 + n.1 * 7.0, common.manger.lies(n.0, lies));
                     // A cart eats nothing, and is wanted again in spring.
-                    if !short || has <= stands * look.given(&LAYS_OFF) || look.facts.goods[*good].travels != Travels::OnFoot { continue; }
-                    Amount::from_f64((has - stands) * times).min(*amount)
+                    if !short || has <= stands * look.given(&LAYS_OFF) || look.facts.goods[*good].travels != Travels::OnFoot { Amount::NONE } else { Amount::from_f64((has - stands) * times).min(*amount) }
                 }
             };
             let ware = look.facts.ware(Ware::Good(*good));
-            if !look.meets(self.town, ware) || !over.is_some() {
-                continue;
+            if !look.meets(self.town, ware) { continue; }
+            // What he has work for goes out of the yard as well, for more than it saves him there: whoever is offered ten times as much for his horse as the
+            // porters cost him who would do its work sells it, and closes, or hires porters. He gives no more himself for another ([`Carrier::fill_yard`]).
+            let works = *amount - over;
+            if need.is_some() && works.is_some() {
+                let least = Price::from_f64(self.saves(look, common, *good) * MORE_THAN_BID);
+                if least.0 > 0 { out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: works, least, each: None, what: None }); }
             }
+            if !over.is_some() { continue; }
             let l = line(look, self.town, ware);
             if let Some(p) = l.price.or(l.turned_away.filter(|_| need.is_some())) {
                 // Half worn, at half the price.
@@ -714,8 +721,10 @@ impl Carrier {
             let there = |g: GoodId| { let l = line(look, self.town, look.facts.ware(Ware::Good(g))); l.stored.is_some() || l.offered.is_some() };
             if good != needed && !there(good) && !common.manger.beast(good).and_then(|b| b.from).is_some_and(there) { continue; }
             let made = (self.town.index() < look.board.costs.rows()).then(|| look.board.costs[(self.town, good)].cost).flatten();
-            // What one costs to make, or has cost here for years if that is more.
-            let Some(costs) = made.max(l.slow).or(l.price).map(Price::to_f64).or_else(|| cost::to_have(look, self.town, good)).filter(|p| *p > 0.0) else { continue };
+            // What one costs to make, or has cost here for years if that is more; but no more than he would lay out to have one sent.
+            let to_have = cost::to_have(look, self.town, good);
+            let for_years = l.slow.map(Price::to_f64).map(|s| to_have.map_or(s, |h| h.min(s)));
+            let Some(costs) = made.map(Price::to_f64).into_iter().chain(for_years).reduce(f64::max).or(to_have).filter(|p| *p > 0.0) else { continue };
             let most = self.saves(look, common, good).min(self.as_good_as_others(look, common, good, lacks));
             if most <= 0.0 { continue; }
             let worth = |part: f64| (costs + earns / times * part).min(most);
