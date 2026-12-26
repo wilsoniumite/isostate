@@ -546,9 +546,10 @@ impl WareLine {
         pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
     }
 
-    /// So many pounds, and no more than what those pay who use it here or it can fetch elsewhere, where that is known: for whoever thinks
-    /// of a price and would go by a merchant's hopes if he took the last one, or the mean of some years with such hopes in it.
-    pub fn as_used(&self, pounds: f64) -> f64 { self.use_paid.max(self.fetches).map_or(pounds, |p| pounds.min(p.to_f64())) }
+    /// So many pounds, and no more than what those pay who use it here; or, where nobody does, than what it can fetch elsewhere. For whoever thinks
+    /// of a price and would go by a merchant's hopes if he took the last one, or the mean of some years with such hopes in it. What it can fetch is no
+    /// measure where people eat it: that has in it what farmers offer for seed, and a farmer who went by it would go by himself.
+    pub fn as_used(&self, pounds: f64) -> f64 { self.use_paid.or(self.fetches).map_or(pounds, |p| pounds.min(p.to_f64())) }
 
     /// What it has cost here, or `costs` to make where that is more: at that all who go without would buy.
     pub fn was(&self, costs: Option<f64>) -> Option<f64> {

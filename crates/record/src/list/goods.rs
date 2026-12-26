@@ -11,6 +11,10 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("sold"), |s, put| {
         wares(s, |t, w, l| if let Some(p) = l.price { put(At::TownWare(t, w), p.to_f64() as f32); });
     }),
+    // What those paid for it who use it themselves, and no merchant who sells it again.
+    Measure::new("use_price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("used"), |s, put| {
+        wares(s, |t, w, l| if let Some(p) = l.use_paid { put(At::TownWare(t, w), p.to_f64() as f32); });
+    }),
     // What it would cost to make here by the cheapest way known here.
     Measure::new("cost", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("made"), |s, put| {
         costs(s, |t, w, l| if let Some(c) = l.cost { put(At::TownWare(t, w), c.to_f64() as f32); });
