@@ -645,6 +645,8 @@
 "kind.bank" = "Bank"
 "tip.kind.bank" = "Takes savings and lends them out. It earns the difference and carries the losses."
 "kind.project" = "Being built"
+"kind.menders" = "Shop of masons and carpenters"
+"tip.kind.menders" = "Mends the houses, halls and ways of a town for whoever owns them. Owners pay for the slates beforehand and for the work when it is done."
 "tip.kind.project" = "Has a purse and a yard of its own until it is finished."
 "kind.good" = "Good"
 "tip.kind.good" = "Something that is made or grown, and changes hands."
