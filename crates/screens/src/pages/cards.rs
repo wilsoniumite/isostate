@@ -47,7 +47,8 @@ pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
     let attorney = matches!(t, Thing::Bank(b) if c.board().banks.get(b).is_some_and(|b| b.door == board::Door::Notary));
     // A small market is no town, and nobody counts it as one.
     let post = matches!(t, Thing::Town(id) if c.sight.board.towns.get(id).is_some_and(|t| !t.is_town()));
-    let kind = if attorney { "kind.attorney" } else if post { "kind.post" } else { super::frame::kind_word(t) };
+    let mends = matches!(t, Thing::Project(id) if c.board().menders.binary_search(&id).is_ok());
+    let kind = if mends { "kind.menders" } else if attorney { "kind.attorney" } else if post { "kind.post" } else { super::frame::kind_word(t) };
     let mut second = vec![term(c.w(kind), TextLook::Small, tip(kind))];
     second.extend(under);
     column(2.0, vec![row(8.0, line), row(8.0, second)])

@@ -4,6 +4,8 @@
 pub use cost::SAVERS_ASK;
 
 base::givens! { pub GIVENS:
+    /// Months of four weeks, beside the one that has begun, in which coin never went out before whoever has it takes it to the bank. Families know what they need and do not wait.
+    LAY_IDLE = 2.0, "months", Chosen, "a guess: whoever has not touched it for two months has no use for it in the next weeks";
     // Beginning
     /// People to one bank on the first day. Everywhere else an attorney brings lenders and borrowers
     /// together.

@@ -232,7 +232,7 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         let f = &look.board.firms[id];
         let earned = f.earned.to_f64().max(0.0);
         s.quarter.earned += earned;
-        let purse = look.books.purses_of(Party::Firm(id)).into_iter().max_by(|a, b| look.books.coin(*a).cmp(&look.books.coin(*b)).then(b.cmp(a)));
+        let purse = look.books.purses_of(Party::Firm(id)).into_iter().max_by(|a, b| look.books.can_pay(*a).cmp(&look.books.can_pay(*b)).then(b.cmp(a)));
         if let (Some(purse), Some(chest), true) = (purse, s.hall.purse, s.stands) {
             let tax = sums::brings(look, force.tax_works * s.level) * earned * quarter * s.seen_to();
             s.slips.pay(tray, look.day, Party::State, [purse, chest], tax, Why::Tax, 0.0);

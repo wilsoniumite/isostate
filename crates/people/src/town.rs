@@ -774,14 +774,7 @@ impl Town {
         };
         let (all, without) = board.villages_alive().filter(|(_, v)| v.town == Some(self.id)).fold((0.0, 0.0), |s, (id, v)| (s.0 + v.people as f64, s.1 + if board.wells.as_ref().is_none_or(|w| w.binary_search(&id).is_ok()) { 0.0 } else { v.people as f64 }));
         self.no_well = if all > 0.0 { without / all } else { 0.0 };
-        self.bank = board
-            .banks
-            .iter()
-            .find(|(_, b)| b.town == self.id && b.serves())
-            .and_then(|(id, _)| {
-                let purses = ctx.look.books.purses_of(Party::Bank(id));
-                purses.into_iter().find(|p| ctx.look.books.purse(*p).home == self.id).map(|p| (id, p))
-            });
+        self.bank = cost::saving::bank_of(&ctx.look, self.id);
         self.parts_of_the_purse(ctx, groups);
         self.gave = (0..ctx.kit.wants.len()).map(|w| crate::stores::market(ctx, self, w)).collect();
         self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);

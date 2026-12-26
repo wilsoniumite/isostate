@@ -339,7 +339,7 @@ impl Company {
     /// Coin in its purse that is not needed to run what it has. All of it, while it has
     /// nothing yet.
     fn free(&self, look: &Look, upkeep: f64) -> f64 {
-        let coin = self.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+        let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
         if self.links.is_empty() { return coin; }
         (coin - look.given(&given::KEEPS_RUNNING) * (upkeep + self.debts(look))).max(0.0)
     }
@@ -407,7 +407,7 @@ impl Building {
         let leaves = c.links.iter().map(|l| links::income(look, *l)).sum::<f64>() - self.upkeep_of(c);
         let lines = leaves.max(0.0) * maths::annuity(c.habit.patience.max(0.01), look.given(&given::RECKONS));
         let rising = c.under_way.and_then(|p| self.project(p)).map_or(0.0, |p| p.paid_in.to_f64());
-        c.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + lines + rising - c.owes(look)
+        c.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) + lines + rising - c.owes(look)
     }
 
     /// Takes a line on: a company that is there already, or a new one, if it looks as if
@@ -762,7 +762,7 @@ impl Building {
         }
         let owners = look.books.owners(me);
         let weights: Vec<f64> = owners.iter().map(|o| o.3 as f64).collect();
-        let left = Coin::from_f64(look.books.coin(purse).to_f64() - owes).at_least_none();
+        let left = Coin::from_f64(look.books.can_pay(purse).to_f64() - owes).at_least_none();
         for (o, n) in owners.iter().zip(share_out(left.0, &weights)) {
             if n > 0 { tray.book(me, tag::OTHER, BookAct::Pay { from: purse, to: o.2, most: Coin(n), why: Why::WoundUp }); }
             tray.book(me, tag::OTHER, BookAct::End { deal: o.0 });

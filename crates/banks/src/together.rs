@@ -48,7 +48,7 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
             _ => None,
         }).sum();
         let may = (one - lent).max(0.0);
-        let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.coin(x).to_f64()).sum();
+        let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.can_pay(x).to_f64()).sum();
         let wants = rest - has;
         if wants <= may { continue; }
         let kind = if matches!(p.what, board::ProjectWhat::Homes { .. } | board::ProjectWhat::Ground { .. } | board::ProjectWhat::Public { .. } | board::ProjectWhat::Net { .. }) { LoanKind::Safe } else { LoanKind::Venture };

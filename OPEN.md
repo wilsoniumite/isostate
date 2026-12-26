@@ -970,6 +970,23 @@ What each mender said of their own work, before anything had been run. Check in 
 * NO_COURT, STOLEN, WATCH_KEEPS, LAMPS_KEEP, STALLS_SAVE, NO_DESK and the evenings of park, church and
   library are guesses or from memory.
 
+* **Where coin lies now** (26 December, `nothing_stuck`; `iso-run coin` prints all of it: whose the coin is and what of it nobody has touched for a year, the purses in which most lies still,
+  what each bank reckons with, and what of all that wants mending is done). (a) *The yards are empty, the tills are full.* On planet 5 the menders have 1 to 3 in 100 of all coin where they had up to 20, on planet 7
+  1 to 2 where they had 17, and on Stella's planet 1 to 3 until 1770 and 7 by 1780, where they had 49 in 1764. But a bank lends only to somebody who asks and can pay it back, at five in a hundred by the law of 1750, and he is soon
+  found: on Stella's planet in 1758 the largest till held £3.9 million of £11.5, offered all of it, lent £8,400 in a month and had nobody go away without a safe loan. So coin is not stuck by being
+  asked for in vain any more; it is saved by those who have more than they spend, and nobody has a use for it. Whether bankers with idle coin should ask less than the savers' three in a hundred and their losses is not decided, nor who
+  else would borrow: councils and the state could. Ventures are another matter: there £154,000 a month was asked for in vain in one town, and a banker of £11,000 is right not to lend it. Banks own as little as on the day on which they
+  opened, since their owners take home what they earn. (b) *Banks lose much*: one learnt within three years on planet 7 that it loses 13 in 100 a year on safe loans, mostly to merchants against goods, and then lends less, rightly. Whether the pledge is read too
+  kindly has not been looked into. In each of three lives of Stella's planet most banks fell between 1760 and 1775, and with this rule works and merchants lose their coin there as families do. (c) *Mending waits for timber.* A quarter to a half of what wants mending is done, and most of the rest waits for
+  timber, boards and doors, which the sites that rise bid away from the menders. The old yard finished its orders with less work than they took: when it was rich it took so much off the price of an order that a tenth of the work counted as all of it. So its houses were
+  sounder than they had a right to be (72 of 1000 far gone in 1758 on Stella's planet, where it is some 135 now, and 550 by 1780). That country goes under with the old program as with the new: timber at forty times its price, a real wage of a fifth, tens of thousands hungry from 1758 on, and nobody has looked for the cause. (d) The great farms keep fourteen weeks' outlay in hand all the year round (`KEEP_WEEKS`), also when the harvest has just been sold: that is most of what
+  lies still in a country without banks. (e) Coin put by for a works, a firm or a company stays on the site for a year when that stands still. (f) *The same field is let again every week* in some towns (seen with `iso-run coin` on planet 7:
+  Swallowcote lets 1.15 million hectares of 116,000 by 1775, nearly all of tract 5049, which has no fields any more). The rents nobody can pay are struck out each month and counted as given up for lost, up to half a million pounds a year. It is older than this piece, and nobody has looked for the cause
+  (`fields/owners.rs`, `let_ground`, `let_afresh`).
+  (g) *Coin that goes round makes things dear.* In one life of planet 5 to 1775, with one luck and by the program some hours before the last, food cost twice as much in the 1770s as in 0.15.0 (11.1 times the first price where it was 5.4), fields let for
+  3.4 pounds a hectare where it was 0.9, half the families had less than a month's income in hand where it was one in fifteen, and 283 works ran in 1775 where it was 747; the real wage was the same, wages in all were 5 in 100 higher, and nobody went hungry in either. The silver came four years
+  earlier there. Whether this is luck, the silver or the rule has not been weighed.
+
 ## The look of towns, after the twenty faults of 23 December 2026
 
 The full list is in `.claude/reports/townstrue.json`. From afar a town keeps its true size, as decided

@@ -94,6 +94,7 @@ mod market_day;
 mod paid;
 mod parts;
 mod old_debts;
+pub mod purses;
 mod standing;
 pub mod unmet;
 mod wares;
@@ -276,6 +277,8 @@ impl World {
     pub fn benches_wait(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.parts.people.waiting(town) }
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }
     pub fn yards_wait(&self) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> { self.parts.building.yards_wait(&look!(self)) }
+    /// Of all that wanted mending in a town in a year, what was done, and what was not for want of goods, of hands and of coin.
+    pub fn yards_done(&self) -> Vec<(TownId, [f64; 4])> { self.parts.building.yards_done() }
     pub fn sites_wait(&self) -> Vec<(ProjectId, TownId, Option<GoodId>, f64, bool, bool)> { self.parts.building.waiting(&look!(self)) }
     /// What a room lets for beside what one costs to build, town by town ([`towns::RoomsPay`]).
     pub fn rooms_pay(&self) -> Vec<(TownId, towns::RoomsPay)> { self.parts.towns.rooms_pay(&look!(self)) }

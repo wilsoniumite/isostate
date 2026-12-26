@@ -279,8 +279,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     to(&mut b.treasury.spent, of.region("state_spends"), &|w| Some(w) != silver);
     if let Some(v) = of.region("state_hands") { b.treasury.hands = v as f32; }
     if let Some(v) = of.region("state_clerks") { b.treasury.clerks = v as f32; }
-    for (key, one) in [("coin_farms", &mut b.lies.farms), ("coin_merchants", &mut b.lies.merchants), ("coin_building", &mut b.lies.building)] {
-        if let Some(v) = of.region(key) { *one = Coin::from_f64(v); }
+    for w in board::Whose::ALL {
+        let one = &mut b.lies.of[w as usize];
+        for (what, is) in [("coin", &mut one.coin), ("still", &mut one.still)] { if let Some(v) = of.region(&format!("{what}_{}", w.name())) { *is = Coin::from_f64(v); } }
     }
     if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }

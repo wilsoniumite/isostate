@@ -31,6 +31,8 @@ impl Building {
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.wells = self.wells.seen();
+        board.menders = self.menders.iter().map(|m| m.id).collect();
+        board.menders.sort_unstable();
         board.trams.clear();
         board.trams.extend(Self::tram_lines(&self.trams, night.ways));
         board.buses.clear();

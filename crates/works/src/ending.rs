@@ -122,9 +122,9 @@ impl Works {
             }
         }
         let Some(home) = f.purse else { return };
-        let mut coin = look.books.coin(home);
+        let mut coin = look.books.can_pay(home);
         for p in look.books.purses_of(who) {
-            let there = look.books.coin(p);
+            let there = look.books.can_pay(p);
             if p == home || !there.is_some() { continue; }
             coin += there;
             tray.book(who, 0, BookAct::Pay { from: p, to: home, most: there, why: Why::Moved });
@@ -135,8 +135,8 @@ impl Works {
             deal.behind.is_some() || matches!(deal.terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some())
         };
         if look.books.owes(who).iter().any(stands) { return; }
-        // And customers who have still to pay for what they had.
-        if look.books.is_owed(who).iter().any(|d| matches!(look.books.deal(*d).terms, Terms::Trust { owed, .. } if owed.is_some())) { return; }
+        // And customers who have still to pay for what they had, or a bank that has not all of it in the till.
+        if look.books.is_owed(who).iter().any(|d| matches!(look.books.deal(*d).terms, Terms::Trust { owed, .. } | Terms::Savings { owed } if owed.is_some())) { return; }
         if goods {
             // Nobody wants it at half its price, and nobody has a claim on it. Whoever owns most
             // of the firm may keep it. Where nobody does, owners are found first.
@@ -251,7 +251,7 @@ impl Works {
         for a in due {
             let Some(f) = self.firms.get(a.firm).filter(|f| f.gone.is_none()) else { continue };
             let who = Party::Firm(a.firm);
-            let (ids, has) = (f.works.clone(), f.purse.map_or(0.0, |p| look.books.coin(p).to_f64()));
+            let (ids, has) = (f.works.clone(), f.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()));
             let came = !look.books.owners(who).is_empty();
             if came && has >= a.needs * look.given(&PROMISED) * 0.5 {
                 let to: Vec<PurseId> = ids.iter().filter_map(|w| self.works[*w].purse).collect();

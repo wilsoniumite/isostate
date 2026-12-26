@@ -50,6 +50,7 @@ mod desk;
 mod due;
 mod index;
 mod notes;
+mod still;
 mod stock;
 mod together;
 pub mod trust;
@@ -57,6 +58,7 @@ pub mod trust;
 pub use together::Batch;
 
 pub use notes::Paper;
+pub use still::A_YEAR;
 pub use trust::{Known, Name};
 
 use base::*;
@@ -92,6 +94,8 @@ pub struct Books {
     /// How people have paid for what they had on trust.
     pub(crate) trust: trust::Names,
     pub(crate) tally: Tally,
+    /// How much of what lies in each purse has lain there for how long.
+    pub(crate) still: still::Still,
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
     /// For finding things. Follows from the rest, so it is not kept but made again.
@@ -108,6 +112,7 @@ struct Written {
     paper: Table<BankId, Paper>,
     trust: trust::Names,
     tally: Tally,
+    still: still::Still,
     morning: Day,
 }
 
@@ -116,7 +121,7 @@ impl From<Written> for Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
         let mut trust = w.trust;
         trust.find_sellers();
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, morning: w.morning, index }
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, still: w.still, morning: w.morning, index }
     }
 }
 
@@ -490,6 +495,9 @@ impl Books {
     pub fn all_paper(&self) -> Coin { self.paper.rows().iter().map(|p| p.out).sum() }
     /// What a purse can pay: its coin, and savings it can draw today.
     pub fn can_pay(&self, purse: PurseId) -> Coin { act::can_pay(self, purse) }
+
+    /// Of the coin in a purse, what has not gone out for so many months of four weeks, beside the one that has begun ([`A_YEAR`] of them are a year).
+    pub fn lay_still(&self, purse: PurseId, months: usize) -> Coin { self.still.lay(purse, months).min(self.coin(purse)) }
 
     /// The only door. Never fails halfway.
     pub fn act(&mut self, act: BookAct, day: Day) -> BookDone { act::act(self, act, day) }

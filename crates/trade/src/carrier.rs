@@ -551,7 +551,7 @@ impl Carrier {
             let hours = Amount::from_f64(each * km / cost::WORK_DAYS * hired);
             if !hours.is_some() { continue; }
             let steps = [(Price::from_f64(cost::wage(look, self.town, *trade)), hours), none, none, none];
-            tray.bid(self.town, look.facts.ware(Ware::Hours(*trade)), Bid { who: self.party(), purse, store: None, steps, spend: look.books.coin(purse), days: look.given(&JOB_DAYS) as i32, pledge: None });
+            tray.bid(self.town, look.facts.ware(Ware::Hours(*trade)), Bid { who: self.party(), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&JOB_DAYS) as i32, pledge: None });
         }
     }
 
@@ -585,7 +585,7 @@ impl Carrier {
                 let steps = market::steps(Price::from_f64(worth), Amount::from_f64(wants - has), look.given(&PUTS_OFF));
                 // The price is for an hour each working day; the purse has to last some weeks of it.
                 let days = books::WORKING_DAYS as f64 * self.purse_weeks as f64;
-                let spend = look.books.coin(purse).share(1.0 / days.max(1.0));
+                let spend = look.books.can_pay(purse).share(1.0 / days.max(1.0));
                 // Each promise runs for a time of its own, or every carter of the region would
                 // be out of work in the same week.
                 let long = look.given(&JOB_DAYS) * look.luck(self.key, "hired for").nth(trade.0 as i64).between(0.7, 1.3);
@@ -657,10 +657,10 @@ impl Carrier {
                 continue;
             }
             let steps = market::steps(Price::from_f64(worth / times), Amount::from_f64(lacks * times), look.given(&PUTS_OFF)).map(|(price, much)| (price.min(Price::from_f64(most / times)), much));
-            out.tray.bid(self.town, look.facts.ware(Ware::Good(good)), Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
+            out.tray.bid(self.town, look.facts.ware(Ware::Good(good)), Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.can_pay(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
         // Whoever has to look at every penny does not keep horses for a trade that he had last year.
-        let short = look.books.coin(purse).to_f64() < self.lays_out(look, common, needs) * self.purse_weeks as f64;
+        let short = look.books.can_pay(purse).to_f64() < self.lays_out(look, common, needs) * self.purse_weeks as f64;
         for (good, amount) in &look.books.store(store).goods {
             if Some(*good) == common.journeys || !amount.is_some() || common.manger.broken().any(|b| b.1 == *good) { continue; }
             // Of what he has work for he lets go only what is over, feed never.
@@ -721,7 +721,7 @@ impl Carrier {
             let worth = |part: f64| (costs + earns / times * part).min(most);
             let quarter = Amount::from_f64(lacks * times / 4.0);
             let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64(worth(part)), quarter));
-            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
+            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.can_pay(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
         self.buys_steers(look, common, lacks, needed, earns, purse, store, out);
     }
@@ -744,7 +744,7 @@ impl Carrier {
             if most <= 0.0 { continue; }
             let quarter = Amount::from_f64(lacks / b.does().max(1e-6) / 4.0);
             let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64((costs + earns * b.does() * part).min(most)), quarter));
-            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.coin(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
+            out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend: look.books.can_pay(purse).share(look.given(&ONE_DAY)), days: 0, pledge: None });
         }
     }
 
@@ -954,17 +954,25 @@ impl Carrier {
         });
 
         // What it lays out in a week, and the vehicles it still wants, stay in the purse. For beasts as much as the cheapest of them that would do: whoever lacks
-        // ten horses at three hundred pounds buys oxen for sixty.
+        // ten horses at three hundred pounds buys oxen for sixty. Not for those that nobody will sell him in the next months: one yard sat on four hundred thousand pounds for horses
+        // that nobody bred, year after year. When there are some he has what a yard keeps, his partners and the bank.
         let a_week = self.lays_out(look, common, needs);
-        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| common.manger.cheapest(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * (stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64())).max(0.0)).sum();
+        let on_sale = |g: GoodId| price_of(look, self.town, g).filter(|_| cost::is_to_be_had(look, self.town, g));
+        let lacking: f64 = needs.goods.iter().map(|(good, _, stands)| {
+            let missing = stands - common.manger.lies(*good, |g| look.books.has(store, g).to_f64());
+            if missing <= 0.0 { return 0.0; }
+            // And for no more of them than come to this market in a quarter of a year.
+            let comes = 3.0 * common.manger.lies(*good, |g| line(look, self.town, look.facts.ware(Ware::Good(g))).sold.to_f64());
+            common.manger.cheapest(*good, on_sale).unwrap_or(0.0) * missing.min(comes)
+        }).sum();
         // Without coin the hands go and the horses starve, and all that they would have earned is gone.
         let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
-        crate::stores::paid_for(look, &mut self.broke, look.books.coin(purse).to_f64(), a_week);
+        crate::stores::paid_for(look, &mut self.broke, look.books.can_pay(purse).to_f64(), a_week);
         self.purse_weeks = crate::stores::coin(look, self.town, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
         let keeps = a_week * self.purse_weeks as f64 + lacking;
-        self.spare = (look.books.coin(purse).to_f64() - keeps).max(0.0) as f32;
+        self.spare = (look.books.can_pay(purse).to_f64() - keeps).max(0.0) as f32;
         if look.turn(self.key, 30, "shares") {
-            let over = (look.books.coin(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
+            let over = (look.books.can_pay(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
             if over > 0.0 {
                 pay_owners(look, me, purse, Coin::from_f64(over), Why::Share, &mut out.tray);
             }

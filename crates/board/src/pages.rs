@@ -150,9 +150,10 @@ pub struct Board {
     pub laws: Table<LawId, LawLine>,
     pub treasury: TreasuryLine,
     pub councils: Table<TownId, CouncilLine>,
-    /// Coin that no other line tells of, counted once a week by `state`: with the farms of the towns, with merchants, and in the
-    /// purses of whatever is being built.
+    /// Whose all the coin is and how much of it lies still, counted once a week by the world.
     pub lies: CoinLies,
+    /// The menders' yards of the towns, among the projects, in the order of their numbers. By `building`.
+    pub menders: Vec<ProjectId>,
     /// By `knowing` and `state`: what ideas and laws change that is no way of making.
     pub effects: Effects,
     /// Sums of coin by who paid whom and why, by the world, from the books.
@@ -1695,9 +1696,33 @@ pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
 /// Which ware was paid for, where coin went for one.
 pub fn bought(why: &Why) -> Option<WareId> { if let Why::Bought(ware) = why { Some(*ware) } else { None } }
 
-/// Where coin lies that is neither a family's, a firm's, a bank's nor everybody's.
+/// Whose a purse is: everybody who can have one. Of nobody are those of the dead and of what was wound up, until somebody has inherited them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Whose { Families, Shops, Works, Merchants, Farms, Banks, Sites, Menders, Lines, Councils, State, Nobody }
+
+impl Whose {
+    pub const ALL: [Whose; 12] = [Whose::Families, Whose::Shops, Whose::Works, Whose::Merchants, Whose::Farms, Whose::Banks, Whose::Sites, Whose::Menders, Whose::Lines, Whose::Councils, Whose::State, Whose::Nobody];
+    /// Under what name it stands on a page and in the record: `coin_farms`, and `still_farms` for what lies still.
+    pub fn name(self) -> &'static str {
+        ["families", "shops", "works", "merchants", "farms", "banks", "building", "menders", "lines", "councils", "state", "nobody"][self as usize]
+    }
+    /// May coin lie there for years? In people's own drawers, where there is no bank or none that they trust; and a bank holds what others may come for.
+    pub fn may_lie(self) -> bool { matches!(self, Whose::Families | Whose::Banks) }
+}
+
+/// Coin of one kind of owner: all that lies in their purses, what of that has never gone out for a year, what they have at banks beside it, and in how many purses there is any.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct CoinLies { pub farms: Coin, pub merchants: Coin, pub building: Coin }
+pub struct Lies { pub coin: Coin, pub still: Coin, pub at_bank: Coin, pub purses: u32 }
+
+/// Whose all the coin is, in the order of [`Whose::ALL`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CoinLies { pub of: [Lies; 12] }
+impl std::ops::Index<Whose> for CoinLies { type Output = Lies; fn index(&self, w: Whose) -> &Lies { &self.of[w as usize] } }
+impl CoinLies {
+    /// Pounds that have not moved for a year where they should have ([`Whose::may_lie`]).
+    pub fn stuck(&self) -> f64 { Whose::ALL.iter().filter(|w| !w.may_lie()).map(|w| self[*w].still.to_f64()).sum() }
+    pub fn all(&self) -> f64 { self.of.iter().map(|l| l.coin.to_f64()).sum() }
+}
 
 /// Kinds of payer, for the flows of coin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

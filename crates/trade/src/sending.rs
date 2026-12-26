@@ -31,7 +31,7 @@ impl House {
         if have <= 0.0 {
             return;
         }
-        let mut coin = look.books.coin(purse).to_f64();
+        let mut coin = look.books.can_pay(purse).to_f64();
         for p in self.pulls(at, look, common) {
             let to = self.desks[p.desk as usize].town;
             let Some(there) = self.desks[p.desk as usize].store else { continue };

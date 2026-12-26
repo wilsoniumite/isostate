@@ -447,7 +447,7 @@ impl Building {
             Payer::Company => {
                 // A company that runs there already has coin of its own.
                 let theirs = |c: &&Company| c.medium == medium && stops.contains(&c.town) && c.standing == Standing::Running;
-                let own = self.companies.iter().filter(theirs).filter_map(|c| c.purse).map(|p| look.books.coin(p).to_f64()).fold(0.0, f64::max);
+                let own = self.companies.iter().filter(theirs).filter_map(|c| c.purse).map(|p| look.books.can_pay(p).to_f64()).fold(0.0, f64::max);
                 // One piece at a time is built, in the larger of its two towns, and lent on there.
                 let lent = stops.windows(2).map(|p| cost::lent_to_one(look, company::builds_in(look, [p[0], p[1]]))).fold(f64::INFINITY, f64::min);
                 let earns = company::stake_earns(look, town, earns, look.given(&given::OWNERS_PUT));

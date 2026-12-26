@@ -219,7 +219,7 @@ pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
             && matches!(p.what, ProjectWhat::Public { build: b, .. } if b == build)
     };
     let (id, line) = look.board.projects.iter().find(|p| ours(p.1))?;
-    let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|p| look.books.coin(p).to_f64()).sum();
+    let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|p| look.books.can_pay(p).to_f64()).sum();
     Some((id, (line.bill.to_f64() - line.spent.to_f64() - has).max(0.0)))
 }
 

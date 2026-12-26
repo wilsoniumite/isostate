@@ -510,7 +510,7 @@ pub(crate) fn pass_on(look: &Look, was: TownId, old: &TownFarm, new: &TownFarm, 
     use books::{BookAct, Why};
     let who = Party::Farms(was);
     if let (Some(a), Some(b)) = (old.purse, new.purse) {
-        let coin = look.books.coin(a).share(share);
+        let coin = look.books.can_pay(a).share(share);
         if coin.is_some() { tray.book(who, TAG_PAY, BookAct::Pay { from: a, to: b, most: coin, why: Why::Moved }); }
     }
     if let (Some(a), Some(b)) = (old.store, new.store) {

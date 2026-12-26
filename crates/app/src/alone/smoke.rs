@@ -50,6 +50,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "every purse is somebody's, and nobody but families and banks holds more and more coin that never moves", run: coin_goes_round },
     Smoke { name: "small shops have masters who sit in them, take home what is over and hand them on", run: masters },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
@@ -671,6 +672,35 @@ fn on_trust() -> Result<String, String> {
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
     Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+}
+
+/// Two years are lived. Coin that has not gone out for a year may lie in a family's drawer and in the till of a bank. If any others hold more than a trifle
+/// of all the coin so, and more of it a year later, then something asks for coin and does nothing with it, as building sites, power stations and
+/// the menders' yards did, one after the other. An alarm and no rule of the game. And whoever mends roofs has masters who live by it, and mends some.
+fn coin_goes_round() -> Result<String, String> {
+    /// From this part of all coin on it is no trifle. A house that pays its hands every Saturday has some weeks' wages in hand all the year round: of farms, merchants and
+    /// works these are up to six in a hundred each. The menders' yards of old had seventeen in the fifth year.
+    const A_TRIFLE: f64 = 0.1;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let yards = |w: &World| -> [usize; 3] {
+        let (board, books) = (w.board(), w.books());
+        let owned = board.menders.iter().filter(|p| !books.owners(Party::Project(**p)).is_empty()).count();
+        [board.menders.len(), owned, w.yards_wait().iter().filter(|y| y.3 > 0.0).count()]
+    };
+    live(&mut world, 380, &setup)?;
+    let was = world.board().lies;
+    live(&mut world, 350, &setup)?;
+    let now = world.board().lies;
+    let all = now.all();
+    if all <= 0.0 { return Err("nobody counted the coin".to_string()); }
+    for w in board::Whose::ALL.into_iter().filter(|w| !w.may_lie()) {
+        let (then, still) = (was[w].still.to_f64(), now[w].still.to_f64());
+        if still > A_TRIFLE * all && still > then { return Err(format!("coin gets stuck: {still:.0} of {all:.0} pounds have not moved for a year and belong to {}; a year ago it was {then:.0}", super::coin::in_words(w))); }
+    }
+    let [there, owned, busy] = yards(&world);
+    if there == 0 || owned < there || busy == 0 { return Err(format!("of {there} menders' yards {owned} have masters and {busy} have had orders")); }
+    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {there} menders' yards have masters, {busy} of them had work", 100.0 * now.stuck() / all))
 }
 
 /// On the first morning nearly every small shop is some family's, who give it their hours; within some weeks they have taken coin home from it. A shop whose

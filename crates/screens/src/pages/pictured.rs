@@ -31,6 +31,7 @@ pub(crate) fn of(c: &Ctx, t: Thing) -> Option<Icon> {
             let made = || w.makes.first().and_then(|o| good(f.recipes.get(o.recipe)?.main()));
             w.plant.or_else(|| w.parts.last().map(|p| p.0)).and_then(build).or_else(made)?
         }
+        Thing::Project(x) if b.menders.binary_search(&x).is_ok() => good(f.good("repair")?)?,
         Thing::Project(x) => match &b.projects.get(x)?.what {
             ProjectWhat::Plant { build: k, .. } | ProjectWhat::Homes { build: k, .. } | ProjectWhat::Farmhouse { build: k, .. } | ProjectWhat::Public { build: k, .. } | ProjectWhat::Ground { build: k, .. } | ProjectWhat::Dam { build: k, .. } | ProjectWhat::Net { build: k, .. } => build(*k)?,
             ProjectWhat::Way { .. } => "good.building_work".to_string(),

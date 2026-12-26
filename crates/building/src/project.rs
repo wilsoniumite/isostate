@@ -765,13 +765,15 @@ impl Project {
     /// a hand at work, for want of boards and pipes. Nobody else had any left to buy with: the corn lay in the barns at a third of its
     /// price, and whoever had made anything but corn went hungry beside it.
     ///
-    /// A works that is still being built has nothing but this to do, nor has a company, and its coin stays where its owners have put it.
+    /// A works that is still being built has nothing but this to do, nor has a company, and its coin stays where its owners have put it: until some of it has lain there for a whole year
+    /// and nothing was bought with it. Then its firm has that back, and with it whoever owns the firm. On Stella's planet a seventh of all coin lay on such sites by 1780, most of it for years.
     fn takes_home(&mut self, look: &Look, tray: &mut Tray, purse: PurseId, keeps: f64) {
         const MONTH: i32 = 28;
-        if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) || self.plan.purse == purse { return; }
+        if self.plan.purse == purse { return; }
         // Once a month: some of it may be on its way.
         if (look.day - self.since) / 7 % (MONTH / 7) != MONTH / 7 - 1 { return; }
-        let over = Coin::from_f64(look.books.coin(purse).to_f64() - keeps);
+        let mut over = Coin::from_f64(look.books.can_pay(purse).to_f64() - keeps);
+        if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) { over = over.min(look.books.lay_still(purse, books::A_YEAR)); }
         // Nobody walks across the town for less than a tenth of it.
         if over.to_f64() < 1.0f64.max(0.1 * keeps) { return; }
         let mut left = over;

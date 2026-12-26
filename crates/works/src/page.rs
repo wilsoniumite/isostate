@@ -118,7 +118,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             founded: f.founded,
             gone: f.gone,
             works: f.works.clone(),
-            coin: f.purse.map_or(Coin::NONE, |p| night.books.coin(p)),
+            coin: f.purse.map_or(Coin::NONE, |p| night.books.can_pay(p)),
             owes: Coin::from_f64(f.owes),
             worth: Coin::from_f64(f.worth),
             earned: Coin::from_f64(f.earned),

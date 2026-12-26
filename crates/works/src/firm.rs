@@ -32,7 +32,7 @@ impl Works {
             // An hour of somebody who knows the law is worth no less than an overseer's.
             let line = &look.board.wares[(f.home, ware)];
             let worth = line.price.or(line.slow).unwrap_or_else(|| Price::from_f64(cost::wage(look, f.home, manager)));
-            let spend = (worth.to_f64() * 2.0 * week).min((look.books.coin(purse) - f.pledged).to_f64() / WEEKS_IN_YEAR);
+            let spend = (worth.to_f64() * 2.0 * week).min((look.books.can_pay(purse) - f.pledged).to_f64() / WEEKS_IN_YEAR);
             if spend <= 0.0 { continue; }
             tray.bid(f.home, ware, market::Bid {
                 who: Party::Firm(id),
@@ -260,7 +260,7 @@ impl Works {
     /// what they owe.
     fn worth(&self, id: FirmId, look: &Look) -> (f64, f64) {
         let f = &self.firms[id];
-        let mut worth = f.purse.map_or(0.0, |p| look.books.coin(p).to_f64());
+        let mut worth = f.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
         let mut owes: f64 = self.loans_of(id, look).into_iter().map(|d| owed(look, d)).sum();
         for w in &f.works {
             let w = &self.works[*w];
@@ -268,7 +268,7 @@ impl Works {
             let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
             let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
             let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
-            worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) + w.tab.stock + w.tab.owed;
+            worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) + w.tab.stock + w.tab.owed;
             owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>() + w.tab.owes;
         }
         (worth, owes)
