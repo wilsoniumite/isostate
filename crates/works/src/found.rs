@@ -171,7 +171,7 @@ fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: Re
 /// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
 /// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
-    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
+    let here = look.board.groups_in(town);
     (here.map(|(_, g)| g.stakes as f64).sum::<f64>(), cost::partners_ask(look, town))
 }
 

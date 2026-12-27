@@ -12,6 +12,8 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
 pub struct Today {
+    /// The night whose board this follows from. None: nobody has made it yet.
+    of: Option<Day>,
     /// The weekday on which each ware meets in each town, for [`crate::Look::market_day`], which draws it itself where there is no row yet. It follows from
     /// their names and never changes. The world adds a row for each new town.
     pub weekdays: Vec<Vec<u8>>,
@@ -21,6 +23,8 @@ pub struct Today {
     projects: Vec<ProjectId>,
     /// How far each of the two lists had been read.
     seen: [usize; 2],
+    /// The households of each town, in the order of their numbers.
+    groups_in: Vec<Vec<GroupId>>,
     news: News,
 }
 
@@ -28,8 +32,6 @@ pub struct Today {
 /// markets, and two in three pairs of towns hear of each other only by way of others.
 #[derive(Clone, Debug, Default)]
 struct News {
-    /// The evening whose page of hearing this follows from. None: nobody has made it yet.
-    of: Option<Day>,
     /// One row for each town that hears, a place in it for each that is heard of. Infinite: no news comes.
     days: Vec<[f32; LIVINGS.len()]>,
     towns: usize,
@@ -39,10 +41,10 @@ struct News {
 const NO_NEWS: [f32; LIVINGS.len()] = [f32::INFINITY; LIVINGS.len()];
 
 impl News {
-    fn of(hearing: &Hearing, towns: usize, day: Day) -> News {
+    fn of(hearing: &Hearing, towns: usize) -> News {
         let mut days = vec![NO_NEWS; towns * towns];
         for (here, row) in days.chunks_exact_mut(towns.max(1)).enumerate() { hearing.news_in(TownId::new(here), row); }
-        News { of: Some(day), days, towns, oldest: hearing.oldest() }
+        News { days, towns, oldest: hearing.oldest() }
     }
 }
 
@@ -69,17 +71,20 @@ impl Board {
     pub fn look_over(&mut self) {
         let mut today = Arc::unwrap_or_clone(std::mem::take(&mut self.today));
         today.strike_out(self);
-        today.news = News::of(&self.hearing, self.towns.len(), self.day);
+        today.news = News::of(&self.hearing, self.towns.len());
+        today.of = Some(self.day);
         self.today = Arc::new(today);
     }
+
+    /// Does the sheet say what the pages say? Not while they are being written.
+    fn is_looked_over(&self) -> bool { self.today.of == Some(self.day) && self.today.news.towns == self.towns.len() }
 
     /// How many days old news from a town is when somebody of this living hears it here. None where no news comes at all.
     pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
         if here == there { return Some(0.0); }
-        let (news, towns) = (&self.today.news, self.towns.len());
+        let towns = self.towns.len();
         if here.index() >= towns || there.index() >= towns { return None; }
-        let days = if news.of == Some(self.day) && news.towns == towns { news.days[here.index() * towns + there.index()] } else {
-            // Somebody asks while the board is being written.
+        let days = if self.is_looked_over() { self.today.news.days[here.index() * towns + there.index()] } else {
             let mut row = vec![NO_NEWS; towns];
             self.hearing.news_in(here, &mut row);
             row[there.index()]
@@ -88,13 +93,21 @@ impl Board {
     }
 
     /// The oldest news that still comes to anybody, in days.
-    pub fn oldest_news(&self) -> f64 { if self.today.news.of == Some(self.day) { self.today.news.oldest } else { self.hearing.oldest() } }
+    pub fn oldest_news(&self) -> f64 { if self.is_looked_over() { self.today.news.oldest } else { self.hearing.oldest() } }
 
     /// In the order of their numbers, like the whole list. What came since last night is looked for in
     /// the list itself.
     pub fn groups_alive(&self) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
         let new = (self.today.seen[0]..self.groups.len()).map(GroupId::new);
         self.today.groups.iter().copied().chain(new).map(|id| (id, &self.groups[id])).filter(|(_, g)| g.gone.is_none())
+    }
+    /// The households of one town, in the order of their numbers.
+    pub fn groups_in(&self, town: TownId) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
+        // While the board is being written somebody may have moved.
+        let done = self.is_looked_over();
+        let list = if done { self.today.groups_in.get(town.index()) } else { Some(&self.today.groups) };
+        let new = (if done { self.groups.len() } else { self.today.seen[0] }..self.groups.len()).map(GroupId::new);
+        list.into_iter().flatten().copied().chain(new).map(|id| (id, &self.groups[id])).filter(move |(_, g)| g.town == town && g.gone.is_none())
     }
     pub fn projects_alive(&self) -> impl Iterator<Item = (ProjectId, &ProjectLine)> + '_ {
         let new = (self.today.seen[1]..self.projects.len()).map(ProjectId::new);
@@ -112,5 +125,8 @@ impl Today {
         self.projects.retain(stands);
         self.projects.extend((self.seen[1]..board.projects.len()).map(ProjectId::new).filter(stands));
         self.seen = [board.groups.len(), board.projects.len()];
+        self.groups_in.resize(board.towns.len(), Vec::new());
+        self.groups_in.iter_mut().for_each(Vec::clear);
+        for id in &self.groups { if let Some(here) = self.groups_in.get_mut(board.groups[*id].town.index()) { here.push(*id); } }
     }
 }

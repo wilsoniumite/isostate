@@ -365,9 +365,8 @@ fn deal(key: Key, from: Party, from_purse: PurseId, to: Party, to_purse: PurseId
 /// Groups of a town that live on something, with their purse and their grown people.
 fn groups(look: &Look, town: TownId, lives_on: LivesOn) -> Vec<(GroupId, PurseId, f64)> {
     look.board
-        .groups
-        .iter()
-        .filter(|(_, g)| g.town == town && g.lives_on == lives_on && g.gone.is_none())
+        .groups_in(town)
+        .filter(|(_, g)| g.lives_on == lives_on)
         .filter_map(|(id, g)| Some((id, *look.books.purses_of(Party::Group(id)).first()?, (g.women + g.men) as f64)))
         .filter(|g| g.2 > 0.0)
         .collect()
