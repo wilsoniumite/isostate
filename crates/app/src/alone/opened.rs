@@ -148,13 +148,16 @@ fn figures(g: &Opened, out: &Path) -> Result<(), String> {
     fault.into_inner().unwrap().map_or(Ok(()), Err)
 }
 
-fn one(record: &record::Record, i: usize, m: &record::Measure, days: &[(i32, Day)], out: &Path) -> std::io::Result<()> {
+fn one(all: &record::Record, i: usize, m: &record::Measure, days: &[(i32, Day)], out: &Path) -> std::io::Result<()> {
     let id = MeasureId(i as u16);
+    // A year that has its months as well is still told as a year.
+    let years = all.by_years();
     let mut to = std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(out.join("figures").join(format!("{}.rows", m.key)))?);
     for &(when, day) in days {
         // Of the many small places a year is enough.
         let many = matches!(m.over, Over::Tracts | Over::Groups | Over::GroupWants | Over::Pairs | Over::Links);
         if when > 1 << 16 && many { continue; }
+        let record = if when > 1 << 16 { all } else { &years };
         let mut all = record.everywhere(id, At::Region, day);
         if let Over::GroupWants = m.over { all.clear(); }
         if matches!(m.over, Over::TownWares | Over::TownIdeas | Over::Livings) {
