@@ -113,11 +113,9 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
                 cedes(d, c, &mut acts);
             }
         }
-        if !late { return acts; }
-        for d in debts.iter().filter(|d| d.left > 0) {
-            acts.push(BookAct::WriteOff { deal: d.id, coin: Coin(i64::MAX / 4) });
-            acts.push(BookAct::End { deal: d.id });
-        }
+        // What is left of him goes its way when nobody has a claim on it any more, the next time that this is asked.
+        if late { acts.extend(debts.iter().filter(|d| d.left > 0).map(|d| BookAct::WriteOff { deal: d.id, coin: Coin(i64::MAX / 4) })); }
+        return acts;
     }
 
     let owners = b.owners(who);

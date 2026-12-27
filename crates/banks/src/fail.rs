@@ -65,8 +65,8 @@ use books::{BookAct, BookDone, Pledge, Terms, Why};
 use cost::OwnersOwe;
 
 /// Tag of a debt that is written off: this, and the number of the promise. The answer says how
-/// much it really was.
-pub(crate) const LETS_GO: u32 = 1 << 31;
+/// much it really was. The world uses it as well, for what a bank was owed by somebody who is no more.
+pub const LETS_GO: u32 = 1 << 31;
 
 impl Banks {
     /// So much of a debt was let go today, and whoever was owed it has lost it. A bank learns

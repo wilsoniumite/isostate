@@ -48,6 +48,7 @@ mod till;
 mod together;
 mod worth;
 
+pub use fail::LETS_GO;
 pub use given::GIVENS;
 pub use lend::{Read, read};
 
