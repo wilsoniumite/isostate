@@ -162,6 +162,8 @@ impl Cellar {
     pub fn trouble(&self) -> Option<Said> { lock(&self.trouble).clone().or_else(|| self.older.load(Ordering::Relaxed).then(|| Said::new("game.trouble.older"))) }
     pub fn planet_mark(&self) -> u64 { self.planet_mark.load(Ordering::Relaxed) }
 
+    pub fn labels(&self) -> Vec<Label> { self.heap.labels() }
+
     /// What never changes in this region. All worlds of a game share it.
     pub fn ground(&self) -> Option<Arc<Ground>> {
         let mut ground = lock(&self.ground);

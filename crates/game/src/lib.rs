@@ -54,6 +54,7 @@ mod course;
 mod inside;
 mod life;
 mod line;
+mod opened;
 mod orders;
 mod paper;
 mod past;
@@ -62,6 +63,8 @@ mod player;
 mod scribe;
 /// Every given of every part, for the page of rules.
 pub use world::{Layer, Sketch, all_givens};
+
+pub use opened::Opened;
 
 pub mod shelf;
 pub use shelf::{Fits, KeptGame, KeptPlanet, Shelf};

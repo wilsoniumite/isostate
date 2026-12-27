@@ -8,6 +8,7 @@ use board::Look;
 
 /// One house as it stands today. Pounds a year where nothing else is said.
 #[derive(Clone, Debug)]
+#[derive(serde::Serialize)]
 pub struct Shop {
     pub id: MerchantId,
     pub town: TownId,

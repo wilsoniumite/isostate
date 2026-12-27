@@ -67,7 +67,7 @@ pub struct Way {
 }
 
 /// A plant that stands in a town, and hours of its hands in a week: with all it could do, as it wishes, and as it goes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct Plant { pub id: WorksId, pub town: TownId, pub good: GoodId, pub recipe: RecipeId, pub count: u32, pub runs: [f64; 3], pub river: Option<ReachId>, pub hired: f64, pub hours: [f64; 3], pub lacks: Option<GoodId>, pub cold: bool, pub no_coin: bool, pub no_hands: bool, pub poor: bool }
 
 impl Works {

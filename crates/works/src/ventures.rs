@@ -11,7 +11,7 @@ use board::{Look, WorksState};
 use books::Terms;
 
 /// A works as it stands today and as its founder thought that it would.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize)]
 pub struct Venture {
     pub works: WorksId,
     pub firm: FirmId,
