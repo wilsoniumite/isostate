@@ -11,6 +11,10 @@ use ways::Ways;
 
 pub use fields::{Almanac, Harvest, dunged};
 
+/// How many people the land feeds on which a spot lies, from sea to sea, as the calendar begins: by the sum
+/// that settles an old country.
+pub fn feeds(land: &Land, facts: &Catalogue, at: Spot) -> f64 { towns::fed(land, facts, &towns::Harvest::of_old(facts), &towns::from_sea_to_sea(land, at)) }
+
 /// The land of a region and its almanac for some years, under the luck of a game of this number.
 pub fn almanac(planet: &Planet, region: &Region, facts: &Catalogue, givens: &Givens, seed: u64, years: [i32; 2]) -> (Land, Almanac) {
     let land = Land::cut(planet, region, facts);

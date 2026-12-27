@@ -94,7 +94,7 @@ impl Sheet {
         let now = from_bytes::<Sheet>(bytes);
         if now.as_ref().is_ok_and(sound) { return now; }
         let Ok(b) = from_bytes::<Before>(bytes) else { return Err(now.err().unwrap_or(Unreadable("it opens in no year".to_string()))) };
-        let beginning = Beginning { start: b.beginning.start, full: b.beginning.full, settlers: b.beginning.settlers, seed: b.beginning.seed, years_before: b.beginning.years_before, year: calendar::FIRST_YEAR };
+        let beginning = Beginning { start: b.beginning.start, old_land: None, full: b.beginning.full, settlers: b.beginning.settlers, seed: b.beginning.seed, years_before: b.beginning.years_before, year: calendar::FIRST_YEAR };
         Ok(Sheet { region: b.region, beginning, givens: b.givens, notes: b.notes, histories: b.histories, played: b.played, left: b.left, compared_since: b.compared_since })
     }
 }

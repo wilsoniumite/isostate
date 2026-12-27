@@ -13,7 +13,7 @@ use crate::given::*;
 use base::*;
 use land::{Land, Wet};
 use std::cmp::Reverse;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BinaryHeap};
 
 /// Tracts of the old country, by their ids.
 pub(crate) fn old_half(land: &Land, feeds: &[Feeds], g: &Givens, chance: Chance) -> Vec<bool> {
@@ -82,6 +82,38 @@ pub(crate) fn old_half(land: &Land, feeds: &[Feeds], g: &Givens, chance: Chance)
     for (id, t) in land.tracts.iter() {
         if t.is_water() || !t.into.is_empty() { old[id.index()] = false; }
     }
+    old
+}
+
+/// The old country where somebody has said on which land it lies ([`board::Beginning::old_land`]): all to which one can walk from
+/// that spot, however large it is, and the islands that lie nearer to it than to any other land larger
+/// than themselves.
+pub(crate) fn from_sea_to_sea(land: &Land, at: Spot) -> Vec<bool> {
+    let dry = |t: TractId| land.tracts[t].into.is_empty() && !land.tracts[t].is_water();
+    let mut old = vec![false; land.tracts.len()];
+    // A spot in a lake or a little way out at sea means the ground nearest to it.
+    let nearest = || land.in_use().filter(|(id, _)| dry(*id)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
+    let Some(first) = land.tract_at(at).filter(|t| dry(*t)).or_else(nearest) else { return old };
+    let isle = crate::plan::isles(land, &dry);
+    // Every land by the first of its tracts, with its ground and with those of its tracts that lie by the sea.
+    let mut lands: BTreeMap<TractId, (i64, Vec<TractId>)> = BTreeMap::new();
+    for (id, t) in land.in_use() {
+        let Some(l) = isle[id.index()] else { continue };
+        let l = lands.entry(l).or_default();
+        l.0 += t.area_m2;
+        if t.by_sea { l.1.push(id); }
+    }
+    let Some(home) = isle[first.index()] else { return old };
+    let whole: i64 = lands.values().map(|l| l.0).sum();
+    let apart = |a: &[TractId], b: &[TractId]| a.iter().flat_map(|x| b.iter().map(|y| land.tracts[*x].middle.far(land.tracts[*y].middle))).fold(f64::INFINITY, f64::min);
+    let joins = |id: TractId, (m2, coast): &(i64, Vec<TractId>)| {
+        // More than a twentieth of the land is no island off a coast.
+        if id == home || *m2 * 20 > whole { return id == home; }
+        let to_home = apart(coast, &lands[&home].1);
+        lands.iter().all(|(o, l)| *o == id || *o == home || l.0 <= *m2 || apart(coast, &l.1) > to_home)
+    };
+    let of_it: Vec<TractId> = lands.iter().filter(|(id, l)| joins(**id, l)).map(|l| *l.0).collect();
+    for (id, l) in isle.iter().enumerate() { old[id] = l.is_some_and(|l| of_it.contains(&l)); }
     old
 }
 

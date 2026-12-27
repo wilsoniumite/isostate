@@ -25,7 +25,10 @@ pub(crate) fn plan(land: &Land, all: &Catalogue, g: &Givens, beginning: &Beginni
     let feeds = feeds::whole_land(land, all, &Harvest::of_old(all));
     let mut opening = Opening { beginning: beginning.clone(), ..Opening::default() };
     let old = match beginning.start {
-        Start::HalfSettled => halves::old_half(land, &feeds, g, chance),
+        Start::HalfSettled => match beginning.old_land {
+            Some(at) => halves::from_sea_to_sea(land, at),
+            None => halves::old_half(land, &feeds, g, chance),
+        },
         Start::Settled => land.tracts.rows().iter().map(|t| t.into.is_empty() && !t.is_water()).collect(),
         Start::NewLand => {
             land_in_a_corner(land, &feeds, all, beginning.full, g, chance, &mut opening);
@@ -249,7 +252,7 @@ fn settle(land: &Land, tracts: &[TractId], country: &[f64], places: &[Place], ma
 /// Tracts between which one can go over dry ground have the same number, and what is no ground has none. As long as a landing was judged by all the
 /// land that lies round it as the crow flies an islet of two hectares was as good as the shore across the water, and with one kind of luck in six
 /// four thousand people went ashore on one (planet 7, 120 by 160 km), had not a single field, and starved.
-fn isles(land: &Land, dry: &dyn Fn(TractId) -> bool) -> Vec<Option<TractId>> {
+pub(crate) fn isles(land: &Land, dry: &dyn Fn(TractId) -> bool) -> Vec<Option<TractId>> {
     let mut isle = vec![None; land.tracts.len()];
     for (first, _) in land.in_use().filter(|(id, _)| dry(*id)) {
         if isle[first.index()].is_some() { continue; }

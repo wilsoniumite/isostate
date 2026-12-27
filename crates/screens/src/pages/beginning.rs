@@ -38,7 +38,7 @@ impl Choices {
         // What is laid out for a later year is a guess, and to live twenty years more unseen would make it
         // no truer. Whoever wants to see how it settles sees it.
         let years_before = if self.year > usual.year { 0 } else { usual.years_before };
-        Beginning { start: self.start, full: self.full, settlers: self.settlers_come(), seed: self.seed, year: self.year, years_before }
+        Beginning { start: self.start, old_land: None, full: self.full, settlers: self.settlers_come(), seed: self.seed, year: self.year, years_before }
     }
 }
 
