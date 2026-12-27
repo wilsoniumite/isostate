@@ -35,6 +35,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "twelve small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
+    Smoke { name: "fields are let again and again, and stay as many as they were on one lease or two", run: fields_let_again },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
@@ -363,6 +364,60 @@ fn notes_go_round() -> Result<String, String> {
     }
     if !most.is_some() { return Err("no bank ever wrote a note".to_string()); }
     Ok(format!("{:.0} pounds of paper at the most beside {:.0} of coin, in {ROUNDS} rounds, of which {turned} were refused", most.to_f64(), Coin(coin).to_f64()))
+}
+
+/// Five landlords have let fields to the farms of a town. For a century they let them again piece by piece as their leases run out, sell some
+/// to one another and leave them to one another. No world and no reasons: only the books. All the time there are as many hectares in the
+/// leases as there were, nobody has more than two of them with the farms, and nobody is owed the rent of more than half a year.
+fn fields_let_again() -> Result<String, String> {
+    use world::books::{BookAct, BookDone, Books, Deal, Leased, RENT_STANDS, Terms};
+    const DAYS: i32 = 100 * calendar::DAYS_IN_YEAR;
+    let facts = &work_out(&mut Args::new(Vec::new()))?.catalogue;
+    let mut b = Books::new(facts);
+    let luck = Chance::new(NUMBER).why("fields let again");
+    let farms = Party::Farms(TownId(0));
+    let pays = b.open_purse(farms, TownId(0));
+    let lords: Vec<(Party, PurseId)> = (0..5u32).map(|n| (Party::Group(GroupId(n)), b.open_purse(Party::Group(GroupId(n)), TownId(0)))).collect();
+    let new = |(to, to_purse): (Party, PurseId), m2: i64, a_m2: f64, today: Day, days: i32| Deal { key: Key(today.0 as u64), from: farms, from_purse: pays, to, to_purse, terms: Terms::Lease { what: Leased::Farm { tract: TractId(0), m2 }, a_month: Coin::from_f64(m2 as f64 * a_m2) }, since: today, until: Some(today + days), every: 91, behind: Coin::NONE, missed: 0, ended: None };
+    for (n, l) in lords.iter().enumerate() { b.act(BookAct::Agree(new(*l, 1_000_000 * (n as i64 + 1), 1e-5, Day(0), 900 + 400 * n as i32)), Day(0)); }
+    let all = |b: &Books| -> Vec<(DealId, Party, i64, Option<Day>)> { b.owes(farms).into_iter().filter_map(|id| match b.deal(id).terms { Terms::Lease { what: Leased::Farm { m2, .. }, .. } => Some((id, b.deal(id).to, m2, b.deal(id).until)), _ => None }).collect() };
+    let whole: i64 = all(&b).iter().map(|l| l.2).sum();
+    let (mut let_again, mut most) = (0, 0);
+    for d in 1..=DAYS {
+        let (today, luck) = (Day(d), luck.nth(d as i64));
+        // In some years the farms have coin and in others none.
+        if d / 1000 % 2 == 0 && d % 30 == 0 { b.act(BookAct::Coin { purse: pays, coin: Coin(200 * ONE) }, today); }
+        b.fall_due(today);
+        let of = |b: &Books, lord: Party| { let mut his: Vec<_> = all(b).into_iter().filter(|l| l.1 == lord).collect(); his.sort_by_key(|l| (l.3, l.0)); his };
+        for lord in lords.iter().filter(|_| d % 7 == 0) {
+            let Some((id, _, m2, Some(until))) = of(&b, lord.0).first().copied().filter(|l| l.3.is_some_and(|u| u - today < 120)) else { continue };
+            if until - today < 14 {
+                b.act(BookAct::Fields { deal: id, m2: 0, a_month: Coin::NONE, until: Some(today + 365) }, today);
+                continue;
+            }
+            // As on a market with several prices: in two lots, and not all of it.
+            for part in [0.4, 0.3] { if b.act(BookAct::LetAnew(new(*lord, (m2 as f64 * part) as i64, 1.2e-5, today, 2300 + luck.why("years").below(1900) as i32)), today) != BookDone::Refused { let_again += 1; } }
+        }
+        let lord = lords[luck.why("who").below(5) as usize];
+        let his = of(&b, lord.0);
+        if luck.why("sells").below(300) == 0 && let (Some((id, _, m2, _)), Some(other)) = (his.last().copied(), lords.iter().find(|l| l.0 != lord.0)) {
+            let rent = match b.deal(id).terms { Terms::Lease { a_month, .. } => a_month, _ => Coin::NONE };
+            b.act(BookAct::Fields { deal: id, m2: -(m2 / 10), a_month: Coin(-(rent.0 / 10)), until: None }, today);
+            b.act(BookAct::Agree(new(*other, m2 / 10, 1e-5, today, 3000)), today);
+        } else if d % 9000 == 0 && let Some(other) = lords.iter().find(|l| l.0 != lord.0) {
+            // He leaves everything to another, and somebody new comes to land.
+            b.act(BookAct::PassOn { from: lord.0, to: other.0, home: TownId(0) }, today);
+            b.act(BookAct::Open { owner: lord.0, town: TownId(0) }, today);
+        }
+        let now = all(&b);
+        if now.iter().map(|l| l.2).sum::<i64>() != whole { return Err(format!("on day {d} {} square metres are let, and {whole} were at first", now.iter().map(|l| l.2).sum::<i64>())); }
+        for l in &lords { most = most.max(now.iter().filter(|x| x.1 == l.0).count()); }
+        if most > 2 { return Err(format!("on day {d} a landlord has {most} leases with the farms of one town")); }
+        // A quarter's rent is added on the day itself, and what is older is struck out with it.
+        if let Some((id, ..)) = now.iter().find(|l| { let d = b.deal(l.0); matches!(d.terms, Terms::Lease { a_month, .. } if d.behind.0 > a_month.0 * (RENT_STANDS + 6) * 2) }) { return Err(format!("on day {d} {} pounds of rent are behind on {id:?}", b.deal(*id).behind.to_f64())); }
+    }
+    if let_again < 50 { return Err(format!("only {let_again} lots were let again in a hundred years")); }
+    Ok(format!("{let_again} lots let again in a hundred years, on {most} leases at the most for each landlord"))
 }
 
 /// Fifteen houses in three towns who let one another have goods on trust at random, pay, pass on what others have promised them, pay with it, go back
@@ -701,6 +756,7 @@ fn on_trust() -> Result<String, String> {
 /// of all the coin so, and more of it a year later, then something asks for coin and does nothing with it, as building sites, power stations and
 /// the menders' yards did, one after the other. An alarm and no rule of the game. And whoever mends roofs has masters who live by it, and mends some.
 fn coin_goes_round() -> Result<String, String> {
+    use world::books::{Leased, Terms};
     /// From this part of all coin on it is no trifle. A house that pays its hands every Saturday has some weeks' wages in hand all the year round: of farms, merchants and
     /// works these are up to six in a hundred each. The menders' yards of old had seventeen in the fifth year.
     const A_TRIFLE: f64 = 0.1;
@@ -721,9 +777,14 @@ fn coin_goes_round() -> Result<String, String> {
         let (then, still) = (was[w].still.to_f64(), now[w].still.to_f64());
         if still > A_TRIFLE * all && still > then { return Err(format!("coin gets stuck: {still:.0} of {all:.0} pounds have not moved for a year and belong to {}; a year ago it was {then:.0}", super::coin::in_words(w))); }
     }
+    // Nor does anybody pay twice for one field. Each lease is measured once a year and the farms grow and shrink by the week, so a tenth is no fault.
+    let farms: Vec<Party> = world.board().towns_alive().map(|(t, _)| Party::Farms(t)).collect();
+    let leased: f64 = farms.iter().flat_map(|f| world.books().owes(*f)).filter_map(|d| match world.books().deal(d).terms { Terms::Lease { what: Leased::Farm { m2, .. }, .. } => Some(m2 as f64 / 1e4), _ => None }).sum();
+    let meant: f64 = farms.iter().flat_map(|f| world.thinks(*f)).filter(|n| n.0 == "let_ha").map(|n| n.1).sum();
+    if leased > meant * 1.1 { return Err(format!("the farms pay rent for {leased:.0} hectares, and landlords have {meant:.0}")); }
     let [there, owned, busy] = yards(&world);
     if there == 0 || owned < there || busy == 0 { return Err(format!("of {there} menders' yards {owned} have masters and {busy} have had orders")); }
-    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {there} menders' yards have masters, {busy} of them had work", 100.0 * now.stuck() / all))
+    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {leased:.0} hectares are let of {meant:.0} that landlords have; {there} menders' yards have masters, {busy} of them had work", 100.0 * now.stuck() / all))
 }
 
 /// On the first morning nearly every small shop is some family's, who give it their hours; within some weeks they have taken coin home from it. A shop whose

@@ -27,7 +27,7 @@ use crate::wares::Met;
 use base::*;
 use board::{Board, Done, Look, Received, TradeDone, Tray, Who};
 use books::{BookAct, BookDone, Books, Deal, Desk, Leased, Pledge, Terms, Why};
-use facts::{Catalogue, LoanKind, Ware};
+use facts::{Catalogue, GroundKind, LoanKind, Ware};
 use market::{Ask, Bid};
 use rayon::prelude::*;
 use std::sync::Arc;
@@ -541,6 +541,8 @@ fn write_down(hall: &mut Hall, books: &mut Books, day: Day, board: &Board) {
         // Whoever brought a promise that others made to him has passed it on, and owes nothing for what he got for it.
         let done = match (p.ware, p.bid.pledge) {
             (Ware::Loan(_), Some(Pledge::Promise(id))) => Some(books.act(BookAct::HandOn { deal: id, purse: p.ask.purse, much: face(books, id, Coin(p.amount.0), p.price, day) }, day)),
+            // Only a landlord whose lease with the farms runs out brings fields to market.
+            (Ware::Ground(GroundKind::Farm), _) => deal_of(&p, ware, day, board).map(|d| books.act(BookAct::LetAnew(d), day)),
             _ => deal_of(&p, ware, day, board).map(|d| books.act(BookAct::Agree(d), day)),
         };
         match done {

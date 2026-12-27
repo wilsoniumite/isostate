@@ -28,6 +28,8 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
         BookAct::Run { store, takes, gives, why: _, .. } => run(b, store, &takes, &gives),
         BookAct::Agree(deal) => agree(b, deal, day),
         BookAct::Alter { deal, terms, until } => alter(b, deal, terms, until),
+        BookAct::Fields { deal, m2, a_month, until } => crate::acres::grows(b, deal, [m2, a_month.0], until, day),
+        BookAct::LetAnew(deal) => crate::acres::let_anew(b, deal, day),
         BookAct::End { deal } => end(b, deal, day),
         BookAct::Settle { deal, coin } => settle(b, deal, coin, day),
         BookAct::PassOn { from, to, home } => {
@@ -100,9 +102,9 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
     }
 }
 
-fn stands(b: &Books, purse: PurseId) -> bool { b.purses.get(purse).is_some_and(|p| !p.closed) }
+pub(crate) fn stands(b: &Books, purse: PurseId) -> bool { b.purses.get(purse).is_some_and(|p| !p.closed) }
 fn store_stands(b: &Books, store: StoreId) -> bool { b.stores.get(store).is_some_and(|s| !s.closed) }
-fn deal_stands(b: &Books, deal: DealId) -> bool { b.deals.get(deal).is_some_and(|d| d.ended.is_none()) }
+pub(crate) fn deal_stands(b: &Books, deal: DealId) -> bool { b.deals.get(deal).is_some_and(|d| d.ended.is_none()) }
 
 // ---------------------------------------------------------------- who is there
 
@@ -411,7 +413,7 @@ pub(crate) fn link(b: &mut Books, id: DealId) { b.index.link(id, &b.deals[id]) }
 pub(crate) fn unlink(b: &mut Books, id: DealId) { b.index.unlink(id, &b.deals[id]) }
 
 /// Looks at a promise again on the next day that something is to be done about it.
-fn enter(b: &mut Books, id: DealId) {
+pub(crate) fn enter(b: &mut Books, id: DealId) {
     let on = b.deals[id].when(b.morning);
     b.index.enter(id, on);
 }
@@ -442,10 +444,11 @@ pub(crate) fn wait_for_wages(deal: &mut Deal) -> bool {
     true
 }
 
-/// The book or the shares that would make this one a second of the same.
+/// The book, the shares or the fields that would make this one a second of the same.
 pub(crate) fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId> {
     // Of nothing else can two be one, and whoever lets rooms has a thousand promises to look through.
     let list = match deal.terms {
+        Terms::Lease { .. } => return crate::acres::beside(b, deal, but),
         Terms::Savings { .. } => &b.index.of(deal.to)?.saves,
         Terms::Owned { .. } => &b.index.of(deal.to)?.owed,
         _ => return None,
@@ -460,10 +463,11 @@ pub(crate) fn same(b: &Books, deal: &Deal, but: Option<DealId>) -> Option<DealId
     })
 }
 
-/// Two savings books at one bank, or two lots of the same shares, become one.
+/// Two savings books at one bank, two lots of the same shares, or two leases of the fields of one town, become one.
 fn join(b: &mut Books, id: DealId, day: Day) {
     let Some(other) = same(b, &b.deals[id], Some(id)) else { return };
     match b.deals[id].terms {
+        Terms::Lease { .. } => crate::acres::join(b, other, id),
         Terms::Savings { owed } => {
             owe(b, other, owed.0);
             let behind = b.deals[id].behind;
@@ -510,8 +514,10 @@ fn agree(b: &mut Books, mut deal: Deal, day: Day) -> BookDone {
     }
     let id = match same(b, &deal, None) {
         Some(id) => {
-            if let (Terms::Owned { parts: has, .. }, Terms::Owned { parts, .. }) = (&mut b.deals[id].terms, &deal.terms) {
-                *has += *parts;
+            match (&mut b.deals[id].terms, &deal.terms) {
+                (Terms::Owned { parts: has, .. }, Terms::Owned { parts, .. }) => *has += *parts,
+                (Terms::Lease { .. }, Terms::Lease { .. }) => crate::acres::put_to(b, id, &deal),
+                _ => {}
             }
             id
         }

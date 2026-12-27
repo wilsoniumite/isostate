@@ -154,7 +154,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
     hands::pays(look, rows.lay, town, tf, &mut out);
-    let mut notary = owners::Notary::default();
+    let mut notary = owners::Notary::of(town);
     held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut notary, &mut out);
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }
@@ -166,7 +166,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
         let commons = list.iter().map(|i| rows.ground[*i as usize][COMMON]).sum();
         owners::law_of_commons(look, town, tf, commons);
         owners::month(look, rows.lay, town, tf, &mut notary, &mut out);
-        notary.write(look, town, tf, &mut out);
+        notary.write(look, tf, &mut out);
     }
     (out, changes)
 }

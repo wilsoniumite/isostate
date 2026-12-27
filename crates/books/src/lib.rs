@@ -43,6 +43,7 @@
 //!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
 //!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
 
+mod acres;
 mod act;
 mod check;
 mod deal;
@@ -329,6 +330,14 @@ pub enum BookAct {
     /// nothing behind: what was missed is part of what is owed, and with a last day it is all
     /// paid back in even payments from now on. For goods had on trust it gives time: only the day is another. Refused for a job that is over.
     Alter { deal: DealId, terms: Terms, until: Option<Day> },
+    /// So many square metres more on a lease of fields, and so much more rent a month for it; less of both below nought.
+    /// As amounts to add, and not as new terms, so that what somebody else wrote on the same day is not undone. And another
+    /// last day, where one is said.
+    Fields { deal: DealId, m2: i64, a_month: Coin, until: Option<Day> },
+    /// Fields of a landlord are let afresh to the farms that have them already: so much of what he has let, at a new rent
+    /// and for new years. The lease that runs out first is less by as much in the same stroke, so no field is ever let
+    /// twice, and what is let anew is put to what else he has let there. Refused where he has nothing let to them.
+    LetAnew(Deal),
     /// Ends it. Wages, rents and dues are paid up to today first, as far as the purse
     /// goes. Wages that are still behind then stay owed, and fall due every week until they
     /// are paid; rents and dues that are behind are lost to whoever was owed. A loan is paid

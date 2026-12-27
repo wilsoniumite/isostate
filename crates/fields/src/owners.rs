@@ -20,7 +20,7 @@ use crate::lay::Lay;
 use crate::prices;
 use crate::town::*;
 use base::*;
-use board::{Call, LivesOn, Look, Plan, ProjectWhat, TradeDone, Tray};
+use board::{Call, LivesOn, Look, Plan, ProjectWhat, Tray};
 use books::{BookAct, Deal, Leased, Terms};
 use facts::{GroundKind, Ware};
 use market::{Ask, Bid};
@@ -49,12 +49,16 @@ pub(crate) fn leases(look: &Look, who: Party) -> Vec<Lease> { look.books.owes(wh
 
 /// What one day makes of the leases of a town's farms.
 ///
-/// Two people may buy of one estate on the same day, a part of it may be let afresh, and the rent let
+/// Two people may buy of one estate on the same day, a part of it may be measured again, and the rent let
 /// down for want of coin. The books still say what they said in the morning. So all of it is brought
 /// to one table, and each lease is written once: whoever wrote it for every buyer by himself would
 /// give the first one's field back to the seller when the second one comes.
-#[derive(Default)]
+///
+/// What is let afresh does not come here: the books do that in one stroke with the trade ([`BookAct::LetAnew`]).
 pub(crate) struct Notary {
+    town: TownId,
+    /// What landlords have let to the farms, fetched once a day and only when somebody asks.
+    leases: Option<Vec<Lease>>,
     by_deal: BTreeMap<DealId, Moved>,
     /// Who has land here for the first time, with his purse and so many square metres. And for how much a
     /// square metre it is let and until when, where it was let before.
@@ -72,10 +76,15 @@ struct Moved {
 }
 
 impl Notary {
+    pub fn of(town: TownId) -> Notary { Notary { town, leases: None, by_deal: BTreeMap::new(), new: BTreeMap::new(), own: 0 } }
+
+    pub fn leases(&mut self, look: &Look) -> &[Lease] { self.leases.get_or_insert_with(|| leases(look, Party::Farms(self.town))) }
+
     /// Of all that a landlord has let to the farms so many square metres are his no longer.
-    pub fn less(&mut self, leases: &[Lease], by: Party, m2: i64) {
+    pub fn less(&mut self, look: &Look, by: Party, m2: i64) {
+        self.leases(look);
         let mut left = m2;
-        for l in leases.iter().filter(|l| l.to == by) {
+        for l in self.leases.iter().flatten().filter(|l| l.to == by) {
             let m = self.by_deal.entry(l.id).or_default();
             let n = left.min(l.m2 - m.goes).max(0);
             m.goes += n;
@@ -83,9 +92,10 @@ impl Notary {
         }
     }
 
-    /// Somebody has so much more. Beside what he has already it is one lease with that.
-    pub fn more(&mut self, leases: &[Lease], to: Party, to_purse: PurseId, m2: i64) {
-        match leases.iter().find(|l| l.to == to) {
+    /// Somebody has so much more. Beside what he has already it is one lease with that, the one that runs longest.
+    pub fn more(&mut self, look: &Look, to: Party, to_purse: PurseId, m2: i64) {
+        self.leases(look);
+        match self.leases.iter().flatten().filter(|l| l.to == to).max_by_key(|l| (l.until, l.id)) {
             Some(l) => self.by_deal.entry(l.id).or_default().comes += m2,
             None => self.new.entry(to).or_insert((to_purse, 0, None)).1 += m2,
         }
@@ -103,23 +113,24 @@ impl Notary {
         }
     }
 
-    /// Writes it all down. What has come is let at the rent for which it was bought. If the farms
+    /// Writes it all down, as so much more or less on each lease and not as new terms, since what was sold last night is written
+    /// on the same morning. What has come is let at the rent for which it was bought. If the farms
     /// cannot pay that the new landlord lets off a part, as every landlord does ([`month`]).
-    pub fn write(self, look: &Look, town: TownId, tf: &TownFarm, out: &mut Tray) {
-        let who = Party::Farms(town);
+    pub fn write(self, look: &Look, tf: &TownFarm, out: &mut Tray) {
+        let who = Party::Farms(self.town);
         for (id, m) in self.by_deal {
             let Some(l) = Lease::of(id, look.books.deal(id)) else { continue };
-            let left = m.measured.unwrap_or(l.m2) - m.goes;
+            let left = (m.measured.unwrap_or(l.m2) - m.goes).max(0);
             // A corner of a hundredth is not worth a lease of its own.
             if m.goes > 0 && m.comes == 0 && left * 100 <= l.m2 {
                 estates::ends(who, id, out);
                 continue;
             }
             let had = m.rent.unwrap_or(l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64);
-            let mean = (had * left as f64 + tf.land_rent as f64 / 10_000.0 * m.comes as f64) / (left + m.comes).max(1) as f64;
-            out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: estates::terms(l.tract, left + m.comes, mean), until: l.until.or(Some(look.day + 365)) });
+            let a_year = had * left as f64 + tf.land_rent as f64 / 10_000.0 * m.comes as f64;
+            out.book(who, TAG_DEAL, BookAct::Fields { deal: id, m2: left + m.comes - l.m2, a_month: Coin::from_f64(a_year / 12.0) - l.a_month, until: None });
         }
-        let (Some(purse), Some(tract)) = (tf.purse, home_tract(look, town)) else { return };
+        let (Some(purse), Some(tract)) = (tf.purse, home_tract(look, self.town)) else { return };
         for (to, (to_purse, m2, was)) in self.new {
             let key = tf.key.and(key_of("bought").0).and(books::key_of_party(to).0).and(look.day.0 as i64 as u64);
             let years = look.given(&LEASE_YEARS) * look.chance.who(key).why("let for").between(0.7, 1.3);
@@ -271,25 +282,26 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
 /// On the market day of farmland: every landlord whose lease will soon be over offers his
 /// ground, and the farms bid for it what it leaves them. At first he asks what he has had, or
 /// what it is worth now if that is more; as the day comes near he comes down, since ground
-/// that nobody holds pays nothing.
+/// that nobody holds pays nothing. What was sold last night is only being written down this morning, and he may ask
+/// for more than is his by noon: the books let no more of it than he has.
 pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out: &mut Tray) {
     let ware = look.facts.ware(Ware::Ground(GroundKind::Farm));
     if !look.meets(town, ware) { return; }
-    // What was sold last night is only being written down this morning, and the books still have it
-    // with whoever sold it. Letting waits for the next market.
-    if tf.sale.is_some_and(|s| s.last == Some(look.day - 1)) { return; }
     let who = Party::Farms(town);
     let notice = look.given(&LET_AHEAD_DAYS).max(28.0);
     let (fair, last) = (leaves_m2(tf), 14.0);
     let mut asked: Vec<Party> = Vec::new();
     let mut whole = 0.0;
-    for l in leases(look, who) {
+    // A landlord brings what runs out first, and that is what the books take it from when it is let.
+    let mut all = leases(look, who);
+    all.sort_by_key(|l| (l.until, l.id));
+    for l in all {
         let Some(left) = l.until.map(|u| (u - look.day) as f64).filter(|d| *d <= notice) else { continue };
         if left <= last {
             // Nobody has come for it, or it is worth next to nothing. It goes on for another
             // year at what it leaves.
-            let a_month = Coin::from_f64(fair * l.m2 as f64 / 12.0);
-            out.book(who, TAG_DEAL, BookAct::Alter { deal: l.id, terms: Terms::Lease { what: Leased::Farm { tract: l.tract, m2: l.m2 }, a_month }, until: Some(look.day + 365) });
+            let a_month = Coin::from_f64(fair * l.m2 as f64 / 12.0) - l.a_month;
+            out.book(who, TAG_DEAL, BookAct::Fields { deal: l.id, m2: 0, a_month, until: Some(look.day + 365) });
             continue;
         }
         if l.m2 <= 0 || asked.contains(&l.to) { continue; }
@@ -324,14 +336,6 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
 /// How farmers differ in what they would give: beside what the ground leaves, and for how
 /// much of it.
 const BIDS: [(f64, f64); 4] = [(1.0, 0.4), (0.95, 0.3), (0.9, 0.2), (0.85, 0.1)];
-
-/// Ground was let afresh. The old leases of the same landlord are over by as much, those first that run out first: a field that is let
-/// anew is no longer in the old one. When only one of them gave way, and that was smaller, the rest of the field was let twice.
-pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, notary: &mut Notary) {
-    let mut old: Vec<Lease> = leases(look, Party::Farms(town)).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).collect();
-    old.sort_by_key(|l| (l.until, l.id));
-    notary.less(&old, trade.seller, trade.amount.0 / ONE);
-}
 
 /// Gives so many parts of the great farm to those who live from a business or from rents here, by
 /// heads: the farmer who took the lease and whoever put coin into it. Most who work on it have no

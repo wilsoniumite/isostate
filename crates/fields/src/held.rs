@@ -757,13 +757,7 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
         let who = Party::Group(h.group);
         let Some(from_purse) = look.books.purse_at(who, town) else { continue };
         let m2 = ((h.ha - h.owned).max(0.0) as f64 * 10_000.0) as i64;
-        let mut lease: Option<(DealId, &Deal)> = None;
-        for id in look.books.owes(who) {
-            let d = look.books.deal(id);
-            if d.to != to || !matches!(d.terms, Terms::Lease { what: Leased::Farm { .. }, .. }) { continue; }
-            // Two households that have become one had one each.
-            if lease.is_some() { out.book(who, TAG_DEAL, BookAct::End { deal: id }); } else { lease = Some((id, d)); }
-        }
+        let lease = look.books.owes(who).into_iter().map(|id| (id, look.books.deal(id))).find(|(_, d)| d.to == to && matches!(d.terms, Terms::Lease { what: Leased::Farm { .. }, .. }));
         let terms = |a_m2: f64| Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(a_m2 * m2 as f64 / 12.0) };
         let Some((id, d)) = lease else {
             if m2 < 500 { continue; }
@@ -798,7 +792,6 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     // The same for a hectare as whoever sells for another reason has for it (`estates`).
     let price = tf.land_m2() * 10_000.0;
     if price <= 0.0 { return; }
-    let leases = crate::owners::leases(look, Party::Farms(town));
     let ware = look.facts.ware(facts::Ware::Ground(facts::GroundKind::Farm));
     let mut rich: Vec<(f64, GroupId, PurseId)> = look
         .board
@@ -831,7 +824,7 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
         // in May 1816, with a share of 1.009.
         tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
         // The new landlord has a lease from the farms like the others, for so much more.
-        notary.more(&leases, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
+        notary.more(look, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
     }
 }
 
