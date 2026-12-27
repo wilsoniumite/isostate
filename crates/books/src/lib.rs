@@ -46,6 +46,9 @@
 //! * **A promise that has ended keeps its place for [`RESTS`] days** and then gives it to
 //!   a new one. A region makes some hundred thousand promises a year, and nobody asks in
 //!   1950 about a job of 1812. Its `key` tells it from the one that comes after.
+//! * **So does a purse or a store that is closed**, after two years ([`RESTS_LONG`]). Whoever has a purse written down and means somebody
+//!   looks whether it is still his, and whoever remembers him for longer writes down his name and asks for his purse on the day.
+//!   One away from home that has been empty for a year is closed by itself, and whoever comes there again opens a new one.
 
 mod act;
 mod check;
@@ -55,6 +58,7 @@ mod due;
 mod index;
 mod notes;
 mod over;
+mod places;
 mod still;
 mod stock;
 mod together;
@@ -64,6 +68,7 @@ pub use together::Batch;
 
 pub use notes::Paper;
 pub use over::{A_YEAR_AND_A_DAY, After};
+pub use places::RESTS_LONG;
 pub use still::A_YEAR;
 pub use trust::{Known, Name};
 
@@ -102,6 +107,8 @@ pub struct Books {
     pub(crate) tally: Tally,
     /// How much of what lies in each purse has lain there for how long.
     pub(crate) still: still::Still,
+    /// Purses and stores that nobody uses, and places that can be had again.
+    pub(crate) places: (places::Places<PurseId>, places::Places<StoreId>),
     /// The last day on which anything was entered.
     pub(crate) morning: Day,
     /// For finding things. Follows from the rest, so it is not kept but made again.
@@ -119,6 +126,7 @@ struct Written {
     trust: trust::Names,
     tally: Tally,
     still: still::Still,
+    places: (places::Places<PurseId>, places::Places<StoreId>),
     morning: Day,
 }
 
@@ -127,7 +135,7 @@ impl From<Written> for Books {
         let index = Index::build(&w.purses, &w.stores, &w.deals, w.morning);
         let mut trust = w.trust;
         trust.find_sellers();
-        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, still: w.still, morning: w.morning, index }
+        Books { purses: w.purses, stores: w.stores, deals: w.deals, paper: w.paper, trust, tally: w.tally, still: w.still, places: w.places, morning: w.morning, index }
     }
 }
 
@@ -512,6 +520,9 @@ impl Books {
     /// What is to be done today so that somebody who is no more gets out of the books: one way for a merchant house that gave up, a firm, a works, a family that
     /// moved in with another and a building site. `late`: he has been gone for longer than [`A_YEAR_AND_A_DAY`]. To be asked again until nothing of him is left.
     pub fn winds_up(&self, who: Party, after: After, late: bool, day: Day) -> Vec<BookAct> { over::winds_up(self, who, after, late, day) }
+
+    /// Once a month: closes the purses and stores away from home that nobody has used for a year.
+    pub fn tidy(&mut self, day: Day) { places::tidy(self, day) }
 
     /// The only door. Never fails halfway.
     pub fn act(&mut self, act: BookAct, day: Day) -> BookDone { act::act(self, act, day) }

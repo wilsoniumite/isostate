@@ -330,7 +330,10 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray, sent: f64) {
         tray.book(Party::State, tag, BookAct::Run { store, takes: vec![(silver, lies)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Coined });
     }
     let ware = look.facts.find.good_ware[silver];
-    for (to, much) in std::mem::take(&mut s.owes_for_silver) { pay_for_silver(s, look, tray, [purse, to], much, ware); }
+    for (who, to, much) in std::mem::take(&mut s.owes_for_silver) {
+        let his = Some(to).filter(|p| look.books.get_purse(*p).is_some_and(|p| p.owner == who && !p.closed)).or_else(|| look.books.purses_of(who).first().copied());
+        if let Some(to) = his { pay_for_silver(s, look, tray, [purse, to], much, ware); }
+    }
     if !look.meets(town, ware) { return; }
     let pays = mint_pays(look.givens, look.facts, silver);
     // It pays out of the chest and has it back in two days, so it can buy with all of it
@@ -369,7 +372,7 @@ fn pay_for_silver(s: &mut State, look: &Look, tray: &mut Tray, [from, to]: [Purs
 /// tomorrow. Else its chest is empty on one day and full on the next, and with it go the taxes.
 fn chest(s: &State, look: &Look) -> f64 {
     let lies = s.hall.store.zip(look.facts.good(services::SILVER)).map_or(0.0, |(store, silver)| look.books.has(store, silver).to_f64() * coin_in(look, silver));
-    let owes: f64 = s.owes_for_silver.iter().map(|o| o.1.to_f64()).sum();
+    let owes: f64 = s.owes_for_silver.iter().map(|o| o.2.to_f64()).sum();
     (s.hall.at_hand(look) + s.at_mint + lies - owes).max(0.0)
 }
 

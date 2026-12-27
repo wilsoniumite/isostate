@@ -37,6 +37,9 @@ impl Still {
         }
     }
 
+    /// Somebody else has this purse now, and nothing has ever lain in it.
+    pub(crate) fn anew(&mut self, purse: PurseId) { if let Some(low) = self.lows.get_mut(purse) { *low = [0.0; MONTHS]; } }
+
     /// Of what lies in a purse, so much has not gone out since so many months ago.
     pub(crate) fn lay(&self, purse: PurseId, months: usize) -> Coin {
         let Some(low) = self.lows.get(purse) else { return Coin::NONE };

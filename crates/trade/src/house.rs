@@ -397,6 +397,8 @@ impl House {
     /// The desk in a town, opened if there is none. It can be used some days later.
     pub fn desk_for(&mut self, look: &Look, common: &Common, town: TownId, tray: &mut Tray) -> usize {
         if let Some(at) = self.desk_in(town) {
+            // It may have been closed for want of use.
+            if self.desks[at].open().is_none() { tray.book(self.party(), 0, BookAct::Open { owner: self.party(), town }); }
             return at;
         }
         self.desks.push(Desk::new(look, common, town));

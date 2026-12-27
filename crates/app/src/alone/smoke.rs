@@ -402,6 +402,24 @@ fn over_and_gone() -> Result<String, String> {
     if b.names().any(|n| (0..8).any(|k| n.0 == house(k))) { return Err("somebody still talks of a house that is no more".to_string()); }
     if b.coin(council).is_some() { return Err("the council has what belongs to those who owned the houses".to_string()); }
     if !rest.is_some() { return Err("nobody who owned a house had anything of what was over".to_string()); }
+
+    // The desks at which the other four have had nothing for a year are closed, and two years later others have those places. The purse that somebody had first is his first all the same.
+    let there = b.rows();
+    let first: Vec<PurseId> = (8..12).map(|n| b.purses_of(house(n))[0]).collect();
+    let mut day = last;
+    while day - last < 3 * 366 + 40 {
+        day = day + 30;
+        b.fall_due(day);
+        b.tidy(day);
+    }
+    let away = (8..12).filter(|n| b.purses_of(house(*n)).len() > 1 && b.coin(b.purses_of(house(*n))[1]).is_none() && b.owes(house(*n)).is_empty()).count();
+    if away > 0 { return Err(format!("{away} desks at which nothing has been for years are still open")); }
+    for n in 0..10 { b.act(BookAct::Open { owner: house(40 + n / 2), town: TownId(1 - n % 2) }, day); }
+    if b.rows()[0] != there[0] { return Err(format!("ten new purses, and there are {} rows where there were {}", b.rows()[0], there[0])); }
+    for (n, id) in (8..12).zip(&first) { if b.purses_of(house(n)).first() != Some(id) { return Err(format!("the first purse of house {n} is another now")); } }
+    for n in 40..45 { if b.purse(b.purses_of(house(n))[0]).home != TownId(1) { return Err(format!("the first purse of house {n} is not the one that it was given first")); } }
+    let wrong = b.check(facts).into_iter().find(|f| f.what != "books.fault.coin_out_of_nowhere");
+    if let Some(f) = wrong { return Err(format!("with old places given to others: {} {:?} {}", f.what, f.who, f.by)); }
     Ok(format!("eight houses of twelve were out of the books after {} days; those who owned them had {:.0} pounds, and {:.0} were lost to others", last - ended, rest.to_f64(), Coin(lost).to_f64()))
 }
 

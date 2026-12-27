@@ -164,20 +164,20 @@ impl House {
         owes
     }
 
-    /// A desk whose purse has come into other hands is asked for anew. And it is looked up
+    /// A desk whose purse has come into other hands, or was closed because nothing had gone over it for a year, is asked for anew when there is something to do there. And it is looked up
     /// again on which days things meet there: when the first desks were opened no town stood
     /// on the board yet.
     fn check_desks(&mut self, look: &Look, common: &Common, out: &mut Out) {
         let me = self.party();
-        for d in &mut self.desks {
+        for (n, d) in self.desks.iter_mut().enumerate() {
             d.days = days(look, common, d.town);
-            let Some((purse, store)) = d.open() else { continue };
-            let (p, s) = (look.books.purse(purse), look.books.store(store));
-            if p.owner != me || p.closed || s.owner != me || s.closed {
-                d.purse = None;
-                d.store = None;
-                out.tray.book(me, 0, BookAct::Open { owner: me, town: d.town });
+            if let Some((purse, store)) = d.open() {
+                let (p, s) = (look.books.purse(purse), look.books.store(store));
+                if p.owner == me && !p.closed && s.owner == me && !s.closed { continue; }
+                (d.purse, d.store) = (None, None);
             }
+            let busy = n == 0 || self.shelves.iter().any(|s| s.desk as usize == n) || self.trips.iter().any(|t| t.to as usize == n || t.from as usize == n);
+            if busy { out.tray.book(me, 0, BookAct::Open { owner: me, town: d.town }); }
         }
     }
 

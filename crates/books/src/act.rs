@@ -111,7 +111,16 @@ pub(crate) fn open_purse(b: &mut Books, owner: Party, home: TownId) -> PurseId {
     if let Some(id) = b.purse_at(owner, home) {
         return id;
     }
-    let id = b.purses.add(Purse { owner, home, coin: Coin::NONE, paper: Vec::new(), closed: false });
+    let new = Purse { owner, home, coin: Coin::NONE, paper: Vec::new(), closed: false };
+    let first = b.index.of(owner).and_then(|o| o.purses.first().copied());
+    let id = match b.places.0.take(first, b.morning) {
+        Some(id) => {
+            b.purses[id] = new;
+            b.still.anew(id);
+            id
+        }
+        None => b.purses.add(new),
+    };
     index::put_in(&mut b.index.of_mut(owner).purses, id);
     id
 }
@@ -120,7 +129,15 @@ pub(crate) fn open_store(b: &mut Books, owner: Party, town: TownId) -> StoreId {
     if let Some(id) = b.store_at(owner, town) {
         return id;
     }
-    let id = b.stores.add(Store { owner, town, goods: Vec::new(), closed: false });
+    let new = Store { owner, town, goods: Vec::new(), closed: false };
+    let first = b.index.of(owner).and_then(|o| o.stores.first().copied());
+    let id = match b.places.1.take(first, b.morning) {
+        Some(id) => {
+            b.stores[id] = new;
+            id
+        }
+        None => b.stores.add(new),
+    };
     index::put_in(&mut b.index.of_mut(owner).stores, id);
     id
 }
@@ -148,9 +165,11 @@ pub(crate) fn close(b: &mut Books, owner: Party, day: Day) -> bool {
     b.trust.forget(owner);
     for id in of.purses {
         b.purses[id].closed = true;
+        b.places.0.closed(id, day);
     }
     for id in of.stores {
         b.stores[id].closed = true;
+        b.places.1.closed(id, day);
     }
     let of = b.index.of_mut(owner);
     of.purses.clear();

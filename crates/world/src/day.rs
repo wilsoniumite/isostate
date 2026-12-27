@@ -159,7 +159,10 @@ impl World {
 
         let month_end = day.is_month_end();
         self.sweep();
-        if month_end { self.month_of_heaps(); }
+        if month_end {
+            self.month_of_heaps();
+            self.books.tidy(day);
+        }
         if self.ledger_waits() { self.begin_to_weigh(); }
         if month_end {
             let _step = watch!("the month's check");

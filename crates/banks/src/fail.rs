@@ -299,14 +299,14 @@ impl Bank {
 
         let bears = if owed > 0.0 { ((has.hurried - first) / owed).clamp(0.0, 1.0) } else { 0.0 };
         let mut lost_here = 0.0;
-        let mut lost_by: Vec<(PurseId, f64)> = Vec::new();
+        let mut lost_by: Vec<(Party, f64)> = Vec::new();
         let mut takes: Vec<(Party, PurseId, Coin)> = Vec::new();
         for (loan, owed) in &loans {
             let deal = look.books.deal(*loan);
             let lost = *owed - owed.share(bears);
             // A promise that was passed on goes back to whoever is good for it, and he loses by it.
-            let (loser, purse) = on_trust::stands_for(look, *loan);
-            lost_by.push((purse, lost.to_f64()));
+            let (loser, _) = on_trust::stands_for(look, *loan);
+            lost_by.push((loser, lost.to_f64()));
             if matches!(deal.terms, Terms::Trust { .. }) {
                 if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
                 if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost, lent: None }); }
@@ -442,7 +442,7 @@ impl Bank {
     // ------------------------------------------------------------ those who owned it
 
     /// What a firm could not pay is asked of those who owned it, as far as the law lets anybody.
-    fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(PurseId, f64)>) {
+    fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(Party, f64)>) {
         let all: f64 = lost_by.iter().map(|l| l.1).sum();
         let owners = look.books.owners(who);
         let law = cost::owners_owe(look);
@@ -455,7 +455,7 @@ impl Bank {
             since: look.day,
             left: Coin::from_f64(all),
             owners: owners.iter().map(|o| (o.1, o.3, most(o.3))).collect(),
-            lenders: lost_by.into_iter().filter(|l| l.1 > 0.0).map(|(purse, lost)| (purse, lost / all)).collect(),
+            lenders: lost_by.into_iter().filter(|l| l.1 > 0.0).map(|(who, lost)| (who, lost / all)).collect(),
         });
     }
 
@@ -464,6 +464,8 @@ impl Bank {
         let who = Party::Bank(me);
         let years = look.given(&given::WINDS_UP);
         for c in &mut self.called {
+            // Of a lender who is no more nobody can say whose it would be.
+            c.lenders.retain(|l| !look.books.purses_of(l.0).is_empty());
             let parts: u32 = c.owners.iter().map(|o| o.1).sum();
             let left = c.left.to_f64();
             for (owner, part, most) in &mut c.owners {
@@ -473,13 +475,13 @@ impl Bank {
                 if !pays.is_some() { continue; }
                 let shares = share_out(pays.0, &c.lenders.iter().map(|l| l.1).collect::<Vec<_>>());
                 for ((to, _), share) in c.lenders.iter().zip(shares) {
-                    if share > 0 { tray.book(who, 0, BookAct::Pay { from, to: *to, most: Coin(share), why: Why::Called }); }
+                    if let (true, Some(to)) = (share > 0, look.books.purses_of(*to).first().copied()) { tray.book(who, 0, BookAct::Pay { from, to, most: Coin(share), why: Why::Called }); }
                 }
                 c.left -= pays;
                 if let Some(most) = most { *most -= pays; }
             }
         }
-        self.called.retain(|c| c.left >= Coin(ONE) && look.day.years_since(c.since) < years);
+        self.called.retain(|c| c.left >= Coin(ONE) && !c.lenders.is_empty() && look.day.years_since(c.since) < years);
     }
 
     // ------------------------------------------------------------ the bank itself
