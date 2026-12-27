@@ -128,6 +128,9 @@ pub(crate) fn on_the_shelf(settings: &Settings, shelf: &Shelf) -> Result<Option<
     shelf.planet(&there.path).map(Some).map_err(|e| e.to_string())
 }
 
+/// The same planet, on the shelf from now on if it was not yet.
+pub(crate) fn kept(planet: Planet, shelf: &Shelf) -> Result<Planet, String> { if planet.name == name_of(&planet.settings) { Ok(planet) } else { keep_it(planet, shelf) } }
+
 pub(crate) fn keep_it(mut planet: Planet, shelf: &Shelf) -> Result<Planet, String> {
     planet.name = name_of(&planet.settings);
     let path = shelf.keep_planet(&planet).map_err(|e| e.to_string())?;

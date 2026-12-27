@@ -30,6 +30,8 @@ and one of them has coal, iron, limestone and salt as well. That one is named fi
   --most N            how many are listed (default 12)
   --count N           for so many of the best the land is cut, and counted how many people each shore
                       could feed as the calendar begins (default 6). Their planets are kept on the shelf
+  --keep              keeps every planet that is gone over, some 30 megabytes each if it is a coarse one, so that
+                      the next search takes a second for each and not ten
 
 Of what follows only --facts, --shelf, --quick and --set are of use here.
 ",
@@ -60,6 +62,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let apart_km = args.number("apart", 60.0)?;
     let most = args.number("most", 12usize)?;
     let count = args.number("count", 6usize)?;
+    let keep = args.flag("keep");
     let settings = setup::settings(args)?;
     args.done()?;
 
@@ -77,6 +80,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let settings = Settings { seed, ..settings.clone() };
         let at = now();
         let planet = match setup::on_the_shelf(&settings, &shelf)? { Some(p) => p, None => planet::make(&settings, &matter::Here::default(), &facts, &planet::Alone) };
+        let planet = if keep { setup::kept(planet, &shelf)? } else { planet };
         let made = at.elapsed().as_secs_f64();
         let found = planet.shores(&facts, &ask);
         let best = found.first().map_or("nothing".to_string(), |s| format!("{} places, the best worth {:.2}", found.len(), s.worth));

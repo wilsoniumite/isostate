@@ -114,7 +114,8 @@ pub(crate) fn shores(planet: &Planet, all: &Catalogue, ask: &ShoresAsk) -> Vec<S
     let mut some: Vec<(Found, LatLon)> = Vec::new();
     let far = |a: LatLon, b: LatLon| radius_km * maths::acos(dot(v3(a.way()), v3(b.way())).clamp(-1.0, 1.0));
     for i in order {
-        if some.len() >= ask.most * 4 { break; }
+        // Some of them turn out to be nearer or more than two when they are looked at closely.
+        if some.len() >= (ask.most * 4).max(16) { break; }
         if some.iter().all(|s| far(s.1, first[i].1) > 80.0) { some.push(first[i]); }
     }
     let mut out: Vec<Shores> = some
