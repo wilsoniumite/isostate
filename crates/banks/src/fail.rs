@@ -126,6 +126,34 @@ fn can_spare(look: &Look, who: Party) -> Option<(PurseId, Coin)> {
     Some((purse, spares.at_least_none()))
 }
 
+/// Has somebody, and what hangs together with him, the coin for all that they are behind with? Then it is paid today, each debt out of the purses of whoever owes it
+/// and, where these are short, out of those of the others: a works that is behind while its firm has a full chest.
+fn pays_now(look: &Look, family: &[Party], court: Party, first: f64, tray: &mut Tray) -> bool {
+    // A few days' interest comes on top of what is behind on a loan.
+    let behind = |id: DealId| {
+        let d = look.books.deal(id);
+        let rate = match d.terms { Terms::Loan { rate, .. } => rate.to_f64(), Terms::Trust { .. } => 0.0, _ => return None };
+        d.behind.is_some().then(|| Coin::from_f64(d.behind.to_f64() * (1.0 + rate * d.every as f64 / 365.0)) + Coin(1))
+    };
+    let due: Vec<(DealId, Party, Coin)> = family.iter().flat_map(|p| look.books.owes(*p).into_iter().filter_map(move |id| Some((id, *p, behind(id)?)))).collect();
+    let mut purses: Vec<(Party, PurseId, Coin)> = family.iter().flat_map(|p| look.books.purses_of(*p).into_iter().map(move |x| (*p, x, look.books.can_pay(x)))).collect();
+    let has: Coin = purses.iter().map(|p| p.2).sum();
+    if due.is_empty() || has.to_f64() < first + due.iter().map(|d| d.2.to_f64()).sum::<f64>() { return false; }
+    for (id, who, much) in due {
+        let mut left = much;
+        // His own the books find by themselves.
+        purses.sort_by_key(|p| p.0 != who);
+        for (whose, purse, has) in purses.iter_mut().filter(|p| p.2.is_some()) {
+            let pays = left.min(*has);
+            if !pays.is_some() { break; }
+            (*has, left) = (*has - pays, left - pays);
+            if *whose != who { tray.book(court, 0, BookAct::Pay { from: *purse, to: look.books.deal(id).from_purse, most: pays, why: Why::Moved }); }
+        }
+        tray.book(court, 0, BookAct::Settle { deal: id, coin: much });
+    }
+    true
+}
+
 /// A borrower, for the news.
 pub(crate) fn name_of(who: Party) -> Arg {
     match who {
@@ -228,9 +256,14 @@ impl Bank {
             tray.call(Call::GroundTaken { by: deal.to, purse: deal.to_purse, from: who, town, coin: *owed });
             return;
         }
-        // Whoever has been given time for his goods already, and has let it go by, is worth what a hurried sale brings.
-        let again = matches!(look.books.deal(id).terms, Terms::Trust { .. }) && look.books.deal(id).missed > on_trust::IN_VAIN;
-        if (if again { has.hurried } else { has.kept }) >= first + owed {
+        // Has he the coin by now, in whatever drawer? Then he pays what is due, and nobody has to give him time for it.
+        if pays_now(look, &family, me_party, first, tray) { return; }
+        // Whoever has been given time already, and has let it go by, is worth what a hurried sale brings, and is given no more of it.
+        let again = match look.books.deal(id).terms {
+            Terms::Trust { .. } => look.books.deal(id).missed > on_trust::IN_VAIN,
+            _ => self.loans.get(&id).is_some_and(|n| n.waits),
+        };
+        if !again && has.kept >= first + owed {
             let deal = look.books.deal(id);
             // Whoever sold him goods waits another quarter, all of them alike.
             for (id, _) in &loans {
@@ -240,9 +273,9 @@ impl Bank {
                 }
             }
             let Terms::Loan { days, .. } = deal.terms else { return };
-            // Half as long again as it was to run, from today.
-            let from = deal.until.map_or(look.day, |u| Day(u.0.max(look.day.0)));
-            tray.book(me_party, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(from + (days / 2).max(90)) });
+            // Half as long again as it was to run, from today; or until its own last day, if that is later still.
+            let until = look.day + (days / 2).max(90);
+            tray.book(me_party, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(deal.until.map_or(until, |u| u.max(until))) });
             if let Some(note) = self.loans.get_mut(&id) { note.waits = true; }
             return;
         }
@@ -316,6 +349,8 @@ impl Bank {
             for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 
+        // Somebody who has given up already has nothing left that anybody could take over, and it was told when he did.
+        if look.board.gone_since(who).is_some() { return; }
         let against = if let Terms::Loan { against, .. } = look.books.deal(id).terms { Some(against) } else { None };
         // A firm, a merchant or a company has owners, and they change. A town, the state, the
         // farms of a district and a household stay who they are, with less debt.
@@ -323,6 +358,8 @@ impl Bank {
             Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Project(_) => self.new_owner(look, me, who),
             _ => who,
         };
+        // Nobody loses anything by it and nobody takes anything over: a family that has more than it owes and no coin has a new agreement, and has not failed.
+        if to == who && bears >= 1.0 { return; }
         tray.call(Call::Failed { who, to, pledge: against });
         let along = on_trust::taken_along(hurt, who, first + owed - has.kept, first + owed);
         if against.is_none() {
