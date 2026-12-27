@@ -567,7 +567,8 @@ impl Trade {
 impl House {
     /// One day of a merchant. `turns` say who looks round today and who takes stock.
     pub(crate) fn day(&mut self, look: &Look, common: &Common, turns: &[Turns; 2], out: &mut Out) {
-        self.arrivals(look, out);
+        base::timed!("act/trade/houses/mind/arrivals", self.arrivals(look, out));
+        let step = base::watch!("act/trade/houses/mind/market days");
         let today = look.day.of_week() as u8;
         let mut wishes = Vec::new();
         for at in 0..self.shelves.len() {
@@ -575,9 +576,11 @@ impl House {
                 wishes.extend(self.market_day(at, look, common, out));
             }
         }
-        self.spend(wishes, look, out);
-        self.errands(look, common, out);
+        drop(step);
+        base::timed!("act/trade/houses/mind/spend", self.spend(wishes, look, out));
+        base::timed!("act/trade/houses/mind/errands", self.errands(look, common, out));
         if today == self.reckons {
+            let _step = base::watch!("act/trade/houses/mind/reckon");
             self.reckon(look, common, out);
             // A merchant hears first which bank is talked about, and has most of its paper.
             for purse in self.desks.iter().filter_map(|d| d.purse) {
@@ -585,12 +588,14 @@ impl House {
             }
         }
         if turns[0].is(self.key) {
+            let _step = base::watch!("act/trade/houses/mind/look round");
             self.look_round(look, common, out);
         }
         // Last of all, for whoever gives up puts up no shelf after that. Somebody who has asked the whole town for partners in vain gives up too.
         if self.venture.is_some() && look.day - self.since > look.given(&given::STAKE_DAYS) as i32 + 14 {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.no_partners") });
         } else if turns[1].is(self.key) {
+            let _step = base::watch!("act/trade/houses/mind/stock taking");
             self.stock_taking(look, common, out);
         }
     }
@@ -665,8 +670,8 @@ impl Part for Trade {
             self.sweep(look);
         }
         let _step = watch!("act/trade/houses");
-        self.mind_houses(look, tray);
-        self.rivals(look, tray);
+        base::timed!("act/trade/houses/mind", self.mind_houses(look, tray));
+        base::timed!("act/trade/houses/rivals", self.rivals(look, tray));
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -675,20 +680,20 @@ impl Part for Trade {
         self.houses.iter_mut().for_each(|h| h.handed.clear());
         // The loads first: the books have moved them already. Who hears of a new store before
         // that takes what is under seal in it for goods that lie there, and hands them down.
-        self.hear_books(look, done, &mut passing, tray);
-        self.hear_calls(look, done, tray);
+        base::timed!("hear/trade/books", self.hear_books(look, done, &mut passing, tray));
+        base::timed!("hear/trade/calls", self.hear_calls(look, done, tray));
         for (_, _, answer) in &done.ways {
             if let Ok(WayDone::Link(link)) = answer {
                 self.hear_way(look, *link);
             }
         }
-        self.hear_partners(done);
+        base::timed!("hear/trade/partners", self.hear_partners(done));
         for r in done.received.iter().filter(|r| r.why == Why::Freight && matches!(r.from, Party::Group(_))) {
             let Party::Merchant(id) = r.to else { continue };
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
-        self.hear_trades(look, done, &mut passing, tray);
-        self.common.stalls_close(look);
+        base::timed!("hear/trade/trades", self.hear_trades(look, done, &mut passing, tray));
+        base::timed!("hear/trade/stalls close", self.common.stalls_close(look));
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
@@ -696,20 +701,23 @@ impl Part for Trade {
             .map(|houses| {
                 let mut out = Out::default();
                 for h in houses.iter_mut().filter(|h| h.gone.is_none()) {
+                    let _step = base::watch!("hear/trade/evening");
                     h.evening(look, common, &mut out);
                 }
                 out
             })
             .collect();
+        let step = base::watch!("hear/trade/gather");
         self.gather(look, outs, tray);
         self.flows.turn();
+        drop(step);
         // Farmers and villagers were on the lanes too. A seventh of the links each day, with a
         // week's carts on each.
         let weekday = look.day.of_week() as u32;
         let mut near = Passing::default();
         near.near = true;
         for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { near.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
-        self.on_foot(look, weekday, &mut passing);
+        base::timed!("hear/trade/on foot", self.on_foot(look, weekday, &mut passing));
         for all in [passing, near] { all.tell(look, |act| tray.way(Party::Nobody, 0, act)); }
     }
 

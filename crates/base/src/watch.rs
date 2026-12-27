@@ -132,3 +132,12 @@ macro_rules! watch {
         STEP.begin()
     }};
 }
+
+/// Does one thing as a step of its own, and gives back what came of it: `timed!("act/works/rivers", self.share_rivers(look));`.
+#[macro_export]
+macro_rules! timed {
+    ($name:expr, $what:expr) => {{
+        let _step = $crate::watch!($name);
+        $what
+    }};
+}

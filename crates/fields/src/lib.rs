@@ -364,25 +364,25 @@ impl Part for Fields {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.wake(look);
         rivers::let_down(self, look);
-        ground::look_again(self, look, tray);
-        places::hand_over(self, look, tray);
+        base::timed!("act/fields/ground looked at", ground::look_again(self, look, tray));
+        base::timed!("act/fields/places", places::hand_over(self, look, tray));
         afield::fade(self);
-        town::hands(self, look, tray);
+        base::timed!("act/fields/hands", town::hands(self, look, tray));
         {
             let _step = watch!("act/fields/rivers");
             rivers::day(self, look, tray);
             ice::day(self, look, tray);
         }
-        let sums = grow::day(self, look);
-        town::barns(self, look, sums, tray);
-        ground::turns(self, look, tray);
-        seed::sow_others(self, look);
-        ground::fields_round(self, look);
-        week::rounds(self, look, tray, false);
-        taking::count(self, look);
+        let sums = base::timed!("act/fields/growing", grow::day(self, look));
+        base::timed!("act/fields/barns", town::barns(self, look, sums, tray));
+        base::timed!("act/fields/turns", ground::turns(self, look, tray));
+        base::timed!("act/fields/sowing", seed::sow_others(self, look));
+        base::timed!("act/fields/fields round", ground::fields_round(self, look));
+        base::timed!("act/fields/week rounds", week::rounds(self, look, tray, false));
+        base::timed!("act/fields/taking", taking::count(self, look));
         for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, t)| t.alive) { forest::tell(look, TownId(t as u32), &mut tf.kept_ha, tray); }
         for (t, tf) in self.towns.iter_mut().enumerate().filter(|(_, tf)| tf.alive && (tf.key.0 >> 8) % 7 == look.day.of_week() as u64) { sell::stand(look, TownId(t as u32), tf, tray); }
-        sell::markets(self, look, tray);
+        base::timed!("act/fields/markets", sell::markets(self, look, tray));
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -391,6 +391,7 @@ impl Part for Fields {
             if matches!(who, Party::Farms(_)) && *tag >= TAG_TRACT && answer.is_err() { self.again.push(*tag - TAG_TRACT); }
         }
         self.again.retain(|i| (*i as usize) < self.farms.len());
+        let step = base::watch!("hear/fields/trades");
         // What goods brought in, less what was paid for others; and who had what the farms sold:
         // somebody in town, or the villages.
         // What families pay for ground is what the farms have of it.
@@ -407,6 +408,8 @@ impl Part for Fields {
                 tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
+        drop(step);
+        let step = base::watch!("hear/fields/hired");
         // What becomes of the leases of each town tonight.
         let mut leases: BTreeMap<TownId, owners::Notary> = BTreeMap::new();
         // Hands hired today are at work tomorrow.
@@ -432,6 +435,8 @@ impl Part for Fields {
                 }
             }
         }
+        drop(step);
+        let step = base::watch!("hear/fields/calls");
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, &mut leases, tray),
@@ -456,9 +461,12 @@ impl Part for Fields {
                 _ => {}
             }
         }
+        drop(step);
+        let step = base::watch!("hear/fields/leases");
         for (town, notary) in leases {
             if let Some(tf) = self.towns.get(town.index()) { notary.write(look, town, tf, tray); }
         }
+        drop(step);
         // In an old country the farms have always had tenants, owners and a plan for the week.
         self.laid = match self.laid.take() {
             Some(0) => Some(1),

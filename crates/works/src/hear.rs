@@ -17,11 +17,11 @@ use land::GroundDone;
 use rayon::prelude::*;
 
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
-    answers(all, look, done, tray);
-    trades(all, look, done, tray);
-    paid(all, look, done, tray);
-    received(all, look, done, tray);
-    markets(all, look);
+    base::timed!("hear/works/answers", answers(all, look, done, tray));
+    base::timed!("hear/works/trades", trades(all, look, done, tray));
+    base::timed!("hear/works/paid", paid(all, look, done, tray));
+    base::timed!("hear/works/received", received(all, look, done, tray));
+    base::timed!("hear/works/markets", markets(all, look));
     // Many tracts change their market on one day, and few of them have a works on them.
     if done.calls.iter().any(|c| matches!(c, Call::District { .. })) {
         let mut on: Vec<(TractId, WorksId)> = all.works.iter().filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone).filter_map(|(id, w)| Some((look.land.tract_at(w.at)?, id))).collect();
@@ -32,7 +32,7 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             for (_, id) in on[from..].iter().take_while(|o| o.0 == *tract) { all.district(*id, *to, look, tray); }
         }
     }
-    for call in &done.calls { heard(all, look, call, tray); }
+    base::timed!("hear/works/calls", for call in &done.calls { heard(all, look, call, tray); });
     // On the evenings on which an old country is laid out nobody has acted yet.
     if all.laid_out && look.board.groups.rows().iter().any(|g| g.gone.is_none()) && all.firms.rows().iter().all(|f| f.purse.is_some()) {
         all.laid_out = false;
