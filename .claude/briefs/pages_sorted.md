@@ -6,11 +6,11 @@
 **It worked if** every fault that a report leaves open stands in `open/` once, or is known to be mended.
 **Leave out:** the pages of the design, `game-design/`, and heads for old reports: nobody would use them.
 
-Lane A, without a second reader. The rest of the first brief is done or in hand since 27 December: OPEN.md, the treaties, HANDOVER.md, ROADMAP.md and the briefs on
-the branch `piece/papers`, the manager's scripts by `piece/proof`.
+Lane A, without a second reader. The rest of the first brief is done since 28 December: `open/`, `treaties/`, HANDOVER.md, ROADMAP.md and the briefs. The findings of the
+night of 27 December (`OPEN.md` says where they lie) want the same: some of them stand in `open/` and most do not.
 
 **What nobody has done.** Every report ends with what its builder and its second reader saw and did not mend (`not done`, `still wrong`, `left`, `missing`), in some sixty pages of
-`.claude/reports/`. Some of it went into OPEN.md at the time, some did not, and nobody has compared them. Several readers side by side, each with ten reports and nothing else:
+`.claude/reports/`. Some of it went into the old OPEN.md at the time and so into `open/`, some did not, and nobody has compared them. Several readers side by side, each with ten reports and nothing else:
 
 1. For each point look whether `open/` has it. If so, nothing is to be done.
 2. If not, look into the code whether it still holds. What does not is left out.

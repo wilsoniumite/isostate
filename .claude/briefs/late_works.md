@@ -6,7 +6,7 @@
 **It worked if** most works that run on the first day of 1900 and of 1950 still run after a year, on planets 5 and 7 and on the whole of planet 1.
 **Leave out:** what is mended: one fuel for life, the clerk's program, what the state owes for schools, students, coal for railways, the price of current and gas.
 
-Lane B. Begin when `own-country` is in: it holds half of what is known here. Reports: `late_works.md`, `as_many_as_eat.md`, and OPEN.md on a later beginning.
+Lane B. Begin when `own-country` is in: it holds half of what is known here. Reports: `late_works.md`, `as_many_as_eat.md`, and `open/later-starts.md`.
 
 **1. Works stand still within a quarter of a year.** On planet 7 from 1950 6 in 100 do less than a tenth of what they could on the first day, and
 65 in 100 in the middle of March. What `as_many_as_eat` found: on the first evening every good stands at what it costs by the best way in the
