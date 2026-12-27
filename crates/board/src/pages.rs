@@ -454,7 +454,7 @@ pub struct WareLine {
     /// What it cost at the last market. None: nobody sells it here.
     pub price: Option<Price>,
     /// What it goes for these weeks, every market of the last month weighed by what was sold there; and
-    /// where less was sold in it than is usual, or than one whole thing (`cost::a_whole_one`), the slow price for the rest. So a crumb at a mad
+    /// where less was sold in it than is usual, or than one whole thing or one hand for a month (`cost::a_whole_one`, `cost::a_whole_hand`), the slow price for the rest. So a crumb at a mad
     /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
     /// bill or a plan takes this one. None where nothing has been sold for a month.
     pub going: Option<Price>,
@@ -467,6 +467,9 @@ pub struct WareLine {
     /// What it has cost for as long as people remember: the mean by ratio of all the years, each of which fades
     /// (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
     pub long: Option<Price>,
+    /// How much was sold in all the markets of the last three years that `slow` is made of. None where nobody has sold any yet, and the price is one of the plan,
+    /// or was brought along from the town whose ground this one stands on. What a trade is paid is known only where it comes to a hand for a month (`cost::wage`).
+    pub lately: Amount,
     pub sold: Amount,
     /// Wanted at that price or more, and not to be had.
     pub unmet: Amount,

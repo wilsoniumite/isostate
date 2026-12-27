@@ -106,13 +106,35 @@ pub(crate) fn in_earnest(look: &Look, town: TownId, good: GoodId) -> Option<f64>
     price(look, town, good).filter(|_| by_the_load(look, good, line))
 }
 
-/// What somebody of a trade was last paid here for an hour, or in the last years.
-pub(crate) fn paid(look: &Look, town: TownId, trade: TradeId) -> Option<f64> {
-    let line = line(look, town, look.facts.find.trade_ware[trade])?;
-    line.price.and(line.going).or(line.price).or(line.slow).map(Price::to_f64).filter(|w| *w > 0.0)
+/// Is what was paid here for an hour of a trade its wage? It is where at least one hand was taken on in the last month, or in the years that people remember.
+pub(crate) fn hired_in_earnest(line: &WareLine, hand: f64) -> bool {
+    // Before the first market everybody goes by the plan.
+    line.sold.to_f64() >= hand || line.lately.to_f64() >= hand || line.price.is_some() && line.lately.is_none()
 }
 
-/// The same in the nearest town, by the hours on the road, that has paid for any. Those that
+/// What an hour of a trade costs whoever wants a hand here, and None where the town itself cannot say.
+///
+/// First what it goes for, where a hand was taken on in the last month. Then what those ask who stand there and have found no work: they would come for that,
+/// whatever the last one was paid who came. Where nobody stands there because all of them have work, what those were promised who have
+/// come in the last years.
+///
+/// The last hours that a trade sold are no answer. For ninety-six years nobody opened a pit in a country with four thousand miners at their benches,
+/// because three thousand boreholes of one summer had paid them forty times what a labourer has.
+pub(crate) fn paid(look: &Look, town: TownId, hand: f64, trade: TradeId) -> Option<f64> {
+    let line = line(look, town, look.facts.find.trade_ware[trade])?;
+    let wage = if line.sold.to_f64() >= hand {
+        line.going.or(line.price)
+    } else if line.next.is_some() && left_over(line) >= hand {
+        line.next
+    } else if hired_in_earnest(line, hand) {
+        line.slow.or(line.price)
+    } else {
+        None
+    };
+    wage.map(Price::to_f64).filter(|w| *w > 0.0)
+}
+
+/// The same in the nearest town, by the hours on the road, that can say. Those that
 /// no road is known to come after all others, by how far they lie.
 fn paid_nearby(look: &Look, town: TownId, page: &Page, trade: TradeId) -> Option<f64> {
     let towns = &look.board.towns;
@@ -134,15 +156,15 @@ fn paid_nearby(look: &Look, town: TownId, page: &Page, trade: TradeId) -> Option
 /// nearest town that has paid any, or else what the region's other wages tell.
 fn common_work(look: &Look, town: TownId, page: &Page) -> f64 {
     let hauler = page.packed.usual[Task::Hauling as usize];
-    let seen = hauler.and_then(|t| paid(look, town, t).or_else(|| paid_nearby(look, town, page, t)));
+    let seen = hauler.and_then(|t| paid(look, town, page.hand, t).or_else(|| paid_nearby(look, town, page, t)));
     seen.unwrap_or_else(|| page.common(look)).max(1e-6)
 }
 
-/// An hour of a trade in a town, the one answer for everybody (`TREATIES.md`, 29): the last
-/// market here; or else that of the nearest town by the road that has one; or else a
+/// An hour of a trade in a town, the one answer for everybody (`TREATIES.md`, 29): what a hand of it
+/// goes for or would come for here ([`paid`]); or else in the nearest town by the road that can say; or else a
 /// labourer's here, and what the years of learning are worth.
 fn wage(look: &Look, town: TownId, page: &Page, common: f64, trade: TradeId) -> f64 {
-    paid(look, town, trade)
+    paid(look, town, page.hand, trade)
         .or_else(|| paid_nearby(look, town, page, trade))
         .unwrap_or_else(|| common * page.learnt[trade.index()])
 }

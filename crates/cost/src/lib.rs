@@ -71,7 +71,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
-pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HIRED_FOR, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
@@ -163,13 +163,16 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
     look.facts.ores.get(ore).and_then(|o| o.royalty).unwrap_or_else(|| look.given(&given::ROYALTY)).clamp(0.0, 0.9)
 }
 
-/// Pounds for an hour of a trade in a town, and the one answer to that question: the last
-/// market here; where there never was one, that of the nearest town by the road that has
-/// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
+/// Pounds for an hour of a trade in a town, and the one answer to that question: what it goes for here, where at least
+/// one hand was taken on in the last month ([`a_whole_hand`]); what those would come for who stand there without work; what was paid
+/// here in the last years; where the town cannot say, the same of the nearest town by the road that can;
+/// and where nobody anywhere has or wants such work, a labourer's hour here and what
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     page::of(look).sheet(look, town).wages[trade.index()]
 }
+/// Has a town taken on a hand of a trade in the years that it remembers? If not, what stands on its board for an hour of it is what somebody gave for a crumb.
+pub fn is_hired(look: &Look, town: TownId, trade: TradeId) -> bool { town::line(look, town, look.facts.find.trade_ware[trade]).is_some_and(|l| town::hired_in_earnest(l, page::of(look).hand)) }
 /// The same for whoever asks it of several trades at once: the sheet of the day is looked for once.
 pub fn wages<R>(look: &Look, town: TownId, asks: impl FnOnce(&dyn Fn(TradeId) -> f64) -> R) -> R {
     let page = page::of(look);
@@ -272,6 +275,11 @@ pub fn a_whole_one(facts: &Catalogue, givens: &Givens, good: GoodId) -> f64 {
     // What is dug, felled or mown and thrown on a cart is fetched by the cart.
     givens.get(if g.travels == Travels::Loose && facts.find.raw[good] { &given::LOAD_T } else { &given::SACK_T }) / g.weight_t
 }
+
+/// The same of an hour of somebody's work, which is sold by the hours a day under one promise: one hand, for as long as people work in a day. A master who sends for a
+/// fitter for an hour to mend a pump gives what he has to, and what he gave is no wage: in the country of 1854 fitters
+/// were remembered at 91 pounds an hour in one town and at half a pound in the middle one, a labourer at 0.046, and every engine was reckoned by that.
+pub fn a_whole_hand(givens: &Givens, board: &board::Board) -> f64 { year::usual_day(givens, board) }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
 /// within reach, or could somebody there make it with what stands there today, and are those who wait for

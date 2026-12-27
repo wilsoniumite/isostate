@@ -20,6 +20,8 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    /// For how long somebody is taken on who comes to a works, and for how long whoever looks for a place of his own trade hopes to have it.
+    HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
     /// Of an hour of the wrong hand, so much is as good as one of the right hand.
     WRONG_HAND = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
 

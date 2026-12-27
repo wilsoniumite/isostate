@@ -168,7 +168,7 @@ base::givens! { pub GIVENS:
     LEARNER = 0.35, "share", Chosen, "a guess: learners were fed and paid little";
     /// Of those who are lacking in a trade that is learnt at school, the part that is taken on in a week as beginners.
     CALLED_A_WEEK = 0.25, "share", Chosen, "a guess: most of them within two months";
-    /// Weeks without work in which two in three have come down to what they would take at worst.
+    /// Weeks without work in which two in three have given way as far as they will.
     HOLDS_WEEKS = 20.0, "weeks", Chosen, "a guess; design page 10 leaves open how readily a wage falls";
     /// How far under the going wage somebody goes who has long been without work.
     GIVES_WAY = 0.5, "share", Chosen, "a guess; what the hours are worth at home or in other work holds it sooner";

@@ -261,6 +261,7 @@ impl Figures {
         let cell = &mut self.towns[town.index()].cells[ware.index()];
         (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, m.sold.to_f64() as f32, remember as f32);
         line.long = Some(price);
+        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
         cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
         (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
     }
@@ -276,6 +277,7 @@ impl Figures {
         let cell = &mut self.towns[town.index()].cells[ware.index()];
         (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
         line.long = Some(price);
+        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
         cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
         cell.has_used(sold.min(used), price);
         (line.to_use, line.use_usual) = (a_month(sold.min(used)), a_month(sold.min(used)));
@@ -297,7 +299,8 @@ impl Figures {
         since[4] += if matches!(what, Flow::Made | Flow::Came) { amount } else { -amount };
     }
 
-    /// Writes the lines of the wares that met today. `met` holds them, town by town.
+    /// Writes the lines of the wares that met today. `met` holds them, town by town. `hand` is the least of a trade that says what it is paid (`cost::a_whole_hand`).
+    #[allow(clippy::too_many_arguments)]
     pub fn evening<'m>(
         &mut self,
         lines: &mut Cross<TownId, WareId, WareLine>,
@@ -305,6 +308,7 @@ impl Figures {
         day: Day,
         all: &Catalogue,
         givens: &Givens,
+        hand: f64,
         news: &mut Vec<Happening>,
     ) {
         let (ran, matters, remember) = (givens.get(&RAN).max(1.0), givens.get(&MATTERS), givens.get(&judging::REMEMBERS));
@@ -323,7 +327,12 @@ impl Figures {
                     };
                     let line = &mut row[ware.index()];
                     let raw = good.is_some_and(|g| all.find.raw[g]);
-                    let slow_was = memory.write(line, *ware, good, raw, m, day, remember, good.map_or(0.0, |g| cost::a_whole_one(all, givens, g)));
+                    let whole = match all.wares[*ware] {
+                        Ware::Good(g) => cost::a_whole_one(all, givens, g),
+                        Ware::Hours(_) => hand,
+                        Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => 0.0,
+                    };
+                    let slow_was = memory.write(line, *ware, good, raw, m, day, remember, whole);
                     let Some(good) = good else { continue };
                     if memory.runs(line, *ware, slow_was, ran, matters) {
                         told.push(price_ran(TownId::new(town), good, line, slow_was, day));
@@ -368,7 +377,7 @@ impl Figures {
 }
 
 impl OfTown {
-    /// One line, on the evening of its market. `whole` is the least of it that anybody sends for (`cost::a_whole_one`), and a usual month is taken to have
+    /// One line, on the evening of its market. `whole` is the least of it that anybody sends for (`cost::a_whole_one`, `cost::a_whole_hand`), and a usual month is taken to have
     /// sold no less. Gives back the slow price as it was before.
     #[allow(clippy::too_many_arguments)]
     fn write(&mut self, line: &mut WareLine, ware: WareId, good: Option<GoodId>, raw: bool, m: &Met, day: Day, remember: f64, whole: f64) -> Option<Price> {
@@ -405,6 +414,7 @@ impl OfTown {
             }
         }
         line.slow = (cell.markets > 0).then(|| Price::from_f64(cell.slow as f64).max(Price(1)));
+        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
         line.long = cell.long();
 
         // The coin of the month glides as the amounts do, and is gone when they are.
