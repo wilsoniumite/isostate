@@ -215,6 +215,11 @@ pub struct TownFarm {
     /// they were found worth doing.
     pub backlog: f32,
     pub cleared_at: f32,
+    /// Hours that ground still wants which is being broken, by who breaks it ([`crate::breaks::Whose`]); those that were left for it today, of the farm's
+    /// hands and of the families'; and those that each of the two could still promise to new ground within a year.
+    pub breaks: [f32; 3],
+    pub broke: [f32; 2],
+    pub could: [f32; 2],
 
     // Plans of the week
     pub hire: Vec<Hire>,
@@ -408,6 +413,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let Some(store) = tf.store.filter(|_| tf.alive) else {
                 tf.got = [1.0; JOBS];
                 tf.small.got = [1.0; JOBS];
+                tf.broke = [0.0; 2];
                 return out;
             };
             // Before the families' ground is shared out neighbours do all of it between them.
@@ -417,8 +423,10 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let need = tf.small.need[job];
                 if need > 0.0 { wants[(job == BEASTS) as usize] += need * crate::week::by_hand(lay, tf, job, tf.small.level[job] / need); }
             }
-            tf.small.hands = held::hands(look, &mut tf.small, wants);
-            let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { tf.small.hands * WORKING }];
+            let [theirs, on_new] = held::hands(look, &mut tf.small, wants, tf.wage);
+            tf.small.hands = theirs;
+            let on_new = if together { 0.0 } else { on_new * WORKING };
+            let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { theirs * WORKING - on_new }];
             let whole = left[0];
             // Nobody ploughs in April for next year's bread while this year's lies in the ricks and his children cry
             // for it. So much of the threshing comes before everything else, and only the rest of it waits for a wet day.
@@ -522,6 +530,13 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     }
                     used.add(lay.tool_goods[h.good as usize], hours * (1.0 + h.upkeep) / h.life);
                 }
+            }
+            // New ground has what is left of the day.
+            for (n, left) in left.iter_mut().enumerate() {
+                if n == 1 { *left += on_new; }
+                let wants = if n == 0 { tf.breaks[0] } else { tf.breaks[1] + tf.breaks[2] };
+                tf.broke[n] = (wants / crate::breaks::SEASON).min(*left);
+                *left -= tf.broke[n];
             }
             held::keeps(look, &mut tf.small, asked, in_the_woods);
             let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));

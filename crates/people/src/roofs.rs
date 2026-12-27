@@ -242,7 +242,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     }
     // Families that have not a room each. First of all they take what stands empty on the land they farm.
     let mut lack = (homes - g.rooms as f64).max(0.0);
-    let holds = farmer && ctx.look.board.holds(g.id).is_some_and(|h| h.ha as f64 > 0.1 * homes);
+    let holds = farmer && ctx.look.board.holds(g.id).is_some_and(|h| h.all_ha() as f64 > 0.1 * homes);
     let room = lack as f32 + g.roofs.wants;
     if room > 0.0 && holds && town.farms.open >= 1.0 {
         let there = ctx.look.board.farm_homes.get(town.id).copied().unwrap_or_default();
@@ -343,7 +343,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
 /// stands empty when they have moved, or a daughter has it.
 fn masons(ctx: &Ctx, town: &Town, g: &Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, homes: f64) -> f32 {
     let Some((c, _)) = of_a_mason(ctx, town, g, cabins, by_hand) else { return 0.0 };
-    let theirs = ctx.look.board.holds(g.id).map_or(0.0, |h| (h.owned / h.ha.max(1e-6)).clamp(0.0, 1.0) as f64);
+    let theirs = ctx.look.board.holds(g.id).map_or(0.0, |h| ((h.owned + h.stakes) / h.all_ha().max(1e-6)).clamp(0.0, 1.0) as f64);
     let small = (homes * ctx.given(&HOUSE_ROOMS) - g.roofs.rooms() as f64).max(0.0) / c.rooms.max(0.1) as f64;
     (small * theirs).min(homes * ctx.given(&BUILDS_A_YEAR)) as f32
 }
@@ -412,8 +412,8 @@ pub(crate) fn built(look: &board::Look, g: &mut Group, what: &board::ProjectWhat
 /// the sum, and beyond a usual home so is the sweeping.
 fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     let Some(room) = ctx.kit.room else { return 0.0 };
-    let Some(hold) = ctx.look.board.holds(g.id).filter(|h| h.ha > 0.0) else { return 0.0 };
-    let theirs = (hold.owned / hold.ha).clamp(0.0, 1.0) as f64;
+    let Some(hold) = ctx.look.board.holds(g.id).filter(|h| h.all_ha() > 0.0) else { return 0.0 };
+    let theirs = ((hold.owned + hold.stakes) / hold.all_ha()).clamp(0.0, 1.0) as f64;
     let rent = town.shelf.rents[ON_THE_LAND] * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
     let usual = homes * ctx.given(&HOUSE_ROOMS);
     let sweeping = g.able.house as f64 * calendar::DAYS_IN_YEAR as f64 / (g.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.own.hour as f64).max(0.0);

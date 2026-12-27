@@ -45,6 +45,15 @@ and when machines do the work. A sixth† of the leases end each year, and only 
 stays its own until it sells it. And no family lets the field go that it has its bread from. Whoever
 cannot keep his ground, family or great farm, lets some go; a family with idle hands asks for some.
 
+## Who breaks new ground
+
+Beside their fields families and the great farm both do, each for himself. On the day of the tract each asks what a further hectare would
+leave, at what an hour costs him: the farm the wage, the family what that hour brings elsewhere, half as many hours again.
+He plans what he can do within the year: the farm as far as its coin reaches beyond the harvest's wages, the families as far as
+they have idle hours, and no more ground than those would keep afterwards. Ground stays what it was until it has been
+worked, in the hours of a day that are left over. Then it is his who broke it, and no landlord has a part of what families broke. What is not done
+within the year is forgotten and thought of anew. Nobody waits for anybody else's list of work.
+
 ## What happens at
 
 - **A death:** that part goes to the generation thirty years younger (`Call::Ground`), and the house on it.
@@ -59,7 +68,8 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
   within weeks. Young people who set up a farm take their part of the bread in the house along. A few heifers are no living:
   the hours that they do not need go to the plough.
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
-  now and 450 for the stumps nine years on, one of grass 130. It is theirs, and while there is enough of
+  now and 450 for the stumps nine years on, one of grass 130. It is theirs from the day on which they stake it out, a field when they
+  have given it those hours (`fields/breaks.rs`), and while there is enough of
   it nobody pays more rent than that work is worth. They put up a cabin there with their own hands, out of logs, turf,
   clay or loose stones, whichever lies there (`people/roofs.rs`), and nobody goes out so late in the year that it
   would not stand by the frost. In time there is a post.

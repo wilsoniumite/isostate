@@ -19,6 +19,7 @@
 //!   For a wood or an orchard that is what it has always cost, more or less, whatever it goes for this spring.
 
 use crate::Fields;
+use crate::breaks::{Break, Whose};
 use crate::digs;
 use crate::forest::{self, Keeper};
 use crate::given::*;
@@ -100,6 +101,8 @@ pub struct Verdict {
     pub town: usize,
     pub road: Road,
     pub turns: Vec<(usize, usize, f32)>,
+    /// New ground that somebody means to break in the year to come, and who ([`crate::breaks`]).
+    pub breaks: Vec<Break>,
     pub plan: [(u16, f32); FIELDS_KEPT],
     pub trees: Option<u16>,
     pub coppice: Option<u16>,
@@ -113,11 +116,9 @@ pub struct Verdict {
     pub feeds_worth: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
-    /// Hours to dig it and spread it.
+    /// Hours to dig it and spread it, and those that the turns of the ground take.
     pub marl_hours: f32,
     pub hours: f32,
-    /// Hectares of trees cleared for fields.
-    pub cleared: f32,
     pub rent: f32,
     pub parts: [f32; 4],
     pub beside: Option<(TownId, f32)>,
@@ -172,6 +173,17 @@ struct Gate<'a> {
     hour: [f64; JOBS],
     hay_t: f64,
     corn_t: f64,
+}
+
+/// Somebody who could break new ground on a tract.
+struct Breaker {
+    whose: Whose,
+    /// What an hour of it costs him, and the part of all work on a field that costs him less than it costs whoever pays wages for it.
+    hour: f64,
+    saves: f64,
+    /// Hours that he has for it within the year, and hectares that he could keep.
+    hours: f64,
+    ha: f64,
 }
 
 /// One grown beast of a kind in the course of a year, in pounds: what it brings with its young, and
@@ -302,7 +314,7 @@ pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 4] {
     let mut uses = r.uses;
     // Grass is worth what the beasts bring that live through the winter, and hay what it keeps alive of them.
     for round in 0..3 {
-        let claims = USES.map(|u| (uses[u].gross, uses[u].cost + eye.breaks(&gate, u, thick, 0.0)));
+        let claims = USES.map(|u| (uses[u].gross, uses[u].cost + eye.breaks(gate.hour[OTHER], u, thick, 0.0)));
         let shares = fill(&claims, look.given(&GROUND_SPREAD), 1.0);
         for (o, x) in out.iter_mut().zip(shares) { o.1 = if o.0 == PLOUGH { x.min(look.given(&PLOUGH_MOST)) } else { x }; }
         if round == 2 || r.herds.is_empty() { break; }
@@ -904,14 +916,30 @@ impl Eye<'_> {
         sown + v.hay.map_or(0.0, |c| of(c, g[MEADOW] as f64)) + v.trees.map_or(0.0, |c| of(c, g[ORCHARD] as f64))
     }
 
+    /// Who could break new ground here. The farm that hires reckons by the wage, and has as many hours as it has coin for. Families who have
+    /// ground here reckon an hour at what it would bring them elsewhere, and need half as many again: it is the sum by which they hold a
+    /// field at all ([`held::would_hold`]). They have the hours that they are idle in a year, and take no more than those would keep.
+    fn breakers(&self, gate: &Gate) -> Vec<Breaker> {
+        let (tf, s) = (gate.tf, &gate.tf.small);
+        let farm = Breaker { whose: Whose::Farm, hour: gate.hour[OTHER], saves: 0.0, hours: tf.could[0] as f64, ha: f64::INFINITY };
+        let theirs = self.farm.own as f64 * held::fields_of(self.ground) as f64;
+        if theirs < 0.1 || !s.shared { return vec![farm]; }
+        let more = 1.0 + self.look.given(&SMALL_HOURS);
+        let hour = if s.hour > 0.0 { s.hour as f64 } else { gate.tf.wage as f64 * self.look.given(&FIRST_PLACE) } * more;
+        let keeps = s.idle as f64 * DAYS as f64 / (s.a_hectare as f64).max(20.0);
+        let ha = keeps - (s.open[0] + s.takes[0] + s.fresh) as f64;
+        vec![farm, Breaker { whose: Whose::Families, hour, saves: 1.0 - hour / (gate.tf.wage as f64).max(1e-9), hours: tf.could[1] as f64, ha }]
+    }
+
     /// Hands ground over from the use that leaves least to the one that leaves most, as far
-    /// as a farmer gets in a year.
+    /// as a farmer gets in a year. What is a field already is turned over at once. New ground has to be broken first, and whoever would break it
+    /// looks at the hours that he has himself.
     fn move_ground(&self, gate: &Gate, r: &Reckon, v: &mut Verdict, g: &mut Ground) {
         let area = g.iter().sum::<f32>() as f64;
         if area < 0.5 { return; }
         let spread = self.look.given(&GROUND_SPREAD);
         let pace = 1.0 / self.look.given(&COURSE_YEARS);
-        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost;
+        let margin = |g: &Ground, u: usize, saves: f64| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost + r.uses[u].work * saves;
         let woods = &self.f.woods[self.i];
         let stand: f64 = woods.ages.iter().sum::<f32>() as f64;
         let could = (g[WILD] + g[IDLE] + g[WOOD]) as f64;
@@ -920,52 +948,82 @@ impl Eye<'_> {
         let m3 = self.f.lay.kinds.get(woods.kind as usize).copied().flatten().map_or(0.0, |k| k.0 as f64);
         let timber = if could > 0.0 { woods.ages.iter().zip(GROWN).map(|(a, s)| (a * s) as f64).sum::<f64>() * m3 / could } else { 0.0 };
         let common_open = gate.tf.common_open;
-        // Those who are hired to clear are no reason to clear more.
-        let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
-        let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
+        let mut breakers = self.breakers(gate);
+        // As it will lie when all that is meant is done. What somebody has staked out is his.
+        let mut p = *g;
+        for u in [PLOUGH, PASTURE] {
+            let ha = self.f.breaks.get(&(self.i as u32)).map_or(0.0, |l| l.iter().filter(|b| b.whose == Whose::Claim && b.to as usize == u).map(|b| b.ha).sum::<f32>()).min(p[WILD]);
+            (p[WILD], p[u]) = (p[WILD] - ha, p[u] + ha);
+        }
 
         // Families keep the fields that they have their bread from, whatever tea would bring.
         let bread = g[PLOUGH] as f64 * (1.0 - held::to_spare(self.f, self.i, self.farm.own, gate.tf.small.eats));
 
-        let mut done: Vec<(usize, usize)> = Vec::new();
+        let mut done: Vec<(usize, usize, usize)> = Vec::new();
         for _ in 0..6 {
-            let mut best: Option<(f64, usize, usize, f64)> = None;
+            // Which of the breakers, where it is new ground.
+            let mut best: Option<(f64, usize, usize, f64, usize)> = None;
             for to in [PLOUGH, MEADOW, PASTURE, ORCHARD, PLANTED, IDLE] {
-                let gets = if to == IDLE { 0.0 } else { margin(&*g, to) };
+                let gets = if to == IDLE { 0.0 } else { margin(&p, to, 0.0) };
                 if to != IDLE && r.uses[to].gross <= 0.0 { continue; }
                 for from in 0..COVERS {
-                    if from == to || g[from] < 0.05 || done.contains(&(from, to)) { continue; }
+                    if from == to || p[from] < 0.05 || done.contains(&(from, to, 0)) { continue; }
                     let wild = matches!(from, WILD | IDLE | WOOD);
                     if to == IDLE && wild { continue; }
                     // Nobody clears what the state's foresters keep.
                     if matches!(from, WOOD | PLANTED) && self.keeper == Keeper::State { continue; }
-                    // The law keeps a common open, and a man with no hands leaves a wood alone.
+                    // The law keeps a common open.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    if wild && busy { continue; }
-                    let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
+                    let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&p, from, 0.0) };
                     let hours = self.work_to_turn(from, to, thick);
+                    if !wild {
+                        let gain = gets - gives - hours * gate.hour[OTHER] * self.patience;
+                        if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours, 0)); }
+                        continue;
+                    }
                     // What the logs bring is reckoned after the felling, and only some of them are
                     // worth the cart. The stumps come later.
-                    let logs = if wild { timber * r.stump.max(0.0) } else { 0.0 };
-                    let asks = if wild && to != IDLE { self.breaks(gate, to, thick, logs) } else { hours * gate.hour[OTHER] * self.patience };
-                    let gain = gets - gives - asks;
-                    if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours)); }
+                    let logs = timber * r.stump.max(0.0);
+                    for (n, b) in breakers.iter().enumerate() {
+                        // Woods and what is planted for wood belong to the farm that hires.
+                        let theirs = b.whose == Whose::Farm || from != WOOD && to != PLANTED;
+                        if !theirs || b.hours < hours * 0.1 || b.ha < 0.1 || done.contains(&(from, to, n + 1)) { continue; }
+                        let gain = margin(&p, to, b.saves) - gives - self.breaks(b.hour, to, thick, logs);
+                        if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours, n + 1)); }
+                    }
                 }
             }
-            let Some((gain, from, to, hours)) = best else { break };
-            done.push((from, to));
+            let Some((gain, from, to, hours, by)) = best else { break };
+            done.push((from, to, by));
             let bend = 2.0 * spread * (r.uses[from].gross.max(0.0) + r.uses[to].gross).max(1e-6);
             let settled = !matches!(from, WILD | IDLE | COMMON | WOOD);
-            let free = g[from] as f64 * if settled { pace } else { 1.0 };
-            let free = if from == PLOUGH { free.min(g[PLOUGH] as f64 - bread) } else { free };
+            let free = p[from] as f64 * if settled { pace } else { 1.0 };
+            let free = if from == PLOUGH { free.min(p[PLOUGH] as f64 - bread) } else { free };
             let ha = (gain / bend * area * pace).min(free);
             if ha < 0.1 { continue; }
             // The last corner goes with the rest.
-            let ha = if g[from] as f64 - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { g[from] as f64 } else { ha };
-            g[from] -= ha as f32;
-            g[to] += ha as f32;
+            let ha = if p[from] as f64 - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { p[from] as f64 } else { ha };
+            let what = match to { MEADOW => r.hay, ORCHARD => r.trees, PLANTED => r.coppice, _ => None };
+            let piece = |whose: Whose, ha: f64| Break { from: from as u8, to: to as u8, whose, what: what.unwrap_or(NONE), ha: ha as f32, left: (ha * hours) as f32, each: hours as f32 };
+            if by > 0 {
+                let b = &mut breakers[by - 1];
+                let ha = ha.min(b.hours / hours.max(1.0)).min(b.ha);
+                (b.hours, b.ha) = (b.hours - ha * hours, b.ha - ha);
+                (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
+                v.breaks.push(piece(b.whose, ha));
+                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                continue;
+            }
+            (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
+            if from == COMMON {
+                // Hedges round it, by whoever has it then.
+                let own = self.farm.own as f64;
+                v.breaks.extend([(Whose::Farm, 1.0 - own), (Whose::Families, own)].map(|(whose, part)| piece(whose, ha * part)));
+                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                continue;
+            }
+            (g[from], g[to]) = (g[from] - ha as f32, g[to] + ha as f32);
             v.hours += (ha * hours) as f32;
-            if matches!(from, WILD | IDLE | WOOD) { v.cleared += (ha * thick) as f32; }
             if to == PLANTED {
                 if let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1) + ha as f32)); }
             }
@@ -981,11 +1039,11 @@ impl Eye<'_> {
         }
     }
 
-    /// Pounds a year for which a hectare of the waste is worth breaking up, when the logs on it bring so much:
+    /// Pounds a year for which a hectare of the waste is worth breaking up to somebody whom an hour costs so much, when the logs on it bring so much:
     /// what the clearing costs, and the grubbing of the stumps some years later, at the interest he asks.
-    fn breaks(&self, gate: &Gate, to: usize, thick: f64, logs: f64) -> f64 {
+    fn breaks(&self, hour: f64, to: usize, thick: f64, logs: f64) -> f64 {
         let stumps = thick * self.look.given(&cost::given::CLEAR_STUMPS) * maths::discount(self.patience, self.look.given(&cost::given::STUMPS_ROT));
-        ((self.work_to_turn(WILD, to, thick) + stumps) * gate.hour[OTHER] - logs).max(0.0) * self.patience
+        ((self.work_to_turn(WILD, to, thick) + stumps) * hour - logs).max(0.0) * self.patience
     }
 
     /// Hours to make a hectare ready for another use, beyond a year's ordinary work.

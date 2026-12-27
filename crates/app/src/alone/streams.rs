@@ -279,7 +279,7 @@ fn hands(world: &World, heads: &[f64]) {
     let mut clears = 0.0;
     for (t, _) in board.towns_alive() {
         let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
-        clears += has.get("small.clears").copied().unwrap_or(0.0);
+        clears += ["small.clears", "small.breaks", "small.claims"].iter().filter_map(|k| has.get(*k)).sum::<f64>();
         for (name, need) in &has {
             for (n, begins) in [(0, "need."), (1, "small.need.")] {
                 let Some(job) = name.strip_prefix(begins) else { continue };

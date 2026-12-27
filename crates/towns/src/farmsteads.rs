@@ -168,7 +168,7 @@ pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Tab
 /// How many houses each tract of a town lacks: as many families live from its fields as fall to it of
 /// all who hold ground there, and so many houses stand on it. Below nought: more than it needs.
 fn lacks(me: &Towns, look: &Look, id: TownId) -> Vec<(f64, TractId)> {
-    let farms = |h: &&board::HoldLine| h.town == id && h.ha > 0.0;
+    let farms = |h: &&board::HoldLine| h.town == id && h.all_ha() > 0.0;
     let homes: f64 = look.board.holdings.iter().filter(farms).filter_map(|h| look.board.groups.get(h.group)).filter(|g| g.lives_on == board::LivesOn::Land && g.gone.is_none()).map(|g| g.hearths as f64).sum();
     let ha = |t: TractId| look.board.tracts.get(t).map_or(0.0, |l| l.own as f64) * look.land.tracts[t].farmed_m2() as f64 / 10_000.0;
     let tracts: Vec<(f64, TractId)> = me.towns[id].tracts.iter().filter(|t| look.land.tracts[**t].into.is_empty()).map(|t| (ha(*t), *t)).collect();

@@ -63,6 +63,7 @@
 mod account;
 mod almanac;
 mod afield;
+mod breaks;
 mod breed;
 mod choose;
 mod dairy;
@@ -168,6 +169,8 @@ pub struct Fields {
     /// a town had promised to whom on its last evening.
     pub(crate) places: Vec<places::Places>,
     pub(crate) left: Vec<(Day, GroupId, DealId, Key)>,
+    /// Ground that is being broken, by tract, and stays what it was until then.
+    pub(crate) breaks: BTreeMap<u32, Vec<breaks::Break>>,
     /// What was felled and cleared lately, by tract, for whoever draws it.
     pub(crate) lately: Vec<afield::Lately>,
     /// Who does what of the new things in each town, counted once a month, and the day of that.
@@ -368,6 +371,7 @@ impl Part for Fields {
         places::hand_over(self, look, tray);
         afield::fade(self);
         town::hands(self, look, tray);
+        breaks::day(self, look, tray);
         {
             let _step = watch!("act/fields/rivers");
             rivers::day(self, look, tray);
@@ -538,6 +542,10 @@ impl Part for Fields {
             if used > self.ground[i][PLOUGH] * 1.02 + 1.0 { out.push(format!("fields: tract {i} has {used} ha of crops on {} ha of ploughland", self.ground[i][PLOUGH])); }
             let t = self.town_of[i];
             if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for town {t}, which is not there (it ended on {:?}; the tract has sold there since {:?})", look.board.towns.get(TownId(t)).map(|t| t.gone), self.farms[i].sells_since)); }
+        }
+        for (i, list) in &self.breaks {
+            let sound = list.iter().all(|b| b.ha.is_finite() && b.ha >= 0.0 && b.left.is_finite() && b.left >= 0.0 && b.left <= b.ha * b.each * 1.01 + 1.0);
+            if !sound || self.farms.get(*i as usize).is_none_or(|f| f.gone) { out.push(format!("fields: of the ground that is being broken on tract {i} more work is left than it takes, or the tract is gone: {list:?}")); }
         }
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);

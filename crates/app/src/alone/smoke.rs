@@ -531,7 +531,8 @@ fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
-/// stores, where they eat from it.
+/// stores, where they eat from it. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
+/// hires can pay for.
 fn own_ground() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
@@ -551,7 +552,10 @@ fn own_ground() -> Result<String, String> {
     let (grown, eaten) = (of("grown"), of("eaten"));
     if grown <= 0.0 { return Err(format!("{holders} groups work {hours:.0} hours a day on ground of their own and nothing comes of it")); }
     if eaten <= 0.0 { return Err("nobody eats of it".to_string()); }
-    Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
+    let of_all = |what: &str| world.board().towns_alive().map(|(t, _)| world.thinks(Party::Farms(t)).into_iter().find(|x| x.0 == what).map_or(0.0, |x| x.1)).sum::<f64>();
+    let (fresh, idle) = (of_all("small.fresh"), of_all("small.idle"));
+    if fresh <= 0.0 { return Err(format!("they have {idle:.0} hours a day over and have broken no hectare of the waste in a year")); }
+    Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over"))
 }
 
 /// What lies in all stores, ricks and lofts is as much more after two months as was reaped, milked and made, less what was sown, fed,

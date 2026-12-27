@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Own {
     /// Pounds that an hour bears, and hours a working day that it would give for that, the best
     /// paid first.
-    pub work: [(f32, f32); 5],
+    pub work: [(f32, f32); board::HOLD_WORK],
     /// What the best hour bears for which it has no hands left. Nought where there is none.
     pub misses: f32,
     /// The part of all it eats that lies in its larder or its ricks until there is new corn.
@@ -79,7 +79,7 @@ impl Group {
 /// Once a week: what to do on the ground, what is in the larder, and whether to ask for more.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let hold = ctx.look.board.holds(g.id).copied();
-    let mut work = hold.map_or([(0.0, 0.0); 5], |h| h.work);
+    let mut work = hold.map_or([(0.0, 0.0); board::HOLD_WORK], |h| h.work);
     work.sort_by(|a, b| b.0.total_cmp(&a.0));
     let free = g.free();
     // The best paid first, and each as far as an hour of it is worth more than the rest that is left
@@ -134,7 +134,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack(free_for_it) > 0.5 && fed > 0.2 && looks
         && crate::roofs::in_time(ctx, town, g)
         // Whoever has not half of what a home lives from goes as soon as he can, and does not wait for a day on which he thinks of it.
-        && (hold.map_or(0.0, |h| h.ha as f64) < 0.5 * ctx.given(&FARM_HA) * g.homes() || ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS)))
+        && (hold.map_or(0.0, |h| h.all_ha() as f64) < 0.5 * ctx.given(&FARM_HA) * g.homes() || ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS)))
     {
         tray.call(Call::Claim { by: g.id, town: town.id, hours: (free_for_it * cost::WORK_DAYS * fed) as f32 });
     }
