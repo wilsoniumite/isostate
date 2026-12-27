@@ -234,7 +234,7 @@ fn list(all: impl Iterator<Item = String>) -> String {
     if all.is_empty() { "none".to_string() } else { all.join(", ") }
 }
 
-fn climate(c: Climate) -> &'static str {
+pub(crate) fn climate(c: Climate) -> &'static str {
     match c {
         Climate::Ice => "ice",
         Climate::Tundra => "tundra",

@@ -651,6 +651,12 @@ pub fn fed(land: &land::Land, all: &facts::Catalogue, year: &Harvest, tracts: &[
 /// where [`board::Beginning::old_land`] names that spot.
 pub fn from_sea_to_sea(land: &land::Land, at: Spot) -> Vec<TractId> { halves::from_sea_to_sea(land, at).into_iter().enumerate().filter(|o| o.1).map(|o| TractId::new(o.0)).collect() }
 
+/// People that each tract would feed as an old country has it, all of it held, by what farmers know.
+pub fn feeds(land: &land::Land, all: &facts::Catalogue, year: &Harvest) -> Vec<f64> { feeds::whole_land(land, all, year).into_iter().map(|f| f.people).collect() }
+
+/// Each land of a region by the first of its tracts: all to which one can walk from there. None for water.
+pub fn lands(land: &land::Land) -> Vec<Option<TractId>> { plan::isles(land, &|t| land.tracts[t].into.is_empty() && !land.tracts[t].is_water()) }
+
 /// Empty land to which the people of an old country can go on, the nearest first, and how many
 /// kilometres of ground lie between.
 pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<(TractId, f32)> { plan::beyond(land, opening) }
