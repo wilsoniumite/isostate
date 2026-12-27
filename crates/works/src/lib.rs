@@ -347,6 +347,15 @@ impl Works {
         }
     }
 
+    /// Is anything of what is coming to a works still on its way: a list that lies open for it, builders who have been called, or some who have only just been thought of?
+    pub(crate) fn still_comes(&self, id: WorksId, look: &Look) -> bool {
+        /// Days in which whoever was called for has staked out the ground, or never will.
+        const CALLED: i32 = 60;
+        let w = &self.works[id];
+        let goes_on = |p: ProjectId| look.board.projects.get(p).is_none_or(|l| !l.is_over());
+        !w.later.is_empty() || self.begun.iter().any(|b| b.works == id) || w.coming.iter().any(|c| c.project.map_or(look.day - c.since < CALLED, goes_on))
+    }
+
     /// Once a year whoever has a plant rising reads the plan again: is what is still to be
     /// paid worth paying, now that others have built? If not the work stops, and it goes on
     /// when it is again.
@@ -447,7 +456,7 @@ impl Works {
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
         if month { month::look_again(id, w, dug, look, tray); }
-        (month, w.stands() && look.turn(w.key, 365, "large decisions"))
+        (month, look.turn(w.key, 365, "large decisions"))
     }
 }
 

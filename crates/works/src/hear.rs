@@ -487,8 +487,12 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     let Some(at) = at else { return };
     let gone = w.coming.remove(at);
     w.rents = (w.rents - gone.rooms).max(0.0);
-    // Steps that were to share its ground will never have any.
-    if w.site.is_none() && w.has_ground() { w.later.clear(); }
+    // Steps that were to share its ground will never have any, and no builder has been called for them: charcoal for a furnace that nobody puts up. Each stands on the list
+    // of what is coming as well, and a works that waited for one of them was never folded up.
+    if w.site.is_none() && w.has_ground() {
+        w.later.clear();
+        w.coming.retain(|c| c.project.is_some() || all.begun.iter().any(|b| b.works == id && b.since == c.since));
+    }
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);
