@@ -464,8 +464,8 @@ pub struct WareLine {
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
-    /// What it has cost for as long as people remember: the mean by ratio of all the years, each of which fades
-    /// (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
+    /// What it has cost for as long as people remember, told in the money of today (`TREATIES.md`, *A price remembered is told in today's
+    /// money*): the mean by ratio of all the years, each of which fades (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
     pub long: Option<Price>,
     pub sold: Amount,
     /// Wanted at that price or more, and not to be had.

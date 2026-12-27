@@ -10,7 +10,8 @@
 //! ```
 //!
 //! `now` is what he makes of today's prices ([`market::Habit::expects`]), and `usual` the mean of the years that he has
-//! seen. Neither knows what the others are sowing. So when many of them see the same dear year they all plant for it and are
+//! seen, in the money of today: who remembers that wheat was two pounds remembers what all the rest cost then, and the board tells it so
+//! (`WareLine::long`). Neither knows what the others are sowing. So when many of them see the same dear year they all plant for it and are
 //! all wrong together, which is the cobweb of the textbooks and their own mistake.
 //!
 //! **What a sack is worth that is kept** is what it will fetch on the day on which it is sold, less the waiting, the rot

@@ -20,6 +20,10 @@
 //!   was sold there. Where less was sold in them than is usual, or than one whole thing (one horse, a sack of corn), what is missing counts at the slow
 //!   price. The last mark alone would do for whoever buys a loaf today; whoever adds up what a mill will cost
 //!   goes by this one.
+//! * **What it has always cost** is remembered beside what everything else cost at the time (`TREATIES.md`, *A price remembered
+//!   is told in today's money*). Whoever says that wheat used to be two pounds says in the same breath that a pair of shoes was half a
+//!   crown. So the line tells it in the money of today: by as much as all prices together have risen since, for as long as they are
+//!   remembered. Where they stand still it is the plain mean of the years.
 //! * **A new town** goes by the prices of the town that most of its land came from, the last
 //!   ones and the remembered ones, until its own markets have met (`TREATIES.md`, 35).
 //! * **A year ago** is what the *coming* market cost fifty-two markets ago, because the line
@@ -96,8 +100,8 @@ struct Cell {
     /// Markets that the slow price is made of, and markets since there last was a price.
     markets: u8,
     silent: u8,
-    /// The price of all the years that anybody remembers, as its logarithm, and how many of them that is by now: each
-    /// year fades.
+    /// The price of all the years that anybody remembers, as its logarithm less what all prices were at the time ([`OfTown::level`]), and
+    /// how many of them that is by now: each year fades.
     long: f32,
     years: f32,
     /// Pounds that were paid for it by the month, gliding like the figures on the line.
@@ -118,8 +122,12 @@ struct OfTown {
     /// never had a price here, which is most of them.
     year: Vec<u16>,
     prices: Weeks,
-    /// Pounds that all goods sold here in a month came to, at the last count.
+    /// Pounds that all goods sold here in a month came to, at the last count; and those that all who use goods themselves paid for them in a year.
     trade: f64,
+    used: f64,
+    /// How far all prices together have risen since anybody here has counted, as a logarithm: week by week as much as what each good cost its
+    /// users on the mean of a year has risen, by its part of all that they spent. Nought is where it began, and only the difference between two days says anything.
+    level: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -130,13 +138,17 @@ impl Cell {
     /// next to nothing was to be had is remembered longest of all.
     ///
     /// But where less than a whole one of it was sold (`weighs` below 1) it counts by that part: nobody tells his children what a hundredth of a horse fetched.
-    fn lived(&mut self, price: Price, years: f64, remembers: f64, weighs: f64) {
+    ///
+    /// `level` is that of all prices. A farmer in an inflation held the pounds of ten years against the wages of the week once, and gave up half of his fields
+    /// while bread was at its dearest.
+    fn lived(&mut self, price: Price, level: f64, years: f64, remembers: f64, weighs: f64) {
         let left = maths::exp(-years / remembers.max(0.1)) as f32;
         let (had, new) = (self.years * left, (years * weighs.min(1.0)) as f32);
-        self.long = (self.long * had + maths::ln(price.to_f64().max(1e-9)) as f32 * new) / (had + new).max(1e-9);
+        self.long = (self.long * had + (maths::ln(price.to_f64().max(1e-9)) - level) as f32 * new) / (had + new).max(1e-9);
         self.years = had + new;
     }
-    fn long(&self) -> Option<Price> { (self.years > 0.0).then(|| Price::from_f64(maths::exp(self.long as f64)).max(Price(1))) }
+    /// The same in the money of today.
+    fn long(&self, level: f64) -> Option<Price> { (self.years > 0.0).then(|| Price::from_f64(maths::exp(self.long as f64 + level)).max(Price(1))) }
 
     /// Takes one more market into the slow price. It counts for as much as was sold there, and beside a usual market of at least `least`: where
     /// nothing but crumbs is ever sold they would else be the usual, and each say all there is to say.
@@ -175,6 +187,11 @@ impl Cell {
         let fill = |sum: [f64; 2], usual: f64, else_ln: f64| { let missing = (usual - sum[0]).max(0.0); (sum[1] + else_ln * missing) / (sum[0] + missing).max(1e-12) };
         let by_month = fill(month, a_week * 30.0 / 7.0, year[1] / year[0]);
         Some(Price::from_f64(maths::exp(fill([had, ln], a_week, by_month))).max(Price(1)))
+    }
+    /// What those who use it paid for a measure on the mean of the last year, as a logarithm, and pounds that they spent on it.
+    fn of_the_year(&self) -> Option<(f64, f64)> {
+        let [had, ln] = self.uses[1].map(|x| x as f64);
+        (had > 1e-9).then(|| (ln / had, had * maths::exp(ln / had)))
     }
     /// What those who use it buy in a month, on the mean of the last year.
     fn usually_used(&self) -> Amount { Amount::from_f64(self.uses[1][0] as f64 * 30.0 / 7.0 / A_YEAR) }
@@ -235,6 +252,8 @@ impl Figures {
             year: theirs.year.clone(),
             prices: theirs.prices.clone(),
             trade: 0.0,
+            used: 0.0,
+            level: theirs.level,
         };
         self.towns[new.index()] = ours;
     }
@@ -242,10 +261,11 @@ impl Figures {
     /// The price that everybody goes by before there was any market. It counts for as much as
     /// one market does, and is forgotten after half a year where nobody sells the thing.
     pub fn guess(&mut self, town: TownId, ware: WareId, price: Price) {
-        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        let of_town = &mut self.towns[town.index()];
+        let cell = &mut of_town.cells[ware.index()];
         cell.slow = price.to_f64() as f32;
         cell.markets = 1;
-        (cell.long, cell.years) = (maths::ln(price.to_f64().max(1e-9)) as f32, 7.0 / calendar::DAYS_IN_YEAR as f32);
+        (cell.long, cell.years) = ((maths::ln(price.to_f64().max(1e-9)) - of_town.level) as f32, 7.0 / calendar::DAYS_IN_YEAR as f32);
         cell.silent = THREE_YEARS - GUESS_HOLDS;
     }
 
@@ -356,12 +376,13 @@ impl Figures {
                         if let Some(sum) = there.get_mut(good.index()) { *sum += amount.0; }
                     }
                 }
-                memory.trade = 0.0;
+                (memory.trade, memory.used) = (0.0, 0.0);
                 for (good, amount) in there.into_iter().enumerate() {
                     let line = &mut row[all.find.good_ware[GoodId::new(good)].index()];
                     line.stored = Amount(amount);
                     memory.since[good][4] = 0;
                     memory.trade += line.sold.to_f64() * line.price.or(line.slow).map_or(0.0, Price::to_f64);
+                    memory.used += memory.cells[all.find.good_ware[GoodId::new(good)].index()].of_the_year().map_or(0.0, |y| y.1);
                 }
             });
     }
@@ -395,7 +416,7 @@ impl OfTown {
             Some(price) => {
                 cell.silent = 0;
                 cell.weigh(price, m, least as f32);
-                cell.lived(price, 7.0 / calendar::DAYS_IN_YEAR as f64, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
+                cell.lived(price, self.level, 7.0 / calendar::DAYS_IN_YEAR as f64, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
             }
             None => {
                 cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);
@@ -405,12 +426,14 @@ impl OfTown {
             }
         }
         line.slow = (cell.markets > 0).then(|| Price::from_f64(cell.slow as f64).max(Price(1)));
-        line.long = cell.long();
 
         // The coin of the month glides as the amounts do, and is gone when they are.
         let (sold, now) = (line.sold.to_f64(), m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
         cell.month = if line.sold.is_some() { cell.month * (1.0 - 7.0 / 30.0) + now as f32 } else { 0.0 };
+        let was = cell.of_the_year();
         line.use_paid = if good.is_some() { cell.used(m.to_use.to_f64(), m.use_ln) } else { None };
+        if let (Some(was), Some(now)) = (was, cell.of_the_year()) && self.used > 0.0 { self.level += (now.0 - was.0) * (now.1 / self.used).min(1.0); }
+        line.long = cell.long(self.level);
         line.to_use = if good.is_some() { Amount::from_f64(cell.uses[0][0] as f64) } else { Amount::NONE };
         line.use_usual = if good.is_some() { cell.usually_used() } else { Amount::NONE };
         line.use_offer = m.use_offer;
