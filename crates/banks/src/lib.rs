@@ -218,6 +218,7 @@ impl Part for Banks {
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         base::timed!("hear/banks/paid in", self.paid_in(look, done));
         base::timed!("hear/banks/kept", self.kept(look, done));
+        base::timed!("hear/banks/who was hurt", on_trust::remember(&mut self.hurt, look, done));
         let step = base::watch!("hear/banks/answers and calls");
         for (who, tag, answer) in &done.book {
             let Party::Bank(by) = who else { continue };
@@ -237,7 +238,6 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
-                Call::NotPaid { who, to, lost, lent: None } => on_trust::remember(&mut self.hurt, look, *to, *who, *lost),
                 Call::Built { project, what, site, link, cost, .. } => {
                     for bank in self.banks.rows_mut() {
                         bank.built(*project, what, *site, *link, *cost);
