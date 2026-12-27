@@ -24,7 +24,7 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, the n
 * She trusts: "The general rule for basically everything is that if I don't like something, I'll tell you, but otherwise, I trust you." So pushing `main` and putting out versions needs no asking.
 * **Ask her first** for what cannot be undone, costs money, or is posted elsewhere in her name. No commit that is on GitHub is rewritten, and nothing there is deleted.
 * She plays the newest version herself. Write what she says into `.claude/reports/`, word for word where it matters.
-* Usage is no reason to start fewer builders: "don't pace yourself at all on this. Go full speed." Wind down only from about 90 in 100.
+* Usage is no reason to start fewer builders: "don't pace yourself at all on this. Go full speed". Wind down only from about 90 in 100.
 * The entries for saltpetre and explosives in `facts/` are her own, written after a safety filter stopped a builder. Claude does not write, rework or explain them; they are used like any other good.
 * `game-design/` (the game above the sandbox, after the first release) belongs to her and another session: leave it alone, and add files to a commit by name.
 * The earlier version of the game lies in `../econsimgame`: read it, never change it.

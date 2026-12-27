@@ -56,6 +56,8 @@ Your brief says which one you are in. A change that turns out to belong into ano
 
 `alike.sh` lives a few small countries for some years, so a slip that shows only after decades gets through: the long lives of the night find it. Whoever moves or splits files goes first and alone in that crate, because moved files clash with every open branch.
 
+### The rules
+
 1. **You may build and run.** You have a copy of the project of your own (a git worktree):
    stay in it, build in it, commit to its branch in small steps with a message that says why.
    Never push, never touch another copy or the main folder. End messages with
