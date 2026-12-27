@@ -251,7 +251,7 @@ impl Common {
             }
         }
         // So long as somebody may still hear of it, and a month beyond that.
-        let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
+        let old = look.day - (look.board.oldest_news().ceil() as i32 + MONTH);
         self.loads.retain(|l| l.comes > old);
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
@@ -420,7 +420,7 @@ pub(crate) fn heard(look: &Look, home: TownId, there: TownId, ware: WareId) -> W
 /// Weeks until a letter from one town is in the other, the shorter the more go to and fro, and nought by a wire. Where no news
 /// goes at all it is as long as a letter ever took.
 pub(crate) fn letter_weeks(look: &Look, from: TownId, to: TownId) -> f64 {
-    look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.hearing.oldest()) / 7.0
+    look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.oldest_news()) / 7.0
 }
 
 /// The last day of which a merchant who is at home in one town knows what left another: of his own he has seen it today.
