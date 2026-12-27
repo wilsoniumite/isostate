@@ -1554,6 +1554,12 @@ fn a_law_needs_somebody() -> Result<String, String> {
     let settled = new.board().towns_alive().next().map(|t| t.0).ok_or("nobody lives on new land")?;
     if says(&new, settled) < 0.5 { return Err("on new land only those learn a trade whom its members admit".to_string()); }
     if cost_interest(&new).is_some() { return Err("on new land the law caps interest, and there is no judge".to_string()); }
+    // Unless the player has them hold in any case.
+    let day = new.today() + 1;
+    new.day(&[Edit { day, what: EditWhat::Given { key: "state::given::LAWS_FORCED".to_string(), value: 1.0 }, off: false }]).map_err(|why| why_stopped(&why, &setup, new.board()))?;
+    live(&mut new, 2, &setup)?;
+    if says(&new, settled) > 0.5 || cost_interest(&new).is_none() { return Err("the player has the laws hold in any case, and on new land nobody keeps them".to_string()); }
+    if new.board().laws.rows().iter().any(|l| l.kept < 1.0) { return Err("the board says that some law is not kept, though the player has them all hold".to_string()); }
     Ok(format!("without constables nobody heeds it after {gone} months, with them everybody after {back}; a government that ended was there again after {again}; {with} questions have a sum, and none yet {}", without.join(", ")))
 }
 fn cost_interest(w: &World) -> Option<f64> { w.board().effects.to(None, "law.interest_most", None).filter(|m| *m > 0.0) }

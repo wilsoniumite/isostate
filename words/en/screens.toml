@@ -1566,6 +1566,10 @@
 "tip.law.kept" = "A law goes as far as somebody is paid to uphold it: constables and clerks in the towns, judges at the seat, and the government's clerks for what it takes and pays."
 "law.loose" = "Not enforced in"
 "law.nobody" = "Not enforced"
+"law.forced" = "Enforcement"
+"tip.law.forced" = "Usually a law goes as far as somebody is paid to enforce it. Always enforced: every law holds everywhere, although no judge, constable or clerk is there and the government cannot pay for them. For trying out what a law does."
+"law.forced.no" = "By whoever is paid for it"
+"law.forced.yes" = "Always enforced"
 "law.year" = "Comes in about"
 "law.how" = "How it came"
 
