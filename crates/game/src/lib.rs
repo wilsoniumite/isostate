@@ -32,6 +32,7 @@
 //! | `inside`, `player` | all that the threads share, and picking it up | |
 //! | `alone` | a run with nobody looking | |
 //! | `pieces`, `paper`, `shelf` | files | |
+//! | `vitals` | one line of counts for each year that is lived, `vitals.csv` in the folder of the game | |
 //!
 //! **A state is known by what led to it:** the beginning and the edits made up to its day
 //! ([`History::edits`]). Whoever needs a state asks for the latest one with the same past. So
@@ -61,6 +62,7 @@ mod past;
 mod pieces;
 mod player;
 mod scribe;
+pub mod vitals;
 /// Every given of every part, for the page of rules.
 pub use world::{Layer, Sketch, all_givens};
 
