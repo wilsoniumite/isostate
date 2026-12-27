@@ -80,6 +80,12 @@ pub fn sours(a_day: f64) -> bool { a_day > FRESH[0] && a_day <= FRESH[1] }
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.
 pub const RESTS: i32 = 100;
 
+/// Months of rent that a tenant can be behind with. With half a year's rent owing a landlord in England could go to court for
+/// his ground at once, without having asked for the rent in due form (Landlord and Tenant Act 1730, 4 Geo. 2 c. 28), and in bad
+/// years many struck out old rents and kept the tenant (from memory). Without an end to it unpaid rents came to 58 million pounds
+/// in a hundred years, in a country with 41 million of coin.
+pub const RENT_STANDS: i64 = 6;
+
 /// Before anything: no day of a game is earlier.
 const BEFORE: Day = Day(i32::MIN / 4);
 

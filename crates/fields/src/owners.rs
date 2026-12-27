@@ -36,14 +36,12 @@ pub(crate) struct Lease {
     pub m2: i64,
     pub a_month: Coin,
     pub until: Option<Day>,
-    /// Rent that is due and has not been paid.
-    pub behind: Coin,
 }
 
 impl Lease {
     fn of(id: DealId, d: &Deal) -> Option<Lease> {
         let Terms::Lease { what: Leased::Farm { tract, m2 }, a_month } = d.terms else { return None };
-        Some(Lease { id, key: d.key, to: d.to, to_purse: d.to_purse, tract, m2, a_month, until: d.until, behind: d.behind })
+        Some(Lease { id, key: d.key, to: d.to, to_purse: d.to_purse, tract, m2, a_month, until: d.until })
     }
 }
 
@@ -181,17 +179,12 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
 
     // A tenant who has not in his purse what it takes to come to the next harvest goes to his
     // landlord, and pays from now on what the ground leaves. In the bad years from 1730 to 1750
-    // most English landlords let off a part of the rent: ground without a tenant pays nothing.
+    // most English landlords let off a part of the rent: ground without a tenant pays nothing. (What stands
+    // against him from more than half a year ago is struck out by the books, for every tenant: `books::RENT_STANDS`.)
     let fair = leaves_m2(tf);
     if coin < reserve {
         for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02) {
             notary.by_deal.entry(l.id).or_default().rent = Some(fair);
-        }
-        // And what stands against him from more than half a year ago the landlord strikes out: nobody
-        // has it, and a tenant who can never be quit goes in the night.
-        for l in &leases {
-            let old = l.behind - l.a_month.times(6.0);
-            if old.is_some() { out.book(l.to, TAG_PAY, BookAct::WriteOff { deal: l.id, coin: old }); }
         }
     }
     // What is let is measured again in a poor town as in a rich one, or tenants go on paying for ground that they gave up years ago.

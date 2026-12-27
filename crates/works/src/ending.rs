@@ -132,7 +132,8 @@ impl Works {
         if !look.turn(f.key, 30, "anything left") || coin.is_some() { return; }
         let stands = |d: &DealId| {
             let deal = look.books.deal(*d);
-            deal.behind.is_some() || matches!(deal.terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some())
+            // A landlord does not keep a firm alive that has nothing left: his rent is lost to him, as whenever a lease ends.
+            (deal.behind.is_some() && !matches!(deal.terms, Terms::Lease { .. })) || matches!(deal.terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some())
         };
         if look.books.owes(who).iter().any(stands) { return; }
         // And customers who have still to pay for what they had, or a bank that has not all of it in the till.
