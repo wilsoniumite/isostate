@@ -32,6 +32,7 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             for (_, id) in on[from..].iter().take_while(|o| o.0 == *tract) { all.district(*id, *to, look, tray); }
         }
     }
+    base::timed!("hear/works/dug by hand", all.dug_by_hand(look, done));
     base::timed!("hear/works/calls", for call in &done.calls { heard(all, look, call, tray); });
     // On the evenings on which an old country is laid out nobody has acted yet.
     if all.laid_out && look.board.groups.rows().iter().any(|g| g.gone.is_none()) && all.firms.rows().iter().all(|f| f.purse.is_some()) {
@@ -331,7 +332,6 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Opened { owner: Party::Firm(id), purse, .. } => {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
         }
-        Call::Dug { town, bed, tonnes, barren_t } => all.dug_by_hand(*town, *bed, *tonnes, *barren_t, look),
         Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         // What was entered as sold brought nothing after all.
