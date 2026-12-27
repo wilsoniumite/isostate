@@ -37,6 +37,7 @@ fn line(b: &Bank) -> BankLine {
         refused: b.refused,
         stopped: c.claims.is_some(),
         gone: b.gone,
+        into: b.into,
         lived: BankLine::RISKS.map(|on| b.lived.risked(on)),
         put_in: b.put_in,
     }

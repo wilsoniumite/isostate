@@ -250,7 +250,7 @@ impl Building {
             let to = self.menders_of(look, t, tray);
             let (from, to) = (Party::Project(self.menders[i].id), Party::Project(self.menders[to].id));
             tray.book(from, tag::OTHER, BookAct::PassOn { from, to, home: t });
-            self.closing.push(self.menders[i].id);
+            self.ended.push((self.menders[i].id, look.day));
             self.menders.remove(i);
         }
     }
@@ -260,7 +260,6 @@ impl Building {
     pub(crate) fn finished(&mut self, look: &Look, p: Project, tray: &mut Tray) {
         p.hand_over(tray);
         tray.call(built_call(&p));
-        self.closing.push(p.id);
         self.fresh.push(p.id);
 
         // What stands there now, and by whom it was built, for its card and its keeping.
@@ -383,7 +382,6 @@ impl Building {
         self.wall_built(look, &p, false, tray);
         self.well_sunk(p.id, false);
         self.dam_built(p.id, None);
-        self.closing.push(p.id);
         self.fresh.push(p.id);
         self.talked_of(look, &p, false);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));
@@ -476,7 +474,7 @@ impl Building {
                         // What is left of that comes back first. Then the company has nothing any
                         // more, and winds itself up.
                         Some(p) => if let Some(p) = self.project_mut(p) { p.over = Some(Over::GivenUp(Said::new("building.why.by_hand"))); },
-                        None => self.wind_up(look, tray, i),
+                        None => self.wind_up(look, i),
                     }
                 } else {
                     return false;

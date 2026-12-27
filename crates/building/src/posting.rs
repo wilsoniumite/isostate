@@ -31,6 +31,7 @@ impl Building {
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.wells = self.wells.seen();
+        board.have_ended(|who| matches!(who, Party::Project(_)), self.ended.iter().map(|(id, day)| (Party::Project(*id), *day)));
         board.menders = self.menders.iter().map(|m| m.id).collect();
         board.menders.sort_unstable();
         board.trams.clear();

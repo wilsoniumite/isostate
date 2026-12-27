@@ -41,7 +41,6 @@ mod cards;
 mod chores;
 mod council;
 mod deeds;
-mod estates;
 mod firms;
 mod given;
 mod hall;
@@ -424,7 +423,6 @@ impl Part for State {
         treasury::today(self, look, tray, &force);
         council::today(self, look, tray, &force);
         would::today(self, look);
-        estates::today(look, tray);
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
@@ -470,6 +468,7 @@ impl Part for State {
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());
+        board.have_ended(|who| matches!(who, Party::Council(_)), self.councils.iter().filter_map(|(t, c)| Some((Party::Council(t), c.ended?))));
         for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line() }; }
         // The churches of its villages stand on a council's list behind its own houses.
         for (build, site, built) in &self.parish {

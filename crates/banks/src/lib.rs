@@ -183,7 +183,7 @@ impl Part for Banks {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.move_in(look, tray);
-        self.close_gone(look, tray);
+        self.follow_gone(look);
         self.find_founders(look, tray);
         self.become_banks(look, tray);
         self.fill_places(look, tray);

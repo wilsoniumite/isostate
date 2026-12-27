@@ -31,6 +31,7 @@
 //! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `ear` | listening to a few, for `iso-run follow` |
+//! | `over`, `purses` | what becomes of all that somebody leaves who is no more; whose the coin is |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
 //! | `weighed` | matter stays: what everything is made of, where it goes, and the heaps |
@@ -95,6 +96,7 @@ mod market_day;
 mod paid;
 mod parts;
 mod old_debts;
+pub mod over;
 pub mod purses;
 mod standing;
 pub mod echo;

@@ -84,6 +84,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
             BookDone::Done
         }
         BookAct::WriteOff { deal, coin } => write_off(b, deal, coin, day),
+        BookAct::Cede { debt, with, much } => crate::over::cede(b, debt, with, much, day).map_or(BookDone::Refused, BookDone::Paid),
         BookAct::HandOn { deal, purse, much } => crate::trust::hand_on(b, deal, purse, much, day).map_or(BookDone::Refused, BookDone::Agreed),
         BookAct::PayWith { debt, with, worth } => crate::trust::pay_with(b, debt, with, worth, day).map_or(BookDone::Refused, BookDone::Paid),
         BookAct::GoesBack { deal } => {
@@ -660,7 +661,7 @@ fn gone_early(deal: &mut Deal, coin: i64) {
 }
 
 /// Takes a payment off a loan, and off what was behind on it.
-fn paid_off(b: &mut Books, id: DealId, coin: i64) {
+pub(crate) fn paid_off(b: &mut Books, id: DealId, coin: i64) {
     gone_early(&mut b.deals[id], coin);
     owe(b, id, -coin);
     let left = owed(&b.deals[id]);

@@ -119,7 +119,9 @@ impl World {
 
         // 3. It is carried out, and then today's markets meet.
         done.calls.append(&mut self.calls);
-        trays.push(crate::purses::of_the_dead(self));
+        let mut errands = crate::over::see_off(self);
+        tomorrow.append(&mut errands.calls);
+        trays.push(errands);
         {
             let _step = watch!("carrying out");
             self.carry_out(&mut trays, &mut done);

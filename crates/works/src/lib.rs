@@ -150,7 +150,7 @@ pub struct Works {
     /// Goods that some works has made before.
     pub(crate) made: Table<GoodId, bool>,
     /// Works that are no more, and the day their last things are passed on.
-    pub(crate) leaving: Vec<(Day, WorksId)>,
+    pub(crate) leaving: Vec<WorksId>,
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
     /// Firms that failed and look for whoever would go on with them.

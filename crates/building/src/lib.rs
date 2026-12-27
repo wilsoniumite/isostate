@@ -145,8 +145,8 @@ pub struct Building {
     /// What is over, for cards and for whoever keeps it up.
     past: BTreeMap<ProjectId, Account>,
     ruins: Vec<Ruin>,
-    /// Purses that are empty since yesterday and can be closed.
-    closing: Vec<ProjectId>,
+    /// Companies and menders' yards that have ended, and when: as long as anything of them stands in the books.
+    ended: Vec<(ProjectId, Day)>,
 
     stops: Vec<Stop>,
     nets: Vec<Net>,
@@ -359,7 +359,7 @@ impl Part for Building {
         if self.ids.len() != self.live.len() { self.ids = self.live.iter().map(|p| p.id).collect(); }
         if self.naps.len() != self.live.len() { self.naps = vec![Nap::default(); self.live.len()]; }
         for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
-        for id in std::mem::take(&mut self.closing) { tray.book(Party::Project(id), tag::OTHER, books::BookAct::Close { owner: Party::Project(id) }); }
+        self.ended.retain(|(id, _)| !look.books.purses_of(Party::Project(*id)).is_empty());
         let lanes = self.village_lanes(look);
         if look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic.a_month_on(look); }
         // Each project looks only at the board and at itself.

@@ -54,6 +54,7 @@ mod desk;
 mod due;
 mod index;
 mod notes;
+mod over;
 mod still;
 mod stock;
 mod together;
@@ -62,6 +63,7 @@ pub mod trust;
 pub use together::Batch;
 
 pub use notes::Paper;
+pub use over::{A_YEAR_AND_A_DAY, After};
 pub use still::A_YEAR;
 pub use trust::{Known, Name};
 
@@ -383,6 +385,10 @@ pub enum BookAct {
     PayOut { deal: DealId, coin: Coin },
     /// It is wound up. What is still owed to whoever had a claim is lost, and the claims end.
     WoundUp { bank: BankId },
+    /// Somebody who is no more pays what he owes with what others owe him: so much of `with`, pound for pound, be it late or not. Whoever takes
+    /// it has the claim from now on, and nobody is good for it but the debtor; if he is the debtor himself, the two are set off. Tells how much of the debt
+    /// is gone. See [`Books::winds_up`].
+    Cede { debt: DealId, with: DealId, much: Coin },
     /// Lets go of so much that is owed on a loan or on savings. No coin moves: it is a
     /// loss, and it lands on whoever was owed. As an amount to take off, and not as a new
     /// sum, so that a payment on the same day is not undone.
@@ -502,6 +508,10 @@ impl Books {
 
     /// Of the coin in a purse, what has not gone out for so many months of four weeks, beside the one that has begun ([`A_YEAR`] of them are a year).
     pub fn lay_still(&self, purse: PurseId, months: usize) -> Coin { self.still.lay(purse, months).min(self.coin(purse)) }
+
+    /// What is to be done today so that somebody who is no more gets out of the books: one way for a merchant house that gave up, a firm, a works, a family that
+    /// moved in with another and a building site. `late`: he has been gone for longer than [`A_YEAR_AND_A_DAY`]. To be asked again until nothing of him is left.
+    pub fn winds_up(&self, who: Party, after: After, late: bool, day: Day) -> Vec<BookAct> { over::winds_up(self, who, after, late, day) }
 
     /// The only door. Never fails halfway.
     pub fn act(&mut self, act: BookAct, day: Day) -> BookDone { act::act(self, act, day) }

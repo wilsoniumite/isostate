@@ -15,7 +15,7 @@ use crate::common::{Common, WEEKS_IN_YEAR, alive, wage};
 use crate::fares::{self, first_rounds};
 use crate::given::*;
 use crate::house::{Desk, Event, House, Out, Seat, Shelf, days, told};
-use crate::purses::{clear, find_owner, in_debt, own_deal, pay_owners, same_owners};
+use crate::purses::{own_deal, same_owners};
 use base::*;
 use board::{Look, Opening, Tray, What};
 use books::{BookAct, Why};
@@ -278,7 +278,7 @@ impl Trade {
     }
 
     /// A house gives up. Whoever else deals in the same goods in the town takes its goods for
-    /// what they are worth; its coin goes to its lenders, and what is over to its owners.
+    /// what they are worth. Its coin goes to those whom it owes, and what is over to its owners (`world::over`).
     pub(crate) fn wind_up(&mut self, look: &Look, id: MerchantId, into: Option<TownId>, why: Said, tray: &mut Tray) {
         let Some(Seat::House(at)) = self.seats.get(id).copied() else { return };
         let at = at as usize;
@@ -312,11 +312,6 @@ impl Trade {
         }
         let desks: Vec<Desk> = self.houses[at].desks.clone();
         let stock = self.houses[at].stock(look);
-        if let Some(purse) = desks[0].purse {
-            let others: Vec<PurseId> = desks[1..].iter().filter_map(|d| d.purse).collect();
-            let over = clear(look, me, purse, &others, tray);
-            pay_owners(look, me, purse, over, Why::WoundUp, tray);
-        }
         // Goods of which the heir has the custom from now on: how much a week, and pounds for a measure.
         let mut custom: Vec<(GoodId, f64, f64)> = Vec::new();
         for (n, d) in desks.iter().enumerate() {
@@ -438,7 +433,6 @@ impl Trade {
             for (good, amount) in &look.books.store(from_store).goods {
                 tray.book(me, 0, BookAct::Move { from: from_store, to: store, good: *good, most: *amount, why: Why::Moved });
             }
-            tray.book(me, 0, BookAct::Close { owner: me });
         }
         let c = &mut self.carriers[old];
         c.jobs.clear();
@@ -451,10 +445,11 @@ impl Trade {
     /// Somebody could not pay. The bank has let go of what the house could not bear and names
     /// who takes it over. The old owners come last, and there was nothing left for them. The
     /// house and its goods stay, and it trades on tomorrow; it only stops asking for more until
-    /// it has counted again.
+    /// it has counted again. One that has given up has no counter behind which anybody could stand: what it cannot pay is lost, and that is no news of the town's.
     pub(crate) fn failed(&mut self, look: &Look, id: MerchantId, to: Party, tray: &mut Tray) {
         let me = Party::Merchant(id);
         let (purse, key, town) = match self.seats.get(id).copied() {
+            Some(Seat::House(at)) if self.houses[at as usize].gone.is_some() => return,
             Some(Seat::House(at)) => {
                 let h = &mut self.houses[at as usize];
                 h.borrows = 0.0;
@@ -465,6 +460,7 @@ impl Trade {
                 tray.book(me, 0, BookAct::Anew { who: me });
                 (h.desks[0].purse, h.key, h.home())
             }
+            Some(Seat::Carrier(at)) if self.carriers[at as usize].gone.is_some() => return,
             Some(Seat::Carrier(at)) => {
                 let c = &self.carriers[at as usize];
                 (c.purse, c.key, c.town)
@@ -489,43 +485,24 @@ impl Trade {
     }
 }
 
+/// Days after which a house that has ended sends after the others what was still on the road to it.
+pub(crate) const GOODS_FOLLOW: i32 = 3;
+
 impl House {
-    /// What still comes in after a house has ended goes to its lenders, then to its owners, or,
-    /// if nobody owned it, to somebody of the town. Loads that were on the road go after the
-    /// others. Then its purses are closed.
-    pub fn after_end(&mut self, look: &Look, common: &Common, out: &mut Out) {
+    /// Goods that come in after a house has ended go after the others, to the shop that took those over. For its coin, for what it owes and for what its customers owe it, one
+    /// place sees to everybody who is no more (`world::over`).
+    pub fn after_end(&mut self, look: &Look, out: &mut Out) {
         let Some(gone) = self.gone else { return };
         let me = self.party();
         let days = look.day - gone;
-        if days == 2 {
-            out.events.push(Event::SeeksOwner);
-        }
-        if (days != 3 && days % 30 != 6) || look.books.purses_of(me).is_empty() {
-            return;
-        }
-        if let Some(heir) = self.heir.map(Party::Merchant) {
-            for from in look.books.stores_of(me) {
-                let store = look.books.store(from);
-                let Some(to) = look.books.store_at(heir, store.town).or_else(|| look.books.stores_of(heir).first().copied()) else { continue };
-                for (good, amount) in &store.goods {
-                    out.tray.book(me, 0, BookAct::Move { from, to, good: *good, most: *amount, why: Why::Moved });
-                }
+        if days != GOODS_FOLLOW && days % 30 != 6 { return; }
+        let Some(heir) = self.heir.map(Party::Merchant) else { return };
+        for from in look.books.stores_of(me) {
+            let store = look.books.store(from);
+            let Some(to) = look.books.store_at(heir, store.town).or_else(|| look.books.stores_of(heir).first().copied()) else { continue };
+            for (good, amount) in &store.goods {
+                out.tray.book(me, 0, BookAct::Move { from, to, good: *good, most: *amount, why: Why::Moved });
             }
-        }
-        let Some(purse) = self.desks[0].purse else { return };
-        let others: Vec<PurseId> = self.desks[1..].iter().filter_map(|d| d.purse).collect();
-        let had = look.books.can_pay(purse).is_some() || others.iter().any(|p| look.books.can_pay(*p).is_some());
-        let over = clear(look, me, purse, &others, &mut out.tray);
-        if !look.books.owners(me).is_empty() {
-            pay_owners(look, me, purse, over, Why::WoundUp, &mut out.tray);
-        } else if let Some(h) = find_owner(look, common, me, self.key, self.home(), purse).filter(|_| over.is_some()) {
-            out.tray.book(me, 0, BookAct::Pay { from: purse, to: h.to_purse, most: over, why: Why::WoundUp });
-        }
-        // The books refuse while anything is left, and it is asked again in a month. As long as
-        // there is coin for them the lenders keep their claim; when there is none, it ends with
-        // the house, and they see what they have lost.
-        if days != 3 && !(had && in_debt(look, me)) {
-            out.tray.book(me, 0, BookAct::Close { owner: me });
         }
     }
 

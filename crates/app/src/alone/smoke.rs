@@ -35,6 +35,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "twelve small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
+    Smoke { name: "whoever is over pays from every purse, owes in no ring, and gets out of the books", run: over_and_gone },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
@@ -50,7 +51,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
     Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
-    Smoke { name: "every purse is somebody's, and nobody but families and banks holds more and more coin that never moves", run: coin_goes_round },
+    Smoke { name: "every purse is somebody's who is alive, and nobody but families and banks holds more and more coin that never moves", run: coin_goes_round },
     Smoke { name: "small shops have masters who sit in them, take home what is over and hand them on", run: masters },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
     Smoke { name: "whoever has gone hungry keeps more corn, fills up when it is cheap, and forgets in time", run: a_shortage_is_learnt },
@@ -344,6 +345,66 @@ fn notes_go_round() -> Result<String, String> {
     Ok(format!("{:.0} pounds of paper at the most beside {:.0} of coin, in {ROUNDS} rounds, of which {turned} were refused", most.to_f64(), Coin(coin).to_f64()))
 }
 
+/// Twelve houses with two purses each owe one another at random, and each belongs to two families. Then eight of them end on one day, among them some whose coin lies where none of
+/// their bills is made out, and some who owe one another in a ring. No world: only the books, asked once a week what is to be done. Nobody loses anything as long as
+/// whoever owes it has a penny, what is over is with the families, no coin comes or goes, and within a year and a day and some weeks nothing of the eight is left.
+fn over_and_gone() -> Result<String, String> {
+    use world::books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Deal, Terms};
+    let facts = &work_out(&mut Args::new(Vec::new()))?.catalogue;
+    let mut b = Books::new(facts);
+    let luck = Chance::new(NUMBER).why("over and gone");
+    let house = |n: u32| Party::Merchant(MerchantId(n));
+    let families: Vec<PurseId> = (0..3u32).map(|n| b.open_purse(Party::Group(GroupId(n)), TownId(n))).collect();
+    let council = b.open_purse(Party::Council(TownId(0)), TownId(0));
+    let deal = |key: u64, from: Party, from_purse: PurseId, to: Party, to_purse: PurseId, terms: Terms, until: Option<Day>| Deal { key: Key(key), from, from_purse, to, to_purse, terms, since: Day(0), until, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    let mut desks: Vec<[PurseId; 2]> = Vec::new();
+    for n in 0..12u32 {
+        let two = [b.open_purse(house(n), TownId(n % 3)), b.open_purse(house(n), TownId((n + 1) % 3))];
+        // At home all of it, and at the desk nothing: a poor one, a rich one, one with nothing at all.
+        b.act(BookAct::Coin { purse: two[0], coin: Coin([40, 900, 0][n as usize % 3] * ONE + n as i64) }, Day(0));
+        for (k, parts) in [(n % 3, 700), ((n + 1) % 3, 300)] { b.act(BookAct::Agree(deal(1000 + n as u64 * 2 + k as u64, house(n), two[0], Party::Group(GroupId(k)), families[k as usize], Terms::Owned { of: house(n), parts }, None)), Day(0)); }
+        desks.push(two);
+    }
+    for k in 0..140u64 {
+        let luck = luck.nth(k as i64);
+        // The first eight in a ring, and then as it comes.
+        let (from, to) = if k < 8 { (k as usize, (k as usize + 1) % 8) } else { (luck.why("who").below(12) as usize, luck.why("whom").below(12) as usize) };
+        let owed = Coin((luck.why("how much").below(30 * ONE as u64) + 1) as i64);
+        b.act(BookAct::Agree(deal(k, house(from as u32), desks[from][1], house(to as u32), desks[to][1], Terms::Trust { owed, good: GoodId(0), backs: Vec::new() }, Some(Day(20 + luck.why("when").below(150) as i32)))), Day(0));
+    }
+    let coin = |b: &Books| -> i64 { b.purses().map(|p| p.1.coin.0).sum() };
+    let (all, ended) = (coin(&b), Day(60));
+    let (mut last, mut lost, mut rest) = (ended, 0i64, Coin::NONE);
+    for day in 1..ended.0 + A_YEAR_AND_A_DAY + 40 {
+        let day = Day(day);
+        b.fall_due(day);
+        let open: Vec<u32> = (0..8).filter(|n| !b.purses_of(house(*n)).is_empty()).collect();
+        if day < ended || day.0 % 7 != 0 || open.is_empty() { continue; }
+        last = day;
+        for n in open {
+            let had = b.can_pay(families[0]) + b.can_pay(families[1]) + b.can_pay(families[2]);
+            for act in b.winds_up(house(n), After::Nobody(Some((Party::Council(TownId(0)), TownId(0)))), day - ended > A_YEAR_AND_A_DAY, day) {
+                if let BookAct::WriteOff { deal, .. } = act {
+                    let has: Coin = b.purses_of(house(n)).into_iter().map(|p| b.can_pay(p)).sum();
+                    if let Terms::Trust { owed, .. } = b.deal(deal).terms { lost += owed.0; }
+                    if has.is_some() { return Err(format!("house {n} has {:.2} pounds on {} and pays no more of what it owes", has.to_f64(), written(day))); }
+                }
+                b.act(act, day);
+            }
+            rest += b.can_pay(families[0]) + b.can_pay(families[1]) + b.can_pay(families[2]) - had;
+        }
+        if coin(&b) != all { return Err(format!("there are {} of coin on {}, and there were {all}", coin(&b), written(day))); }
+        let wrong: Vec<String> = b.check(facts).into_iter().filter(|f| f.what != "books.fault.coin_out_of_nowhere").map(|f| format!("{} {:?} {}", f.what, f.who, f.by)).collect();
+        if !wrong.is_empty() { return Err(format!("on {}: {}", written(day), wrong.join("; "))); }
+    }
+    let left: Vec<String> = (0..8).filter(|n| !b.purses_of(house(*n)).is_empty() || !b.owes(house(*n)).is_empty() || !b.is_owed(house(*n)).is_empty()).map(|n| format!("house {n}: {} purses, owes {}, is owed {}", b.purses_of(house(n)).len(), b.owes(house(n)).len(), b.is_owed(house(n)).len())).collect();
+    if !left.is_empty() { return Err(format!("a year and a day later there are still {}", left.join("; "))); }
+    if b.names().any(|n| (0..8).any(|k| n.0 == house(k))) { return Err("somebody still talks of a house that is no more".to_string()); }
+    if b.coin(council).is_some() { return Err("the council has what belongs to those who owned the houses".to_string()); }
+    if !rest.is_some() { return Err("nobody who owned a house had anything of what was over".to_string()); }
+    Ok(format!("eight houses of twelve were out of the books after {} days; those who owned them had {:.0} pounds, and {:.0} were lost to others", last - ended, rest.to_f64(), Coin(lost).to_f64()))
+}
+
 /// Fifteen houses in three towns who let one another have goods on trust at random, pay, pass on what others have promised them, pay with it, go back
 /// with it, forgive some of it and take over one another's business. No world and no reasons: only the books. After every act what is owed in all has changed by
 /// just as much as the act says.
@@ -355,10 +416,15 @@ fn promises_go_round() -> Result<String, String> {
     let luck = Chance::new(NUMBER).why("promises go round");
     let houses: Vec<(Party, PurseId)> = (0..15u32).map(|n| (Party::Merchant(MerchantId(n)), b.open_purse(Party::Merchant(MerchantId(n)), TownId(n % 3)))).collect();
     for (_, purse) in &houses { b.act(BookAct::Coin { purse: *purse, coin: Coin(200 * ONE + 7) }, Day(0)); }
+    // Every third has a desk in the next town, with coin that nobody asks for by its name.
+    for n in (0..15u32).step_by(3) {
+        let there = b.open_purse(Party::Merchant(MerchantId(n)), TownId((n + 1) % 3));
+        b.act(BookAct::Coin { purse: there, coin: Coin(150 * ONE + 11) }, Day(0));
+    }
     let coin: i64 = b.purses().map(|(_, p)| p.coin.0).sum();
     let owed = |b: &Books, id: DealId| match b.deal(id).terms { Terms::Trust { owed, .. } if b.deal(id).ended.is_none() => owed.0, _ => 0 };
     let all = |b: &Books| -> i64 { b.deals().map(|(id, _)| owed(b, id)).sum() };
-    let (mut passed_on, mut went_back, mut paid_with, mut refused) = (0, 0, 0, 0);
+    let (mut passed_on, mut went_back, mut paid_with, mut ceded, mut refused) = (0, 0, 0, 0, 0);
     for round in 1..=ROUNDS {
         let luck = luck.nth(round as i64);
         let some = |what: &str, of: usize| luck.why(what).below(of.max(1) as u64) as usize;
@@ -371,7 +437,7 @@ fn promises_go_round() -> Result<String, String> {
         let (had, there) = (all(&b), one.map_or(0, |id| owed(&b, id)));
         let own = |b: &Books, id: DealId, purse: PurseId| b.purse(purse).owner == b.deal(id).from;
         // By how much what is owed in all should change, from what the answer says.
-        let (done, should): (BookDone, Option<i64>) = match (some("does", 10), one) {
+        let (done, should): (BookDone, Option<i64>) = match (some("does", 11), one) {
             (0..=3, _) | (_, None) => {
                 let done = b.act(BookAct::Agree(new(much)), today);
                 let should = if done == BookDone::Refused { 0 } else { much.0 };
@@ -413,6 +479,15 @@ fn promises_go_round() -> Result<String, String> {
                 if more != 0 && !(backed && more == there) { return Err(format!("in round {round} a promise of {there} went back and {more} more was owed")); }
                 (done, None)
             }
+            (10, Some(id)) => {
+                // The same with a claim that nobody would take of his own will.
+                let has: Vec<DealId> = b.is_owed(b.deal(id).from);
+                let Some(with) = has.get(some("with", has.len())).copied() else { continue };
+                let its_own = b.deal(with).from == b.deal(id).to;
+                let done = b.act(BookAct::Cede { debt: id, with, much }, today);
+                let off = if let BookDone::Paid(off) = done { ceded += 1; off.0 } else { 0 };
+                (done, Some(if its_own { -2 * off } else { -off }))
+            }
             // One house takes over another, and what the two owed each other is settled by it.
             _ if round % 500 == 0 => (b.act(BookAct::PassOn { from, to, home: b.purse(to_purse).home }, today), None),
             _ => (b.act(BookAct::Pay { from: from_purse, to: to_purse, most: much, why: Why::Sold }, today), Some(0)),
@@ -426,9 +501,9 @@ fn promises_go_round() -> Result<String, String> {
         let wrong: Vec<String> = b.check(facts).into_iter().filter(|f| f.what != "books.fault.coin_out_of_nowhere").map(|f| format!("{} {:?} {}", f.what, f.who, f.by)).collect();
         if !wrong.is_empty() { return Err(format!("in round {round}: {}", wrong.join("; "))); }
     }
-    if passed_on == 0 || went_back == 0 || paid_with == 0 { return Err(format!("{passed_on} promises were passed on, {went_back} went back and {paid_with} debts were paid with others")); }
+    if passed_on == 0 || went_back == 0 || paid_with == 0 || ceded == 0 { return Err(format!("{passed_on} promises were passed on, {went_back} went back, {paid_with} debts were paid with others and {ceded} more with whatever there was")); }
     let lost: f64 = b.names().map(|n| n.1.lost.to_f64()).sum();
-    Ok(format!("{passed_on} passed on, {went_back} gone back, {paid_with} debts paid with others, {refused} refused, in {ROUNDS} rounds; {:.0} pounds stand and {lost:.0} are remembered as lost", Coin(all(&b)).to_f64()))
+    Ok(format!("{passed_on} passed on, {went_back} gone back, {paid_with} debts paid with others and {ceded} with whatever there was, {refused} refused, in {ROUNDS} rounds; {:.0} pounds stand and {lost:.0} are remembered as lost", Coin(all(&b)).to_f64()))
 }
 
 /// The drawings came from another game and were asked for other sizes there. One that stops
@@ -700,9 +775,14 @@ fn coin_goes_round() -> Result<String, String> {
         let (then, still) = (was[w].still.to_f64(), now[w].still.to_f64());
         if still > A_TRIFLE * all && still > then { return Err(format!("coin gets stuck: {still:.0} of {all:.0} pounds have not moved for a year and belong to {}; a year ago it was {then:.0}", super::coin::in_words(w))); }
     }
+    // Whoever is no more is out of the books within a year and a day, and a few weeks. Before that there are those whose customers have still to pay.
+    let gone = |longer_than: i32| world::over::left(world.books(), world.board(), world.today(), longer_than);
+    let (never, soon) = (gone(world::books::A_YEAR_AND_A_DAY + 21), gone(60));
+    if never.who > 0 { return Err(format!("{} who have been gone for more than a year still have {} purses, {} stores and {} promises, with {:.0} pounds", never.who, never.purses, never.stores, never.promises, never.coin.to_f64())); }
+    if soon.coin.to_f64() > 0.01 * all { return Err(format!("{:.0} of {all:.0} pounds lie with {} who have been gone for two months", soon.coin.to_f64(), soon.who)); }
     let [there, owned, busy] = yards(&world);
     if there == 0 || owned < there || busy == 0 { return Err(format!("of {there} menders' yards {owned} have masters and {busy} have had orders")); }
-    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {there} menders' yards have masters, {busy} of them had work", 100.0 * now.stuck() / all))
+    Ok(format!("{:.1} in 100 of all coin has not moved for a year where it should; {there} menders' yards have masters, {busy} of them had work; {} who have been gone for two months wait for {} promises", 100.0 * now.stuck() / all, soon.who, soon.promises))
 }
 
 /// On the first morning nearly every small shop is some family's, who give it their hours; within some weeks they have taken coin home from it. A shop whose
