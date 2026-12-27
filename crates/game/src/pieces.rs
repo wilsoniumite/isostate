@@ -9,7 +9,10 @@
 //!
 //! Each kept thing is one file. It names its pieces in their order and holds those that were
 //! new. A file is never changed. When its thing is thrown away it stays as a remnant for as
-//! long as anything else needs a piece out of it.
+//! long as anything else needs a piece out of it. A few pieces would so keep a whole file, and
+//! three hundred files a disc: 69 GB lay on Stella's on 26 December 2026, of which 1 was needed.
+//! So where the greater part of a remnant is needed by nothing, the rest of it is gathered into
+//! a new file together with that of others, and the remnant goes.
 
 use crate::HistoryId;
 use crate::paper::{cannot, version, whole};
@@ -59,8 +62,13 @@ pub(crate) enum What {
 struct Piece(u64, u64);
 
 /// Where a piece lies: in which file, how far behind its head, how long, squeezed and not.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Place { file: u32, at: u64, squeezed: u32, long: u32 }
+
+/// Where all pieces of a kept thing lie, in their order, and the files they lie in: where each
+/// is and where its pieces begin.
+#[derive(PartialEq)]
+struct Lies { path: PathBuf, long: u64, mark: u64, places: Vec<Place>, files: BTreeMap<u32, (PathBuf, u64)> }
 
 #[derive(Serialize, Deserialize)]
 struct Head {
@@ -78,6 +86,8 @@ struct Kept {
     path: PathBuf,
     /// None once the thing was thrown away.
     label: Option<Label>,
+    /// What it was put there for, thrown away or not.
+    was: Label,
     mark: u64,
     long: u64,
     order: Vec<Piece>,
@@ -86,7 +96,12 @@ struct Kept {
     bytes: u64,
 }
 
-pub(crate) struct Heap { folder: PathBuf, inside: Mutex<Inside> }
+pub(crate) struct Heap {
+    folder: PathBuf,
+    inside: Mutex<Inside>,
+    /// Held by whoever takes files away or needs them all to stay for a while.
+    files_stay: Mutex<()>,
+}
 
 #[derive(Default)]
 struct Inside { files: BTreeMap<u32, Kept>, places: BTreeMap<Piece, Place>, next: u32 }
@@ -118,7 +133,7 @@ impl Heap {
         for f in files.values_mut() {
             if !f.order.iter().all(|p| places.contains_key(p)) { f.label = None; }
         }
-        Heap { folder, inside: Mutex::new(inside) }
+        Heap { folder, inside: Mutex::new(inside), files_stay: Mutex::new(()) }
     }
 
     /// Everything here goes into a folder beside this one, whole and unread, and the heap begins
@@ -191,65 +206,114 @@ impl Heap {
     }
 
     pub fn get(&self, label: &Label) -> Result<Vec<u8>, Unreadable> {
-        // Only where everything lies is looked up under the lock; the disc is read without.
-        let (long, mark, places, paths) = {
-            let inside = self.lock();
-            let kept = inside.files.values().find(|f| f.label.as_ref() == Some(label)).ok_or_else(|| Unreadable(format!("{} was never kept", name_of(label))))?;
-            let places: Option<Vec<Place>> = kept.order.iter().map(|p| inside.places.get(p).copied()).collect();
-            let places = places.ok_or_else(|| cannot(&kept.path, "a piece is missing"))?;
-            let paths: BTreeMap<u32, (PathBuf, u64)> =
-                places.iter().map(|p| p.file).collect::<BTreeSet<u32>>().into_iter().filter_map(|n| inside.files.get(&n).map(|f| (n, (f.path.clone(), f.body_at)))).collect();
-            (kept.long, kept.mark, places, paths)
-        };
-        let mut open: BTreeMap<u32, (File, u64)> = BTreeMap::new();
-        for (n, (path, body_at)) in &paths { open.insert(*n, (File::open(path).map_err(|e| cannot(path, e))?, *body_at)); }
-        let mut out = vec![0u8; long as usize];
-        let mut rest = &mut out[..];
-        let mut squeezed = Vec::new();
-        for p in &places {
-            let path = paths.get(&p.file).map_or(self.folder.as_path(), |f| f.0.as_path());
-            let (file, body_at) = open.get_mut(&p.file).ok_or_else(|| cannot(path, "a piece is missing"))?;
-            squeezed.resize(p.squeezed as usize, 0);
-            file.seek(SeekFrom::Start(*body_at + p.at)).and_then(|_| file.read_exact(&mut squeezed)).map_err(|e| cannot(path, e))?;
-            let (to, after) = std::mem::take(&mut rest).split_at_mut_checked(p.long as usize).ok_or_else(|| cannot(path, "damaged"))?;
-            rest = after;
-            let n = lz4_flex::block::decompress_into(&squeezed, to).map_err(|e| cannot(path, e))?;
-            if n != to.len() { return Err(cannot(path, "damaged")); }
+        // Only where everything lies is looked up under the lock; the disc is read without. So
+        // a piece can be gathered into another file in the meantime, and is looked for again.
+        let mut lies = self.lies(label)?;
+        loop {
+            let why = match put_together(label, &lies) {
+                Ok(bytes) => return Ok(bytes),
+                Err(why) => why,
+            };
+            let now = self.lies(label)?;
+            if now == lies { return Err(why); }
+            lies = now;
         }
-        if !rest.is_empty() || fingerprint(&out) != mark { return Err(Unreadable(format!("{} did not come back as it was", name_of(label)))); }
-        Ok(out)
     }
 
-    /// Throws away whatever is not to stay, and every remnant that nothing needs any more.
-    pub fn only(&self, stays: impl Fn(&Label) -> bool) {
-        let mut inside = self.lock();
-        let Inside { files, places, .. } = &mut *inside;
-        let mut any = false;
-        for f in files.values_mut() {
-            if f.label.as_ref().is_some_and(|l| !stays(l)) {
-                f.label = None;
-                any = true;
-                let rest = f.path.with_extension("rest");
-                if fs::rename(&f.path, &rest).is_ok() { f.path = rest; }
-            }
-        }
-        if !any { return; }
-        let needed: BTreeSet<Piece> = files.values().filter(|f| f.label.is_some()).flat_map(|f| f.order.iter().copied()).collect();
-        files.retain(|number, f| {
-            let stays = f.label.is_some() || f.here.iter().any(|p| needed.contains(p)) || fs::remove_file(&f.path).is_err();
-            if !stays {
-                for p in &f.here {
-                    if places.get(p).is_some_and(|at| at.file == *number) { places.remove(p); }
+    fn lies(&self, label: &Label) -> Result<Lies, Unreadable> {
+        let inside = self.lock();
+        let kept = inside.files.values().find(|f| f.label.as_ref() == Some(label)).ok_or_else(|| Unreadable(format!("{} was never kept", name_of(label))))?;
+        let places: Option<Vec<Place>> = kept.order.iter().map(|p| inside.places.get(p).copied()).collect();
+        let places = places.ok_or_else(|| cannot(&kept.path, "a piece is missing"))?;
+        let files = places.iter().map(|p| p.file).collect::<BTreeSet<u32>>().into_iter().filter_map(|n| inside.files.get(&n).map(|f| (n, (f.path.clone(), f.body_at)))).collect();
+        Ok(Lies { path: kept.path.clone(), long: kept.long, mark: kept.mark, places, files })
+    }
+
+    /// Throws away whatever is not to stay, and every remnant that nothing needs any more. Only
+    /// the thread that puts may do this.
+    pub fn only(&self, stays: impl Fn(&Label) -> bool) -> io::Result<()> {
+        let _files = self.files_stay.lock().unwrap_or_else(|e| e.into_inner());
+        {
+            let mut inside = self.lock();
+            let mut any = false;
+            for f in inside.files.values_mut() {
+                if f.label.as_ref().is_some_and(|l| !stays(l)) {
+                    f.label = None;
+                    any = true;
+                    let rest = f.path.with_extension("rest");
+                    if fs::rename(&f.path, &rest).is_ok() { f.path = rest; }
                 }
             }
-            stays
-        });
+            if !any { return Ok(()); }
+            inside.sweep();
+        }
+        self.gather()
+    }
+
+    /// Writes what is still needed of the emptiest remnants into one new file, and throws them
+    /// away. Nothing is written twice before as much again has become free.
+    fn gather(&self) -> io::Result<()> {
+        let (moves, from, label) = {
+            let inside = self.lock();
+            let needed = inside.needed();
+            let mut moves: Vec<(Piece, Place)> = Vec::new();
+            let mut from: BTreeMap<u32, (PathBuf, u64)> = BTreeMap::new();
+            let mut label = None;
+            for (&number, f) in inside.files.iter().filter(|(_, f)| f.label.is_none()) {
+                let lives: Vec<(Piece, Place)> = f.here.iter().filter(|p| needed.contains(p)).filter_map(|p| inside.places.get(p).filter(|at| at.file == number).map(|at| (*p, *at))).collect();
+                if lives.is_empty() || 2 * lives.iter().map(|(_, at)| at.squeezed as u64).sum::<u64>() > f.bytes { continue; }
+                moves.extend(lives);
+                from.insert(number, (f.path.clone(), f.body_at));
+                label = Some(f.was);
+            }
+            (moves, from, label)
+        };
+        let Some(label) = label else { return Ok(()) };
+        let head = Head {
+            version: version().to_string(),
+            label,
+            mark: 0,
+            long: 0,
+            order: Vec::new(),
+            here: moves.iter().map(|(p, at)| (*p, at.squeezed, at.long)).collect(),
+        };
+        let number = { let mut inside = self.lock(); inside.next += 1; inside.next };
+        let path = self.folder.join(format!("{number:06}-gathered.rest"));
+        let written = to_bytes(&head);
+        whole(&path, |to| {
+            to.write_all(&MAGIC)?;
+            to.write_all(&(written.len() as u32).to_le_bytes())?;
+            to.write_all(&written)?;
+            let mut open: Option<(u32, File, u64)> = None;
+            let mut squeezed = Vec::new();
+            // They come file by file, in the order of the files.
+            for (_, at) in &moves {
+                if open.as_ref().is_none_or(|o| o.0 != at.file) {
+                    let (path, body_at) = from.get(&at.file).ok_or(io::ErrorKind::NotFound)?;
+                    open = Some((at.file, File::open(path)?, *body_at));
+                }
+                let Some((_, file, body_at)) = &mut open else { continue };
+                squeezed.resize(at.squeezed as usize, 0);
+                file.seek(SeekFrom::Start(*body_at + at.at))?;
+                file.read_exact(&mut squeezed)?;
+                to.write_all(&squeezed)?;
+            }
+            Ok(())
+        })?;
+        let body_at = MAGIC.len() as u64 + 4 + written.len() as u64;
+        let bytes = body_at + moves.iter().map(|(_, at)| at.squeezed as u64).sum::<u64>();
+        let mut inside = self.lock();
+        for (p, _) in &moves { inside.places.remove(p); }
+        inside.enter(path, head, body_at, bytes, false);
+        inside.sweep();
+        Ok(())
     }
 
     /// Puts every file into another folder as well. They never change, so where the disc
     /// allows it both folders share the same bytes.
     pub fn copy_to(&self, folder: &Path) -> io::Result<()> {
         fs::create_dir_all(folder)?;
+        let _files = self.files_stay.lock().unwrap_or_else(|e| e.into_inner());
         let paths: Vec<PathBuf> = self.lock().files.values().map(|f| f.path.clone()).collect();
         for from in paths {
             let Some(name) = from.file_name() else { continue };
@@ -262,6 +326,27 @@ impl Heap {
     }
 }
 
+/// Reads all pieces of a kept thing and lays them one behind the other.
+fn put_together(label: &Label, lies: &Lies) -> Result<Vec<u8>, Unreadable> {
+    let mut open: BTreeMap<u32, (File, u64)> = BTreeMap::new();
+    for (n, (path, body_at)) in &lies.files { open.insert(*n, (File::open(path).map_err(|e| cannot(path, e))?, *body_at)); }
+    let mut out = vec![0u8; lies.long as usize];
+    let mut rest = &mut out[..];
+    let mut squeezed = Vec::new();
+    for p in &lies.places {
+        let path = lies.files.get(&p.file).map_or(lies.path.as_path(), |f| f.0.as_path());
+        let (file, body_at) = open.get_mut(&p.file).ok_or_else(|| cannot(path, "a piece is missing"))?;
+        squeezed.resize(p.squeezed as usize, 0);
+        file.seek(SeekFrom::Start(*body_at + p.at)).and_then(|_| file.read_exact(&mut squeezed)).map_err(|e| cannot(path, e))?;
+        let (to, after) = std::mem::take(&mut rest).split_at_mut_checked(p.long as usize).ok_or_else(|| cannot(path, "damaged"))?;
+        rest = after;
+        let n = lz4_flex::block::decompress_into(&squeezed, to).map_err(|e| cannot(path, e))?;
+        if n != to.len() { return Err(cannot(path, "damaged")); }
+    }
+    if !rest.is_empty() || fingerprint(&out) != lies.mark { return Err(Unreadable(format!("{} did not come back as it was", name_of(label)))); }
+    Ok(out)
+}
+
 /// The same file under a second name, or a copy where that cannot be done.
 pub(crate) fn share(from: &Path, to: &Path) -> io::Result<()> {
     if fs::exists(to)? { return Ok(()); }
@@ -269,6 +354,25 @@ pub(crate) fn share(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 impl Inside {
+    /// Every piece of what has not been thrown away.
+    fn needed(&self) -> BTreeSet<Piece> { self.files.values().filter(|f| f.label.is_some()).flat_map(|f| f.order.iter().copied()).collect() }
+
+    /// Throws away the remnants out of which nothing is needed.
+    fn sweep(&mut self) {
+        let needed = self.needed();
+        let Inside { files, places, .. } = self;
+        files.retain(|number, f| {
+            let has = |p: &Piece| needed.contains(p) && places.get(p).is_some_and(|at| at.file == *number);
+            let stays = f.label.is_some() || f.here.iter().any(has) || fs::remove_file(&f.path).is_err();
+            if !stays {
+                for p in &f.here {
+                    if places.get(p).is_some_and(|at| at.file == *number) { places.remove(p); }
+                }
+            }
+            stays
+        });
+    }
+
     fn enter(&mut self, path: PathBuf, head: Head, body_at: u64, bytes: u64, kept: bool) {
         let number = path.file_name().and_then(|n| n.to_str()).and_then(|n| n.get(..6)).and_then(|n| n.parse().ok()).unwrap_or(self.next + 1);
         self.next = self.next.max(number);
@@ -279,7 +383,7 @@ impl Inside {
         }
         let here = head.here.iter().map(|h| h.0).collect();
         let label = kept.then_some(head.label);
-        self.files.insert(number, Kept { path, label, mark: head.mark, long: head.long, order: head.order, here, body_at, bytes });
+        self.files.insert(number, Kept { path, label, was: head.label, mark: head.mark, long: head.long, order: head.order, here, body_at, bytes });
     }
 }
 
@@ -345,4 +449,37 @@ fn piece_of(bytes: &[u8]) -> Piece {
     }
     for b in eights.remainder() { h = (h.rotate_left(5) ^ *b as u64).wrapping_mul(0x9fb2_1c65_1e98_df25); }
     Piece(fingerprint(bytes), h ^ (h >> 32))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Something that changes a little every day, kept every day, of which only every tenth
+    /// stays: what is gone gives its room back, and what stays comes back as it was.
+    #[test]
+    fn what_is_thrown_away_gives_its_room_back() {
+        let folder = std::env::temp_dir().join(format!("isolated-state-smoke-heap-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let label = |day: i32| Label { what: What::Year, history: HistoryId(0), course: 1, lived: Day(day) };
+        let noise = |n: u64, much: u64| (0..much / 8).flat_map(move |i| key_of("noise").and(n).and(i).0.to_le_bytes());
+        let mut now: Vec<u8> = noise(0, 8 << 20).collect();
+        let mut kept: BTreeMap<i32, Vec<u8>> = BTreeMap::new();
+        let mut heap = Heap::open(folder.clone());
+        for day in 1..=60 {
+            let at = key_of("where").and(day as u64).0 as usize % (now.len() - (1 << 20));
+            now.splice(at..at + (1 << 20), noise(day as u64, 1 << 20));
+            heap.put(label(day), &now).unwrap();
+            kept.insert(day, now.clone());
+            kept.retain(|&d, _| d == day || d % 10 == 0);
+            heap.only(|l| kept.contains_key(&l.lived.0)).unwrap();
+            if day % 7 == 0 { heap = Heap::open(folder.clone()); }
+            for (&d, was) in &kept { assert!(heap.get(&label(d)).unwrap() == *was, "day {d} on day {day}"); }
+            let needed: u64 = { let inside = heap.lock(); let needed = inside.needed(); inside.places.iter().filter(|(p, _)| needed.contains(p)).map(|(_, at)| at.squeezed as u64).sum() };
+            assert!(heap.room() < 2 * needed + (1 << 20), "{} bytes on day {day}, of which {needed} are needed", heap.room());
+        }
+        let on_disc: u64 = fs::read_dir(&folder).unwrap().map(|e| e.unwrap().metadata().unwrap().len()).sum();
+        assert_eq!(on_disc, heap.room());
+        fs::remove_dir_all(&folder).unwrap();
+    }
 }

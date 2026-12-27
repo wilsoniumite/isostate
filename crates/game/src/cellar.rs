@@ -16,8 +16,8 @@
 //! The first three are the game. The rest only makes it quick: without it the years are
 //! lived again from the beginning and come out the same.
 //!
-//! **Room.** A grown region takes some tens of millions of bytes a year, though every piece
-//! of it is written only once. When a game takes more than [`MOST_ROOM`], single years
+//! **Room.** A grown region takes much: 0.6 to 0.8 GB a year from 1843 to 1853 in a game of
+//! Stella's, though every piece of it is written only once. When a game takes more than [`MOST_ROOM`], single years
 //! older than the last ten go, first those that no history of the game leads through, then
 //! those whose neighbours stand closest, so that what is left stays evenly spread. Such a
 //! year can still be looked at, as of its day, in the next one that was kept.
@@ -45,7 +45,8 @@ use world::{Ground, World};
 use crate::inside::lock;
 
 /// Bytes on the disc that one game may take before it lets go of single years. A guess at
-/// what a player does not mind; how much a grown region really takes is not known yet.
+/// what a player does not mind. A grown region fills it with eleven years, so of the time
+/// before the late years hardly any but the first state is left.
 const MOST_ROOM: u64 = 8 << 30;
 /// Years that are never thinned out, because one looks back at them most.
 const LATE_YEARS: i32 = 10;
@@ -269,8 +270,7 @@ pub(crate) fn mind(cellar: Arc<Cellar>, jobs: Receiver<Job>) {
                 // The planet is written before the first sheet, and only then is its mark known.
                 front.planet_mark = cellar.planet_mark();
                 let written = write_sheet(&cellar.folder, &front, &sheet);
-                if written.is_ok() { clear_away(&cellar.heap, root, &sheet.histories); }
-                written
+                written.and_then(|_| clear_away(&cellar.heap, root, &sheet.histories))
             }
             Job::Settle(done) => {
                 let _ = done.send(());
@@ -326,7 +326,7 @@ impl Cellar {
 }
 
 /// Throws away what is out of date, and thins out old years when there is no room.
-fn clear_away(heap: &Heap, root: u64, histories: &[History]) {
+fn clear_away(heap: &Heap, root: u64, histories: &[History]) -> io::Result<()> {
     let labels = heap.labels();
     // Of the states in which a history was left, and of its records, the last one counts. A
     // record stays even when its last edits were taken back: its earlier years are still true.
@@ -339,7 +339,10 @@ fn clear_away(heap: &Heap, root: u64, histories: &[History]) {
         What::Left => last.get(&(l.what, l.history)) != Some(l) || !alive(l),
         What::Record => last.get(&(l.what, l.history)) != Some(l) || !of_the_game(l),
     };
-    let mut gone: BTreeSet<Label> = labels.iter().filter(|l| stale(l)).copied().collect();
+    let gathered = heap.only(|l| !stale(l));
+    // Only what is left now says whether there is room.
+    let labels = heap.labels();
+    let mut gone: BTreeSet<Label> = BTreeSet::new();
     let room = heap.room();
     if room > MOST_ROOM {
         let years: Vec<Label> = labels.iter().filter(|l| l.what == What::Year).copied().collect();
@@ -351,7 +354,8 @@ fn clear_away(heap: &Heap, root: u64, histories: &[History]) {
             gone.extend(orphans);
         }
     }
-    if !gone.is_empty() { heap.only(|l| !gone.contains(l)); }
+    // On a full disc nothing can be gathered, and then it helps all the more to throw away.
+    heap.only(|l| !gone.contains(l)).and(gathered)
 }
 
 /// The years that are missed least: those whose neighbours before and after stand closest
