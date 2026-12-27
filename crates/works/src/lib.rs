@@ -174,9 +174,11 @@ pub struct Works {
     pub(crate) by_town: Vec<Vec<WorksId>>,
     #[serde(skip)]
     pub(crate) dug: mine::Workings,
-    /// What all ask who look about today, while they do.
+    /// What all ask who look about today, while they do; and what of it is as true tomorrow.
     #[serde(skip)]
     pub(crate) overview: Option<std::sync::Arc<overview::Overview>>,
+    #[serde(skip)]
+    pub(crate) outcrops: overview::Outcrops,
     /// Stretches of river with a mill on them, and how much of their power is taken.
     #[serde(skip)]
     pub(crate) mills: Vec<(ReachId, board::MillLine)>,
@@ -514,12 +516,13 @@ impl Part for Works {
 
         // The few whose day it is look at everybody else, and only then does any of them do
         // anything.
-        self.overview = Some(base::timed!("act/works/overview", std::sync::Arc::new(overview::Overview::of(self, look))));
+        let known = std::mem::take(&mut self.outcrops);
+        self.overview = Some(base::timed!("act/works/overview", std::sync::Arc::new(overview::Overview::of(self, look, known))));
         let all: &Works = self;
         let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| { let _step = base::watch!("act/works/large decisions"); (*id, year::look(all, look, *id)) }).collect();
         let founders = { let _step = base::watch!("act/works/who looks about"); found::who_looks(all, look) };
         let found: Vec<found::Found> = founders.par_iter().map(|f| { let _step = base::watch!("act/works/a founder looks about"); found::look_about(all, look, *f) }).collect::<Vec<_>>().into_iter().flatten().collect();
-        self.overview = None;
+        self.outcrops = self.overview.take().and_then(std::sync::Arc::into_inner).map(overview::Overview::outcrops).unwrap_or_default();
         base::timed!("act/works/plans read again", self.read_again(look, tray));
         for (id, steps) in steps {
             let _step = base::watch!("act/works/large decisions carried out");
