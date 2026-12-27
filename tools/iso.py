@@ -15,37 +15,41 @@ THREADS = int(os.environ.get('ISO_THREADS', os.cpu_count() or 8))
 for out in (sys.stdout, sys.stderr): out.reconfigure(encoding='utf-8', errors='replace', line_buffering=True)
 
 COUNTRIES = """
-How a country is called:  PLANET[KIND][/WIDExTALL][@YEAR][:LUCK][+YEARS]
-  7         planet 7, half settled in 1750, the region that the planet offers cut to 120 by 160 km, luck 1, for as long as the tool lives countries
+How a country is called: its planet, and behind that in any order what is not as usual
+  7         planet 7, coarse, half settled in 1750, the region that the planet offers cut to 120 by 160 km, luck 1, for as long as the tool lives countries
   5:3       with luck 3                 5s        settled (full land)         7n        new land, with settlers who come by sea
   5@1900    begun in 1900               5/60x80   a smaller region            5:1+12    for twelve years
-  c         the cool country with poor soil: planet 5 at 48,-20 (cs, c:2 and so on)
-  21        Averil, whole and at full size, like every planet from 20 on
+  c         the cool country with poor soil: planet 5 at 48,-20               1w        the whole region, of a planet that is not coarse
 """
 
 
 class Country:
     def __init__(self, name, years=5):
-        m = re.fullmatch(r'(c|\d+)([sn]?)(?:/(\d+)x(\d+))?(?:@(\d{4}))?(?::(\d+))?(?:\+(\d+))?', name)
-        if not m: sys.exit(f'no such country: {name}\n{COUNTRIES}')
-        planet, self.kind, wide, tall, year, luck, self_years = m.groups()
+        if not re.fullmatch(r'(c|\d+)([snw]|/\d+x\d+|@\d{4}|:\d+|\+\d+)*', name): sys.exit(f'no such country: {name}\n{COUNTRIES}')
+        one = lambda what: (re.findall(what, name) or [None])[-1]
+        planet, self.kind, (wide, tall), year, luck, own = one(r'^(?:c|\d+)'), one('[sn]') or '', one(r'/(\d+)x(\d+)') or (None, None), one(r'@(\d+)'), one(r':(\d+)'), one(r'\+(\d+)')
         self.cool, self.planet = planet == 'c', 5 if planet == 'c' else int(planet)
-        self.whole = self.planet >= 20 and not wide
+        self.whole = 'w' in name
         self.cut = (int(wide or 120), int(tall or 160))
-        self.start, self.luck, self.years = int(year or 1750), int(luck or 1), int(self_years or years)
-        self.key = re.sub(r'\+\d+$', '', name)
-        if not luck: self.key += ':1'
+        self.start, self.luck, self.years = int(year or 1750), int(luck or 1), int(own or years)
+        self.key = re.sub(r'[+:]\d+', '', name) + f':{self.luck}'
         self.file = re.sub(r'[^\w]', '-', self.key)
 
     def ground(self):
         """What has to be on the shelf before several programs ask for it at once."""
-        return ['--number', str(self.planet)] + ([] if self.planet >= 20 else ['--quick'])
+        return ['--number', str(self.planet)] + ([] if self.whole else ['--quick'])
 
     def args(self):
         a = self.ground() + ['--before', '0', '--from', str(self.start), '--to', str(self.start + self.years), '--luck', str(self.luck), '--shelf', SHELF]
         if self.cool: a += ['--region', '48,-20,%d,%d' % self.cut]
-        elif not self.whole: a += ['--cut', '%d,%d' % self.cut]
+        elif not self.whole or '/' in self.key: a += ['--cut', '%d,%d' % self.cut]
         return a + {'': [], 's': ['--start', 'settled'], 'n': ['--start', 'new', '--settlers']}[self.kind]
+
+
+def name_of(exe):
+    """What a program is called: the name it was proven under, or that of its file."""
+    file = os.path.splitext(os.path.basename(exe))[0]
+    return os.path.basename(os.path.dirname(exe)) if file == 'iso-run' else file
 
 
 def program(which):

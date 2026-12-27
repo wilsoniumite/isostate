@@ -1,10 +1,9 @@
 """alike.py OLD NEW COUNTRY ...: the work behind alike.sh, which says what it is for."""
 import csv, os, sys
-from iso import PROOFS, Country, Queue, last_words, planets, program, sheet
+from iso import PROOFS, Country, Queue, last_words, name_of, planets, program, sheet
 old, new = program(sys.argv[1]), program(sys.argv[2])
 countries = [Country(c) for c in sys.argv[3:]]
-name = lambda exe: os.path.basename(os.path.dirname(exe)) if os.path.basename(exe).startswith('iso-run') else os.path.splitext(os.path.basename(exe))[0]
-FOLDER = f'{PROOFS}/alike/{name(old)}-{name(new)}-{os.getpid()}'
+FOLDER = f'{PROOFS}/alike/{name_of(old)}-{name_of(new)}-{os.getpid()}'
 queue = Queue(); planets(new, countries)
 for c in sorted(countries, key=lambda c: -c.years):
     for who, exe in (('old', old), ('new', new)): queue.live(exe, c, f'{FOLDER}/{who}', ['--marks'])
@@ -28,6 +27,7 @@ def parts(a, b, which):
     return first, [k[1] for k in apart if k[0] == first], sorted({k[1] for k in apart}), len({k[1] for k in both})
 
 
+def years(n): return f'{n} year' + 's' * (n != 1)
 def few(list, most=8): return ', '.join(list[:most]) + (f' and {len(list) - most} more' if len(list) > most else '')
 def month(m): return f'{MONTHS[int(m[5:]) - 1]} {m[:4]}'
 
@@ -37,18 +37,18 @@ def verdict(c):
     if not a or not b: return 'NOTHING TO COMPARE', f"the {'new' if a else 'old'} program came to nothing: {last_words(FOLDER + ('/new' if a else '/old'), c)}"
     ta, tb = told('old', c), told('new', c)
     same = next((i for i, (x, y) in enumerate(zip(a, b)) if x['fingerprint'] != y['fingerprint']), min(len(a), len(b)))
-    if len(a) != len(b) and same == min(len(a), len(b)): return 'ANOTHER HISTORY', f'the same to the bit for {same} years, and then one of them stopped: old {last_words(FOLDER + "/old", c)}; new {last_words(FOLDER + "/new", c)}'
+    if len(a) != len(b) and same == min(len(a), len(b)): return 'ANOTHER HISTORY', f'the same to the bit for {years(same)}, and then one of them stopped: old {last_words(FOLDER + "/old", c)}; new {last_words(FOLDER + "/new", c)}'
     apart = parts(ta, tb, 0) if ta is not None and tb is not None else None
     if same == len(a):
-        return 'THE SAME TO THE BIT', f'{same} years, {a[-1]["fingerprint"]}' + (f'; but the record tells otherwise of it, from {month(apart[0])} on: {few(apart[2])}' if apart else '')
+        return 'THE SAME TO THE BIT', f'{years(same)}, {a[-1]["fingerprint"]}' + (f'; but the record tells otherwise of it, from {month(apart[0])} on: {few(apart[2])}' if apart else '')
     if ta is None or tb is None: return 'NOT THE SAME BYTES', f'from {a[same]["year"]} on. An older program has no second mark, so nobody can say whether it is only kept otherwise'
     only = {k[1] for k in ta} ^ {k[1] for k in tb}
     besides = f'. Figures that one of them does not have: {few(sorted(only))}' if only else ''
-    if not apart: return 'THE SAME AS FAR AS ANYTHING IS TOLD, KEPT OTHERWISE', f'{len(a)} years, {len(ta)} figures and months{besides}'
+    if not apart: return 'THE SAME AS FAR AS ANYTHING IS TOLD, KEPT OTHERWISE', f'{years(len(a))}, {len(ta)} figures and months{besides}'
     coarse = parts(ta, tb, 1)
-    if not coarse: return 'THE SAME AS FAR AS ANYTHING IS TOLD, KEPT OTHERWISE', f'{len(a)} years; and numbered otherwise: every town and the region say the same, and single families, works, fields or ways do not, from {month(apart[0])} on: {few(apart[1])}{besides}'
-    # A figure that is measured in another way differs from the first month to the last while all others agree.
-    return 'ANOTHER HISTORY', f'from {month(coarse[0])} on, first in {len(coarse[1])} of {coarse[3]} figures: {few(coarse[1])}{besides}' + (f'. In all the time in no others than these: were they only measured otherwise?' if len(coarse[2]) < 12 else '')
+    if not coarse: return 'THE SAME AS FAR AS ANYTHING IS TOLD, KEPT OTHERWISE', f'{years(len(a))}; and numbered otherwise: every town and the region say the same, and single families, works, fields or ways do not, from {month(apart[0])} on: {few(apart[1])}{besides}'
+    # Where a figure is only measured in another way, it alone differs, however long one looks.
+    return 'ANOTHER HISTORY', f'from {month(coarse[0])} on, first in {len(coarse[1])} of {coarse[3]} figures: {few(coarse[1])}; until the end in {len(coarse[2])}{besides}'
 
 
 worst = 0
