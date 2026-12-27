@@ -279,8 +279,19 @@ impl Common {
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
     }
-    /// A load that has been handed to the carriers takes its place among the others at once: the page of a good asks for them in the evening too.
-    pub fn is_sent(&mut self, load: Load) { let at = self.loads.partition_point(|l| l.key() < load.key()); self.loads.insert(at, load); }
+    /// Loads that have been handed to the carriers take their places among the others at once: the page of a good asks for them in the evening too.
+    /// All of a day together, since the list holds what has been under way for months.
+    pub fn are_sent(&mut self, mut loads: Vec<Load>) {
+        if loads.is_empty() { return; }
+        loads.append(&mut self.loads);
+        loads.sort_by_key(Load::key);
+        self.loads = loads;
+    }
+    /// The place in the list of a load that goes from one town to another.
+    pub fn load_of(&self, from: TownId, to: TownId, good: GoodId, by: MerchantId, trip: u32) -> Option<usize> {
+        let first = self.loads.partition_point(|l| (l.to, l.good, l.from) < (to, good, from));
+        self.loads[first..].iter().take_while(|l| (l.to, l.good, l.from) == (to, good, from)).position(|l| (l.by, l.trip) == (by, trip)).map(|n| first + n)
+    }
     /// What a merchant who is at home in one town has heard of the loads that go to another, he who would send one that is so many weeks
     /// under way.
     ///

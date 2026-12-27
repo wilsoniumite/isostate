@@ -170,11 +170,16 @@ impl Trade {
 
     /// Things the houses of a day did to what all of them share.
     pub(crate) fn settle(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
+        self.common.are_sent(events.iter().filter_map(Event::load).collect());
+        self.settle_rest(look, events, tray);
+    }
+
+    /// The same when the loads have their places already. Nothing else that happens here asks for them.
+    fn settle_rest(&mut self, look: &Look, events: Vec<Event>, tray: &mut Tray) {
         for e in events {
             match e {
                 Event::Sent { load, way, tonnes } => {
                     let (from, to, good) = (load.from, load.to, load.good);
-                    self.common.is_sent(load);
                     let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
                     if let Some(leg) = self.common.as_reckoned(look, from, to, way.by, good) {
                         let (out, there) = if way.by == from { (true, to) } else { (false, from) };
@@ -198,9 +203,10 @@ impl Trade {
     }
 
     fn gather(&mut self, look: &Look, outs: Vec<Out>, tray: &mut Tray) {
+        self.common.are_sent(outs.iter().flat_map(|o| &o.events).filter_map(Event::load).collect());
         for out in outs {
             tray.join(out.tray);
-            self.settle(look, out.events, tray);
+            self.settle_rest(look, out.events, tray);
         }
     }
 
@@ -422,9 +428,9 @@ impl Trade {
                 (Some(Seat::House(at)), BookDone::Moved(_) | BookDone::Refused) if *tag < RUN => {
                     let moved = if let BookDone::Moved(a) = what { *a } else { Amount::NONE };
                     let h = &mut self.houses[at as usize];
-                    let meant = h.trips.iter().find(|t| t.id == *tag && !t.left).map(|t| t.amount);
+                    let short = h.trips.iter().find(|t| t.id == *tag && !t.left).filter(|t| moved < t.amount);
                     // What was not there to be sent has left no gate, and nobody hears of it.
-                    if meant.is_some_and(|m| moved < m) && let Some(n) = self.common.loads.iter().position(|l| (l.by, l.trip) == (id, *tag)) {
+                    if let Some(n) = short.and_then(|t| self.common.load_of(h.desks[t.from as usize].town, h.desks[t.to as usize].town, t.good, id, *tag)) {
                         if moved.is_some() { self.common.loads[n].much = moved.to_f64() as f32 } else { self.common.loads.remove(n); }
                     }
                     let Some(trip) = h.left(look, *tag, moved, &mut events) else { continue };
