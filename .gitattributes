@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+# New rows of both sides are kept: two builders who each add a treaty or an open point do not clash.
+TREATIES.md merge=union
+OPEN.md merge=union
