@@ -53,8 +53,8 @@ fn hands(look: &Look, links: &[(LinkId, bool)], km: f64, changes: u8) -> f64 {
     let mut load = 0.0f64;
     for l in links.iter().filter_map(|(l, _)| look.ways.links.get(*l)) {
         let Some(c) = on(l.kind) else { continue };
-        by_links += l.length_m / 1000.0;
-        hours += 2.0 * l.length_m / 1000.0 * crew(c) / (c.km_an_hour * c.carries_t);
+        by_links += l.to_go_m() / 1000.0;
+        hours += 2.0 * l.to_go_m() / 1000.0 * crew(c) / (c.km_an_hour * c.carries_t);
         load = load.max(c.load_hours_t);
     }
     // The rest goes over open ground.

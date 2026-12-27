@@ -81,7 +81,7 @@ const UNSEEN: Walked = Walked { corner: NOWHERE, cost: u64::MAX, along: 0.0, up:
 
 /// What a whole link takes, going from its first end to its second or back.
 pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
-    let km = l.length_m / 1000.0;
+    let km = l.to_go_m() / 1000.0;
     let waits: f64 = l.pieces.iter().map(|p| match p.what {
         PieceWhat::Ferry => FERRY_KM.value,
         PieceWhat::Ford => FORD_KM.value,

@@ -6,15 +6,17 @@
 //! drawn only when the way round by the others is a good deal longer. So the sea has a net
 //! as spare as that of the roads.
 
+use crate::boxes::Boxes;
 use crate::given::*;
 use crate::net::Strip;
 use crate::queue::Queue;
 use crate::relief::{BEYOND, CELL_M, Relief, WET};
 use crate::water::LONG_AGO;
-use crate::{NodeWhat, Water, Ways};
+use crate::{Link, NodeWhat, Piece, PieceWhat, Water, Ways};
 use base::geo::Bounds;
 use base::*;
-use land::Pond;
+use facts::Medium;
+use land::{Land, Pond};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 
@@ -114,6 +116,37 @@ pub(crate) fn lay_lanes(w: &mut Ways, relief: &Relief, kind: WayKindId, ports: &
         if link.boats.iter().all(|b| *b == 0) { continue; }
         w.add_link(link);
     }
+}
+
+/// Makes the open sea wider or narrower than the map has it ([`Ways::widen_sea`]): every lane is told which part of it runs
+/// farther than [`OFFSHORE_KM`] from land. Over to an islet or across a bay it is as far as before.
+pub(crate) fn widen(w: &mut Ways, land: &Land, times: f64) {
+    if times == 1.0 || !times.is_finite() || times <= 0.0 { return; }
+    const STEP_M: f64 = 500.0;
+    let off = OFFSHORE_KM.value * 1000.0;
+    let mut shore: Boxes<Spot> = Boxes::new(2_000.0);
+    for s in w.relief(land).shore() { shore.put(s, s); }
+    let at_sea = |w: &Ways, l: &Link| w.is_wild(l.kind) && w.kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Sea);
+    let lanes: Vec<LinkId> = w.links.iter().filter(|(_, l)| at_sea(w, l)).map(|l| l.0).collect();
+    for id in lanes {
+        let l = &w.links[id];
+        let n = (l.length_m / STEP_M).ceil().max(1.0) as usize;
+        let is_open = |k: usize| l.line.at((k as f64 + 0.5) / n as f64 * l.length_m).is_some_and(|(s, _)| shore.nearest(s, off, |c| Some(c.far(s))).is_none());
+        let open: Vec<bool> = (0..n).map(is_open).collect();
+        if !open.contains(&true) { continue; }
+        // From one end to the other, so that whatever cuts the lane in two later finds each piece in its place.
+        let mut pieces: Vec<Piece> = Vec::new();
+        let mut k = 0;
+        while k < n {
+            let to = (k..n).find(|j| open[*j] != open[k]).unwrap_or(n);
+            let along = |k: usize| (k as f64 / n as f64 * l.length_m) as f32;
+            let (what, high_m) = if open[k] { (PieceWhat::OpenSea, times as f32) } else { (PieceWhat::Level, 0.0) };
+            pieces.push(Piece { what, from_m: along(k), to_m: along(to), high_m, material: None, by: None });
+            k = to;
+        }
+        w.links[id].pieces = pieces;
+    }
+    w.joined_anew();
 }
 
 /// Can one come from a to b on the net in no more than so many metres?
