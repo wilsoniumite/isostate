@@ -37,7 +37,7 @@ pub struct ShoresAsk {
 /// One of the two lands.
 #[derive(Clone, Debug)]
 pub struct Shore {
-    /// A place on it, as far from the sea as any.
+    /// A place on it, as far as any from the sea and from the edge of the region.
     pub at: LatLon,
     pub km2: f64,
     /// So many square kilometres of level ground of the best soil under a sky for grain would bear as much as all of it.
@@ -328,7 +328,8 @@ fn closely(planet: &Planet, all: &Catalogue, ask: &ShoresAsk, middle: LatLon, [w
     let apart_km = lands[0].2.par_iter().map(|a| lands[1].2.iter().map(|b| a.far(*b)).fold(f64::INFINITY, f64::min)).reduce(|| f64::INFINITY, f64::min) / 1000.0;
     if apart_km < ask.apart_km || !apart_km.is_finite() { return None; }
     let shore = |(km2, dry, coast): &(f64, Vec<(u32, Spot)>, Vec<Spot>)| -> Shore {
-        let inland = dry.iter().step_by((dry.len() / 400).max(1)).map(|(p, s)| (coast.iter().map(|c| c.far(*s)).fold(f64::INFINITY, f64::min), *p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+        let edge = |s: &Spot| { let (x, y) = s.m(); (wide_km * 500.0 - x.abs()).min(tall_km * 500.0 - y.abs()) };
+        let inland = dry.iter().step_by((dry.len() / 400).max(1)).map(|(p, s)| (coast.iter().map(|c| c.far(*s)).fold(edge(s), f64::min), *p)).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
         let mut climates: BTreeMap<Climate, f64> = BTreeMap::new();
         for (p, _) in dry { *climates.entry(climate(&warmth_of(planet, *p as usize), &rain_of(planet, *p as usize))).or_default() += area(*p) / km2; }
         let mut climates: Vec<(Climate, f64)> = climates.into_iter().collect();

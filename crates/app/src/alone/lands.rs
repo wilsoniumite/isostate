@@ -42,7 +42,7 @@ use, and who and what goes over the sea.
         args.done()?;
         let mut world = run::begin(&setup)?;
         let mut lands = Lands::of(&world);
-        lands.how_full(&world);
+        lands.how_full(&world, &setup);
         if first { return Ok(()); }
         let mut sheet = String::from("year,land");
         for h in HEADS { let _ = write!(sheet, ",{}", h.0); }
@@ -163,7 +163,7 @@ impl Lands {
     fn name(&self, n: usize) -> &str { self.of.get(n).map_or("islands", |l| &l.1) }
 
     /// How the ground of each land lies, the best of it first, and whom what lies wild would feed.
-    fn how_full(&self, world: &World) {
+    fn how_full(&self, world: &World, setup: &Setup) {
         let (land, board) = (world.land(), world.board());
         let by_tract = self.by_tract(world);
         let feeds = world::almanac::feeds_by_tract(land, world.facts());
@@ -177,6 +177,11 @@ impl Lands {
             let km2: f64 = list.iter().map(|x| land.tracts[x.1].area_m2 as f64 / 1.0e6).sum();
             let lives: f64 = list.iter().filter_map(|x| board.live.get(x.1)).map(|l| (l[0] + l[1]) as f64).sum::<f64>();
             println!("\n{}: {km2:.0} km², would feed {whole:.0} people when all of it is held; {lives:.0} live in its country", self.name(n));
+            if n < self.of.len() {
+                let round = list.iter().fold(land.tracts[list[0].1].edge.bounds(), |b, x| { let o = land.tracts[x.1].edge.bounds(); geo::Bounds { lo: Spot::new(b.lo.x.min(o.lo.x), b.lo.y.min(o.lo.y)), hi: Spot::new(b.hi.x.max(o.hi.x), b.hi.y.max(o.hi.y)) } });
+                let (middle, km) = (setup.region.to_way(round.lo.toward(round.hi, 0.5), setup.planet.settings.radius_km).lat_lon(), |a: i32, b: i32| (b as f64 - a as f64) / geo::CM_IN_M / 1000.0);
+                println!("  alone it lies in --region {:.2},{:.2},{:.0},{:.0}", middle.lat, middle.lon, km(round.lo.x, round.hi.x) + 4.0, km(round.lo.y, round.hi.y));
+            }
             println!("  {:<18} {:>7} {:>7} {:>8} {:>8} {:>8} {:>8} {:>8} {:>8} {:>12} {:>14}", "part", "km2", "feeds", "plough", "grass", "common", "wood", "other", "wild", "nobody's", "wild would feed");
             let (mut so_far, mut part) = (0.0, [[0.0f64; 9]; 5]);
             for (_, id) in &list {
