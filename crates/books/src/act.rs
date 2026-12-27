@@ -314,6 +314,33 @@ fn draw(b: &mut Books, purse: PurseId, mut need: i64) {
     }
 }
 
+/// The other purses of whoever has this one. Not those of a bank: what lies in the till of a house three valleys away is its savers', and it
+/// asks for it by itself ([`savings_into`]).
+pub(crate) fn beside(b: &Books, purse: PurseId) -> impl Iterator<Item = PurseId> + '_ {
+    let owner = b.purses[purse].owner;
+    let list = if matches!(owner, Party::Bank(_)) { None } else { b.index.of(owner) };
+    list.into_iter().flat_map(|of| of.purses.iter().copied()).filter(move |p| *p != purse)
+}
+
+/// Brings up to so much into a purse out of the others of the same owner, savings and all.
+fn gather(b: &mut Books, purse: PurseId, mut need: i64) {
+    if need <= 0 { return; }
+    for other in beside(b, purse).collect::<Vec<_>>() {
+        if need <= 0 { return; }
+        need -= pay(b, other, purse, Coin(need)).0;
+    }
+}
+
+/// Pays what was promised. A debt is owed by somebody and not by one of his purses: the one that is named in it pays first, and what it is short of
+/// comes out of his others.
+fn pay_owed(b: &mut Books, from: PurseId, to: PurseId, most: Coin) -> Coin {
+    if most.0 > means(b, from) {
+        let short = most.0 - can_pay(b, from).0;
+        gather(b, from, short);
+    }
+    pay(b, from, to, most)
+}
+
 /// Pays as much of `most` as the purse can, savings and all.
 pub(crate) fn pay(b: &mut Books, from: PurseId, to: PurseId, most: Coin) -> Coin {
     if most.0 <= 0 {
@@ -610,7 +637,7 @@ fn end(b: &mut Books, id: DealId, day: Day) -> BookDone {
         Terms::Job { .. } | Terms::Lease { .. } | Terms::Dues { .. } | Terms::Supply { .. } => {
             let run = if matches!(deal.terms, Terms::Supply { .. }) { 0 } else { deal.asks(deal.days_run(day)) };
             let due = Coin(deal.behind.0 + run);
-            let paid = pay(b, from, to, due);
+            let paid = pay_owed(b, from, to, due);
             let deal = &mut b.deals[id];
             deal.behind = due - paid;
             if wait_for_wages(deal) { enter(b, id); } else { finish(b, id, day); }
@@ -663,6 +690,8 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
             let most = if coin >= owed { all } else { coin.0 };
             let short = most - means(b, from);
             draw(b, from, short);
+            let short = most - means(b, from);
+            gather(b, from, short);
             let can = most.min(means(b, from));
             let back = if can >= all { owed.0 } else { deal::without_interest(can, rate, run).min(owed.0) };
             let paid = pay(b, from, to, Coin(back + deal::interest(back, rate, run)));
@@ -685,7 +714,7 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
         }
         // Before its day or after it: whoever brings what he owes is rid of so much of it.
         Terms::Trust { owed, .. } => {
-            let paid = pay(b, from, to, coin.min(owed));
+            let paid = pay_owed(b, from, to, coin.min(owed));
             owe(b, id, -paid.0);
             crate::trust::paid_before(b, id, paid, day);
             if self::owed(&b.deals[id]) == 0 { finish(b, id, day); }
@@ -712,10 +741,10 @@ fn settle(b: &mut Books, id: DealId, coin: Coin, day: Day) -> BookDone {
             enter(b, id);
             paid
         }
-        Terms::Owned { .. } => pay(b, from, to, coin),
+        Terms::Owned { .. } => pay_owed(b, from, to, coin),
         Terms::Job { .. } | Terms::Lease { .. } | Terms::Dues { .. } | Terms::Supply { .. } => {
             let due = coin.min(deal.behind);
-            let paid = pay(b, from, to, due);
+            let paid = pay_owed(b, from, to, due);
             let deal = &mut b.deals[id];
             deal.behind -= paid;
             if deal.behind.is_none() { deal.missed = 0; }

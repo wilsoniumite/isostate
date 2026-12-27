@@ -17,6 +17,10 @@
 //!   short, whatever asks it to pay ([`BookAct::Pay`], a promise that falls due, a market
 //!   desk) draws on its savings first. Nobody has to fetch them beforehand. Banks are the
 //!   exception: they ask for their own coin at other banks by [`BookAct::Settle`].
+//! * **A debt is owed by somebody and not by one of his purses.** The purse that a promise names pays first, and what it is
+//!   short of comes out of the others of the same owner, whether the promise falls due by itself or is ended or settled. A
+//!   merchant's bill is made out in the town where he bought, and his coin lies at home. ([`BookAct::Pay`] and the market
+//!   desks take from the one purse that they are told, and a bank's tills each keep what they have.)
 //! * **What falls due by itself:** wages, rents, dues, loans, supplies and what savers
 //!   asked for in vain. **What does not:** the share of an owner. Only whoever runs a
 //!   thing knows how much of its coin is left over, so they pay it out themselves, by
