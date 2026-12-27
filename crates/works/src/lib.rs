@@ -77,6 +77,7 @@ mod mine;
 mod month;
 mod names;
 mod open;
+mod overview;
 mod page;
 mod premises;
 mod prospect;
@@ -173,6 +174,9 @@ pub struct Works {
     pub(crate) by_town: Vec<Vec<WorksId>>,
     #[serde(skip)]
     pub(crate) dug: mine::Workings,
+    /// What all ask who look about today, while they do.
+    #[serde(skip)]
+    pub(crate) overview: Option<std::sync::Arc<overview::Overview>>,
     /// Stretches of river with a mill on them, and how much of their power is taken.
     #[serde(skip)]
     pub(crate) mills: Vec<(ReachId, board::MillLine)>,
@@ -188,6 +192,8 @@ impl Works {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { open::open(look, opening, tray) }
 
+    /// Those that make a good in a town or are about to, and at an hour at which nobody looks about simply all that stand there: whoever asks looks at what each makes.
+    pub(crate) fn makers_in(&self, town: TownId, good: GoodId) -> &[WorksId] { self.overview.as_ref().map_or_else(|| self.works_in(town), |o| o.makers(town, good)) }
     pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
 
     /// What would pay in a town if it were made in earnest and does not at the prices of today, those with most coin in them first, in plain
@@ -508,10 +514,12 @@ impl Part for Works {
 
         // The few whose day it is look at everybody else, and only then does any of them do
         // anything.
+        self.overview = Some(base::timed!("act/works/overview", std::sync::Arc::new(overview::Overview::of(self, look))));
         let all: &Works = self;
         let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| { let _step = base::watch!("act/works/large decisions"); (*id, year::look(all, look, *id)) }).collect();
         let founders = { let _step = base::watch!("act/works/who looks about"); found::who_looks(all, look) };
         let found: Vec<found::Found> = founders.par_iter().map(|f| { let _step = base::watch!("act/works/a founder looks about"); found::look_about(all, look, *f) }).collect::<Vec<_>>().into_iter().flatten().collect();
+        self.overview = None;
         base::timed!("act/works/plans read again", self.read_again(look, tray));
         for (id, steps) in steps {
             let _step = base::watch!("act/works/large decisions carried out");
