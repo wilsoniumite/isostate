@@ -20,16 +20,21 @@ How a country is called: its planet, and behind that in any order what is not as
   5:3       with luck 3                 5s        settled (full land)         7n        new land, with settlers who come by sea
   5@1900    begun in 1900               5/60x80   a smaller region            5:1+12    for twelve years
   c         the cool country with poor soil: planet 5 at 48,-20               1w        the whole region, of a planet that is not coarse
+  h         the hot lands, whole: planet and region of Stella's long game of December 2026, for whatever only a large country shows (eight threads)
 """
+HOT = '''spacing_km=0.6805860839784145 land=0.5969230961799622 plates=12 plate_speed=1.512820515036583 hotspots=1.6556776762008667 islands=1.7912088632583618
+stiff_crust=0.8000000074505806 coal=4.615384638309479 ore=4.688644707202911 oil=4.4688645005226135'''.split()
+HOT_LANDS = '3.0076641931219275,-31.069624223617055,376.22712,289.83726'
 
 
 class Country:
     def __init__(self, name, years=5):
-        if not re.fullmatch(r'(c|\d+)([snw]|/\d+x\d+|@\d{4}|:\d+|\+\d+)*', name): sys.exit(f'no such country: {name}\n{COUNTRIES}')
+        if not re.fullmatch(r'(c|h|\d+)([snw]|/\d+x\d+|@\d{4}|:\d+|\+\d+)*', name): sys.exit(f'no such country: {name}\n{COUNTRIES}')
         one = lambda what: (re.findall(what, name) or [None])[-1]
-        planet, self.kind, (wide, tall), year, luck, own = one(r'^(?:c|\d+)'), one('[sn]') or '', one(r'/(\d+)x(\d+)') or (None, None), one(r'@(\d+)'), one(r':(\d+)'), one(r'\+(\d+)')
-        self.cool, self.planet = planet == 'c', 5 if planet == 'c' else int(planet)
-        self.whole = 'w' in name
+        planet, self.kind, (wide, tall), year, luck, own = one(r'^(?:c|h|\d+)'), one('[sn]') or '', one(r'/(\d+)x(\d+)') or (None, None), one(r'@(\d+)'), one(r':(\d+)'), one(r'\+(\d+)')
+        self.name, self.planet = planet, {'c': 5, 'h': 1}.get(planet) or int(planet)
+        self.whole = planet == 'h' or 'w' in name
+        self.threads = 8 if self.whole else 1
         self.cut = (int(wide or 120), int(tall or 160))
         self.start, self.luck, self.years = int(year or 1750), int(luck or 1), int(own or years)
         self.key = re.sub(r'[+:]\d+', '', name) + f':{self.luck}'
@@ -37,11 +42,12 @@ class Country:
 
     def ground(self):
         """What has to be on the shelf before several programs ask for it at once."""
-        return ['--number', str(self.planet)] + ([] if self.whole else ['--quick'])
+        return ['--number', str(self.planet)] + ([w for k in HOT for w in ('--set', k)] if self.name == 'h' else [] if self.whole else ['--quick'])
 
     def args(self):
         a = self.ground() + ['--before', '0', '--from', str(self.start), '--to', str(self.start + self.years), '--luck', str(self.luck), '--shelf', SHELF]
-        if self.cool: a += ['--region', '48,-20,%d,%d' % self.cut]
+        if self.name == 'h': a += ['--region', HOT_LANDS]
+        elif self.name == 'c': a += ['--region', '48,-20,%d,%d' % self.cut]
         elif not self.whole or '/' in self.key: a += ['--cut', '%d,%d' % self.cut]
         return a + {'': [], 's': ['--start', 'settled'], 'n': ['--start', 'new', '--settlers']}[self.kind]
 
@@ -79,7 +85,7 @@ class Queue:
             begun = time.time()
             try:
                 os.makedirs(os.path.dirname(printed), exist_ok=True)
-                with open(printed, 'wb') as out: job['code'] = subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, 'RAYON_NUM_THREADS': str(want)}).returncode
+                with open(printed, 'wb') as out: job['code'] = subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, 'RAYON_NUM_THREADS': str(want), 'ISO_THREADS': str(want)}).returncode
             except OSError as why: job['code'] = str(why)
             job['seconds'] = time.time() - begun
             with self.turn: self.free += want; self.turn.notify_all()
@@ -87,12 +93,12 @@ class Queue:
         t = threading.Thread(target=work, daemon=True); t.start(); self.jobs.append(t)
         return job
 
-    def live(self, exe, country, folder, more=(), threads=1):
+    def live(self, exe, country, folder, more=()):
         """Lives a country. Its sheet is FOLDER/COUNTRY.csv, beside it what it printed (.txt), its counts (.vitals.csv) and with --marks what was told (.told)."""
         base = f'{folder}/{country.file}'
         for old in ('.csv', '.txt', '.told', '.vitals.csv'):
             if os.path.exists(base + old): os.remove(base + old)
-        return self.run([exe, 'run', *country.args(), '--out', base + '.csv', *more], base + '.txt', threads)
+        return self.run([exe, 'run', *country.args(), '--out', base + '.csv', *more], base + '.txt', country.threads)
 
     def wait(self):
         for t in self.jobs: t.join()

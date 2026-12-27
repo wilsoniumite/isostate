@@ -26,17 +26,18 @@ The briefs for every missing piece are in `.claude/workflows/missing-pieces.js`:
 with `{ which: ["water_and_wires", ...] }`, after a look at the gap table for what is done. What the
 builders and readers reported is in `.claude/reports/`.
 
-**The manager's scripts** lie in `D:/WS/isostate-work/scratch/manager/`, each with a line at its head that says what it does:
+**The scripts that carry the work** are in `tools/`, each with a line at its head that says what it does. Everything they write goes under `ISO_WORK` (`D:/WS/isostate-work` if nothing is
+said), a folder for each program that is proven: `proofs/NAME/`. The older ones and all their printouts still lie in `D:/WS/isostate-work/scratch/manager/`.
 
 | Script | What for |
 |---|---|
 | `under_way.sh` | every copy, its branch, how far it is from `main`, when it was last touched: ask it and no page |
 | `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
-| `prove2.sh NAME BEFORE` | the one to use: builds the merge copy and does all of the next line side by side, with six lucks in the cool country, five on planet 3 and six landings on new land |
-| `prove.sh NAME BEFORE` | the older one, one after another: builds the merge copy, runs the smoke tests, lives seven countries from 1750, five later starts for a year or two and seven more for one, and holds all of it beside the program before; half an hour on a full machine |
-| `weigh.py PLACE LUCKS BEFORE AFTER` | lays the runs of `lives.sh` side by side over several kinds of luck and says whether a difference is more than luck; hold a change against the program it goes into |
-| `alike.sh OLD NEW` | for what should change no history: six countries, the same to the last bit or not; two minutes |
-| `eyes.py`, `keep.py`, `number_treaties.py` | the second reader's report, keeping reports in `.claude/reports/`, numbers for new treaties and `world::FORM` |
+| `prove.sh NAME BEFORE` | what every merge that changes the country goes through: builds the copy it lies in, all smoke tests, six lives, one table before and after by the goals, then guards, then the health of the program. Ten minutes. `--weigh` for a rule of the economy, `--version` before one goes out, `--alike` for what should change nothing |
+| `alike.sh OLD NEW` | for what should change no history: the same to the bit, the same as far as anything is told, or another from which month on. Eight countries, two of them grown old; some five minutes |
+| `lives.sh PROGRAM YEARS COUNTRY ...` | lives whatever you like side by side (`5`, `7:2`, `c`, `5s`, `7n`, `7@1900`, `h`); `later.sh` and `newland.sh` are lists of such |
+| `beside.py NAME BEFORE`, `weigh.py COUNTRY LUCKS BEFORE NAME` | the same table for any two programs; and several kinds of luck, with whether a difference is more than luck. Hold a change against the program it goes into |
+| `keep.py`, `number_treaties.py` | what a workflow handed in, printed or kept in `.claude/reports/`; numbers for new treaties and `world::FORM` |
 
 How work goes round: a builder gets one missing piece and a copy of the project; when they are
 done their branch is merged into `merge-1` (the worktree `D:/WS/isostate-work/merge`), built there,
@@ -56,7 +57,7 @@ any other good.
 
 `under_way.sh` says which copies there are and how far each is; the rows at the head of the last look in `ROADMAP.md` say what each is for, and `.claude/workflows/missing-pieces.js` has every brief. Each piece runs as
 a workflow of its own: a builder, then a second pair of eyes that tries to refute the report and mends. A finished branch is merged at once: `git merge piece/NAME` in the merge copy, clashes settled (look for markers with `git grep`
-before you commit), the report kept, treaties numbered, `prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
+before you commit), the report kept, treaties numbered, `tools/prove.sh`, then `git merge --ff-only merge-1` in the main folder and a push. `look/fifty-*` are four investigators of why a head makes no more after fifty years, and a judge:
 their branches are not merged, their brief is.
 
 **State of 26 December, afternoon.** 0.17.1 is out: merchants and farmers go by what those pay who use a thing in the end (`no_echo.md`), cabbage by the pound, railways that buy coal, students who eat. Before it 0.17.0 (the screens speak economics, made by Stella and another session, `language_and_screens.md`; whatever you write for the player keeps to the words of design page 18), 0.16.2 (prices that

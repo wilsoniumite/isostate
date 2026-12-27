@@ -68,14 +68,14 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    `world::FORM` alone and say in your report that you changed what is kept: whoever merges gives both numbers. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`, never on drive C).
    **What is of use to others now does not wait for the rest.** A plain fault that blocks everybody, a quicker way to
-   the same history, a tool, a check: put it into a commit of its own that stands on `main` alone, prove it (the smoke tests; and `run --marks` before
-   and after, where it says that no history changes), and tag it `ready/PIECE-1`, `ready/PIECE-2` (`git tag ready/PIECE-1 HASH`).
+   the same history, a tool, a check: put it into a commit of its own that stands on `main` alone, prove it (the smoke tests; and `tools/alike.sh BEFORE AFTER`,
+   where it says that no history changes), and tag it `ready/PIECE-1`, `ready/PIECE-2` (`git tag ready/PIECE-1 HASH`).
    Whoever merges looks for these tags each time and takes such commits in by themselves; name them at the top of your report too. On 24 December
    2026 a commit that made everybody's builds three times cheaper lay finished for two and a half hours because nobody knew of it.
    **Never `git stash`.** There is one list of stashes for all copies of the project, and a `pop` takes whatever lies on top, which may be somebody
    else's afternoon. Commit on your branch what you want to put aside, or keep it as a patch in your scratch folder.
    **One run is no proof.** Hunger swings twofold with the luck. Weigh with several kinds of it, against the program your change goes into and not against
-   an older one (`scratch/manager/lives.sh` and `weigh.py`): on 25 December 2026 a mend was called harmful beyond doubt because it had been held against the wrong program.
+   an older one (`tools/weigh.py`, which lives what is missing; `tools/lives.sh` for a first look): on 25 December 2026 a mend was called harmful beyond doubt because it had been held against the wrong program.
    While you work the manager may leave a file `FROM_THE_MANAGER.txt` in your scratch folder: what has been seen of your work since, for you to check.
    It changes neither your task nor these rules.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
