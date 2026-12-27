@@ -372,6 +372,13 @@ fn books(world: &World, setup: &Setup) {
     println!("\nThe books on {}: they balance, or the run would have stopped", written(world.today()));
     println!("  coin at the start {:>14.2}   added since {:>14.2}", tally.coin_at_start.to_f64(), tally.coin_added.to_f64());
     println!("  promises that stand: {}", books.deals().count());
+    // Whoever is no more is seen out of the books within a year and a day, and some weeks. If the second number grows from year to year something never ends.
+    let [open, places] = [[books.purses().count(), books.stores().count()], [books.rows()[0], books.rows()[1]]];
+    println!("  open purses and stores: {} and {}, in lists of {} and {}", open[0], open[1], places[0], places[1]);
+    for (longer_than, word) in [(0, "in all"), (world::books::A_YEAR_AND_A_DAY + 21, "gone for more than a year")] {
+        let l = world::over::left(books, world.board(), world.today(), longer_than);
+        println!("  still in the books though they are no more, {word}: {}, with {} purses, {} stores, {} promises, {:.2} pounds of coin and {:.2} of debts", l.who, l.purses, l.stores, l.promises, l.coin.to_f64(), l.owes.to_f64());
+    }
 
     println!("\n  The largest payments of the last thirty days, in pounds");
     let mut paid: BTreeMap<String, f64> = BTreeMap::new();
