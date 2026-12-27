@@ -10,7 +10,7 @@ In the new game a price may leap in a week, and everybody decides by last night'
 
 The new draft has answers the old trial lacked. Households bring a list ("so much at this price, less at that one"), markets meet weekly, and people mix last week's price with older ones. Works are weaker:
 
-- **A cliff in what they bid.** For what it needs now a works offers its whole gain, and for the rest 5% over the usual price, with nothing between. So a good that is slightly short leaps to all that the buyer can bear. The market's own file warns of such cliffs and has a tool against them, which works do not use ([works/sums](../crates/works/src/sums.rs), `list`).
+- **A cliff in what they bid.** For what it needs now a works offers its whole gain, and for the rest 5% over the usual price, with nothing between. So a good that is slightly short leaps to all that the buyer can bear. The market's own file warns of such cliffs and has a tool against them, which works do not use ([works/sums](../../crates/works/src/sums.rs), `list`).
 - **All or nothing.** Between 8% under and 8% over its costs, a works goes within weeks from standing still to full work.
 
 *What I would do.* Give works the market's own list, and share their gain among all they buy. Then, as soon as the program runs, **let it live a hundred years with no picture and look at it once, before speed and before content.** No test, no tuning. I would change your order here because I think it more likely than not that this run goes badly, and a dead region is easier to understand with little in it.
@@ -44,7 +44,7 @@ Page 21 says that what an hour of work costs is worked out in one place, because
 | `fields` | what the nearest town pays |
 | `cost` | what somebody would ask who had to learn it first |
 
-In towns this small that will be the usual case. The parts also have 28 agreements on paper ([TREATIES](../TREATIES.md)). When I read, at least four were not kept (3, 4, 5 and 20). Mending goes on, but **nothing in the program notices** such a thing.
+In towns this small that will be the usual case. The parts also have 28 agreements on paper ([TREATIES](../../TREATIES.md)). When I read, at least four were not kept (3, 4, 5 and 20). Mending goes on, but **nothing in the program notices** such a thing.
 
 *What I would do.* One shared sum for a wage, an expected price and paying owners. And let the compiler, which turns the code into a program, refuse any part that does not say what it does with each message, even if that is "nothing".
 

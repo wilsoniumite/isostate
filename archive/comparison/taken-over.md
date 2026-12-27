@@ -1,7 +1,7 @@
 # What was taken over from the lists of sourced numbers
 
-Written on 23 December 2026, by whoever put them in. Each row of [numbers/goods.csv](numbers/goods.csv)
-and [numbers/world.csv](numbers/world.csv) stands here once, by its number in the file (the first after
+Written on 23 December 2026, by whoever put them in. Each row of [numbers/goods.csv](../../comparison/numbers/goods.csv)
+and [numbers/world.csv](../../comparison/numbers/world.csv) stands here once, by its number in the file (the first after
 the heading is 1), with what became of it and why. "Had been taken before" are those that the first two
 rounds had already put in. Every number taken carries `read_before` and its source where it stands; what
 I had to work out from a reading says `worked_out`.

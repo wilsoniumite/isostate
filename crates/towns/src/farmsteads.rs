@@ -5,7 +5,7 @@
 //! the last house puts one up with his own hands. The land's book says of such a house what it says of
 //! the fields round it, *the farmers who sell in this town*, and which of the families there have how
 //! many rooms in them is for `people` to say, as `fields` says who holds how many hectares
-//! (OWNGROUND.md). Three things pass between them:
+//! (design page 14). Three things pass between them:
 //!
 //! | | |
 //! |---|---|

@@ -47,4 +47,4 @@ Whoever writes any part reads this first: the order of a day, ids, of which day 
 * *What one believes before one has lived through it* (219), `state-and-schools.md`: how often a thing runs short and how much is lost.
 * *Coin that is over goes to a bank* (284), `money-and-banks.md`: whoever asks what somebody has asks `Books::can_pay`.
 
-For menders: `comparison/economy.md`, `people-and-towns.md`, `matter.md`, `ground-and-ways.md` and `walks/*.md` describe most of these at length, with the lines. They also hold numbers to lift and choices for Stella. Leave both alone in this round.
+For menders: `comparison/economy.md`, `people-and-towns.md`, `ground-and-ways.md`, `archive/comparison/matter.md` and `archive/walks/*.md` describe most of these at length, with the lines. They also hold numbers to lift and choices for Stella. Leave both alone in this round.
