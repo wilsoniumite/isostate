@@ -98,6 +98,7 @@ impl Between {
 
 /// How the carriers of a town stand to one kind of way.
 #[derive(Clone, Copy, Debug)]
+#[derive(serde::Serialize)]
 pub struct Yard {
     pub town: TownId,
     pub way: WayKindId,

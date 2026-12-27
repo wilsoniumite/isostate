@@ -87,8 +87,11 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // Before the first round of counting is over nobody can say.
     if s.sums.heads() <= 0.0 { return; }
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
-    let stands = if s.stands {
-        let empty = s.seen_to() < A_FEW;
+    let stands = if s.book.forced {
+        s.empty = None;
+        true
+    } else if s.stands {
+        let empty = s.clerks_there() < A_FEW;
         s.empty = if empty { s.empty.or(Some(look.day)) } else { None };
         could > least / 2.0 && s.empty.is_none_or(|d| look.day.years_since(d) < 1.0)
     } else {

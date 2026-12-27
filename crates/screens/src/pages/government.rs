@@ -87,7 +87,20 @@ fn laws(c: &Ctx) -> El<Act> {
         ]);
         fold(&format!("law {}", l.name), head, false, answers(c, id, &line, &heads))
     });
-    column(4.0, rows.collect())
+    let mut out = vec![forced(c)];
+    out.extend(rows);
+    column(4.0, out)
+}
+
+/// Whether laws go as far as somebody upholds them, or hold in any case.
+fn forced(c: &Ctx) -> El<Act> {
+    const KEY: &str = "state::given::LAWS_FORCED";
+    let on = super::rules::given(c, KEY).is_some_and(|x| x > 0.5);
+    let set = |value: f64| Act::Edit(EditWhat::Given { key: KEY.to_string(), value });
+    row(8.0, vec![
+        fill(term(c.w("law.forced"), TextLook::Small, tip("law.forced"))),
+        choices("law.forced", vec![(c.w("law.forced.no"), set(0.0), !on), (c.w("law.forced.yes"), set(1.0), on)]),
+    ])
 }
 
 /// Every answer: who is for it and who against, and what it would have cost or given each

@@ -181,6 +181,9 @@ impl Record {
     pub fn has_month(&self, day: Day) -> bool { ask::page_of(self, day).is_some_and(|p| !p.year && p.day.month_count() == day.month_count()) }
     /// The last of the months in it that were lived again, if there are any.
     pub fn last_again(&self) -> Option<Day> { self.again.last().map(|p| p.day) }
+    /// The same record told by whole years alone: whoever asks it for the last day of a year hears of the
+    /// year and not of its December. This year so far is not in it.
+    pub fn by_years(&self) -> Record { Record { months: Vec::new(), again: Vec::new(), ..self.clone() } }
     /// The same record with the months that another one had lived again.
     pub fn with_months_of(&self, other: &Record) -> Record { Record { again: other.again.clone(), ..self.clone() } }
     /// A figure in the month a day lies in, or in its year where the months are gone. In a

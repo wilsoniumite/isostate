@@ -82,6 +82,9 @@ base::givens! { pub GIVENS:
     /// them, and how far below and above that part the first and the last of these laws go.
     HEEDED_FROM = 0.4, "share", Chosen, "a guess: one constable in two is still seen";
     HEEDED_SPREAD = 0.3, "share", Chosen, "a guess: some laws people keep by themselves for long, others not for a week";
+    /// Laws hold although nobody is paid to uphold them, and a government stands although it cannot pay its clerks: 1.
+    /// For whoever wants to see what a law does and not what a poor government can do. 0: as in life.
+    LAWS_FORCED = 0.0, "1: yes", Chosen, "a switch of the player's and nothing about the world";
 
     /// What a child learns in a church on weekdays beside one who has a desk.
     TAUGHT_IN_CHURCH = 0.7, "share", Chosen, "a guess. Parish schools were held in the porch, the nave or the vestry for centuries";

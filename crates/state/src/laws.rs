@@ -16,6 +16,9 @@ pub(crate) struct Book {
     pub lines: Table<LawId, Standing>,
     /// No government stands. Then whatever orders it to pay or to take says nothing.
     pub nobody: bool,
+    /// The player has every law hold, whoever is there to uphold it ([`LAWS_FORCED`]). Looked up anew each morning.
+    #[serde(skip)]
+    pub forced: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -195,8 +198,8 @@ impl Book {
             let effects: &'a [Effect] = match (instead, law.upheld_by) {
                 (Some((l, a)), _) if l == id => law.answers.get(a).map_or(&[], |a| &a.effects),
                 // Paid for by nobody. Whoever asks what another answer would come to means one that is paid for.
-                (None, None) if self.nobody => &[],
-                (_, Some(_)) if line.is_some_and(|l| l.loose) => &law.without,
+                (None, None) if self.nobody && !self.forced => &[],
+                (_, Some(_)) if !self.forced && line.is_some_and(|l| l.loose) => &law.without,
                 _ => law.answers.get(line.map_or(0, |l| l.answer as usize)).map_or(&[], |a| &a.effects),
             };
             effects.iter()
@@ -205,7 +208,7 @@ impl Book {
 
     pub fn in_force(&self, all: &Catalogue) -> InForce { self.if_were(all, None) }
     /// What the laws would have a government take and pay, whether or not there is one: for whoever thinks of founding it.
-    pub fn if_somebody_governed(&self, all: &Catalogue) -> InForce { Book { nobody: false, lines: self.lines.clone() }.in_force(all) }
+    pub fn if_somebody_governed(&self, all: &Catalogue) -> InForce { Book { nobody: false, lines: self.lines.clone(), forced: self.forced }.in_force(all) }
     /// The laws of today, but for one of them.
     pub fn if_were(&self, all: &Catalogue, instead: Option<(LawId, usize)>) -> InForce {
         let mut out = InForce::default();

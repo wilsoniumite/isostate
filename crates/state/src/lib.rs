@@ -229,7 +229,9 @@ impl State {
 
     /// The part of its dues, taxes and payments alike, that the government's own clerks see to: with half of the
     /// clerks it needs it knocks at half of the doors.
-    pub(crate) fn seen_to(&self) -> f64 { self.hall.share_of(hall::Doing::Clerks).clamp(0.0, 1.0) }
+    pub(crate) fn seen_to(&self) -> f64 { if self.book.forced { 1.0 } else { self.clerks_there() } }
+    /// The part of the clerks it needs that it has.
+    pub(crate) fn clerks_there(&self) -> f64 { self.hall.share_of(hall::Doing::Clerks).clamp(0.0, 1.0) }
 
     /// So much of `much` as the government can pay to others today.
     pub(crate) fn can_pay(&mut self, much: f64) -> f64 {
@@ -409,6 +411,7 @@ impl Part for State {
     }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
+        self.book.forced = look.given(&given::LAWS_FORCED) > 0.5;
         self.book.today(look, tray);
         council::keep_up(self, look);
         order::today(self, look, tray);
@@ -443,7 +446,7 @@ impl Part for State {
         put_laws(&mut board.effects.region, self.book.posted(night.facts));
         board.effects.towns.grow_to(self.councils.len(), Vec::new());
         // What nobody upholds in a town stands on its own page, which is read before that of the region.
-        for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], order::posted(&c.order, night.facts)); }
+        for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], if self.book.forced { Vec::new() } else { order::posted(&c.order, night.facts) }); }
 
         let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.can_pay(p));
         board.treasury = TreasuryLine {
@@ -463,7 +466,7 @@ impl Part for State {
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
             mint: night.facts.good(services::SILVER).filter(|_| self.stands).map(|g| (g, treasury::mint_pays(night.givens, night.facts, g))),
-            clerks: if self.stands { self.seen_to() as f32 } else { 0.0 },
+            clerks: if self.stands { self.clerks_there() as f32 } else { 0.0 },
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());

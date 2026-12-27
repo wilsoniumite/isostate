@@ -119,7 +119,7 @@ pub(crate) fn posted(order: &Order, all: &Catalogue) -> Vec<(String, Option<Stri
 pub(crate) fn kept(s: &State, look: &board::Night, board: &board::Board, id: LawId) -> (f32, Vec<TownId>) {
     let Some(law) = look.facts.laws.get(id) else { return (0.0, Vec::new()) };
     // "Their families keep them" orders nobody to do anything, and nobody can fail to keep it.
-    if !s.book.differs(look.facts, id) { return (1.0, Vec::new()); }
+    if s.book.forced || !s.book.differs(look.facts, id) { return (1.0, Vec::new()); }
     match law.upheld_by {
         // Who has a voice: nobody has to be minded for that.
         None if crate::laws::waits_for_politics(law) => (1.0, Vec::new()),
