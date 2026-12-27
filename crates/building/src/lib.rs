@@ -360,6 +360,7 @@ impl Part for Building {
         if self.naps.len() != self.live.len() { self.naps = vec![Nap::default(); self.live.len()]; }
         for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
         self.ended.retain(|(id, _)| !look.books.purses_of(Party::Project(*id)).is_empty());
+        if look.day.of_week() == 2 { self.follow_owners(look, tray); }
         let lanes = self.village_lanes(look);
         if look.turn(key_of("building"), 30, "what goes between the towns") { self.traffic.a_month_on(look); }
         // Each project looks only at the board and at itself.
