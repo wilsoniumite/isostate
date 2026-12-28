@@ -277,10 +277,7 @@ impl TownFarm {
             };
             let new = best(&|i| self.part_with(look, i) > 0.0);
             let old = best(&|i| self.part_with(look, i) >= ALL_OF_THEM);
-            let part = match lay.helpers.get(new.0.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
-                Some(idea) if new.0.helper != old.0.helper => self.part_with(look, idea).clamp(0.0, 1.0),
-                _ => 1.0,
-            };
+            let part = self.part_of_land(look, lay, &new.0, &old.0);
             chosen.push((new.0, old.0, part));
             if job == told { said = self.tells(&new.1, &new.2, wage, patience); }
             for (of_land, (_, ways, line)) in [(part as f64, &new), (1.0 - part as f64, &old)] {

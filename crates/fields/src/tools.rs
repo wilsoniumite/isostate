@@ -2,7 +2,7 @@
 //!
 //! The facts count all field work in hand hours. A helper takes the easiest share of one
 //! kind of work, asks for some minding, eats or burns something, and wears out. The farms
-//! of a town use whichever leaves an hour's worth of that work cheapest, so a reaper comes
+//! of a town use whichever leaves an hour's worth of that work cheapest ([`crate::teams`]), so a reaper comes
 //! when hands are dear and not in a certain year, and to the plain before the hills. All
 //! farms of a town share one set of machines, as steam ploughs and threshing sets went from
 //! farm to farm.
@@ -257,6 +257,14 @@ impl TownFarm {
         let sizes = self.land_by_size(look);
         self.newer.iter().find(|t| t.idea == idea).map_or(0.0, |t| t.share.iter().zip(sizes).map(|(s, land)| s * land as f32).sum())
     }
+
+    /// On which part of the land the first of two is used, when some have taken to it and the rest go on with the other.
+    pub(crate) fn part_of_land(&self, look: &Look, lay: &Lay, new: &Tool, old: &Tool) -> f32 {
+        match lay.helpers.get(new.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
+            Some(idea) if new.helper != old.helper => self.part_with(look, idea).clamp(0.0, 1.0),
+            _ => 1.0,
+        }
+    }
 }
 
 impl TownFarm {
@@ -277,11 +285,7 @@ impl TownFarm {
             for job in 0..JOBS {
                 let best = |me: &TownFarm, uses: &dyn Fn(IdeaId) -> bool| teams::with_all_to_buy(look, lay, town, job, wage, look.given(&cost::WAITING), me.turns, &fleet, uses);
                 let (new, old) = (best(self, &|i| self.part_with(look, i) > 0.0), best(self, &|i| self.part_with(look, i) >= ALL_OF_THEM));
-                let part = match lay.helpers.get(new.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
-                    Some(idea) if new.helper != old.helper => self.part_with(look, idea),
-                    _ => 1.0,
-                };
-                (self.tools[job], self.olds[job], self.parts[job]) = (new, old, part);
+                (self.tools[job], self.olds[job], self.parts[job]) = (new, old, self.part_of_land(look, lay, &new, &old));
             }
             if round == 0 { take_up(look, lay, town, self); }
         }
