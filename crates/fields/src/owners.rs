@@ -194,7 +194,8 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     // against him from more than half a year ago is struck out by the books, for every tenant: `books::RENT_STANDS`.)
     let fair = leaves_m2(tf);
     if coin < reserve {
-        for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02) {
+        // One that goes on for another year today has this rent already, and what is written are amounts: it would come down twice.
+        for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02 && !goes_on(look, town, l)) {
             notary.by_deal.entry(l.id).or_default().rent = Some(fair);
         }
     }
@@ -279,6 +280,12 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
     }
 }
 
+/// Days before the end of a lease on which nobody waits any longer for somebody who takes the ground.
+const LAST_DAYS: i32 = 14;
+
+/// Does it go on for another year today, as nobody has come for it ([`let_ground`])?
+fn goes_on(look: &Look, town: TownId, l: &Lease) -> bool { look.meets(town, look.facts.ware(Ware::Ground(GroundKind::Farm))) && l.until.is_some_and(|u| u - look.day <= LAST_DAYS) }
+
 /// On the market day of farmland: every landlord whose lease will soon be over offers his
 /// ground, and the farms bid for it what it leaves them. At first he asks what he has had, or
 /// what it is worth now if that is more; as the day comes near he comes down, since ground
@@ -289,7 +296,7 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
     if !look.meets(town, ware) { return; }
     let who = Party::Farms(town);
     let notice = look.given(&LET_AHEAD_DAYS).max(28.0);
-    let (fair, last) = (leaves_m2(tf), 14.0);
+    let (fair, last) = (leaves_m2(tf), LAST_DAYS as f64);
     let mut asked: Vec<Party> = Vec::new();
     let mut whole = 0.0;
     // A landlord brings what runs out first, and that is what the books take it from when it is let.
@@ -297,7 +304,7 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
     all.sort_by_key(|l| (l.until, l.id));
     for l in all {
         let Some(left) = l.until.map(|u| (u - look.day) as f64).filter(|d| *d <= notice) else { continue };
-        if left <= last {
+        if goes_on(look, town, &l) {
             // Nobody has come for it, or it is worth next to nothing. It goes on for another
             // year at what it leaves.
             let a_month = Coin::from_f64(fair * l.m2 as f64 / 12.0) - l.a_month;
