@@ -1719,7 +1719,7 @@ runs_a_year = 290
 wears = { tools = 0.00001, tallow = 0.0004 }
 days = 20
 mark = "unchecked"
-source = "skins dressed by the dozen in three hours each, a guess, and a third off the sewing, as between clothes.home and clothes.tailor. Breeches of leather were a trade of their own"
+source = "six skins dressed by the dozen in three hours each, a guess, and a quarter off the sewing, as between clothes.home and clothes.tailor. Breeches of leather were a trade of their own"
 
 [[recipe]]
 key = "shoes.home"
