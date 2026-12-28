@@ -262,6 +262,9 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
         .collect()
 }
 
+/// How strongly each trade draws a child of this group who comes to the age, with as much school as its people had.
+pub(crate) fn draws_of(ctx: &Ctx, town: &Town, g: &Group) -> Vec<f64> { draws(ctx, town, g, ctx.given(&TAKES_UP_AT), g.means.school as f64).iter().map(|d| d.weight).collect() }
+
 /// Of the half-grown children of a family those who would have left for a university in the years before the country was laid out, and the
 /// years of study that they have behind them.
 pub(crate) fn gone_by_now(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Vec<(Going, f32)>) {
@@ -528,7 +531,15 @@ pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out
     if !hungry && gain <= 0.0 || !crate::roofs::in_time(ctx, town, g) { return; }
     let gain = gain.max(0.0);
     let part = f64::max(if hungry { 1.0 } else { idle } / ctx.given(&LOOKS_FOR_GROUND), gain / (1.0 + gain) * 7.0 / ctx.given(&LOOKS_ROUND_DAYS));
+    let pairs = g.grown_ups() as f64 / 2.0;
     let (grown, kids) = g.take(ctx.now, |_| part, true, ctx.luck(g.key, "onto the land"));
+    if crate::watch::on() {
+        // For `iso-run livings`: what they reckoned with, and what those who farm already near their age really have.
+        let looks = gain / (1.0 + gain) * 7.0 / ctx.given(&LOOKS_ROUND_DAYS);
+        let by = if hungry { "hungry" } else if part > looks { "idle" } else { "gain" };
+        let n = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64;
+        crate::watch::why(&format!("onto the land from {}, by {by}", crate::watch::living(g.kind.lives, g.kind.trade)), n, &[idle, has, farm, g.yearly() / pairs.max(0.5), crate::watch::farmers_have(ctx, town.id, g.kind.born).unwrap_or(0.0), g.mean_age(ctx.now), g.means.skill as f64]);
+    }
     if !grown.is_empty() { goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, out); }
 }
 

@@ -22,9 +22,13 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     let years = (ctx.day - g.days.counted).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
     g.days.counted = ctx.day;
     let before = g.grown_ups();
+    let all = g.heads();
     dying::deaths(ctx, town, g, years);
+    crate::watch::passes("Dies", g.kind, g.kind, all.saturating_sub(g.heads()));
     wears(ctx, g, years);
+    let all = g.heads();
     couples::births(ctx, town, g, years);
+    crate::watch::passes("Born", g.kind, g.kind, g.heads().saturating_sub(all));
     couples::wed(ctx, town, g, years);
     learning::grow(ctx, town, g, years, out);
     leave_home(ctx, town, g, years, out);

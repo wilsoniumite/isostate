@@ -95,6 +95,7 @@ mod using;
 mod patrons;
 mod servants;
 mod shop;
+mod watch;
 mod working;
 
 use base::keep::Unreadable;
@@ -116,6 +117,7 @@ use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
 pub use stands::{AtBench, ForHands, Spare};
 pub use usual::Folk;
+pub use watch::{TradeSeen, living, watch, watched, whys};
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
 /// which benches are chosen.
@@ -239,6 +241,13 @@ impl People {
         let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
         let ages = Ages::new(look.givens);
         making::at_home(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages), self.towns.get(town.index())?, good)
+    }
+
+    /// How every trade looks to whoever chooses one in a town, for `iso-run livings`.
+    pub fn trades_seen(&self, look: &Look, town: TownId) -> Vec<TradeSeen> {
+        let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
+        let ages = Ages::new(look.givens);
+        self.towns.get(town.index()).map_or(Vec::new(), |t| watch::trades(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies), t))
     }
 
     fn kit(&mut self, look: &Look) -> Arc<Kit> {
