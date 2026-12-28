@@ -43,7 +43,6 @@ use, and who and what goes over the sea.
         let mut world = run::begin(&setup)?;
         let mut lands = Lands::of(&world);
         lands.how_full(&world, &setup);
-        lands.passages(&world);
         if first { return Ok(()); }
         let mut sheet = String::from("year,land");
         for h in HEADS { let _ = write!(sheet, ",{}", h.0); }
@@ -223,7 +222,7 @@ impl Lands {
         for ((from, to), (km, town)) in near {
             let hour = facts.trade("labourer").and_then(|t| { let l = &board.wares[(town, facts.ware(Ware::Hours(t)))]; l.price.or(l.going).or(l.slow) }).map_or(0.0, |p| p.to_f64()) * world.givens().get(&cost::given::HOUR_RIDING);
             let (coin, heads) = board.groups.iter().filter(|g| g.1.gone.is_none() && g.1.town == town && g.1.lives_on == LivesOn::Land).fold((0.0, 0.0), |a, (_, g)| (a.0 + g.coin.to_f64(), a.1 + (g.women + g.men + g.children) as f64));
-            println!("\nFrom {} to {}, the nearest landing: {km:.0} km from the market of {} as a ship has to go, {:.0} hours at sea; {:.2} pounds a head, and those who live off the land there have {:.2} pounds a head",
+            println!("  from {} to {}, the nearest landing: {km:.0} km from the market of {} as a ship has to go, {:.0} hours at sea; {:.2} pounds a head, and those who live off the land there have {:.2} pounds a head",
                 self.name(from), self.name(to), board.towns[town].name, km as f64 * rate.hours_km, km as f64 * rate.person(hour) + rate.hours_load * hour, coin / f64::max(heads, 1.0));
         }
     }
@@ -246,6 +245,7 @@ impl Lands {
             for (k, h) in HEADS.iter().enumerate() { println!("  {:<12}{}", h.0, rows.iter().map(|r| format!("{:>14}", number(r[k]))).collect::<String>()); }
             *last = rows;
             self.grows(world);
+            self.passages(world);
         }
     }
 
@@ -328,7 +328,7 @@ impl Lands {
             let (people, income) = match g.lives_on { LivesOn::Land => ("on_land", "land_has"), LivesOn::Shopwork => ("on_shop", "shop_has"), LivesOn::Property => ("on_rent", "rent_has"), _ => continue };
             add(n, people, heads);
             add(n, income, has);
-            if g.lives_on == LivesOn::Land { add(n, "land_homes", g.hearths as f64); if let Some(h) = board.holdings.get(id.index()) { add(n, "holds", h.ha as f64); add(n, "owns", h.owned as f64); } }
+            if g.lives_on == LivesOn::Land { add(n, "land_homes", g.hearths as f64); if let Some(h) = board.holds(id) { add(n, "holds", h.ha as f64); add(n, "owns", h.owned as f64); } }
         }
         for w in board.works.rows().iter().filter(|w| matches!(w.state, WorksState::Running | WorksState::Slack)) {
             let n = town_on[w.town.index()];
