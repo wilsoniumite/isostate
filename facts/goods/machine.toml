@@ -89,37 +89,37 @@ source = "a small turbine with its casing, gate and gears; kept to the weight of
 key = "windmill"
 family = "machine"
 measure = "piece"
-weight_kg = 12000
-bulk_m3 = 90
+weight_kg = 23000
+bulk_m3 = 113
 travels = "loose"
 lasts_years = 40
 common = 1300
 wikipedia = "Windmill"
 turns = { by = "wind", kw = 10, life_hours = 60000, year_hours = 2000, minding = 0.15, upkeep_share = 0.5 }
 mark = "unchecked"
-source = "from memory: cap, sails, shafts and gears of a tower mill, about 10 kW in a fair wind; the tower is walls. As an engine: It turns some 2,000 hours a year, and wants a hand on a gusty day"
+source = "from memory: a smock mill, about 10 kW in a fair wind: cap, sails, shafts and gears, 12 t, and the boarded frame of oak and deal that carries them 14 m up, 260 square metres of it, 21 cubic metres and 11 t. Such mills were taken down and set up again elsewhere. As an engine: It turns some 2,000 hours a year, when there is wind and not when somebody would like it, and wants a hand on a gusty day"
 
 [[recipe]]
 key = "windmill.millwright"
 makes = { windmill = 1 }
-takes = { timber = 18, wrought_iron = 0.45, canvas = 0.12, rope = 0.05 }
-hours = { tending = 7000, judging = 220 }
+takes = { timber = 18, sawn_timber = 21, wrought_iron = 0.55, canvas = 0.12, rope = 0.05 }
+hours = { tending = 7500, judging = 220 }
 craft = "carpenter"
-moves = [{ tonnes = 13, along_m = 80, up_m = 8 }]
+moves = [{ tonnes = 25, along_m = 80, up_m = 8 }]
 wears = { tools = 0.035 }
 days = 180
 at_home = true
 mark = "unchecked"
-source = "from memory: a mill was a master and three men for most of a year"
+source = "from memory: a mill was a master and three men for most of a year. The frame that carries it as the walls of a tall mill are reckoned (`wall_tall`): some 500 hours beside the timber"
 
 [[recipe]]
 key = "windmill.iron_gears"
 makes = { windmill = 1 }
-takes = { timber = 11, cast_iron = 3.2, wrought_iron = 1.2, canvas = 0.12, rope = 0.05 }
+takes = { timber = 11, sawn_timber = 21, cast_iron = 3.2, wrought_iron = 1.3, canvas = 0.12, rope = 0.05 }
 asks = { shaft_mill = 1 }
-hours = { tending = 5000, judging = 190 }
+hours = { tending = 5500, judging = 190 }
 craft = "fitter"
-moves = [{ tonnes = 12.5, along_m = 80, up_m = 8 }]
+moves = [{ tonnes = 24.5, along_m = 80, up_m = 8 }]
 plant = "millwright_shop"
 runs_a_year = 4.8
 wears = { tools = 0.025 }
