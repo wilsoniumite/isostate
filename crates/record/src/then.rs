@@ -156,15 +156,15 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
 
     // ------------------------------------------------------------ works, firms and banks
     let mut there = vec![false; b.works.len()];
-    of.works("hands", |w, v| if let Some(l) = b.works.get_mut(w) { l.hands = v as f32; there[w.index()] = true; });
-    of.works("busy", |w, v| if let Some(l) = b.works.get_mut(w) { l.busy = v as f32; });
-    of.works("earns", |w, v| if let Some(l) = b.works.get_mut(w) { l.earns = v as f32; });
+    of.works("hands", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.hands = v as f32; there[w.index()] = true; });
+    of.works("busy", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.busy = v as f32; });
+    of.works("earns", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.earns = v as f32; });
     for (w, l) in b.works.iter_mut() {
         // Its `since` is that of how it stands now and not of the works, so it is no witness for a day before.
         let ran = there[w.index()] && l.hands > 0.0;
         if !there[w.index()] { l.state = WorksState::Gone; } else if l.state == WorksState::Gone || (ran && matches!(l.state, WorksState::Cold | WorksState::Derelict | WorksState::Rising)) { l.state = WorksState::Running; }
         // One that has gone since counts none any more. How many small ones of a kind stood there is not written down.
-        l.how_many = if l.state == WorksState::Gone { 0 } else { l.how_many.max(1) };
+        if !l.now.is_over() { l.now.how_many = if l.state == WorksState::Gone { 0 } else { l.how_many.max(1) }; }
     }
     for f in b.firms.rows_mut() { stood(Some(f.founded), &mut f.gone, day); }
     let mut there = vec![false; b.banks.len()];
@@ -227,7 +227,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.works("works_makes", |w, v| made.push((w, v)));
     for (w, v) in made {
         let Some(was) = b.works.get(w).map(|l| worth(&b, l)).filter(|x| *x > 0.0) else { continue };
-        for o in &mut b.works[w].makes { o.a_month = (f64::from(o.a_month) * v / was) as f32; }
+        for o in &mut b.works[w].now.makes { o.a_month = (f64::from(o.a_month) * v / was) as f32; }
     }
 
     // What went from town to town, with what was paid for it.

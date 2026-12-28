@@ -1162,6 +1162,7 @@ pub struct CommonLine {
     pub tip_m3: f32,
 }
 
+/// A works, for as long as anybody asks for it: its stone, and what it has while it stands ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorksLine {
     pub key: Key,
@@ -1170,12 +1171,20 @@ pub struct WorksLine {
     pub town: TownId,
     /// Small ones are counted together by kind and town and have no site, unless they dig.
     pub site: Option<SiteId>,
+    pub state: WorksState,
+    pub since: Day,
+    pub lode: Option<BedId>,
+    /// Read as if it stood here.
+    pub now: Life<WorksNow>,
+}
+
+/// What a works has that stands. One that is gone has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct WorksNow {
     pub how_many: u32,
     pub makes: Vec<Output>,
     pub plant: Option<BuildId>,
     pub size: f32,
-    pub state: WorksState,
-    pub since: Day,
     /// The year each part of the plant was built, oldest first.
     pub parts: Vec<(BuildId, i16, f32)>,
     /// Older walls in which all of that stands, where it was put into a works that had died: what
@@ -1186,7 +1195,6 @@ pub struct WorksLine {
     pub busy: f32,
     pub heap: Vec<(GoodId, f32)>,
     pub power: Power,
-    pub lode: Option<BedId>,
     pub depth_m: f32,
     /// For a mine: how rich the ore is that it is at now, tonnes of it brought up since it was
     /// begun, and cubic metres of the hole and of the tip.
@@ -1200,6 +1208,12 @@ pub struct WorksLine {
     pub broke: judging::Short,
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
     pub own: OwnShop,
+}
+base::nobody!(WorksNow);
+
+impl std::ops::Deref for WorksLine {
+    type Target = WorksNow;
+    fn deref(&self) -> &WorksNow { &self.now }
 }
 
 /// The small shops of one craft in one town.
@@ -1262,6 +1276,7 @@ pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Power { #[default] Hands, Horses, Water, Wind, Steam, Engine, Wire }
 
+/// A firm, for as long as anybody asks for it: its stone, and what it has while it is there ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FirmLine {
     pub key: Key,
@@ -1269,6 +1284,18 @@ pub struct FirmLine {
     pub home: TownId,
     pub founded: Day,
     pub gone: Option<Day>,
+    /// These stay when it is gone, for what a house has lost is told for years after it has shut its doors (`knowing`): what it had in works and lost with them, as far as it still thinks of that, and all it owned before.
+    pub lived: judging::Risked,
+    pub had: f32,
+    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
+    pub came: Vec<(Key, judging::Outcome)>,
+    /// Read as if it stood here.
+    pub now: Life<FirmNow>,
+}
+
+/// What a firm has that is there. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FirmNow {
     pub works: Vec<WorksId>,
     pub coin: Coin,
     pub owes: Coin,
@@ -1276,11 +1303,12 @@ pub struct FirmLine {
     /// In the last year, all its works together.
     pub earned: Coin,
     pub owners: Vec<(Party, u32)>,
-    /// What it had in works and lost with them, as far as it still thinks of that, and all it owned before.
-    pub lived: judging::Risked,
-    pub had: f32,
-    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
-    pub came: Vec<(Key, judging::Outcome)>,
+}
+base::nobody!(FirmNow);
+
+impl std::ops::Deref for FirmLine {
+    type Target = FirmNow;
+    fn deref(&self) -> &FirmNow { &self.now }
 }
 
 /// A sort of work whose bill nobody knows before it is done.
