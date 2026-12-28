@@ -23,12 +23,12 @@ pub(crate) static WORLDS: &[World] = &[
     World {
         name: "two_shores_far",
         what: "the same to the last tree, but the open sea is forty times as wide: about the Atlantic, in days as well as in pounds",
-        words: "--number 27 --quick --region 43.08,156.19,396,108 --old 45.80,174.16 --given open_sea=40",
+        words: "--number 27 --quick --region 43.08,156.19,396,108 --old 45.80,174.16 --given OPEN_SEA=40",
     },
     World {
         name: "old_shore_alone",
         what: "the same once more, and nobody ever gets across. Its first day is that of the other two to the last penny, so what comes otherwise later comes of the empty land",
-        words: "--number 27 --quick --region 43.08,156.19,396,108 --old 45.80,174.16 --given open_sea=10000",
+        words: "--number 27 --quick --region 43.08,156.19,396,108 --old 45.80,174.16 --given OPEN_SEA=10000",
     },
     World {
         name: "old_land",
@@ -66,7 +66,7 @@ any other command stands for the words printed here. What is said beside it on t
 before; settings of the planet and given numbers come on top of those of the world.
 
   iso-run run --world two_shores --to 1760
-  iso-run run --world two_shores --luck 2 --given open_sea=5
+  iso-run run --world two_shores --luck 2 --given OPEN_SEA=5
 ",
     run: |args| {
         args.done()?;

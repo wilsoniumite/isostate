@@ -94,7 +94,7 @@ pub(crate) fn from_sea_to_sea(land: &Land, at: Spot) -> Vec<bool> {
     // A spot in a lake or a little way out at sea means the ground nearest to it.
     let nearest = || land.in_use().filter(|(id, _)| dry(*id)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
     let Some(first) = land.tract_at(at).filter(|t| dry(*t)).or_else(nearest) else { return old };
-    let isle = crate::plan::isles(land, &dry);
+    let isle = land.lands();
     // Every land by the first of its tracts, with its ground and with those of its tracts that lie by the sea.
     let mut lands: BTreeMap<TractId, (i64, Vec<TractId>)> = BTreeMap::new();
     for (id, t) in land.in_use() {

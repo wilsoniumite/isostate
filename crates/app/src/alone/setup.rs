@@ -168,6 +168,14 @@ pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Res
     Ok(region)
 }
 
+/// For a command that looks at the ground alone: what a named world says of how a game begins there is of no use to it, and no fault.
+pub(crate) fn leaves_the_beginning(args: &mut Args) -> Result<(), String> {
+    for name in ["old", "start", "full", "luck", "from", "before"] { args.text(name)?; }
+    args.texts("given")?;
+    args.flag("settlers");
+    Ok(())
+}
+
 fn beginning(args: &mut Args, planet: &Planet, region: &Region) -> Result<Beginning, String> {
     let usual = Beginning::default();
     let start = match args.text("start")?.as_deref() {

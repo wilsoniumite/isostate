@@ -23,6 +23,7 @@ use crate::Fields;
 use crate::given::*;
 use crate::held::fields_of;
 use crate::lay::*;
+use crate::over_sea::Crossing;
 use crate::plot::*;
 use crate::town::*;
 use base::*;
@@ -60,7 +61,7 @@ fn best(f: &Fields, look: &Look, feeds: &[f64], i: usize) -> Option<Range> {
 /// A family with `hours` to spare looks for grass to live from. Tells how many of them the beasts take with which it begins, if it has
 /// found some; with the others it goes and clears a field. A few heifers feed nobody for years: when the whole of its hours counted as
 /// spoken for, those who had landed last summer sat among three thousand hectares of grass and had sown no bread.
-pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, tray: &mut Tray) -> f32 {
+pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, over: &[Crossing], tray: &mut Tray) -> f32 {
     let Some(tf) = f.towns.get(town.index()) else { return 0.0 };
     let who = Party::Group(by);
     let (Some(farm), Some(purse)) = (tf.purse, look.books.purse_at(who, town)) else { return 0.0 };
@@ -94,12 +95,17 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         let an_hour = r.an_hour * look.given(&HERD_GROWS_FOR);
         if an_hour <= f.lay.food_hours[i] as f64 { continue; }
         // The way matters little to somebody whose goods walk. But a neighbour is worth something.
-        let worth = an_hour * maths::exp(-(km as f64) / (3.0 * near)) * look.chance.who(farm.key.and(by.0 as u64)).why("likes the look of it").between(0.7, 1.3);
+        let (km, sails) = match crate::over_sea::to(f, over, i) { Some((_, c)) => ((km - c.km).max(0.0), (c.leaves * c.can) as f64), None => (km, 1.0) };
+        if sails <= 0.0 { continue; }
+        let worth = an_hour * sails * maths::exp(-(km as f64) / (3.0 * near)) * look.chance.who(farm.key.and(by.0 as u64)).why("likes the look of it").between(0.7, 1.3);
         if found.is_none_or(|b| worth > b.0) { found = Some((worth, i, r)); }
     }
     let Some((_, i, r)) = found else { return 0.0 };
     let h = r.kind as usize;
     let n = can[h].min(MOST_AT_FIRST);
+    // Over the sea go those who have the fare.
+    let sea = crate::over_sea::to(f, over, i).map(|c| c.1);
+    let hours = hours * sea.map_or(1.0, |c| c.can);
     // As much land as his hours would ever mind the beasts of, or as there is.
     let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(f.ground[i][WILD] as f64 * 0.8) as f32;
     if ha < 20.0 { return 0.0; }
@@ -108,6 +114,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     tray.book(who, TAG_PAY, BookAct::Pay { from: purse, to: farm, most: Coin::from_f64(price * n), why: Why::Bought(ware) });
     for b in f.lives[from[h].1].herds.iter_mut().filter(|b| b.kind == r.kind) { b.heads = (b.heads - n as f32).max(0.0); }
 
+    if let Some(c) = sea { crate::over_sea::sail(look, c, by, town, hours as f64, tray); }
     crate::held::sells_here(f, look, i, town, tray);
     let (before, own) = (fields_of(&f.ground[i]), f.farms[i].own);
     crate::ground::turn(f, look, i, WILD, PASTURE, ha, town, tray);

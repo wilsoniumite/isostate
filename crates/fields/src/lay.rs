@@ -85,6 +85,8 @@ pub struct Lay {
 
     // By tract
     pub place: Vec<Place>,
+    /// Which of the large lands of the region it is part of ([`crate::over_sea`]).
+    pub lands: Vec<Option<TractId>>,
     /// Tracts of open water with fish in them.
     pub waters: Vec<u32>,
     pub warmth: Vec<[f32; 12]>,

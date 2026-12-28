@@ -31,6 +31,8 @@ making took.
         let facts = work_out(args)?.catalogue;
         let shelf = shelf(args)?;
         let planet = setup::planet(args, &shelf, &facts, &words)?;
+        args.numbers("region")?;
+        setup::leaves_the_beginning(args)?;
         args.done()?;
         about(&planet, &facts, &words);
         Ok(())
@@ -119,6 +121,7 @@ fn look(args: &mut Args) -> Result<(), String> {
     let counts = args.flag("counts");
     let age = args.text("age")?.map(|a| a.parse::<usize>().map_err(|e| format!("--age {a}: {e}"))).transpose()?;
     let size = args.numbers("size")?.unwrap_or(vec![1280.0, 800.0]);
+    setup::leaves_the_beginning(args)?;
     args.done()?;
     if age.is_some_and(|a| a >= planet.ages.len()) { return Err(format!("this planet has {} ages, counted from 0", planet.ages.len())); }
 

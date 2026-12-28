@@ -98,7 +98,7 @@ fn two_shores() -> Result<String, String> {
     let land = land::Land::cut(planet, &found.region, facts);
     let radius_km = planet.settings.radius_km;
     let spots = [0, 1].map(|n| found.region.to_spot(found.lands[n].at.way(), radius_km).unwrap_or_default());
-    let isle = world::almanac::lands(&land);
+    let isle = land.lands();
     let of = spots.map(|s| land.tract_at(s).and_then(|t| isle[t.index()]));
     if of[0].is_none() || of[1].is_none() || of[0] == of[1] { return Err(format!("its two lands are {of:?}")); }
     let mut told = Vec::new();

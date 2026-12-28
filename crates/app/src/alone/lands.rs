@@ -117,7 +117,7 @@ struct Lands {
 impl Lands {
     fn of(world: &World) -> Lands {
         let land = world.land();
-        let isle = world::almanac::lands(land);
+        let isle = land.lands();
         let mut m2: BTreeMap<TractId, i64> = BTreeMap::new();
         for (id, t) in land.in_use() { if let Some(l) = isle[id.index()] { *m2.entry(l).or_default() += t.area_m2; } }
         let whole: i64 = m2.values().sum();
@@ -130,7 +130,7 @@ impl Lands {
 
     /// By tract: which of the lands it is part of, the islands last. None for water.
     fn by_tract(&self, world: &World) -> Vec<Option<usize>> {
-        let isle = world::almanac::lands(world.land());
+        let isle = world.land().lands();
         let names: Vec<Option<TractId>> = self.of.iter().map(|l| world.land().tract_at(l.0).and_then(|t| isle[t.index()])).collect();
         isle.iter().map(|i| i.map(|i| names.iter().position(|n| *n == Some(i)).unwrap_or(names.len()))).collect()
     }
