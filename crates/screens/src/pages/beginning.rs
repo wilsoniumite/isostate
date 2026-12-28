@@ -1,4 +1,4 @@
-//! Before the first day: what kind of beginning? Five choices, each already filled in: the
+//! Before the first day: what kind of beginning? Six choices, each already filled in: how large the region is, the
 //! start, the year, how full of people the settled part is, the name of the game, and the rules,
 //! which are folded away as "the game's own".
 
@@ -85,7 +85,13 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         })
         .collect();
     let after = game::all_givens().into_iter().find(|g| g.key == AFTER_TODAY).map_or(1.0, |g| b.givens.get(g));
+    let [wide_km, tall_km] = st.globe.region_km().unwrap_or([0.0, 0.0]);
     let mut kids = vec![
+        pair(term(st.w("region"), TextLook::Body, tip("region")), small(st.say(&Said::new("region.size").with(Arg::Number(wide_km, Unit::Kilometres)).with(Arg::Number(tall_km, Unit::Kilometres))))),
+        super::sizes::beside_each_other(st),
+        // One that was drawn has no name among the three.
+        if st.globe.sized().is_none() { super::sizes::of_the_region(st) } else { El::Nothing },
+        El::Rule,
         row(12.0, starts),
         El::Rule,
         pair(term(st.w("begin.year"), TextLook::Body, tip("begin.year")), body(b.year.to_string())),
@@ -126,7 +132,8 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let el = column(10.0, vec![
         row(8.0, vec![button(st.w("back"), Act::ToPlanets), fill(title(st.w("begin.title")))]),
         fill(scroll("begin", column(10.0, kids))),
-        row(8.0, vec![spring(), toggle(st.w("begin.go"), true, Act::Start, Some(tip("begin.go")))]),
+        // Another size is looked for, and nobody begins on the one before.
+        row(8.0, vec![spring(), if st.globe.reckoning() { off(st.w("begin.go"), tip("begin.go").says(Said::new("region.looking"))) } else { toggle(st.w("begin.go"), true, Act::Start, Some(tip("begin.go"))) }]),
     ]);
-    vec![place(st.middle(560.0 * k, 560.0 * k), panel(el))]
+    vec![place(st.middle(560.0 * k, 740.0 * k), panel(el))]
 }

@@ -20,7 +20,7 @@ use base::*;
 use board::{Beginning, Edit, EditWhat, Start};
 use draw::Painter;
 use game::{Game, Player};
-use planet::{Planet, Region, Settings};
+use planet::{Planet, Region, Settings, Size};
 use scene::Stage;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -1246,8 +1246,8 @@ fn hands_for_all() -> Result<String, String> {
     Ok(format!("{} recipes", facts.recipes.len()))
 }
 
-/// The same planet for all, made once. Its number means nothing: it is one whose offered
-/// region has land, sea and rivers.
+/// The same planet for all, made once. Its number means nothing: it is one on which the ground of the
+/// trials has land, sea and rivers.
 const NUMBER: u64 = 7;
 /// Kilometres. Some twenty towns stood on it when this was written.
 const SMALL: (f64, f64) = (120.0, 160.0);
@@ -1262,13 +1262,13 @@ fn common() -> Result<&'static Common, String> {
             let words = carried::words("en")?;
             let facts = Arc::new(work_out(&mut Args::new(Vec::new()))?.catalogue);
             let begun = now();
-            let settings = Settings { seed: NUMBER, spacing_km: 2.8, ..Settings::default() };
+            let settings = Settings { seed: NUMBER, spacing_km: super::setup::COARSE_KM, ..Settings::default() };
             let made: Option<(Planet, f64)> = std::env::var_os(SHARED).and_then(|folder| std::fs::read(PathBuf::from(folder).join(PLANET)).ok()).and_then(|bytes| keep::from_bytes(&bytes).ok());
             let (planet, took) = made.unwrap_or_else(|| {
                 let planet = planet::make(&settings, &matter::Here::default(), &facts, &Quiet);
                 (planet, begun.elapsed().as_secs_f64())
             });
-            let region = Region::rectangle(planet.offer(&facts).middle, SMALL.0, SMALL.1);
+            let region = super::setup::cut_from(&planet, &facts, SMALL.0, SMALL.1);
             // The unseen years only take time here.
             let beginning = Beginning { years_before: 0, ..Beginning::default() };
             Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None }, took })
@@ -1387,6 +1387,12 @@ fn a_planet() -> Result<String, String> {
     if keep::to_bytes(&again) != bytes { return Err("read back it is another planet".to_string()); }
     let card = planet.card(&common.setup.region, &common.setup.facts);
     if let Some(why) = &card.refused { return Err(format!("its region is refused: {why:?}")); }
+    for size in Size::ALL {
+        let (region, [wide, tall]) = (planet.offer(&common.setup.facts, size), size.km());
+        let card = planet.card(&region, &common.setup.facts);
+        if let Some(why) = &card.refused { return Err(format!("what it offers as {size:?} is refused: {why:?}")); }
+        if card.area_km2 < 0.99 * wide * tall { return Err(format!("what it offers as {size:?} has {:.0} km² and not {:.0}", card.area_km2, wide * tall)); }
+    }
     if !(card.land_share > 0.05 && card.land_share < 1.0) { return Err(format!("{:.0} in a hundred of its region are land", card.land_share * 100.0)); }
     Ok(format!("{} points in {:.1} s", planet.net.len(), common.took))
 }

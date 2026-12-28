@@ -1,9 +1,9 @@
 //! What one gets with a region, said before one starts: how much land, which climates,
 //! which grounds, and what will never be made there.
 
-use super::{LAND_LEAST_KM2, LAND_MOST_KM2, Sheet, STRETCHES, pole_km};
+use super::{LAND_MOST_KM2, Sheet, STRETCHES, least_land_km2, pole_km};
 use crate::place::{climate, east_north, rain_of, v3, warmth_of};
-use crate::{Bed, Climate, Planet, Region, RegionCard, Water};
+use crate::{Bed, Climate, Planet, Region, RegionCard, Size, Water};
 use base::geo::Bounds;
 use base::*;
 use facts::{Catalogue, Limits};
@@ -57,7 +57,8 @@ pub(crate) fn card(planet: &Planet, region: &Region, all: &Catalogue) -> RegionC
     let ores = grounds(planet, &sheet, &land, all, land_km2);
     let area_km2 = region.outline.area_m2() / 1.0e6;
     let mut warnings = Vec::new();
-    if land_km2 < LAND_LEAST_KM2.value {
+    // Whoever takes a small one knows that it is small, and is warned when even for that it is little.
+    if land_km2 < least_land_km2(Size::Small) {
         warnings.push(Said::new("planet.card.little_land").with(Arg::Number(land_km2, Unit::SquareKm)));
     } else if land_km2 > LAND_MOST_KM2.value {
         warnings.push(Said::new("planet.card.much_land").with(Arg::Number(land_km2, Unit::SquareKm)));
@@ -164,7 +165,8 @@ fn lacks(all: &Catalogue, held: &[(OreId, f64)]) -> Vec<Said> {
             *h = true;
         }
     }
-    let here = can_be_made(all, &has);
+    // What the sky denies has a line of its own on the page.
+    let here = can_be_made(all, &has, |_| true);
     let mut said = Vec::new();
     for (ore, what) in all.ores.iter().filter(|(id, o)| o.key_ground && !has[*id]) {
         // Another mineral may give the same good: hematite does where magnetite is missing.
@@ -173,7 +175,7 @@ fn lacks(all: &Catalogue, held: &[(OreId, f64)]) -> Vec<Said> {
         }
         let mut with = has.clone();
         with[ore] = true;
-        let then = can_be_made(all, &with);
+        let then = can_be_made(all, &with, |_| true);
         // Those that people use themselves say more than what is only made into others.
         let mut lost: Vec<GoodId> = then.iter().filter(|(g, can)| **can && !here[*g] && *g != what.good).map(|(g, _)| g).collect();
         lost.sort_by_key(|g| (all.goods[*g].serves.is_empty(), all.goods[*g].common.unwrap_or(i32::MAX), *g));
@@ -200,16 +202,15 @@ fn lacks(all: &Catalogue, held: &[(OreId, f64)]) -> Vec<Said> {
 /// Every good that can be made from these ores by any way there is, whoever comes to know
 /// it and whenever. Gone over until nothing new comes. It asks what `matter` asks of a
 /// region: a recipe wants its plant raised, its tools replaced and its fire or current
-/// too. What fields, herds and woods give is taken for granted, since only grounds are told
-/// of here.
-fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>) -> Table<GoodId, bool> {
+/// too. What herds and woods give is taken for granted, and of the fields whatever grows there.
+pub(super) fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>, grows: impl Fn(CropId) -> bool) -> Table<GoodId, bool> {
     let mut can: Table<GoodId, bool> = Table::filled(all.goods.len(), false);
     for (ore, has) in ores.iter() {
         if *has {
             can[all.ores[ore].good] = true;
         }
     }
-    let grown = all.crops.rows().iter().flat_map(|c| c.gives.iter().map(|g| g.0));
+    let grown = all.crops.iter().filter(|(c, _)| grows(*c)).flat_map(|(_, c)| c.gives.iter().map(|g| g.0));
     let kept = all.herds.rows().iter().flat_map(|h| h.leaves().chain([h.good]));
     for good in grown.chain(kept).chain(all.good(facts::load::TIMBER)) {
         can[good] = true;
@@ -292,6 +293,9 @@ pub(super) fn bears(planet: &Planet, p: usize, limits: &Limits) -> bool {
         && (limits.steepest <= 0.0 || slope(planet, p) <= limits.steepest)
         && skin.soil[p] > 0.05
 }
+
+/// How good the soil of a point is under a plough, 0 to 1, whatever sky is over it.
+pub(super) fn ploughs(planet: &Planet, p: usize) -> f64 { planet.skin.soil[p] as f64 * (1.0 - maths::ease(0.06, 0.28, slope(planet, p))) }
 
 /// How the ground leans round a point, rise over run: the plane that fits its neighbours.
 pub(super) fn slope(planet: &Planet, p: usize) -> f64 {

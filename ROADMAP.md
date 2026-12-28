@@ -21,7 +21,7 @@ The goals are directions and no targets. No number is fitted to them, and nothin
 | 1. First draft | the whole program written from the design pages | done, 22 December 2026 |
 | 2. It runs | it compiles, lives, draws; smoke tests | done, 22 December |
 | 3. It is all there | every piece of the first release is a full implementation, **and has been seen at work in a long game** | under way |
-| 4. It is quick | a small region in three seconds a year, three million people in half a minute (`SPEED.md`) | under way |
+| 4. It is quick | a year of the small region in 5 to 7 seconds, one of the usual region in about 10 at first, and one of three million people in a few minutes (`SPEED.md`) | under way |
 | 5. Long looks | runs to 2050 read by eye; the great looking-around; Stella's big playtest | |
 | 6. Tuning | numbers fitted over many histories on three grounds: plenty, sensible and hard (end of `TOY.md`); real tests, golden copies | |
 
@@ -70,6 +70,7 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | Sensible ground | `--quick --number 5 --cut 120,160` | coal, coke, iron, limestone, 17,000 km² of land. Whatever is said about works, ways and machines is tried here |
 | The coal country | `--quick --number 5 --cut 80,100`, and `--from 1800` or `--from 1840` for engines at work | 8,000 km², some nine towns, black and coking coal, siderite, limestone; half the time of the ground above. Engines, pits and looms are tried here (`iso-run wheels`) |
 | Hard ground | `--quick --number 7 --cut 120,160` | half sea, no coal; quick, and beside planet 5 in every trial |
+| What a player meets | `--quick --number N` | the usual region as the planet offers it: some ten towns, half a million people. Whatever only a second town of the same trade shows, or how long a year takes for her. `--sized small` and `--sized large` are the other two |
 | Full land | the same with `--start settled` | without this word a country begins half settled. A full country has to know that it is full |
 | Poor soil | `--quick --number 5 --region 48,-20,120,160` | the cool country, which shows every small change in what people eat first |
 | New land | `--start new --settlers` | a landing, with no market but its own |
@@ -81,6 +82,8 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | Her own game | `D:/WS/isostate-work/scratch/hot-lands` | 2.8 million people after 104 years: the only country in which what piles up can be seen. It has no coal, so it is no judge of steam |
 | Plenty | still to be made | whatever goes wrong there cannot be the ground's fault |
 
+`--cut` cuts the coarse planets 1 to 12 round the middles that they offered until 28 December 2026, so these grounds stay the same to the last bit however much the offer learns, and `--cut 240,336` is the usual region as it was before that day.
+
 `iso-run worlds` prints the words behind each name. `iso-run lands --world two_shores --to 1775 --out FILE` tells of each land by itself, year by year. Another pair of shores is found with `iso-run shores`; which land is the old one is said with `--old LAT,LON`, how wide the sea is with `--given OPEN_SEA=TIMES`.
 
 **Five years to see whether something broke, decades to see whether something grew.** The large faults so far took decades to show. Long lives run at night and are read in the morning; they hold up no merge, and no figure of them is ever kept as the right one.
@@ -89,7 +92,7 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 
 * **Causes, never caps.** No cap, no floor, no date, no number picked so that a run comes out well. A given changes only where it is wrong in itself. Nobody tunes before stage 6.
 * **Smoke tests only:** whether it starts, runs, adds up and saves. No test of prices, hunger or sizes of towns, and no recorded histories to compare with.
-* **Few towns, of true size** (Stella, 23 December): some ten to twenty in a region, with villages and posts. Small ones keep their true size from afar and may nearly vanish; nothing of a town is drawn outside its outline, a church or a chimney may stand out by up to three times, and trees and farms do not hold back for a town's sake. One warm ground and closed rows stay, for they make a large city read well.
+* **Few towns, of true size** (Stella, 23 December): some ten to twenty in the usual region, with villages and posts. That is why it is 170 by 238 km since 28 December, half of what it was; a small one and a large one stand beside it by name, and a country drawn by hand may be as large as one likes. Small ones keep their true size from afar and may nearly vanish; nothing of a town is drawn outside its outline, a church or a chimney may stand out by up to three times, and trees and farms do not hold back for a town's sake. One warm ground and closed rows stay, for they make a large city read well.
 * **The region is closed.** No goods come over the sea from outside, and settlers from there are to go too, once it is seen that empty land fills by its own children (page 0 of the design).
 * **Matter is neither made nor lost** (Stella, 26 December: "We want to be accounting like our physics"), and every purse belongs to somebody who wants something with it.
 * **Old saves need not open.** Whoever changes what is kept says so in his report, and whoever merges raises `world::FORM`.

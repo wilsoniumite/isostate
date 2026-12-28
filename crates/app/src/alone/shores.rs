@@ -106,7 +106,7 @@ fn line(p: &Place) -> String {
     for k in planet::knobs() {
         let value = (k.get)(s);
         if value == k.usual { continue; }
-        if k.name == "spacing_km" && value == 2.8 { text.push_str(" --quick"); } else { text.push_str(&format!(" --set {}={value}", k.name)); }
+        if k.name == "spacing_km" && value == setup::COARSE_KM { text.push_str(" --quick"); } else { text.push_str(&format!(" --set {}={value}", k.name)); }
     }
     let old = p.shores.lands[0].at;
     format!("{text} --region {:.2},{:.2},{:.0},{:.0} --old {:.2},{:.2}", m.lat, m.lon, p.shores.wide_km, p.shores.tall_km, old.lat, old.lon)

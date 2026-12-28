@@ -132,11 +132,14 @@ pub(crate) struct Hands { world: Option<ThreadPool>, spare: Option<ThreadPool> }
 const MOST: usize = 16;
 
 impl Hands {
+    /// The threads that the played history gets.
+    pub fn many() -> usize { (rayon::current_num_threads() - 1).clamp(1, MOST) }
+
     pub fn new() -> Hands {
         // As many as the computer has, or as RAYON_NUM_THREADS allows where others are at work too.
         let all = rayon::current_num_threads();
         let lot = |many: usize, name: &'static str| ThreadPoolBuilder::new().num_threads(many.max(1)).thread_name(move |i| format!("{name} {i}")).build().ok();
-        Hands { world: lot((all - 1).min(MOST), "world"), spare: lot(all / 4, "beside") }
+        Hands { world: lot(Hands::many(), "world"), spare: lot(all / 4, "beside") }
     }
     pub fn world<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.world, work) }
     pub fn spare<R: Send>(&self, work: impl FnOnce() -> R + Send) -> R { on(&self.spare, work) }

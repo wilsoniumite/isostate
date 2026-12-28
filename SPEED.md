@@ -6,9 +6,12 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 ## In short
 
 * **A year of a small region** takes 35 to 55 seconds of work in 1750 and 65 to 100 in 1754 (version 0.17.1, planets 7 and 5, one thread, on a busy computer). On planet 5 it went from 46 to 279 in fifty years, while people grew by a half.
+* **A year of the usual region** (170 by 238 km; 470,000 to 610,000 people in 7 to 14 towns as these four begin, 430,000 to 850,000 on planets 1 to 12) takes 80 to 145 seconds of work in 1750, 105 to 175 in 1751 and 180 to 290 in 1759 (28 December, with what_is_over; planets 2, 3, 5 and 7, one thread, on a full computer).
+  By the clock, on sixteen threads of the same full computer, 1751 took 28 seconds on planet 7 and 44 on planet 3. The large region is about twice as dear.
 * **A late year of a large country is ten times as dear as an early one, for four times the people.** Stella's game (0.17.0, 2.8 million people) took some 40 seconds for 1750, 220 for 1800 and 560 for 1854, by the clock.
 * **Nearly all of that surplus was a handful of searches** through lists that only ever grow. They are gone since 28 December (`piece/late-day`): a late day costs a little more than half of what it did, with the same history. Most of the lists are still long, because whoever is gone never leaves the books.
-* **The aim is two aims:** three seconds a year for a small region, and half a minute for three million people. Three seconds for those are not to be had by better code: today's markets alone, merely held, are 62 seconds of work a year.
+* **The aims, said honestly,** by the clock at the fastest speed, on eight cores that have nothing else to do: 5 to 7 seconds for a year of the small region, about 10 for one of the usual region in its first years, and a few minutes for three million people. Until 28 December 2026 this page promised three seconds and half a minute, and nothing led to either: for three million people today's markets alone, merely held, are 62 seconds of work a year. If something gets below these, so much the better.
+* **The player is told what a year takes** on his own computer before he begins (`game/pace.rs`): by the games he has played, which write the seconds of a day into `vitals.csv` (`day_seconds`), and as long as there are none by a short sum that is parted among threads as a day is. `iso-run look --sized small` (or `usual`, `large`) prints the same.
 * **More than eight to twelve threads help little** (sixteen is the most the game takes). About half of the clock's time of a late day is outside the hour in which the parts act side by side.
 
 ## How to measure
