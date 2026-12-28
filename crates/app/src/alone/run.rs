@@ -39,7 +39,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets; and beside it
                       FILE.vitals.csv, one line of counts for each year: how the country does by the
                       goals of its first century, what is out of joint, and whether the program stays
-                      well. A game that is played has the same in its folder
+                      well. A game that is played has the same in its folder. Where a figure is a mean
+                      over the months that file has the whole year's, and the sheet has December's
   --marks             a fingerprint of the whole region at the end of each year. Two runs
                       are the same history for as long as theirs agree. With --out two more: of
                       all that the record tells, which stays when the same things are only kept in

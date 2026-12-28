@@ -133,7 +133,8 @@ pub struct Year { pub year: i32, pub values: Vec<Option<f64>>, pub dearest: Stri
 impl Year {
     /// The record has to have the last month of the year already.
     pub fn of(record: &Record, facts: &Catalogue, c: &Counted) -> Year {
-        let day = c.day;
+        // Asked for the last day of a year, a record that still has the months speaks of December.
+        let (record, day) = (&record.by_years(), c.day);
         let figure = |key: &str, at: At| Figure::of(key, at).and_then(|f| record.value(f, day)).map(f64::from);
         let all = |key: &str| MeasureId::of(key).map_or(Vec::new(), |m| record.everywhere(m, At::Region, day));
         let sum = |list: &[(At, f32)]| list.iter().fold(0.0, |a, x| a + f64::from(x.1));

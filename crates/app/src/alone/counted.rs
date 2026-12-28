@@ -68,8 +68,8 @@ fn came_to(years: &[Year]) {
     if grew.is_empty() { return; }
     println!("\nWhat grew most of all that should stay as it is for each head, or for each family, works, firm, site and town. A mark: by more than half within ten years");
     for g in grew.iter().take(5) {
-        let per = match g.what.per { Per::Itself => "", Per::Head => " a head", Per::Living => " for each" };
-        let [a, b] = g.each.map(|x| short(Some(x as f32)));
+        let (many, per) = match g.what.per { Per::Itself => (1.0, ""), Per::Head => (1000.0, " for a thousand heads"), Per::Living => (1.0, " for each") };
+        let [a, b] = g.each.map(|x| short(Some((x * many) as f32)));
         println!("  {} {:<18} {:>5.2} times, {a} to {b}{per}, {} to {}", if g.fast { "!" } else { " " }, g.what.key, g.times(), g.years[0], g.years[1]);
     }
 }
