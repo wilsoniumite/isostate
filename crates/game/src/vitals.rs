@@ -152,7 +152,6 @@ impl Year {
         };
         let values = LIST.iter().map(|v| match v.key {
             "towns" => Some(c.counts.towns as f64),
-            "ideas_used" => Some(does.iter().filter(|d| d.1 > 0.0).count() as f64),
             "ideas_do" => (could > 0.0).then(|| sum(&does) / could),
             "works_run" => Some(c.works_run),
             "off_the_land" => off_the_land,
