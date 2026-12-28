@@ -78,6 +78,8 @@ pub struct Dwelling {
     pub rents: [f64; 2],
     /// Pounds a year that a room at the edge of a town has to let for if building one is to pay.
     pub has_to_bring: f64,
+    /// Of the rooms in the streets, those in houses that need a mason and a joiner: whoever can lay sods or logs puts up the others by himself (`own_hands` in the facts).
+    pub of_masons: f64,
     /// Rooms that were finished since the first day in the streets and in the lanes, and rooms in rows that were given up after their first walls stood.
     pub finished: [f64; 2],
     pub given_up: [f64; 2],
@@ -116,6 +118,9 @@ impl World {
         }
         for (died, heads) in d.died.iter_mut().zip(heads) { *died *= 1000.0 / heads.max(1.0); }
         for (rent, rooms) in d.rents.iter_mut().zip(d.rooms) { *rent /= rooms.max(1.0); }
+        for (_, s) in self.land.streets.iter().filter(|(id, s)| s.gone.is_none() && board.rooms_of(*id) == RoomKind::Home) {
+            d.of_masons += s.houses.iter().filter(|h| !facts.builds[h.build].own_hands).map(|h| cost::rooms_in(facts, h.build, h.storeys) * f64::from(h.count)).sum::<f64>();
+        }
         let pays = self.rooms_pay();
         d.has_to_bring = pays.iter().map(|x| x.1.pays_from * x.1.rooms).sum::<f64>() / pays.iter().map(|x| x.1.rooms).sum::<f64>().max(1.0);
         for (_, p) in board.projects.iter() {
