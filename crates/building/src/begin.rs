@@ -141,7 +141,7 @@ pub fn whole(look: &Look, plan: &Plan, also: &[Also]) -> Option<Whole> {
 pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool)> {
     match &plan.what {
         ProjectWhat::Way { line, .. } if line.in_place => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
-        _ => ground::price(look, plan.town, works, plan.for_whom),
+        what => ground::price(look, plan.town, works, plan.for_whom, matches!(what, ProjectWhat::Way { .. })),
     }
 }
 
@@ -184,7 +184,7 @@ pub fn plots(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within
         .plots(near, &want, look.facts, luck)
         .into_iter()
         .filter_map(|p| {
-            let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine)?;
+            let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine, false)?;
             Some((clear + cost::ground(look, town, &p.work).coin, p))
         })
         .collect()
