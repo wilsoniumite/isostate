@@ -81,14 +81,15 @@ pub(crate) struct Spare {
     pub most: f64,
 }
 
+/// How likely somebody lies under so many times the usual distance from the middle.
+fn under(x: f64) -> f64 { 1.0 / (1.0 + maths::exp(-1.702 * x)) }
+
 pub(crate) fn to_spare(givens: &Givens, g: &Group) -> Spare {
     let (homes, coin, keeps) = (g.homes().max(1.0), g.sums.last_coin.to_f64().max(0.0), (g.sums.drawer as f64).max(1e-6));
     let out = g.holds.placed.iter().map(|p| p.coin.to_f64()).sum::<f64>();
     let own = coin + out;
     if own <= 0.0 { return Spare { coin: 0.0, homes: 0.0, most: 0.0 }; }
     let differ = givens.get(&HOMES_DIFFER).max(0.01);
-    // How likely somebody lies under so many times the usual distance from the middle.
-    let under = |x: f64| 1.0 / (1.0 + maths::exp(-1.702 * x));
     let far = (maths::ln(own / keeps) + 0.5 * differ * differ) / differ;
     let beyond = own * under(far) - keeps * under(far - differ);
     let spare = (beyond - out).clamp(0.0, coin);
@@ -121,8 +122,7 @@ pub(crate) fn could_lay_out(givens: &Givens, g: &Group, pounds: f64) -> f64 {
     let needs = pounds + (g.sums.drawer as f64).max(0.0) / homes;
     if needs <= 0.0 { return 1.0; }
     // They lie about the middle one by ratio, and the mean of such homes stands above the middle one.
-    let far = (maths::ln(coin / needs) - 0.5 * differ * differ) / differ;
-    1.0 / (1.0 + maths::exp(-1.702 * far))
+    under((maths::ln(coin / needs) - 0.5 * differ * differ) / differ)
 }
 
 /// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
