@@ -251,7 +251,7 @@ impl Common {
             }
         }
         // So long as somebody may still hear of it, and a month beyond that.
-        let old = look.day - (look.board.hearing.oldest().ceil() as i32 + MONTH);
+        let old = look.day - (look.board.oldest_news().ceil() as i32 + MONTH);
         self.loads.retain(|l| l.comes > old);
         self.seasons.day(look);
         crate::thieves::look_for_hungry(look, self);
@@ -279,8 +279,19 @@ impl Common {
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
     }
-    /// A load that has been handed to the carriers takes its place among the others at once: the page of a good asks for them in the evening too.
-    pub fn is_sent(&mut self, load: Load) { let at = self.loads.partition_point(|l| l.key() < load.key()); self.loads.insert(at, load); }
+    /// Loads that have been handed to the carriers take their places among the others at once: the page of a good asks for them in the evening too.
+    /// All of a day together, since the list holds what has been under way for months.
+    pub fn are_sent(&mut self, mut loads: Vec<Load>) {
+        if loads.is_empty() { return; }
+        loads.append(&mut self.loads);
+        loads.sort_by_key(Load::key);
+        self.loads = loads;
+    }
+    /// The place in the list of a load that goes from one town to another.
+    pub fn load_of(&self, from: TownId, to: TownId, good: GoodId, by: MerchantId, trip: u32) -> Option<usize> {
+        let first = self.loads.partition_point(|l| (l.to, l.good, l.from) < (to, good, from));
+        self.loads[first..].iter().take_while(|l| (l.to, l.good, l.from) == (to, good, from)).position(|l| (l.by, l.trip) == (by, trip)).map(|n| first + n)
+    }
     /// What a merchant who is at home in one town has heard of the loads that go to another, he who would send one that is so many weeks
     /// under way.
     ///
@@ -420,7 +431,7 @@ pub(crate) fn heard(look: &Look, home: TownId, there: TownId, ware: WareId) -> W
 /// Weeks until a letter from one town is in the other, the shorter the more go to and fro, and nought by a wire. Where no news
 /// goes at all it is as long as a letter ever took.
 pub(crate) fn letter_weeks(look: &Look, from: TownId, to: TownId) -> f64 {
-    look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.hearing.oldest()) / 7.0
+    look.board.news_takes(to, LivesOn::Business, from).unwrap_or_else(|| look.board.oldest_news()) / 7.0
 }
 
 /// The last day of which a merchant who is at home in one town knows what left another: of his own he has seen it today.

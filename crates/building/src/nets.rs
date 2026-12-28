@@ -105,7 +105,7 @@ fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
         out.push(Front { id, line: &s.line, around: s.line.bounds(), middle, metres, homes: here, lane: look.board.lane_of.get(id).copied().flatten().is_some() });
     }
     // Whoever lives in a house among the fields has no street before his door.
-    let grown: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64 * (1.0 - (g.farm_rooms / g.rooms.max(1e-6)).clamp(0.0, 1.0) as f64)).sum();
+    let grown: f64 = look.board.groups_in(town).map(|(_, g)| (g.women + g.men) as f64 * (1.0 - (g.farm_rooms / g.rooms.max(1e-6)).clamp(0.0, 1.0) as f64)).sum();
     let each = grown / look.given(&given::GROWN_A_HOME).max(1.0) / rooms.max(1.0);
     out.iter_mut().for_each(|f| f.homes *= each);
     out
@@ -198,7 +198,7 @@ fn next(fronts: &[Front], Tree { lain, order, hangs }: &Tree, most_m: f64, worth
 /// whoever brings the thing to half of the town; so it is the least at which that many streets
 /// pay, and if it never comes to that many, whatever leaves the owner most.
 fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m: f64, metre: &Metre, everybody: f64) -> Option<(Wave, f64, f64)> {
-    let income: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
+    let income: f64 = look.board.groups_in(town).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
     let half = fronts.iter().filter(|f| !f.lane).map(|f| f.homes).sum::<f64>() / 2.0;
     let guess = look.given(&given::NET_JOIN);
     let tree = tree(fronts, &[], gate);
