@@ -107,7 +107,7 @@ use base::keep::Unreadable;
 use base::*;
 use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, Thing, Tray, What};
 use books::{BookAct, Why};
-use facts::{GroundKind, Ware};
+use facts::Ware;
 use land::{GroundAct, Use};
 use plot::*;
 use serde::{Deserialize, Serialize};
@@ -273,11 +273,11 @@ impl Fields {
             ground::pass_on(look, TownId(was), old, new, share.min(1.0) as f64, tray);
             // Nobody pays twice for one field: what goes along is off the leases of the old farms today.
             let theirs = owners::leases(look, Party::Farms(TownId(was)));
-            for l in &theirs { leases.entry(TownId(was)).or_default().less(std::slice::from_ref(l), l.to, (l.m2 as f64 * share.min(1.0) as f64) as i64); }
+            for l in &theirs { leases.entry(TownId(was)).or_insert_with(|| owners::Notary::of(TownId(was))).less(look, l.to, (l.m2 as f64 * share.min(1.0) as f64) as i64); }
             lords.extend(theirs.into_iter().map(|l| (l, share.min(1.0))));
         }
         if !lords.is_empty() && let Some(tf) = self.towns.get(town.index()) {
-            leases.entry(town).or_default().along(lords, owners::is_let(tf));
+            leases.entry(town).or_insert_with(|| owners::Notary::of(town)).along(lords, owners::is_let(tf));
         }
         let Some(first) = first else { return };
         let who = Party::Farms(town);
@@ -420,10 +420,6 @@ impl Part for Fields {
             for trade in done.bought(Party::Farms(town)) {
                 let kind = match look.facts.wares.get(trade.ware).copied() {
                     Some(Ware::Hours(kind)) => kind,
-                    Some(Ware::Ground(GroundKind::Farm)) => {
-                        owners::let_afresh(look, town, trade, leases.entry(town).or_default());
-                        continue;
-                    }
                     _ => continue,
                 };
                 let n = trade.amount.to_f64() as f32;
@@ -445,10 +441,10 @@ impl Part for Fields {
                 Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
                 Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
                 Call::GroundSold { by, to, to_purse, town, m2, coin } => {
-                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_default(), tray); }
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_insert_with(|| owners::Notary::of(*town)), tray); }
                 }
                 Call::GroundTaken { by, purse, from, town, coin } => {
-                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, [(*by, *purse), (*from, *purse)], *coin, leases.entry(*town).or_default(), tray); }
+                    if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::taken(look, *town, tf, [(*by, *purse), (*from, *purse)], *coin, leases.entry(*town).or_insert_with(|| owners::Notary::of(*town)), tray); }
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
@@ -465,7 +461,7 @@ impl Part for Fields {
         drop(step);
         let step = base::watch!("hear/fields/leases");
         for (town, notary) in leases {
-            if let Some(tf) = self.towns.get(town.index()) { notary.write(look, town, tf, tray); }
+            if let Some(tf) = self.towns.get(town.index()) { notary.write(look, tf, tray); }
         }
         drop(step);
         // In an old country the farms have always had tenants, owners and a plan for the week.
