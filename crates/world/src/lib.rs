@@ -359,8 +359,9 @@ impl World {
     /// A world again, from its ground and what [`World::keep_year`] gave.
     pub fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch_year(ground, bytes) }
 
-    /// Two worlds of one beginning that agree on it are the same.
-    pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&self.keep_year()) }
+    /// Two worlds of one beginning that agree on it are the same to the last bit, and kept alike. The number [`FORM`] is not in
+    /// it: that somebody raised it changes nobody's life. Whether two that are kept otherwise tell the same, `Record::says` knows.
+    pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&kept::year(self)) }
     /// Which parts of two worlds are not the same, and the first so many figures in each that
     /// are not. Slow: for finding out why two fingerprints differ.
     pub fn differs(&self, other: &World, most: usize) -> Vec<Apart> { differ::differ(self, other, most) }

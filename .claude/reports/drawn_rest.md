@@ -180,3 +180,27 @@ All of the 47 passed, in 369 s
 - D:/WS/isostate-work/scratch/drawn-rest-eyes/pictures/coal_drops_1900.png
 - D:/WS/isostate-work/scratch/drawn-rest-eyes/pictures/tram_wires.png
 - D:/WS/isostate-work/scratch/drawn-rest-eyes/pictures/motorway_crosses_a_street_level_2015.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **A picture still costs more while the eye moves**, since fine patches are seen where coarse ones stood and patches change places by degrees. The two
+  wide sheets of shadow take turns since 25 December and only one of two changing patches throws into them. That helps less than was hoped.
+  `--flight`, the same program with and without it by turns, ten runs each on a busy computer, middle one of the ten, thousandths of a second: the whole middle picture
+  9.3 for 10.5 in 1754 and 14.7 for 16.6 in 2015 (telling the card what to draw 3.3 for 3.9, and 6.2 for 7.5); the slowest one in twenty is as slow as
+  ever (17 and 26). Against the program before it, with the wires, wakes and dust that came the same day, hardly anything is left of it: 10.9 for 11.4 in
+  1754, and 18.6 for 17.6 for the slowest one in twenty (six runs each). What is left is gathering for the eye and the two near sheets, and what the driver does
+  with some 2,400 orders. A second reader's five flights by turns say less: 14.6 for 15.7 in 2015 and 14.3 for 14.2 in 1955. Tried and left out: threads
+  of their own for the sheets, and one line for a patch seen all of it, for hardly any is.
+
+* **Most roads still cross a motorway on the level.** Of 78 nodes where a road meets a motorway that goes on, 17 have a bridge and slip roads in planet 5
+  begun in 2015 (`--quick --cut 120,160`), and 9 of 64 begun in 1955. At nearly all the others the two meet at less than 45 degrees, where a bridge would have to be
+  longer than 180 metres; at some the bank would stand where houses are, or the road ends before it is down again. In life the road is bent so that it crosses
+  square. That would have to be done in `ways`, when a motorway is laid over a road, or its line drawn otherwise near the crossing by `scene`.
+
+* Canyons and tablelands come out of the ages on planets at full size: 34, 29, 10 and 9 km of canyon on planets 5, 1, 3 and 7, up to 15 km of it in one
+  piece and some 340 m deep, and 5.5 to 8 in 100 of the land is high and level. `iso-run look --counts` says where they lie. On a coarse
+  planet (`--quick`) there is none: its points are three kilometres apart, and a gorge has no room between them. On planet 7 the 9 km lie in
+  pieces of one or two, so the only canyon that one would call so was seen on planet 5 (19.15,59.63). Dry blocks that keep their flat top while one river saws
+  down are still not a thing that the ages make on purpose.

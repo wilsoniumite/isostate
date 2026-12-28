@@ -169,3 +169,32 @@ exit 0
 - D:/WS/isostate-work/scratch/one-store/pics/corn_price.png (the builder's, lucks 1 and 2 only, before the mends: read it with what stands under refuted)
 - D:/WS/isostate-work/scratch/one-store/pics/works.png (the builder's, before the mends)
 - D:/WS/isostate-work/scratch/one-store/pics/family.png (the builder's, before the mends)
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **What is kept** (24 December; `iso-run stores`, treaty **How much is kept**; planet 7 is `--quick --number 7 --cut 120,160 --before 0`). Thirteen guesses (`LARDER_WEEKS`, `HOARD_WEEKS`,
+  `SPOILS_A_WEEK`, `KEEPS_BY`, `CUSHION_YEARS`, `PURSE_YEARS`, `LAY_IN`, `SAFETY` and `PURSE_WEEKS` twice each, `ON_STOCK`, `LEND_ON`) gave way to one sum and twelve of
+  its own: four of what one has heard of shortages in general, five of a hunger and how it is remembered, `IN_A_HURRY`, `ENOUGH`, and `STEPS_AHEAD` in `people/making.rs`. So there is one rule now, and hardly fewer guesses.
+  **The dinner is not in it.** The piece was built and measured with people really eating; since main has taken that out until the country feeds itself, it is out here too. Beside the main of 24 December, 23:00, the
+  piece changes little without it: 195,000 alive at the end of 1751 with it and without (four kinds of luck), 477,500 and 476,900 after the first year from 1900 (three), 862,400 and 862,500 after that from 1990 (two).
+  Everything that follows is with people really eating, on the main of 21:30. **More people live by it.** End of 1751, eight kinds of luck: 167,700 without and 172,400 with it, more in seven of eight; four of
+  these eight were tried on this ground for the first time by the second reader (169,200 and 172,500). With the mend that follows, four kinds of luck: 169,300 without the piece, 175,900 with it before the mends and 174,500 after them. After four years, two kinds of luck: 154,300 and 169,800 without, 172,400 and 175,500 with it. The country shrinks either way, for people have no coin for the corn beside them.
+  **That the price of corn swings less is not sure.** The spread of its logarithm over four years was 0.79 and 0.54 without and 0.34 and 0.38 with it on the two kinds of luck it was built with (on the ground of the afternoon). On two new ones it was 0.89 and 0.40 without, 0.52 and 0.37 with it, and 0.75 and 0.40 after the mends; and a version that
+  let the works begin with less on the first day had 1.10 and 0.53. Two or three weeks at a hundredth of the price make half of such a figure, so look at the course as well. It was never more than without the piece by much, and from one week to the next it moves about as much as before.
+  **The first year from 1900 was worse for it, and why is found.** 443,900 alive without and 439,400 with it (four kinds of luck, fewer in three). The one sum took off the coin that a works needs what its stuff would bring in a hurry, also the stuff that it only meant to have; and it asked for no coin for
+  the week that comes. So by the end of the year nearly two thirds of the works, by what they lay out, kept nothing, sent all of it up to their owners once a month, and were neither helped by them nor lent anything, since both go by a part of what is kept. With that mended 448,800 were alive.
+  In 1990 the first year is no worse (planet 7, two kinds of luck: 853,700 and 870,800 without, 849,600 and 873,100 with it; the hungry go up in one and down in the other); on planet 5 24,700 were hungry where it had been 7,100, one kind of luck, not looked into since. **The first day of the works** still
+  has the coin of eight weeks (`FIRST_STOCK`), though they keep two or three; what is over goes to the owners in the first month. To let them begin with what they keep was tried and taken back: it took five weeks of their outlay in coin
+  out of the country, and 2,000 fewer lived at the end of 1751. It belongs into the plan of the first day, which would have to say who has them instead. Of stuff they have what they keep since 25 December (`works/edit.rs`, `stand_up`).
+  In the judge's trial country, where the hungry are fed, it lives as long as without the piece (some 201,000 after five years). What is weak: (a) *Homes would have
+  eight to fourteen weeks of corn and have two or three*: there is none to be had at the usual price. When new corn comes in the region holds six to seventeen weeks of the least, seed and
+  the beasts' corn among them; Saxony had one, England one to three. It was no less before. (b) *What is remembered* is what the market gave (`cost::runs_short`), and short is less than three quarters
+  (`ENOUGH`): whoever pays three tenths more for a year remembers nothing of it.
+  (c) *The hurt of a dear week* goes by the part of the purse that a want takes. Corn is only 13 to 20 in 100 of what homes lay out here, so doubling it hurts 2.7 to 5 times, and near 2.2 nobody keeps any.
+  (d) What the usual price is followed the last three years, so in a dearth of some months the dear price became the usual one; since 25 December it is what people remember of ten years (`WareLine::long`). (e) *A works* thinks of
+  everything it takes as if it alone could fail, and of a lost week as lost, though a mill that stands idle two days in five could make it up. (f) *A house or a mill* that could be sold does not count
+  as coin; goods do, for six tenths (`IN_A_HURRY`). (g) Farms no longer sell by the calendar (treaty **What a sack is worth that is kept**). (h) *Banks* keep their till by a rule of their own, and councils keep nothing. (i) It costs some two milliseconds a day on one thread, of about ninety (`people` 13.4 and 15.3 without and 15.0 and 16.3 with it, `works` 2.1 and 2.5 without and 2.8 and 3.1 with it).
+  (j) *Two weeks of bread and rent* (`KEEPS_BACK_WEEKS`) are still kept back beside the drawer, a second answer to the same question, and what a house pays of its stock with coin of its own (`OWN_PART`) is a third. (k) *The memory of a works* fades in ten years, whoever works there. (l) *What works and benches ask for their
+  stores* is counted by the market among those who went home without, so a town that fills its shelves takes that for a shortage.

@@ -168,3 +168,58 @@ All of the 42 passed, in 328 s
 - D:/WS/isostate-work/scratch/corn-over/pics/barns-tip.png
 - D:/WS/isostate-work/scratch/corn-over/pics/dried_fruit.png
 - D:/WS/isostate-work/scratch/corn-over/pics/wheat.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+  (a) **The dearth of the third to seventh year** (`corn_over`, 25 December) is gone from planet 3, where a quarter to three tenths of the people went hungry in 1754 and 1755, and comes two years
+  later in the cool country (planet 5, `--region 48,-20,120,160`): as deep in its worst month, with more than 40,000 hungry in 13 months of the seven years where it was 31. Seven years of each, one kind of luck a line: main of the early morning of 25 December, and the piece on the main of three o'clock. Prices are those of the cheapest corn, the mean of the towns in a month, pounds for a
+  million kilocalories; corn is what lay in all stores and ricks, thousand million kilocalories.
+
+  | | alive at the end of 1756 | most hungry in 1750 and 1751 | most hungry in 1754 to 1756 | price, lowest and highest month | corn in June 1752 and 1753 |
+  |---|---|---|---|---|---|
+  | planet 3, luck 6 | 329,600 -> 395,500 | 25,600 -> 15,600 | 106,000 -> 11,300 | 0.36 to 7.91 -> 0.43 to 1.77 | 202, 164 -> 306, 282 |
+  | cool country, luck 6 | 300,100 -> 375,600 | 48,700 -> 6,800 | 132,900 -> 128,700 | 0.57 to 7.59 -> 0.56 to 6.08 | 60, 51 -> 211, 192 |
+  | planet 5, luck 1 | 325,300 -> 324,900 | 4,400 -> 8,800 | 4,300 -> 3,900 | 0.51 to 3.14 -> 0.44 to 2.14 | 93, 89 -> 164, 121 |
+  | planet 5, luck 2 | 323,600 -> 321,700 | 5,400 -> 19,100 | 11,900 -> 4,600 | 0.29 to 4.97 -> 0.47 to 1.17 | 82, 116 -> 95, 137 |
+  | planet 7, luck 1 | 208,400 -> 207,200 | 2,000 -> 3,600 | 3,400 -> 1,100 | 0.21 to 1.69 -> 0.21 to 1.22 | 80, 95 -> 136, 130 |
+  | planet 7, luck 2 | 205,100 -> 206,800 | 11,500 -> 4,200 | 3,400 -> 1,600 | 0.21 to 1.67 -> 0.30 to 1.04 | 142, 148 -> 162, 145 |
+
+  Two of them until the end of 1760 beside the main of three o'clock, which burns grown trees already: planet 3 395,200 alive without the piece and 415,400 with it, at the most 67,300 and 26,700 hungry; planet 5 (luck 1) 342,300 and 343,900, 10,300 and 8,800. Corn costs 3.0 and 4.2 pounds there
+  in 1760 without it, and 1.6 and 2.8 with it. A version that hardly differs had 1.2 on planet 5, and one or two thousand people more or fewer on every ground, so read nothing into less than that.
+
+  **How much of it is the piece?** The main on the left of the table lacks the work of others that is in on the right. The second reader lived the same ground with the main of 07:00 (with fear and hope and quick shops) and with the piece on top of it:
+
+  | | alive at the end of 1756 | most hungry in 1750 and 1751 | most hungry in 1754 to 1756 | price, lowest and highest month | corn in June 1752 and 1753 |
+  |---|---|---|---|---|---|
+  | planet 3, luck 6 | 393,800 -> 393,400 | 6,000 -> 13,900 | 19,800 -> 12,600 | 0.31 to 3.69 -> 0.54 to 2.71 | 220, 204 -> 273, 249 |
+  | cool country, luck 6 | 318,800 -> 378,100 | 45,800 -> 11,300 | 125,800 -> 110,500 | 0.69 to 28.48 -> 0.60 to 5.03 | 83, 56 -> 205, 141 |
+  | cool country, luck 2 | 342,900 -> 384,200 | 158,200 -> 28,900 | 31,200 -> 66,300 | 0.88 to 8.06 -> 0.89 to 5.36 | 90, 130 -> 102, 128 |
+  | planet 5, luck 2 | 320,000 -> 323,300 | 3,600 -> 11,400 | 31,100 -> 3,200 | 0.27 to 7.29 -> 0.61 to 1.85 | 81, 120 -> 115, 142 |
+
+  So it saves people in the cool country and keeps prices steady everywhere. On planet 3 the dearth had gone from main by then as well, by what others did or by chance: three mains of one day left 350,600, 377,500 and 393,800 there. With luck 2, which nobody had looked at, the main of 04:42 left 368,000 on planet 3 and the piece on it 391,000.
+
+  Before, corn was sown, sold and fed by the price of the day. *Whoever had corn asked less for it each week than the week before*, down to the work of threshing it; now he asks what it will fetch later. *A farmer sowed by the price of this
+  spring*, and saw when his neighbours had sown too much but not when they had sown too little. *Beasts were reckoned at the cheapest kind of corn*, of which there was a sack, and ate wheat in a dearth.
+  *A town burned small trees only* (b).
+  **What it costs.** Corn is dearer in the first two years than it was, for nobody throws it away, and more go hungry then on planets 5 and 7, all of them in towns where corn is on offer (1,570 and 1,670 died of hunger in 1750 and 1751 on planet 5, luck 1, and 600 and 1,080 without the piece). At the
+  end of 1756 as many live there as before, within what two runs of the same program differ by. Nearly all of these hungry are in one town at a time, beside corn that costs less in the next. A part of it was the farms' own doing: they held what their fields bear against all that the town uses and
+  forgot what comes by cart, so a kept tonne of groundnuts was worth 18.70 pounds to them in June 1750 where it fetched 7.62 (the second reader's mend: `TownFarm::carts`).
+
+  **The cool country** still loses people in 1755 and 1756, and lived on until 1760 it has a third dearth then (92,100 hungry). It eats a third more than it reaps from the second year on and lives on the two great harvests of the first morning, and what it reaps hardly grows at twice the price: a crop there takes about as much
+  plant food out of the ground as it brings, and clover takes a quarter of the ploughland. Whether such ground feeds 390,000 people at all is not known.
+  **Merchants and mills keep little over.** A farmer with coin in his purse asks for his corn what it is worth to keep it, so there is nothing to be had for less by buying it up; a house would only buy where farms are short of coin, and they seldom are. No town has a granary.
+
+  **The rule of the first morning** (`held::sows_the_rest`) carries nothing from 1750 on planets 3, 5 and 7 any more, tried with earlier versions of the piece: without it 391,000 live there at the end of 1756 and 390,500 with it (planet 3), 320,400 and 322,200 (planet 5, luck 1), 206,600 and 206,800 (planet 7, luck 1). In the cool country it still
+  holds up the first two years (366,100 and 391,200 at the end of 1751) and costs some of it later (362,300 and 353,700 at the end of 1756).
+
+  To look at all this again: `iso-run food --quick --number 3 --cut 120,160 --before 0 --luck 6 --months 84`; and `iso-run follow --who farms --good wheat --thinks barn` says what a farm thinks its corn is worth, and why.
+
+  (b) **Firewood** went from two pence a tonne to a pound and more because a town took it from small trees alone: round Badgerholt (planet 3, luck 6) the last of 160,000 tonnes of them was gone after fifteen months, with 600,000 tonnes of grown trees
+  standing there. A stem that nobody wants for timber is cut up for the hearth now. By itself that kept 25,700 more people alive on planet 3 until the end of 1756. Coppices stand on 3,000 hectares there in 1756 where they had 25,000 in 1754, and on 22,500 in the cool country where they had 82,000. Firewood still costs ten times what it did, 0.05
+  pounds in 1750, 0.73 in 1754 and 0.49 in 1755 on planet 3 (a sixth and a ninth of wheat; 1.60 in 1754 before), as the woods are felled faster than they grow. How dear it was beside wheat in England was looked for and not found: only that G. Clark's price history (2004) has it, as faggots, and that it rose tenfold between 1540 and 1620.
+
+  **What rots** at home is dried, pressed, churned and smoked with idle hours (`people/putting_by.rs`). Of fruit, beets and vegetables 48 to 59 in 100 rot in a year on planet 7 now where it was 55 to 77; by weight as much as before, since more is planted (orchards
+  bear for the plan's dried fruit). What holds it back is hours: the trees and the beets all come in the weeks of harvest when hardly anybody sits idle. Of what beasts give as much goes bad as before, 17 to 25 a year of 150 to 180: some of it in larders that
+  buy for a week what is bad after five days, a third in the farms' barns, where nobody churns or salts more than the milk that is too far from town. Vegetables are not soured: there is no such good.

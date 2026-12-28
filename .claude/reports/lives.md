@@ -177,3 +177,31 @@ All of the 22 passed, in 73 s
 - D:/WS/isostate-work/scratch/lives-eyes/crosses.png
 - D:/WS/isostate-work/scratch/lives-eyes/sitting-1.png
 - D:/WS/isostate-work/scratch/lives-eyes/cross-old.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **who marries, what people die of, who moves** (`people`: couples.rs, dying.rs, moving.rs, season.rs; 24 December;
+  `iso-run lives` prints all of it by the year). (a) A couple belongs to one group, and a group to ten years of birth. So
+  a husband five years older than his wife stands in her group or has none: the counts are right for a town and rough
+  for one group. (b) Nobody dies of "work" by the site: a man is as likely killed in a clay pit as in a deep coal mine
+  (`killed` in facts/people/trades.toml is by trade). (c) The four numbers of a famine (HUNGER_KILLS, HUNGER_BITES,
+  HUNGER_BREEDS, HUNGER_WEAKENS) were fitted by hand to Ireland, Sweden and a guess, with what people ate then from memory.
+  Where some have nothing at all to eat, as in the small region, hunger itself still kills far more of them than its fevers do.
+  (d) Coal is counted where it is bought: a works that burns coal of its own firm's pit, and a power station, smoke
+  over nobody. (e) Tobacco is smoked at some eight kilograms a year for each grown person, five times what England had: it is
+  the cheapest pleasure on the shelf. The rule for its deaths is right for a kilogram and will show it. (f) Those who come
+  hungry by road are taken in by whichever household does common work; there is no poorhouse and no begging, and the
+  parish has no say. (g) What people who sail take along is their share of the purse, at least the price of a passage. What they
+  own in shares and houses stays with the others of their group. (h) Not seen in any run: deaths lowered by newborn wards,
+  serum or midwives (no goods). With all of medicine known long before the first day, cigarettes and safety at work were seen to act.
+  (i) The hungry who sit round a market cross are drawn by the mean of the last twelve months, not by who came this month. (j) When land goes to another market its
+  people take their year along (`Counted::take_from`), but not their kin: the old town keeps the whole list of who went where. (k) Births
+  stand at 34 to 42 in a thousand and 5.1 to 6.0 to a woman over fifteen years, above England's 34 of 1750: `ready` stands at 1.3 to 2.4, since people reckon as
+  living far better than as children in the first years. (l) By 1930 the ideas leave 0.31 for the small if people have all of them, where the head of
+  facts/ideas/health.toml aims at 0.4: the childhood vaccines stand under one date, 1923, and most of them came after 1950.
+
+* **Settlers from over the sea may go** (Stella, 24 December: "I kind of want to remove settlers generally"; a wish and not yet an order). Then nobody sails away either, who takes his coin out of the country (`people/passing.rs`).
+  One thing first, once people really eat: does empty land fill by its own children? In one run of two years (one kind of luck, eaten for nothing) some 4,000 people on new land had 141 births and 116 deaths in a year, 35 and 29 in a thousand;
+  at that pace they are some 26,000 after three hundred years. The American colonies doubled in about 25 years, mostly by their own children (from memory). If births do not answer to good empty land, settlers have been hiding it.

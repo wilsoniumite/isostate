@@ -32,7 +32,8 @@
 //! the happenings. `marks` notices what no single part of the economy could: that a price
 //! has run away, or that a town has passed ten thousand. `known` says what a town is known for. `then` puts the figures of an earlier
 //! month back into a board. `twins` finds a figure of one
-//! history in another, where the same town may have another number.
+//! history in another, where the same town may have another number. `says` turns a month into a few numbers, by which two programs are held
+//! against one another.
 
 mod ask;
 mod causes;
@@ -54,6 +55,7 @@ mod pack;
 mod pairs;
 mod papers;
 mod place;
+mod says;
 mod scale;
 mod steady;
 mod story;
@@ -67,6 +69,7 @@ pub use chronicle::{Beside, Chronicle};
 pub use heaps::MANY;
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
+pub use says::{HAPPENED, Says};
 pub use then::NOT_PUT_BACK;
 pub use turned::GaveUp;
 
@@ -240,6 +243,12 @@ impl Record {
 
     /// What a town is known for in the country: the good of which it has sent most away in the last five years.
     pub fn known_for(&self, sight: &Sight, town: TownId) -> Option<GoodId> { known::known_for(self, sight, town) }
+
+    /// All that is said of a month, as a number for each measure and one for what happened: two histories whose numbers are the
+    /// same tell the same, however either of them is kept (`says`). Empty where only the year of it is written down.
+    pub fn says(&self, month: Day) -> Vec<Says> { says::says(self, month) }
+    /// The last days of the months of a year that are written down by themselves.
+    pub fn months_of(&self, year: i32) -> Vec<Day> { says::months(self, year) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// How large a piece of news something is that was told, on the one scale of all news (`scale`): from 1 on it is worth a headline.
