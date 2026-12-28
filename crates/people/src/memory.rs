@@ -402,9 +402,9 @@ impl Holds {
     /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
     pub fn joins(&mut self, theirs: Holds, day: Day) {
         let Holds {
-            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings,
-            // Added up out of the promises again, in their next week.
-            saved: _, lends: _, lent: _, trust: _, bound: _, turns: _,
+            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings, saved, lends, lent, bound, turns,
+            // How long they have been in trade, and whether they are good for what they owe, is said of those who are there, and in their next week of both.
+            trust: _,
         } = theirs;
         self.jobs.extend(jobs);
         self.servants.extend(servants);
@@ -417,6 +417,8 @@ impl Holds {
         self.put_in.extend(put_in);
         self.at_bank.extend(at_bank);
         self.savings.extend(savings);
+        (self.saved, self.lent, self.lends) = (self.saved + saved, self.lent + lent, self.lends + lends);
+        (self.bound, self.turns) = (self.bound + bound, self.turns + turns);
     }
 }
 
