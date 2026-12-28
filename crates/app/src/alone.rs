@@ -29,6 +29,7 @@ mod json;
 mod opened;
 mod harvests;
 mod hears;
+mod lands;
 mod landscapes;
 mod ledger;
 mod loans;
@@ -48,6 +49,7 @@ mod upheld;
 mod setup;
 mod shops;
 mod sheets;
+mod shores;
 mod showroom;
 mod small;
 pub mod smoke;
@@ -70,6 +72,7 @@ mod wanted;
 mod water;
 mod wheels;
 mod who;
+mod worlds;
 mod worth;
 
 use args::Args;
@@ -86,6 +89,9 @@ pub(crate) struct Command {
 static COMMANDS: &[Command] = &[
     planet::MAKE,
     planet::LOOK,
+    shores::SHORES,
+    lands::LANDS,
+    worlds::LIST,
     planet::READY,
     run::RUN,
     run::CHECK,
@@ -155,7 +161,7 @@ pub fn main(words: Vec<String>) -> ExitCode {
         println!("{}", command.help.trim());
         return ExitCode::SUCCESS;
     }
-    match (command.run)(&mut args) {
+    match worlds::put_in(&mut args).and_then(|()| (command.run)(&mut args)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(why) => {
             eprintln!("{why}");

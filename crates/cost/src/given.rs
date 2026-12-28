@@ -375,6 +375,8 @@ base::givens! { pub GIVENS:
     OWN_DESK = 0.25, "share", Chosen, "a guess";
     OWN_BUSINESS = 0.5, "share", Chosen, "a guess: a master lives over his shop, and half of them bought or built it";
     OWN_OLD = 0.25, "share", Chosen, "a guess: who has savings has mostly put some of them into his roof";
+    /// Years over which those who pack spread what the move costs, to another town or to free ground over the sea.
+    PACKS_YEARS = 8.0, "years", Chosen, "a guess";
     /// Of the smiths, bakers and carters whose customers get a market of their own, the part that goes after them.
     FOLLOWS_CUSTOM = 0.5, "share", Chosen, "a guess: the others find something to do where they are, or move later by what they hear";
     /// Of the price of a house, what has to be paid on the day where nobody lends more.

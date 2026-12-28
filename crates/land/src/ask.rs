@@ -315,3 +315,33 @@ pub(crate) fn layers(land: &Land, at: Spot) -> Vec<Layer> {
     }
     out
 }
+
+/// Tracts between which one can go over dry ground have the same number, and what is no ground has none. As long as a landing was judged by all the
+/// land that lies round it as the crow flies an islet of two hectares was as good as the shore across the water, and with one kind of luck in six
+/// four thousand people went ashore on one (planet 7, 120 by 160 km), had not a single field, and starved.
+pub(crate) fn lands(land: &Land) -> Vec<Option<TractId>> {
+    let dry = |id: TractId| land.tracts[id].into.is_empty() && !land.tracts[id].is_water();
+    let mut isle = vec![None; land.tracts.len()];
+    for (first, _) in land.in_use().filter(|(id, _)| dry(*id)) {
+        if isle[first.index()].is_some() { continue; }
+        isle[first.index()] = Some(first);
+        let mut goes_on = vec![first];
+        while let Some(id) = goes_on.pop() {
+            for b in &land.tracts[id].beside {
+                if isle.get(b.tract.index()).is_none_or(|n| n.is_some()) || !dry(b.tract) { continue; }
+                isle[b.tract.index()] = Some(first);
+                goes_on.push(b.tract);
+            }
+        }
+    }
+    isle
+}
+
+pub(crate) fn large_lands(land: &Land) -> Vec<Option<TractId>> {
+    let mut isle = lands(land);
+    let mut m2 = std::collections::BTreeMap::new();
+    for (id, t) in land.in_use() { if let Some(l) = isle[id.index()] { *m2.entry(l).or_insert(0i64) += t.area_m2; } }
+    let whole: i64 = m2.values().sum();
+    for l in &mut isle { *l = l.filter(|l| m2[l] * 20 > whole); }
+    isle
+}

@@ -36,7 +36,7 @@ pub(crate) fn route(w: &Ways, land: &Land, from: Spot, to: Spot, rates: &Rates, 
         for b in end.upon.iter().filter(|b| b.link == a.link) {
             let l = &w.links[a.link];
             let forth = a.along <= b.along;
-            let weight = weigh_link(l, forth).times((a.along - b.along).abs() / l.length_m.max(1.0));
+            let weight = weigh_link(l, forth).times(l.part_to_go(a.along, b.along));
             let mut links = a.join.links.clone();
             links.push((a.link, forth));
             take(whole_way(&a.join, &b.join, l.kind, &weight, links, &fares));
@@ -144,7 +144,7 @@ fn beside(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, back:
     let mut seeds: Vec<Join> = Vec::new();
     for u in &upon {
         let l = &w.links[u.link];
-        let share = u.along / l.length_m.max(1.0);
+        let share = l.part_to_go(0.0, u.along);
         for end in 0..2 {
             // Towards the second end goes forth, and so does whatever comes from the first.
             let forth = (end == 1) != back;

@@ -80,7 +80,7 @@ pub(crate) fn card(planet: &Planet, region: &Region, all: &Catalogue) -> RegionC
 }
 
 /// Too long for one flat sheet, or round a pole, where no way is north.
-fn refusal(region: &Region, sheet: &Sheet) -> Option<Said> {
+pub(super) fn refusal(region: &Region, sheet: &Sheet) -> Option<Said> {
     if region.outline.0.len() < 3 {
         return Some(Said::new("planet.card.refused.no_outline"));
     }
@@ -127,7 +127,7 @@ fn grounds(planet: &Planet, sheet: &Sheet, land: &[(u32, Spot)], all: &Catalogue
 }
 
 /// The points of land that have a bed under them within reach.
-fn under(bed: &Bed, sheet: &Sheet, wide: &Bounds, land: &[(u32, Spot)]) -> Vec<(OreId, u32)> {
+pub(super) fn under(bed: &Bed, sheet: &Sheet, wide: &Bounds, land: &[(u32, Spot)]) -> Vec<(OreId, u32)> {
     if bed.top_m as f64 > PITS_REACH_M.value && !matches!(bed.origin, facts::Origin::ShutInSeaMud) {
         return Vec::new();
     }
@@ -269,7 +269,7 @@ fn crops(planet: &Planet, land: &[(u32, Spot)], all: &Catalogue, land_km2: f64) 
 }
 
 /// Is a place within what a plant bears? A pair of noughts in the facts says nothing.
-fn bears(planet: &Planet, p: usize, limits: &Limits) -> bool {
+pub(super) fn bears(planet: &Planet, p: usize, limits: &Limits) -> bool {
     let within = |x: f64, pair: [f64; 2]| pair == [0.0, 0.0] || (x >= pair[0] && x <= pair[1]);
     let (warmth, rain) = (warmth_of(planet, p), rain_of(planet, p));
     let coldest = warmth.iter().fold(f64::MAX, |m, c| m.min(*c as f64));
@@ -294,7 +294,7 @@ fn bears(planet: &Planet, p: usize, limits: &Limits) -> bool {
 }
 
 /// How the ground leans round a point, rise over run: the plane that fits its neighbours.
-fn slope(planet: &Planet, p: usize) -> f64 {
+pub(super) fn slope(planet: &Planet, p: usize) -> f64 {
     let here = v3(planet.net.points[p]);
     let (east, north) = east_north(here);
     let (mut xx, mut xy, mut yy, mut xh, mut yh) = (0.0, 0.0, 0.0, 0.0, 0.0);

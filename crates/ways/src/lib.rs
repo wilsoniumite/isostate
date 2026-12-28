@@ -240,6 +240,9 @@ pub enum PieceWhat {
     Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry,
     /// Wagons are wound up it on a rope, by an engine at its top; `high_m` is how much they rise.
     Rope,
+    /// Out of reach of any coast, where the sea was made wider than the map has it ([`Ways::widen_sea`]): `high_m` is
+    /// how many times as far it is.
+    OpenSea,
 }
 
 // ---------------------------------------------------------------- carriage
@@ -368,6 +371,10 @@ impl Ways {
     pub fn new() -> Ways { Ways::default() }
     /// The rivers, lakes and sea lanes that are there without anybody building.
     pub fn from_water(land: &Land, all: &Catalogue) -> Ways { water::from_water(land, all) }
+    /// Makes the open sea so many times as wide for whoever sails over it as it is on the map: only the part of a lane that
+    /// runs far from every coast. The lanes, the landings and the land stay the same, so two histories
+    /// differ in nothing but how far the other shore is, in days as well as in pounds. To be asked for before anybody has sailed.
+    pub fn widen_sea(&mut self, land: &Land, times: f64) { lanes::widen(self, land, times) }
 
     /// Everything that can be reached from a node, and at what cost. An hour of a
     /// traveller's time is worth `hour`. Called for each town on a day of its own.
