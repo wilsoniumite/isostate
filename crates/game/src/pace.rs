@@ -24,8 +24,10 @@ const A_HEAD: [(f64, f64); 4] = [(0.0, 0.015), (1.0, 0.019), (4.0, 0.025), (100.
 const THE_LAND: f64 = 750.0;
 const ITS_KM2: f64 = 27_000.0;
 
-/// People to a square kilometre of an old country as full as England was in 1750, by its first year.
-const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 32.0), (1800.0, 38.0), (1850.0, 51.0), (1950.0, 117.0)];
+/// People to a square kilometre of an old country as full as England was in 1750, by its first year. Whoever begins counts by the soil,
+/// which is not known here: the usual regions of planets 1 to 12 begin half settled with 14 to 35, and with 22 in the mean. How it grows
+/// with the first year was seen on planet 7.
+const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 40.0), (1800.0, 48.0), (1850.0, 64.0), (1950.0, 144.0)];
 /// So much of them a half settled one has. Its empty half is the poorer one.
 const HALF: f64 = 0.55;
 /// Who has landed on new land, before anybody else comes.
