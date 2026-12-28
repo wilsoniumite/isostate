@@ -243,7 +243,7 @@ fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) { a_room_at(ctx, town, g, c, years, (g.sums.own.hour as f64).max(0.0)) }
 
 /// Pounds a year that a room of one's own comes to in the cheapest house that a family here puts up without a mason and without coin: the most that anybody gives for one that is
-/// to let. The hours go at the common wage, for as much is paid for them in a house that somebody else has built. And a room to let is the better one.
+/// to let because he has to have one. The hours go at the common wage, for as much is paid for them in a house that somebody else has built. And a room to let is the better one.
 pub(crate) fn room_of_his_own(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let hour = crate::working::common_hour(ctx, town);
     let worse = |c: &CabinLine| if ctx.look.facts.builds[c.build].for_oneself { 1.0 + ctx.given(&CABINS_ARE_WORSE) } else { 1.0 };
