@@ -28,34 +28,55 @@ use crate::{cures, dying, learning, working};
 use base::*;
 use board::LivesOn;
 
-/// How a home that has so many pounds a year stands beside one that people of 1700 set up in the
+/// How a home that has so many pounds a year stands beside one that people set up in the
 /// ordinary run of things: 1 is that, and nobody marries where it is nought.
 ///
-/// Below a plain living every pound tells. Far above it nobody waits for a pound more, and what is
-/// left is whether one lives better or worse than at home. What the pounds buy goes by the cost of
+/// **What is ordinary** a country says itself. How readily people marry was read of England about 1700, where
+/// they set up house when they could live as couples round them did, and so they do here. An ordinary
+/// home is the one that couples have in the first year ([`ordinary`]), in a year as poor as 1750 or as rich as 1990:
+/// but for some decades after 1800 and the 1950s and 1960s English women have married at 24 and later ever since
+/// 1550, whatever a home had (Cambridge Group 2024, campop.geog.cam.ac.uk, What age did people marry). Whoever comes
+/// to live better or worse than that afterwards marries sooner or later. Held against one figure for all countries, 1.3 bare
+/// livings, everybody here was rich, and married twice as readily as those of whom it was read.
+///
+/// Below an ordinary home every pound tells. Far above it nobody waits for a pound more, and what is
+/// left is whether one lives better or worse than at home, and whether there is land. What the pounds buy goes by the cost of
 /// living, rent and all, and not by the cheapest loaf of the week (treaty 37). Where nothing was ever
 /// for sale nobody can tell, and people do as they always did.
 fn stands(ctx: &Ctx, town: &Town, has: f64, better: f64) -> f64 {
-    let Some(lives) = town.living.buys(has, ctx.given(&HOME_EATS)) else { return 1.0 };
-    let r = lives / ctx.given(&PLAIN_LIVING);
-    2.0 * r * r / (1.0 + r * r) * maths::pow(better, ctx.given(&HOPE_BENDS)) * (1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town))
+    stands_by(ctx, town, has, better).into_iter().product()
+}
+/// The same by what it comes of: the home, the hope to live better than their parents, and free land.
+fn stands_by(ctx: &Ctx, town: &Town, has: f64, better: f64) -> [f64; 3] {
+    let usual = ctx.look.board.measure.home;
+    let Some(lives) = town.living.buys(has, ctx.given(&HOME_EATS)).filter(|_| usual > 0.0) else { return [1.0; 3] };
+    let r = lives / usual;
+    [2.0 * r * r / (1.0 + r * r), maths::pow(better, ctx.given(&HOPE_BENDS)), 1.0 + ctx.given(&LAND_CALLS) * farm(ctx, town)]
+}
+
+/// Bare livings that the couples of some groups have, by which a home counts as ordinary: the logarithm of it added up over the couples, and how many
+/// they are. By ratio, since that is how a home is held against another: whoever has twice as much is as much readier
+/// to marry than the middle one as whoever has half is slower ([`stands`]).
+pub(crate) fn ordinary(ctx: &Ctx, town: &Town, groups: &[Group]) -> (f64, f64) {
+    groups.iter().filter(|g| g.kind.lives != LivesOn::Study).filter_map(|g| Some((g.wed() as f64, town.living.buys(a_home_has(ctx, town, g), ctx.given(&HOME_EATS)).filter(|l| *l > 0.0)?))).fold((0.0, 0.0), |(sum, all), (n, lives)| (sum + n * maths::ln(lives), all + n))
 }
 
 /// How free land calls the young to it: as far as a farm there would feed those who begin it.
 pub(crate) fn farm(ctx: &Ctx, town: &Town) -> f64 { town.land.place * (town.land.hour / working::common_hour(ctx, town).max(1e-12)).min(1.0) }
 
-/// How ready the unmarried of a group are to set up a home, beside those of England about 1700.
-///
-/// They look at what such homes here really have, ground and all, and at what the trade is said to
-/// pay, with the likelihood of a place in it.
-pub(crate) fn means(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+/// Pounds a year of a home that lives as this group does: what such homes here really have, ground and all, and what the
+/// trade is said to pay, with the likelihood of a place in it.
+fn a_home_has(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let have = g.net() / g.homes().max(1e-6);
-    let has = match g.kind.trade {
+    match g.kind.trade {
         Some(t) => 0.5 * (have + learning::couple(ctx, town, t.index())),
         None => have,
-    };
-    stands(ctx, town, has, g.better())
+    }
 }
+
+/// How ready the unmarried of a group are to set up a home, beside those of England about 1700.
+pub(crate) fn means(ctx: &Ctx, town: &Town, g: &Group) -> f64 { stands(ctx, town, a_home_has(ctx, town, g), g.better()) }
+pub(crate) fn why_ready(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] { stands_by(ctx, town, a_home_has(ctx, town, g), g.better()) }
 
 /// The same for children who still live at home, by the trade they know. They cannot live on what
 /// their parents have.

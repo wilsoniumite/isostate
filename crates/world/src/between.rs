@@ -29,9 +29,62 @@ fn harvest(facts: &Catalogue, givens: &Givens, years: &Years, fed_since: Option<
     Harvest { crops: Table::from_vec(facts.crops.iter().map(crop).collect()), rests: years.times(year, "soil.rest", None), gives: years.times(year, "herd.gives", None) }
 }
 
+/// The people of a country, how many and how old, if life there is so dangerous: as its marriages and deaths leave them, and what every
+/// year since the first of the calendar has changed about both.
+pub(crate) struct Peopled { full: f64, first: f64, years: Vec<Gone> }
+
+/// One of those years: what it changed, and how many people the land could have fed.
+struct Gone { times: people::Times, fed: f64 }
+
+impl Peopled {
+    /// `danger` is how much likelier than in the best conditions of 1750 the small, the grown and the old die on the first
+    /// day, medicine and all. Tells also how many there were in every year, since whoever says how old they are says how many.
+    ///
+    /// Where the first day lies years after the calendar began its dangers are known, and those of the years between are looked for. Of what medicine and
+    /// ideas could have taken away by then a part has reached the people of this country ([`Reached`]), and in every year before no
+    /// larger a part of what there was. The danger of 1990 divided by what medicine leaves was once laid to all the years before: then a grown man of 1840 died
+    /// nearly three times as often as one of 1750, 56 of 100 children outlived childhood in 1870 where 72 had, nobody saw a reason to plan a family, and a
+    /// woman of 1990 had 3.7 children.
+    pub fn with(&self, givens: &Givens, danger: [f64; 3]) -> (people::Cohorts, Vec<f64>) {
+        let Some(last) = self.years.last() else { return (people::Cohorts::begin(givens, danger, self.full), vec![self.first]) };
+        let reached: [Reached; 3] = std::array::from_fn(|k| Reached::of(danger[k], last.times.hard[k], last.times.deaths[k]));
+        let mut all = people::Cohorts::begin(givens, people::USUAL, self.full);
+        let each = self.first / all.heads();
+        let mut people = vec![self.first];
+        for (n, Gone { times: t, fed }) in self.years.iter().enumerate() {
+            let by_now = (n + 1) as f64 / self.years.len() as f64;
+            let hard = std::array::from_fn(|k| reached[k].danger(t.hard[k], t.deaths[k], by_now) / t.deaths[k].max(1e-6));
+            all.year(&people::Times { hard, full: how_full(all.heads() * each, *fed, self.full), ..*t });
+            people.push(all.heads() * each);
+        }
+        (all, people)
+    }
+}
+
+/// How the dangers of the first day of a later start came about.
+struct Reached {
+    /// Of what medicine and ideas could take away, the part that has come to the people of this country.
+    part: f64,
+    /// And how much harder life is there on the first day than that explains. It has become so little by little.
+    harder: f64,
+}
+
+impl Reached {
+    /// From what is so on the first day: the danger itself, how hard a usual life is by then, and what medicine and ideas could leave of the danger.
+    fn of(danger: f64, hard: f64, leaves: f64) -> Reached {
+        let part = if leaves < 1.0 { ((1.0 - danger / hard.max(1e-6)) / (1.0 - leaves)).clamp(0.0, 1.0) } else { 0.0 };
+        Reached { part, harder: danger / (hard * (1.0 - part * (1.0 - leaves))).max(1e-6) }
+    }
+    /// The danger in a year before, when such a part of all the years has gone by.
+    fn danger(&self, hard: f64, leaves: f64, by_now: f64) -> f64 { hard * maths::lerp(1.0, self.harder, by_now) * (1.0 - self.part * (1.0 - leaves)) }
+}
+
+/// Of those who could be fed, the part that is there; `full` says how near to that the country is as the calendar begins.
+fn how_full(people: f64, fed: f64, full: f64) -> f64 { people / (fed * full).max(1.0) }
+
 /// Goes through the years and writes down what came of them. Tells what the farmers know in the last
-/// one.
-pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &mut Opening, chance: Chance) -> Harvest {
+/// one, and how its people came to be as old as they are.
+pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &mut Opening, chance: Chance) -> (Harvest, Peopled) {
     let mut years = Years::begin(facts, givens, land, chance);
     let first: f64 = opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum();
     let until = opening.beginning.as_of();
@@ -40,7 +93,7 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     if !opening.beginning.is_later() {
         past.ideas = years.ideas().clone();
         opening.past = past;
-        return Harvest::of_old(facts);
+        return (Harvest::of_old(facts), Peopled { full, first, years: Vec::new() });
     }
     let new_land = opening.beginning.start == Start::NewLand;
     // The empty land beyond is taken up a few kilometres further every year.
@@ -49,7 +102,8 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
         let far = (year - calendar::FIRST_YEAR) as f64 * givens.get(&towns::FRONTIER_KM);
         opening.old_country.iter().copied().chain(beyond.iter().take_while(|b| b.1 as f64 <= far).map(|b| b.0)).collect()
     };
-    let mut cohorts = people::Cohorts::begin(givens);
+    let mut cohorts = people::Cohorts::begin(givens, people::USUAL, full);
+    let mut gone = Vec::new();
     let each = first / cohorts.heads();
     // Fertiliser enough for a whole country: made in works, and not of what is left of its beasts, of which
     // there is no more than there are beasts. Bones broken with a sledge feed a garden.
@@ -71,14 +125,18 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
             last = next;
         }
         let law = |what: &str| state::set_by(facts, givens, what, year).unwrap_or(0.0);
-        cohorts.year(&people::Times {
-            deaths: ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what)),
+        let deaths = ["deaths.young", "deaths.grown", "deaths.old", "deaths.crowding"].map(|what| years.times(year, what, None) * years.healed(year, what));
+        let times = people::Times {
+            deaths,
+            hard: people::USUAL.map(|usual| 1.0 + (usual - 1.0) * deaths[3]),
             births: [years.times(year, "births", None), years.healed(year, "births")],
             planned: years.set(year, cost::PLANNED).is_some(),
             work_from: law("law.work_from_age"),
             school_to: law("law.school_to_age"),
-            full: now / (fed * full).max(1.0),
-        });
+            full: how_full(now, fed, full),
+        };
+        cohorts.year(&times);
+        gone.push(Gone { times, fed });
         // Whoever landed in this year has just landed.
         past.people.push(if new_land { first } else { cohorts.heads() * each });
         past.fed.push(fed);
@@ -90,7 +148,7 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     past.found = years.bored(land, until);
     past.schooled = schooled(facts, givens, &past.ages, until);
     opening.past = past;
-    last
+    (last, Peopled { full, first, years: gone })
 }
 
 /// Years at school of the grown people of a year, by the laws under which each of them was a child.

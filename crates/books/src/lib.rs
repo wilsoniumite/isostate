@@ -50,6 +50,7 @@
 //!   looks whether it is still his, and whoever remembers him for longer writes down his name and asks for his purse on the day.
 //!   One away from home that has been empty for a year is closed by itself, and whoever comes there again opens a new one.
 
+mod acres;
 mod act;
 mod check;
 mod deal;
@@ -90,6 +91,12 @@ pub fn sours(a_day: f64) -> bool { a_day > FRESH[0] && a_day <= FRESH[1] }
 /// Days for which a promise that has ended can still be looked up. Longer than the longest
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.
 pub const RESTS: i32 = 100;
+
+/// Months of rent that a tenant can be behind with. With half a year's rent owing a landlord in England could go to court for
+/// his ground at once, without having asked for the rent in due form (Landlord and Tenant Act 1730, 4 Geo. 2 c. 28), and in bad
+/// years many struck out old rents and kept the tenant (from memory). Without an end to it unpaid rents came to 58 million pounds
+/// in a hundred years, in a country with 41 million of coin.
+pub const RENT_STANDS: i64 = 6;
 
 /// Before anything: no day of a game is earlier.
 const BEFORE: Day = Day(i32::MIN / 4);
@@ -339,6 +346,14 @@ pub enum BookAct {
     /// nothing behind: what was missed is part of what is owed, and with a last day it is all
     /// paid back in even payments from now on. For goods had on trust it gives time: only the day is another. Refused for a job that is over.
     Alter { deal: DealId, terms: Terms, until: Option<Day> },
+    /// So many square metres more on a lease of fields, and so much more rent a month for it; less of both below nought.
+    /// As amounts to add, and not as new terms, so that what somebody else wrote on the same day is not undone. And another
+    /// last day, where one is said.
+    Fields { deal: DealId, m2: i64, a_month: Coin, until: Option<Day> },
+    /// Fields of a landlord are let afresh to the farms that have them already: so much of what he has let, at a new rent
+    /// and for new years. The lease that runs out first is less by as much in the same stroke, so no field is ever let
+    /// twice, and what is let anew is put to what else he has let there. Refused where he has nothing let to them.
+    LetAnew(Deal),
     /// Ends it. Wages, rents and dues are paid up to today first, as far as the purse
     /// goes. Wages that are still behind then stay owed, and fall due every week until they
     /// are paid; rents and dues that are behind are lost to whoever was owed. A loan is paid

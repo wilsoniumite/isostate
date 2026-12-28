@@ -247,7 +247,9 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             // The first people of a region: nobody knows how their parents lived, so it was as
             // they live themselves. That is known when they have lived for a year, with a
             // harvest in it.
-            (g.life, g.childhood) = (life as f32, life as f32);
+            // For as long they have not lived worse or better than usual either: that they had been used to a quarter
+            // of it brought a sixth more children in the second year.
+            (g.life, g.childhood, g.usual) = (life as f32, life as f32, life as f32);
             g.grew = ctx.day.years_since(g.since) >= 1.0;
         }
     }

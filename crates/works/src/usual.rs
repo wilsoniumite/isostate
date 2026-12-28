@@ -77,8 +77,11 @@ struct Living {
     school: f64,
     share: f64,
     hours: HandHours,
-    /// Pounds that an hour of rest is worth to them, and what they have for hire and for the bench by that.
+    /// What a pound more is worth to them, pounds that an hour of rest is, and what they have for hire and for the bench by that.
+    worth: f64,
     rest: f64,
+    /// How much likelier than in the best conditions they die.
+    dangers: [f64; 3],
     offers: HandHours,
     spent: SpentHours,
     income: [f64; 3],
@@ -106,8 +109,6 @@ pub struct OldYear {
     /// Tonnes that are dug in a year at each spot of a bed.
     dug_at: std::collections::BTreeMap<(BedId, Spot), f64>,
     folk: Vec<Vec<Living>>,
-    /// Hours of the mean day in each town for which `Living::hours` were counted.
-    day: Vec<f64>,
     /// How much of what is made for others each town makes, beside what it uses itself.
     drawn: Vec<f64>,
     /// Of the people of each town, the part that lives in its villages.
@@ -131,6 +132,10 @@ pub struct OldYear {
     rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
+    /// By town and good: pounds for a measure of current and gas, by the ways in which works make them there ([`Plan::made_at`]).
+    made_at: Vec<Vec<f64>>,
+    /// By good: measures of corn that the farms of the country grow in a year beyond what is asked of them ([`OldYear::sow_more`]).
+    barns: Vec<f64>,
     pub harvests: Harvests,
 }
 
@@ -236,7 +241,7 @@ impl OldYear {
                 (lives, Some(k), school, if trade.name == FIELD { rest } else { 0.0 })
             }));
             let id = TownId::new(t);
-            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), rest: 0.0, offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
+            list.into_iter().map(|(lives, trade, school, share)| Living { lives, trade, school, share, hours: folk.hours(look, id, lives, trade, school), worth: 0.0, rest: 0.0, dangers: [1.0; 3], offers: HandHours::default(), spent: SpentHours::default(), income: [0.0; 3], keeps: None }).collect()
         };
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
@@ -248,7 +253,6 @@ impl OldYear {
             digs: Vec::new(),
             dug_at: Default::default(),
             folk: opening.towns.iter().enumerate().map(living).collect(),
-            day: (0..towns).map(|t| cost::day_hours(look, TownId::new(t))).collect(),
             drawn: vec![1.0; towns],
             country: opening.towns.iter().map(|t| t.country_people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect(),
             // A guess, and soon forgotten: a sixth of what everybody earns.
@@ -260,20 +264,24 @@ impl OldYear {
             can_make: vec![false; facts.goods.len()],
             rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
+            made_at: none(),
+            barns: vec![0.0; facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
     }
 
     /// Goes round the ring so many times more, at the prices that stand on the board now.
     pub fn go_on(&mut self, look: &Look, opening: &Opening, asks: &YearAsks, rounds: usize) {
-        // The custom has moved since they were last asked ([`OldYear::customs`]), and all that somebody can do goes by it.
-        for (t, (folk, day)) in self.folk.iter_mut().zip(&mut self.day).enumerate() {
-            let now = cost::day_hours(look, TownId::new(t));
-            let by = now / *day;
-            if by == 1.0 { continue; }
-            *day = now;
-            for h in folk.iter_mut().map(|w| &mut w.hours) { *h = HandHours { own: h.own * by, other: h.other * by, kitchen: h.kitchen * by, house: h.house * by }; }
-        }
+        // How many hands there are to a head goes by the ages, and those are being looked for with the rest; all that somebody can do goes by the
+        // custom, which has moved as well ([`OldYear::customs`]). So both are asked again, and how many are at rest at such ages.
+        self.folk.par_iter_mut().enumerate().for_each(|(t, folk)| {
+            let id = TownId::new(t);
+            let [at_rest, _] = asks.folk.at_rest(look, id);
+            for w in folk {
+                w.hours = asks.folk.hours(look, id, w.lives, w.trade, w.school);
+                if w.lives == LivesOn::Savings { w.share = at_rest; }
+            }
+        });
         let mut plan = Plan::draw(look, opening, asks, self);
         for _ in 0..rounds { plan.go_round(); }
         // Who makes a thing of what falls off can turn to another way ([`Plan::ration`]). Whoever only wants a fire goes by its price.
@@ -300,12 +308,13 @@ impl OldYear {
             }
             (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
         }).collect();
+        let made_at = plan.made_at();
         // How deep they have got is asked again in the next round.
         let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
             let tonne = mine::tonnes(look, GoodId::new(g));
             pits.iter().enumerate().map(move |(k, p)| (g, k, (p.at.bed, p.at.at), tonne))
         }).map(|(g, k, spot, tonne)| (spot, plan.y.digs.get(g).and_then(|d| d.get(k)).copied().unwrap_or(0.0) * tonne)).collect();
-        (self.left_to_burn, self.can_make, self.could_dig, self.rationed) = (left_to_burn, can_make, could_dig, rationed);
+        (self.left_to_burn, self.can_make, self.could_dig, self.rationed, self.made_at) = (left_to_burn, can_make, could_dig, rationed, made_at);
         if opening.beginning.start != board::Start::NewLand {
             for (spot, tonnes) in dug { let was = self.dug_at.entry(spot).or_insert(0.0); *was += (tonnes - *was) * TOWARDS; }
         }
@@ -317,6 +326,35 @@ impl OldYear {
     }
 
     pub fn owners_have(&self) -> f64 { self.owners }
+
+    /// Pounds for a measure of what comes by wire or pipe alone, in each town, as works make it there in this plan. Nought for all else.
+    pub fn made_at(&self) -> &[Vec<f64>] { &self.made_at }
+
+    /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
+    pub fn dangers(&self, opening: &Opening) -> [f64; 3] {
+        let (mut sum, mut all) = ([0.0; 3], 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk {
+                let n = w.share * (first.people + first.country_people) as f64;
+                for (s, d) in sum.iter_mut().zip(w.dangers) { *s += n * d; }
+                all += n;
+            }
+        }
+        sum.map(|s| if all > 0.0 { s / all } else { 1.0 })
+    }
+
+    /// What an hour of common work, paid so many pounds, is worth to those who live by their work: the middle one of them by ratio, for what
+    /// people make of it goes by ratio too. None before anybody has bought anything.
+    pub fn an_hour_is_worth(&self, pounds: f64, opening: &Opening) -> Option<f64> {
+        let (mut sum, mut all) = (0.0, 0.0);
+        for (folk, first) in self.folk.iter().zip(&opening.towns) {
+            for w in folk.iter().filter(|w| w.trade.is_some() && w.worth > 0.0) {
+                let n = w.share * (first.people + first.country_people) as f64;
+                (sum, all) = (sum + n * maths::ln(w.worth * pounds), all + n);
+            }
+        }
+        (all > 0.0).then(|| maths::exp(sum / all))
+    }
 
     /// The year of work to which the custom of each town has come by now, by what its people are paid in this plan and what rest is worth
     /// to them.
@@ -331,7 +369,29 @@ impl OldYear {
     /// What is asked of the land in a year, by town and good: all that is used and is not made, dug
     /// or left over from anything.
     pub fn asks_of_the_land(&self) -> Vec<Vec<f64>> {
+        let each = 1.0 / self.need.len().max(1) as f64;
+        self.bought_of_the_land().into_iter().map(|town| town.into_iter().zip(&self.barns).map(|(n, more)| n + more * each).collect()).collect()
+    }
+    fn bought_of_the_land(&self) -> Vec<Vec<f64>> {
         self.need.iter().zip(&self.make).zip(&self.beside).map(|((need, make), beside)| need.iter().zip(make).zip(beside).map(|((n, m), b)| (n - m - b).max(0.0)).collect()).collect()
+    }
+
+    /// The farms are to grow so many million kilocalories of corn more in a year, or less, beyond what is asked of them, and never less than that: of each kind that
+    /// keeps and that a house can bake or boil by itself in the measure in which it is wanted.
+    ///
+    /// A country has as many people as its land feeds at [`cost::EATS`] for each, beer, horses and loss counted (`towns::fed`). But its farms grew what
+    /// mills, presses and tables asked for in a year in which every one of them runs. In 1900 the towns were to live on sugar, oil and preserves, and on planet 3 the fields bore 1.18
+    /// million kilocalories a head, a third of a million of them corn. When the mills stood still everybody asked for corn, and at the end of the year it cost six times what it had.
+    pub fn sow_more(&mut self, look: &Look, more: f64) {
+        let facts = look.facts;
+        let food = cost::eaten_at_home(facts);
+        let keeps = |g: GoodId| maths::pow(1.0 - facts.goods[g].spoils_a_day.clamp(0.0, 1.0), 300.0) > 0.6;
+        let corn: Vec<bool> = facts.goods.ids().map(|g| food[g.index()] > 0.0 && keeps(g) && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|x| x.0 == g))).collect();
+        let bought = self.bought_of_the_land();
+        let asked = |g: usize| if corn[g] { bought.iter().map(|t| t[g]).sum::<f64>() } else { 0.0 };
+        let sum: f64 = (0..corn.len()).map(|g| asked(g) * food[g]).sum();
+        let all = (self.barns.iter().zip(&food).map(|(n, f)| n * f).sum::<f64>() + more).max(0.0);
+        self.barns = (0..corn.len()).map(|g| if sum > 0.0 { all * asked(g) / sum } else { 0.0 }).collect();
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
@@ -633,7 +693,7 @@ impl<'a> Plan<'a> {
                     if w.owns() { w.income[2] = each * rich(look, w.lives); }
                     let (basket, keeps) = lives_on(look, asks, id, w);
                     w.keeps = keeps;
-                    w.rest = basket.rest;
+                    (w.worth, w.rest, w.dangers) = (basket.worth, basket.rest, basket.dangers);
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
                     let mut paid = if w.owns() { 0.0 } else { basket.rent };
                     for (g, n) in basket.uses {
@@ -850,6 +910,21 @@ impl<'a> Plan<'a> {
             out
         };
         (0..self.look.facts.goods.len()).into_par_iter().flat_map_iter(one).collect()
+    }
+
+    /// What a measure of current, gas and whatever else comes by wire or pipe alone costs in each town in which works make it, on the mean of what comes by each of the ways in which
+    /// they do. Current out of a dam costs next to nothing, and there is only so much of it, so the price is made by those who burn coal. Nought for everything else.
+    fn made_at(&self) -> Vec<Vec<f64>> {
+        let goods = &self.look.facts.goods;
+        let one = |t: usize, g: usize| {
+            let much = self.y.make[t][g];
+            if much <= 0.0 || !matches!(goods[GoodId::new(g)].travels, Travels::Wire | Travels::Pipe) { return 0.0; }
+            let parts = self.parts(t, g, much);
+            let works = parts.iter().filter(|p| p.0.dam.is_none() && matches!(p.0.place, Place::Plant(_)));
+            let (sum, all) = works.fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
+            if all > 0.0 { sum / all } else { 0.0 }
+        };
+        (0..self.towns()).into_par_iter().map(|t| (0..goods.len()).map(|g| one(t, g)).collect()).collect()
     }
 
     /// Tonnes and kilometres on the roads out of each town in a year.
@@ -1087,7 +1162,7 @@ impl<'a> Plan<'a> {
                     wanted,
                     had,
                     at_home,
-                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
+                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0) + self.y.barns[g.index()] / self.towns() as f64)).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     larder,

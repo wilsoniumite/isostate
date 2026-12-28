@@ -273,7 +273,10 @@ impl Building {
     /// What the owner of a line between two towns would better ask of loads and of travellers. An
     /// owner whose tolls bring something feels his way (None). But if everybody goes by another way,
     /// he can see what that costs them, and asks so much that they gain by coming back; and if
-    /// they come although nobody thought they would, he begins to ask something.
+    /// they come although nobody thought they would, he begins to ask something. If hardly anybody goes
+    /// from the one town to the other by any way, though his would be the best, it is he who is too dear for
+    /// what waits there: goods that are cheap in the one and dear in the other, but not by so much. He counted
+    /// them when he drew his line, and asks what brings most from them.
     pub(crate) fn asks_anew(&self, look: &Look, town: TownId, id: LinkId, l: &Link) -> [Option<Price>; 2] {
         let none = [None, None];
         let Some([a, b]) = self.link_towns.get(&id).copied() else { return none };
@@ -283,7 +286,7 @@ impl Building {
         // nothing to it. It comes as long as something passes, and what it would pay is the gap
         // between the prices in the two towns.
         let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
-        let (case, waits) = if by_line { Waiting::for_line(look, &self.traffic, a, b, k.medium, &case) } else { (case, Waiting::nothing(case.now[0])) };
+        let (case, waits) = if by_line { Waiting::for_line(look, &self.traffic, a, b, k.medium, &case) } else { (case, Waiting::between(look, a, b, k.medium, case.now[0])) };
         // All pieces of the line, wherever others have joined it.
         let all: Vec<&Link> = self.link_towns.iter().filter(|(x, t)| **t == [a, b] && self.of_link.get(x) == self.of_link.get(&id)).filter_map(|(x, _)| look.ways.links.get(*x)).filter(|l| l.closed.is_none()).collect();
         let km = all.iter().map(|l| l.length_m).sum::<f64>() / 1000.0;
@@ -298,7 +301,9 @@ impl Building {
         let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, case.hour, [Some(1.0); 2]);
         let (among_km, held) = (all.iter().map(|l| l.among_km()).sum::<f64>(), rate.among(case.hour));
         for i in 0..2 { own.pays[i] += tolls[i] + held[i] * among_km; }
-        let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
+        // Whoever would go by it has to have heard of it.
+        let new = look.day - l.opened < HEARD_OF;
+        let comes = |r: Option<&Option<ways::Route>>| new && r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
         let routes = look.board.routes.get(a);
         // Those from further off count as well, for whom it is only a part of the way.
         let passes = [l.tonnes[0] + l.tonnes[1], l.people[0] + l.people[1]].map(|n| n > COMES);

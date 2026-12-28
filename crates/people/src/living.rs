@@ -39,6 +39,29 @@ impl First {
     pub fn beside(&self, buys: f32) -> f32 { if self.buys > 0.0 { (buys as f64 / self.buys) as f32 } else { 0.0 } }
 }
 
+/// What an ordinary home has here: bare livings of the middle couple of the country in the first year of a game ([`crate::couples::ordinary`]).
+/// Afterwards it stays, and people marry sooner or later by whether they come to live better or worse than that.
+///
+/// The first evening alone does not tell it. What people have then stands in a plan, and nobody has lived it: a year
+/// later the middle home had half as much again on planet 7, and would have counted as rich in all years to come. How
+/// their parents lived is told after a year as well.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct Ordinary { begun: Option<Day>, ln: f64, days: f64 }
+
+impl Ordinary {
+    /// Is it still being found out?
+    pub fn asks(&self, day: Day) -> bool { self.begun.is_none_or(|b| day.years_since(b) < 1.0) }
+    /// So many couples have so much today, the logarithms of it added up.
+    pub fn day(&mut self, day: Day, (sum, couples): (f64, f64)) {
+        if couples <= 0.0 { return; }
+        self.begun.get_or_insert(day);
+        self.days += 1.0;
+        self.ln += (sum / couples - self.ln) / self.days;
+    }
+    /// Bare livings; nought before anybody has said.
+    pub fn home(&self) -> f64 { if self.days > 0.0 { maths::exp(self.ln) } else { 0.0 } }
+}
+
 /// How the cost of a living moves in the whole region, year on year. People go by what they have seen for a long time, so one dear
 /// harvest hardly shows in it, and prices that have risen for ten years do.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]

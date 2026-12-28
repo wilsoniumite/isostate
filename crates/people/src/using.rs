@@ -21,7 +21,8 @@ const WEEK: f64 = 7.0 / 365.0;
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let Some(store) = g.store else { return };
     let kit = ctx.kit;
-    let homes = g.homes().max(1e-6);
+    // A stove, a pipe and a wire serve a house.
+    let homes = g.hearths().max(1e-6);
 
     // What is there for the household itself, beside what lies on its bench.
     let mut stock = vec![0.0f64; kit.goods.len()];
@@ -184,7 +185,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let grinds: f64 = there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
     // Where the village has no well, somebody goes to the brook.
     let out = 1.0 - g.inside as f64;
-    let fetches = town.no_well * out * g.homes() * ctx.given(&cost::FETCHES_HOURS);
+    let fetches = town.no_well * out * g.hearths() * ctx.given(&cost::FETCHES_HOURS);
     Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0 - fetches, 6.0);
     // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
     // among the wages already ([`crate::purse::promises`]).
@@ -270,7 +271,7 @@ fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)>
     let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
     let out = 1.0 - g.inside as f64;
     let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
-    Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.homes().max(1e-6), led.charge as f64)))
+    Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.hearths().max(1e-6), led.charge as f64)))
 }
 
 /// What a group pays this week for being joined: by the home and by the pipe, to whoever owns it.

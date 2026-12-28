@@ -66,8 +66,6 @@ pub struct Sale {
     pub m2: i64,
     pub left: i64,
     pub since: Day,
-    /// When some of it was last sold. The leases are written on the morning after.
-    pub last: Option<Day>,
 }
 
 /// Who of the owners of a town's ground needs coin more than ground, with how much of it he would
@@ -130,7 +128,7 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     let price = tf.land_m2();
     let coin = Coin::from_f64(price * m2 as f64);
     if coin.is_none() { return; }
-    tf.sale = Some(Sale { by, why, m2, left: m2, since: look.day, last: None });
+    tf.sale = Some(Sale { by, why, m2, left: m2, since: look.day });
     let a_year = Coin::from_f64(tf.land_rent as f64 / 10_000.0 * m2 as f64);
     out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why.word()).with(Arg::Town(town)) });
 }
@@ -141,12 +139,11 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
     let who = Party::Farms(town);
     let why = match &mut tf.sale {
         Some(s) if s.by == by => {
-            (s.left, s.last) = ((s.left - m2).max(0), Some(look.day));
+            s.left = (s.left - m2).max(0);
             s.why
         }
         _ => if by == who { Seller::BadYear } else { Seller::Spends },
     };
-    let leases = owners::leases(look, who);
     let sold = m2 as f32 / 10_000.0;
     // What was his before is so much less.
     let works = matches!(to, Party::Group(g) if look.board.groups.get(g).is_some_and(|g| g.lives_on == LivesOn::Land));
@@ -169,14 +166,14 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
             left -= into_hands(tf, to, works, sold);
         }
         _ => {
-            notary.less(&leases, by, m2);
+            notary.less(look, by, m2);
             let his = into_hands(tf, to, works, sold);
             left -= his;
             tf.let_share = (tf.let_share - his / tf.farmed_ha.max(1.0)).max(0.0);
         }
     }
     if left > 1e-3 {
-        notary.more(&leases, to, to_purse, (left as f64 * 10_000.0) as i64);
+        notary.more(look, to, to_purse, (left as f64 * 10_000.0) as i64);
         // What was let before and is let still is no more of it.
         if matches!(why, Seller::BadYear | Seller::Behind) { tf.let_share = (tf.let_share + left / tf.farmed_ha.max(1.0)).min(1.0); }
     }
@@ -211,16 +208,15 @@ fn into_hands(tf: &mut TownFarm, to: Party, works: bool, ha: f32) -> f32 {
 /// it was, who are his tenants from tonight. A neighbour is told what the ground does not cover, for only that is lost to him.
 pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, [(by, to_purse), (from, _)]: [(Party, PurseId); 2], coin: Coin, notary: &mut Notary, out: &mut Tray) {
     let price = tf.land_m2();
-    let who = Party::Farms(town);
-    let leases = owners::leases(look, who);
+    let own = notary.own as f64;
     // Another lender may have been there before him tonight.
-    let has = if let Party::Group(g) = from { tf.small.row(g).owned.max(0.0) as f64 * 10_000.0 } else { (unlet(tf, &leases) - notary.own as f64).max(0.0) };
+    let has = if let Party::Group(g) = from { tf.small.row(g).owned.max(0.0) as f64 * 10_000.0 } else { (unlet(tf, notary.leases(look)) - own).max(0.0) };
     let m2 = if price > 0.0 { (coin.to_f64() / price).min(has) as i64 } else { 0 };
     let lost = coin - Coin::from_f64(m2 as f64 * price);
     if matches!(by, Party::Group(_)) && lost >= Coin(ONE) { out.call(Call::NotPaid { who: from, to: by, lost, lent: Some(LoanKind::Safe) }); }
     if m2 <= 0 { return; }
     if let Party::Group(g) = from { tf.small.row(g).owned -= m2 as f32 / 10_000.0; } else { notary.own += m2; }
-    notary.more(&leases, by, to_purse, m2);
+    notary.more(look, by, to_purse, m2);
     let ha = m2 as f64 / 10_000.0;
     tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
     out.tell(Happening {

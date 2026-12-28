@@ -15,9 +15,6 @@ use crate::working::hands;
 use base::*;
 use board::{Basket, HandHours, Households, LivesOn, Look, Opening, Start, YearOfWork};
 
-/// Heads to a home, children and the old with them (`group::GROWN_IN_A_HOME` counts the grown).
-const HEADS_A_HOME: f64 = 3.2;
-
 /// So often a planned household looks at which stoves and wires it has, and so often each time at its whole bill.
 const STOVES: usize = 3;
 const BILLS: usize = 8;
@@ -28,8 +25,9 @@ const CROWD: i64 = 20_000;
 pub struct Folk {
     kit: Kit,
     ages: Ages,
-    /// How many there are of each age.
+    /// How many there are of each age, and the part of each town's people who live in its streets.
     by_age: Vec<f64>,
+    in_streets: Vec<f64>,
     /// Years at school of everybody grown, whatever they live by.
     schooled: f64,
     towns: Vec<Town>,
@@ -62,12 +60,16 @@ impl Folk {
                     let mut town = Town::plain(&ctx, id, key_of(&first.name), warmth);
                     let keeps = keeps(&ctx, &warmth);
                     town.shelf.at_first(&ctx, id, &warmth, first_rent(&ctx, id), &keeps);
+                    // How closely they live, by the plots along its streets.
+                    let built = first.streets.iter().map(|s| s.line.length_m() * 2.0 * s.deep_m as f64).sum::<f64>();
+                    town.crowd = if built > 0.0 { first.people as f64 / (built / 1e6) } else { 0.0 };
                     let wanes = wanes(&kit, &town.shelf, &keeps);
                     (town, wanes)
                 })
                 .unzip()
         };
-        Folk { wanes, kit, ages, by_age: opening::ages(look, opening), schooled: opening.past.schooled, towns, new_land: opening.beginning.start == Start::NewLand }
+        let in_streets = opening.towns.iter().map(|t| t.people as f64 / ((t.people + t.country_people) as f64).max(1.0)).collect();
+        Folk { wanes, kit, ages, by_age: opening::ages(look, opening), in_streets, schooled: opening.past.schooled, towns, new_land: opening.beginning.start == Start::NewLand }
     }
 
     /// The same for the towns that stand today, by the prices on the board, for whoever asks how a purse
@@ -86,8 +88,8 @@ impl Folk {
                 town
             }).collect()
         };
-        let by_age = crate::Cohorts::begin(look.givens).ages();
-        Folk { wanes: vec![Vec::new(); towns.len()], kit, ages, by_age, schooled: 0.0, towns, new_land: false }
+        let by_age = crate::Cohorts::begin(look.givens, crate::cohorts::USUAL, 1.0).ages();
+        Folk { wanes: vec![Vec::new(); towns.len()], kit, ages, by_age, in_streets: vec![0.0; towns.len()], schooled: 0.0, towns, new_land: false }
     }
 
     /// How people who live so lay out a purse of so many pounds a head: by want, what a unit costs, how
@@ -103,7 +105,7 @@ impl Folk {
         let [_, next] = last_and_next(&ctx, town, &g, pounds * n);
         let more: f64 = next.wants.iter().sum::<f64>() + next.put_by;
         set_worth(&ctx, town, &mut g, pounds * n);
-        let hour = maths::exp(g.ln_worth) * crate::working::common_hour(&ctx, town) / ctx.given(&REST);
+        let hour = maths::exp(g.ln_worth) * crate::working::common_hour(&ctx, town) / ctx.taste(&REST);
         let rows = (0..now.wants.len()).map(|w| [town.shelf.aisles[w].more, g.wants[w].plan as f64 / n, now.wants[w] / n, next.wants[w] / more.max(1e-12)]).collect();
         (rows, hour)
     }
@@ -165,7 +167,7 @@ impl Folk {
 
         let mut out = Basket::default();
         let mut spend = income;
-        let homes = g.homes().max(1e-6);
+        let homes = g.hearths().max(1e-6);
         // How well they live, in bare livings: whether a wire is led into their house goes by that.
         g.life = (income / (mouths(&g) * town.bare_goods(&ctx)).max(1e-9)).min(1000.0) as f32;
         // Of its rooms it rents those that are not its own.
@@ -208,9 +210,20 @@ impl Folk {
             }
             heads(&ctx, town, &mut g);
         }
-        out.rest = town.times.rest * maths::exp(-g.ln_worth);
+        out.dangers = self.dangers(&ctx, town, &mut g);
+        out.worth = maths::exp(g.ln_worth);
+        out.rest = town.times.rest / out.worth;
         out.joined = kit.gates.iter().enumerate().filter_map(|(n, gate)| if let Gate::Joined(h) = gate { Some((kit.goods[*h as usize].good, g.gates[n] as f64)) } else { None }).filter(|j| j.1 > 0.0).collect();
         out
+    }
+
+    /// What people risk who have lived for years as they mean to ([`dying::dangers`]). Who works in the fields lives on them, and of the others as many
+    /// in the town as make up its people.
+    fn dangers(&self, ctx: &Ctx, town: &Town, g: &mut Group) -> [f64; 3] {
+        for w in &mut g.wants { w.had = w.plan; }
+        if let Some(food) = self.kit.food { g.body = (g.wants[food].plan as f64 / (self.kit.wants[food].least * mouths(g)).max(1e-9)) as f32; }
+        g.inside = if g.kind.lives == LivesOn::Land { 0.0 } else { self.in_streets[town.id.index()] as f32 };
+        crate::dying::dangers(ctx, town, g).times()
     }
 
     /// What a group with this worth of a coin takes home in a year, for each of `n` heads. It pays for the part
@@ -344,7 +357,12 @@ impl Households for Folk {
     }
     fn servants(&self, look: &Look, town: TownId, lives: LivesOn, pounds: f64, rooms: f64) -> Option<(TradeId, f64)> {
         let trade = self.kit.serves?;
-        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * HEADS_A_HOME, rooms * HEADS_A_HOME) / HEADS_A_HOME * cost::WORK_DAYS))
+        if !matches!(lives, LivesOn::Property | LivesOn::Business) { return Some((trade, 0.0)); }
+        // A house keeps them, for all who live in it.
+        let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);
+        let g = self.crowd(&ctx, &self.towns[town.index()], lives, None, 0.0);
+        let each = g.heads() as f64 / g.hearths().max(1e-6);
+        Some((trade, crate::servants::kept(look, town, trade, lives, pounds * each, rooms * each) / each * cost::WORK_DAYS))
     }
     fn quick(&self, trade: TradeId) -> bool { self.kit.trade(trade).quick }
     fn slowness(&self, trade: TradeId) -> Option<f64> {
