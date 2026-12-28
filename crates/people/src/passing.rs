@@ -349,25 +349,24 @@ impl People {
         };
         (theirs.skill, theirs.learnt, theirs.school, theirs.childhood, theirs.fresh) = (p.skill, p.learnt, p.school, p.childhood, fresh);
         // They take rooms where those of their kind have theirs, and find their work where these have it. What the dead have left is handed on where
-        // they died.
-        if !first { theirs.inside = g.means.inside; } else if rest.is_some() { theirs.inside = 1.0 - village; }
-        (theirs.near, theirs.died) = (g.means.near, g.means.died);
-        // Not told of them so far: the frost they have slept out, and what they had to eat and to burn.
-        (theirs.froze, theirs.table) = (g.means.froze, g.means.table.clone());
-        g.means.joins(&theirs, part, of_wives, look.given(&HUNGRY_UNDER) as f32);
-        // Where nobody was before them they are as they were, to the last digit.
-        if first { (g.means.life, g.means.body, g.means.usual, g.means.plans, g.means.wish, g.means.child_costs, g.means.inside) = (theirs.life, theirs.body, theirs.usual, theirs.plans, theirs.wish, theirs.child_costs, theirs.inside); }
+        // they died. Whoever comes along with his land leaves neither his house nor his work nor his dead.
+        if p.why != PassWhy::District { (theirs.inside, theirs.near, theirs.died) = (1.0 - village, g.means.near, g.means.died); }
+        // Only couples put off children.
+        if wives <= 0.0 { theirs.put_off = 0.0; }
+        if first { g.means = theirs; } else { g.means.joins(&theirs, part, of_wives, look.given(&HUNGRY_UNDER) as f32); }
         if let Some((heads, since, habits, wants, drawer, lived)) = rest {
             g.lived.hears(&lived, part as f64);
             if first {
                 g.habits.begins_as(habits);
                 g.days.since = since;
-                // It goes on wanting what it had at home, each for their share, until it has
-                // reckoned for itself.
+            }
+            // It goes on wanting what it had at home, each for their share, until it has
+            // reckoned for itself. With his land somebody brings all that he has (`along`).
+            if first && p.why != PassWhy::District {
                 let share = new / (heads + new).max(1.0);
                 g.sums.wants = wants;
                 for w in &mut g.sums.wants { w.keeps_part(share); }
-                g.sums.drawer = drawer * new / (heads + new).max(1.0);
+                g.sums.drawer = drawer * share;
             }
         }
         for (all, theirs) in g.sums.income.iter_mut().zip(p.income) {
@@ -621,8 +620,6 @@ impl People {
             let part = b / (a + b);
             // Whoever comes from another trade has not learnt this one.
             if kind.trade != g.kind.trade { means.learnt = [0.0; 2]; }
-            // Not told of them so far: that some of them have died since things were handed down.
-            means.died = g.means.died;
             g.means.joins(&means, part, part, look.given(&HUNGRY_UNDER) as f32);
             g.lived.hears(&lived, part as f64);
         }

@@ -22,7 +22,6 @@ use crate::shelf::Steps;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{WISH_STEPS, WishLine, WishStep};
-use serde::{Deserialize, Serialize};
 
 const WEEK: f64 = 7.0 / 365.0;
 

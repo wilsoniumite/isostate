@@ -178,9 +178,9 @@ impl Group {
             return;
         }
         (self.phase, self.temper) = (phase, temper);
-        self.sums = sums;
-        let m = &self.means;
-        self.means = Means { skill: m.skill, learnt: m.learnt, childhood: m.childhood, put_off: m.put_off, died: m.died, ..means };
+        (self.sums, self.means) = (sums, means);
+        // Only couples put off children, and it may be that none of these went.
+        if self.wed() == 0 { self.means.put_off = 0.0; }
         // In another market they look round anew for a fair and for a harvest to go to.
         self.habits = Habits { goes: 0.0, away: None, ..habits };
         self.days = Days { touched: self.days.touched, ..days };
