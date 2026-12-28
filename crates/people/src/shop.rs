@@ -119,7 +119,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let mut shops = std::mem::take(&mut g.holds.shops);
     for s in &mut shops {
         let Some(line) = line_of(ctx, s.works).map(|l| l.own) else { continue };
-        weigh(ctx, g, s, &line);
+        weigh(g, s, &line);
         sits(ctx, town, g, s, &line);
         // He is there only for hours that save him a wage, so none of them is worth more to him than that.
         let worth = match line.saves { saves if saves > 0.0 => (worth(ctx, town, g, s) as f32).min(saves), _ => worth(ctx, town, g, s) as f32 };
@@ -256,7 +256,7 @@ fn puts_in(ctx: &Ctx, g: &mut Group, s: &mut Shop, line: &OwnShop, tray: &mut Tr
 pub(crate) const EATS_FIRST: f64 = 0.5;
 
 /// What a week has brought, and what the same hours would have brought elsewhere, with what the coin would earn that its benches would fetch.
-fn weigh(ctx: &Ctx, g: &Group, s: &mut Shop, line: &OwnShop) {
+fn weigh(g: &Group, s: &mut Shop, line: &OwnShop) {
     let (came, put) = (std::mem::take(&mut s.came), std::mem::take(&mut s.put));
     let hours = (s.own + s.other + s.kitchen) as f64 * DAYS;
     let instead = hours * g.sums.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
