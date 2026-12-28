@@ -252,11 +252,11 @@ impl Board {
         let to = lines.partition_point(|l| l.idea <= idea);
         &lines[from..to]
     }
-    /// Of the work here that could be done by an idea, the share that is. None where nobody has any
+    /// Of the work here that could be done by an idea, the share that is, for whoever shows it. None where nobody has any
     /// such work.
-    pub fn used(&self, town: TownId, idea: IdeaId) -> Option<f64> {
+    pub fn used(&self, engines: &Engines, town: TownId, idea: IdeaId) -> Option<f64> {
         let (could, does) = self.uses_of(town, idea).iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
-        (could > 0.0).then(|| does / could)
+        (could > 0.0).then(|| if engines.runs(town, idea) { does / could } else { 0.0 })
     }
     /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
     pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
@@ -735,6 +735,36 @@ pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f6
             l.1 += many;
         }
         None => list.push((good, many, pounds)),
+    }
+}
+
+/// Which ideas are about an engine, and what turns the wheels of the works in each town: for whoever shows who uses an idea.
+///
+/// A threshing set that was thought out for steam runs as well in the wind, and whoever has one goes by the idea of the high-pressure engine as far as
+/// his way of threshing hangs on it. So the board counts it, by which people see what others do. But a page that says that thirteen thousand
+/// hands use that engine, in a country in which none was ever built, says something else.
+pub struct Engines { about: Vec<Vec<Power>>, turns: Vec<Vec<Power>> }
+
+impl Engines {
+    pub fn of(board: &Board, all: &facts::Catalogue) -> Engines {
+        let mut about: Vec<Vec<Power>> = vec![Vec::new(); all.ideas.len()];
+        for (good, turns) in all.goods.iter().filter_map(|(g, x)| Some((g, x.turns.as_ref()?))) {
+            use facts::TurnsBy::*;
+            let by = match turns.by { Beast => Power::Horses, Water => Power::Water, Wind => Power::Wind, Steam => Power::Steam, Engine => Power::Engine, Wire => Power::Wire };
+            for idea in all.find.made_by[good].iter().flat_map(|r| &all.recipes[*r].knows).filter(|i| all.ideas[**i].branch == "power") {
+                if !about[idea.index()].contains(&by) { about[idea.index()].push(by); }
+            }
+        }
+        let mut turns: Vec<Vec<Power>> = vec![Vec::new(); board.towns.len()];
+        for w in board.works.rows().iter().filter(|w| w.hands > 0.0 && !matches!(w.state, WorksState::Gone | WorksState::Rising)) {
+            if let Some(here) = turns.get_mut(w.town.index()).filter(|t| !t.contains(&w.power)) { here.push(w.power); }
+        }
+        Engines { about, turns }
+    }
+    /// Does one of the engines that an idea is about turn anything in a town? True of every idea that is about none.
+    pub fn runs(&self, town: TownId, idea: IdeaId) -> bool {
+        let about = self.about.get(idea.index()).map_or(&[][..], |a| a);
+        about.is_empty() || self.turns.get(town.index()).is_some_and(|t| about.iter().any(|p| t.contains(p)))
     }
 }
 

@@ -1367,6 +1367,7 @@
 "uptake.takers" = "How many use it"
 "uptake.of" = "Of how many"
 "uptake.nobody" = "No one here has any use for it"
+"uptake.no_engine" = "No such engine runs here. Some people use machines that were built for it and drive them with wind, water or animals"
 "uptake.not" = "Why the rest do not"
 "tip.uptake.not" = "What keeps the others from using it, by how many people work there."
 "uptake.not.thought" = "Has not thought of it yet"
