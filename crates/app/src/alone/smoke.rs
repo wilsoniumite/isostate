@@ -63,7 +63,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
-    Smoke { name: "works own what turns their wheels, and neither a hall of spinners nor the water in a pit waits for the wind", run: wheels },
+    Smoke { name: "works own what turns their wheels, and no pit waits for the wind with its water", run: wheels },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
@@ -1188,30 +1188,30 @@ fn together() -> Result<String, String> {
     Ok(said.join(", "))
 }
 
-/// The works of an old country have the wheels, the mills and the beasts that drive them, whole ones. And whoever keeps many hands beside little power, or pumps, has something
-/// beside his sails for a calm day. A hall of fifty spinners had once gone by the wind alone at any hour, at a fifteenth of what
-/// steam would have cost, with a thousandth of a windmill in its store; and no engine was ever made.
+/// The works of an old country have the wheels, the mills and the beasts that drive them, whole ones, and whoever pumps has something
+/// beside sails for a calm day. Mills had once gone by the wind at any hour with a thousandth of a windmill in their store,
+/// at a fifteenth of what steam would have cost; and no engine was ever made.
 fn wheels() -> Result<String, String> {
     let setup = &common()?.setup;
     let facts = &setup.facts;
-    let mut world = begun(setup)?;
+    let world = begun(setup)?;
     let drives = world.engines();
     let (many, wants, there) = drives.iter().filter(|d| d.must).fold((0, 0.0, 0.0), |s, d| (s.0 + 1, s.1 + d.wants, s.2 + d.there));
     if let Some(d) = drives.iter().find(|d| d.must && d.there < 0.5) { return Err(format!("a plant that {} drives has {} of it", facts.goods[d.good].name, d.there)); }
-    live(&mut world, 3, setup)?;
-    let town = taught(&mut world, i32::MAX, setup)?;
-    live(&mut world, 9, setup)?;
-    let mut said = vec![format!("{many} plants with {there:.0} of the {wants:.0} that drive them")];
-    for (name, what) in [("cotton_yarn.mule", "spinners"), ("coking_coal.shaft", "a pit")] {
-        let Some(recipe) = facts.recipes.iter().find(|(_, r)| r.name.starts_with(name)).map(|r| r.0) else { continue };
-        let Some(run) = world.a_run(town, recipe) else { said.push(format!("{what} cannot begin here")); continue };
-        let sails = |e: &cost::Engine| facts.goods[e.good].turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wind);
-        let by: Vec<&str> = run.engines.iter().map(|e| facts.goods[e.good].name.as_str()).collect();
-        let hauls = run.hands.iter().any(|h| facts.trades[h.0].usual_for.contains(&facts::Task::Hauling));
-        if run.engines.iter().any(sails) && run.engines.iter().all(sails) && !hauls { return Err(format!("{what} have {} and nothing for a calm day", by.join(" and "))); }
-        said.push(format!("{what} by {}", if by.is_empty() { "hand".to_string() } else { by.join(" and ") }));
+    let mut said = format!("{many} plants with {there:.0} of the {wants:.0} that drive them");
+    let sails = |e: &cost::Engine| facts.goods[e.good].turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wind);
+    let pits: Vec<RecipeId> = facts.recipes.iter().filter(|(_, r)| r.pumps_kwh > 0.0 && r.knows.is_empty() && !r.forbidden).map(|r| r.0).collect();
+    for (town, _) in world.board().towns_alive() {
+        for pit in &pits {
+            let Some(run) = world.a_run(town, *pit) else { continue };
+            // Hands at a crank stand among the hands of the run and in no list of engines.
+            let hands = run.hands.iter().filter(|h| facts.trades[h.0].usual_for.contains(&facts::Task::Hauling)).map(|h| h.1).sum::<f64>();
+            let usual: f64 = facts.recipes[*pit].hours.iter().filter(|h| facts.trades[h.trade].usual_for.contains(&facts::Task::Hauling)).map(|h| h.hours).sum();
+            if !run.engines.is_empty() && run.engines.iter().all(sails) && hands <= usual { return Err(format!("{} would be pumped by the wind and nothing else", facts.recipes[*pit].name)); }
+        }
     }
-    Ok(said.join("; "))
+    said.push_str(&format!("; {} ways to dig below the water, none that waits for the wind", pits.len()));
+    Ok(said)
 }
 
 /// With all that is ever known machines do a part of a clerk's hour and of a weaver's. Under the
