@@ -576,7 +576,7 @@ impl Part for Works {
             if self.firms.get(w.firm).is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)) { wrong.push(format!("works {} stands in no firm's list", id.0)); }
             for l in &w.lines {
                 let sound = [l.size, l.wished, l.runs, l.able, l.fed].iter().all(|x| x.is_finite() && *x >= 0.0);
-                if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week", id.0, l.size, l.wished)); }
+                if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week and does {}, able to {:e} and fed for {:e} of them", id.0, l.size, l.wished, l.runs, l.able, l.fed)); }
                 if look.facts.recipes.get(l.recipe).is_none_or(|r| r.plant != Some(l.build)) { wrong.push(format!("works {} has a plant that was not built for what it does", id.0)); }
             }
             if w.shelves.iter().any(|s| !s.flow.is_finite() || !s.drawn.is_finite()) { wrong.push(format!("works {} has lost count of its sales", id.0)); }
