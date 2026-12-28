@@ -6,9 +6,8 @@ open start; open planets; check planets; shot planets
 click 640,330; wait 3; check planets_region; shot planets_region
 click "Small"; wait 6; check small; shot small
 click "Large"; wait 6; check large; shot large
-click "Usual"; wait 6; hover "A year takes"; check usual; shot usual
 click "Wider"; wait 3; check drawn; shot drawn
-click "Usual"; wait 6
+click "Usual"; wait 6; hover "A year takes"; check usual; shot usual
 click "Offer one"; wait 6; check offered; shot offered
 click "Start here"; check beginning; shot beginning
 click "Rules"; check beginning_rules; shot beginning_rules
