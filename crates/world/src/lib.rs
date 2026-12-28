@@ -264,6 +264,8 @@ impl World {
         let hour = cost::hour(&look!(self), town, trade, task, self.givens.get(&cost::WAITING));
         (hour.cost, hour.hands)
     }
+    /// What turns a wheel at the least cost in a town where no river helps, and pounds for a kilowatt hour of it.
+    pub fn turns_cheapest(&self, town: TownId) -> Option<(board::Power, f64)> { cost::power(&look!(self), town, false, 0.0, self.givens.get(&cost::WAITING)) }
     /// Does the law of the day let anybody in a town make things this way?
     pub fn lets(&self, town: TownId, recipe: RecipeId) -> bool { cost::may_spare(&look!(self), town, &self.facts.recipes[recipe].spares) }
     /// What somebody in a town would come to who thought of being the first to make a good there.
@@ -391,6 +393,9 @@ pub fn who_could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
         || building::of_ways(facts, build)
         || building::of_places(facts, build)
 }
+
+/// What a law has to set before a town keeps a building of this kind, and from and to how much ([`state::asked_by_law`]).
+pub fn asked_by_law(facts: &facts::Catalogue, build: BuildId) -> Option<(&'static str, [f64; 2])> { state::asked_by_law(facts, build) }
 
 /// Every given that a region is lived by, for the page of rules.
 ///

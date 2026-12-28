@@ -89,6 +89,10 @@ enum Gate {
     Ground(OreId),
     /// Something it cannot do without has never been had.
     Good(GoodId),
+    /// It is for a kind of way that nobody has laid.
+    Way(WayKindId),
+    /// A law has to ask for it, and none does yet: which answer, and its year.
+    Law(LawId, usize),
     /// It costs more than anybody would give, and most of that is one price.
     Dear(Paid),
     /// In the words of whoever decides.
@@ -249,7 +253,15 @@ impl<'a> Seen<'a> {
 
     fn ores_here(&self) -> BTreeSet<OreId> { self.last.land().beds.rows().iter().map(|l| l.bed.ore).collect() }
 
-    /// Of every good the year since which it could be had. What was ever made could be since then; the rest follows from what goes into it, until nothing changes any more.
+    /// Dug out of a heap that people left: nobody can count on one.
+    fn is_dug_up_again(&self, recipe: RecipeId) -> bool { self.facts.recipes[recipe].digs.is_some_and(|o| self.facts.ores[o].is_old()) }
+    /// Is one reason a better answer than another? An idea and the ground are ends of a chain, and a good is only the next link of one; and of two ideas the one that comes first opens the thing.
+    fn nearer(&self, a: &Gate, b: &Gate) -> bool {
+        let rank = |g: &Gate| match g { Gate::None => (0, 0), Gate::Good(_) => (1, 0), Gate::Ground(_) => (2, i32::MIN), Gate::Idea(i) => (2, -self.facts.ideas[*i].year), _ => (3, 0) };
+        rank(a) > rank(b)
+    }
+
+    /// Of every good the year since which it could be had. What was ever made could be since then at the latest; the rest follows from what goes into it, until nothing changes any more.
     fn could_be_had(&self) -> Vec<Result<i32, Gate>> {
         let ores = self.ores_here();
         let mut good: Vec<Result<i32, Gate>> = self.facts.goods.ids().map(|g| match self.made(g).keys().next() {
@@ -260,11 +272,11 @@ impl<'a> Seen<'a> {
             let mut better = false;
             for r in self.facts.recipes.ids() {
                 let main = self.facts.recipes[r].main();
-                if !self.made(main).is_empty() || world::who_could_run(self.facts, r).is_empty() { continue; }
+                if self.is_dug_up_again(r) || world::who_could_run(self.facts, r).is_empty() { continue; }
                 match self.could_run(r, &good, &ores) {
                     Ok(y) => if good[main.index()].as_ref().map_or(true, |was| y < *was) { good[main.index()] = Ok(y); better = true; },
                     // An idea is a better answer than a good that waits for one, and either than none.
-                    Err(why) => if let Err(was) = &good[main.index()] && nearer(&why, was) { good[main.index()] = Err(why); },
+                    Err(why) => if let Err(was) = &good[main.index()] && self.nearer(&why, was) { good[main.index()] = Err(why); },
                 }
             }
             if !better { return good; }
@@ -273,6 +285,8 @@ impl<'a> Seen<'a> {
 
     // ---------------------------------------------------------------- prices
 
+    /// What a good went for in a town in the last month, or at its last market.
+    fn price(&self, town: TownId, good: GoodId) -> Option<f64> { let l = &self.last.board().wares[(town, self.facts.ware(Ware::Good(good)))]; l.going.or(l.price).map(Price::to_f64) }
     /// What a good costs in a town, followed back to prices that somebody is asked there: pounds by what is paid. What nobody sells is made, so its own parts stand for it.
     fn paid_for(&self, town: TownId, good: GoodId, pounds: f64, deep: u32, out: &mut BTreeMap<Paid, f64>) {
         let line = &self.last.board().costs[(town, good)];
@@ -288,7 +302,7 @@ impl<'a> Seen<'a> {
         let hours: Vec<(TradeId, f64)> = r.hours.iter().map(|h| (h.trade, h.hours * self.last.an_hour(town, h.trade, h.task).0)).collect();
         let sum: f64 = hours.iter().map(|h| h.1).sum();
         for (t, x) in hours.iter().filter(|h| h.1 > 0.0) { *out.entry(Paid::Hours(*t)).or_default() += wages * x / sum; }
-        let price = |g: GoodId| board.wares[(town, self.facts.ware(Ware::Good(g)))].went_for().map(Price::to_f64);
+        let price = |g: GoodId| self.price(town, g);
         let takes: Vec<(GoodId, f64)> = r.takes.iter().filter_map(|(g, n)| Some((*g, n * price(*g).or(board.costs[(town, *g)].cost.map(Price::to_f64))?))).collect();
         let sum: f64 = takes.iter().map(|t| t.1).sum();
         for (g, x) in takes.iter().filter(|t| t.1 > 0.0) {
@@ -358,14 +372,42 @@ impl<'a> Seen<'a> {
     fn founders_say(&self, good: GoodId, of: impl Fn(RecipeId) -> bool, towns: &[TownId]) -> Option<(String, String)> {
         let mut said: BTreeMap<String, (usize, String)> = BTreeMap::new();
         for t in towns.iter().take(self.asks) {
-            for w in self.last.ways_to(*t, good).into_iter().filter(|w| of(w.recipe) && w.stops != "not known" && w.stops != "not for a founder") {
-                let s = said.entry(w.stops.clone()).or_insert_with(|| (0, format!("{}: {}", self.town(*t), w.says)));
+            for w in self.last.ways_to(*t, good).into_iter().filter(|w| of(w.recipe) && !self.is_dug_up_again(w.recipe) && w.stops != "not known" && w.stops != "not for a founder") {
+                let s = said.entry(w.stops.clone()).or_insert_with(|| (0, if w.says.is_empty() { String::new() } else { format!("{}: {}", self.town(*t), w.says) }));
                 s.0 += 1;
             }
         }
         // One place where it would pay says more than ten where it would not.
         if let Some((_, says)) = said.remove("PAYS") { return Some(("would pay, and nobody has done it".to_string(), says)); }
-        said.into_iter().max_by(|a, b| a.1.0.cmp(&b.1.0).then(b.0.cmp(&a.0))).map(|(stops, (_, says))| (stops, says))
+        said.into_iter().max_by(|a, b| a.1.0.cmp(&b.1.0).then(b.0.cmp(&a.0))).map(|(stops, (_, says))| if stops == "no ore in reach" { (self.of_its_beds(good), says) } else { (stops, says) })
+    }
+    /// Of something that lies in the ground and that nobody digs in this way or at all.
+    fn of_its_beds(&self, good: GoodId) -> String {
+        let beds: Vec<BedId> = self.last.land().beds.iter().filter(|(_, l)| { let o = &self.facts.ores[l.bed.ore]; o.good == good && !o.is_old() }).map(|b| b.0).collect();
+        let found = beds.iter().filter(|b| self.last.board().lodes.get(**b).is_some_and(|l| l.found.is_some())).count();
+        if beds.is_empty() { "none lies here" } else if found == 0 { "it lies here, and nobody has found it" } else { "the lodes that a town first thinks of are not dug like this" }.to_string()
+    }
+
+    /// Those whose work a thing would change, by the idea of it that most of them could use: hands, and what keeps those who do not.
+    fn users_of(&self, good: GoodId) -> Option<(f64, WhyNot, f64)> {
+        let facts = self.facts;
+        let ideas: BTreeSet<IdeaId> = facts.find.made_by[good].iter().flat_map(|r| &facts.recipes[*r].knows).chain(facts.helpers.iter().filter(|h| h.good == good).flat_map(|h| &h.knows)).copied().collect();
+        let board = self.last.board();
+        ideas.into_iter().filter_map(|i| {
+            let (mut could, mut not) = (0.0, [0.0f64; WhyNot::EACH.len()]);
+            for l in board.towns_alive().flat_map(|(t, _)| board.uses_of(t, i)) { could += l.could(); for (a, b) in not.iter_mut().zip(l.not) { *a += f64::from(b); } }
+            let (why, hands) = WhyNot::EACH.into_iter().zip(not).max_by(|a, b| a.1.total_cmp(&b.1))?;
+            (hands > 0.0).then_some((could, why, hands))
+        }).max_by(|a, b| a.0.total_cmp(&b.0))
+    }
+    /// The kinds of way that nobody has laid and for which a thing is made: what goes on them, and what they are made of.
+    fn for_a_way(&self, good: GoodId) -> Option<WayKindId> {
+        let facts = self.facts;
+        let laid = |k: WayKindId| self.last.ways().links.iter().any(|(_, l)| l.kind == k);
+        let in_it = |k: &facts::WayKind| k.carriers.iter().any(|c| c.vehicle == Some(good)) || k.metre.iter().any(|m| facts.builds[m.0].parts.iter().any(|p| p.ways.iter().any(|w| w.goods.iter().any(|g| g.0 == good))));
+        let all: Vec<WayKindId> = facts.way_kinds.iter().filter(|(_, k)| in_it(k)).map(|k| k.0).collect();
+        // The one that could be laid first.
+        all.iter().all(|k| !laid(*k)).then(|| all.into_iter().min_by_key(|k| facts.way_kinds[*k].knows.iter().map(|i| facts.ideas[*i].year).max())).flatten()
     }
 
     fn of_good(&self, good: GoodId, never: i32) -> Line {
@@ -384,7 +426,7 @@ impl<'a> Seen<'a> {
         let Some(&(least, town)) = costs.first() else {
             // It could be made, and tonight nobody can say what it would cost.
             let lacks = self.facts.find.made_by[good].iter().flat_map(|r| &self.facts.recipes[*r].takes).map(|t| t.0).find(|g| self.made(*g).is_empty());
-            line.gate = lacks.map_or(Gate::Says("has no price anywhere".into()), Gate::Good);
+            line.gate = lacks.map_or_else(|| Gate::Says(if self.facts.ores.iter().any(|(_, o)| o.good == good) { self.of_its_beds(good) } else { "has no price anywhere".into() }), Gate::Good);
             return line;
         };
         let mut paid = BTreeMap::new();
@@ -397,7 +439,19 @@ impl<'a> Seen<'a> {
             let towns = ideas.iter().map(|i| self.towns_with(i)).max_by_key(Vec::len).unwrap_or_default();
             self.founders_say(good, |_| true, &towns)
         };
-        line.gate = if many + vain <= 0.0 { Gate::Says("nobody asks for it".into()) }
+        if of == Of::Engine {
+            let mut by: BTreeMap<board::Power, usize> = BTreeMap::new();
+            for (t, _) in board.towns_alive() { if let Some((p, _)) = self.last.turns_cheapest(t) { *by.entry(p).or_default() += 1; } }
+            line.says += &format!("; where no river helps, a wheel is turned cheapest by {}", by.iter().map(|(p, n)| format!("{p:?} in {n} towns").to_lowercase()).collect::<Vec<_>>().join(", "));
+        }
+        line.gate = if many + vain <= 0.0 {
+                // Nobody asks for a machine that he has reckoned and found too dear.
+                match (self.users_of(good), self.for_a_way(good)) {
+                    (Some((could, WhyNot::TooDear, hands)), _) => { line.size = could; line.says += &format!("; of {} hands whose work it would change it would not pay for {}", few(could), few(hands)); Gate::Dear(main) }
+                    (_, Some(way)) => Gate::Way(way),
+                    _ => Gate::Says("nobody asks for it".into()),
+                }
+            }
             else if most > 0.0 && least > most { Gate::Dear(main) }
             else if let Some((stops, says)) = founders() { line.says = format!("{}; {says}", line.says); if stops.starts_with("costs more") { Gate::Dear(main) } else { Gate::Says(stops) } }
             else if g_of_the_land(self.facts, good) { Gate::Says("no farm, wood or pit gives it".into()) }
@@ -410,9 +464,11 @@ impl<'a> Seen<'a> {
         if g.turns.as_ref().is_some_and(|t| t.by != TurnsBy::Beast) { return Of::Engine; }
         if facts.helpers.iter().any(|h| h.good == good) || g.family == "machine" { return Of::Machine; }
         if facts.way_kinds.iter().any(|(_, k)| k.carriers.iter().any(|c| c.vehicle == Some(good))) { return Of::Way; }
-        if facts.find.made_by[good].iter().any(|r| facts.recipes[*r].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).is_some_and(|h| facts.trades[h.trade].school_years >= LEARNED)) { return Of::Learned; }
+        if facts.find.made_by[good].iter().any(|r| self.is_learned(*r)) { return Of::Learned; }
         Of::Good
     }
+    /// Is most of the work in it somebody's who has been to school for long?
+    fn is_learned(&self, recipe: RecipeId) -> bool { self.facts.recipes[recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).is_some_and(|h| self.facts.trades[h.trade].school_years >= LEARNED) }
 
     /// Ways of making a good that is made, but never like this. A way of digging is written out for many depths and materials, and counts once.
     fn makings(&self, never: i32) -> Vec<Line> {
@@ -426,48 +482,54 @@ impl<'a> Seen<'a> {
             for a in &h.said.args { if let Arg::Recipe(r) = a { enter(*r, h.day.year()); } }
         }
         let ores = self.ores_here();
-        // Several ways for one name, so the first year of any of them.
-        let mut groups: BTreeMap<(GoodId, &str), Vec<RecipeId>> = BTreeMap::new();
+        // By the good and the plant it is made in: what goes in is the founder's own affair. What a family does at its own bench it is not told here again.
+        let mut groups: BTreeMap<(GoodId, BuildId), Vec<RecipeId>> = BTreeMap::new();
         for (id, r) in facts.recipes.iter() {
-            if r.digs.is_some_and(|o| facts.ores[o].is_old()) || self.made(r.main()).is_empty() || !world::who_could_run(facts, id).contains(&"works") { continue; }
-            groups.entry((r.main(), r.name.split(['+', '@']).next().unwrap_or(&r.name))).or_default().push(id);
+            let Some(plant) = r.plant.filter(|_| !r.at_home && !self.is_dug_up_again(id) && !self.made(r.main()).is_empty()) else { continue };
+            if world::who_could_run(facts, id).contains(&"works") { groups.entry((r.main(), plant)).or_default().push(id); }
         }
-        groups.into_iter().map(|((good, name), all)| {
+        let was = |all: &[RecipeId]| all.iter().filter_map(|r| used.get(r)).fold(None, |a: Option<[i32; 2]>, y| Some(a.map_or(*y, |a| [a[0].min(y[0]), a[1].max(y[1])])));
+        let stood: BTreeSet<BuildId> = groups.iter().filter(|g| was(g.1).is_some()).map(|g| g.0.1).collect();
+        groups.into_iter().map(|((good, plant), all)| {
             let could: Vec<Result<i32, Gate>> = all.iter().map(|r| self.could_run(*r, &self.good, &ores)).collect();
-            let was = all.iter().filter_map(|r| used.get(r)).fold(None, |a: Option<[i32; 2]>, y| Some(a.map_or(*y, |a| [a[0].min(y[0]), a[1].max(y[1])])));
-            let first = &facts.recipes[all[0]];
-            let plant = first.plant.map(|b| &facts.builds[b]);
+            let b = &facts.builds[plant];
             let mut line = Line {
-                of: if plant.is_some_and(|b| b.kind == BuildKind::Mine) { Of::Mine } else { Of::Making },
-                name: format!("{name}{}", plant.map_or(String::new(), |b| format!(" ({})", b.name))),
-                could: could.iter().flatten().min().copied(), was, much: String::new(), gate: Gate::None, says: String::new(), size: self.made(good).values().next_back().copied().unwrap_or(0.0) * self.worth(good),
+                of: if b.kind == BuildKind::Mine { Of::Mine } else { Of::Making },
+                name: format!("{} from a {}", self.good(good), b.name),
+                could: could.iter().flatten().min().copied(), was: was(&all), much: if stood.contains(&plant) { String::new() } else { format!("no {} ever stood", b.name) }, gate: Gate::None, says: String::new(), size: self.made(good).values().next_back().copied().unwrap_or(0.0) * self.worth(good),
             };
-            if was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
-            if line.could.is_none() { line.gate = could.into_iter().filter_map(Result::err).reduce(|a, b| if nearer(&b, &a) { b } else { a }).unwrap_or(Gate::None); return line; }
-            let Some(best) = all.iter().zip(&could).filter_map(|(r, y)| Some((y.as_ref().ok()?, *r))).min().map(|x| x.1) else { return line };
-            let towns = self.towns_with(&self.ideas_of(best));
-            line.gate = match self.founders_say(good, |r| all.contains(&r), &towns) {
-                None => Gate::Says("no founder ever thinks of it".into()),
-                Some((stops, says)) => {
-                    line.says = says;
-                    if stops.starts_with("costs more") && let Some(t) = towns.first() {
-                        let mut paid = BTreeMap::new();
-                        let r = &facts.recipes[best];
-                        // Goods and hours alone: what the plant costs stands in the line above.
-                        let hours: f64 = r.hours.iter().map(|h| h.hours * self.last.an_hour(*t, h.trade, h.task).0).sum();
-                        let board = self.last.board();
-                        let goods: f64 = r.takes.iter().map(|(g, n)| n * board.wares[(*t, facts.ware(Ware::Good(*g)))].went_for().or(board.costs[(*t, *g)].cost).map_or(0.0, Price::to_f64)).sum();
-                        self.share_out(*t, best, goods, hours, 4, &mut paid);
-                        Seen::most_of(&paid).map_or(Gate::Says(stops), |(p, share)| { line.says = format!("{:.0} in 100 of its stuff and hours is {}; {}", 100.0 * share, self.paid(*t, p), line.says); Gate::Dear(p) })
-                    } else { Gate::Says(stops) }
-                }
-            };
+            if line.was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
+            if line.could.is_none() { line.gate = could.into_iter().filter_map(Result::err).reduce(|a, b| if self.nearer(&b, &a) { b } else { a }).unwrap_or(Gate::None); return line; }
+            let Some(oldest) = all.iter().zip(&could).filter_map(|(r, y)| Some((y.as_ref().ok()?, *r))).min().map(|x| x.1) else { return line };
+            let towns = self.towns_with(&self.ideas_of(oldest));
+            let Some((stops, says)) = self.founders_say(good, |r| all.contains(&r), &towns) else { line.gate = Gate::Says("no founder ever thinks of it".into()); return line };
+            line.says = says;
+            line.gate = towns.first().filter(|_| stops.starts_with("costs more")).and_then(|t| self.too_dear(*t, &all, &mut line.says)).unwrap_or(Gate::Says(stops));
             line
         }).collect()
     }
+    /// Of the ways that are known in a town, the one whose stuff and hours are cheapest, and the price that makes most of these. Where they alone cost no more than the
+    /// good fetches there, it is the plant, the carts or the buyers that are lacking, and no price is to blame.
+    fn too_dear(&self, town: TownId, all: &[RecipeId], says: &mut String) -> Option<Gate> {
+        let board = self.last.board();
+        let price = |g: GoodId| self.price(town, g).or(board.costs[(town, g)].cost.map(Price::to_f64));
+        let sums = |r: RecipeId| -> Option<[f64; 2]> {
+            let r = &self.facts.recipes[r];
+            Some([r.takes.iter().map(|(g, n)| Some(n * price(*g)?)).sum::<Option<f64>>()?, r.hours.iter().map(|h| h.hours * self.last.an_hour(town, h.trade, h.task).0).sum()].map(|x| x / r.makes[0].1))
+        };
+        let known = |r: &&RecipeId| self.ideas_of(**r).iter().all(|i| board.knows(town, *i));
+        let (recipe, [goods, hours]) = all.iter().filter(known).filter_map(|r| Some((*r, sums(*r)?))).min_by(|a, b| (a.1[0] + a.1[1]).total_cmp(&(b.1[0] + b.1[1])))?;
+        let fetches = price(self.facts.recipes[recipe].main())?;
+        if goods + hours <= fetches { return Some(Gate::Says("its stuff and hours would pay, but not its plant, its fuel and the way there".into())); }
+        let mut paid = BTreeMap::new();
+        self.share_out(town, recipe, goods, hours, 4, &mut paid);
+        let (p, share) = Seen::most_of(&paid)?;
+        *says = format!("stuff and hours alone come to {} where it fetches {}, {:.0} in 100 of them {}; {says}", few(goods + hours), few(fetches), 100.0 * share, self.paid(town, p));
+        Some(Gate::Dear(p))
+    }
     fn worth(&self, good: GoodId) -> f64 {
         let board = self.last.board();
-        board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).filter_map(|(t, _)| board.wares[(t, self.facts.ware(Ware::Good(good)))].went_for()).map(Price::to_f64).fold(None, |a: Option<f64>, p| Some(a.map_or(p, |a| a.min(p)))).unwrap_or(0.0)
+        board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).filter_map(|(t, _)| self.price(t, good)).fold(None, |a: Option<f64>, p| Some(a.map_or(p, |a| a.min(p)))).unwrap_or(0.0)
     }
 
     fn ways(&self, never: i32) -> Vec<Line> {
@@ -559,6 +621,12 @@ impl<'a> Seen<'a> {
             if line.was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
             // A cure, or something that only opens the way to others, changes nobody's work by itself.
             let why = WhyNot::EACH.iter().zip(not).filter(|w| w.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1)).map(|w| *w.0);
+            // One that is only the way to something is there when that is.
+            if why.is_none() {
+                let way = facts.way_kinds.iter().find(|(k, w)| (w.knows.contains(&id) || w.carriers.iter().any(|c| c.knows.contains(&id))) && !self.last.ways().links.iter().any(|(_, l)| l.kind == *k)).map(|k| k.0);
+                let good = i.opens_recipes.iter().map(|r| facts.recipes[*r].main()).find(|g| self.made(*g).is_empty());
+                if let Some(gate) = way.map(Gate::Way).or(good.map(Gate::Good)) { line.gate = gate; return line; }
+            }
             line.gate = Gate::Says(why.map_or("there is no work that it would change".to_string(), |w| match w { WhyNot::NotThought => "nobody has given it a thought", WhyNot::TooDear => "it would not pay", WhyNot::Unskilled => "nobody is good enough at it", WhyNot::OldStands => "the old plant is still good", WhyNot::Waits => "they want it and wait", WhyNot::Law => "a law keeps the work for people" }.to_string()));
             line.says = WhyNot::EACH.iter().zip(not).filter(|w| w.1 > 0.5).map(|(w, n)| format!("{w:?} {n:.0}")).collect::<Vec<_>>().join(", ");
             line
@@ -585,6 +653,7 @@ impl<'a> Seen<'a> {
             // A hand's month: less is no living for anybody.
             let mut years: BTreeMap<i32, f64> = sold.iter().filter(|y| *y.1 >= HANDS_MONTH).map(|(y, x)| (*y, *x)).collect();
             for g in &makes[id.index()] { for (y, _) in self.made(*g) { years.entry(*y).or_insert(0.0); } }
+            if people[id.index()] > 0.0 { years.entry(self.years[1]).or_insert(0.0); }
             let mut line = Line { of: if t.school_years >= LEARNED { Of::Learned } else { Of::Trade }, name: format!("the trade of a {}", t.name), could: could[id.index()], was: ends(&years), much: format!("{:.0} hands now, {} hours sold in the last year", people[id.index()], few(sold.values().next_back().copied().unwrap_or(0.0))), gate: Gate::None, says: String::new(), size: people[id.index()] };
             let (mut offered, mut taken, mut lacking, mut asks, mut gives) = (0.0, 0.0, 0.0, f64::INFINITY, 0.0f64);
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -634,16 +703,28 @@ impl<'a> Seen<'a> {
             t[0] += 1;
             if p.state == board::ProjectState::Finished { t[1] += 1; enter(build, p.ready.year()); }
         }
-        let plants: BTreeSet<BuildId> = facts.recipes.iter().filter(|(id, _)| world::who_could_run(facts, *id).contains(&"works")).filter_map(|r| r.1.plant).collect();
+        // Those of works stand among the ways of making, and a farm's own yard comes with the farm.
+        let plants: BTreeSet<BuildId> = facts.recipes.iter().filter(|(id, r)| r.plant.is_some_and(|b| facts.builds[b].kind == BuildKind::Farm) || world::who_could_run(facts, *id).contains(&"works")).filter_map(|r| r.1.plant).collect();
         facts.builds.iter().filter(|(id, b)| !plants.contains(id) && b.kind != BuildKind::WayPiece && world::who_could_build(facts, *id)).map(|(id, b)| {
             let ideas: BTreeSet<IdeaId> = b.knows.iter().copied().collect();
-            let mut line = Line { of: Of::Public, name: b.name.clone(), could: self.known(&ideas), was: was.get(&id).copied(), much: String::new(), gate: Gate::None, says: String::new(), size: 0.0 };
+            let of = if facts.recipes.iter().any(|(r, x)| x.plant == Some(id) && self.is_learned(r)) { Of::Learned } else { Of::Public };
+            let mut line = Line { of, name: b.name.clone(), could: self.known(&ideas), was: was.get(&id).copied(), much: String::new(), gate: Gate::None, says: String::new(), size: 0.0 };
             let [begun, done] = tried.get(&id).copied().unwrap_or_default();
             if begun > 0 { line.much = format!("{begun} begun, {done} finished"); }
             if line.was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
-            line.gate = if line.could.is_none() { self.lacks_idea(&ideas).map_or(Gate::None, Gate::Idea) } else { Gate::Says(if begun > done { "begun, and never finished" } else if b.kind == BuildKind::Home { "another house is always cheaper, or nobody asks" } else { "nobody ever ordered one" }.to_string()) };
+            line.gate = if line.could.is_none() { self.lacks_idea(&ideas).map_or(Gate::None, Gate::Idea) } else if let Some(law) = self.law_for(id) { law } else { Gate::Says(if begun > done { "begun, and never finished" } else if b.kind == BuildKind::Home { "another house is always cheaper, or nobody asks" } else { "nobody ever ordered one" }.to_string()) };
             line
         }).collect()
+    }
+
+    /// The first answer that asks a town for such a building, if none does tonight.
+    fn law_for(&self, build: BuildId) -> Option<Gate> {
+        let (what, [from, to]) = world::asked_by_law(self.facts, build)?;
+        let asks = |a: &facts::LawAnswer| a.effects.iter().any(|e| e.what == what && e.to.is_some_and(|x| x >= from && x <= to));
+        let mut all = self.facts.laws.iter().flat_map(|(id, l)| l.answers.iter().enumerate().filter(|(_, a)| asks(a)).map(move |(n, a)| (a.year.unwrap_or(i32::MAX), id, n))).collect::<Vec<_>>();
+        all.sort_unstable();
+        let holds = |id: LawId, n: usize| self.last.board().laws.get(id).is_some_and(|x| x.answer as usize == n);
+        all.first().filter(|_| !all.iter().any(|(_, id, n)| holds(*id, *n))).map(|(_, id, n)| Gate::Law(*id, *n))
     }
 
     fn laws(&self) -> Vec<Line> {
@@ -676,12 +757,6 @@ const HANDS_MONTH: f64 = 200.0;
 fn ends(years: &BTreeMap<i32, f64>) -> Option<[i32; 2]> { Some([*years.keys().next()?, *years.keys().next_back()?]) }
 fn g_of_the_land(facts: &Catalogue, good: GoodId) -> bool { facts.find.raw[good] }
 
-/// Is one reason a better answer than another? An idea and the ground are ends of a chain, and a good is only the next link of one.
-fn nearer(a: &Gate, b: &Gate) -> bool {
-    let rank = |g: &Gate| match g { Gate::None => 0, Gate::Good(_) => 1, _ => 2 };
-    rank(a) > rank(b)
-}
-
 fn few(x: f64) -> String {
     if x == 0.0 { "0".into() } else if x.abs() >= 1000.0 { let n = format!("{x:.0}"); let mut out = String::new(); for (i, c) in n.chars().enumerate() { if i > 0 && (n.len() - i) % 3 == 0 && c != '-' && !out.ends_with('-') { out.push(','); } out.push(c); } out } else if x.abs() >= 10.0 { format!("{x:.0}") } else if x.abs() >= 0.1 { format!("{x:.2}") } else { format!("{x:.1e}") }
 }
@@ -697,17 +772,23 @@ impl Seen<'_> {
             Gate::Idea(i) => { let i = &self.facts.ideas[*i]; if i.year > self.years[1] { format!("waits for its year: {}, {}", i.name, i.year) } else { format!("nobody has the idea: {} ({})", i.name, i.year) } }
             Gate::Ground(o) => format!("not on this ground: {}", self.facts.ores[*o].name),
             Gate::Good(g) => format!("needs {}", self.good(*g)),
+            Gate::Way(k) => format!("is for a {}", self.facts.way_kinds[*k].name),
+            Gate::Law(id, n) => { let l = &self.facts.laws[*id]; let a = &l.answers[*n]; format!("waits for a law: {} {}{}", l.name, a.name, a.year.map_or(String::new(), |y| format!(", {y}"))) }
             Gate::Dear(p) => format!("too dear: {}", self.thing(*p)),
             Gate::Says(s) => s.clone(),
         }
     }
-    /// Where a chain of goods that wait for one another ends.
-    fn root(&self, g: &Gate, lines: &BTreeMap<GoodId, usize>, all: &[Line]) -> Gate {
+    /// Where a chain of things that wait for one another ends. The goods stand first among the lines, in their order.
+    fn root(&self, g: &Gate, all: &[Line]) -> Gate {
         let mut at = g.clone();
         let mut seen = BTreeSet::new();
-        while let Gate::Good(good) = at {
-            if !seen.insert(good) { break; }
-            match lines.get(&good).map(|n| &all[*n].gate) { Some(Gate::None) | None => break, Some(next) => at = next.clone() }
+        while seen.insert(at.clone()) {
+            let next = match &at {
+                Gate::Good(good) => all.get(good.index()),
+                Gate::Way(kind) => all.iter().find(|l| l.of == Of::Way && l.name == self.facts.way_kinds[*kind].name),
+                _ => None,
+            };
+            match next { Some(l) if l.gate != Gate::None => at = l.gate.clone(), _ => break }
         }
         at
     }
@@ -718,18 +799,18 @@ fn tell(s: &Seen, how: &How) -> Result<(), String> {
     let end = s.last.today();
     println!("{} people in {} towns on {}, seen since {}{}", s.last.board().towns_alive().map(|t| u64::from(t.1.everybody())).sum::<u64>(), s.last.board().towns_alive().count(), written(end), s.years[0], if s.record.is_none() { ". There is no record beside it: what was and is no more cannot be told" } else { "" });
     let mut all: Vec<Line> = facts.goods.ids().map(|g| s.of_good(g, how.years)).collect();
-    let of_good: BTreeMap<GoodId, usize> = facts.goods.ids().map(|g| (g, g.index())).collect();
     all.extend(s.makings(how.years));
     all.extend(s.ways(how.years));
     all.extend(s.ideas(how.years));
     all.extend(s.trades(how.years));
     all.extend(s.builds(how.years));
     all.extend(s.laws());
-    let roots: Vec<Gate> = all.iter().map(|l| s.root(&l.gate, &of_good, &all)).collect();
+    let roots: Vec<Gate> = all.iter().map(|l| s.root(&l.gate, &all)).collect();
     if let Some(word) = &how.only && !all.iter().any(|l| l.name.contains(word.as_str())) { return Err(unknown("line", word, all.iter().map(|l| l.name.clone()))); }
 
     // On the list is what could be for so many years, and either never was or has not been for as long.
-    let long = |l: &Line| l.could.is_some_and(|c| s.years[1] - c >= how.years) && l.gate != Gate::None && l.was.is_none_or(|w| l.of == Of::Company || s.years[1] - w[1] >= how.years);
+    // Of companies it is told as soon as one has come to nothing.
+    let long = |l: &Line| l.gate != Gate::None && (l.of == Of::Company || l.could.is_some_and(|c| s.years[1] - c >= how.years) && l.was.is_none_or(|w| s.years[1] - w[1] >= how.years));
     let shown = |l: &Line| (how.all || long(l)) && how.only.as_ref().is_none_or(|w| l.name.contains(w.as_str()));
     let sorts: BTreeSet<Of> = all.iter().map(|l| l.of).collect();
     for of in sorts {

@@ -87,6 +87,12 @@ pub fn could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
     services::Service::of_build(facts, build).is_some() || services::SERVICES.iter().any(|s| s.net.is_some_and(|n| facts.build(n) == Some(build)))
 }
 
+/// What a law has to set, and from and to how much, before a town keeps one of these. None for what it keeps for its own sake.
+pub fn asked_by_law(facts: &facts::Catalogue, build: BuildId) -> Option<(&'static str, [f64; 2])> {
+    let service = &services::SERVICES[services::Service::of_build(facts, build)?];
+    match service.law() { "" => None, "law.relief.to" => Some(("law.relief.to", [2.0; 2])), law => Some((law, [f64::MIN_POSITIVE, f64::MAX])) }
+}
+
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct State {
