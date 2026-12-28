@@ -1332,6 +1332,8 @@ pub struct Draught {
     pub pull: f64,
     pub pace: f64,
     pub hours: f64,
+    /// The share of its feed that pasture and hay can be while it works, where that is less than for those that are kept to breed.
+    pub grass: f64,
 }
 
 /// What a good that is nothing but feed counts for in a manger, tonne for tonne of dry feed: in place of grass and hay, or

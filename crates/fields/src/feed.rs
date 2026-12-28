@@ -6,13 +6,28 @@
 //! a farm keeps less for them, and people eat it. The corn that people are to eat until the harvest is another
 //! question, and stands in [`crate::sell`]: that is not kept for fear, but sold week by week.
 
-use crate::lay::Lay;
+use crate::given::*;
+use crate::grow::THIN;
+use crate::lay::{HerdLay, Lay};
+use crate::plot::DAYS;
 use crate::prices;
 use crate::town::TownFarm;
 use base::*;
 use board::Look;
 use facts::Ware;
 use judging::{Costs, Of, REMEMBERS, keeps_at};
+
+/// What whoever keeps a grown beast of a kind would lose with it in a year if it got no corn, in pounds, and what its corn costs him in
+/// that time. `beast` is what one is worth, alive or under the knife, and `gives` and `young` what one gives in a year and what its young bring,
+/// when it is well fed. On grass alone it gives less and has fewer young, and if that is too little for it it grows thin and dies
+/// ([`crate::grow`]).
+pub(crate) fn without_corn(look: &Look, herd: &HerdLay, eats_t: f64, corn_t: f64, beast: f64, gives: f64, young: f64) -> [f64; 2] {
+    let grass = herd.grass as f64;
+    let dies = 1.0 - maths::exp(-(THIN as f64 - grass).max(0.0) * look.given(&STARVES) * DAYS as f64);
+    [beast * dies + young * (1.0 - grass * grass) + gives * (1.0 - GIVES_THIN) * (1.0 - grass), eats_t * (1.0 - grass) * corn_t]
+}
+/// What a beast still gives that gets nothing at all.
+pub(crate) const GIVES_THIN: f64 = 0.3;
 
 /// Once a week: how the market of the town stood in what beasts eat and engines burn.
 pub(crate) fn lived(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {

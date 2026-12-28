@@ -69,6 +69,8 @@ pub fn pullers(all: &Catalogue) -> Vec<Puller> {
     herds.dedup_by_key(|h| h.0.good);
     let Some(&(first, best)) = herds.first() else { return Vec::new() };
     let part = |x: f64, y: f64| if y > 0.0 { x / y } else { 0.0 };
+    // As it is fed when it works.
+    let grass = |h: &facts::Herd| h.draught.map(|d| d.grass).filter(|g| *g > 0.0).unwrap_or(h.grass);
     herds.iter().map(|(h, d)| Puller {
         good: h.good,
         from: h.broken_from,
@@ -76,8 +78,8 @@ pub fn pullers(all: &Catalogue) -> Vec<Puller> {
         many: best.pull / d.pull.max(1e-6),
         pace: d.pace / best.pace.max(1e-6),
         hours: d.hours / best.hours.max(1e-6),
-        corn: part(h.eats_t * (1.0 - h.grass), first.eats_t * (1.0 - first.grass)),
-        rough: part(h.eats_t * h.grass, first.eats_t * first.grass),
+        corn: part(h.eats_t * (1.0 - grass(h)), first.eats_t * (1.0 - grass(first))),
+        rough: part(h.eats_t * grass(h), first.eats_t * grass(first)),
         killed: h.killed.clone(),
     }).collect()
 }
