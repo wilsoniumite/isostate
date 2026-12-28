@@ -20,8 +20,6 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
-    /// For how long somebody is taken on who comes to a works, and for how long whoever looks for a place of his own trade hopes to have it.
-    HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
     /// How much more whoever hires alone offers in each week in which he had the coin and nobody came.
     KEENER = 0.04, "a week", Chosen, "a guess";
     /// What somebody gives over what hands come for who has more of them before him than he needs, to have the better ones.

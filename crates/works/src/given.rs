@@ -4,7 +4,7 @@
 //! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for and the share of
 //! whoever holds the ground above a mine are said once for everybody, in `cost`.
 
-pub use cost::{BLUNT, FIRST_WAGE, HIRED_FOR, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
+pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -85,6 +85,8 @@ base::givens! { pub GIVENS:
     HELPED_TO = 0.6, "share", Chosen, "a guess";
     HELPS_WITH = 0.5, "share", Chosen, "a guess: the other works may need it next";
 
+    /// How long somebody is hired for. The agreement is renewed while the work lasts.
+    HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
     /// A works goes hiring when it lacks this share of its hands.
     HIRE_FROM = 0.04, "share", Chosen, "a guess";
     /// It lets hands go when it has had this share too many for so many weeks, and then so

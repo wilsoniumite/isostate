@@ -234,6 +234,8 @@ pub(crate) struct TradeNow {
     pub hour: f64,
     pub seen: bool,
     /// Hours a day at work, lacking, of all who know it, and of those who learn it.
+    /// Hours a day in it that somebody has hired; and with those at benches, in shops and on ground of one's own.
+    pub hired: f64,
     pub jobs: f64,
     pub short: f64,
     pub hands: f64,
