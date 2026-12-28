@@ -525,7 +525,7 @@ impl Part for People {
         self.study(look, &kit, tray);
         self.sea(look, &kit, tray);
         self.stood.resize_with(self.towns.len(), Default::default);
-        let still_told = look.day - (look.board.hearing.oldest().ceil() as i32 + 8);
+        let still_told = look.day - (look.board.oldest_news().ceil() as i32 + 8);
         for ((face, stood), town) in self.faces.iter_mut().zip(&mut self.stood).zip(&self.towns) {
             if town.touched == look.day {
                 face.clone_from(&town.face);

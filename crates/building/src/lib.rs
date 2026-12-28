@@ -391,7 +391,7 @@ impl Part for Building {
         // Rain and wheels, once a week for all ways together.
         if look.day.of_week() == 3 { tray.way(SELF, tag::OTHER, WayAct::Weather { days: 7 }); }
         trays.into_iter().for_each(|t| tray.join(t));
-        self.close_ended(look, tray);
+        base::timed!("act/building/ended", self.close_ended(look, tray));
 
         let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self
             .menders
@@ -407,10 +407,10 @@ impl Part for Building {
             self.mended(done);
         }
 
-        self.run_companies(look, tray);
-        self.mind_links(look, tray);
-        self.mind_sites(look, tray);
-        self.mind_nets(look, tray);
+        base::timed!("act/building/companies", self.run_companies(look, tray));
+        base::timed!("act/building/links minded", self.mind_links(look, tray));
+        base::timed!("act/building/sites minded", self.mind_sites(look, tray));
+        base::timed!("act/building/nets minded", self.mind_nets(look, tray));
         self.run_trams(look, tray);
         self.run_buses(look, tray);
         {
@@ -427,7 +427,7 @@ impl Part for Building {
             let _step = watch!("act/building/what lies in the streets");
             self.grow_nets(look, tray);
         }
-        self.clear_ruins(look, tray);
+        base::timed!("act/building/ruins", self.clear_ruins(look, tray));
         {
             let _step = watch!("act/building/tracks to new gates");
             self.go_on_joining(look, tray);

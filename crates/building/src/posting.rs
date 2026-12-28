@@ -10,24 +10,31 @@ use board::{Board, Night, ProjectLine, ProjectState, ProjectWhat};
 
 impl Building {
     pub(crate) fn write_lines(&self, night: &Night, board: &mut Board) {
-        board.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF));
+        base::timed!("night/post/building/what came of plans", board.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF)));
         let there = board.projects.len();
         let all = self.next.max(1) as usize;
         if there < all { board.projects.grow_to(all, blank()); }
+        let step = base::watch!("night/post/building/lines");
         let new = (there..all).map(ProjectId::new);
         let changed = self.awake().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
         for id in new.chain(changed) {
             if let Some(line) = self.line_of(night, board, id) { board.projects[id] = line; }
         }
-        board.half_built = self.half_built(night);
+        drop(step);
+        base::timed!("night/post/building/half built", board.half_built = self.half_built(night));
+        let step = base::watch!("night/post/building/dams and lakes");
         board.dams.clear();
         board.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
         board.town_lakes.clear();
         // A lake lives as long as its dam.
         board.town_lakes.extend(self.town_lakes.iter().filter(|l| night.land.sites.get(l.0).is_some_and(|s| s.gone.is_none())).map(|l| (l.1, l.2)));
+        drop(step);
+        let step = base::watch!("night/post/building/what goes between");
         board.town_works.clone_from(&self.town_works);
         board.goes_between.clear();
         board.goes_between.extend(self.traffic.lines());
+        drop(step);
+        let _step = base::watch!("night/post/building/walls, wells, trams, nets");
         board.walls.clear();
         board.walls.extend(self.wall_lines());
         board.wells = self.wells.seen();

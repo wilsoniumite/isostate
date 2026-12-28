@@ -274,6 +274,10 @@ pub(crate) enum Event {
     SeeksOwner,
 }
 
+impl Event {
+    pub fn load(&self) -> Option<crate::common::Load> { if let Event::Sent { load, .. } = self { Some(*load) } else { None } }
+}
+
 impl Desk {
     pub fn new(look: &Look, common: &Common, town: TownId) -> Desk {
         Desk { town, purse: None, store: None, outlay: 0.0, meant: 0.0, bound: 0.0, due: [0.0; SERVICES], days: days(look, common, town), rooms: Vec::new() }

@@ -332,9 +332,10 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
 /// much of it.
 const BIDS: [(f64, f64); 4] = [(1.0, 0.4), (0.95, 0.3), (0.9, 0.2), (0.85, 0.1)];
 
-/// Ground was let afresh. The old lease of the same landlord is over by as much.
+/// Ground was let afresh. The old lease of the same landlord is over by as much. He is asked for it and not the farms: they hold ground of hundreds.
 pub fn let_afresh(look: &Look, town: TownId, trade: &TradeDone, notary: &mut Notary) {
-    let old = leases(look, Party::Farms(town)).into_iter().filter(|l| l.to == trade.seller && Some(l.id) != trade.deal && l.until.is_some()).min_by_key(|l| (l.until, l.id));
+    let with_us = |id: DealId| Some(look.books.deal(id)).filter(|d| d.from == Party::Farms(town) && d.until.is_some() && Some(id) != trade.deal).and_then(|d| Lease::of(id, d));
+    let old = look.books.is_owed(trade.seller).into_iter().filter_map(with_us).min_by_key(|l| (l.until, l.id));
     if let Some(old) = old { notary.less(&[old], trade.seller, trade.amount.0 / ONE); }
 }
 
@@ -364,9 +365,8 @@ fn deal(key: Key, from: Party, from_purse: PurseId, to: Party, to_purse: PurseId
 /// Groups of a town that live on something, with their purse and their grown people.
 fn groups(look: &Look, town: TownId, lives_on: LivesOn) -> Vec<(GroupId, PurseId, f64)> {
     look.board
-        .groups
-        .iter()
-        .filter(|(_, g)| g.town == town && g.lives_on == lives_on && g.gone.is_none())
+        .groups_in(town)
+        .filter(|(_, g)| g.lives_on == lives_on)
         .filter_map(|(id, g)| Some((id, *look.books.purses_of(Party::Group(id)).first()?, (g.women + g.men) as f64)))
         .filter(|g| g.2 > 0.0)
         .collect()

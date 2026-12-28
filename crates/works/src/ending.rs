@@ -205,7 +205,7 @@ impl Works {
         let f = &self.firms[id];
         let craft = crate::masters::craft_of(&self.works[*f.works.first()?], look)?;
         let had: Vec<Party> = f.owners.iter().map(|o| o.0).collect();
-        let some: Vec<(GroupId, f64)> = look.board.groups_alive().filter(|(id, g)| g.town == f.home && g.gone.is_none() && g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
+        let some: Vec<(GroupId, f64)> = look.board.groups_in(f.home).filter(|(id, g)| g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
         look.luck(f.key, "who takes the shop over").pick(&some.iter().map(|s| s.1).collect::<Vec<_>>()).map(|n| some[n].0)
     }
 

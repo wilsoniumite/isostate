@@ -183,19 +183,19 @@ impl Part for Banks {
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
-        self.move_in(look, tray);
-        self.follow_gone(look);
-        self.find_founders(look, tray);
-        self.become_banks(look, tray);
-        self.fill_places(look, tray);
-        papers::follow_plans(look, &mut self.waiting);
+        base::timed!("act/banks/move in", self.move_in(look, tray));
+        base::timed!("act/banks/follow gone", self.follow_gone(look));
+        base::timed!("act/banks/find founders", self.find_founders(look, tray));
+        base::timed!("act/banks/become banks", self.become_banks(look, tray));
+        base::timed!("act/banks/fill places", self.fill_places(look, tray));
+        base::timed!("act/banks/follow plans", papers::follow_plans(look, &mut self.waiting));
         // Whoever would take over the debtors of a house that is wound up.
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
 
         // Each bank counts on a weekday of its own, and on that day it asks what is too large for others.
         let large = if self.banks.rows().iter().any(|b| b.gone.is_none() && b.door == Door::Open && b.counts_today(look)) { together::large(look) } else { Vec::new() };
         let (waiting, hurt) = (&self.waiting, self.hurt.as_slice());
-        let late = on_trust::late(look);
+        let late = base::timed!("act/banks/late on trust", on_trust::late(look));
         let trays: Vec<Tray> = self
             .banks
             .rows_mut()
@@ -203,6 +203,7 @@ impl Part for Banks {
             .enumerate()
             .map(|(i, bank)| {
                 let mut tray = Tray::new();
+                let _step = base::watch!("act/banks/a bank its day");
                 bank.day(look, BankId::new(i), waiting, &late, hurt, buyers[i], &large, &mut tray);
                 tray
             })
@@ -210,14 +211,16 @@ impl Part for Banks {
         for t in trays {
             tray.join(t);
         }
-        savers::come(look, tray);
+        base::timed!("act/banks/savers come", savers::come(look, tray));
     }
 
     fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { if let Party::Bank(b) = who { self.banks.get(b).map_or(Vec::new(), |b| b.thinks(look)) } else { Vec::new() } }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
-        self.paid_in(look, done);
-        self.kept(look, done);
+        base::timed!("hear/banks/paid in", self.paid_in(look, done));
+        base::timed!("hear/banks/kept", self.kept(look, done));
+        base::timed!("hear/banks/who was hurt", on_trust::remember(&mut self.hurt, look, done));
+        let step = base::watch!("hear/banks/answers and calls");
         for (who, tag, answer) in &done.book {
             let Party::Bank(by) = who else { continue };
             if *tag >= fail::LETS_GO {
@@ -236,7 +239,6 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
-                Call::NotPaid { who, to, lost, lent: None } => on_trust::remember(&mut self.hurt, look, *to, *who, *lost),
                 Call::Built { project, what, site, link, cost, .. } => {
                     for bank in self.banks.rows_mut() {
                         bank.built(*project, what, *site, *link, *cost);
@@ -245,6 +247,8 @@ impl Part for Banks {
                 _ => {}
             }
         }
+        drop(step);
+        let _step = base::watch!("hear/banks/trades");
         for trade in &done.trades {
             if let (Party::Bank(id), Ware::Good(_)) = (trade.buyer, look.facts.wares[trade.ware])
                 && let Some(bank) = self.banks.get_mut(id)

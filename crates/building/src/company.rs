@@ -230,7 +230,7 @@ fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64) -> f6
     let merchants = cost::would_put_in(a.trade, earns, asks).min(wants * a.trade / (a.land + a.trade));
     if a.land <= 0.0 { return merchants; }
     let ground = cost::Ground::of(look, town);
-    let landed = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(id, g)| {
+    let landed = look.board.groups_in(town).map(|(id, g)| {
         let part = ground.part(look, id);
         if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(look, g)) }
     });
@@ -383,9 +383,8 @@ pub fn shares_of_old(look: &Look, c: &Company, purse: PurseId, towns: &[TownId],
     const HOLDERS: usize = 12;
     let mut who: Vec<(GroupId, PurseId, f64)> = look
         .board
-        .groups
-        .iter()
-        .filter(|(_, g)| g.gone.is_none() && towns.contains(&g.town) && matches!(g.lives_on, board::LivesOn::Property | board::LivesOn::Business))
+        .groups_alive()
+        .filter(|(_, g)| towns.contains(&g.town) && matches!(g.lives_on, board::LivesOn::Property | board::LivesOn::Business))
         .filter_map(|(id, g)| Some((id, *look.books.purses_of(Party::Group(id)).first()?, g.coin.to_f64().max(0.0) + (g.women + g.men) as f64 * 0.01)))
         .collect();
     who.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));

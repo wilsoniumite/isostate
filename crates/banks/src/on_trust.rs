@@ -17,8 +17,10 @@
 use crate::memory::Hurt;
 use crate::worth;
 use base::*;
-use board::{Door, Look};
+use board::{Call, Done, Door, Look};
 use books::Terms;
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 /// How often it has been asked for in vain, the first time on its day and then a month apart, before anybody goes to law.
 pub(crate) const IN_VAIN: u16 = 3;
@@ -77,11 +79,16 @@ pub(crate) fn taken_along<'h>(hurt: &'h [Hurt], who: Party, lacking: f64, owes: 
     hurt.iter().filter(|h| h.who == who && h.coin.to_f64() > (lacking / 4.0).max(owes / 20.0)).max_by_key(|h| (h.coin, std::cmp::Reverse(h.by)))
 }
 
-pub(crate) fn remember(hurt: &mut Vec<Hurt>, look: &Look, who: Party, by: Party, coin: Coin) {
+/// Who lost what by whom today. What is long ago is forgotten on the same evening.
+pub(crate) fn remember(hurt: &mut Vec<Hurt>, look: &Look, done: &Done) {
+    let mut lost = done.calls.iter().filter_map(|c| if let Call::NotPaid { who, to, lost, lent: None } = c { Some((worth::head(look, *to), worth::head(look, *who), *lost)) } else { None }).peekable();
+    if lost.peek().is_none() { return; }
     hurt.retain(|h| look.day.years_since(h.day) < REMEMBERED);
-    let (who, by) = (worth::head(look, who), worth::head(look, by));
-    match hurt.iter_mut().find(|h| (h.who, h.by) == (who, by)) {
-        Some(h) => (h.coin, h.day) = (h.coin + coin, look.day),
-        None => hurt.push(Hurt { who, by, coin, day: look.day }),
+    let mut at: BTreeMap<(Party, Party), usize> = hurt.iter().enumerate().map(|(n, h)| ((h.who, h.by), n)).collect();
+    for (who, by, coin) in lost {
+        match at.entry((who, by)) {
+            Entry::Occupied(n) => { let h = &mut hurt[*n.get()]; (h.coin, h.day) = (h.coin + coin, look.day); }
+            Entry::Vacant(n) => { n.insert(hurt.len()); hurt.push(Hurt { who, by, coin, day: look.day }); }
+        }
     }
 }

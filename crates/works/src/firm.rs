@@ -204,9 +204,8 @@ impl Works {
         let Some(purse) = f.purse else { return };
         let mut here: Vec<(GroupId, f64)> = look
             .board
-            .groups
-            .iter()
-            .filter(|(_, g)| g.town == f.home && g.gone.is_none() && g.women + g.men > 0)
+            .groups_in(f.home)
+            .filter(|(_, g)| g.women + g.men > 0)
             .map(|(id, g)| {
                 let near = match g.lives_on {
                     LivesOn::Business => 4.0,

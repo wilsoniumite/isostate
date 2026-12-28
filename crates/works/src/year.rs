@@ -23,6 +23,7 @@ use crate::given::*;
 use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
+use crate::overview::lodes_of;
 use crate::prospect::*;
 use crate::sums::*;
 use crate::water::river;
@@ -347,7 +348,7 @@ fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: f64, usual: f64
     if eye.all.firms[firm].works.iter().map(|o| &eye.all.works[*o]).any(|o| o.good == good && o.state != WorksState::Gone && !mine::is_spent(o, &eye.all.dug, look)) { return None; }
     let earnest = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].earnest).flatten()?.to_f64();
     if earnest >= usual * look.given(&CHEAPER_BOUGHT) || !look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) { return None; }
-    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = mine::lodes_of(look, good, &place.towns).into_iter().filter_map(|(bed, town, at)| Some((if town == place.town { 0.0 } else { cost::carriage(look, town, place.town, good)? }, bed, town, at))).collect();
+    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = lodes_of(eye.all, look, good, &place.towns).iter().filter_map(|(bed, town, at)| Some((if *town == place.town { 0.0 } else { cost::carriage(look, *town, place.town, good)? }, *bed, *town, *at))).collect();
     lodes.sort_by(|a, b| a.0.total_cmp(&b.0));
     let over = |(way, bed, town, at): (f64, BedId, TownId, Spot)| {
         let there = Place::over(eye.all, look, town, bed, at)?;
