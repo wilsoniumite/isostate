@@ -62,7 +62,7 @@ fn pays(k: &Knowing, look: &Look, t: TownId, id: IdeaId, skill: f64) -> Option<f
         let plant = recipe.plant.map_or(&[][..], |b| &facts.builds[b].knows);
         if !others(&recipe.knows) || !others(plant) { continue; }
         let Some(old) = without(look, t, id, good) else { continue };
-        let ask = |only_run: bool| cost::RunAsk { recipe: r, town: t, runs_a_year: 0.0, size: 1.0, skill: Some(skill), but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run };
+        let ask = |only_run: bool| cost::RunAsk { recipe: r, town: t, runs_a_year: 0.0, size: 1.0, skill: Some(skill), but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run, has: &[], lacks: &[] };
         let (Some(whole), Some(run)) = (cost::run(look, &ask(false)), cost::run(look, &ask(true))) else { continue };
         let pays = cost::Gain::of(look.givens, old, whole.each, whole.each - run.each, 0.0).pays;
         // Where nobody makes or uses such a thing nobody is there to be told of it.
@@ -97,7 +97,7 @@ fn without(look: &Look, t: TownId, id: IdeaId, good: GoodId) -> Option<f64> {
                 !has(**r) && !way.forbidden && way.main() == good && known(&way.knows) && way.plant.is_none_or(|b| known(&facts.builds[b].knows))
             });
             ways.filter_map(|r| {
-                let ask = cost::RunAsk { recipe: *r, town: t, runs_a_year: 0.0, size: 1.0, skill: None, but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false };
+                let ask = cost::RunAsk { recipe: *r, town: t, runs_a_year: 0.0, size: 1.0, skill: None, but: &[], patience: look.given(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false, has: &[], lacks: &[] };
                 cost::run(look, &ask).map(|c| c.each)
             })
             .min_by(f64::total_cmp)

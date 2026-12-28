@@ -10,7 +10,7 @@ use crate::bill::{Raised, crew_grows, ground_for, stands_on};
 use crate::given::*;
 use crate::hands::Crew;
 use crate::packed::{Flat, NO_FIRE, Packed, Work};
-use crate::power::{fire, wheels};
+use crate::power::{Wheels, fire, pumps, wheels};
 use crate::sum::{Patience, Size, Sum};
 use crate::town::{Reckon, Shelf, Town};
 use crate::{RunAsk, RunCost};
@@ -19,7 +19,7 @@ use board::Look;
 use facts::{Recipe, Task};
 
 /// `built_for` is the fuel that a plant's grate was built for, where it stands already.
-pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &[GoodId]) -> Option<RunCost> {
+pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Option<RunCost> {
     let facts = town.facts();
     let packed = town.packed;
     let r = facts.recipes.get(ask.recipe)?;
@@ -44,7 +44,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &
     } else {
         flat.runs
     };
-    let by = Reckon { makes: Some(r.main()), lacks, ..town.reckon_but(Patience::new(ask.patience), ask.but) };
+    let by = Reckon { makes: Some(r.main()), lacks: ask.lacks, has: ask.has, ..town.reckon_but(Patience::new(ask.patience), ask.but) };
 
     let mut sum = Sum::default();
     let mut takes: Vec<(GoodId, f64)> = Vec::with_capacity(r.takes.len() + r.wears.len() + 6);
@@ -85,13 +85,26 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &
 
     // The hands, and what turns the wheels for them.
     let work = work(town, r, flat, &practice, &size, runs);
-    let (mut crew, turned) = turned(&by, &work, flat.kwh, runs, ask.river_kw);
+    let (mut crew, turned, pumps) = turned(&by, &work, flat, runs, ask.river_kw);
     sum += crew.cost;
     let mut power = None;
+    let mut engines = Vec::new();
+    if let Some(pumps) = pumps {
+        sum += pumps.cost.times(flat.pumps);
+        pumps.takes(&by, flat.pumps, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
+        power = Some(pumps.by);
+    }
     if let Some(turned) = turned {
-        sum += turned.cost.times(flat.kwh);
-        turned.takes(&by, flat.kwh + crew.kwh, &mut crew.goods, &mut crew.hands, None);
-        power = Some(turned.by);
+        let apart = if pumps.is_some() { flat.pumps } else { 0.0 };
+        let kwh = flat.kwh - apart + crew.kwh;
+        sum += turned.cost.times(flat.kwh - apart);
+        turned.takes(&by, kwh, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
+        if kwh > apart { power = Some(turned.by); }
+        if turned.waits > 1.0 {
+            // Those who wait for the wind are paid for the calm.
+            sum.wages += (crew.cost.wages + turned.cost.wages * (flat.kwh - apart)) * (turned.waits - 1.0);
+            for h in &mut crew.hands { h.1 *= turned.waits; }
+        }
     }
     if r.plant.is_some_and(|b| is_dam(facts, ask.recipe, b)) { power = Some(board::Power::Water); }
 
@@ -136,6 +149,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, lacks: &
         hands: std::mem::take(&mut crew.hands),
         fuel,
         power,
+        engines,
     })
 }
 
@@ -276,23 +290,36 @@ pub fn is_dam(all: &facts::Catalogue, recipe: RecipeId, build: BuildId) -> bool 
     all.builds[build].kind == facts::BuildKind::Water && all.goods[all.recipes[recipe].main()].is_current()
 }
 
-/// The hands of a run with whatever turns their machines. How much power there is to pay
+/// The hands of a run with whatever turns their machines, and what lifts the water apart from that, where an engine that can do nothing
+/// else does it for less. How much power there is to pay
 /// for depends on the machines, and which machines pay depends on what power costs. It is
 /// asked with an engine that is never idle first; if that would mostly stand still, once
 /// more with what it would really cost.
-fn turned(by: &Reckon, work: &[(u32, f64)], kwh: f64, runs: f64, river_kw: f64) -> (Crew, Option<crate::power::Wheels>) {
-    let first = wheels(by, if kwh > 0.0 { kwh * runs } else { f64::INFINITY }, river_kw);
+fn turned(by: &Reckon, work: &[(u32, f64)], flat: &Flat, runs: f64, river_kw: f64) -> (Crew, Option<Wheels>, Option<Wheels>) {
+    let kwh = flat.kwh;
+    // Whether they would wait for the wind goes by what those are paid who stand there. Before anybody knows what machines help them it is the pay of all of it.
+    let by_hand: f64 = work.iter().map(|(kind, hours)| by.town.wage(by.town.packed.kinds[*kind as usize].trade) * hours).sum();
+    let first = if kwh > 0.0 { wheels(by, kwh * runs, river_kw, by_hand / kwh) } else { wheels(by, f64::INFINITY, river_kw, f64::INFINITY) };
     let crew = Crew::set(by, work, runs, first.as_ref());
     let all = kwh + crew.kwh;
     if all <= 0.0 {
-        return (crew, None);
+        return (crew, None, None);
     }
-    if crew.kwh <= 0.0 {
-        return (crew, first);
-    }
-    let again = wheels(by, all * runs, river_kw);
-    let crew = Crew::set(by, work, runs, again.as_ref());
-    if kwh + crew.kwh > 0.0 { (crew, again) } else { (crew, None) }
+    let one = if crew.kwh <= 0.0 { first } else { wheels(by, all * runs, river_kw, crew.cost.wages / all) };
+    // One engine for all of it, or one for the water and another for the rest.
+    let pumps = if flat.pumps > 0.0 { pumps(by, flat.pumps * runs) } else { None };
+    let (one, pumps) = match pumps {
+        None => (one, None),
+        Some(p) => {
+            let rest = (all - flat.pumps).max(0.0);
+            let pay = crew.cost.wages / rest.max(1e-9);
+            let apart = if rest > 1e-9 * all { wheels(by, rest * runs, river_kw, pay) } else { None };
+            let costs = p.again(0.0) * flat.pumps + apart.map_or(0.0, |w| w.again(pay) * rest);
+            if one.is_some_and(|w| w.again(crew.cost.wages / all) * all <= costs) { (one, None) } else { (apart, Some(p)) }
+        }
+    };
+    let crew = if crew.kwh > 0.0 { Crew::set(by, work, runs, one.as_ref()) } else { crew };
+    if kwh + crew.kwh > 0.0 { (crew, one, pumps) } else { (crew, None, None) }
 }
 
 /// What the sky over the middle of a town does for a way of making.

@@ -74,6 +74,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, rive
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HIRED_FOR, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
+pub use power::Engine;
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
@@ -250,7 +251,7 @@ pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience:
         if electric {
             return run::current(t, t).map(|(_, mwh)| (board::Power::Wire, mwh / 1000.0));
         }
-        power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw).map(|w| (w.by, w.cost.total()))
+        power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw, f64::INFINITY).map(|w| (w.by, w.cost.total()))
     })
 }
 
@@ -338,6 +339,10 @@ pub struct RunAsk<'a> {
     /// Leave out the plant, the ground and the waiting: what a run costs whoever has the
     /// plant already.
     pub only_run: bool,
+    /// The engines that turn its wheels today, if any stand there.
+    pub has: &'a [GoodId],
+    /// Engines and fuels that he has asked for in vain: he turns his wheels with something else.
+    pub lacks: &'a [GoodId],
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -358,21 +363,19 @@ pub struct RunCost {
     pub hands: Vec<(TradeId, f64)>,
     pub fuel: Option<GoodId>,
     pub power: Option<board::Power>,
+    /// What turns the wheels, for whoever has to buy it whole. Its wear, its fuel and those who mind it stand among `takes` and `hands` as well.
+    pub engines: Vec<Engine>,
 }
 /// None when something it takes cannot be had here at any price.
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None, &[]))
-}
-/// The same for somebody who has asked for some things in vain, and turns his wheels with something else.
-pub fn run_without(look: &Look, ask: &RunAsk, lacks: &[GoodId]) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None, lacks))
+    with(look, ask.town, |t| run::run(t, ask, None))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel), &[]))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
 }
 /// Pounds a year for those who mind a plant whatever it makes, and however little.
 pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {

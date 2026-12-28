@@ -537,6 +537,10 @@ pub fn lost_in_a_week(good: &Good) -> f64 {
 // ---------------------------------------------------------------- asking a works about itself
 
 impl Line {
+    /// What turns its wheels, as far as it stands there.
+    pub fn engines(&self, facts: &Catalogue) -> Vec<GoodId> {
+        self.machines.iter().filter(|m| m.count > 0.0 && facts.goods[m.good].turns.is_some()).map(|m| m.good).collect()
+    }
     /// What it began in the weeks before the first morning and is not ready yet: hides in the pits, beer in the cellar, hams in the
     /// smoke. Without them a country that has tanned for ages had no leather for a year, and no bacon until the middle of
     /// February.

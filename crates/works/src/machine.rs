@@ -89,6 +89,33 @@ pub fn outfit(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost) -> Vec
         .collect()
 }
 
+/// What turns the wheels of a run, whole: a works has a mill, a wheel or an engine of its own, as it has its looms. As long as a run bought no more of them than it wore off,
+/// a country of two thousand works went by the wind with seven windmills in it, no millwright had an order, and an
+/// engine would have found nobody who could buy one.
+pub fn engines(look: &Look, town: TownId, sum: &RunCost) -> Vec<Help> {
+    let of = |e: &cost::Engine| Some(Help {
+        good: e.good,
+        hours: e.hours,
+        wear: e.wear,
+        instead: (e.instead.0, 0.0),
+        minds: Vec::new(),
+        burns: Vec::new(),
+        saves: 0.0,
+        price: cost::to_have(look, town, e.good).filter(|p| *p > 0.0)?,
+        by: 1.0,
+        wants: 0.0,
+        there: 0.0,
+        must: true,
+    });
+    sum.engines.iter().filter_map(of).collect()
+}
+
+/// Is this what turns the wheels ([`engines`])? The other things that nobody can do without have no hours of their own in a run.
+fn is_engine(h: &Help) -> bool { h.must && h.hours > 0.0 }
+
+/// Is this an engine that would do better than what turns the wheels today? The run was reckoned without it, and nobody does its work by hand.
+fn is_sought(h: &Help) -> bool { !h.must && h.instead.1 <= 0.0 }
+
 /// Whose work a machine takes in a recipe, and the most hours of it that a run can hold.
 pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> {
     let facts = look.facts;
@@ -112,7 +139,7 @@ pub fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_
 fn wanted(look: &Look, town: TownId, line: &Line, h: &Help, pace: f64) -> f64 {
     // As many as this pace would wear out in the years that one serves. A small post office has the
     // coach on some days of the week.
-    if h.must { return h.wear * pace * look.facts.goods[h.good].lasts_years; }
+    if h.must && !is_engine(h) { return h.wear * pace * look.facts.goods[h.good].lasts_years; }
     let n = line.count.max(1) as f64;
     if n <= 1.0 { return many(look, town, h.hours * pace); }
     let by = h.by.clamp(1e-6, 1.0);
@@ -140,7 +167,7 @@ pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64,
         h.there = (at_work(line, h.good, look) / h.wants.max(1e-12)).clamp(0.0, 1.0);
         put(&mut sum.takes, h.good, -h.wear);
         let lacks = 1.0 - h.there;
-        if lacks <= 0.0 || h.must { continue; }
+        if lacks <= 0.0 || h.must || is_sought(h) { continue; }
         put(&mut sum.hands, h.instead.0, h.instead.1 * lacks);
         for (trade, hours) in &h.minds { put(&mut sum.hands, *trade, -hours * lacks); }
         for (good, much) in &h.burns { put(&mut sum.takes, *good, -much * lacks); }
@@ -156,13 +183,15 @@ pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64,
 
 /// Runs in a week that a plant can do with the things that nobody can do without, and which of them
 /// is lacking most. A plant is planned for a part of what it could do (`USE`), and so is its outfit:
-/// in a good month it does somewhat more with the same.
-pub fn allows(line: &Line, look: &Look) -> Option<(f64, GoodId)> {
+/// in a good month it does somewhat more with the same. An engine is bought whole, and does what it can.
+pub fn allows(line: &Line, town: TownId, look: &Look) -> Option<(f64, GoodId)> {
+    let year = cost::year_hours(look, town);
+    let a_run = |h: &Help| if is_engine(h) { h.hours / year } else { h.wear * look.facts.goods[h.good].lasts_years * look.given(&USE).max(0.1) };
     line.sum
         .helps
         .iter()
         .filter(|h| h.must && h.wear > 0.0)
-        .map(|h| (at_work(line, h.good, look) / (h.wear * look.facts.goods[h.good].lasts_years * WEEKS_IN_YEAR) / look.given(&USE).max(0.1), h.good))
+        .map(|h| (at_work(line, h.good, look) / (a_run(h) * WEEKS_IN_YEAR), h.good))
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
 }
 
@@ -215,7 +244,8 @@ pub fn as_meant(look: &Look, town: TownId, line: &Line, pace: f64, there: Vec<He
 /// without which it could not begin.
 pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: f64, but: &[IdeaId]) -> f64 {
     let first: f64 = outfit(look, town, recipe, run).iter().map(|h| h.wear * pace * look.facts.goods[h.good].lasts_years * h.price).sum();
-    first + in_a_run(look, town, recipe, run, but).iter().map(|h| many(look, town, h.hours * pace) * h.price).sum::<f64>()
+    let turns = engines(look, town, run);
+    first + in_a_run(look, town, recipe, run, but).iter().chain(&turns).map(|h| many(look, town, h.hours * pace) * h.price).sum::<f64>()
 }
 
 // ---------------------------------------------------------------- buying them
@@ -295,6 +325,7 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
     m.count += came - anew;
     m.worn -= anew;
     let runs = line.wished.max(line.runs);
+    let turns = first && look.facts.goods[good].turns.is_some();
     if anew > 0.0 { put(&mut w.old, good, anew); }
     if first && !w.small
         && let Some(h) = &help
@@ -325,6 +356,18 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
         w.lines[n].fuel = fuel;
     }
     week::count(w, look);
+    if turns && !w.small {
+        let hands = w.lines[n].sum.hands.iter().map(|h| h.1).sum::<f64>() * runs / DAYS / day_hours(look, w.town);
+        tray.tell(Happening {
+            day: look.day,
+            what: What::WorksChanged,
+            of: vec![Thing::Works(id), Thing::Town(w.town), Thing::Good(good)],
+            at: Some(w.at),
+            said: Said::new("works.engine").with(Arg::Works(id)).with(Arg::Good(good)),
+            because: None,
+            weight: weight(hands),
+        });
+    }
     w.touched = look.day;
 }
 

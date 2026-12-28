@@ -32,6 +32,8 @@ pub(crate) struct Reckon<'r> {
     pub makes: Option<GoodId>,
     /// What this one has gone to market for week after week and come home without. He turns no wheel with it.
     pub lacks: &'r [GoodId],
+    /// The engines that stand there already. What they cost is spent, and he goes on with them until another does the work for less than what they eat.
+    pub has: &'r [GoodId],
 }
 
 pub(crate) struct Town<'t> {
@@ -265,12 +267,12 @@ impl<'t> Town<'t> {
     }
 
     pub fn reckon(&self, patience: Patience) -> Reckon<'_> {
-        Reckon { town: self, patience, but: &[], makes: None, lacks: &[] }
+        Reckon { town: self, patience, but: &[], makes: None, lacks: &[], has: &[] }
     }
 
     /// For somebody who does without some of what is known here.
     pub fn reckon_but<'r>(&'r self, patience: Patience, but: &'r [IdeaId]) -> Reckon<'r> {
-        Reckon { town: self, patience, but, makes: None, lacks: &[] }
+        Reckon { town: self, patience, but, makes: None, lacks: &[], has: &[] }
     }
 
     // ------------------------------------------------------------ people and ideas
@@ -545,7 +547,7 @@ impl<'t> Town<'t> {
     /// What turns wheels here for somebody without a river who keeps them turning.
     pub fn wheels(&self) -> Option<&'t Wheels> {
         let sheet = self.sheet;
-        sheet.wheels.get_or_init(|| wheels(&self.reckon(self.waiting), f64::INFINITY, 0.0)).as_ref()
+        sheet.wheels.get_or_init(|| wheels(&self.reckon(self.waiting), f64::INFINITY, 0.0, f64::INFINITY)).as_ref()
     }
 
     /// Every way worth choosing to make each part of something of size 1. None where a part

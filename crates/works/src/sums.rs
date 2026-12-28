@@ -129,13 +129,13 @@ pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(Goo
 /// the goods.
 #[allow(clippy::too_many_arguments)]
 pub fn run_of(look: &Look, town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool) -> Option<RunCost> {
-    run_but(look, &[], town, recipe, size, runs_a_year, skill, fuel, patience, river_kw, only_run)
+    run_but(look, &[], town, recipe, size, runs_a_year, skill, fuel, patience, river_kw, only_run, &[], &[])
 }
 
 /// The same for whoever has not taken to some of the ideas that his town knows (`taking`).
 #[allow(clippy::too_many_arguments)]
-pub fn run_but(look: &Look, but: &[IdeaId], town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool) -> Option<RunCost> {
-    let ask = RunAsk { recipe, town, runs_a_year: runs_a_year.max(1e-6), size, skill, but, patience, river_kw, ground: None, only_run };
+pub fn run_but(look: &Look, but: &[IdeaId], town: TownId, recipe: RecipeId, size: f64, runs_a_year: f64, skill: Option<f64>, fuel: Option<GoodId>, patience: f64, river_kw: f64, only_run: bool, has: &[GoodId], lacks: &[GoodId]) -> Option<RunCost> {
+    let ask = RunAsk { recipe, town, runs_a_year: runs_a_year.max(1e-6), size, skill, but, patience, river_kw, ground: None, only_run, has, lacks };
     let mut sum = match fuel {
         Some(fuel) => cost::run_burning(look, &ask, fuel)?,
         None => cost::run(look, &ask)?,
@@ -236,12 +236,34 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     // turns the wheels of all of them.
     let n = line.count.max(1) as f64;
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
+    let has = line.engines(facts);
     let mixed = |parts: Vec<(Vec<IdeaId>, f64)>| -> Option<(RunCost, Vec<Help>)> {
         let mut all: Option<(RunCost, Vec<Help>)> = None;
         for (but, part) in parts {
-            let sum = run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true)?;
+            let with = |lacks: &[GoodId]| run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true, &has, lacks);
+            let best = with(&[])?;
+            // What he would have to turn his wheels with is one thing and what stands there another. Until the better one has come he goes on with the old one; and
+            // where there is none yet, and he has asked for it for some weeks in vain, with whatever else can be had.
+            let turns = machine::engines(look, w.town, &best);
+            let new = turns.iter().find(|e| !has.contains(&e.good));
+            let instead = new.and_then(|e| {
+                let vain = w.shelf(e.good).is_some_and(|s| w.shelves[s].vain as f64 >= look.given(&ENGINE_IN_VAIN));
+                if has.is_empty() && !vain { return None; }
+                let others: Vec<GoodId> = facts.goods.iter().filter(|(id, g)| g.turns.is_some() && !has.contains(id) && (vain || !has.is_empty()) && (!has.is_empty() || *id == e.good)).map(|g| g.0).collect();
+                Some((with(&others)?, e))
+            });
+            let (sum, sought) = match instead {
+                Some((sum, e)) => {
+                    // Before its own wear, as with any other machine.
+                    let saves = e.wear * e.price + (sum.whole - best.whole) / turns.iter().filter(|e| !has.contains(&e.good)).count().max(1) as f64;
+                    (sum, Some(Help { must: false, saves, ..e.clone() }))
+                }
+                None => (best, None),
+            };
             let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
             helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
+            helps.extend(machine::engines(look, w.town, &sum));
+            helps.extend(sought);
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));
         }

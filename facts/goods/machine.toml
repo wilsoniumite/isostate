@@ -137,8 +137,9 @@ travels = "loose"
 lasts_years = 35
 common = 1735
 wikipedia = "Newcomen atmospheric engine"
+turns = { by = "steam", kw = 30, life_hours = 210000, year_hours = 6000, uses = 0.01, minding = 1, upkeep_share = 1, only_pumps = true }
 mark = "unchecked"
-source = "from memory: a Newcomen engine of 42 inch cylinder, about 18 kW of water lifted"
+source = "from memory: a Newcomen engine of 42 inch cylinder, about 18 kW of water lifted. As an engine: A pump gives back some six tenths of what it gets, so 30 kW at the beam. Some 5 to 6 million pounds of water lifted by a foot for a bushel of coal, 0.6 in a hundred of its heat, which is 1 in a hundred at the beam; Smeaton's best had nearly twice that and Cornish engines ten times. It goes day and night while the pit is wet, six days in seven with its stops, for the thirty-five years that it lasts; an engineman and his boy mind it, and its boiler is made anew more than once"
 
 [[recipe]]
 key = "pumping_engine.on_the_spot"
