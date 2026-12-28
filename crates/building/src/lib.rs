@@ -96,7 +96,7 @@ pub use parish::{NoQuay, QuayThought};
 pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
-pub use traffic::Pair;
+pub use traffic::{Traffic, Went};
 pub use trams::{NoTram, TramSum, TramThought};
 pub use usual::usual;
 
@@ -116,7 +116,6 @@ use rayon::prelude::*;
 use ruins::Ruin;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use traffic::Traffic;
 use ways::WayAct;
 
 /// This part itself, among the parties.

@@ -8,7 +8,7 @@
 use crate::company::{Leg, Stop, Venture};
 use crate::project::{Also, Reckons};
 use crate::promote::Payer;
-use crate::traffic::{self, Case, Traffic, Waiting};
+use crate::traffic::{self, Case, Traffic};
 use crate::{Building, begin, given, links, prices, roads, water};
 use base::*;
 use board::{Look, Plan, ProjectWhat};
@@ -99,9 +99,8 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
     let rate = roads::rate(look, town, kind);
     let case = if town == other { None } else { traffic::case(look, &traffic, town, other) };
-    // What goes by wire or pipe alone waits for it; other goods go by the road already.
-    let by_line = matches!(k.medium, facts::Medium::Pipe | facts::Medium::Wire);
-    let case = case.map(|c| if by_line { Waiting::for_line(look, &traffic, town, other, k.medium, &c) } else { (c, Waiting::between(look, town, other, k.medium, c.now[0])) });
+    let me = Building { stops: stops_there(look), traffic, ..Building::default() };
+    let case = case.map(|c| me.loads(look, k.medium, town, other, c));
     let (use_km, use_m_up) = match (&case, &rate) {
         (Some((c, _)), Some(r)) => ((c.tonnes * r.tonne_km + c.people * r.person(c.hour)) * years, c.tonnes * r.tonne_m_up * years),
         _ => (0.0, 0.0),
@@ -110,8 +109,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     // and not in the market place.
     let mut points = points.to_vec();
     let mut also: Vec<Also> = Vec::new();
-    let me = Building { stops: stops_there(look), ..Building::default() };
-    let (tonnes, people) = case.as_ref().map_or((0.0, 0.0), |(c, w)| (c.tonnes + w.at(c.now[0] * 0.5), c.people));
+    let (tonnes, people) = case.as_ref().map_or((0.0, 0.0), |(c, l)| (l.at(c.now[0] * 0.5).max(c.tonnes), c.people));
     for (i, t) in [town, other].into_iter().enumerate() {
         let (at, next) = if i == 0 { (0, 1) } else { (points.len() - 1, points.len() - 2) };
         if points.len() < 2 || look.board.towns.get(t).is_none_or(|t| t.middle.far(points[at]) > IN_TOWN_M) { continue; }
@@ -135,9 +133,9 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     let rest = ends.iter().filter_map(|(t, s)| look.board.towns.get(*t).map(|t| t.middle.far(*s) / 1000.0)).sum::<f64>() / 2.0;
     let none = Case { tonnes: 0.0, people: 0.0, worth_t: 0.0, now: [0.0; 2], hours: 0.0, hour: 0.0 };
     let (would, takings) = match (&case, &rate) {
-        (Some((c, w)), Some(r)) => {
+        (Some((c, l)), Some(r)) => {
             let new = traffic::with_ends(look, town, r, k.medium, km + if k.medium == facts::Medium::Road { rest * 2.0 } else { 0.0 }, climb, c.hour, [Some(rest); 2]);
-            (new.pays, traffic::takings(look, c, new, km, &|p| w.at(p)))
+            (new.pays, traffic::takings(look, c, new, km, l))
         }
         _ => ([0.0; 2], traffic::Takings::default()),
     };

@@ -17,7 +17,7 @@
 use crate::company::{self, Company, Leg, Standing};
 use crate::project::{Also, Over, Reckons, Today, tag};
 use crate::promote::{Payer, leg_of_old};
-use crate::traffic::{Pair, Traffic};
+use crate::traffic::{Traffic, Went};
 use crate::{Building, SELF, begin, given, links, roads, stretch};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
@@ -50,10 +50,8 @@ pub struct Since {
     scale: Vec<f64>,
     /// By year likewise: whose business roads were.
     roads: Vec<u8>,
-    /// Tonnes and pounds a year between two towns on the first day, and of those what could go through
-    /// a pipe.
-    pairs: Vec<Pair>,
-    liquids: Vec<Pair>,
+    /// Tonnes and pounds a year of each good between two towns on the first day.
+    went: Vec<Went>,
     /// Neighbours: no third town lies nearer to both.
     near: Vec<(TownId, TownId)>,
     pub year: i32,
@@ -83,8 +81,8 @@ pub struct Since {
 }
 
 impl Since {
-    pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
+    pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, went: Vec<Went>, until: i32) -> Since {
+        Since { ideas, scale, roads, went, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// Only the quays and docks that old harbours have by then.
     pub fn quays_alone(self) -> Since { Since { only_quays: true, ..self } }
@@ -138,8 +136,7 @@ impl Building {
         if since.done { return !self.joins.is_empty() && since.waited < PATIENT && { since.waited += 1; true }; }
         since.waited = 0;
         let scale = since.scale() as f32;
-        let times = |list: &[Pair]| list.iter().map(|p| Pair { tonnes: p.tonnes * scale, coin: p.coin * scale, ..*p }).collect();
-        self.traffic = Traffic { pairs: times(&since.pairs), liquids: times(&since.liquids) };
+        self.traffic = Traffic(since.went.iter().map(|w| Went { tonnes: w.tonnes * scale, coin: w.coin * scale, ..*w }).collect());
         if since.only_quays {
             if !self.quays_of_old(look, since, tray) { since.done = true; }
             return true;

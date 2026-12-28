@@ -15,7 +15,7 @@
 use crate::company::{self, Company, Leg, Standing, Venture};
 use crate::names::Named;
 use crate::project::{Also, Reckons};
-use crate::traffic::{self, Case, Goes, Takings, Waiting};
+use crate::traffic::{self, Case, Goes, Loads, Takings};
 use crate::water::{self, Feeds};
 use crate::{Building, begin, given, prices, roads, stretch};
 use base::*;
@@ -217,7 +217,7 @@ struct Idea<'a> {
     of: &'a WayKind,
     rate: Rate,
     case: Case,
-    waits: Waiting,
+    loads: Loads,
     km: f64,
     cost: f64,
     score: f64,
@@ -264,7 +264,7 @@ impl Building {
         // `hops` are the towns on the way and what goes from each to the next and no further. A line of a
         // hundred kilometres lives by journeys of twenty, and whoever looks only at its two ends does not
         // find it.
-        let mut pencil = |to: End, case: Case, waits_for: bool, hops: &[(f64, Case)]| {
+        let mut pencil = |to: End, case: Case, hops: &[(f64, Case)]| {
             for (id, k, rate) in &kinds {
                 let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
                 let km = here.spot.far(to.spot) / 1000.0 * look.given(&given::WINDS);
@@ -277,22 +277,14 @@ impl Building {
                     if let Some(told) = &mut told { told.push(thought); }
                     continue;
                 }
-                let (case, waits) = if by_line {
-                    Waiting::for_line(look, &self.traffic, town, to.town, k.medium, &case)
-                } else if k.medium == Medium::Air {
-                    (traffic::case_by_air(look, &self.traffic, town, to.town, case), Waiting::nothing(case.now[0]))
-                } else if waits_for {
-                    (case, Waiting::between(look, town, to.town, k.medium, case.now[0]))
-                } else {
-                    (case, Waiting::nothing(case.now[0]))
-                };
+                let (case, loads) = if to.works.is_some() { (case, Loads::only(look, &case)) } else { self.loads(look, k.medium, town, to.town, case) };
                 let carts = [Some(1.0), to.works.is_none().then_some(1.0)];
                 let new = traffic::with_ends(look, town, rate, k.medium, km, km * 2.0, case.hour, carts);
-                let mut t = traffic::takings(look, &case, new, km, &|c| waits.at(c));
+                let mut t = traffic::takings(look, &case, new, km, &loads);
                 if !by_line && k.medium != Medium::Air {
                     for (km, hop) in hops {
                         let new = traffic::with_ends(look, town, rate, k.medium, *km, km * 2.0, hop.hour, [Some(1.0); 2]);
-                        t.add(&traffic::takings(look, hop, new, *km, &|_| 0.0));
+                        t.add(&traffic::takings(look, hop, new, *km, &Loads::only(look, hop)));
                     }
                 }
                 let new = new.pays;
@@ -316,23 +308,22 @@ impl Building {
                 thought.loads = [t.tonnes.max(case.tonnes), t.people.max(case.people)];
                 let place = told.as_ref().map_or(0, |t| t.len());
                 if let Some(told) = &mut told {
-                    let goods = if to.works.is_none() { traffic::would_go(look, town, to.town, k.medium, case.now[0], [new[0] + t.toll[0] * km, new[0]]) } else { Vec::new() };
+                    let goods = loads.told([new[0] + t.toll[0] * km, new[0]]);
                     thought.sum = PencilSum { tolls: t.tolls, saves: t.saves, beside: brings - t.tolls, toll: t.toll.map(|x| x * km), go: [t.tonnes, t.people], metre: bare, over: metre / bare.max(1e-9), ends, hour: prices::common(look, town).map_or(0.0, |c| c.1), goods };
                     told.push(thought);
                 }
-                ideas.push(Idea { to, kind: *id, of: k, rate: *rate, case, waits, km, cost, score, thought: place });
+                ideas.push(Idea { to, kind: *id, of: k, rate: *rate, case, loads, km, cost, score, thought: place });
             }
         };
 
         let mut near: Vec<(f64, TownId)> = look.board.towns_alive().filter(|(t, _)| *t != town).map(|(t, l)| (l.middle.far(here.spot), t)).filter(|n| n.0 < reach).collect();
         near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (i, (_, other)) in near.iter().enumerate() {
+        for (_, other) in &near {
             let (Some(to), Some(case)) = (End::of(look, *other), traffic::case(look, &self.traffic, town, *other)) else { continue };
             let hops = self.hops(look, here, to, &near, &case);
-            // Price gaps are looked up for the neighbours; further off one goes by the loads.
-            pencil(to, case, i < 8, &hops);
+            pencil(to, case, &hops);
         }
-        for (to, case) in self.pits(look, here) { pencil(to, case, false, &[]); }
+        for (to, case) in self.pits(look, here) { pencil(to, case, &[]); }
 
         // Whoever listens hears how far each of them got, and what it was held against last.
         let mut end = |i: &Idea, how: EndOfIt, sums: Option<[f64; 3]>, walked: Option<Day>| if let Some(t) = told.as_mut().and_then(|t| t.get_mut(i.thought)) {
@@ -376,15 +367,15 @@ impl Building {
                 Takings::default()
             } else {
                 let new = traffic::with_ends(look, town, &idea.rate, idea.of.medium, idea.km, idea.km * 2.0, idea.case.hour, [Some(1.0); 2]);
-                traffic::takings(look, &idea.case, new, idea.km, &|c| idea.waits.at(c))
+                traffic::takings(look, &idea.case, new, idea.km, &idea.loads)
             };
             let mut legs: Vec<Leg> = Vec::new();
             let mut stuck: Option<EndOfIt> = None;
             let mut learnt: Vec<(f64, f64)> = Vec::new();
             for pair in stops.windows(2) {
                 let own = if stops.len() == 2 { Some(idea.case) } else { traffic::case(look, &self.traffic, pair[0].town, pair[1].town).map(|c| c.less(&idea.case)) };
-                let waits = if stops.len() == 2 { None } else { own.map(|c| Waiting::between(look, pair[0].town, pair[1].town, idea.of.medium, c.now[0])) };
-                let leg = own.ok_or(EndOfIt::NoLine).and_then(|own| self.leg(look, town, idea.kind, [pair[0], pair[1]], &own, waits.as_ref().unwrap_or(&idea.waits), &through, &payer, &seen, bears, &mut learnt));
+                let loads = if stops.len() == 2 { None } else { own.map(|c| Loads::between(look, &self.traffic, pair[0].town, pair[1].town, idea.of.medium, &c)) };
+                let leg = own.ok_or(EndOfIt::NoLine).and_then(|own| self.leg(look, town, idea.kind, [pair[0], pair[1]], &own, loads.as_ref().unwrap_or(&idea.loads), &through, &payer, &seen, bears, &mut learnt));
                 match leg {
                     Ok(leg) => legs.push(leg),
                     Err(why) => stuck = stuck.or(Some(why)),
@@ -601,14 +592,14 @@ impl Building {
     /// One piece of a line, walked and drawn up: its stops, its course, its bill, its toll.
     /// `bears` is the most that whoever pays could pay for it.
     #[allow(clippy::too_many_arguments)]
-    fn leg(&self, look: &Look, town: TownId, kind: WayKindId, ends: [End; 2], case: &Case, waits: &Waiting, through: &Takings, payer: &Payer, seen: &cost::Prices, bears: f64, learnt: &mut Vec<(f64, f64)>) -> Result<Leg, EndOfIt> {
+    fn leg(&self, look: &Look, town: TownId, kind: WayKindId, ends: [End; 2], case: &Case, loads: &Loads, through: &Takings, payer: &Payer, seen: &cost::Prices, bears: f64, learnt: &mut Vec<(f64, f64)>) -> Result<Leg, EndOfIt> {
         let k = look.facts.way_kinds.get(kind).ok_or(EndOfIt::NotKnown)?;
         let rate = roads::rate(look, town, kind).ok_or(EndOfIt::NotKnown)?;
         let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
         let km = ends[0].spot.far(ends[1].spot) / 1000.0 * look.given(&given::WINDS);
         // Where it runs into the yard of a works nothing is carted at that end.
         let carts = [0, 1].map(|i: usize| ends[i].works.is_none().then_some(1.0));
-        let guess = traffic::takings(look, case, traffic::with_ends(look, town, &rate, k.medium, km, km * 2.0, case.hour, carts), km, &|c| waits.at(c));
+        let guess = traffic::takings(look, case, traffic::with_ends(look, town, &rate, k.medium, km, km * 2.0, case.hour, carts), km, loads);
         let (tonnes, people) = (guess.tonnes.max(case.tonnes) + through.tonnes, guess.people.max(case.people) + through.people);
         // No more than it could be worth, as far as a pencil can say, and no more than there is.
         // What it saves everybody along it stands for what they would add to the tolls.
@@ -667,7 +658,7 @@ impl Building {
         // By what it brings and takes, drawn up as it would be laid.
         let draw_up = |line: LinePlan, new: Goes, also: Vec<Also>| -> Result<Leg, EndOfIt> {
             if self.is_shut(look, &line) { return Err(EndOfIt::Closed); }
-            let mut t = traffic::takings(look, case, new, line.length_m / 1000.0, &|c| waits.at(c));
+            let mut t = traffic::takings(look, case, new, line.length_m / 1000.0, loads);
             // A public road has no gate.
             if matches!(payer, Payer::State) {
                 t.toll = [0.0; 2];
@@ -894,9 +885,9 @@ pub fn leg_between(me: &Building, look: &Look, home: TownId, kind: WayKindId, to
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
     let k = look.facts.way_kinds.get(kind)?;
     let case = traffic::case(look, &me.traffic, towns[0], towns[1])?;
-    let waits = Waiting::between(look, towns[0], towns[1], k.medium, case.now[0]);
+    let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], case);
     let seen = cost::Prices::new(*look, home);
-    let leg = me.leg(look, home, kind, ends, &case, &waits, &Takings::default(), &Payer::Company, &seen, bears, &mut Vec::new()).ok()?;
+    let leg = me.leg(look, home, kind, ends, &case, &loads, &Takings::default(), &Payer::Company, &seen, bears, &mut Vec::new()).ok()?;
     let mut leg = leg;
     leg.reckons.beside = company::beside(look, &leg.gains);
     (leg.a_year >= 0.0 && me.hope(look, home, leg.a_year + leg.reckons.beside, leg.weeks).worth() >= leg.cost).then_some(leg)
@@ -908,11 +899,11 @@ pub fn walk_out(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2])
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
     let k = look.facts.way_kinds.get(kind)?;
     let case = traffic::case(look, &me.traffic, towns[0], towns[1])?;
-    let waits = Waiting::between(look, towns[0], towns[1], k.medium, case.now[0]);
+    let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], case);
     let seen = cost::Prices::new(*look, towns[0]);
     let payer = me.payer(look, towns[0], k)?;
     let mut learnt = Vec::new();
-    Some(match me.leg(look, towns[0], kind, ends, &case, &waits, &Takings::default(), &payer, &seen, 1.0e12, &mut learnt) {
+    Some(match me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), &payer, &seen, 1.0e12, &mut learnt) {
         Ok(leg) => {
             let worth = me.hope(look, towns[0], leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth();
             (leg.line.length_m, (leg.line.climb_m[0] + leg.line.climb_m[1]) as f64, leg.cost, leg.a_year, if worth < leg.cost { EndOfIt::NotWorthIt } else { EndOfIt::Begun })
@@ -925,19 +916,26 @@ pub fn walk_out(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2])
 /// its cost it is hoped to be worth. None where it is not worth it.
 pub fn leg_of_old(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2], payer: &Payer) -> Option<(f64, Leg)> {
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
-    let (case, waits) = me.case_of_old(look, kind, towns)?;
+    let (case, loads) = me.case_of_old(look, kind, towns)?;
     let seen = cost::Prices::new(*look, towns[0]).unasked();
-    let leg = me.leg(look, towns[0], kind, ends, &case, &waits, &Takings::default(), payer, &seen, f64::INFINITY, &mut Vec::new()).ok()?;
+    let leg = me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), payer, &seen, f64::INFINITY, &mut Vec::new()).ok()?;
     let worth = me.hope(look, towns[0], leg.a_year, leg.weeks).worth() / leg.cost.max(1e-9);
     (worth >= 1.0).then_some((worth, leg))
 }
 
 impl Building {
-    fn case_of_old(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(Case, Waiting)> {
+    /// What goes between two towns and what would, for whoever thinks of a way of some medium between them.
+    pub(crate) fn loads(&self, look: &Look, medium: Medium, a: TownId, b: TownId, case: Case) -> (Case, Loads) {
+        match medium {
+            Medium::Pipe | Medium::Wire => Loads::for_line(look, &self.traffic, a, b, medium, &case),
+            Medium::Air => { let case = traffic::case_by_air(look, &self.traffic, a, b, case); (case, Loads::only(look, &case)) }
+            _ => (case, Loads::between(look, &self.traffic, a, b, medium, &case)),
+        }
+    }
+
+    fn case_of_old(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(Case, Loads)> {
         let medium = look.facts.way_kinds.get(kind)?.medium;
-        let case = traffic::case(look, &self.traffic, towns[0], towns[1])?;
-        if medium == Medium::Air { return Some((traffic::case_by_air(look, &self.traffic, towns[0], towns[1], case), Waiting::nothing(case.now[0]))); }
-        Some(if matches!(medium, Medium::Pipe | Medium::Wire) { Waiting::for_line(look, &self.traffic, towns[0], towns[1], medium, &case) } else { (case, Waiting::between(look, towns[0], towns[1], medium, case.now[0])) })
+        Some(self.loads(look, medium, towns[0], towns[1], traffic::case(look, &self.traffic, towns[0], towns[1])?))
     }
 
     /// By the pencil: how many times its cost a line between two towns would bring.
@@ -945,11 +943,11 @@ impl Building {
         let sum = || -> Option<f64> {
             let k = look.facts.way_kinds.get(kind)?;
             let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
-            let (case, waits) = self.case_of_old(look, kind, towns)?;
+            let (case, loads) = self.case_of_old(look, kind, towns)?;
             let rate = roads::rate(look, towns[0], kind)?;
             let km = ends[0].spot.far(ends[1].spot) / 1000.0 * look.given(&given::WINDS);
             let new = traffic::with_ends(look, towns[0], &rate, k.medium, km, km * 2.0, case.hour, [Some(1.0); 2]);
-            let t = traffic::takings(look, &case, new, km, &|c| waits.at(c));
+            let t = traffic::takings(look, &case, new, km, &loads);
             let brings = if matches!(payer, Payer::State) { t.saves } else { t.tolls };
             let seen = cost::Prices::new(*look, towns[0]).unasked();
             let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t);
