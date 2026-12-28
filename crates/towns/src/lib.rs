@@ -649,6 +649,13 @@ pub fn streets(land: &land::Land, all: &facts::Catalogue, givens: &Givens, chanc
 /// People that some tracts feed in a year, by what farmers know.
 pub fn fed(land: &land::Land, all: &facts::Catalogue, year: &Harvest, tracts: &[TractId]) -> f64 { plan::fed(land, all, year, tracts) }
 
+/// The tracts of the land on which a spot lies, from sea to sea, with the islands off its coast: what is old country
+/// where [`board::Beginning::old_land`] names that spot.
+pub fn from_sea_to_sea(land: &land::Land, at: Spot) -> Vec<TractId> { halves::from_sea_to_sea(land, at).into_iter().enumerate().filter(|o| o.1).map(|o| TractId::new(o.0)).collect() }
+
+/// People that each tract would feed as an old country has it, all of it held, by what farmers know.
+pub fn feeds(land: &land::Land, all: &facts::Catalogue, year: &Harvest) -> Vec<f64> { feeds::whole_land(land, all, year).into_iter().map(|f| f.people).collect() }
+
 /// Empty land to which the people of an old country can go on, the nearest first, and how many
 /// kilometres of ground lie between.
 pub fn beyond(land: &land::Land, opening: &Opening) -> Vec<(TractId, f32)> { plan::beyond(land, opening) }

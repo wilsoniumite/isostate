@@ -15,6 +15,8 @@
 "tip.ways.piece.tunnel" = "Dug where going through is cheaper than going round or over, all the loads to come counted in. How deep it lies hardly matters."
 "ways.piece.lock" = "Lock"
 "tip.ways.piece.lock" = "A chamber between two gates that lifts a boat or lets it down. Each boat takes a chamber full of water with it."
+"ways.piece.open_sea" = "Open sea"
+"tip.ways.piece.open_sea" = "Far from every coast. This game was begun with a sea wider than the map shows, so crossing it takes more days and costs more."
 "ways.piece.rope" = "Slope with a rope"
 "tip.ways.piece.rope" = "Too steep for a train. An engine at the top winds the wagons up on a rope, a few at a time, and lets the empty ones down."
 "ways.piece.ford" = "Ford"
