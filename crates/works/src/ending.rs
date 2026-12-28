@@ -8,7 +8,7 @@ use crate::sums::day_hours;
 use crate::{road, water, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState};
-use books::{BookAct, Terms, Why};
+use books::{BookAct, Why};
 use land::{GroundAct, Use};
 use market::Ask;
 use serde::{Deserialize, Serialize};
@@ -30,9 +30,6 @@ impl Works {
     pub(crate) fn fold(&mut self, id: WorksId, to: Option<Party>, look: &Look, tray: &mut Tray) {
         let who = Party::Works(id);
         if self.works[id].state == WorksState::Gone { return; }
-        // Builders who are called off bring back what they have left, and that takes them some
-        // days.
-        let waits = if self.works[id].coming.iter().any(|c| c.project.is_some()) { 10 } else { 2 };
         self.call_off(id, &Said::new("works.why.gone"), look, tray);
         let w = &mut self.works[id];
         crate::market_day::let_all_go(id, w, tray);
@@ -48,10 +45,11 @@ impl Works {
         }
         let was = w.state;
         w.change(WorksState::Gone, look.day);
+        (w.purse, w.store) = (None, None);
         let (firm, town, at, small, good) = (w.firm, w.town, w.at, w.small, w.good);
         // Scrap and coin take their last way in some days, when everything that was asked
-        // for until now has been done.
-        self.leaving.push((look.day + waits, id));
+        // for until now has been done and the builders have brought back what they have left.
+        self.leaving.push(id);
         if let Some(list) = self.by_town.get_mut(town.index()) { list.retain(|x| *x != id); }
         let f = &mut self.firms[firm];
         f.works.retain(|x| *x != id);
@@ -69,41 +67,30 @@ impl Works {
         }
     }
 
-    /// The last errands of works and firms that are no more.
+    /// Firms that have nothing left to run. What a works leaves that is no more goes to its firm, and whatever comes to it later (`world::over`).
     pub(crate) fn see_off(&mut self, look: &Look, tray: &mut Tray) {
-        let due: Vec<WorksId> = self.leaving.iter().filter(|l| l.0 <= look.day).map(|l| l.1).collect();
-        self.leaving.retain(|l| l.0 > look.day);
-        for id in due {
-            let who = Party::Works(id);
-            // When the books hold nothing of it any more it is really gone. Until then a
-            // project that was given up late may still have brought something back.
-            if look.books.purses_of(who).is_empty() && look.books.stores_of(who).is_empty() { continue; }
-            let (firm, town) = (self.works[id].firm, self.works[id].town);
-            tray.book(who, 0, BookAct::PassOn { from: who, to: Party::Firm(firm), home: town });
-            tray.book(who, 0, BookAct::Close { owner: who });
-            self.works[id].purse = None;
-            self.works[id].store = None;
-            self.leaving.push((look.day + 7, id));
-        }
+        self.leaving.retain(|id| !look.books.purses_of(Party::Works(*id)).is_empty());
         for n in 0..self.firms.len() {
             let id = FirmId(n as u32);
-            let f = &self.firms[id];
-            if f.gone.is_some() || !f.works.is_empty() || look.day - f.founded < 60 { continue; }
+            let f = &mut self.firms[id];
+            if f.gone.is_some() { continue; }
+            if !f.works.is_empty() {
+                f.idle = None;
+                continue;
+            }
+            if look.day - f.founded < 60 { continue; }
             // Something may be on its way to it, or it means to begin again.
-            if self.leaving.iter().any(|l| self.works[l.1].firm == id) { continue; }
+            if self.leaving.iter().any(|w| self.works[*w].firm == id) { continue; }
             if self.begun.iter().any(|b| b.firm == id || b.means.partner.is_some_and(|p| p.0 == id)) { continue; }
-            self.wind_up(id, look, tray);
+            self.sells_out(id, look, tray);
         }
     }
 
-    /// A firm with nothing left to run. Its shelves are sold off on their market days. What
-    /// they bring goes to the lenders first and what is over to the owners
-    /// ([`Works::share_out`]), who owe no more than they put in. It shuts its book when nothing
-    /// is owed and nothing left; while a loan stands it stays, until the coin is found or the
-    /// bank lets go of it.
-    fn wind_up(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
+    /// A firm with nothing left to run sells what still lies on its shelves, each thing on its market day. When that is gone, or nobody has wanted it for a year at half
+    /// of what it costs, the firm is no more: its lenders are paid, those who owned it have what is over, and who has most of it may keep what nobody wanted (`world::over`).
+    fn sells_out(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
         let who = Party::Firm(id);
-        let f = &self.firms[id];
+        let since = *self.firms[id].idle.get_or_insert(look.day);
         let mut goods = false;
         for store in look.books.stores_of(who) {
             let s = look.books.store(store);
@@ -121,31 +108,7 @@ impl Works {
                 tray.ask(s.town, ware, Ask { who, purse, store: Some(store), amount: *amount, least, each: None, what: None });
             }
         }
-        let Some(home) = f.purse else { return };
-        let mut coin = look.books.can_pay(home);
-        for p in look.books.purses_of(who) {
-            let there = look.books.can_pay(p);
-            if p == home || !there.is_some() { continue; }
-            coin += there;
-            tray.book(who, 0, BookAct::Pay { from: p, to: home, most: there, why: Why::Moved });
-        }
-        if !look.turn(f.key, 30, "anything left") || coin.is_some() { return; }
-        let stands = |d: &DealId| {
-            let deal = look.books.deal(*d);
-            deal.behind.is_some() || matches!(deal.terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some())
-        };
-        if look.books.owes(who).iter().any(stands) { return; }
-        // And customers who have still to pay for what they had, or a bank that has not all of it in the till.
-        if look.books.is_owed(who).iter().any(|d| matches!(look.books.deal(*d).terms, Terms::Trust { owed, .. } | Terms::Savings { owed } if owed.is_some())) { return; }
-        if goods {
-            // Nobody wants it at half its price, and nobody has a claim on it. Whoever owns most
-            // of the firm may keep it. Where nobody does, owners are found first.
-            if let Some((_, party, _, _)) = look.books.owners(who).into_iter().max_by_key(|o| (o.3, std::cmp::Reverse(o.1))) {
-                tray.book(who, 0, BookAct::PassOn { from: who, to: party, home: f.home });
-            }
-            return;
-        }
-        tray.book(who, 0, BookAct::Close { owner: who });
+        if goods && look.day - since < base::calendar::DAYS_IN_YEAR { return; }
         self.firms[id].gone = Some(look.day);
         self.firms[id].touched = look.day;
     }
@@ -160,7 +123,8 @@ impl Works {
             Party::Firm(f) if self.firms.get(f).is_some() => f,
             _ => return,
         };
-        if to == who || to == Party::Firm(id) { return; }
+        // Nobody takes over a firm that is no more.
+        if to == who || to == Party::Firm(id) || self.firms[id].gone.is_some() { return; }
         if self.some_of_them_fail(id, look, tray) { return; }
         let of = Party::Firm(id);
         // Owners come last, and there was nothing left for them.

@@ -4,8 +4,9 @@
 //! attorney, and that sits down with the debtor's books as it does for a loan (`fail`). One question for all who wait for
 //! him, and one answer:
 //!
-//! * **He has more than he owes,** and only no coin. He is given three months more, and everybody has heard of it. If he cannot pay then
-//!   either, it is asked what all his things would bring if they had to go now.
+//! * **He has the coin by now,** in whatever purse of his. Then he pays.
+//! * **He has more than he owes,** and only no coin. He is given three months more, once, and everybody has heard of it. If he cannot pay then
+//!   either, what all his things would bring if they had to go now is shared out like that of one who has less.
 //! * **He has less.** Then what there is goes round by one share, his hands and his landlord first. Each who had let him have
 //!   goods loses the rest (`Call::NotPaid`), is owed it by those who owned the house, by the old law, and may not be able to pay
 //!   himself when his own day comes. Who was taken along by whom is remembered here for some time, and told.
