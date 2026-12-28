@@ -43,6 +43,7 @@ mod mine;
 mod morning;
 mod purse;
 pub(crate) mod names;
+mod never;
 mod planet;
 mod real;
 mod rows;
@@ -76,6 +77,7 @@ mod wanted;
 mod water;
 mod wheels;
 mod who;
+mod without;
 mod worlds;
 mod worth;
 
@@ -120,6 +122,8 @@ static COMMANDS: &[Command] = &[
     echo::ECHO,
     stuck::STUCK,
     unmade::UNMADE,
+    never::NEVER,
+    without::WITHOUT,
     worth::WORTH,
     lives::LIVES,
     hungry::HUNGRY,
