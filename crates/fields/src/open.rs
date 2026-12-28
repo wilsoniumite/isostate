@@ -94,6 +94,8 @@ pub struct Country {
     work: Vec<LiesYear>,
     /// How often some of them have been asked: the next time it is the turn of others.
     asked: usize,
+    /// By town and month: the part of all hoeing for which there is a hand ([`hoed`]).
+    hoed: Vec<[f64; 12]>,
 }
 
 /// One tract in so many is asked in a round, the others in the rounds after it, and every one where a few thousand have only just landed.
@@ -144,7 +146,7 @@ impl Country {
                 (f.soils[i].food, f.soils[i].mould, f.soils[i].sweet, f.farms[i].own) = ([*a, *b, *c], *mould, *sweet, *own);
             }
         }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, lacks: 1.0, work: opening.year.iter().map(|y| y.lies).collect(), asked: 0 }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, lacks: 1.0, work: opening.year.iter().map(|y| y.lies).collect(), asked: 0, hoed: vec![[1.0; 12]; opening.towns.len()] }
     }
 
     /// One farmer in so many is asked.
@@ -354,6 +356,7 @@ impl Country {
         let draws: Vec<bool> = self.f.lay.goods.iter().map(|g| draws(look.facts, *g)).collect();
         let ha_of = |g: &Ground| crate::held::fields_of(g) as f64;
         let trough = cost::feed(look.facts, look.givens);
+        let hoed = self.hoed.clone();
         // What beasts find outside in the months without growth ([`winter::wants`]).
         let outside = 1.0 - look.given(&FOGGAGE);
         // By town: goods in the order of the land's, hours of hands, goods of any kind that are
@@ -371,6 +374,7 @@ impl Country {
             let mut jobs = [0.0f64; JOBS];
             // When each of them is to be done.
             let mut when = [[0.0f64; 12]; JOBS];
+            let mut hoeing = [0.0f64; 12];
             let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
             let mut lies = LiesYear { plough: g[PLOUGH] as f64, sown: v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.1 * g[PLOUGH]) as f64).sum(), meadow: g[MEADOW] as f64, grass: (g[PASTURE] + g[COMMON]) as f64, trees: (g[ORCHARD] + g[PLANTED]) as f64, ..LiesYear::default() };
             // A family with a few strips takes longer over each of them.
@@ -381,22 +385,30 @@ impl Country {
             let coppice = v.coppice.map(|c| (c, g[PLANTED] as f64, 1.0));
             for (c, ha, less) in sown.chain(grass).chain(trees).chain(coppice) {
                 let crop = &lay.crops[c as usize];
-                let tonnes = soil::bears(&rules, lay, i, works, &f.soils[i], c as usize, tf.yields[c as usize] as f64).tonnes * less * ha;
-                for (k, n) in crop.leaves(tonnes, ha) { gives[k as usize] += n; }
                 let (_, [sow, reap]) = lay.crop_at(i, c as usize);
                 let (sow, reap, grows) = (sow as i32, reap as i32, (days_between(sow, reap) / 30).max(1));
+                // Weeds take their part of it where nobody has the time to hoe, as in the weeks of life ([`crate::grow`]).
+                let [weeds, waters] = [tools::WEEDING, tools::WATERING].map(|job| crop.hours[job] as f64);
+                let care = (0..grows).map(|m| hoed[v.town][month(sow + m * 30)]).sum::<f64>() / grows as f64;
+                let tended = 1.0 - rules.weeds * (1.0 - care) * weeds / (weeds + waters).max(1e-9);
+                let tonnes = soil::bears(&rules, lay, i, works, &f.soils[i], c as usize, tf.yields[c as usize] as f64).tonnes * less * tended * ha;
+                for (k, n) in crop.leaves(tonnes, ha) { gives[k as usize] += n; }
                 // A heavy crop takes longer to bring in than a thin one, and to thresh, as in the weeks of life.
                 let full = if ha > 0.0 { tonnes / ha / (crop.yields as f64).max(1e-6) } else { 0.0 };
                 for job in 0..JOBS {
                     let heavy = match job { THRESHING => full, tools::REAPING | tools::LIFTING | tools::PICKING | tools::HAYING => 0.4 + 0.6 * full, _ => 1.0 };
                     let hours = crop.hours[job] as f64 * ha * heavy * longer;
-                    jobs[job] += hours;
+                    jobs[job] += if job == tools::WEEDING { hours * care } else { hours };
                     match job {
                         // Ground is opened in the months before its sowing, as in the weeks of the year.
                         PLOUGHING => (0..opens).for_each(|m| when[job][month(sow - sow_days / 2 - m * 30)] += hours / opens as f64),
                         tools::SOWING => when[job][month(sow)] += hours,
                         THRESHING => (0..4).for_each(|m| when[job][month(reap + 15 + m * 30)] += hours / 4.0),
-                        tools::WEEDING | tools::WATERING => (0..grows).for_each(|m| when[job][month(sow + m * 30)] += hours / grows as f64),
+                        tools::WEEDING => (0..grows).map(|m| month(sow + m * 30)).for_each(|m| {
+                            hoeing[m] += hours / grows as f64;
+                            when[job][m] += hours / grows as f64 * hoed[v.town][m];
+                        }),
+                        tools::WATERING => (0..grows).for_each(|m| when[job][month(sow + m * 30)] += hours / grows as f64),
                         _ => when[job][month(reap)] += hours,
                     }
                 }
@@ -470,6 +482,7 @@ impl Country {
                     if let Some((good, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { used.push((good, runs * (h.kwh * n) as f64)); }
                 }
                 spread(hands, &mut lies);
+                if job == tools::WEEDING { for (all, n) in lies.hoes.iter_mut().zip(hoeing) { *all += n * (hands - before) / hours; } }
             }
             lies.own = v.would as f64 * ha_of(g);
             // And what is bought for the ground out of a sack.
@@ -524,6 +537,7 @@ impl Country {
             year.wood_m3 = [(lay.ids.timber, 1.0), (lay.ids.firewood, 1.0 / choose::WOOD_T_M3 as f64)].iter().filter_map(|(k, m3)| Some((lay.goods[(*k)? as usize], *m3))).collect();
         }
         self.work = out.iter().map(|y| y.lies).collect();
+        if !self.new_land { for (part, y) in self.hoed.iter_mut().zip(&out) { *part = hoes(&y.lies, part); } }
         out
     }
 
@@ -583,6 +597,19 @@ fn bread_to_find(f: &mut Fields, look: &Look, tracts: &[usize], each: f64, mouth
     let mut theirs = vec![0.0f64; f.towns.len()];
     for i in tracts { theirs[f.town_of[*i] as usize] += (f.farms[*i].own * f.ground[*i][PLOUGH]) as f64 * each; }
     for ((tf, ha), n) in f.towns.iter_mut().zip(theirs).zip(mouths) { tf.small.eats = if ha > 0.1 { (n * look.given(&cost::EATS) / ha) as f32 } else { 0.0 }; }
+}
+
+/// The part of all hoeing for which there is a hand, by month, when last so large a part of it was done (`was`). The land keeps as many hands in one month as in another, those
+/// who live from it, and hoeing waits until all else is done ([`tools::FIRST`]); at the harvest the towns are asked to help. Thinking every field as clean as a garden the
+/// plan sowed too little by a tenth.
+fn hoes(lies: &LiesYear, was: &[f64; 12]) -> [f64; 12] {
+    let else_done: [f64; 12] = std::array::from_fn(|m| (lies.months[m] - lies.hoes[m] * was[m]).max(0.0));
+    let mut done = lies.hoes;
+    for _ in 0..12 {
+        let hands = (else_done.iter().sum::<f64>() + done.iter().sum::<f64>()) / 12.0;
+        done = std::array::from_fn(|m| lies.hoes[m].min((hands - else_done[m]).max(0.0)));
+    }
+    std::array::from_fn(|m| if lies.hoes[m] > 0.0 { 0.5 * (was[m] + done[m] / lies.hoes[m]) } else { was[m] })
 }
 
 /// How many times what the fields of new land bear would be eaten there of all that comes off a plough.

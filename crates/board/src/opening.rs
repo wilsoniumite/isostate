@@ -175,8 +175,9 @@ pub struct LiesYear {
     pub leaves: f64,
     /// Of the hay that its farmers are short of, the part that their neighbours have over.
     pub lent: f64,
-    /// Hours of hands in each month, on the fields and with the beasts.
+    /// Hours of hands in each month, on the fields and with the beasts; and those that all hoeing would take, done or not.
     pub months: [f64; 12],
+    pub hoes: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.
     pub beasts: f64,
     /// Hours of hands and teams in the year by what is done, in the order of [`LAND_JOBS`].
@@ -189,7 +190,7 @@ impl LiesYear {
     /// So many times another tract like this one.
     pub fn add(&mut self, one: &LiesYear, times: f64) {
         for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.own, one.own), (&mut self.beasts, one.beasts)] { *a += x * times; }
-        for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
+        for (a, x) in self.months.iter_mut().zip(one.months).chain(self.hoes.iter_mut().zip(one.hoes)) { *a += x * times; }
         for (a, x) in self.jobs.iter_mut().zip(one.jobs) { *a += x * times; }
     }
 }
