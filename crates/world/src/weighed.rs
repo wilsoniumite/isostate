@@ -182,7 +182,7 @@ impl<'a> Scales<'a> {
     #[allow(clippy::too_many_arguments)]
     pub fn run(&self, who: Party, town: TownId, why: Why, rest: &Rest, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], share: f64, lots: &mut Lots) {
         if share <= 0.0 { return; }
-        if matches!(who, Party::Group(_)) && !matches!(why, Why::Made | Why::Grown | Why::Dug) {
+        if matches!(who, Party::Group(_)) && matches!(why, Why::Eaten | Why::Burnt | Why::UsedUp) {
             for (g, a) in takes { *lots.homes.entry(*g).or_default() += (a.0.max(0) as f64 * share) as i64; }
         }
         if !self.on { return; }

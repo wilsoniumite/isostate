@@ -7,7 +7,7 @@ anybody rests on them.
 
 [Holdings](holdings.md) · [moving](moving.md) · [children](children.md) · [weather](weather.md) ·
 [markets](markets.md) · [deaths](deaths.md) · [ideas](ideas.md) · [banks](banks.md) · [herds](herds.md) ·
-[ways](ways.md) · [houses](houses.md) · [spending](spending.md) · [goods on trust](trust.md) · [settlers](settlers.md) (25 December, not checked)
+[ways](ways.md) · [houses](houses.md) · [spending](spending.md) · [goods on trust](trust.md) · [settlers](settlers.md) (25 December, not checked) · [dress](dress.md) (28 December, checked in part)
 
 ## Two lists, and they are not for the same day
 
