@@ -65,7 +65,7 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
             let has = g.store.map_or(0.0, |s| ctx.look.books.has(s, k.good).to_f64()).min(homes);
             // How many would have one at what it costs now.
             let would = match (&steps, town.shelf.main(kit, h)) {
-                (Some(s), Some(main)) if s.serves => town.shelf.a_year(kit, g, main, &s.at[2], g.open_for(&k.gates), g.wants[main.0].ln_dear()).0.min(homes),
+                (Some(s), Some(main)) if s.serves => town.shelf.a_year(kit, g, main, &s.at[2], g.open_for(&k.gates), g.sums.wants[main.0].ln_dear()).0.min(homes),
                 _ => 0.0,
             }
             .max(has);
@@ -86,10 +86,10 @@ pub(crate) fn lines(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<UseLine> {
     }
     // Couples who plan their family, of all couples ([`crate::couples`]).
     for idea in kit.plans.iter().filter(|i| board.knows(town.id, **i)) {
-        for g in groups { enter(*idea, g.wed() as f64, g.plans as f64, WhyNot::NotThought); }
+        for g in groups { enter(*idea, g.wed() as f64, g.means.plans as f64, WhyNot::NotThought); }
     }
     // Whoever makes at home what a works makes by something new.
-    for (bench, step) in groups.iter().flat_map(|g| &g.benches).filter_map(|b| Some((b, b.steps.first()?))) {
+    for (bench, step) in groups.iter().flat_map(|g| &g.sums.benches).filter_map(|b| Some((b, b.steps.first()?))) {
         let hands = bench.hours / (books::WORKING_DAYS as f64 * cost::day_hours(&ctx.look, town.id));
         let own = &facts.recipes[step.recipe];
         let mut ideas: Vec<IdeaId> = Vec::new();

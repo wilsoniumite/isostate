@@ -141,7 +141,7 @@ impl House {
             return Err(Says::WontLast);
         }
         let way = common.way(look, from, to, good, fetches).ok_or(Says::NoWay)?;
-        let keeps = keeping(look, common, &self.habit, to, good, fetches);
+        let keeps = keeping(look, &self.habit, to, good, fetches);
         let safe = self.safe_new(look, common, to, good, fetches, costs + way.pounds);
         let lands_at = (costs + way.pounds) * (1.0 + keeps * (way.weeks + safe)) + counter(look, common, to, good);
         let asks = lands_at * (1.0 + self.habit.margin.max(0.0));

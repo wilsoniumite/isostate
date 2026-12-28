@@ -43,8 +43,8 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let some = Coin::from_f64(spare * crate::stakes::into_one(ctx.look.givens, g));
             if some.to_f64() < ctx.given(&cost::LEAST_LOAN) { continue; }
             // Of all they have, what would be out of reach.
-            let has = (g.last_coin + g.lent).to_f64().max(1.0);
-            let tied = ((g.lent + some).to_f64() / has).clamp(0.0, 1.0);
+            let has = (g.sums.last_coin + g.holds.lent).to_f64().max(1.0);
+            let tied = ((g.holds.lent + some).to_f64() / has).clamp(0.0, 1.0);
             // He means what his coin will buy when it comes back, and the bank pays in coin.
             // What a bank gives counts for him less what he fears to lose there.
             let easy = cost::in_coin(look, ctx.given(&cost::SAVERS_ASK) * g.temper.patience() / ctx.given(&cost::WAITING)).max(pays - g.fears(look.givens, look.day, judging::On::Bank));

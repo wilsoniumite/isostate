@@ -52,10 +52,10 @@ impl People {
     pub fn benches(&self, look: &Look) -> (Vec<AtBench>, Vec<Spare>) {
         let (mut all, mut spare) = (Vec::new(), Vec::new());
         self.seen_by(look, |ctx, town| for g in &town.groups {
-            spare.push(Spare { town: town.id, group: g.id, hours: spare_hours(g), rest: rest(town.times.rest, g), brings: g.benches.iter().map(|b| b.brings()).sum() });
-            let free = (g.purse.map_or(0.0, |p| ctx.look.books.coin(p).to_f64()) - g.bound as f64).max(0.0);
-            let spends = free.min(g.turns as f64) + (free - free.min(g.turns as f64)) * 0.5;
-            for b in &g.benches {
+            spare.push(Spare { town: town.id, group: g.id, hours: spare_hours(g), rest: rest(town.times.rest, g), brings: g.sums.benches.iter().map(|b| b.brings()).sum() });
+            let free = (g.purse.map_or(0.0, |p| ctx.look.books.coin(p).to_f64()) - g.holds.bound as f64).max(0.0);
+            let spends = free.min(g.holds.turns as f64) + (free - free.min(g.holds.turns as f64)) * 0.5;
+            for b in &g.sums.benches {
                 let Some(first) = b.steps.first() else { continue };
                 let (main, a_run) = first.gives[0];
                 let pays = b.pays(ctx, town);
@@ -67,7 +67,7 @@ impl People {
                 all.push(AtBench {
                     town: town.id, group: g.id, makes: main, recipe: first.recipe, meant: b.meant, worked: b.hours, would, evenings,
                     lacks: b.lacks, held_up: b.held_up as f64, stuff: b.lacks.and_then(|l| Some(a_lot(l) * costs_here(ctx, town.id, l)?)), spends,
-                    trusted: g.trust.a_month.is_some() && g.trust.slate > 0, pays, brings: b.brings(),
+                    trusted: g.holds.trust.a_month.is_some() && g.holds.trust.slate > 0, pays, brings: b.brings(),
                 });
             }
         });

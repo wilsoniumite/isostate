@@ -24,7 +24,7 @@ pub(crate) fn of(ctx: &Ctx, town: &Town, groups: &[Group], ages: &[[u32; 2]; 20]
     let hours = heads * want.hours;
     if hours <= 0.0 { return About::default(); }
     // What they had of it is how much further than on foot they came, and takes so many hours of riding.
-    let further: f64 = groups.iter().map(|g| g.wants[w].had as f64).sum::<f64>() * 1000.0;
+    let further: f64 = groups.iter().map(|g| g.sums.wants[w].had as f64).sum::<f64>() * 1000.0;
     let rides = (further / 1000.0 * aisle.hours).min(hours);
     let km = walks * hours + further;
     let kmh = km / hours;
@@ -35,7 +35,7 @@ pub(crate) fn of(ctx: &Ctx, town: &Town, groups: &[Group], ages: &[[u32; 2]; 20]
     let own = line.people as f64 / line.everybody().max(1) as f64;
     // From somewhere in a round town to somewhere else in it, by its streets.
     let across = 0.9 * town_km * ctx.given(&STREETS_WIND);
-    let hands: f64 = groups.iter().map(|g| g.able.hands as f64).sum();
+    let hands: f64 = groups.iter().map(|g| g.sums.able.hands as f64).sum();
     let to_work = 2.0 * cost::WORK_DAYS * hands * own * across;
     let to_market = 2.0 * (line.journeys * line.way_km) as f64 + 2.0 * ctx.given(&SHOPS_A_YEAR) * line.people as f64 * across;
     // Those of five to fifteen, as far as they go.

@@ -79,7 +79,7 @@ pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
     if all_owned > 0.0 { return owns.map(|n| n / all_owned); }
     // The family goes with whoever has learnt its trade; where nobody has, by all that they do. Hours that he has at a bench of his own, or has no
     // work for, hold him nowhere: a widow digs a garden, and could dig one elsewhere.
-    let theirs = if g.able.own > 0.0 { g.able.own } else { g.able.other } as f64;
+    let theirs = if g.sums.able.own > 0.0 { g.sums.able.own } else { g.sums.able.other } as f64;
     let of = theirs.max(hours[0] + hours[1]).max(1e-9);
     let [inside, outside] = hours.map(|h| h / of);
     let villages = look.board.towns.get(town.id).map_or(0, |t| t.villages) as f64;
@@ -105,9 +105,9 @@ pub(crate) fn with_masters(ctx: &Ctx, g: &Group, rooms: f64) -> f64 {
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
     let now = works_at(ctx, town, g);
     // Those who have only just come here go by what they have found so far.
-    let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.since).max(0) as f64 / 7.0);
+    let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.days.since).max(0) as f64 / 7.0);
     let part = (1.0 / weeks) as f32;
-    for (x, now) in g.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
+    for (x, now) in g.means.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
 }
 
 /// What it takes to have one's work in the one of the two places and one's bed in the other, too far off for a walk every morning.
@@ -142,7 +142,7 @@ impl Way {
 /// The part of a group's people who have their work in the one place and their bed in the other, and could not walk there and home again in a day.
 pub(crate) fn far_from_work(look: &Look, town: TownId, g: &Group) -> f64 {
     let near = look.board.towns.get(town).map_or(0.0, |t| t.near.clamp(0.0, 1.0)) as f64;
-    let (inside, [town, land]) = (g.inside as f64, g.near.map(|n| n as f64));
+    let (inside, [town, land]) = (g.means.inside as f64, g.means.near.map(|n| n as f64));
     ((town - inside).max(0.0) + (land - (1.0 - inside)).max(0.0)) * (1.0 - near)
 }
 
@@ -169,7 +169,7 @@ impl Choice {
             lanes: t.walk as f64 + carrier,
             streets: dies_sooner(&ctx.look, town.id) * ctx.given(&DEATHS_SHUNNED) * g.yearly() / rooms,
             near: t.near.clamp(0.0, 1.0) as f64,
-            way: Way::out_there(ctx, town).pounds * g.able.hands as f64 / rooms,
+            way: Way::out_there(ctx, town).pounds * g.sums.able.hands as f64 / rooms,
         }
     }
 

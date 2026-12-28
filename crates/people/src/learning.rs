@@ -48,7 +48,7 @@ fn in_high(ctx: &Ctx, age: f64, had: f64) -> f64 { if level(ctx, age) == FIRST {
 /// its parents mean to give, or the law. Where nobody taught for a year it goes when somebody does: a child who
 /// finds no dame at six goes to one at eight. When it is old enough to learn a trade that is over.
 pub(crate) fn at_school(ctx: &Ctx, town: &Town, g: &Group, k: &Kid) -> bool {
-    let (age, from, to) = (ctx.age(k.born), ctx.given(&SCHOOL_FROM), g.school_to as f64);
+    let (age, from, to) = (ctx.age(k.born), ctx.given(&SCHOOL_FROM), g.habits.school_to as f64);
     // For a month more or less nobody is sent.
     let lacks = k.school as f64 + 1.0 / ctx.given(&SCHOOL_MONTHS) < to - from;
     age >= from && (age < town.times.school_to.min(to) || lacks && age < to.max(ctx.given(&TAKES_UP_AT)))
@@ -58,13 +58,13 @@ pub(crate) fn at_school(ctx: &Ctx, town: &Town, g: &Group, k: &Kid) -> bool {
 pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     // What was bought of the schooling that was wanted.
     for n in 0..LEVELS {
-        let asked = g.school_need[n] as f64 * years;
+        let asked = g.sums.school_need[n] as f64 * years;
         if asked > 0.0 {
-            Group::glide(&mut g.school_got[n], (g.school_had[n] as f64 / asked).min(1.0), 2.0);
+            Group::glide(&mut g.habits.school_got[n], (g.sums.school_had[n] as f64 / asked).min(1.0), 2.0);
         }
-        g.school_had[n] = 0.0;
+        g.sums.school_had[n] = 0.0;
     }
-    let parents = g.school as f64;
+    let parents = g.means.school as f64;
     let months = ctx.given(&SCHOOL_MONTHS);
     let goes: Vec<bool> = g.kids.iter().map(|k| at_school(ctx, town, g, k)).collect();
     let mut need = [0.0; LEVELS];
@@ -74,7 +74,7 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
         let age = ctx.age(k.born);
         if goes {
             let (free, high) = (paid(town, age), in_high(ctx, age, k.school as f64));
-            let bought = maths::lerp(g.school_got[FIRST] as f64, g.school_got[HIGH_SCHOOL] as f64, high);
+            let bought = maths::lerp(g.habits.school_got[FIRST] as f64, g.habits.school_got[HIGH_SCHOOL] as f64, high);
             // Parents who can read teach their own a little where there is no school.
             let home = if (k.school as f64) < parents { ctx.given(&HOME_TEACHES) + ctx.given(&LIBRARY_TEACHES) * town.library } else { 0.0 };
             k.school += (years * f64::max(free + (1.0 - free) * bought, home)) as f32;
@@ -93,21 +93,21 @@ pub(crate) fn grow(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut 
             k.learnt += (years * now.speed * place * (1.0 - letters)) as f32;
         }
     }
-    g.school_need = need.map(|n| n as f32);
+    g.sums.school_need = need.map(|n| n as f32);
 
     // The grown get better while they work at it, and rusty when they do not.
     if let Some(t) = g.kind.trade {
         let work = ctx.kit.trade(t).work.max(0.1);
         // A smith at his own bench is at work as well.
-        let bench = g.benches.iter().filter(|b| b.trade == Some(t)).map(|b| b.hours).sum::<f64>() as f32 / books::WORKING_DAYS as f32;
-        let at_work = if g.able.own > 0.0 { (1.0 - (g.free()[0] - bench) / g.able.own).clamp(0.0, 1.0) as f64 } else { 0.0 };
-        let up = at_work * (years * town.trades[t.index()].speed / work).min(1.0) * (1.0 - g.skill as f64);
-        let down = (1.0 - at_work) * years * ctx.given(&SKILL_FADES) * g.skill as f64;
-        g.skill = (g.skill as f64 + up - down).clamp(0.0, 1.0) as f32;
+        let bench = g.sums.benches.iter().filter(|b| b.trade == Some(t)).map(|b| b.hours).sum::<f64>() as f32 / books::WORKING_DAYS as f32;
+        let at_work = if g.sums.able.own > 0.0 { (1.0 - (g.free()[0] - bench) / g.sums.able.own).clamp(0.0, 1.0) as f64 } else { 0.0 };
+        let up = at_work * (years * town.trades[t.index()].speed / work).min(1.0) * (1.0 - g.means.skill as f64);
+        let down = (1.0 - at_work) * years * ctx.given(&SKILL_FADES) * g.means.skill as f64;
+        g.means.skill = (g.means.skill as f64 + up - down).clamp(0.0, 1.0) as f32;
     }
 
     // At fourteen, or when school is over, each takes up a trade.
-    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.school_to as f64);
+    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.habits.school_to as f64);
     if g.kids.iter().any(|k| k.trade.is_none() && ctx.age(k.born) >= starts) {
         let kids = std::mem::take(&mut g.kids);
         for (i, k) in kids.into_iter().enumerate() {
@@ -186,7 +186,7 @@ fn worth(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64)
 /// Pounds a year that a group could spare for schools of all kinds, from what it really buys beside
 /// a bare living and beside what its people had as children.
 pub(crate) fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
-    g.net() * (1.0 - 1.0 / (g.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS))
+    g.net() * (1.0 - 1.0 / (g.means.life as f64).max(1.0)) * ctx.given(&SCHOOL_SHARE) * maths::pow(g.better(), ctx.given(&HOPE_BENDS))
 }
 
 /// The most that parents give for a month of a child's school: what the family can spare, shared among all the
@@ -197,15 +197,15 @@ pub(crate) fn can_spare(ctx: &Ctx, g: &Group) -> f64 {
 /// all that their people and the state had sent for bread into the price of a month's lessons, and starved beside full stalls.
 pub(crate) fn would_give(ctx: &Ctx, g: &Group, level: usize) -> f64 {
     if level == STUDY {
-        let months = g.school_need[STUDY] as f64;
+        let months = g.sums.school_need[STUDY] as f64;
         let Some(f) = ctx.faces.get(g.kind.town.index()).filter(|_| months > 0.0) else { return 0.0 };
         let living = cost::student_lives(&ctx.look, f.bare, f.room) * g.grown_ups() as f64;
-        let has = g.income.iter().map(|x| *x as f64).sum::<f64>() + g.last_coin.to_f64();
+        let has = g.sums.income.iter().map(|x| *x as f64).sum::<f64>() + g.sums.last_coin.to_f64();
         // A month's living stays in the purse. And some pence for ink he always has.
         return (has - living * 13.0 / 12.0).max(living * 0.02) / months;
     }
-    let months = (g.school_need[FIRST] + g.school_need[HIGH_SCHOOL]) as f64;
-    if months > 0.0 && !g.poor && g.body >= 1.0 && g.hungry_months <= 0.0 { can_spare(ctx, g) / months } else { 0.0 }
+    let months = (g.sums.school_need[FIRST] + g.sums.school_need[HIGH_SCHOOL]) as f64;
+    if months > 0.0 && !g.habits.poor && g.means.body >= 1.0 && g.means.hungry_months <= 0.0 { can_spare(ctx, g) / months } else { 0.0 }
 }
 
 /// How strongly a trade draws, which part of those it draws goes to a university for it, and where.
@@ -265,7 +265,7 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
 /// Of the half-grown children of a family those who would have left for a university in the years before the country was laid out, and the
 /// years of study that they have behind them.
 pub(crate) fn gone_by_now(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Vec<(Going, f32)>) {
-    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.school_to as f64);
+    let starts = f64::max(ctx.given(&TAKES_UP_AT), g.habits.school_to as f64);
     let longest = ctx.kit.trades.iter().map(|t| t.study).fold(0.0, f64::max);
     let mut kids = std::mem::take(&mut g.kids);
     for (i, k) in kids.iter_mut().enumerate() {
@@ -284,7 +284,7 @@ pub(crate) fn gone_by_now(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Vec<(
             }
             if goes == [0, 0] { continue; }
             g.recount = true;
-            out.push((Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: k.born, n: goes, school: k.school, childhood: g.life, needs: kit.study as f32 }, since as f32));
+            out.push((Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: k.born, n: goes, school: k.school, childhood: g.means.life, needs: kit.study as f32 }, since as f32));
         }
     }
     g.kids = kids;
@@ -318,7 +318,7 @@ fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64, out: &mut 
     }
     if !any {
         // No work of any kind is known here: they stay, and do what they can find.
-        g.kids.push(Kid { trade: g.other, ..kid });
+        g.kids.push(Kid { trade: g.habits.other, ..kid });
         return;
     }
     for (t, mut n) in into.into_iter().enumerate().filter(|(_, n)| *n != [0, 0]) {
@@ -333,7 +333,7 @@ fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64, out: &mut 
                 n[sex] -= goes[sex];
             }
             if goes != [0, 0] {
-                out.going.push(Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: kid.born, n: goes, school: kid.school, childhood: g.life, needs: kit.study as f32 });
+                out.going.push(Going { home: g.id, from: town.id, to, trade: TradeId::new(t), born: kid.born, n: goes, school: kid.school, childhood: g.means.life, needs: kit.study as f32 });
                 g.recount = true;
             }
             if n == [0, 0] { continue; }
@@ -369,8 +369,8 @@ pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, inc
 
 /// Once a year or so a group thinks further ahead than the next wage.
 pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.thought).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
-    g.thought = ctx.day;
+    let years = (ctx.day - g.days.thought).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    g.days.thought = ctx.day;
     if g.kind.lives == LivesOn::Study { return; }
     plan_school(ctx, town, g);
     hand_down(ctx, g, out);
@@ -426,14 +426,14 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
     // Seldom less than the parents had: as much, where the family can spare what that costs, whatever it
     // brings; and where it cannot, some of it. If every generation gave a tenth less than it was given nobody
     // could read after a century, rich or poor.
-    let theirs = g.kids.iter().filter(|k| (from..from + g.school as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>();
+    let theirs = g.kids.iter().filter(|k| (from..from + g.means.school as f64).contains(&ctx.age(k.born))).map(|k| (k.n[0] + k.n[1]) as f64).sum::<f64>();
     let costs = theirs * ctx.given(&SCHOOL_MONTHS) * price(from).unwrap_or(0.0);
     let bears = if costs > 0.0 { (spare / costs).min(1.0) } else { 1.0 };
-    let wish = f64::max(best, g.school as f64 * maths::lerp(ctx.given(&AS_PARENTS), 1.0, bears)).min(can);
+    let wish = f64::max(best, g.means.school as f64 * maths::lerp(ctx.given(&AS_PARENTS), 1.0, bears)).min(can);
     let to = f64::max(from + wish, town.times.school_to);
     // Habits of a family change over some years.
-    let step = if g.school_to == 0.0 { 1.0 } else { 0.5 };
-    g.school_to += ((to - g.school_to as f64) * step) as f32;
+    let step = if g.habits.school_to == 0.0 { 1.0 } else { 0.5 };
+    g.habits.school_to += ((to - g.habits.school_to as f64) * step) as f32;
 }
 
 /// Grown people whose trade pays badly take up another, the young sooner than the old, and
@@ -456,10 +456,10 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
             let kit = &ctx.kit.trades[t];
             // Nobody with a family goes back to a university.
             let studied = g.kind.trade.is_some_and(|t| ctx.kit.trade(t).study > 0.0);
-            if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.school as f64 + 0.5 || (kit.study > 0.0 && !studied) || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
+            if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.means.school as f64 + 0.5 || (kit.study > 0.0 && !studied) || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
                 return 0.0;
             }
-            let gain = worth(ctx, town, t, age, g.school as f64, patience) / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
+            let gain = worth(ctx, town, t, age, g.means.school as f64, patience) / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
             // The pull grows with the gain, and levels off.
             crate::shelf::cube(gain.max(0.0) / (1.0 + gain.max(0.0)))
         })
@@ -468,7 +468,7 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let Some(t) = luck.nth(0).pick(&gains) else { return };
     let pull = maths::cbrt(gains[t]);
     // Nor do they linger over it when they have thought of it.
-    let years = if g.hungry_months > 0.5 { years.max(0.5) } else { years };
+    let years = if g.means.hungry_months > 0.5 { years.max(0.5) } else { years };
     let a_year = ctx.given(&CHANGES) * pull * years;
     let (grown, kids) = g.take(ctx.now, |age| a_year / (1.0 + a_year) * (1.25 - maths::ease(22.0, 55.0, age)), true, luck.nth(1));
     if grown.is_empty() {
@@ -487,9 +487,9 @@ fn into_trade(ctx: &Ctx, town: &Town, g: &mut Group, t: TradeId, knows_it: f64, 
 #[allow(clippy::too_many_arguments)]
 fn goes_to(ctx: &Ctx, town: &Town, g: &mut Group, to: Kind, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
     let share = part_of(&grown, g);
-    let coin = g.last_coin.at_least_none().share(share);
-    g.last_coin -= coin;
-    let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
+    let coin = g.sums.last_coin.at_least_none().share(share);
+    g.sums.last_coin -= coin;
+    let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     // Nobody leaves his own house because he works at something else.
     let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(to.trade.map_or(-1, |t| t.0 as i64)));
     out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, to.trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
@@ -514,16 +514,16 @@ pub(crate) fn called(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
 /// would keep them clearly better than they live now; and nobody so late in the year that no roof would stand there by the frost. Of the 1,004 men who landed in Algoa Bay in 1820 with land for each of them 438 were on it three
 /// years later: it goes both ways, and those who left the land for a town did so when three harvests had failed.
 pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    if g.kind.trade.is_none() || !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) || !g.shops.is_empty() || g.body <= 0.7 { return; }
+    if g.kind.trade.is_none() || !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) || !g.holds.shops.is_empty() || g.means.body <= 0.7 { return; }
     let homes = g.homes().max(1e-6);
     let free = ctx.free.get(town.id.index()).map_or(0.0, |f| f.hectares);
     if town.land.hour <= 0.0 || free < homes * ctx.given(&FARM_HA) || g.mean_age(ctx.now) > ctx.given(&TOO_OLD) { return; }
-    let able = (g.able.own + g.able.other) as f64;
+    let able = (g.sums.able.own + g.sums.able.other) as f64;
     let idle = if able > 0.0 { (g.idle() / able).clamp(0.0, 1.0) } else { 0.0 };
     let has = g.yearly() / homes;
     // By what those have who farm already.
     let farm = ctx.kit.field.map_or(0.0, |t| couple(ctx, town, t.index()));
-    let hungry = g.hungry_months > 0.5;
+    let hungry = g.means.hungry_months > 0.5;
     let gain = farm / has.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
     if !hungry && gain <= 0.0 || !crate::roofs::in_time(ctx, town, g) { return; }
     let gain = gain.max(0.0);
@@ -561,7 +561,7 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let age = g.mean_age(ctx.now);
     let bare = (town.plain_living() * mouths(g)).max(1e-9);
     let still = (ctx.given(&LIVES_TILL) - age).max(4.0);
-    let has = (g.unearned() + g.last_coin.to_f64() / still) / (bare * ctx.given(&RESTS_ON));
+    let has = (g.unearned() + g.sums.last_coin.to_f64() / still) / (bare * ctx.given(&RESTS_ON));
     let must = ctx.given(&RESTS_ANYHOW);
     let can = must + (1.0 - must) * has.min(1.0);
     let (pension, pensioned) = (town.times.pension_age, ctx.given(&PENSIONED));
@@ -578,12 +578,12 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     }
     let share = part_of(&grown, g);
     crate::shop::left_behind(ctx, g, share, "rests", out);
-    let coin = g.last_coin.at_least_none().share(share);
-    g.last_coin -= coin;
+    let coin = g.sums.last_coin.at_least_none().share(share);
+    g.sums.last_coin -= coin;
     // Their wages end with their work. What the parish or their children gave them goes on.
-    let mut income = g.part_income(&EARNED, share);
+    let mut income = g.sums.part_income(&EARNED, share);
     (income[WAGES], income[SALES]) = (0.0, 0.0);
-    let rent = g.rent * share as f32;
+    let rent = g.sums.rent * share as f32;
     let to = Kind { lives: LivesOn::Savings, trade: None, ..g.kind };
     // Whoever has a house of his own in the street grows old in it.
     let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house"));
@@ -596,7 +596,7 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     if !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) {
         return false;
     }
-    let owned = (g.income[RENTS] + g.income[SHARES]) as f64;
+    let owned = (g.sums.income[RENTS] + g.sums.income[SHARES]) as f64;
     let Some(t) = g.kind.trade else { return false };
     // A living clearly better than the trade gives, for so many homes.
     let each = f64::max(couple(ctx, town, t.index()) * ctx.given(&LIVES_WELL), town.plain_living() * ctx.given(&HOME_EATS) * 2.0).max(1e-9);
@@ -610,7 +610,7 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     for id in books.is_owed(g.party()) {
         let terms = &books.deal(id).terms;
         // Whoever has a shop is in it, however well it goes: he hires a hand more and looks in ([`crate::shop`]).
-        if can_pass(terms) && !g.shops.iter().any(|s| s.deal == id) {
+        if can_pass(terms) && !g.holds.shops.iter().any(|s| s.deal == id) {
             firm |= matches!(terms, Terms::Owned { of: Party::Firm(_) | Party::Bank(_) | Party::Project(_), .. });
             deals.push((id, 1.0));
         }
@@ -627,12 +627,12 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
         return false;
     }
     let lives = if firm { LivesOn::Business } else { LivesOn::Property };
-    let coin = g.last_coin.at_least_none().share(part);
-    g.last_coin -= coin;
+    let coin = g.sums.last_coin.at_least_none().share(part);
+    g.sums.last_coin -= coin;
     // All that is owned goes with them, and no wage.
-    let income = g.part_income(&[RENTS, SHARES], 1.0);
-    g.part_income(&[WAGES, SALES], part);
-    let rent = g.rent * part as f32;
+    let income = g.sums.part_income(&[RENTS, SHARES], 1.0);
+    g.sums.part_income(&[WAGES, SALES], part);
+    let rent = g.sums.rent * part as f32;
     let to = Kind { lives, trade: None, ..g.kind };
     out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, deals, houses, income, rent, ..Pass::from(g, to, PassWhy::LivesOnOwn) });
     true

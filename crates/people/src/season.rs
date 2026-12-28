@@ -34,15 +34,15 @@ pub(crate) struct Away {
 
 /// Hours a day that people of a group are at work in other towns.
 pub(crate) fn at_work_away(ctx: &Ctx, g: &Group) -> f64 {
-    g.jobs.iter().filter(|j| ctx.look.books.get_deal(j.deal).and_then(|d| ctx.look.books.get_purse(d.to_purse)).is_some_and(|p| p.home != g.kind.town)).map(|j| j.hours as f64).sum()
+    g.holds.jobs.iter().filter(|j| ctx.look.books.get_deal(j.deal).and_then(|d| ctx.look.books.get_purse(d.to_purse)).is_some_and(|p| p.home != g.kind.town)).map(|j| j.hours as f64).sum()
 }
 
 /// Once a week: whether to go anywhere, and what those who are away send home.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     sends_home(ctx, g, tray);
-    g.away = looks_out(ctx, town, g);
+    g.habits.away = looks_out(ctx, town, g);
     // They need a purse there before anybody can pay them, and it can be used from tomorrow.
-    if let Some(a) = g.away
+    if let Some(a) = g.habits.away
         && ctx.look.books.purse_at(g.party(), a.town).is_none()
     {
         tray.book(g.party(), TAG_WORK, BookAct::Open { owner: g.party(), town: a.town });
@@ -64,18 +64,18 @@ fn sends_home(ctx: &Ctx, g: &Group, tray: &mut Tray) {
 fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
     if matches!(g.kind.lives, LivesOn::Study | LivesOn::Savings | LivesOn::Property | LivesOn::Business) || g.purse.is_none() { return None; }
     // Not for a slack week, and only those who can walk.
-    if g.idle_weeks < ctx.given(&IDLE_BEFORE_AWAY) as f32 { return None; }
-    let able = (g.able.own + g.able.other) as f64;
+    if g.habits.idle_weeks < ctx.given(&IDLE_BEFORE_AWAY) as f32 { return None; }
+    let able = (g.sums.able.own + g.sums.able.other) as f64;
     // Some of the men go, and the rest stay with the house and the children.
     let most = (able * ctx.given(&GOES_AWAY) - at_work_away(ctx, g)).min(g.idle());
     if most < town.times.day_hours { return None; }
     let gives_up = ctx.given(&WORTH_OF_HOME);
     let free = g.free();
     let mut best: Option<(Away, f64)> = None;
-    for (t, hours) in [(g.kind.trade, free[0]), (g.other, free[1] - g.free_hers())] {
+    for (t, hours) in [(g.kind.trade, free[0]), (g.habits.other, free[1] - g.free_hers())] {
         let Some(t) = t.filter(|_| hours as f64 >= town.times.day_hours) else { continue };
         // What an hour of theirs brings at home, on the field or at the bench, or in rest.
-        let here = f64::max(working::rest(town.times.rest, g), g.own.hour as f64);
+        let here = f64::max(working::rest(town.times.rest, g), g.sums.own.hour as f64);
         for h in &town.heard {
             let (id, Some(walks), Some(f)) = (h.town, h.walks.map(f64::from), ctx.heard(town.id, g.kind.lives, h.town)) else { continue };
             let (short, pays) = (f.short.get(t.index()).copied().unwrap_or(0.0), f.hour.get(t.index()).copied().unwrap_or(0.0));
@@ -94,7 +94,7 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
 /// On the day on which hands are hired where they have gone, they stand there.
 pub(crate) fn offer(ctx: &Ctx, groups: &[Group], tray: &mut Tray) {
     for g in groups {
-        let Some(a) = g.away else { continue };
+        let Some(a) = g.habits.away else { continue };
         let ware = ctx.kit.trade(a.trade).ware;
         if a.town.index() >= ctx.look.board.towns.len() || !ctx.look.meets(a.town, ware) { continue; }
         let Some(purse) = ctx.look.books.purse_at(g.party(), a.town) else { continue };

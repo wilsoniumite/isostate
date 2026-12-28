@@ -121,7 +121,7 @@ pub(crate) fn thinks(trade: &Trade, look: &Look, who: Party) -> Vec<(String, f64
                 let figures = [("buys", f64::from(u8::from(s.buys))), ("has", h.lies(look, i)), ("road", s.road), ("sells", s.sells as f64), ("want", s.want as f64), ("lot", s.lot as f64), ("worth", s.worth as f64), ("paid", s.paid as f64), ("lead", s.lead as f64), ("laid", s.laid as f64), ("seasonal", f64::from(u8::from(s.comes.is_some())))];
                 for (k, x) in figures { out.push((format!("{shelf}.{k}"), x)); }
                 let town = h.desks[s.desk as usize].town;
-                out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &trade.common, &h.habit, town, s.good, s.worth as f64)));
+                out.push((format!("{shelf}.keeping"), crate::sack::keeping(look, &h.habit, town, s.good, s.worth as f64)));
                 out.extend(h.told(look, &trade.common, town, s, h.lies(look, i) + s.road as f64));
                 if s.desk != 0 {
                     if let Some(way) = trade.common.way(look, town, h.home(), s.good, s.worth as f64) { out.push((format!("{shelf}.way_home"), way.pounds)); }

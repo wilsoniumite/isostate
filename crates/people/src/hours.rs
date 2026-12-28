@@ -92,7 +92,7 @@ pub(crate) fn rest_worth(ctx: &Ctx, year: f64) -> f64 { ctx.taste(&REST) * maths
 /// well when a loaf costs a hundred of them, and by that reckoning the hungry asked a thousand
 /// times the usual wage: farms with full ricks could hire nobody, and there was less bread still.
 pub(crate) fn rest(worth: f64, g: &Group) -> f64 {
-    if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { worth * g.rests as f64 * maths::exp(-g.ln_worth) }
+    if g.habits.ln_worth == 0.0 || g.habits.poor || g.means.body < 1.0 { 0.0 } else { worth * g.habits.rests as f64 * maths::exp(-g.habits.ln_worth) }
 }
 
 /// Once a week: how much of what a full year's rest is worth an hour of it is worth to a group that is so
@@ -100,10 +100,10 @@ pub(crate) fn rest(worth: f64, g: &Group) -> f64 {
 pub(crate) fn how_busy(ctx: &Ctx, g: &mut Group) {
     // The hours between children and meals are hours like others. Whoever has all the others at work and those
     // to himself is not at work all the year.
-    let able = (g.able.own + g.able.other + g.able.kitchen) as f64;
+    let able = (g.sums.able.own + g.sums.able.other + g.sums.able.kitchen) as f64;
     let between = (g.between_meals() as f64 - g.on_ground()[0] - g.at_benches() / books::WORKING_DAYS as f64).max(0.0);
     let busy = if able > 0.0 { (1.0 - (g.idle() + between) / able).clamp(0.0, 1.0) } else { 1.0 };
-    Group::glide(&mut g.rests, maths::pow(busy, ctx.given(&REST_BENDS)), ctx.given(&RESTS_WEEKS));
+    Group::glide(&mut g.habits.rests, maths::pow(busy, ctx.given(&REST_BENDS)), ctx.given(&RESTS_WEEKS));
 }
 
 /// What a home does for itself.
@@ -154,9 +154,9 @@ pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
     let hearths = g.hearths();
     let houses = hearths * g.large_house(ctx.given(&HOUSE_ROOMS));
     // What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
-    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
-    let hour = if g.ln_worth == 0.0 { ctx.taste(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, any)).max(town.times.rest * g.rests as f64) };
-    let spared = if houses > 0.0 { g.spared as f64 / (houses * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
+    let any = g.habits.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let hour = if g.habits.ln_worth == 0.0 { ctx.taste(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.habits.ln_worth) * g.sums.own.hour as f64 * effect(ctx, town, WOMEN, any)).max(town.times.rest * g.habits.rests as f64) };
+    let spared = if houses > 0.0 { g.sums.spared as f64 / (houses * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
     let home = house(ctx, hour, 1.0 - (1.0 - spared) * town.times.house);
     let small: f64 = g.kids.iter().filter(|k| ctx.age(k.born) < 6.0).map(|k| (k.n[0] + k.n[1]) as f64).sum();
     Housework { house: houses * home.hours, old: hearths * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
@@ -165,8 +165,8 @@ pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
 /// Hours a day that one of its houses would take beside children and the old if an hour of hers always found work at the pay of the
 /// day: what was read of people who had some, for whoever wants to hold the rule against it.
 pub(crate) fn where_there_is_work(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
-    house(ctx, maths::exp(g.ln_worth) * crate::working::common_hour(ctx, town) * effect(ctx, town, WOMEN, any), 1.0 - town.times.house).hours
+    let any = g.habits.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    house(ctx, maths::exp(g.habits.ln_worth) * crate::working::common_hour(ctx, town) * effect(ctx, town, WOMEN, any), 1.0 - town.times.house).hours
 }
 
 /// Counts the hours a group has. Asked whenever its people are counted.
@@ -179,14 +179,14 @@ pub(crate) fn where_there_is_work(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     // Study is a day's work, and nobody pays for it.
     if g.kind.lives == LivesOn::Study {
-        g.able = Able::default();
+        g.sums.able = Able::default();
         return;
     }
     let (times, day, long) = (&town.times, town.times.day_hours, ctx.given(&cost::WORKED_DAY).max(1.0));
     let day = if g.kind.lives == LivesOn::Land { day * out_of_doors(ctx, town) } else { day };
     let own = g.kind.trade.map(|t| ctx.kit.trade(t));
-    let other = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
-    let her_other = g.hers.map_or(other, |t| ctx.kit.trade(t).strength);
+    let other = g.habits.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let her_other = g.habits.hers.map_or(other, |t| ctx.kit.trade(t).strength);
     let own_asks = own.map_or(other, |t| t.strength);
     // Whoever has too little to eat cannot work a full day.
     let fit = using::fit(ctx, g);
@@ -209,7 +209,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     for k in &g.kids {
         let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
         let full = |asks: f64| n * ctx.ages.does(age, asks) * fit;
-        if age < g.school_to as f64 {
+        if age < g.habits.school_to as f64 {
             help += full(0.5) * ctx.given(&PUPILS_HELP);
         } else if age < times.work_from {
             help += full(0.5);
@@ -228,7 +228,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let asks = home.house + home.old + home.small;
     let house = (asks - help * long).max(asks * 0.5);
     // By custom most of it falls to the women, and the less so the more of a year they are paid for.
-    let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.able.hers as f64);
+    let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.sums.able.hers as f64);
     let (w, m) = (there[WOMEN] * by_women, there[MEN] * (1.0 - by_women));
     let share = if w + m > 0.0 { w / (w + m) } else { 0.0 };
     // Which part of the day of all of them together the house takes, and what is left.
@@ -240,7 +240,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let stays = if times.own_purse { 0.0 } else { ctx.given(&WIFE_STAYS) };
     let out = [(1.0 - taken[WOMEN]) * (1.0 - taken[WOMEN]) * (1.0 - stays), 1.0 - taken[MEN]];
 
-    let skill = grade(ctx, g.skill as f64);
+    let skill = grade(ctx, g.means.skill as f64);
     let mut able = Able {
         hands: (there[WOMEN] + there[MEN] + child + learning) as f32,
         house: (house * day / long) as f32,
@@ -252,14 +252,14 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let (mut mine, mut any) = (learning * day, child * day);
     let mut her_mine = 0.0;
     for sex in [WOMEN, MEN] {
-        let knows = if own.is_some() { g.learnt[sex] as f64 } else { 0.0 };
+        let knows = if own.is_some() { g.means.learnt[sex] as f64 } else { 0.0 };
         if own.is_some() {
             mine += mine_by[sex] * day * out[sex] * knows * skill;
             if sex == WOMEN { her_mine = mine_by[sex] * day * out[sex] * knows * skill; }
         }
         any += any_by[sex] * day * out[sex] * (1.0 - knows);
     }
-    let her_any = any_by[WOMEN] * day * out[WOMEN] * (1.0 - if own.is_some() { g.learnt[WOMEN] as f64 } else { 0.0 });
+    let her_any = any_by[WOMEN] * day * out[WOMEN] * (1.0 - if own.is_some() { g.means.learnt[WOMEN] as f64 } else { 0.0 });
     (able.own, able.other, able.her_part) = (mine as f32, any as f32, if any > 0.0 { (her_any / any) as f32 } else { 0.0 });
     able.her_part_own = if mine > 0.0 { (her_mine / mine) as f32 } else { 0.0 };
     // Whoever has his work where he could not walk to every morning is on the road for a part of the week.
@@ -268,11 +268,11 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         let left = 1.0 - far * (near::Way::out_there(ctx, town).hours / day.max(1.0)).min(1.0);
         for x in [&mut able.own, &mut able.other] { *x *= left as f32; }
     }
-    g.able = able;
+    g.sums.able = able;
     // A hot dinner out of what is in the house is worth something beside it, and nobody buys it.
     if let Some(t) = ctx.kit.table {
         let least = ctx.given(&HOUSE_LEAST) / ctx.given(&HOUSE_ENOUGH).max(1e-6);
-        g.wants[t].free = ((home.kept - least).max(0.0) * ctx.given(&HOT_DINNERS) * g.wants[t].heads as f64) as f32;
+        g.sums.wants[t].free = ((home.kept - least).max(0.0) * ctx.given(&HOT_DINNERS) * g.sums.wants[t].heads as f64) as f32;
     }
 }
 
@@ -298,7 +298,7 @@ fn out_of_doors(ctx: &Ctx, town: &Town) -> f64 {
 
 /// How much of the dirt of a street comes into the house of a group, beside one of 1750: a house that is
 /// swept and washed keeps a part of the sicknesses out that crowding brings.
-pub(crate) fn lets_in(ctx: &Ctx, g: &Group) -> f64 { 1.0 - ctx.given(&CLEAN_SAVES) * (g.able.kept as f64 - ctx.given(&KEPT_THEN)) }
+pub(crate) fn lets_in(ctx: &Ctx, g: &Group) -> f64 { 1.0 - ctx.given(&CLEAN_SAVES) * (g.sums.able.kept as f64 - ctx.given(&KEPT_THEN)) }
 
 /// What an hour of somebody who has learnt a trade so far is worth beside one who knows it.
 pub(crate) fn grade(ctx: &Ctx, skill: f64) -> f64 {
@@ -310,10 +310,10 @@ pub(crate) fn grade(ctx: &Ctx, skill: f64) -> f64 {
 /// the toil of it are. The hungry take whatever there is.
 pub(crate) fn would_work(ctx: &Ctx, town: &Town, g: &Group) -> Option<f64> {
     let trade = g.kind.trade.or(if g.kind.lives == LivesOn::Land { ctx.kit.field } else { None })?;
-    if g.ln_worth == 0.0 || g.able.hands <= 0.0 { return None; }
+    if g.habits.ln_worth == 0.0 || g.sums.able.hands <= 0.0 { return None; }
     let most = cost::WORK_DAYS * ctx.given(&LONGEST_DAY);
-    if g.poor || g.body < 1.0 { return Some(most); }
-    Some(wishes(ctx, maths::exp(g.ln_worth) * town.trades[trade.index()].hour))
+    if g.habits.poor || g.means.body < 1.0 { return Some(most); }
+    Some(wishes(ctx, maths::exp(g.habits.ln_worth) * town.trades[trade.index()].hour))
 }
 
 /// The same for whoever is paid so much worth for an hour.
@@ -334,7 +334,7 @@ pub(crate) fn custom(ctx: &Ctx, town: &Town, groups: &[Group]) -> YearOfWork {
 fn all_would(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<f64> {
     let (mut sum, mut hands) = (0.0, 0.0);
     for g in groups {
-        if let Some(hours) = would_work(ctx, town, g) { (sum, hands) = (sum + hours * g.able.hands as f64, hands + g.able.hands as f64); }
+        if let Some(hours) = would_work(ctx, town, g) { (sum, hands) = (sum + hours * g.sums.able.hands as f64, hands + g.sums.able.hands as f64); }
     }
     (hands > 0.0).then(|| sum / hands)
 }

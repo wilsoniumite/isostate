@@ -2,7 +2,6 @@
 
 Houses, shelves, carts and loads (`trade`).
 
-* **Merchants' houses fail two to three times as often since carts close the gaps and rent is paid, and more ask for partners in vain** | `trade/founding.rs`, `rivals.rs`; `purses.rs`, `rent_rooms` | broken | planet 7, 1751 to 1754: 193 and 304, before 70 and 162 | bread_moves, own_masters; look-merchants, shops_for_two_years
 * **Bread is 11 in 100 dearer than bringing it costs: a house holds back by the mean of all it wished to buy** | `trade/purses.rs`, `pinch` | broken | `iso-run dearth` | bread_moves; look-merchants, each_house_counts_the_whole_market
 * **What a house hopes to sell and what it sells are one figure, so shops believe in far too many sales** | `trade/house.rs`, `Shelf::sells` | broken | `iso-run dearth --day TOWN`; in her game 2.7 times all that is sold | bread_moves; refute-markets-merchants
 * **Towns just founded say that loads wait for hundreds of days** | `trade/carrier.rs`, `could_h` | broken | Broadholt and Eadforce, planet 5, up to 1,500 days | carts_and_horses; perhaps look-towns: market_nobody_sees
