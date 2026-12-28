@@ -20,21 +20,12 @@ pub struct Went { pub a: TownId, pub b: TownId, pub good: GoodId, pub tonnes: f3
 
 /// What went between every two towns that trade, good by good, in the last year, sorted, and moved on once a month. On the first day it is what the plan of an old
 /// country has going between them in a year.
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Traffic(pub Vec<Went>);
-
-/// TRIAL ONLY: a country put away before is read all the same.
-impl<'de> Deserialize<'de> for Traffic {
-    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Traffic, D::Error> {
-        if std::env::var_os("ISO_OLD_FORM").is_none() { return Deserialize::deserialize(from).map(Traffic); }
-        let _: (Vec<(TownId, TownId, f32, f32)>, Vec<(TownId, TownId, f32, f32)>) = Deserialize::deserialize(from)?;
-        Ok(Traffic::default())
-    }
-}
 
 impl Traffic {
     /// What went in the last month, as if it did so all the year round.
-    pub fn last_month(look: &Look) -> Vec<Went> {
+    fn last_month(look: &Look) -> Vec<Went> {
         let flows = look.board.flows.iter().filter(|f| f.from != f.to);
         Traffic::by_good(flows.map(|f| Went { a: f.from.min(f.to), b: f.from.max(f.to), good: f.good, tonnes: (f.a_month.to_f64() * look.facts.goods[f.good].weight_t * 12.0) as f32, coin: (f.coin.to_f64() * 12.0) as f32 }).collect())
     }
