@@ -125,6 +125,13 @@ fn uses(s: &Sight, mut each: impl FnMut(TownId, IdeaId, f64, f64)) {
     }
 }
 
+/// In how many of the ideas that somebody knows some work is done. What is only heard of is none of them.
+pub(super) fn ideas_used(s: &Sight) -> usize {
+    let mut any = vec![false; s.facts.ideas.len()];
+    uses(s, |_, i, _, does| if does > 0.0 { any[i.index()] = true; });
+    any.iter().filter(|a| **a).count()
+}
+
 fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
     towns(s, put, |t, _| s.board.councils.get(t).filter(|c| c.stands).map(&of));
 }

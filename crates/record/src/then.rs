@@ -393,7 +393,9 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "ridden_road", "ridden_rail", "ridden_water", "ridden_air", "rate_road", "rate_boat", "rate_rail", "carriage", "parks", "public_buildings",
     // What an economist looks for is added up over all that was paid, owed, begun and had.
     "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
-    "unequal_income", "unequal_wealth", "bought_many", "adds",
+    "unequal_income", "unequal_wealth", "bought_many", "adds", "plants_shut", "income_dividend", "land_farmed", "land_farmed_share", "ideas_used",
+    // Which doors were open is not written down, only what each house asked.
+    "banks_open", "banks_lend", "banks_venture", "lent_anew",
 ];
 
 /// Which figures a sight tells otherwise than they are written down for a day, each with how many

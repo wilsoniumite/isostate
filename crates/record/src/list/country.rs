@@ -8,9 +8,10 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{GroupLine, PaidLine, ProjectWhat, Who, Whose, WorksState};
+use board::{GroupLine, LivesOn, PaidLine, ProjectWhat, Who, Whose, WorksState};
 use books::Why;
 use facts::Ware;
+use land::{Tract, Use};
 
 pub(super) const LIST: &[Measure] = &[
     // ------------------------------------------------------------ prices
@@ -101,6 +102,25 @@ pub(super) const LIST: &[Measure] = &[
         }
         by_town(s, put, &many);
     }),
+    // ------------------------------------------------------------ how far it has come
+    // What a century is asked for: how much of the land is taken in, how many live off it and how many each of them feeds, how many live in towns
+    // and work in works, and how much of what is known is put to use. What is built stands above.
+    Measure::new("land_farmed", Unit::SquareKm, Towns, Scale::Ratio, Last, Add, |s, put| farmed_land(s, put)),
+    Measure::new("land_farmed_share", Unit::Share, Region, Scale::Even, Last, Last, |s, put| {
+        let (mut farmed, mut all) = (0i64, 0i64);
+        for (_, t) in s.land.in_use().filter(|(_, t)| !t.is_water()) { (farmed, all) = (farmed + taken_in(t), all + t.area_m2); }
+        if all > 0 { put(At::Region, (farmed as f64 / all as f64) as f32); }
+    }),
+    Measure::new("land_people", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
+        by_town(s, put, &by_place(s, |g| if g.lives_on == LivesOn::Land { heads(g) } else { 0.0 }));
+    }),
+    Measure::new("land_people_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("land_people", "all_people", beside),
+    // All who live here beside those who live off the land, themselves among them: one where everybody grows his own bread.
+    Measure::new("feeds", Unit::Ratio, Towns, Scale::Ratio, Last, Mean, nothing).two("all_people", "land_people", beside),
+    Measure::new("town_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("people", "all_people", beside),
+    Measure::new("works_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("works_hands", "at_work", beside),
+    // Ideas by which somebody works, lives or farms. How many are known at all is `ideas_anywhere`.
+    Measure::new("ideas_used", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, super::others::ideas_used(s) as f32)),
     // ------------------------------------------------------------ how unequal
     // Nought where all have the same, one where a single house has everything. Between groups, a head counted a head:
     // what goes on within a group nobody writes down.
@@ -133,6 +153,22 @@ fn by_place(s: &Sight, of: impl Fn(&GroupLine) -> f64) -> Vec<f64> {
     let mut sums = vec![0.0; s.board.towns.len()];
     for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none()) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
     sums
+}
+
+/// Square metres of a tract that are ploughed, mown, grazed or planted by somebody who holds them. A common that everybody grazes is taken in by nobody yet.
+fn taken_in(t: &Tract) -> i64 { t.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard)).map(|h| h.m2).sum() }
+
+/// By the town that each tract sells in; and what sells nowhere counts for the country all the same.
+fn farmed_land(s: &Sight, put: Put) {
+    const KM2: f64 = 1.0e6;
+    let (mut sums, mut all) = (vec![0.0; s.board.towns.len()], 0.0);
+    for (id, t) in s.land.in_use().filter(|(_, t)| !t.is_water()) {
+        let km2 = taken_in(t) as f64 / KM2;
+        all += km2;
+        if let Some(sum) = s.board.tracts.get(id).and_then(|l| l.market).and_then(|m| sums.get_mut(m.index())) { *sum += km2; }
+    }
+    put(At::Region, all as f32);
+    towns(s, put, |t, _| sums.get(t.index()).copied());
 }
 
 // ---------------------------------------------------------------- money

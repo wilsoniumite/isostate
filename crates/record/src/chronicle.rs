@@ -26,9 +26,9 @@ impl Beside {
 }
 
 /// What a reader would ask of a country three hundred years apart: how many, how well, how
-/// long, with what, and what it cost to get about.
+/// long, on how much land and with what. In pounds of the first year where it is pounds: a rent of 1750 and one of 1850 are of two kinds of money.
 const ASKED: [&str; 14] = [
-    "all_people", "people", "real_wage", "lives_to", "schooled", "hungry", "output", "ideas_anywhere", "works_hands", "power", "carriage", "km_roads", "km_rails", "rent",
+    "all_people", "people", "real_wage", "lives_to", "schooled", "hungry", "output_head_steady", "land_farmed", "feeds", "ideas_used", "works_hands", "power", "km_roads", "km_rails",
 ];
 
 impl Record {
