@@ -1008,15 +1008,13 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
     let now = from.map(|n| { let b = &g.benches[n]; (b.expects(), b.an_hour()) });
     // What he makes already he need not guess at: he knows what an hour brings that is meant for it, and how much of what the prices promise that
     // is. Of another way to the same thing he has learnt as much: who knits coats knows how many of them are sold, and not what an hour with the needle would bring.
-    let known = |recipe: RecipeId| {
-        let main = ctx.look.facts.recipes[recipe].main();
-        let b = g.benches.iter().find(|b| b.steps.first().is_some_and(|s| s.gives[0].0 == main))?;
-        let other = town.crafts.iter().find(|c| c.recipe == recipe && recipe != b.steps[0].recipe);
-        Some(other.map_or(b.expects(), |c| c.an_hour * b.expects() / b.pays(ctx, town).max(1e-12)))
-    };
+    let makes = |recipe: RecipeId| { let main = ctx.look.facts.recipes[recipe].main(); g.benches.iter().find(|b| b.steps.first().is_some_and(|s| s.gives[0].0 == main)) };
+    let learnt = |recipe: RecipeId, an_hour: f64| makes(recipe).map_or(an_hour, |b| {
+        an_hour.min(if b.steps[0].recipe == recipe { b.expects() } else { an_hour * b.expects() / b.pays(ctx, town).max(1e-12) })
+    });
     let ours = |trade: Option<TradeId>| g.kind.trade.is_some() && trade == g.kind.trade;
     let try_one = |only_ours: bool, luck: Chance| {
-        let comes = |u: &Untried| if (!only_ours || ours(u.trade)) && hours_of(ctx, g, u.recipe).is_some() && known(u.recipe).is_none() { u.likely } else { 0.0 };
+        let comes = |u: &Untried| if (!only_ours || ours(u.trade)) && hours_of(ctx, g, u.recipe).is_some() && makes(u.recipe).is_none() { u.likely } else { 0.0 };
         let likely: Vec<f64> = town.untried.iter().map(comes).collect();
         luck.pick(&likely).map(|n| town.untried[n].recipe)
     };
@@ -1048,7 +1046,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
             if lacks <= 0.0 || r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { return 0.0; }
             let Some(theirs) = hours_of(ctx, g, c.recipe) else { return 0.0 };
             let slow = theirs / r.hours.iter().map(|h| h.hours).sum::<f64>();
-            let an_hour = (c.an_hour / slow).min(known(c.recipe).unwrap_or(f64::MAX));
+            let an_hour = learnt(c.recipe, c.an_hour / slow);
             if an_hour > floor && an_hour * (lacks * slow / hours).min(1.0) > now { lacks } else { 0.0 }
         };
         let mut asked: Vec<f64> = town.crafts.iter().map(loud).collect();
@@ -1067,7 +1065,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
             // What is new comes to those at home one after another, as to everybody.
             if r.knows.iter().any(|i| !cost::has_thought_of(&ctx.look, town.id, *i, ctx.look.chance.who(g.key))) { continue; }
             let Some(slow) = hours_of(ctx, g, c.recipe) else { continue };
-            let an_hour = (c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / slow).min(known(c.recipe).unwrap_or(f64::MAX));
+            let an_hour = learnt(c.recipe, c.an_hour * r.hours.iter().map(|h| h.hours).sum::<f64>() / slow);
             if an_hour > floor {
                 // What it takes away from others who offer the same is no gain to be had for
                 // long, so everybody reckons with their own hours beside those.
@@ -1080,7 +1078,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
         // wants a spade, and is followed back to the iron and the ore.
         let feeds = now.is_some_and(|n| n.0 > floor);
         if best <= floor && !feeds {
-            let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() && known(u.recipe).is_none() { 1.0 } else { 0.0 }).collect();
+            let in_vain: Vec<f64> = town.untried.iter().map(|u| if u.asked && hours_of(ctx, g, u.recipe).is_some() && makes(u.recipe).is_none() { 1.0 } else { 0.0 }).collect();
             found = luck.nth(5).pick(&in_vain).map(|n| town.untried[n].recipe);
             trial = found.is_some();
         }
