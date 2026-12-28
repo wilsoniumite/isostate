@@ -396,6 +396,8 @@ pub(crate) struct Town {
     pub called: Vec<working::Called>,
     /// By [`GoodId`]: what a thing costs that is made by hand from the ground up.
     pub hand: Vec<HandWay>,
+    /// By [`GoodId`] and by what an hour of his is worth to whoever needs it at his bench ([`crate::making::RUNGS`]): the way in which he makes it himself. None: he buys it.
+    pub own: Vec<[Option<RecipeId>; crate::making::RUNGS]>,
     pub crafts: Vec<Craft>,
     /// Where the people of this town dig, and by which way.
     pub digs: Vec<Dig>,
@@ -516,6 +518,7 @@ impl Town {
             called: Vec::new(),
             scholar: None,
             hand: Vec::new(),
+            own: Vec::new(),
             crafts: Vec::new(),
             digs: Vec::new(),
             untried: Vec::new(),
