@@ -6,7 +6,7 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, prices, promote, roads, round, stretch, water};
+use crate::{Building, given, prices, promote, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
@@ -435,9 +435,8 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
         let ends = [gates[0].unwrap_or(ends[0]), gates[1].unwrap_or(ends[1])];
         let brings = p.plan.a_year.to_f64() * maths::annuity(p.patience(), look.given(&given::RECKONS));
         let km = (line.length_m / 1000.0).max(0.1);
-        // A road that was to keep clear of the houses does so wherever else it lies. Else the shortest way
-        // to go round a town would be the old one through it.
-        let clear = medium == Some(Medium::Road) && round::houses_along(look, &line.line, line.length_m).is_empty();
+        // A road that was to keep clear of the houses does so wherever else it lies.
+        let clear = medium == Some(Medium::Road) && roads::houses_along(look, &line.line, line.length_m).is_empty();
         let around = line.line.bounds().grown(1000.0);
         let shuns = if clear { look.ways.links_in(&around, look.day).into_iter().filter(|l| !look.ways.links[*l].among.is_empty()).collect() } else { Vec::new() };
         let ask = LineAsk {

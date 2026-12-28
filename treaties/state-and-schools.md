@@ -44,5 +44,5 @@ For whoever works on `state` or `knowing`: laws and who upholds them, councils a
 * *What a town can drink* (156), `ways-and-water.md`: what a council may lift out of the river.
 * *What a kitchen can use* (195), `people-and-homes.md`: by which figure of food the parish feeds.
 * *A rick is no bread* (252), `land-and-farms.md`: what the overseers may count of a rick.
-* *What a town would have built* (264), `ways-and-water.md`: quays, trams and roads round the town that a council wishes for.
+* *What a town would have built* (264), `ways-and-water.md`: quays and trams that a council wishes for.
 * *Nobody pays seven pounds for an overseer* (271), `prices-and-trust.md`: what an office bids at most.

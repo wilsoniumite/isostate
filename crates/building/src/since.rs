@@ -61,15 +61,13 @@ pub struct Since {
     /// What was drawn up and found not to be worth it, and what it had been hoped to bring by the pencil.
     /// It is drawn again when that has become a good deal more.
     tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
-    /// The year in which somebody last thought of a road round a town.
-    rounds: BTreeMap<TownId, i32>,
     /// The year in which its council last thought of a quay.
     quays: BTreeMap<TownId, i32>,
     /// Only the watersides are looked at: the country of the first year of the calendar has its roads, and nobody has laid a line in it.
     only_quays: bool,
     /// The year in which the owners of the lines last thought about what they ask, and how often in it.
     asked: (i32, u8),
-    /// The year in which no line between two towns pays any more. A road round a town changes nothing in that.
+    /// The year in which no line between two towns pays any more.
     settled: i32,
     /// Stretches of road that were made better, by their first link and the kind they became.
     bettered: BTreeSet<(LinkId, WayKindId)>,
@@ -85,7 +83,7 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// Only the quays and docks that old harbours have by then.
     pub fn quays_alone(self) -> Since { Since { only_quays: true, ..self } }
@@ -170,18 +168,11 @@ impl Building {
             self.lay_at_once(look, owner, leg.clone(), why, tray);
         }
         if !legs.is_empty() { return true; }
-        // Where the roads lie between the towns, somebody thinks of those who only pass through.
-        let rounds = {
-            let _step = watch!("ways laid since/lines thought of/round towns");
-            self.rounds_worth_laying(look, since)
-        };
-        let rounds = if rounds.is_empty() {
+        let better = {
             let _step = watch!("ways laid since/lines thought of/worse roads between better ones");
             self.stretches_worth_bettering(look, since)
-        } else {
-            rounds
         };
-        if rounds.is_empty() {
+        if better.is_empty() {
             if since.judged != since.year {
                 since.judged = since.year;
                 if self.give_up_of_old(look, since, tray) { return true; }
@@ -192,7 +183,7 @@ impl Building {
             if !since.next() { since.done = true; }
             return true;
         }
-        for (owner, leg, why) in rounds { self.lay_at_once(look, owner, leg, why, tray); }
+        for (owner, leg, why) in better { self.lay_at_once(look, owner, leg, why, tray); }
         true
     }
 
@@ -287,16 +278,6 @@ impl Building {
             self.close_line(look, tray, &line, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))), true);
         }
         any
-    }
-
-    /// Roads round the towns that would pay in the year that is looked at. Each town thinks of one in ten
-    /// years.
-    fn rounds_worth_laying(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
-        let year = since.year;
-        let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| since.rounds.get(t) != Some(&year)).collect();
-        for t in &towns { since.rounds.insert(*t, year); }
-        let county = since.of_year(&since.roads) == Some(2);
-        towns.par_iter().with_max_len(1).filter_map(|t| self.round_of_old(look, *t).map(|(leg, why)| (if county { Party::State } else { Party::Council(*t) }, leg, why))).collect()
     }
 
     /// The quays, docks and ports that would have paid by the year that is looked at, by the same sum by which a council of any other

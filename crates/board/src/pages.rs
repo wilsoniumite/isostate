@@ -1834,8 +1834,6 @@ pub enum TownWorkWhat {
     Quay,
     /// Rails in the streets.
     Tram,
-    /// A road round the town for those who only pass through.
-    Round,
 }
 
 /// Those of a town who cannot buy their bread, as the overseers found them this week. Stands also where no council does and where the

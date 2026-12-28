@@ -17,7 +17,7 @@ use crate::names::Named;
 use crate::project::{Also, Reckons};
 use crate::traffic::{self, Case, Goes, Takings, Waiting};
 use crate::water::{self, Feeds};
-use crate::{Building, begin, given, prices, roads, round, stretch};
+use crate::{Building, begin, given, prices, roads, stretch};
 use base::*;
 use board::{Gains, Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
@@ -677,7 +677,7 @@ impl Building {
             for i in 0..2 { new.pays[i] += tolls[i]; }
             // A new road goes in between the houses at both of its ends, like the one that is there.
             if is_road && !roads::is_fenced(k) {
-                let among_km = round::houses_along(look, &line.line, line.length_m).iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0;
+                let among_km = roads::houses_along(look, &line.line, line.length_m).iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0;
                 let held = rate.among(hour);
                 for i in 0..2 { new.pays[i] += held[i] * among_km; }
                 new.hours += rate.hours_among * among_km;
