@@ -88,6 +88,7 @@ pub use people::{AtBench, ForHands, Spare};
 pub use books;
 pub use building::{EndOfIt, Layer, Sketch, Thought};
 pub use drawn::{Seen, sketch};
+pub use check::Pledged;
 pub use counts::{Counts, Dwelling, Rows};
 pub use differ::Apart;
 pub use ear::{AtStalls, Coins, Ear, Heard, Lent, Ran, Stall, kind};
