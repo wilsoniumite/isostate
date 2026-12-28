@@ -345,9 +345,10 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
     out
 }
 
-/// The way to a town for somebody who has only the open country to go by.
+/// The way to a town for somebody who has only the open country to go by. Over the sea there is none, and he keeps to the way that he knows:
+/// reckoned as the crow flies a sea of a million kilometres was two hundred and fifty for the pack horse.
 pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
-    let Some(t) = look.board.towns.get(town) else { return f.farms[i].road };
+    let Some(t) = look.board.towns.get(town).filter(|_| !crate::over_sea::parted(f, look, i, town)) else { return f.farms[i].road };
     let km = f.lay.place[i].at.far(t.middle) / 1000.0 * look.given(&CROW_BENDS);
     let open = look.board.rates.open;
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
