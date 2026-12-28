@@ -34,7 +34,7 @@ pub const SHELVES: &[Shelf] = &[
     ]),
     shelf("money", &[
         ("money_base", "purses"), ("money_ready", "purses"), ("money_all", "purses"), ("turns_output", "purses"), ("turns_paid", "payments"), ("paid_all", "payments"), ("still_share", "purses"),
-        ("coin_stuck", "purses"), ("deposits", "banks"), ("lent", "banks"), ("loans_deposits", "banks"), ("bank_notes", "banks"), ("bank_own", "banks"), ("bank_lost", "banks"),
+        ("coin_stuck", "purses"), ("deposits", "banks"), ("savings_shut", "banks"), ("lent", "banks"), ("loans_deposits", "banks"), ("bank_notes", "banks"), ("bank_own", "banks"), ("bank_lost", "banks"),
         ("savings_rate", "banks"), ("loan_rate", "banks"), ("venture_rate", "banks"), ("lent_anew", "payments"), ("banks_open", "banks"), ("banks_lend", "banks"), ("banks_venture", "banks"), ("debt_all", "purses"), ("debt_share", "purses"), ("on_trust", "purses"), ("on_trust_late", "purses"),
     ]),
     shelf("state", &[

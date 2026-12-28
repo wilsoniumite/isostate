@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{Power, ProjectState, Who, WorksLine, WorksState};
+use board::{Door, Power, ProjectState, Who, WorksLine, WorksState};
 use books::Why;
 
 pub(super) const LIST: &[Measure] = &[
@@ -95,6 +95,11 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("banks_open", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |_| true))),
     Measure::new("banks_lend", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[0] > 0.0))),
     Measure::new("banks_venture", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[1] > 0.0))),
+    // Savings that nobody can fetch: what the houses owe whose doors are shut.
+    Measure::new("savings_shut", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| {
+        let owed: f64 = s.board.banks.rows().iter().filter(|b| b.gone.is_none() && b.door == Door::Shut).map(|b| b.owes_savers.to_f64()).sum();
+        put(At::Region, owed as f32);
+    }),
     Measure::new("lent_anew", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
         let coin: f64 = s.board.paid.iter().filter(|l| l.from == Who::Banks && l.to != Who::Banks && l.why == Why::Lent).map(|l| l.coin.to_f64()).sum();
         put(At::Region, (coin * MONTHS_A_YEAR) as f32);

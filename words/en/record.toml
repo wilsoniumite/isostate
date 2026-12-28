@@ -333,7 +333,7 @@
 "measure.on_trust_late" = "Overdue trade credit"
 "tip.measure.on_trust_late" = "The part of what is owed for goods that could not be paid on its day. Nobody lets such a buyer have more until it is."
 "measure.deposits" = "Deposits"
-"tip.measure.deposits" = "What savers have lying at the bank. They can ask for it on any day."
+"tip.measure.deposits" = "What savers have lying at the bank. They can ask for it on any day, as long as the bank is open. Banks keep money with one another as well, and for the whole country that is counted in."
 "measure.lent" = "Lent"
 "tip.measure.lent" = "What borrowers owe the bank."
 "measure.bank_moves" = "Deposits and loans"
@@ -356,6 +356,8 @@
 "tip.measure.banks_lend" = "Open banks that offer secured loans. The interest rate on loans is the average of these alone."
 "measure.banks_venture" = "Banks that make venture loans"
 "tip.measure.banks_venture" = "Open banks that lend on a plan or a plant. The interest rate on venture loans is the average of these alone."
+"measure.savings_shut" = "Savings at closed banks"
+"tip.measure.savings_shut" = "What banks that have closed their doors still owe their savers, other banks among them. Nobody can withdraw it. It is counted in deposits, and in M1."
 "measure.lent_anew" = "New bank loans"
 "tip.measure.lent_anew" = "What all banks together lend out in a year, secured or not, to people, businesses and the state."
 

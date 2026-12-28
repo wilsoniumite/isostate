@@ -395,7 +395,7 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
     "unequal_income", "unequal_wealth", "bought_many", "adds", "plants_shut", "income_dividend", "land_farmed", "land_farmed_share", "ideas_used",
     // Which doors were open is not written down, only what each house asked.
-    "banks_open", "banks_lend", "banks_venture", "lent_anew",
+    "banks_open", "banks_lend", "banks_venture", "lent_anew", "savings_shut",
 ];
 
 /// Which figures a sight tells otherwise than they are written down for a day, each with how many
