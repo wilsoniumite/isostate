@@ -163,3 +163,40 @@ All of the 28 passed, in 104 s
 - D:/WS/isostate-work/scratch/few-markets/pics/post-card.png
 - D:/WS/isostate-work/scratch/few-markets/pics/town-goes-to.png
 - D:/WS/isostate-work/scratch/few-markets-eyes/hall-zoom.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Markets, and what is left of `few_markets`** (24 December 2026; `TOY.md` has the counts). (a) Farmers still go to markets
+  further off than the nearest: the mean way of the whole region goes from 17 to 28 km in five years, and in the small region 19 in 100
+  go further than they would have to, by 24 km (`iso-run towns` says so now). It was thought that gaps in prices
+  which merchants leave open were the cause. They are not: merchants close them now (next entry) and the way is no shorter. What such a tract has
+  left over is next to nothing, some pounds a year of several hundred that it sells, so a small difference decides.
+  (b) New towns hardly grow in their own streets: a post with 20,000 people round it has 2 to 1,000 in the place itself, for
+  rooms are let where they stand, and nobody who deals there thinks of living there. So a post becomes a town seldom.
+  (c) What is bought seldom does not yet draw people to the larger towns. In January 1755 eight of the eighteen markets of the whole
+  region from which people went sent them to a smaller one, the two largest among them.
+  Up to eight homes in ten go in some years, since after the first year many towns lack pottery, lamps, bottles or cloth
+  altogether, and where they go changes from year to year with what is on the stalls. Their hours on the way are in their sum and are not taken off their day.
+  (d) Cottages for a works are rare. Left alone the small region had no works that asked for them in five years. Of weaving sheds set
+  down by hand in the country in four trials 11 asked and one had a row ordered; most of the others were refused because the lane
+  was laid through the yard of the works itself. It leaves the yard on the other side now, and in one of those trials three rows are
+  ordered where there was none (`run --works` lists them). All three stand still at 12 to 34 in 100 done after one to two years: the bills
+  of the first two have grown to 7,000 and 7,800 pounds, where rows of that size are planned at 500 to 800. Nobody has seen anybody
+  live in one. (e) Of rows given up half built 3 of 130 were
+  taken on in four years: with a third of all rooms empty the rest is not worth its cost. (f) People who come along
+  with their land keep their kin on the list of the old town. (g) When a merchant follows his customers his stock follows by cart
+  within a week or two; until then the stalls are empty and people live from their larders.
+  (h) Half of a family's debts on trust ought to go along with the half of it that goes. They stay with those who stay, and as much
+  coin with them. (i) Where a tract changes between two markets that both have landlords those of the new one have it afterwards, as before;
+  only a town without any takes the old ones over. (j) People who move into a post bring nothing to eat: at Winterham
+  up to 81 of 5,500 were hungry in its first year, 72 of them such newcomers. (k) A hall may stand unfinished for years, for want of timber or
+  because the rest is not worth its cost. The market goes on beside it. (l) (Tried anew on 25 December, `first_people`: hands who would come after their customers count now, `towns/founders.rs`, `hands_for`, and they come, `people/along.rs`. Before that:) On new land a post could hardly begin. In the small region
+  some 11,000 to 15,000 people live nearer to each of a handful of villages than to any market, which are more than 60 km off, and
+  have done so for twenty years. The rule asks for people with a room in the village and for two dozen hands there who do not farm,
+  and out there all of them farm. Whether dealers and a smith would come with the market is not asked. (m) No market beyond `FAR_KM` counts
+  for a farm while another is nearer, whatever the sum says. It is still needed: without it the mean way is 48 km after five years instead
+  of 28. A ship is why. With water counted at no less than a cart costs, and without the cut, it is 33 km; with both it is 29 to 30. (n) Bare guesses that are no givens yet: 1.25, 4.0, 0.25, 0.02 and 14 days in
+  `people/journeys.rs`, 800 and 1,500 m in `towns/cottages.rs`, 600 m in `towns/founders.rs`, 400 m in `building/ruins.rs`. (o) Everything
+  that was counted over five and twenty years is one run of luck.

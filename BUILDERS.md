@@ -3,12 +3,14 @@
 You are writing one or two parts of a game called Isolated State. This page is all you
 need to know about how; the design pages you are given say what.
 
+**What to read, before you change anything:** your brief; this page; `treaties/general.md` and the file of your part in `treaties/`, with what it names at its end; the
+`lib.rs` of each crate you change; the page of `open/` on your matter. Then grep `treaties/` and `.claude/reports/` for the names of what you touch. For more there is a table at the head of `HANDOVER.md`.
+
 ## The shape of the whole
 
 Read `crates/board/src/lib.rs` first, then the `lib.rs` of the part you are given. Every
 crate's `lib.rs` is its **door**: what it knows, what it does not know, what it promises.
-The doors were written before anything behind them, by the session that manages this
-work, and they have been type-checked. Everything behind a door is yours.
+Everything behind a door is yours.
 
 ```
 base  facts            numbers, names, chance / what can be made of what
@@ -26,8 +28,8 @@ ui  views  screens  sound  app
 line of it. If you need a system, a memory or a judgement that has no line there, say so in your report
 before you build one of your own.
 
-**`TREATIES.md` settles what falls between two parts.** Read it after the doors. Where it and
-some code disagree, it is right.
+**`treaties/` settles what falls between two parts.** Read `general.md` and the file of your part after the doors; `TREATIES.md` says which
+file is for whom. Where a treaty and some code disagree, the treaty is right.
 
 A crate may use only the crates its `Cargo.toml` names. If you need another, say so in
 your report; do not add it.
@@ -36,7 +38,28 @@ your report; do not add it.
 
 The first draft compiled on 22 December 2026 and lived its first year the same evening. The
 stage now is "it is all there": every piece of the first release becomes a full implementation.
-Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
+Tuning comes after, and nobody begins it by himself (`ROADMAP.md`, which also says what Stella wants of a country's first hundred years: weigh what you do by that).
+
+### Three lanes
+
+Your brief says which one you are in. A change that turns out to belong into another lane goes there, and is not argued away.
+
+| | **A: the same game to the last bit** | **B: a rule of the economy changes** | **C: a plain fault, under some 50 lines** |
+|---|---|---|---|
+| For | a refactor, speed, tidying | whatever changes what anybody decides | a unit, a slip, an order of steps |
+| Who | one agent, one crate or one door | a builder, then a second reader who tries to refute him | whoever merges, or an agent, straight in the merge copy |
+| How long | two hours at the most | cut so that a first useful part is tagged within two hours | |
+| Proof | `tools/alike.sh OLD NEW`, and the smoke tests of that crate. No lives | several kinds of luck against the program it goes into (`tools/lives.sh`, `weigh.py`), by the goals first | one test that fails without it, and `tools/prove.sh` at the merge as in lane B |
+| Smoke tests, all of them | once, at the merge | once before you hand in, once at the merge | once, at the merge |
+| What you say at the end | the three places where you are least sure: whoever merges reads those | the report, with `refuted`, `left` and `missing` | the commit message |
+| How it lands | as a tag `ready/PIECE-N`, several of them together | as a branch, the parts that stand alone as tags before it | at once |
+
+**How a refactor is proven.** OLD and NEW are two programs. Build once before you change anything, copy `target/release/iso-run.exe` into your scratch folder as OLD, and hold every later build against that one; after a merge of `main` build a new OLD from `main` itself.
+The smoke tests go by what they try and not by crate: read the list at the head of `crates/app/src/alone/smoke.rs`, and `iso-run check --only WORD` runs those with that word in their name.
+
+`alike.sh` lives a few small countries for some years, so a slip that shows only after decades gets through: the long lives of the night find it. Whoever moves or splits files goes first and alone in that crate, because moved files clash with every open branch.
+
+### The rules
 
 1. **You may build and run.** You have a copy of the project of your own (a git worktree):
    stay in it, build in it, commit to its branch in small steps with a message that says why.
@@ -62,10 +85,10 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
 7. **Every good, trade, want, law, idea, build, way, crop, herd and map has a small picture.** Whoever adds
    one adds its line to `crates/drawn/pictures.toml`, or the smoke test names what is missing. Mostly
    `"good.new_thing" = "= good.like_it"` is enough.
-8. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch every
-   hour or so, and before your last commit: others finish while you work, and you know best what your
-   side means. A treaty you add has a name and no number, and you leave
-   `world::FORM` alone and say in your report that you changed what is kept: whoever merges gives both numbers. Write scratch files only into a
+8. Commit at least every twenty minutes, one cause to a commit. Merge `main` into your branch when you begin and
+   before your last commit, for you know best what your side means; in between only when `main` has changed a file that you have open.
+   A treaty you add has a name and no number and goes at the end of `TREATIES.md`; what is wrong and stays so goes at the end of `OPEN.md`, one line in the form that stands there. You leave
+   `world::FORM` alone and say in your report that you changed what is kept: whoever merges raises it. Write scratch files only into a
    folder of your own name in the scratch folder (`D:/WS/isostate-work/scratch/`, never on drive C).
    **What is of use to others now does not wait for the rest.** A plain fault that blocks everybody, a quicker way to
    the same history, a tool, a check: put it into a commit of its own that stands on `main` alone, prove it (the smoke tests; and `tools/alike.sh BEFORE AFTER`,
@@ -89,7 +112,7 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
 
 ## What a build costs, and how to keep it cheap
 
-Eight builders share one computer, and most of what its processors did was compiling. Since 24 December 2026
+Some six builders at a time and those who read after them share one computer, and most of what its processors did was compiling. Since 24 December 2026
 `cargo build --release` is the builders' profile (head of the profiles in `Cargo.toml`): only what really is
 another piece of the program is compiled anew. Seconds of the processors, all threads together, for `iso-run`:
 
@@ -110,9 +133,9 @@ another piece of the program is compiled anew. Seconds of the processors, all th
   `--profile shipped` but for a figure of speed (below): each of them is another set of everything, compiled from the start.
 * **Leave `target` where it is** while your piece is not in. What saves the work lies in `target/release/incremental` (some 4 GB).
   After `cargo clean` all of it is built again.
-* **Merge main once an hour and not every time somebody is done.** What others changed has to be compiled in your copy too, and
+* **Do not merge main every time somebody is done** (rule 8). What others changed has to be compiled in your copy too, and
   after an evening's work of others that is nearly everything: 950 and 1,270 seconds for two merges of 24 December.
-* **`iso-run check --all` costs as much as four builds** (1,000 seconds of the processors). While you work run `--only WORD`, and all of them before you hand in.
+* **`iso-run check --all` costs as much as four builds** (1,000 seconds of the processors). While you work run `--only WORD`; when all of them are due says the table of the lanes.
 * **What is dear is a new field** in anything that `World` holds, since all that hold a world are compiled anew
   with it (`world`, `game`, `screens`, `app`). So put the fields that a piece needs in together, and fill them afterwards.
 * **Runs take a seventh longer** than with the program that is shipped (`cargo build --profile shipped -p app`, for
@@ -183,9 +206,9 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term
   that stands on the screen also gets `"tip.<term>"`, one to three plain sentences.
 - **Tell what happens, with its reason,** when it happens: `tray.tell(Happening { .. })`.
-- **Fast.** A year of a grown region (400 towns, 330 goods, 10,000 works, 30,000 groups,
-  60,000 tracts) has to pass in under three seconds on eight cores: about 8 milliseconds a
-  day for everything. Touch only who has their turn. Keep dense tables; allocate little.
+- **Fast, and also after a hundred years.** On eight cores a year of a small region (five towns or so, 200,000 to 400,000 people) should pass in three seconds, about 8
+  milliseconds a day for everything, and one of a grown country (75 towns, 3 million people in some 6,000 groups, 15,000 works, 90,000 tracts) in half a minute (`SPEED.md`).
+  Touch only who has their turn. Keep dense tables; allocate little. Never go through a list for one row if the list grows with the years: what follows from last night's board is worked out once a night.
 
 ## What the wares are counted in
 
@@ -203,7 +226,7 @@ stores of its own town. A merchant who buys elsewhere keeps a purse and a store 
 and moves coin and loads between his own.
 
 Farms are `Party::Farms(town)`: one purse and barn for the farm that hires, in each town, while
-families work a part of every tract for themselves and have what it bears (`OWNGROUND.md`);
+families work a part of every tract for themselves and have what it bears (design page 14, *Ground of one's own*);
 `fields` decides tract by tract. Works belong to firms; firms, farms and banks belong to
 groups through `Terms::Owned`. Something being built has a purse and a yard of its own,
 `Party::Project`. New parties ask for a purse with `BookAct::Open` and can act from the day

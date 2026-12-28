@@ -9,20 +9,21 @@ idea and write it anew, 39 lift as it is, 9 are missing in the new one, 18 need 
 
 | Page | Read it for |
 |---|---|
-| [The case against the new](the-case-against-the-new.md) | the strongest argument against the new design. **Start here** |
-| [The case against lifting](the-case-against-lifting.md) | what should stay behind, and a short list of what should come |
+| [The case against the new](../archive/comparison/the-case-against-the-new.md) | the strongest argument against the new design |
+| [The case against lifting](../archive/comparison/the-case-against-lifting.md) | what should stay behind, and a short list of what should come |
 | [The economy](economy.md) | every way the old one broke, and whether the new one would |
-| [Speed](speed.md) | what the old game measured, and four changes to make early |
+| [Speed](../archive/comparison/speed.md) | what the old game measured, and four changes to make early |
 | [People and towns](people-and-towns.md) | groups, farms, woods, houses |
 | [Ground and ways](ground-and-ways.md) | roads, railways, bridges, and twelve small landscapes to try them on |
 | [Planet](planet.md) | what makes the old planets good, and five warnings |
 | [Numbers of goods](numbers-goods.md), [numbers of the world](numbers-world.md) | what to replace, with the tables in `numbers/` |
-| [What was taken over](taken-over.md) | each row of the two tables, taken or not, and why |
-| [Matter](matter.md) | elements to goods, and the thirty real things to check against |
+| [What was taken over](../archive/comparison/taken-over.md) | each row of the two tables, taken or not, and why |
+| [Matter](../archive/comparison/matter.md) | elements to goods, and the thirty real things to check against |
 | [The look and the assets](look-and-assets.md) | how the drawings come over; all 454 in [assets.csv](assets.csv) |
-| [Screens and wishes](screens-and-wishes.md) | what the old screens had, and wishes that are not in the design pages |
+| [Screens and wishes](../archive/comparison/screens-and-wishes.md) | what the old screens had, and wishes that are not in the design pages |
 
-The five walks through the new code are in [../walks](../walks/a-loaf.md).
+The five walks through the new code are in [archive/walks](../archive/walks/a-loaf.md). What nearly nobody opened any more went to `archive/` on 28 December 2026;
+[reading/](reading/README.md), what real sources say, is what most builders come here for.
 
 ## What the managing session makes of it
 

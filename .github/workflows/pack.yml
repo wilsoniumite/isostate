@@ -32,7 +32,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
-      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md); the two marks behind it are of what is told and may be alike there too.
+      # Windows and Linux. A Mac has another mark for the same figures (open/screens.md); the two marks behind it are of what is told and may be alike there too.
       - run: target/shipped/iso-run.exe check --all
       - run: target/shipped/iso-run.exe run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
       - run: cut -d, -f1,3-16 target/year.csv
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: target/packed/*.zip, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
-      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md); the two marks behind it are of what is told and may be alike there too.
+      # Windows and Linux. A Mac has another mark for the same figures (open/screens.md); the two marks behind it are of what is told and may be alike there too.
       - run: target/packed/iso-run check --all
       - run: target/packed/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
       - run: cut -d, -f1,3-16 target/year.csv
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: target/packed/*.tar.gz, if-no-files-found: error, retention-days: 14 }
       # Does it live there at all, and is a planet the same planet on every system? The figures have to be alike on all three, and the mark on
-      # Windows and Linux. A Mac has another mark for the same figures (OPEN.md); the two marks behind it are of what is told and may be alike there too.
+      # Windows and Linux. A Mac has another mark for the same figures (open/screens.md); the two marks behind it are of what is told and may be alike there too.
       - run: target/shipped/iso-run check --all
       - run: target/shipped/iso-run run --quick --number 7 --cut 120,160 --before 0 --to 1751 --marks --shelf target/shelf --out target/year.csv
       - run: cut -d, -f1,3-16 target/year.csv

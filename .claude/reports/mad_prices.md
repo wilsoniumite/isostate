@@ -88,3 +88,20 @@ D:/WS/isostate-work/copies/mad-prices
 **eyes**
 
 None
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **A horse at a mad price** (26 December, `mad_prices`; a horse cost 618,791 pounds in Stella's country of 1826). Six causes, each by itself no small thing: farms that looked for one more horse offered none of
+  theirs at any price; nineteen of twenty foals were killed for the hide, because all teams that could be had out of a yard counted as unsold; the old country had a third too few mares; feed and teams were
+  held at 1.7 times the price of the day; a coach's horse was worth what coaches cost, which is their horses; and drills and hoes could be drawn by horses alone, so a horse was worth the spade beside ten thousand
+  oxen at six pounds. A seventh of the same kind for all that works mend with: they bid so many times the price of the day. Her region lived again from 1750 (planet 1, whole, some 800,000 people), before and
+  after: a head used 2.40 and 3.87 in 1764 and 2.14 and 3.75 in 1767, at the first day's prices; prices stood at 6.6 and 2.5 times those; 904,000 and 993,000 people. Small regions of planets 5 and 7 to the end of
+  1756 under lucks 2 and 5: homes used 3.92, 4.08, 4.05 and 3.91 before, 4.18, 4.22, 4.33 and 4.11 after. `iso-run coin` prints for each year what stands dearest beside its cost, a horse, an ox, hay, a cart, a tonne to the next town and the works that run. Weak or left:
+
+  - The alarm of `iso-run coin` still finds one: rock salt stood in Eelbridge (planet 5, luck 1) for 18 months at 454 times its cost, and china clay goes for 500 to 600 times its cost in single years on planet 7 with luck 2. A works that has
+    all but one small thing for a run gives what the whole run leaves over for that thing (`works/market_day.rs`, `holds_up`), which is true for one week and is told to the country as the price. Nobody asked yet why no one digs them.
+  - Salt stands at 100 to 180 times its cost in Stella's region from the sixties on, and is sold by the sixty tonnes a month: nobody makes enough of it. That is a want and no crumb, and was not looked into.
+
+  - The alarm of `iso-run check` lives two years, and the old program passes it: it took a dozen years to run away. In long lives `iso-run coin` says at the end what stood so for a year. The memory of prices has a test of its own (`world/wares.rs`).

@@ -172,3 +172,23 @@ At 271c78c itself: All of the 21 passed, in 109 s (check-last.txt)
 - D:/WS/isostate-work/scratch/true-bills-eyes/pics/fin-card140.png (ditches with nothing hidden, money merged)
 - D:/WS/isostate-work/scratch/true-bills-eyes/pics/fin-card94.png
 - D:/WS/isostate-work/scratch/true-bills-eyes/pics/fin-town.png (town card with Getting about, money merged)
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **True bills (24 December 2026, `building/src/unforeseen.rs`).** (a) No source was read for mills and mines: they have the
+  error of the lines, and half of it for what stands on ground that one can walk over (MILLS_SURER, a guess). (b) Only the work
+  grows. That land and law cost more than was thought, and that a line takes in less, is not drawn; what goes by it comes out by
+  itself. (c) What was thought and what it came to differ by more than the hidden error where builders bid against one another
+  for the last nails: in two years of the small region 430 purchases of large works stood above three times the usual price,
+  15,000 pounds for what usually costs 1,800. A builder gives up to a week of standing still for a crumb, and a founder who
+  expects 160,000 pounds a year of a workshop of 77 loses 3,000 with each week. The rule holds; what founders expect does not.
+
+* **Who lives along a line (24 December 2026).** In the small region the landed have hardly any coin and those with coin hold
+  hardly any ground: of those who could have put coin into one road the largest held 2.9 of 100 of the fields of its town. So no
+  line was seen built for their sake alone. They were seen to pay: 894 and 177 pounds of a list of 31,000, which was not filled.
+  Merchants were asked 209 times in two trials and gave nothing. They reckon by what goes between the two towns now, and in a
+  trial, where everything can be had everywhere, that is next to nothing; in a region left alone it is some tens of tonnes a
+  month, and there no line got as far as a list. With a hundred times the gain they paid as they should. Works, which gain as
+  much by cheaper coal and carting, are not asked. Travellers' savings are in `Gains::person`, and nobody counts them yet.

@@ -39,12 +39,12 @@ not right yet:
   to 1800. But a head makes no more by then than at the beginning. Most of the reason was found on 25 December 2026 and is being mended.
 - **There are dearths,** though far fewer since 0.15.
 - **Hardly anything large is built** in a country left to itself: no railway or canal. A house in town takes a year and a half, for want of doors and window glass.
-- **No number has been fitted.** First every piece has to be there ([`ROADMAP.md`](ROADMAP.md) keeps the list). Prices halve in one country and rise fivefold in another, by how much silver lies in the ground.
+- **No number has been fitted.** First every piece has to be there and has to be seen at work ([`ROADMAP.md`](ROADMAP.md) says what comes next, [`open/`](open/FIRST.md) all that is known to be wrong). Prices halve in one country and rise fivefold in another, by how much silver lies in the ground.
 - **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
   what they could. Within a quarter of a year half and more of them stand idle. Nobody has played from 1750 through to them yet.
 - **Mac and Linux** pass every test, and nobody has played on either.
-- **It is slow.** A year of a whole region takes about half a minute at full speed, and one of a smaller
-  region several times less.
+- **It is slow, and gets slower.** A year of a whole region takes about half a minute at full speed at the beginning and several minutes after a
+  hundred years; one of a smaller region takes several times less.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it
@@ -90,8 +90,8 @@ pictures of it and tries single parts alone. Each command explains itself with `
 build the program and print one line for each of some fifty things that have to work: a planet, a region
 from each of the three starts and one of 1900, a world and a game put away and taken up again, one thread
 against eight, books that add up to the penny, a railway, a flood, a school, two pictures, every piece and every sound.
-Four copies of the program share them, the longest first. Once it is built that takes six minutes on a computer with 24
-threads that has nothing else to do, and up to twenty where others are at work; `./smoke.sh picture` runs only those with that word in their
+Four copies of the program share them, the longest first. Once it is built that takes four to nine minutes on 24 threads, and
+twenty and more on a computer that is full of other work; `./smoke.sh picture` runs only those with that word in their
 name. `cargo test --release` goes through the same list, one after another. None of them asks how
 the economy fares.
 
@@ -108,7 +108,7 @@ what to change next, stands in `SPEED.md`.
 system and make a folder and an archive in `target/packed`: the game, how to start it, the credits,
 and the licence of every library in it (`packing/licences.py`, which needs Python 3). With `-Planets`
 or `--planets` the ten ready planets are made and put beside the program, so that a first game begins
-at once; the archive is then some 2.6 GB. `.github/workflows/pack.yml` would build all three when
+at once; the archive is then some 2.6 GB. `.github/workflows/pack.yml` builds and tries all three when
 somebody presses its button. Nothing is signed.
 
 The planets on the first page are listed in `crates/screens/src/ready.rs`, with pictures in
@@ -147,6 +147,9 @@ the log and a file for every fault are there too.
 | `crates/` | The program, one folder for each part |
 | `facts/` | Everything the world is made of and everything given about people: goods, recipes, ideas, laws, ways, crops. One more of anything is one more entry here |
 | `words/en/` | Every word the player reads. No sentence stands in the code |
+| `treaties/`, `open/` | What the parts have agreed; what is wrong or missing |
+| `comparison/` | What real sources say (`reading/`, `numbers/`), and the earlier version beside this one |
+| `archive/` | Pages that are done with |
 | `saves/trials/` | What `iso-run` has made. Can be thrown away |
 
 The parts, from the ground up. Each may use only those before it:
@@ -175,10 +178,11 @@ ui  views  screens  sound  app
 3. `crates/board/src/lib.rs`: how nine parts work together without knowing each other.
 4. The `lib.rs` of any part. It is the part's door: what it knows, what it does not know,
    and what it promises.
-5. `TREATIES.md`: what was settled between two parts. Where the code disagrees, it is wrong.
+5. `TREATIES.md` and the folder `treaties/`: what was settled between two parts. Where the code disagrees, it is wrong.
+6. `open/FIRST.md`: what stands most in the way of a good country, and `open/` for all the rest that is known to be wrong.
 
 Whoever is going to write something also reads `BUILDERS.md`, and for the facts
-`facts/README.md`.
+`facts/README.md`. `HANDOVER.md` begins with a table of what to read for which work.
 
 | To change | Go to |
 |---|---|

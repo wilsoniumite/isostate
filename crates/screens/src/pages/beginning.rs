@@ -47,7 +47,7 @@ impl Choices {
 const AFTER_TODAY: &str = "knowing::given::AFTER_TODAY";
 
 /// From this year on a country opens well and comes apart within two years: known, and not mended yet
-/// (`OPEN.md`, "A later beginning"). Whoever chooses one should know it before he waits for it. This line goes when
+/// (`open/later-starts.md`). Whoever chooses one should know it before he waits for it. This line goes when
 /// that is mended.
 const DOES_NOT_HOLD_FROM: i32 = 1890;
 
