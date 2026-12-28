@@ -62,7 +62,8 @@ fn like(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
             // A thing to keep for years is paid for otherwise.
             if o.lasts_years > 0.0 || *other == good { continue; }
             let Some(l) = line(look, town, all.ware(Ware::Good(*other))) else { continue };
-            let (Some(price), Some((_, gives))) = (l.price, o.serves.iter().find(|s| s.0 == *want)) else { continue };
+            // What it goes for these weeks and not the last mark: the last basket of last year's apples was sold for thousands a tonne.
+            let (Some(price), Some((_, gives))) = (l.going.or(l.price), o.serves.iter().find(|s| s.0 == *want)) else { continue };
             // A little of what has only just come to market counts as well.
             let sold = l.sold.to_f64() + 1e-6;
             paid += price.to_f64() * sold;
