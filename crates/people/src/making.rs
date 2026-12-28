@@ -250,17 +250,16 @@ impl Bench {
         out
     }
 
-    /// What they had made of something else is sold here too.
+    /// Theirs does the same, or both have stopped and sell what is left. What they had made of something else is sold here too.
     fn takes_in(&mut self, theirs: Bench) {
-        let same = matches!((self.steps.first(), theirs.steps.first()), (Some(a), Some(b)) if a.recipe == b.recipe);
-        if same { self.adds(&theirs); }
+        self.adds(&theirs);
         self.goods = self.goods.or(&theirs.goods);
         for o in theirs.outs {
             match self.outs.iter_mut().find(|x| x.good == o.good) {
                 Some(x) => {
                     let Made { stock, ready, sold, pace, good: _, ask: _, floor: _ } = x;
                     for (x, y) in [(stock, o.stock), (ready, o.ready), (sold, o.sold)] { *x += y; }
-                    *pace += if same { o.pace } else { 0.0 };
+                    *pace += o.pace;
                 }
                 None => self.outs.push(o),
             }
