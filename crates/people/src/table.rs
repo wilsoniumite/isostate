@@ -20,7 +20,7 @@ const YEARS: usize = 3;
 
 /// Measures a head of one good in each year; and the sum of what it cost in so many weeks of it. One that was first had in
 /// spring has no price of the winter before.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct Had { good: GoodId, much: [f32; YEARS], cost: [f32; YEARS], weeks: [u8; YEARS] }
 
 impl Had {
@@ -29,7 +29,7 @@ impl Had {
     fn price(&self, year: usize) -> f32 { if self.weeks[year] > 0 { self.cost[year] / f32::from(self.weeks[year]) } else { 0.0 } }
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Table {
     /// By good.
     had: Vec<Had>,

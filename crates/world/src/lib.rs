@@ -290,6 +290,8 @@ impl World {
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Every way by which a good could be made for sale in a town and what stops it, and how it stands with the benches there.
     pub fn ways_to(&self, town: TownId, good: GoodId) -> Vec<works::unmade::Way> { self.parts.works.ways_to(&look!(self), town, good) }
+    /// Whether groups of households that are cut in two and joined again have what they had ([`people::People::cut_and_joined`]).
+    pub fn groups_cut_and_joined(&self) -> Result<[usize; 2], Vec<String>> { self.parts.people.cut_and_joined(&look!(self)) }
     /// What waits for what tonight, at the benches, in the works and on the sites.
     pub fn benches_wait(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.parts.people.waiting(town) }
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }

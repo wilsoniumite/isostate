@@ -74,7 +74,7 @@ pub(crate) struct Sums {
 }
 
 /// What is true of one of them, taken all in all: how well he lives, how much of his trade he has. With twice the people it is the same.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Means {
     /// How much of the trade its people have, 0 to 1, and which share of the women and of
     /// the men have learnt it at all.
@@ -302,6 +302,33 @@ impl Sums {
         for (x, y) in heals.iter_mut().zip(&t.heals) { *x += y; }
         *last_coin += t.last_coin;
         week.joins(&t.week);
+    }
+
+    /// Everything in it that can be counted, under its name: for whoever holds two groups against the one that they were.
+    pub fn counts(&self) -> Vec<(&'static str, f64)> {
+        let Sums {
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
+            last_coin, week, income, rent, taken, carried_t, places,
+        } = self;
+        let all = |of: &[f32]| of.iter().map(|x| *x as f64).sum::<f64>();
+        let want = |of: fn(&WantNow) -> f32| wants.iter().map(|w| of(w) as f64).sum::<f64>();
+        let bench: [f64; 17] = benches.iter().fold([0.0; 17], |s, b| { let b = b.counts_up(); std::array::from_fn(|n| s[n] + b[n]) });
+        let mut out = vec![
+            ("wants: heads", want(|w| w.heads)), ("wants: plan", want(|w| w.plan)), ("wants: base", want(|w| w.base)), ("wants: least", want(|w| w.least)), ("wants: had", want(|w| w.had)),
+            ("wants: fresh", want(|w| w.fresh)), ("wants: coin", want(|w| w.coin)), ("wants: aside", want(|w| w.aside)), ("wants: free", want(|w| w.free)),
+            ("slots", slots.iter().map(|s| (s.need + s.got) as f64).sum()),
+            ("hours", all(&[able.own, able.other, able.kitchen, able.house])), ("hands", able.hands as f64),
+            ("hours on their own ground", own.work.iter().map(|w| w.1 as f64).sum()), ("corn to spare", all(&[own.over, own.beyond])),
+            ("own houses", all(&roofs.farm) + all(&roofs.street)), ("the house they raise", all(&[roofs.wants, roofs.raises, roofs.put_in, roofs.mends, roofs.of_masons])),
+            ("without a room", all(&[roofs.lodged, roofs.out])), ("paid off on houses", roofs.pays_off as f64),
+            ("rooms", *rooms as f64), ("rooms that last", *lasting as f64), ("rooms rented", all(leased)), ("mouths", *mouths as f64), ("hours spared", *spared as f64), ("help bought", *helped as f64),
+            ("what heals", all(heals)), ("tobacco", *smokes as f64), ("school needed", all(school_need)), ("school had", all(school_had)), ("months at a university", *places as f64),
+            ("paid to the carrier", *freight as f64), ("tonnes carried", *carried_t as f64), ("means to spend", *spends as f64), ("drawer", *drawer as f64),
+            ("coin", last_coin.to_f64()), ("the week's coin", (week.came.iter().copied().sum::<Coin>() + week.stuff + week.rent + week.gave).to_f64()), ("income", all(income)), ("rent", *rent as f64), ("taken", *taken as f64),
+        ];
+        const BENCH: [&str; 17] = ["bench: seats", "bench: hours", "bench: the week", "wished hours", "meant hours", "means", "hopes", "first lot", "brought", "sat", "worked", "stuff used", "takings", "finished goods", "held ready", "sold", "pace"];
+        out.extend(BENCH.into_iter().zip(bench));
+        out
     }
 
     /// So large a part of what it is used to live on goes with those who leave, of these kinds

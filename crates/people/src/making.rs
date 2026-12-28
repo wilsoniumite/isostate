@@ -229,6 +229,11 @@ impl Bench {
             *pace *= share;
         }
     }
+    /// What can be counted at it, for whoever holds two groups against one ([`crate::memory::Sums::counts`]).
+    pub fn counts_up(&self) -> [f64; 17] {
+        let sum = |of: fn(&Made) -> f64| self.outs.iter().map(of).sum::<f64>();
+        [self.seats, self.hours, self.week, self.full, self.meant, self.means, self.hopes, self.lot, self.brought, self.sat, self.spent, self.used, self.took.to_f64(), sum(|o| o.stock.to_f64()), sum(|o| o.ready.to_f64()), sum(|o| o.sold.to_f64()), sum(|o| o.pace)]
+    }
     /// Answers to what was begun at it go to those who began it, and these have left them.
     pub fn leaves_what_is_begun(&mut self) { for s in &mut self.steps { s.pending = 0.0; } }
 

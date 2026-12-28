@@ -48,6 +48,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
     Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
     Smoke { name: "whoever cannot buy bread is fed by the parish, and by nobody where the law says so", run: a_parish },
+    Smoke { name: "a group of households that is cut in two and joined again has what it had, and so have two that become one", run: cut_and_joined },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
@@ -860,6 +861,19 @@ fn a_parish() -> Result<String, String> {
     let begs = world.board().councils[town].poor;
     let line = format!("{:.0} people without bread, {:.0} of them fed for {:.2} pounds a week; under the other law {:.0} without and {:.0} fed", fed.lacks, fed.fed, fed.gives.to_f64(), begs.lacks, begs.fed);
     if fed.fed > 0.0 && fed.gives.is_some() && begs.fed <= 0.0 { Ok(line) } else { Err(line) }
+}
+
+/// People pass from group to group all the time: they move, take up another trade, go along with their land, and small groups move in with others. Whatever is not
+/// told of them on such a day is lost, and nobody sees it. So in a country that has lived for three weeks every group is cut in two and joined again.
+fn cut_and_joined() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 21, &setup)?;
+    match world.groups_cut_and_joined() {
+        Ok([0, _] | [_, 0]) => Err("there was nobody to try it with".to_string()),
+        Ok([cut, moved]) => Ok(format!("{cut} groups cut in two and joined, {moved} moved in with others")),
+        Err(faults) => Err(format!("{} counts are not what they were\n{}", faults.len(), faults[..faults.len().min(12)].join("\n"))),
+    }
 }
 
 /// A market is begun by hand in the village that has it furthest, and given up again. Nobody has

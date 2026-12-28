@@ -34,6 +34,7 @@ const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
 struct Part { pass: Pass, goes: Goes, share: f64 }
 
 /// What those who go have been so far and have at home, for a group that begins with them or takes them in.
+#[derive(Clone)]
 struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, known_since: Day }
 
 impl People {
@@ -187,6 +188,56 @@ impl Group {
         // What was bought on trust is owed by those who stay, and so much coin was left with them. But
         // everybody knows how long these have been in trade.
         self.holds.trust.since = known_since;
+    }
+}
+
+/// Of two lists of what can be counted, whatever is no longer what it was.
+fn apart(which: &str, was: &[(&'static str, f64)], is: &[(&'static str, f64)], out: &mut Vec<String>) {
+    for ((what, was), (_, is)) in was.iter().zip(is) {
+        if (was - is).abs() > 1e-4 * was.abs() + 1e-2 { out.push(format!("{which}: {what} was {was:.3} and is {is:.3}")); }
+    }
+}
+
+impl People {
+    /// Cuts every group in two and joins it again, and lets the smallest of every town move in with others, all in a copy in which nobody lives. Says how
+    /// many there were of each, or what there is less or more of afterwards. For `iso-run check`.
+    pub fn cut_and_joined(&self, look: &Look) -> Result<[usize; 2], Vec<String>> {
+        let kit = Kit::new(look.facts, look.givens);
+        let (mut me, mut faults, mut cut, mut moved) = (self.clone(), Vec::new(), 0, 0);
+        for g in me.towns.iter_mut().flat_map(|t| &mut t.groups) {
+            let (which, was, like) = (format!("group {}", g.id.0), g.sums.counts(), g.means.clone());
+            let goes = g.gives(0.3);
+            let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
+            new.goes_on_as(goes.clone(), true);
+            let both: Vec<_> = g.sums.counts().into_iter().zip(new.sums.counts()).map(|(a, b)| (a.0, a.1 + b.1)).collect();
+            apart(&format!("{which} and those who left it"), &was, &both, &mut faults);
+            g.goes_on_as(goes, false);
+            apart(&format!("{which}, cut in two and joined"), &was, &g.sums.counts(), &mut faults);
+            g.means.joins(&like, 0.3, 0.2, look.given(&crate::given::HUNGRY_UNDER) as f32);
+            if g.means != like { faults.push(format!("{which} is no longer what it was when people like its own have joined it")); }
+            cut += 1;
+        }
+        // Everybody together: what goes by the head, and what each of them is.
+        let all = |me: &People| -> Vec<(&'static str, f64)> {
+            let mut out: Vec<(&'static str, f64)> = Vec::new();
+            for g in me.towns.iter().flat_map(|t| &t.groups) {
+                let (heads, m) = (g.heads() as f64, &g.means);
+                let each = [("women", g.women() as f64), ("men", g.men() as f64), ("children", g.children() as f64), ("wives", g.wed() as f64)];
+                let mean = [("how well they live", m.life), ("how well they are used to live", m.usual), ("their childhood", m.childhood), ("what they eat", m.body), ("their school", m.school)];
+                let these = g.sums.counts().into_iter().chain(each).chain(mean.map(|(what, n)| (what, n as f64 * heads)));
+                if out.is_empty() { out = these.collect(); } else { for (all, this) in out.iter_mut().zip(these) { all.1 += this.1; } }
+            }
+            out
+        };
+        for t in 0..self.towns.len() {
+            let Some(id) = me.towns[t].groups.iter().filter(|g| g.grown_ups() > 0).min_by_key(|g| (g.grown_ups(), g.id)).map(|g| g.id) else { continue };
+            let was = all(&me);
+            me.fold(look, id, &mut Tray::new());
+            if me.now(id) == id { continue; }
+            apart(&format!("group {} moved in with {}", id.0, me.now(id).0), &was, &all(&me), &mut faults);
+            moved += 1;
+        }
+        if faults.is_empty() { Ok([cut, moved]) } else { Err(faults) }
     }
 }
 
