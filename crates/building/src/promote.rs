@@ -26,8 +26,26 @@ use land::SiteUse;
 use serde::{Deserialize, Serialize};
 use ways::{LineAsk, LinePlan, Rate};
 
+/// TRIAL ONLY: a country put away before what was learnt was kept by steepness is read all the same, without what had been learnt.
+fn old_form() -> bool { std::env::var_os("ISO_OLD_FORM").is_some() }
+pub fn over_or_old<'de, D: serde::Deserializer<'de>>(from: D) -> Result<std::collections::BTreeMap<(WayKindId, u8), Beside>, D::Error> {
+    if !old_form() { return Deserialize::deserialize(from); }
+    let _: std::collections::BTreeMap<WayKindId, (f32, f32, bool)> = Deserialize::deserialize(from)?;
+    Ok(Default::default())
+}
+impl<'de> Deserialize<'de> for Looked {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Looked, D::Error> {
+        if old_form() {
+            let (asked, end, _, _): (Answered, EndOfIt, f32, f32) = Deserialize::deserialize(from)?;
+            return Ok(Looked { asked, end, steep: 0, cubes: 0.0 });
+        }
+        let (asked, end, steep, cubes) = Deserialize::deserialize(from)?;
+        Ok(Looked { asked, end, steep, cubes })
+    }
+}
+
 /// What came of looking for a line.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Looked {
     /// By the pencil: what it was hoped to bring in all the years one reckons with, beside what it
     /// was thought to cost.
