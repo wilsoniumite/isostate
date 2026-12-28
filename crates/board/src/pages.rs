@@ -1065,7 +1065,7 @@ pub struct HoldLine {
 pub struct ToFarm {
     /// Pounds for the beasts and the seed that belong to a hectare of what families hold here.
     pub stock: f32,
-    /// Pounds a year that a hectare has brought them lately, those for its rent, and the hours of hands that it has asked for.
+    /// Pounds a year that a hectare has brought them lately, those for its rent, and the hours of hands that they have given it for that.
     pub brings: f32,
     pub rent: f32,
     pub hours: f32,

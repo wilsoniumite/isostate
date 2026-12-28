@@ -71,6 +71,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
     let grown = g.grown_ups();
     let heads = g.heads().max(1);
     let mut kids = std::mem::take(&mut g.kids);
+    let farm = if g.kind.lives == LivesOn::Land && g.kind.trade.is_none() { crate::farms::heirs(ctx, g, &kids) } else { 0.0 };
     // Where the young of this family would go with each trade. Looked up once.
     let mut elsewhere: Vec<(TradeId, Option<(TownId, f64)>)> = Vec::new();
     for (i, k) in kids.iter_mut().enumerate() {
@@ -105,7 +106,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         }
         town.counted.add(Turn::Wed, wed as f64);
         town.married(wed as f64, wed as f64 * age);
-        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.sums.income, grown, luck.nth(100 + i));
+        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.sums.income, grown, farm, luck.nth(100 + i));
         g.sent_out(trade, n);
         // Whoever goes away for good goes on this day more than on any other.
         let far = trade.and_then(|t| {

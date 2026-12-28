@@ -218,6 +218,8 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
     // What one family has to send somebody away with. Families of one group differ: where the mean
     // could just pay, half of them can.
     let spare = can_spare(ctx, g) / g.homes().max(1e-6);
+    // Children of farmers would have a farm where others are hired.
+    let farm = if g.kind.lives == LivesOn::Land && g.kind.trade.is_none() { crate::farms::at_home(ctx, town, g) } else { 1.0 };
     let all: Vec<[Way; 2]> = (0..ctx.kit.trades.len())
         .map(|t| {
             let kit = &ctx.kit.trades[t];
@@ -234,7 +236,7 @@ fn draws(ctx: &Ctx, town: &Town, g: &Group, age: f64, school: f64) -> Vec<Draw> 
             if !schooled { ways[1] = Way::default(); }
             let times = if ours {
                 // They grew up beside it: half learnt, and known to whoever hires.
-                1.0 + ctx.given(&FOLLOWS)
+                (1.0 + ctx.given(&FOLLOWS)) * farm
             } else if (!town.times.trade_open || town.times.union >= 2.0) && ctx.look.facts.trades[TradeId::new(t)].asks_a_master() {
                 ctx.given(&KEPT_OUT)
             } else {
@@ -350,8 +352,9 @@ fn take_up(ctx: &Ctx, town: &Town, g: &mut Group, kid: Kid, nth: i64, out: &mut 
 }
 
 /// How somebody lives who leaves home with a trade. The children of owners stay owners as
-/// long as there is enough for them; the more of them there are, the more go to work.
-pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, income: [f32; 5], grown: u32, luck: Chance) -> (LivesOn, Option<TradeId>) {
+/// long as there is enough for them; the more of them there are, the more go to work. `farm` is how likely one that stays on the land has a farm there ([`crate::farms::heirs`]).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, income: [f32; 5], grown: u32, farm: f64, luck: Chance) -> (LivesOn, Option<TradeId>) {
     if matches!(from.lives, LivesOn::Property | LivesOn::Business) {
         let owned = (income[RENTS] + income[SHARES]) as f64;
         // Divided among them and those who come after.
@@ -362,11 +365,7 @@ pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, inc
         }
     }
     // And so do the children of a farm, as long as it can be divided. The others hire out.
-    if from.lives == LivesOn::Land && from.trade.is_none() && Some(trade) == ctx.kit.field {
-        let each = income[SALES] as f64 / (grown as f64 / 2.0 + 1.0) * 0.5;
-        let pay = couple(ctx, town, trade.index()).max(1e-9);
-        if luck.happens(each / (each + pay)) { return (LivesOn::Land, None); }
-    }
+    if from.lives == LivesOn::Land && from.trade.is_none() && Some(trade) == ctx.kit.field && luck.happens(farm) { return (LivesOn::Land, None); }
     (ctx.kit.lives(Some(trade)), Some(trade))
 }
 
