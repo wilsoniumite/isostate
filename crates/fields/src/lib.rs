@@ -244,7 +244,7 @@ impl Fields {
             tf.prices = old.prices.clone();
             (tf.keeps, tf.lies, tf.crowd, tf.fetches, tf.made_too) = (old.keeps.clone(), old.lies.clone(), old.crowd.clone(), old.fetches.clone(), old.made_too.clone());
             tf.comes = old.comes.clone();
-            tf.pays = old.pays.clone();
+            (tf.pays, tf.feeds) = (old.pays.clone(), old.feeds.clone());
             tf.on_foot = old.on_foot.clone();
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());

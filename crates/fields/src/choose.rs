@@ -690,7 +690,12 @@ impl Eye<'_> {
         one.work = herd.hours as f64 * hour;
         let (eats, grass) = (herd.eats_with(rears) as f64, herd.grass as f64);
         let hay_t = eats * grass * p.winter as f64 * (1.0 - self.look.given(&FOGGAGE)) * (1.0 - gate.tf.winters.moves());
-        let (hay, corn) = (hay_t * gate.hay_t, eats * (1.0 - grass) * gate.corn_t);
+        // On grass alone it would leave him less. He gives it corn where that costs less than he would lose, and else he goes without.
+        let corn = if herd.shed { eats * (1.0 - grass) * gate.corn_t } else {
+            let [loses, pays] = crate::feed::without_corn(self.look, herd, eats, gate.corn_t, sold.max(0.0), living, young.max(0.0));
+            pays.min(loses)
+        };
+        let hay = hay_t * gate.hay_t;
         let waits = self.patience * gate.tf.price(herd.good) * (1.0 + 0.5 * herd.born as f64 * rears as f64);
         one.cost = one.work + hay + corn + waits;
         Some(Beast { all: one, brings: [living, young], hay, corn, waits, eats, hay_t, fit })

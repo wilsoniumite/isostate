@@ -92,6 +92,8 @@ pub struct TownFarm {
     pub lent: f32,
     /// By herd that lives on corn: the part of it that is worth its feed at today's prices.
     pub pays: Vec<f32>,
+    /// By herd that lives on grass and corn: the part of its corn that is worth what it costs ([`crate::feed::without_corn`]).
+    pub feeds: Vec<f32>,
     /// By herd: which part of the beasts that are parted with goes to market on its feet. The others are killed in the yard.
     pub on_foot: Vec<f32>,
     /// By herd: the part of the young that is brought up and not killed in its first weeks.
@@ -312,6 +314,7 @@ impl TownFarm {
             seed_at: vec![0.0; lay.goods.len()],
             stands: vec![0.0; lay.crops.len()],
             pays: vec![1.0; lay.herds.len()],
+            feeds: vec![1.0; lay.herds.len()],
             comes: vec![u16::MAX; lay.goods.len()],
             gate: vec![0.0; lay.goods.len()],
             went: vec![[0.0; 2]; lay.goods.len()],
@@ -649,6 +652,12 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let fed = if d.corn > 0.0 { of_it / d.corn } else { 0.0 };
     let hay = serve(tf, &lay.rough, d.hay, &mut eaten);
     let corn = fed + (1.0 - fed) * serve(tf, &lay.corn, d.corn * (1.0 - fed), &mut eaten);
+    // What the beasts of the families lack that are worth it comes out of the same barn, or from the market through it, into their bins. They owe for it, as for
+    // the days of the teams, and pay at the threshing.
+    let had = eaten.clone();
+    let bought = tf.small.lacks * serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
+    let costs: f64 = eaten.0.iter().filter_map(|(g, n)| Some((n - had.of(*g)) as f64 * tf.worth(lay.good(*g)?))).sum();
+    (tf.small.bin, tf.small.owes) = (tf.small.bin + bought, tf.small.owes + costs as f32);
     tf.account.took(lay, Way::Fed, &before, &eaten);
     // What the barn gave today is what they have in them tomorrow.
     tf.fed = [hay, corn];
@@ -661,8 +670,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         all += heads;
         if heads > 0.0 {
             work(tf, BEASTS, heads * herd.hours / year, if herd.milked { 1.0 } else { 0.0 });
-            let fed = hay * herd.grass + corn * (1.0 - herd.grass);
-            let gives = heads * tf.gives[h] / year * (0.3 + 0.7 * fed) * (0.3 + 0.7 * tf.got[BEASTS]);
+            let fed = hay * herd.grass + corn * tf.feeds[h] * (1.0 - herd.grass);
+            let gives = heads * tf.gives[h] / year * maths::lerp(crate::feed::GIVES_THIN, 1.0, fed as f64) as f32 * (0.3 + 0.7 * tf.got[BEASTS]);
             for (k, n) in &herd.gives { comes[*k as usize] += gives * n; }
             if d.calves[h] > 0.0 {
                 let tonnes: f32 = herd.calf.iter().map(|(k, n)| n * look.facts.goods[lay.goods[*k as usize]].weight_t as f32).sum();

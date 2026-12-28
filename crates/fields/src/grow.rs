@@ -547,6 +547,9 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
 /// counts them.
 pub const STIRS_C: f32 = 10.0;
 
+/// A beast that gets less than this part of what it would eat grows thin and may die.
+pub const THIN: f32 = 0.85;
+
 #[allow(clippy::too_many_arguments)]
 fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut Soil, slots: &[Slot; SLOTS], live: &mut Live, now: &Today, sum: &mut TownDay) {
     let (tf, cows) = (both.tf, both.cows);
@@ -570,11 +573,13 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
     }
 
     let year = DAYS as f32;
+    let feeds = |kind: u16| tf.feeds.get(kind as usize).copied().unwrap_or(1.0);
     let (mut grass, mut corn, mut at_the_door) = (0.0f32, 0.0f32, 0.0f32);
     for h in live.herds.iter().filter(|h| h.kind != NONE) {
         let k = &lay.herds[h.kind as usize];
         let eats = k.eats_with(tf.rears.get(h.kind as usize).copied().unwrap_or(k.reared));
-        let feed = h.heads * eats * (1.0 - k.grass) / year;
+        // No corn for those that are not worth it ([`crate::feed::without_corn`]).
+        let feed = h.heads * eats * (1.0 - k.grass) / year * if k.shed { 1.0 } else { feeds(h.kind) };
         grass += h.heads * eats * k.grass / year;
         corn += feed;
         if k.shed { at_the_door += feed; }
@@ -609,8 +614,9 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
     } else {
         live.turf = (live.turf + (1.0 - live.turf) * r.heals).min(1.0);
     }
-    let whole = grass + corn + scraps;
-    let fed = if whole > 0.0 { (eaten + scraps + (grass - eaten) * both.fed[0] + corn * both.fed[1]) / whole } else { 1.0 };
+    // How well each kind is fed. A mare gets nothing of what the hens find at the door.
+    let part = |of: f32, all: f32| if all > 0.0 { (of / all).min(1.0) } else { 1.0 };
+    let (on_grass, at_door) = (part(eaten + (grass - eaten) * both.fed[0], grass), part(scraps + (at_the_door - scraps) * both.fed[1], at_the_door));
 
     let mut dung = 0.0;
     for h in live.herds.iter_mut().filter(|h| h.kind != NONE) {
@@ -619,13 +625,14 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         let rears = tf.rears.get(kind).copied().unwrap_or(k.reared);
         // Those that are killed in their first weeks are of this year; those that are grown today were born when the herd was as it stood
         // some years ago.
+        let fed = k.grass * on_grass + (1.0 - k.grass) * if k.shed { at_door } else { both.fed[1] * feeds(h.kind) };
         let one = k.born * r.lives * fed * fed / year;
         let born = h.bred[2] * one * rears;
         sum.part(cows, h.heads * one * (1.0 - rears), |x| &mut x.calves[kind]);
         let mut before = h.heads;
         for third in &mut h.bred { before = std::mem::replace(third, *third + (before - *third) * 3.0 / (k.grows * year)); }
         let old = h.heads / k.life / year;
-        let lost = h.heads * (0.85 - fed).max(0.0) * r.starves;
+        let lost = h.heads * (THIN - fed).max(0.0) * r.starves;
         // Nobody lets a pig starve in its sty: what cannot be fed there is killed for its meat.
         let (lost, unfed) = if k.shed { (0.0, lost) } else { (lost, 0.0) };
         // While corn costs more than such a beast brings, only as many are wanted as it pays
