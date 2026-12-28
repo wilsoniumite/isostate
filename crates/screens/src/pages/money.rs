@@ -271,9 +271,9 @@ impl Failed {
         for h in record.between(to - calendar::DAYS_IN_YEAR, to).iter().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)) {
             let many = h.said.word.0.starts_with(record::MANY);
             let size = record.how_large(h);
-            // A month's small ones stand together, however much they come to.
-            if size >= 1.0 && !many || h.what == What::BankFailed { large.push((size, h)); continue; }
             let word = &*h.said.word.0;
+            // A month's small ones stand together, however much they come to. A firm has a name and a card, and is told by itself.
+            if !many && (size >= 1.0 || h.what == What::BankFailed || word.starts_with("works.")) { large.push((size, h)); continue; }
             if word.contains("merchant") { out.dealers += if many { count(h) } else { 1.0 }; }
             else if word.starts_with("banks.failed") || many { out.small = (out.small.0 + if many { count(h) } else { 1.0 }, out.small.1 + coin(h)); }
         }

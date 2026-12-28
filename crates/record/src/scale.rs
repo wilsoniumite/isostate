@@ -131,9 +131,11 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
     /// Whoever works feeds so many, himself among them; and so many live in a house, and mourn one of
     /// their own.
     const A_FAMILY: f64 = 4.0;
+    /// Years of one pair of hands that `building` calls a large bill (`cost::LARGE`, which this crate does not know).
+    const LARGE: f64 = 10.0;
     // `works` tells a size as the root of its hands in twenties, and `building` as the root of the years of one man's pay that a bill is, in tens.
     let squared = (h.weight as f64) * (h.weight as f64);
-    let (hands, years) = (squared * 20.0 * A_FAMILY, squared * cost_large());
+    let (hands, years) = (squared * 20.0 * A_FAMILY, squared * LARGE);
     let count = |n: usize| h.said.args.iter().filter_map(|a| if let Arg::Number(n, Unit::Count) = a { Some(*n) } else { None }).nth(n);
     let share = || h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some(*n) } else { None });
     let pounds: Vec<f64> = h.said.args.iter().filter_map(|a| if let Arg::Coin(n) = a { Some(n.to_f64().max(0.0)) } else { None }).collect();
@@ -203,9 +205,6 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
         _ => None,
     }
 }
-
-/// Years of one pair of hands that `building` calls a large bill (`cost::LARGE`, which this crate does not know).
-fn cost_large() -> f64 { 10.0 }
 
 /// Of the first of its kind, how much of a first it is. A way is one as far as it leads somewhere: the first railway from town to town
 /// changes a country, and eighty metres of paving before a mill do not.
