@@ -933,8 +933,7 @@ impl Eye<'_> {
         let wage = (tf.wage as f64).max(1e-9);
         let hour = if s.hour > 0.0 { s.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
         let over = if s.over_at > 0.0 { s.over_at as f64 } else { hour };
-        let keeps = s.idle as f64 * DAYS as f64 / (s.a_hectare as f64).max(20.0);
-        let ha = keeps - (s.open[0] + s.takes[0] + s.fresh) as f64;
+        let ha = (s.keeps - s.open[0] - s.takes[0] - s.fresh) as f64;
         vec![farm, Breaker { whose: Whose::Families, hour: over, saves: 1.0 - hour * (1.0 + self.look.given(&SMALL_HOURS)) / wage, hours: tf.could[1] as f64, ha }]
     }
 

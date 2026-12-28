@@ -9,7 +9,8 @@
 //!   bring it elsewhere, which is little in winter.
 //! * **How much.** Each decides once a year, on the day of the tract, and plans no more than can be done until he sits down again: the
 //!   farm as far as its coin reaches beyond the wages of the harvest, the families as far as they have idle hands, and no more ground than they could
-//!   keep afterwards. What is not done within the year is forgotten, and he thinks of it anew.
+//!   keep afterwards. What he has comes first: whoever did not come to all that his fields asked for has so many hands less for new ones.
+//!   What is not done within the year is forgotten, and he thinks of it anew.
 //! * **When.** In the hours that are left of a day when everything else is done ([`crate::town::hands`]). What stands ready is turned over once in some
 //!   weeks.
 //!
@@ -231,6 +232,9 @@ pub(crate) fn week(look: &Look, town: TownId, tf: &TownFarm, s: &mut held::Small
     s.idle = if s.idle <= 0.0 { idle } else { s.idle + (idle - s.idle) * 7.0 / year };
     if over > 0.0 { let now = worth / over; s.over_at = if s.over_at <= 0.0 { now } else { s.over_at + (now - s.over_at) * 7.0 / year }; }
     s.fresh *= 1.0 - 7.0 / year;
+
+    let lacks: f32 = s.held.iter().map(held::badly_kept).sum();
+    s.keeps = s.idle * year / s.a_hectare.max(20.0) - lacks;
 
     // What somebody has staked out on land that has come under another town, or that a lake has covered, is no longer his here.
     let staked: f32 = s.held.iter().map(|h| h.claims).sum();

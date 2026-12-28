@@ -122,6 +122,8 @@ pub struct Small {
     /// year, for the winter is long and the harvest short. And pounds that one of them is worth to those who have them.
     pub idle: f32,
     pub over_at: f32,
+    /// Hectares more than they have that they could keep with those hours, when what they have is well kept.
+    pub keeps: f32,
 }
 
 /// What one group has of it.
@@ -746,7 +748,7 @@ pub fn would_hold(look: &Look, work: f64, machines: f64, wage: f64, hour: f64) -
 }
 
 /// Whoever does so much of what his ground asks for keeps all of it.
-const WELL_KEPT: f32 = 0.8;
+pub(crate) const WELL_KEPT: f32 = 0.8;
 
 /// The families' part of a tract after its yearly day.
 ///
@@ -943,6 +945,9 @@ pub(crate) fn along(f: &mut Fields, from: GroupId, to: GroupId, town: TownId) {
 
 // ---------------------------------------------------------------- free ground
 
+/// As many of the hectares that somebody holds as his hands have been too few for, over some months.
+pub(crate) fn badly_kept(h: &Held) -> f32 { (WELL_KEPT - h.care).max(0.0) * h.ha }
+
 /// Families who mean to live from ground that nobody uses. They look for the place where an hour
 /// of work feeds them best, not the one from which most could be sold, and rather near a farm or
 /// a road than far from everybody. What they clear is theirs.
@@ -955,7 +960,10 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     if hours / a_hectare < least { return; }
     // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell, for as many hours as those take.
     let mut left = hours - crate::range::take_up(f, look, by, town, hours, tray);
-    let mut wants = left / a_hectare;
+    // What he has comes first. In a new country families had five hectares each that lay unhoed and half unsown, staked out three more every year, and starved among
+    // them.
+    let row = f.towns.get(town.index()).and_then(|t| t.small.held.iter().find(|h| h.group == by)).copied();
+    let mut wants = left / a_hectare - row.map_or(0.0, |h| badly_kept(&h) + h.claims);
     let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
     for i in 0..f.farms.len() {

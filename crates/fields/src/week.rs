@@ -875,9 +875,10 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     let waits = [tf.backlog, tf.breaks[0]].map(|hours| hours / crate::breaks::SEASON);
     w.coming.push((tf.cleared_at * 1.15, (waits[0] + waits[1]).min(paid)));
     // It breaks as much new ground as it could have broken for the coin that is over when its other work is paid, or with hands that it pays and has
-    // nothing else for.
+    // nothing else for. And what its fields have asked for in vain of late comes first.
     let idle = tf.idle * tf.hands * WORKING * DAYS as f32;
-    tf.could[0] = ((paid - waits[0]).max(0.0) * crate::breaks::SEASON + idle - tf.breaks[0]).max(0.0);
+    let lacks = (held::WELL_KEPT - tf.kept).max(0.0) * w.hands.iter().sum::<f32>();
+    tf.could[0] = ((paid - waits[0]).max(0.0) * crate::breaks::SEASON + idle - lacks - tf.breaks[0]).max(0.0);
 
     w.coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
     w.coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));

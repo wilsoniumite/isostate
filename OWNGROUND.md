@@ -52,7 +52,8 @@ Beside their fields families and the great farm both do, each for himself. On th
 leave, at what an hour costs him. For the farm that is the wage. A family breaks it in hours that it has over, at what those are worth to it,
 and works it afterwards with half as many hours again as the farm, at what they would bring elsewhere.
 He plans what he can do within the year: the farm as far as its coin reaches beyond the harvest's wages, the families as far as
-they have idle hours, and no more ground than those would keep afterwards. Ground stays what it was until it has been
+they have idle hours, and no more ground than those would keep afterwards. What he has comes first: whoever did not come to all that his
+fields asked for has so much less for new ones. Ground stays what it was until it has been
 worked, in the hours of a day that are left over. Then it is his who broke it, and no landlord has a part of what families broke. What is not done
 within the year is forgotten and thought of anew. Nobody waits for anybody else's list of work.
 
