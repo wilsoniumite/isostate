@@ -35,6 +35,9 @@ that somebody there would think of, with the sum and what speaks against it.
   --years N           so many years instead
   --edits FILE        changes made on the way; `iso-run edits --help`
   --why TOWN          only what this town thinks of, all of it; without it the best of each town
+  --best KIND         the best lines for a kind of way, all towns together, and how the sum was done: what it costs in
+                      pounds and in hours of common work a metre, what goes there and what would. Can be given several times
+  --top N             so many of them (default 10)
   --quiet             without what happens on the way
   --net               how many ways of each kind there are at first and at last, and how long
   --trial KIND        a kind of way by its name in the facts. Stands in for what the country lacks:
@@ -69,6 +72,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let why = args.text("why")?;
     let quiet = args.flag("quiet");
     let net = args.flag("net");
+    let best = args.texts("best")?;
+    let top: usize = args.number("top", 10)?;
     let every = args.flag("all");
     let mut asked = args.text("trial")?.map(|kind| Asked::new(&setup.facts, &kind)).transpose()?;
     let (tonnes, people) = (args.numbers("tonnes")?.map(|n| n[0]), args.numbers("people")?.map(|n| n[0]));
@@ -141,6 +146,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     if !yearly { pictures(&world, &cameras, &out)?; }
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
+    if !best.is_empty() {
+        for kind in &best { the_best(&world, &setup, kind, top)?; }
+        return stopped.map_or(Ok(()), Err);
+    }
     thoughts(&world, &setup, why.as_deref())?;
     quays(&world, &setup);
     trams(&world);
@@ -650,6 +659,41 @@ fn standing(world: &World, setup: &Setup) {
         );
     }
     if !any { println!("    none"); }
+}
+
+/// The best lines for one kind of way that anybody in the country could think of, with the sum behind each.
+fn the_best(world: &World, setup: &Setup, kind: &str, top: usize) -> Result<(), String> {
+    let board = world.board();
+    let id = setup.facts.way_kinds.iter().find(|(_, k)| k.name == kind).map(|k| k.0).ok_or_else(|| format!("no kind of way is called {kind}"))?;
+    let mut all: Vec<Thought> = board.towns_alive().flat_map(|(t, _)| world.thoughts_of_ways(t)).filter(|t| t.kind == id && t.km > 0.0).collect();
+    all.sort_by(|a, b| (b.brings / b.cost.max(1.0)).total_cmp(&(a.brings / a.cost.max(1.0))));
+    let mut seen: Vec<([TownId; 2], Option<WorksId>)> = Vec::new();
+    all.retain(|t| {
+        let pair = ([t.towns[0].min(t.towns[1]), t.towns[0].max(t.towns[1])], t.works);
+        let new = !seen.contains(&pair);
+        if new { seen.push(pair); }
+        new
+    });
+    println!("\nThe best lines for a {kind} on {}, of {} that somebody could think of. Pounds; what they bring is by the year", written(world.today()), all.len());
+    let n = |x: f64| if x.is_finite() { figures::short(Some(x as f32)) } else { "-".to_string() };
+    for t in all.iter().take(top) {
+        let s = &t.sum;
+        let from = &board.towns[t.towns[0]].name;
+        let to = t.works.map_or_else(|| board.towns[t.towns[1]].name.clone(), |w| format!("W{} {}", w.0, board.works[w].name));
+        let metres = t.km * 1000.0;
+        println!(
+            "  {from} to {to}, {:.1} km: brings {} ({} tolls, {} beside; {} saved if it were free), costs {}, {:.2} of it a year. {:?}{}",
+            t.km, n(t.brings), n(s.tolls), n(s.beside), n(s.saves), n(t.cost), t.brings / t.cost.max(1e-9), t.end, t.walked.map_or(String::new(), |d| format!(", walked in {}", d.year()))
+        );
+        println!(
+            "      a metre {:.2} bare, {:.1} times that, {:.0} hours; the ends {} ({:.0} hours a metre of line). An hour {:.4}. A tonne pays {:.2} now ({:.1} hours), {:.2} by it and {:.2} toll; {} tonnes a year now or at that toll. A traveller {:.2}, {:.2} and {:.2}; {}",
+            s.metre, s.over, s.metre * s.over / s.hour.max(1e-9), n(s.ends), s.ends / metres / s.hour.max(1e-9), s.hour, t.now[0], t.now[0] / s.hour.max(1e-9), t.new[0], s.toll[0], n(t.loads[0]), t.now[1], t.new[1], s.toll[1], n(t.loads[1])
+        );
+        for g in s.goods.iter().take(8) {
+            println!("        {:<24} goes {:>8}  begins {:>8} at the toll, {:>8} at none; used there {:>8}, in vain {:>8}; {:.2} a tonne cheaper, {:.2} where it is dear", setup.facts.goods[g.good].name, n(g.goes), n(g.begins[0]), n(g.begins[1]), n(g.used), n(g.vain), g.gap, g.dear);
+        }
+    }
+    Ok(())
 }
 
 fn thoughts(world: &World, setup: &Setup, why: Option<&str>) -> Result<(), String> {

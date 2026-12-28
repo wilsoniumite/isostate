@@ -228,13 +228,23 @@ pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, more: &dyn Fn(f64) 
     out
 }
 
+/// One good that waits: pounds a tonne between the two prices, the price where it is dear, tonnes a year used there,
+/// and those that are asked for there in vain today.
+struct Waits { good: GoodId, gap: f64, dear: f64, uses: f64, vain: f64 }
+
+impl Waits {
+    /// Tonnes that begin to go at a fare, where of what is used there such a share would come.
+    fn at(&self, pays: f64, share: f64) -> f64 {
+        if self.gap <= pays { return 0.0; }
+        self.vain + self.uses * share * (2.0 * (self.gap - pays) / self.dear.max(1e-9)).min(1.0)
+    }
+}
+
 /// Tonnes a year that do not move yet and would, once a tonne goes between two towns for
 /// so much: goods that are cheap in one and dear in the other. And what can go by pipe or
 /// wire alone, by what people use of it where they have it.
 pub struct Waiting {
-    /// Pounds a tonne between the two prices, the price where it is dear, tonnes a year used there,
-    /// and those that are asked for there in vain today.
-    goods: Vec<(f64, f64, f64, f64)>,
+    goods: Vec<Waits>,
     now: f64,
     share: f64,
 }
@@ -275,24 +285,22 @@ impl Waiting {
             let vain = match (pa, pb) { (Some(_), None) => lb.lacking_here(), (None, Some(_)) => la.lacking_here(), _ => Amount::NONE }.to_f64();
             // What would already pay to carry is in last year's loads.
             if gap <= 0.0 || (gap > now && !by_line) || uses + vain <= 0.0 { continue; }
-            goods.push((gap, dear / weighs, uses * weighs * 12.0, vain * weighs * 12.0));
+            goods.push(Waits { good: id, gap, dear: dear / weighs, uses: uses * weighs * 12.0, vain: vain * weighs * 12.0 });
         }
         Waiting { goods, now, share: look.given(&given::WOULD_COME) }
     }
 
     pub fn at(&self, pays: f64) -> f64 {
         if pays >= self.now { return 0.0; }
-        self.goods
-            .iter()
-            .filter(|g| g.0 > pays)
-            .map(|(gap, dear, uses, vain)| vain + uses * self.share * (2.0 * (gap - pays) / dear.max(1e-9)).min(1.0))
-            .sum()
+        self.goods.iter().map(|g| g.at(pays, self.share)).sum()
     }
+    /// The same of one good.
+    fn of(&self, good: GoodId, pays: f64) -> f64 { if pays >= self.now { 0.0 } else { self.goods.iter().filter(|g| g.good == good).map(|g| g.at(pays, self.share)).sum() } }
     /// Nothing waits: only what goes already would go.
     pub fn nothing(now: f64) -> Waiting { Waiting { goods: Vec::new(), now, share: 0.0 } }
 
     /// The most that anybody would pay for a tonne to go: the widest gap there is.
-    pub fn most(&self) -> f64 { self.goods.iter().map(|g| g.0).fold(0.0, f64::max) }
+    pub fn most(&self) -> f64 { self.goods.iter().map(|g| g.gap).fold(0.0, f64::max) }
 
     /// What a pipe or a wire between two towns would have to carry. Nothing goes there now
     /// by any other means, so whoever wants it pays up to the gap between the prices.
@@ -308,6 +316,35 @@ impl Waiting {
         waits.now = own.now[0];
         (own, waits)
     }
+}
+
+/// One good between two towns, for whoever asks how a promoter reckoned: tonnes a year that went in the last month taken twelve times, tonnes a
+/// year used where it is dear and asked for there in vain, pounds a tonne between the two prices and at the dear end, and the tonnes that a promoter
+/// supposes would begin to go at each of two fares.
+#[derive(Clone, Copy, Debug)]
+pub struct WouldGo { pub good: GoodId, pub goes: f64, pub used: f64, pub vain: f64, pub gap: f64, pub dear: f64, pub begins: [f64; 2] }
+
+/// Everything that goes between two towns or that one of them has for less, the most tonnes first.
+pub fn would_go(look: &Look, a: TownId, b: TownId, medium: Medium, now: f64, pays: [f64; 2]) -> Vec<WouldGo> {
+    let mut all: Vec<WouldGo> = Vec::new();
+    let waits = Waiting::between(look, a, b, medium, now);
+    for (id, g) in look.facts.goods.iter() {
+        if g.weight_t <= 0.0 || !roads::takes(medium, g.travels) { continue; }
+        let goes: f64 = look.board.flows.iter().filter(|f| f.good == id && (f.from == a && f.to == b || f.from == b && f.to == a)).map(|f| f.a_month.to_f64() * g.weight_t * 12.0).sum();
+        let ware = look.facts.ware(Ware::Good(id));
+        let (la, lb) = (prices::line(look, a, ware), prices::line(look, b, ware));
+        let usual = |l: Option<&board::WareLine>| l.and_then(|l| l.going.or(l.slow)).map(|p| p.to_f64() / g.weight_t);
+        let (pa, pb) = (usual(la), usual(lb));
+        let at_b = match (pa, pb) { (Some(x), Some(y)) => x <= y, (None, Some(_)) => false, _ => true };
+        let there = if at_b { lb } else { la };
+        let (used, vain) = there.map_or((0.0, 0.0), |l| (l.used.to_f64() * g.weight_t * 12.0, l.lacking_here().to_f64() * g.weight_t * 12.0));
+        let gap = match (pa, pb) { (Some(x), Some(y)) => (x - y).abs(), _ => f64::NAN };
+        let begins = pays.map(|p| waits.of(id, p));
+        if goes + used + vain <= 0.0 { continue; }
+        all.push(WouldGo { good: id, goes, used, vain, gap, dear: pa.unwrap_or(0.0).max(pb.unwrap_or(0.0)), begins });
+    }
+    all.sort_by(|x, y| (y.goes + y.begins[1]).total_cmp(&(x.goes + x.begins[1])).then(x.good.cmp(&y.good)));
+    all
 }
 
 /// From one end to the other by a new way, with everything that is counted in what the journey costs

@@ -123,6 +123,29 @@ pub struct Thought {
     /// The day it was walked, if that was in some earlier year and nobody has walked it since
     /// because it has not become much better.
     pub walked: Option<Day>,
+    /// How the sum was done, as far as it was done with the pencil.
+    pub sum: PencilSum,
+}
+
+/// The parts of a sum with the pencil.
+#[derive(Clone, Debug, Default)]
+pub struct PencilSum {
+    /// Pounds a year: what comes in at the best toll, what everybody would save if nobody asked for one, and what is left to
+    /// those along it beside the toll.
+    pub tolls: f64,
+    pub saves: f64,
+    pub beside: f64,
+    /// Pounds that a tonne and a traveller pay as toll for the whole way, and tonnes and travellers that go at that.
+    pub toll: [f64; 2],
+    pub go: [f64; 2],
+    /// Pounds for a metre of its bare surface, how many times that a metre comes to, and pounds for what stands at its ends.
+    pub metre: f64,
+    pub over: f64,
+    pub ends: f64,
+    /// Pounds for an hour of common work there, to tell all of it in hours.
+    pub hour: f64,
+    /// What goes there and would go there, good by good, the most first.
+    pub goods: Vec<traffic::WouldGo>,
 }
 
 /// How far somebody got with the thought of a line.
@@ -215,7 +238,7 @@ impl Building {
             for (id, k) in look.facts.way_kinds.iter().filter(|(_, k)| !k.worn && !k.metre.is_empty()) {
                 if kinds.iter().any(|x| x.0 == id) { continue; }
                 let end = if self.payer(look, town, k).is_none() { EndOfIt::NobodysBusiness } else { EndOfIt::NotKnown };
-                told.push(Thought { kind: id, towns: [town, town], works: None, km: 0.0, loads: [0.0; 2], now: [0.0; 2], new: [0.0; 2], brings: 0.0, cost: 0.0, bears: 0.0, end, walked: None });
+                told.push(Thought { kind: id, towns: [town, town], works: None, km: 0.0, loads: [0.0; 2], now: [0.0; 2], new: [0.0; 2], brings: 0.0, cost: 0.0, bears: 0.0, end, walked: None, sum: PencilSum::default() });
             }
         }
         if kinds.is_empty() { return found; }
@@ -237,7 +260,7 @@ impl Building {
                 let km = here.spot.far(to.spot) / 1000.0 * look.given(&given::WINDS);
                 // Nobody flies to a pit.
                 if km < 0.5 || to.works.is_some() && (by_line || k.medium == Medium::Air) { continue; }
-                let mut thought = Thought { kind: *id, towns: [town, to.town], works: to.works, km, loads: [case.tonnes, case.people], now: case.now, new: [0.0; 2], brings: 0.0, cost: 0.0, bears: 0.0, end: EndOfIt::ThereAlready, walked: None };
+                let mut thought = Thought { kind: *id, towns: [town, to.town], works: to.works, km, loads: [case.tonnes, case.people], now: case.now, new: [0.0; 2], brings: 0.0, cost: 0.0, bears: 0.0, end: EndOfIt::ThereAlready, walked: None, sum: PencilSum::default() };
                 let there = self.is_served(look, *id, here, to);
                 if there || self.is_planned(look, k.medium, here, to) {
                     if !there { thought.end = EndOfIt::UnderWay; }
@@ -275,12 +298,17 @@ impl Building {
                 };
                 let over = self.over.get(id).map_or_else(|| supposed(look, *id), |o| o.now(earth_beside(&seen, *id)));
                 let metres = km * 1000.0 * ways::LinePrices::metre(&seen, *id) * over;
-                let cost = metres + self.rough_ends(look, town, k, &t);
+                let ends = self.rough_ends(look, town, k, &t);
+                let cost = metres + ends;
                 let score = if cost > 0.0 { brings * years / cost } else { 0.0 };
                 (thought.now, thought.new, thought.brings, thought.cost, thought.end) = (case.now, new, brings, cost, EndOfIt::BringsTooLittle);
                 thought.loads = [t.tonnes.max(case.tonnes), t.people.max(case.people)];
                 let place = told.as_ref().map_or(0, |t| t.len());
-                if let Some(told) = &mut told { told.push(thought); }
+                if let Some(told) = &mut told {
+                    let goods = if to.works.is_none() { traffic::would_go(look, town, to.town, k.medium, case.now[0], [new[0] + t.toll[0] * km, new[0]]) } else { Vec::new() };
+                    thought.sum = PencilSum { tolls: t.tolls, saves: t.saves, beside: brings - t.tolls, toll: t.toll.map(|x| x * km), go: [t.tonnes, t.people], metre: ways::LinePrices::metre(&seen, *id), over, ends, hour: prices::common(look, town).map_or(0.0, |c| c.1), goods };
+                    told.push(thought);
+                }
                 ideas.push(Idea { to, kind: *id, of: k, rate: *rate, case, waits, km, cost, score, thought: place });
             }
         };
