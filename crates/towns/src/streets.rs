@@ -349,6 +349,8 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
     let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0);
     let let_out = 1.0 - look.given(&EMPTY_USUAL);
     let mut best_one: Option<(f64, Clearing)> = None;
+    // Many a landlord has several rows in a street, and the joiner says the same to all of them.
+    let (told, mut owners): (Ordered, Vec<(Party, Option<Reckons>)>) = Default::default();
     // Nobody pulls the house down in which its owner lives.
     for h in s.houses.iter().filter(|h| h.own == 0) {
         let age = look.day.year() - h.built;
@@ -364,15 +366,19 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
         let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
         let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
-        let Some(purse) = today::purse_in(look, h.owner, a.town) else { continue };
-        let Some(who) = as_builder(look, today, a.town, h.owner, look.books.can_pay(purse).to_f64() * look.given(&PUTS_AGAIN)) else { continue };
+        let owner = owners.iter().position(|o| o.0 == h.owner).unwrap_or_else(|| {
+            let purse = today::purse_in(look, h.owner, a.town);
+            let who = purse.and_then(|p| as_builder(look, today, a.town, h.owner, look.books.can_pay(p).to_f64() * look.given(&PUTS_AGAIN)));
+            owners.push((h.owner, who.map(|who| Reckons::of(look, today, a.town, t, who))));
+            owners.len() - 1
+        });
+        let Some(he) = &owners[owner].1 else { continue };
         let floors = b.floor_m2 * h.storeys.max(1) as f64;
         let down = floors * look.given(&DOWN_HOURS_M2) * hour / plot;
         // The ground is theirs already, so it costs them nothing more; but it is what the
         // old house stood on, and is counted in its worth.
         let here = Ground { free_m: land::plot_of(b).front_m * h.count as f64, clears: down, ..*ground };
-        let he = Reckons::of(look, today, a.town, t, who);
-        let Some(p) = he.best(&Ordered::default(), &here, rent, &[], 1.0) else { continue };
+        let Some(p) = he.best(&told, &here, rent, &[], 1.0) else { continue };
         let new_m2 = p.count as f64 * p.home.plot_m2 as f64;
         let clears = (new_m2 / plot).ceil().min(h.count as f64);
         // What the new houses are worth beyond their cost and their ground, and the ground
@@ -381,7 +387,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         if gain <= 0.0 || best_one.as_ref().is_some_and(|x| gain <= x.0) { continue; }
         let more = p.home.rooms as f64 * p.count as f64 > rooms * clears;
         let why = Said::new(if more { "towns.build.ground_dearer" } else { "towns.build.old_worn" }).with(Arg::Build(h.build)).with(Arg::Year(h.built));
-        let w = wish(&who, &p, ground.price_m2 * new_m2, false, why);
+        let w = wish(&he.who, &p, ground.price_m2 * new_m2, false, why);
         best_one = Some((gain, Clearing { build: h.build, built: h.built, count: clears as u32, rooms_each: rooms as f32, since: look.day, then: w }));
     }
     best_one.map(|b| b.1)
