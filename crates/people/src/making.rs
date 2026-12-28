@@ -6,7 +6,7 @@
 //! in a works sees that price (design page 10).
 //!
 //! What cannot be bought, or costs far more than making it, is made too: a weaver whom nobody sells
-//! yarn spins his own, and a street in which all sew and nobody weaves would soon wear skins. So somebody who sets out to make a knife where nobody
+//! yarn spins his own, and a street in which all sew and nobody weaves would soon go in rags. So somebody who sets out to make a knife where nobody
 //! sells iron smelts the iron first. And now and then somebody tries a thing that nobody
 //! here sells at all. That is how a new good gets its first price. Whoever has learnt a trade
 //! and finds no place in it tries first what that trade makes: weavers weave.
@@ -799,6 +799,13 @@ impl Bench {
         let hours = if sure > ctx.given(&FIRST_LOT) { hours } else { hours.min(self.seats) };
         hours * sure * evenings
     }
+    /// Runs of the first step until as much lies there finished as a month of buyers take, and at first no more than a small lot of so many hours.
+    fn short_of(&self, lot: f64) -> f64 {
+        let Some(first) = self.steps.first() else { return 0.0 };
+        let main = first.gives[0];
+        let (pace, stock) = self.outs.iter().find(|o| o.good == main.0).map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
+        ((pace * (WEEKS_WANTED + 1.0)).max(lot / self.run_hours * main.1) - stock).max(0.0) / main.1
+    }
     /// What those who sit there would do in a week in which they had so many `hours`, of which a first lot would take `lot`
     /// ([`Bench::first_lot`]), with the stuff that lies there.
     fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, lot: f64) -> Plan {
@@ -807,7 +814,7 @@ impl Bench {
         let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
         let main = first.gives[0];
         let out = self.outs.iter().find(|o| o.good == main.0);
-        let (pace, stock) = out.map_or((0.0, 0.0), |o| (o.pace, o.stock.to_f64()));
+        let pace = out.map_or(0.0, |o| o.pace);
         if served(ctx, main.0) {
             // As many as came last week and a few more. If there was no stuff for them, less is kept free for it than was meant.
             let would = (pace * 1.25 / main.1 * self.run_hours).max(lot).min(hours);
@@ -815,8 +822,8 @@ impl Bench {
             return plan;
         }
         // Enough to fill what a month of buyers take, and at first no more than a small lot.
+        let mut runs = self.short_of(lot);
         let lot = lot / self.run_hours * main.1;
-        let mut runs = ((pace * (WEEKS_WANTED + 1.0)).max(lot) - stock).max(0.0) / main.1;
         let mut left = hours;
         for (n, s) in self.steps.iter().enumerate() {
             if left <= 0.0 { break; }
@@ -851,12 +858,16 @@ fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u
     let plan = b.plan(ctx, town, store, b.week, b.lot);
     // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
     // weave again.
-    b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, evenings(ctx, town, g, b.pays(ctx, town))));
+    let worth = evenings(ctx, town, g, b.pays(ctx, town));
+    b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, worth));
     if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) { return; }
     // But what lies there finished is a first lot already.
     let main = b.steps[0].gives[0];
     let lies = b.outs.iter().find(|o| o.good == main.0).map_or(0.0, |o| o.stock.to_f64()) / main.1 * b.run_hours;
-    b.lot = (b.lot - lies).max(0.0);
+    // And whoever sells more than he can lay on the shelf buys for all that he would make of it in his hours, as every shop does. By what he made
+    // last week alone the weaver who had yarn for two days bought yarn for two days: three in four hours at the needle stood still for want of
+    // linen of which some lay unsold in the same town, no shelf was ever full, and so every step from the fleece to the coat went on asking more.
+    b.lot = (b.lot - lies).max(b.short_of(0.0).min(b.meant * worth / b.run_hours.max(1e-9)) * b.run_hours).max(0.0);
     b.in_a_run = b.stuff(ctx, town);
     (b.held_up, b.lacks) = (plan.held_up, plan.lacks);
     for (n, (s, runs)) in b.steps.iter_mut().zip(plan.runs).enumerate().filter(|x| x.1.1 > 0.0) {
