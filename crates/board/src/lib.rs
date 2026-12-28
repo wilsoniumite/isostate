@@ -28,6 +28,7 @@ pub mod happenings;
 pub mod hearing;
 pub mod opening;
 pub mod pages;
+pub mod today;
 
 pub use afield::*;
 pub use calls::*;
@@ -39,6 +40,7 @@ pub use hearing::*;
 pub use judging::{Of, On};
 pub use opening::*;
 pub use pages::*;
+pub use today::Today;
 
 use base::*;
 use books::{BookAct, BookDone, Books, Kept};
@@ -76,7 +78,7 @@ impl Look<'_> {
     pub fn meets(&self, town: TownId, ware: WareId) -> bool { self.day.of_week() == self.market_day(town, ware) }
     /// The weekday on which a ware meets in a town, 0 to 6.
     pub fn market_day(&self, town: TownId, ware: WareId) -> i32 {
-        match self.board.weekdays.get(town.index()).and_then(|t| t.get(ware.index())) {
+        match self.board.today.weekdays.get(town.index()).and_then(|t| t.get(ware.index())) {
             Some(day) => *day as i32,
             None => self.draw_market_day(town, ware),
         }

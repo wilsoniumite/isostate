@@ -67,10 +67,15 @@ WORSE = 1.1
 
 
 def years(folder, country):
-    """A life, year by year: its sheet and its counts as one. A program older than the counts has only the first, and shows a gap where it cannot tell."""
+    """A life, year by year: its counts, and its sheet for what they do not have. A program older than the counts has only the sheet, and shows a gap where it cannot tell."""
     counts = {r['year']: r for r in sheet(folder, country, '.vitals.csv')}
-    # What both have stands in the sheet with all its places.
-    return [{**counts.get(r['year'], {}), **r} for r in sheet(folder, country)]
+    return [{**r, **counts.get(r['year'], {}), 'sheet': r, 'counted': r['year'] in counts} for r in sheet(folder, country)]
+
+
+def told_alike(a, b):
+    """Two lives by the same measure. The counts are of a whole year, and a sheet has December where a figure is a mean over the months: so both by their counts, or both by their sheets."""
+    if all(r['counted'] for r in a + b): return a, b
+    return [{**r, **r['sheet']} for r in a], [{**r, **r['sheet']} for r in b]
 
 
 def figure(rows, read, fold):
@@ -84,6 +89,7 @@ def written(form, v): return '?' if v is None else form.format(v)
 def table(lives, before='before', after='now'):
     """One table: a row for each figure, a column for each country, each as it was and as it is. `lives` is a list of (name, rows before or None, rows now)."""
     cells = {}
+    lives = [(name, *told_alike(a, b)) if a else (name, a, b) for name, a, b in lives]
     for name, a, b in lives:
         n = min(len(a), len(b)) if a else len(b)
         for group, figures in FIGURES:
@@ -104,7 +110,7 @@ def table(lives, before='before', after='now'):
 
 def weigh(pairs, title):
     """Many kinds of luck of one country, each before and now: the mean of both, and whether the difference is more than luck."""
-    pairs = [p for p in pairs if p[0] and p[1]]
+    pairs = [told_alike(*p) for p in pairs if p[0] and p[1]]
     print(f'\n{title}\n  {"":<34}{"before":>12}{"now":>12}{"difference":>12}{"t":>7}   each luck')
     enough = {2: 12.7, 3: 4.3, 4: 3.2, 5: 2.8, 6: 2.6, 7: 2.4, 8: 2.4}.get(len(pairs), 2.3)
     for group, figures in FIGURES:

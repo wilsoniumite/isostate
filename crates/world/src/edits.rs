@@ -252,7 +252,7 @@ impl World {
                 true
             }
             EditWhat::GiveTown { town, coin } => {
-                let groups: Vec<(GroupId, f64)> = self.board.groups.iter().filter(|(_, g)| g.town == *town && g.gone.is_none()).map(|(id, g)| (id, f64::from(g.women + g.men + g.children))).filter(|g| g.1 > 0.0).collect();
+                let groups: Vec<(GroupId, f64)> = self.board.groups_in(*town).map(|(id, g)| (id, f64::from(g.women + g.men + g.children))).filter(|g| g.1 > 0.0).collect();
                 let parts = share_out(coin.0.abs(), &groups.iter().map(|g| g.1).collect::<Vec<f64>>());
                 let mut all = Coin(0);
                 for ((group, _), part) in groups.iter().zip(parts) {

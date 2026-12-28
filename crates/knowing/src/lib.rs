@@ -222,8 +222,8 @@ impl Part for Knowing {
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
-        self.learn_the_list(look);
-        self.new_towns(look);
+        base::timed!("act/knowing/learn the list", self.learn_the_list(look));
+        base::timed!("act/knowing/new towns", self.new_towns(look));
         self.seen.count(look);
         let today: Vec<TownId> = look
             .board
@@ -232,20 +232,20 @@ impl Part for Knowing {
             .map(|(t, _)| t)
             .collect();
         for t in &today { self.seen.town(look, *t); }
-        skill::practise(self, look, tray);
-        coming::today(self, look, tray);
-        for t in &today { skill::month(self, look, tray, *t); }
+        base::timed!("act/knowing/skill practise", skill::practise(self, look, tray));
+        base::timed!("act/knowing/coming today", coming::today(self, look, tray));
+        base::timed!("act/knowing/skill month", for t in &today { skill::month(self, look, tray, *t); });
         for t in &today {
             using::month(self, look, *t);
             gain::month(self, look, *t);
         }
-        hearing::today(self, look, tray, &today);
-        spread::today(self, look, tray, &today);
-        telling::today(self, look);
-        effects::region(self, look, false);
-        for t in &today { effects::town(self, look, *t); }
-        below::today(self, look, tray);
-        search::today(self, look, tray);
+        base::timed!("act/knowing/hearing today", hearing::today(self, look, tray, &today));
+        base::timed!("act/knowing/spread today", spread::today(self, look, tray, &today));
+        base::timed!("act/knowing/telling today", telling::today(self, look));
+        base::timed!("act/knowing/effects region", effects::region(self, look, false));
+        base::timed!("act/knowing/effects town", for t in &today { effects::town(self, look, *t); });
+        base::timed!("act/knowing/below today", below::today(self, look, tray));
+        base::timed!("act/knowing/search today", search::today(self, look, tray));
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {

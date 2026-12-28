@@ -447,7 +447,7 @@ fn taken(look: &Look, kept: &[&str]) -> Taken {
                 if line.people == 0 { continue; }
                 let hour = cost::hour(look, town, t, *task, look.given(&cost::WAITING));
                 if hour.helper.is_none() || hour.hands >= 1.0 || hour.hands <= 0.0 { continue; }
-                let at_work: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.trade == Some(t)).map(|(_, g)| g.at_work as f64).sum();
+                let at_work: f64 = look.board.groups_in(town).filter(|(_, g)| g.trade == Some(t)).map(|(_, g)| g.at_work as f64).sum();
                 let wage = cost::wage(look, town, t);
                 // So much work is done, in hours of bare hands.
                 let work = at_work * cost::year_hours(look, town) / hour.hands;
