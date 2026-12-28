@@ -241,21 +241,20 @@ pub fn swollen(edge: &Ring, times: f64) -> Ring {
     Ring(edge.0.iter().map(|s| middle.toward(*s, times)).collect())
 }
 
-/// Where one digs in a bed who comes from a town: the spot nearest to it; and where that lies deep, the nearest one at which the bed comes to
-/// the surface as well, if there is any.
-pub(crate) fn spots_from(look: &Look, bed: BedId, middle: Spot, town: Spot) -> [Option<Spot>; 2] {
-    let l = &look.land.beds[bed];
-    let at = if l.edge.holds(town) { town } else { nearest_in(&l.edge, town, middle) };
+/// The spot of a bed that is nearest to a town.
+pub(crate) fn nearest_spot(look: &Look, bed: BedId, middle: Spot, town: Spot) -> Spot {
+    let edge = &look.land.beds[bed].edge;
+    if edge.holds(town) { town } else { nearest_in(edge, town, middle) }
+}
+
+/// Where it lies deep there, the spot nearest to the town at which the bed comes to the surface, if there is any.
+pub(crate) fn at_the_top(look: &Look, bed: BedId, town: Spot, nearest: Spot) -> Option<Spot> {
     let deep = |s: Spot| look.land.lode_top_m(bed, s).is_none_or(|m| m > look.given(&AT_THE_TOP));
-    let top = if l.bed.shows && deep(at) {
-        // The nearest first, so that hardly any has to be asked how deep it lies there.
-        let mut spots = crate::commons::spots(look, bed);
-        spots.sort_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b)));
-        spots.into_iter().find(|s| !deep(*s))
-    } else {
-        None
-    };
-    [Some(at), top]
+    if !look.land.beds[bed].bed.shows || !deep(nearest) { return None; }
+    // The nearest first, so that hardly any has to be asked how deep it lies there.
+    let mut spots = crate::commons::spots(look, bed);
+    spots.sort_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b)));
+    spots.into_iter().find(|s| !deep(*s))
 }
 
 /// A spot inside an outline on the side that looks towards somewhere.
