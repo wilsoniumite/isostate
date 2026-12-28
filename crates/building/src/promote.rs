@@ -713,14 +713,11 @@ impl Building {
                     Feeds::Dry => return Err(EndOfIt::NoWater),
                 }
             }
-            let climb = (line.climb_m[0] + line.climb_m[1]) as f64 / 2.0;
-            let last = [0, 1].map(|i: usize| ends[i].works.is_none().then(|| spots[i].far(ends[i].spot) / 1000.0));
             // A road is laid only where there is none as good. The rest of the journey goes over
             // what is there, and pays no toll here.
             // Over the rails of others he goes as well, and pays what they ask.
-            let (rest_km, tolls) = if is_road { (self.as_good(look, kind, ends[0], ends[1]).map_or(0.0, |g| g.1), [0.0; 2]) } else { rest_of_the_way(look, k, &line, spots) };
-            let mut new = traffic::with_ends(look, town, &rate, k.medium, line.length_m / 1000.0 + rest_km, climb, hour, last);
-            for i in 0..2 { new.pays[i] += tolls[i]; }
+            let rest = if is_road { (self.as_good(look, kind, ends[0], ends[1]).map_or(0.0, |g| g.1), [0.0; 2]) } else { rest_of_the_way(look, k, &line, spots) };
+            let mut new = as_laid(look, town, k, &rate, &line, spots, ends, hour, rest);
             // A new road goes in between the houses at both of its ends, like the one that is there.
             if is_road && !roads::is_fenced(k) {
                 let among_km = roads::houses_along(look, &line.line, line.length_m).iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0;
@@ -878,6 +875,34 @@ pub fn rest_from(line_ends: [Spot; 2], look: &Look, kind: &WayKind, spots: [Spot
         if let Some(l) = on { for i in 0..2 { tolls[i] += l.toll[i].to_f64() * far; } }
     }
     (km, tolls)
+}
+
+/// What it is to go by a line that has been drawn, before any toll of its own: over it, over so many kilometres of others with what they ask (`rest`), and at both
+/// ends by cart from where it stops.
+#[allow(clippy::too_many_arguments)]
+fn as_laid(look: &Look, town: TownId, k: &WayKind, rate: &Rate, line: &LinePlan, spots: [Spot; 2], ends: [End; 2], hour: f64, (rest_km, tolls): (f64, [f64; 2])) -> Goes {
+    let climb = (line.climb_m[0] + line.climb_m[1]) as f64 / 2.0;
+    let last = [0, 1].map(|i: usize| ends[i].works.is_none().then(|| spots[i].far(ends[i].spot) / 1000.0));
+    let mut new = traffic::with_ends(look, town, rate, k.medium, line.length_m / 1000.0 + rest_km, climb, hour, last);
+    for i in 0..2 { new.pays[i] += tolls[i]; }
+    new
+}
+
+/// What a canal or a railway that is being laid between two towns would take in by the loads of today, in pounds a year; what it leaves to those along it; and
+/// its toll. None for any other way, where only a part of the line is being laid, and where nobody can say.
+pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Option<(f64, Gains, [Price; 2])> {
+    let ProjectWhat::Way { line, ends: spots, .. } = &p.plan.what else { return None };
+    let towns = *me.leg_towns.get(&p.id)?;
+    let k = look.facts.way_kinds.get(line.kind).filter(|k| matches!(k.medium, Medium::Rail | Medium::Canal))?;
+    if towns[0] == towns[1] { return None; }
+    let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
+    let rate = roads::rate(look, p.town, line.kind)?;
+    let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], traffic::case(look, &me.traffic, towns[0], towns[1])?);
+    let new = as_laid(look, p.town, k, &rate, line, *spots, ends, case.hour, rest_of_the_way(look, k, line, *spots));
+    let km = line.length_m / 1000.0;
+    let t = traffic::takings(look, &case, new, km, &loads);
+    let left = |i: usize| (case.now[i] - new.pays[i] - t.toll[i] * km).max(0.0);
+    Some((t.tolls, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
 }
 
 /// One piece of a line that a company has planned, by the traffic there is now, if it costs

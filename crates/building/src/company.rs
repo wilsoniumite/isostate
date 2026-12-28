@@ -463,7 +463,9 @@ impl Building {
         let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
         let earns = stake_earns(look, v.home, earns, own);
         let gains = v.leg.gains;
-        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (first - has).max(0.0), earns, towns, gains);
+        // No more is called for at once than a year's work takes. The rest may lie with those who own it until it is wanted.
+        let call = (put / years.max(1.0)).max(first * (1.0 + look.given(&given::DEARER))).min(put);
+        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (call - has).max(0.0), (first - has).max(0.0), earns, towns, gains);
         if let Some(i) = there {
             let c = &self.companies[i];
             let has = c.free(look, self.upkeep_of(c));
@@ -475,7 +477,7 @@ impl Building {
             c.later = v.later;
             c.next = Some(Box::new(v.leg));
             c.next_why = v.why;
-            if has < need {
+            if has < call {
                 c.standing = Standing::Raising;
                 c.raising = Some(list(has, towns));
             }
@@ -529,6 +531,7 @@ impl Building {
                         continue;
                     }
                     if self.companies[i].next.is_some() && self.companies[i].under_way.is_none() { self.start_leg(look, tray, i); }
+                    if look.turn(self.companies[i].key, 365, "what would go there now") { self.reckons_anew(look, i); }
                     if look.turn(self.companies[i].key, 30, "how the work comes on") { self.ask_again(look, tray, i); }
                     if look.turn(self.companies[i].key, 30, "does anybody come") { self.look_who_comes(look, tray, i); }
                     if look.turn(self.companies[i].key, 91, "what is left for the owners") { self.pay_owners(look, tray, i); }
@@ -675,6 +678,22 @@ impl Building {
         self.fresh.push(id);
     }
 
+    /// Once a year, while it is being laid: what would go by it today, and what should be asked for it? A line takes years, and what was carried when it was drawn up
+    /// is an old story by then: one stood still as not worth its rest by the loads of five years before, while a third more went that way.
+    fn reckons_anew(&mut self, look: &Look, i: usize) {
+        let c = &self.companies[i];
+        // Of a longer line only the whole can say what its first piece will bring.
+        if !c.later.is_empty() { return; }
+        let Some(p) = c.under_way.and_then(|p| self.project(p)) else { return };
+        let Some((tolls, gains, toll)) = promote::brings_now(self, look, p) else { return };
+        let Some(upkeep) = p.draw(look).map(|d| d.upkeep) else { return };
+        let (id, beside) = (p.id, beside(look, &Some(gains)));
+        self.companies[i].gains = Some(gains);
+        let Some(p) = self.project_mut(id) else { return };
+        // Whatever it is, it is not nothing: a plan without a yearly sum is one of which nobody can say what it brings.
+        (p.plan.a_year, p.beside, p.toll, p.fresh) = (Coin::from_f64((tolls - upkeep).max(1.0)), beside, toll, true);
+    }
+
     /// Begins the next piece, with all the coin there is for it.
     fn start_leg(&mut self, look: &Look, tray: &mut Tray, i: usize) {
         let own = self.companies[i].free(look, self.upkeep_of(&self.companies[i]));
@@ -724,8 +743,10 @@ impl Building {
         let me = self.companies[i].party();
         self.companies[i].links = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == me).map(|l| l.0).collect();
         let c = &self.companies[i];
-        // While a piece is being raised or built, its coin is not the owners' to take.
-        if c.links.is_empty() || c.next.is_some() || c.under_way.is_some() { return; }
+        // While a piece is being raised or built, its coin is not the owners' to take. But where the work stands because it is not worth its rest they have back what
+        // has not been laid out.
+        let halted = c.under_way.and_then(|p| self.project(p)).is_some_and(|p| p.halted);
+        if (c.links.is_empty() || c.next.is_some() || c.under_way.is_some()) && !halted { return; }
         c.share_out(look, tray, self.upkeep_of(c));
     }
 
@@ -791,7 +812,7 @@ impl Building {
     }
 }
 
-/// How much is wanting to finish some work whose purse is nearly empty, or that cannot begin
+/// How much is wanting for another year of some work whose purse is nearly empty, or for one that cannot begin
 /// with what has come together for it. None while it has enough for its next step, or while
 /// something else than coin holds it up.
 fn short_by(look: &Look, p: &Project) -> Option<f64> {
@@ -803,5 +824,6 @@ fn short_by(look: &Look, p: &Project) -> Option<f64> {
     };
     let has = look.books.can_pay(p.purse?).to_f64();
     if has >= next { return None; }
-    Some((p.still_to_pay(look) - has).max(0.0)).filter(|w| *w > 0.0)
+    let soon = p.takes(look, 52.0).max(next).min(p.still_to_pay(look));
+    Some((soon - has).max(0.0)).filter(|w| *w > 0.0)
 }
