@@ -36,7 +36,7 @@ leases of fields, what each town's farms reckon with, and the menders' yards.
 
   --to YEAR           lives until the end of the year before it (default 1760)
   --out FOLDER        writes years.csv, goods.csv (every good in every year: made, sold, for how much, used at home)
-                      there, and with --keep-at the country itself
+                      and vitals.csv (`run --out` says what that is) there, and with --keep-at the country itself
   --keep-at Y,Y       puts the whole country away as it stands when these years begin, for --take-up
   --a-head X          a trial, and no rule of the game: whenever there are fewer pounds of coin a head than this, as much is
                       made out of nothing as is lacking, once a month. 0: as many as on the first evening lived here
@@ -190,6 +190,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let mut alarm = super::dear::Alarm::default();
     let begun = crate::pace::now();
     let mut begins = true;
+    let mut counts = super::counted::Counts::begin(&world, out.as_ref().map(|o| o.join(game::vitals::FILE)));
     while world.today() + 1 < last {
         let day = world.today() + 1;
         let mut due = edits.on(day, &world);
@@ -216,6 +217,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
             match h.what { board::What::FirmFounded => y.begun[0] += 1.0, board::What::WorksOpened => y.begun[1] += 1.0, board::What::FirmFailed => y.begun[2] += 1.0, _ => {} }
         }
         if done.month_end { month(&world, &facts, &mut y); alarm.month(&world, &facts, &first); }
+        counts.evening(&world, done.happenings);
         if !day.is_year_end() { continue; }
 
         // ---- the year is over
@@ -392,6 +394,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         }
     }
     sheet.print();
+    counts.end();
     let mad = alarm.since(&world, &facts, 12);
     println!("\nStood in a town for a year and longer at more than {:.0} times its cost, with hardly any of it sold: {}", super::dear::MAD, if mad.is_empty() { "nothing".to_string() } else { mad.join("; ") });
     if !by_the_handful.is_empty() { println!("\nWhat was sold at a hundred times the first day's price and more: measures in the year, and for how much\n{}", by_the_handful.join("\n")); }

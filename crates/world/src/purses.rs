@@ -39,7 +39,7 @@ pub fn whose(board: &Board, who: Party) -> Whose {
 }
 
 /// Has somebody died, or been wound up? Merchants see to that themselves, month after month, until nothing is left (`trade`).
-fn is_gone(board: &Board, who: Party) -> bool {
+pub(crate) fn is_gone(board: &Board, who: Party) -> bool {
     let town = |t: TownId| board.towns.get(t).is_some_and(|t| t.gone.is_some());
     match who {
         Party::Group(g) => board.groups.get(g).is_some_and(|g| g.gone.is_some()),

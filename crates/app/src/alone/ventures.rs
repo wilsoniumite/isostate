@@ -68,6 +68,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut told: BTreeMap<(i32, String), u32> = BTreeMap::new();
     let mut reasons: Reasons = BTreeMap::new();
     let mut failed: Vec<(Day, Vec<Venture>, f64)> = Vec::new();
+    let mut counts = super::counted::Counts::begin(&world, None);
     while world.today() < last {
         let paper = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         let day = world.today();
@@ -87,6 +88,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             let age = firm.and_then(|f| world.board().firms.get(f)).map_or(0.0, |f| day.years_since(f.founded));
             failed.push((day, works, age));
         }
+        counts.evening(&world, paper.happenings);
         if day.0 % 7 != 0 { continue; }
         was = world.ventures();
         for v in &was {
@@ -100,6 +102,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         }
     }
 
+    counts.end();
     let facts = world.facts().clone();
     let good = |g: GoodId| facts.goods[g].name.as_str();
     println!("\nWhat was founded from {} on, by why its founder thought that it would pay", from.year());
