@@ -28,8 +28,8 @@ pub(crate) const NEVER: Command = Command {
 iso-run never: goes through everything that the facts know, goods, ways of making, builds, kinds of way, companies for
 them, ideas, laws and trades, and lists what a country could have had for twenty years and did not have. For each: since
 when it could be, the first and the last year in which it was, how much, and what stands nearest in its way. What
-matters most for a first century comes first: engines and machines, mines, ways, schools and learned trades. At the
-end the gates themselves, those first on which most hangs.
+matters most for a first century comes first: engines and machines, mines, ways, schools and learned trades. Behind
+that what was made once and hardly is any more, and at the end the gates themselves, those first on which most hangs.
 
   iso-run never \"saves/games/The hot lands of Planet 1 4\"    a game that somebody played
   iso-run never --number 5 --quick --cut 120,160 --before 0 --to 1790     lives it first
@@ -807,6 +807,8 @@ impl<'a> Seen<'a> {
 
 /// So many years at school make a trade a learned one: a clerk's four are what every child of a parish school has by ten.
 const LEARNED: f64 = 5.0;
+/// So many times as much was made of it once: that is no bad year.
+const DWINDLED: f64 = 20.0;
 /// Hours of somebody who has work for a month.
 const HANDS_MONTH: f64 = 200.0;
 
@@ -836,6 +838,18 @@ impl Seen<'_> {
             Gate::Says(s) => s.clone(),
         }
     }
+    /// What was made in some year at least twenty times as much as in the last one, by what it was worth: its best year, how much then, and how much now.
+    fn dwindled(&self) -> Vec<(GoodId, i32, f64, f64)> {
+        let Some(last) = self.record.as_ref().and_then(Record::last).map(|d| if d.is_year_end() { d.year() } else { d.year() - 1 }) else { return Vec::new() };
+        let mut all: Vec<(GoodId, i32, f64, f64)> = self.facts.goods.ids().filter_map(|g| {
+            let (year, best) = self.made(g).iter().filter(|y| *y.0 <= last).max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0))).map(|(y, x)| (*y, *x))?;
+            let now = self.made(g).get(&last).copied().unwrap_or(0.0);
+            (now * DWINDLED < best).then_some((g, year, best, now))
+        }).collect();
+        all.sort_by(|a, b| (b.2 * self.worth(b.0)).total_cmp(&(a.2 * self.worth(a.0))).then(a.0.cmp(&b.0)));
+        all
+    }
+
     /// Everything, the goods first and in their order.
     fn lines(&self, years: i32) -> Vec<Line> {
         let mut all: Vec<Line> = self.facts.goods.ids().map(|g| self.of_good(g, years)).collect();
@@ -892,6 +906,14 @@ fn tell(s: &Seen, how: &How) -> Result<(), String> {
             // Whoever asks for one thing may want to know why not sooner.
             if how.only.is_some() && let Some(g) = facts.good(&l.name).filter(|_| l.of != Of::Idea && l.could.is_some_and(|c| c > s.years[0])) { println!("      not sooner because of {}", s.waited_for(g)); }
         }
+    }
+
+    // Neither there nor never: the doctors of a country may be one man after sixty years, and no list of what is missing has them.
+    let less = s.dwindled();
+    if how.only.is_none() && !less.is_empty() {
+        println!("\nMade once, and hardly any more: a twentieth of the best year or less, those first that were worth most");
+        for (g, year, best, now) in less.iter().take(if how.all { usize::MAX } else { 15 }) { println!("  {:<44} {year}  {} in that year, {} in the last", s.good(*g), few(*best), few(*now)); }
+        if !how.all && less.len() > 15 { println!("  and {} others", less.len() - 15); }
     }
 
     let mut gates: BTreeMap<Gate, Vec<&str>> = BTreeMap::new();
