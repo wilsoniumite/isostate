@@ -32,6 +32,10 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
 
   --to YEAR           lives until the end of the year before it (default 1760)
   --days N            lives so many days instead, and prints the last of them
+  --hours X           lives no longer than so many hours by the clock, and ends with the year that is
+                      going on then. Whoever is slower lives fewer years and not other ones
+  --keep-at Y,Y       puts the whole country away as it stands when these years begin, as FILE-YEAR.world
+                      beside the sheet, for --take-up
   --figure NAME       a column; `iso-run figures` lists them. Can be given several times.
                       Without any, the usual fourteen
   --also NAME         a column beside the usual ones
@@ -84,26 +88,22 @@ iso-run check: makes a coarse planet, begins a region on it, and lives five year
 are checked at the end of every month, as always. Says in which step it failed, if it did.
 
   iso-run check
-  iso-run check --all      instead: the smoke tests, about a minute, with a line for each. This
-                           is the whole of what has to work after every change; four copies of
-                           the program share them, with eight threads each or as many as
-                           RAYON_NUM_THREADS says. `smoke.sh` and `smoke.ps1` build it first
+  iso-run check --all      instead: the smoke tests, with a line for each. This is the whole of what
+                           has to work after every change. Four copies of the program share them,
+                           with eight threads each or as many as RAYON_NUM_THREADS says; each takes
+                           the next that nobody has, the longest first. Some six minutes on 24 threads,
+                           and up to twenty where others are at work on the computer.
+                           `smoke.sh` and `smoke.ps1` build it first
   iso-run check --only picture
                            those of them with this word in their name, one after another
-  iso-run check --part 2,4
-                           every fourth of them, beginning with the second
 ",
     run: |args| {
-        let (only, part, every) = (args.text("only")?, args.text("part")?, args.flag("all"));
-        let well = match (&only, &part) {
-            (Some(word), _) => Some(super::smoke::all(word)),
-            (_, Some(part)) => {
-                let two = part.split_once(',').and_then(|(n, of)| Some((n.trim().parse().ok()?, of.trim().parse().ok()?)));
-                let (n, of) = two.ok_or("--part wants two numbers, as in 2,4")?;
-                Some(super::smoke::part(n, of))
-            }
-            _ if every => Some(super::smoke::side_by_side()),
-            _ => None,
+        let (only, turns, every) = (args.text("only")?, args.flag("turns"), args.flag("all"));
+        let well = match &only {
+            Some(word) => Some(super::smoke::all(word)),
+            // One of the four copies.
+            None if turns => Some(super::smoke::turns()),
+            None => every.then(super::smoke::side_by_side),
         };
         if let Some(well) = well {
             args.done()?;
@@ -120,6 +120,8 @@ are checked at the end of every month, as always. Says in which step it failed, 
 struct Asked {
     to: i32,
     days: Option<i32>,
+    hours: Option<f64>,
+    keep_at: Vec<i32>,
     every: i32,
     columns: Vec<Column>,
     out: Option<PathBuf>,
@@ -146,6 +148,8 @@ impl Asked {
         Ok(Asked {
             to: args.number("to", 1760)?,
             days: args.text("days")?.map(|t| t.parse::<i32>().map_err(|e| format!("--days {t}: {e}"))).transpose()?,
+            hours: args.text("hours")?.map(|t| t.parse::<f64>().map_err(|e| format!("--hours {t}: {e}"))).transpose()?,
+            keep_at: args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect(),
             every: args.number("every", 1)?.max(1),
             columns: names.iter().map(|n| Column::read(n, facts)).collect::<Result<_, _>>()?,
             out: args.text("out")?.map(PathBuf::from),
@@ -172,6 +176,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let asked = Asked::from(args, &setup.facts)?;
     args.done()?;
+    if !asked.keep_at.is_empty() && asked.out.is_none() { return Err("--keep-at puts them beside the sheet: say --out FILE".to_string()); }
 
     base::watch::set_apart(asked.apart);
     if asked.stopwatch { stopwatch::start(asked.work); }
@@ -188,6 +193,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut stopped = None;
     let mut said = Vec::new();
+    let prices = if asked.keep_at.is_empty() { Vec::new() } else { super::worth::prices_of(&world, &setup)? };
     while world.today() + 1 < last {
         let day = world.today() + 1;
         let edits = asked.edits.on(day, &world);
@@ -226,6 +232,11 @@ fn run(args: &mut Args) -> Result<(), String> {
             }
             paper.rows.push(row);
             living = 0.0;
+            if asked.keep_at.contains(&(day.year() + 1)) && day.is_year_end() && let Some(out) = &asked.out {
+                let name = out.file_stem().unwrap_or_default().to_string_lossy();
+                super::worth::put_away(&world, &prices, &out.with_file_name(format!("{name}-{}.world", day.year() + 1)))?;
+            }
+            if asked.hours.is_some_and(|h| begun.elapsed().as_secs_f64() > h * 3600.0) { break; }
         }
     }
 
