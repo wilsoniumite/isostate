@@ -170,6 +170,8 @@ struct Asks<'a> {
     town: TownId,
     wage: f64,
     patience: f64,
+    /// The same for the price of beasts.
+    beasts_wait: f64,
     turns: Option<(GoodId, f32, f32)>,
     fleet: &'a [f32],
 }
@@ -199,7 +201,7 @@ impl<'a> Asks<'a> {
             let (parts, buys) = match beast {
                 Some(b) => {
                     let (parts, costs) = beasts(b, h.share as f64 / does * b.each * b.years);
-                    let buys = costs.map_or(f64::INFINITY, |p| runs + a_beast(b, p, self.patience) / does);
+                    let buys = costs.map_or(f64::INFINITY, |p| runs + a_beast(b, p, self.beasts_wait) / does);
                     (if buys.is_finite() { parts } else { [parts[0]; 3] }, buys)
                 }
                 None => ([1.0; 3], f64::INFINITY),
@@ -227,12 +229,16 @@ fn a_beast(b: Beast, price: f64, patience: f64) -> f64 { price * b.each * b.year
 /// What the beasts of a team cost in one of its hours at today's prices, for whoever would have to buy them all. None where nobody can say what one costs.
 pub fn all_bought(look: &Look, town: TownId, h: &HelperLay, patience: f64) -> Option<f64> { beast_of(look, h).map_or(Some(0.0), |b| Some(a_beast(b, cost::to_have(look, town, b.good)?, patience))) }
 
-/// With what a job is done where nobody has anything yet and all that is known can be had: for the plan of a country.
+/// With what a job is done where nobody has anything yet and all that is known can be had: for the plan of a country. The one way does it by which all of the work comes cheapest, and
+/// hands what that leaves. Of its beasts there counts what wears out, and no waiting for their price: they have stood in the yards for as long as anybody remembers, and nobody has to
+/// lay it out.
 #[allow(clippy::too_many_arguments)]
 pub fn with_all_to_buy(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], uses: &dyn Fn(IdeaId) -> bool) -> Tool {
-    let asks = Asks { look, lay, town, wage, patience, turns, fleet };
+    let asks = Asks { look, lay, town, wage, patience, beasts_wait: 0.0, turns, fleet };
     let ways = asks.ways(job, uses, &|b, _| ([0.0, 1.0, 1.0], cost::to_have(look, town, b.good)), &|_, _| 1.0);
-    asks.tool(job, &ways, &line_up(&ways, wage, &|_| ALL, None))
+    let whole = |n: usize| { let w = &ways[n]; wage * (1.0 - w.share()) + w.costs[usize::from(w.beast.is_some())] * w.share() };
+    let best = (0..ways.len()).filter(|n| whole(*n) < wage).min_by(|a, b| whole(*a).total_cmp(&whole(*b)).then(a.cmp(b)));
+    asks.tool(job, &ways, &line_up(&ways, wage, &|n| if Some(n) == best { ALL } else { [0.0; 2] }, None))
 }
 
 /// Of one way to do a job, for whoever wants to see how the farms choose.
@@ -261,7 +267,7 @@ impl TownFarm {
 
     fn reckons(&self, look: &Look, lay: &Lay, town: TownId, patience: f64, told: usize) -> (Vec<Chosen>, Vec<Team>, Vec<Told>) {
         let wage = self.wage as f64;
-        let asks = Asks { look, lay, town, wage, patience, turns: self.turns, fleet: &self.fleet };
+        let asks = Asks { look, lay, town, wage, patience, beasts_wait: patience, turns: self.turns, fleet: &self.fleet };
         let mut yards = self.yards_of(look, lay, town);
         let mut teams: Vec<Team> = yards.iter().map(|y| Team { good: y.good, works: 0.0, lacks: 0.0, costs: y.costs.unwrap_or(0.0) as f32, worth: 0.0, lacks_worth: 0.0 }).collect();
         let (mut chosen, mut said) = (Vec::with_capacity(JOBS), Vec::new());
