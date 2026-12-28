@@ -191,7 +191,7 @@ fn short(v: f64) -> String {
 /// hundred times that in any year. So the first year has none. What runs away within it, the alarm of `iso-run check` sees, which knows the prices of the first morning.
 fn dearest(record: &Record, facts: &Catalogue, day: Day) -> Option<(f64, GoodId)> {
     let [price, cost, level] = ["price", "cost", "price_level"].map(MeasureId::of);
-    let (price, cost, level, first) = (price?, cost?, level?, record.first().filter(|f| *f < day)?);
+    let (price, cost, level, first) = (price?, cost?, level?, record.first().filter(|f| f.year() < day.year())?);
     let by_ware = |m: MeasureId, day: Day| -> BTreeMap<WareId, f64> {
         record.everywhere(m, At::Region, day).into_iter().filter_map(|(at, v)| if let At::Ware(w) = at { Some((w, f64::from(v))) } else { None }).collect()
     };
