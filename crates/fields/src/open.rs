@@ -69,7 +69,10 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
         farm.parts.iter_mut().for_each(|p| *p *= pays);
     }
     f.laid = Some(0);
-    for t in 0..f.towns.len() { store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), new_land); }
+    for t in 0..f.towns.len() {
+        store_up(&mut f, look, t, &opening.towns[t], opening.year.get(t), new_land);
+        if !new_land { knows_its_town(&f.lay, &mut f.towns[t], TownId(t as u32), &opening.year); }
+    }
     f
 }
 
@@ -877,6 +880,23 @@ fn gives<'a>(f: &'a Fields, look: &Look, rules: &SoilRules, i: usize, s: &Slot) 
     let part = if crop.cover == PLOUGH { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
     let gave = s.ha * soil::bears(rules, &f.lay, i, f.farms[i].works(tilled(g)), &f.soils[i], s.crop as usize, f.towns[f.town_of[i] as usize].yields[s.crop as usize] as f64).tonnes as f32 * (1.0 - look.given(&SAME_AGAIN) as f32 * part);
     crop.leaves(gave as f64, s.ha as f64)
+}
+
+/// What a town uses of everything in a year, and what the carts bring and take, its farmers have long known ([`crate::week`]). As long as they had to find it out they
+/// went by the first weeks, in which everybody has a full larder and no mill has orders yet, held the barns for half as full again as they need be, and
+/// let the corn go for a third of what they had sown it for.
+fn knows_its_town(lay: &Lay, tf: &mut TownFarm, town: TownId, years: &[TownYear]) {
+    let Some(year) = years.get(town.index()) else { return };
+    let mut brings = vec![0.0f64; lay.goods.len()];
+    for (y, sign) in years.iter().enumerate().map(|(t, y)| (y, if t == town.index() { 1.0 } else { -1.0 })) {
+        for (good, _, much) in y.comes.iter().filter(|c| sign > 0.0 || c.1 == town) {
+            if let Some(k) = lay.good(*good) { brings[k as usize] += sign * much; }
+        }
+    }
+    for (good, much) in &year.uses {
+        let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
+        (tf.goes[k], tf.carts[k]) = (much.max(much - brings[k]) as f32, brings[k] as f32);
+    }
 }
 
 /// Barns as full as they are on this day, tools, and a purse for some months of wages. They
