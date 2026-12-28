@@ -61,7 +61,9 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         let Some(course) = Course::of(here, id) else { continue };
         let laid = how(b, here, id);
         let [own, rest] = here.ix.junctions(here).parts(id, course.long);
-        for part in own { lay(b, here, &course, &laid, &reach, part); }
+        // A canal ends in the basin before its wharf.
+        let basins = if laid.medium == Medium::Canal { sight.ways.links[id].ends.map(|n| match sight.ways.nodes.get(n).map(|n| &n.what) { Some(ways::NodeWhat::Quay(site)) => sight.land.sites.get(*site).and_then(|s| super::stations::basin(sight, s)).map_or(0.0, |k| k.from_end_m), _ => 0.0 }) } else { [0.0; 2] };
+        for part in own { lay(b, here, &course, &laid, &reach, [part[0].max(basins[0]), part[1].min(course.long - basins[1])]); }
         // Between the last roundabout and the town a motorway is a road like any other.
         for part in rest { lay(b, here, &course, &Laid { half: laid.half.min(junctions::GOES_ON_M), parted: false, paved: laid.paved.clone(), ..laid }, &reach, part); }
         // Not as wide as the line is drawn from very far, or a brook would lie under a roof.
@@ -116,6 +118,13 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
     let paving = street.and_then(|s| here.face(s.1)).map(|f| f.paving);
     let level = course.level(m);
     let ground = land.height(at);
+    // Within a metre of the land a canal is said to lie on it, and the land is as it was before anybody dug. It would lie over the water, so that stands a hand higher.
+    let level = if course.medium == Medium::Canal {
+        let top = [-half, 0.0, half].map(|by| land.height(at.step(angle + QUARTER, by))).into_iter().fold(f32::MIN, f32::max);
+        if level < top + 0.05 && level > top - 1.1 { top + 0.05 } else { level }
+    } else {
+        level
+    };
     let feet = [1.0, -1.0].map(|side| {
         let out = angle + side * QUARTER;
         let mut far = half + 0.5;

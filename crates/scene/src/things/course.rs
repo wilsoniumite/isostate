@@ -21,6 +21,8 @@ use ways::{LinePlan, Piece, PieceWhat};
 const ABUT_M: f64 = 5.0;
 /// Locks nearer to each other than this belong to one slope.
 const FLIGHT_M: f64 = 700.0;
+/// At its two ends a canal has room for a basin, and no lock.
+const BASIN_M: f64 = 40.0;
 
 pub(super) struct Course {
     pub long: f64,
@@ -307,7 +309,7 @@ impl Course {
             let middle = (a + b) / 2.0;
             for k in 0..count {
                 let t = |k: usize| from + (to - from) * k as f32 / count as f32;
-                out.push(Lock { at: (middle + room * (k as f64 + 0.5 - count as f64 / 2.0)).clamp(half.min(self.long / 2.0), (self.long - half).max(self.long / 2.0)), half, from: t(k), to: t(k + 1) });
+                out.push(Lock { at: (middle + room * (k as f64 + 0.5 - count as f64 / 2.0)).clamp((half + BASIN_M).min(self.long / 2.0), (self.long - half - BASIN_M).max(self.long / 2.0)), half, from: t(k), to: t(k + 1) });
             }
             i = j + 1;
         }
