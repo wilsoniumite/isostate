@@ -1506,11 +1506,13 @@ fn a_school() -> Result<String, String> {
 /// enough. On new land nobody upholds any law, and no tax and no pension is asked for or paid. And every question of law but the one
 /// that decides who decides has a sum: what one pays another gets.
 fn a_law_needs_somebody() -> Result<String, String> {
-    let mut setup = common()?.starting(Start::Settled);
-    // So many that nobody could hire them, and a people that forgets within weeks.
-    setup.givens.set("state::given::CONSTABLES", 500.0);
-    setup.givens.set("state::given::COURT_YEARS", 0.1);
+    let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
+    // So many that nobody could hire them, and a people that forgets within weeks. From the first morning on, and not in the plan of the country: laid out for
+    // half of its people being constables it had no town that is more than a market place.
+    let day = world.today() + 1;
+    let given = |key: &str, value: f64| Edit { day, what: EditWhat::Given { key: key.to_string(), value }, off: false };
+    world.day(&[given("state::given::CONSTABLES", 500.0), given("state::given::COURT_YEARS", 0.1)]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let says = |w: &World, t: TownId| w.board().effects.to(Some(t), "law.trade_open", None).unwrap_or(0.0);
     let town = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|t| t.0).ok_or("no town has a council")?;
     if says(&world, town) > 0.5 { return Err("on the first day anybody may learn any trade".to_string()); }
