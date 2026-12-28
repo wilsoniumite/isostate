@@ -94,6 +94,18 @@ fn tell(world: &World, runs: &[RecipeId], top: usize) {
     for ((good, must), (plants, there, wants, vain)) in &has {
         println!("{plants} plants {} {}: {there:.1} there of {wants:.1}, for {vain} weeks in vain at the most", if *must { "are driven by" } else { "would rather have" }, facts.goods[*good].name);
     }
+    // Whom that holds up. A plant that has fewer than it wants does as much less.
+    let mut held: BTreeMap<GoodId, (usize, f64, f64, f64, BTreeMap<&str, usize>)> = BTreeMap::new();
+    for p in world.plants().iter().filter(|p| !p.cold) {
+        let Some(good) = p.lacks.filter(|g| facts.goods[*g].turns.is_some()) else { continue };
+        let h = held.entry(good).or_default();
+        (h.0, h.1, h.2, h.3) = (h.0 + 1, h.1 + p.hired, h.2 + p.hours[1], h.3 + p.hours[2]);
+        *h.4.entry(&facts.goods[p.good].name).or_default() += 1;
+    }
+    for (good, (plants, hired, wish, runs, make)) in &held {
+        let make = make.iter().map(|(g, n)| format!("{g} {n}")).collect::<Vec<_>>().join(", ");
+        println!("{plants} plants with {hired:.0} hours a day of hired hands are held up for want of {}: {runs:.0} hours of work a week done of {wish:.0}. They make {make}", facts.goods[*good].name);
+    }
     for (good, g) in facts.goods.iter().filter(|(_, g)| g.turns.is_some()) {
         let ware = facts.ware(Ware::Good(good));
         let lines: Vec<(TownId, &board::WareLine)> = towns.iter().map(|t| (t.0, line(t.0, ware))).collect();
