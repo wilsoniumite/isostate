@@ -26,7 +26,7 @@ use crate::making::{evenings, whose};
 use crate::town::{Ctx, Out, Town};
 use crate::working::rest;
 use base::*;
-use board::{Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
+use board::{BORN_WITHIN, Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
 use books::{BookAct, Terms, Why};
 use serde::{Deserialize, Serialize};
 
@@ -350,7 +350,7 @@ impl crate::People {
             let town = &self.towns[line.town.index()];
             // How far somebody would come forward for it: nought where he would not gain, has not learnt it, or is too old to begin.
             let comes = |g: &Group| -> f64 {
-                let age = year - g.kind.born as f64 - 5.0;
+                let age = year - g.kind.born as f64 - BORN_WITHIN as f64 / 2.0;
                 if g.id == h.from || g.purse.is_none() || trade.is_none() || g.kind.trade != trade || !(18.0..look.given(&TIRES_FROM)).contains(&age) || g.kind.lives == LivesOn::Study { return 0.0; }
                 // Whoever has a shop already does not need a second.
                 let free = (g.homes() - g.masters()).max(0.0);

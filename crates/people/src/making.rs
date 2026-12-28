@@ -336,7 +336,6 @@ impl Bench {
     /// booked by this answer and not by the wish: of what two benches take from one shelf the second may find too little.
     pub fn did(&mut self, all: &facts::Catalogue, at: usize, part: f64) {
         let Some(step) = self.steps.get_mut(at) else { return };
-        if step.digs.is_none() { crate::stands::ran(step.gives[0].0, step.pending * step.hours, part); }
         let runs = std::mem::take(&mut step.pending) * part;
         self.spent += runs * step.hours;
         // Only what the first step makes is for sale; the rest goes into it.
@@ -1388,17 +1387,4 @@ pub(crate) fn at_home(ctx: &Ctx, town: &Town, good: GoodId) -> Option<(String, S
         seats, hours, held, lacks.first().map_or(String::new(), |l| format!(" for want of {}", name(l.0))), stock, best.map_or(0.0, |c| c.an_hour), common, best.map_or(0.0, |c| c.wanted), best.map_or(0.0, |c| c.offered), best.map_or(0.0, |c| c.in_vain), hand.map_or(0.0, |h| h.cost), spare
     );
     Some((stops, says))
-}
-
-/// Hours a week at the benches of a town by what they make: meant for it, worked, held up, and for want of what.
-pub(crate) fn waiting(town: &Town) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> {
-    let mut out = Vec::new();
-    for g in &town.groups {
-        for b in g.sums.benches.iter() {
-            let Some(first) = b.steps.first() else { continue };
-            let meant = b.meant;
-            out.push((g.id, first.gives[0].0, [meant, b.hours.min(meant), (meant - b.hours).max(0.0) * b.held_up as f64], b.lacks));
-        }
-    }
-    out
 }

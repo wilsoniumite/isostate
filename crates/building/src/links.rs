@@ -148,7 +148,7 @@ impl Building {
         // Rivers, lakes, the sea and the sky keep themselves.
         if matches!(kind.medium, Medium::River | Medium::Sea | Medium::Air) { return; }
         // Houses have been put up beside it since, or have fallen.
-        let among = crate::round::among_houses(look, l);
+        let among = crate::roads::among_houses(look, l);
         if among != l.among { tray.way(SELF, tag::OTHER, WayAct::Among { link: id, parts: among }); }
         let Some(middle) = l.line.at(l.length_m / 2.0).map(|a| a.0) else { return };
         let Some(town) = town_near(look, middle) else { return };

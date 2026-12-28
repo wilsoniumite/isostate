@@ -25,6 +25,7 @@ use crate::unforeseen::Unforeseen;
 use crate::{given, prices};
 use base::*;
 use board::{Look, Plan, ProjectState, ProjectWhat, Tray};
+use cost::roll::Roll;
 use books::{BookAct, Pledge, Terms, Why};
 use facts::{LoanKind, Ware};
 use market::Habit;
@@ -60,17 +61,6 @@ pub enum Phase {
     Stopped,
     /// The last steps, a day each.
     Ending(u8),
-}
-
-/// Hands taken on.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Job { pub deal: DealId, pub trade: TradeId, pub a_day: f64, pub wage: f64, pub until: Day }
-
-/// Is this job still one of theirs? A place in the books is used again some time after a
-/// promise has ended.
-pub fn stands(look: &Look, who: Party, j: &Job) -> bool {
-    let deal = look.books.deal(j.deal);
-    j.until > look.day && deal.ended.is_none() && deal.from == who
 }
 
 /// How somebody who founds a line reckons with it. The work that comes of it is judged by
@@ -148,7 +138,7 @@ pub struct Project {
     pub doing: Vec<(u32, f64)>,
     /// Hours paid for and not yet used.
     pub rested: Vec<(TradeId, f64)>,
-    pub jobs: Vec<Job>,
+    pub jobs: Roll,
     pub made_of: Vec<(String, Option<MaterialId>)>,
     /// What parts of it would rather be of, how much, and what one is worth to it. Nobody has
     /// that for sale, so it goes up without; but it asks for it.
@@ -403,7 +393,7 @@ impl Project {
         if !prices::stands(look, self.town) { return; }
         if self.is_weekday(look.day) {
             let me = self.party();
-            self.jobs.retain(|j| stands(look, me, j));
+            self.jobs.as_agreed(look.books, me, look.day);
             self.debts = self.debts_a_week(look);
         }
         if !matches!(self.phase, Phase::Ending(_)) && today.owes.is(self.key) { self.count_debts(look); }
@@ -610,7 +600,7 @@ impl Project {
             .sum()
     }
 
-    fn wages_a_week(&self) -> f64 { self.jobs.iter().map(|j| j.a_day * j.wage).sum::<f64>() * prices::WEEK_DAYS }
+    fn wages_a_week(&self) -> f64 { self.jobs.a_day() * prices::WEEK_DAYS }
 
     /// Have the builders got the machines that their bill was reckoned with? Where nobody
     /// sells one there is none to hire; where somebody does, they have it as far as what it
@@ -716,7 +706,7 @@ impl Project {
         if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
             let mut wants: Vec<(TradeId, f64, f64)> = Vec::new();
-            let hired = |t: TradeId| self.jobs.iter().filter(|j| j.trade == t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * hours;
+            let hired = |t: TradeId| self.jobs.hours_after(t, look.day + 6) * hours;
             for (t, h) in self.stages.hours_soon(at_each) {
                 let week = h / weeks.max(1.0);
                 wants.push((t, (week - hired(t)).max(0.0), week));
@@ -958,7 +948,7 @@ impl Project {
     }
 
     pub fn let_go(&mut self, tray: &mut Tray) {
-        for j in self.jobs.drain(..) { tray.book(Party::Project(self.id), tag::OTHER, BookAct::End { deal: j.deal }); }
+        self.jobs.all_go(|act| tray.book(Party::Project(self.id), tag::OTHER, act));
     }
 
     /// Draws up again what is still to do, at the prices of today: what was begun in brick
@@ -1009,12 +999,8 @@ impl Project {
     pub fn bought(&mut self, look: &Look, trade: &board::TradeDone) {
         match look.facts.wares[trade.ware] {
             Ware::Good(_) => self.spent += trade.coin,
-            Ware::Hours(t) => {
-                let Some(deal) = trade.deal else { return };
-                let d = look.books.deal(deal);
-                let Terms::Job { hours_a_day, wage, .. } = &d.terms else { return };
-                let until = d.until.unwrap_or(look.day + look.given(&given::HIRED_DAYS) as i32);
-                self.jobs.push(Job { deal, trade: t, a_day: hours_a_day.to_f64(), wage: wage.to_f64(), until });
+            Ware::Hours(_) => {
+                if self.jobs.took_on(look, trade).is_none() { return; }
                 self.top_hands = self.top_hands.max(self.hands(look));
                 self.fresh = true;
             }
@@ -1031,7 +1017,7 @@ impl Project {
     }
 
     pub fn hands(&self, look: &Look) -> f32 {
-        (self.jobs.iter().map(|j| j.a_day).sum::<f64>() / cost::day_hours(look, self.town).max(1.0)) as f32
+        (self.jobs.hours() / cost::day_hours(look, self.town).max(1.0)) as f32
     }
 
     // ------------------------------------------------------------ for others to read

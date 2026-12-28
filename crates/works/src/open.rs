@@ -82,6 +82,8 @@ fn hands_of(facts: &Catalogue, givens: &Givens, recipe: RecipeId, build: BuildId
 pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
     let mut all = Works { laid_out: true, ..Works::default() };
     let users = roofs::Users::of(look, opening);
+    all.commons = crate::dug_of_old::places(look, opening);
+    let old = mine::Workings::of_old(opening);
     for (n, year) in opening.year.iter().enumerate() {
         for work in &one_way(look, opening, &year.work) {
             let (build, size, lode) = match work.place {
@@ -91,7 +93,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                 WorkPlace::Pit { build, size, bed, at } => {
                     let r = &look.facts.recipes[work.recipe];
                     let a_year = if opening.beginning.start == board::Start::NewLand { 0.0 } else { work.runs * r.makes[0].1 * mine::tonnes(look, r.main()) };
-                    let Some(lode) = mine::after_years(look, bed, at, a_year) else { continue };
+                    let Some(lode) = mine::after_years(look, &old, bed, at, a_year) else { continue };
                     (build, size, Some((Working { open: mine::from_above(look, build), ..lode }, at)))
                 }
                 WorkPlace::Dam { build, size, reach, along_m, high_m } => {
@@ -99,7 +101,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                     continue;
                 }
             };
-            place(&mut all, &users, look, opening, n, work, build, size, lode, tray);
+            place(&mut all, &users, &old, look, opening, n, work, build, size, lode, tray);
         }
     }
     if !opening.towns.is_empty() { commons(&mut all, look, opening); }
@@ -166,7 +168,7 @@ const MOST_ROWS: u32 = 24;
 
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
-fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
+fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
     let facts = look.facts;
     let recipe = work.recipe;
     let town = TownId(n as u32);
@@ -221,7 +223,7 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
         let made = if quick(&facts.goods[good]) { 0.0 } else { made * w.cover_of(good, look) };
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
-            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, look, tray); }
+            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, old, look, tray); }
             all.dug = mine::Workings::of(all);
         }
         if all.works[id].has_ground() {
@@ -276,10 +278,12 @@ fn dam_of_old(all: &mut Works, look: &Look, n: usize, work: &WorkYear, (build, s
 
 /// People have dug there before: on the first day there is a hole, as large as the years make it, and the ore out of it is gone. How deep it is
 /// the plan has said ([`mine::after_years`]); `runs` is what the plan has it do in a year.
-fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: Chance, look: &Look, tray: &mut Tray) {
+#[allow(clippy::too_many_arguments)]
+fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: Chance, old: &mine::Workings, look: &Look, tray: &mut Tray) {
     let r = &look.facts.recipes[recipe];
     let Some(new) = all.works[id].lode else { return };
-    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at);
+    // What was dug before any of them is no longer in the bed, and nobody's part of what is.
+    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at) - old.near(look, new.bed, all.works[id].at);
     // Whoever dug beside it before has taken his part, and must not be left on dry ground.
     let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN) - others;
     // One a little longer than the other.
@@ -310,28 +314,39 @@ pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub l
 /// at it, or else the one where it lies least deep. Anybody can see who walks about what shows; of what
 /// does not a country knows only where somebody has bored ([`board::Past::found`]).
 pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
-    let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
-    let bored = |bed: BedId| opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
+    let (old, lands) = (mine::Workings::of_old(opening), look.land.large_lands());
     let mut out = Vec::new();
-    for (bed, lode) in look.land.beds.iter().filter(|(id, l)| l.bed.shows || bored(*id)) {
-        let mut best: Vec<(usize, f64, f64, Spot)> = Vec::new();
-        let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else { under_towns(lode, opening) };
-        for at in spots {
-            let Some(town) = nearest(at) else { continue };
-            let far = opening.towns[town].at.far(at);
-            let Some(deep) = look.land.lode_top_m(bed, at) else { continue };
-            if far > FAR_M { continue; }
+    for (bed, lode) in look.land.beds.iter() {
+        let mut best: Vec<(usize, f64, Working, Spot)> = Vec::new();
+        for (town, far, at) in spots_of(look, opening, &lands, bed, lode).into_iter().filter(|s| s.1 <= FAR_M) {
+            // How deep it lies there by now, for somebody may have dug down to it long ago.
+            let Some(lode) = look.land.lode_top_m(bed, at).and_then(|_| mine::next_ore(look, bed, at, old.near(look, bed, at))) else { continue };
             // Every five metres of rock on top are worth a kilometre's walk.
-            let this = (town, far + deep.max(0.0) * 200.0, deep, at);
+            let this = (town, far + lode.depth_m as f64 * 200.0, lode, at);
             match best.iter_mut().find(|b| b.0 == town) {
                 Some(b) if this.1 < b.1 => *b = this,
                 Some(_) => {}
                 None => best.push(this),
             }
         }
-        out.extend(best.into_iter().filter_map(|(town, _, _, at)| Some(Outcrop { bed, at, town, lode: mine::next_ore(look, bed, at, 0.0)? })));
+        out.extend(best.into_iter().map(|(town, _, lode, at)| Outcrop { bed, at, town, lode }));
     }
     out
+}
+
+/// Where one gets at a bed that somebody can see or has bored into: of every spot the town to which it is nearest, and how far that is. Not over
+/// a sea: nobody has gone there yet (`lands` are [`land::Land::large_lands`]).
+pub(crate) fn spots_of(look: &Look, opening: &Opening, lands: &[Option<TractId>], bed: BedId, lode: &land::Lode) -> Vec<(usize, f64, Spot)> {
+    let bored = || opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
+    let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else if bored() { under_towns(lode, opening) } else { return Vec::new() };
+    let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
+    spots.into_iter().filter_map(|at| nearest(at).filter(|t| one_walks(look, lands, opening.towns[*t].at, at)).map(|t| (t, opening.towns[t].at.far(at), at))).collect()
+}
+
+/// Is there no sea between two spots? An island is of any coast.
+pub(crate) fn one_walks(look: &Look, lands: &[Option<TractId>], a: Spot, b: Spot) -> bool {
+    let on = |s: Spot| look.land.tract_at(s).and_then(|t| lands.get(t.index()).copied().flatten());
+    on(a).is_none_or(|here| on(b).is_none_or(|there| here == there))
 }
 
 /// Where a shaft would go down to a bed that shows nowhere: on the side of each town near by, a little
@@ -352,7 +367,7 @@ fn under_towns(lode: &land::Lode, opening: &Opening) -> Vec<Spot> {
 }
 
 /// The way to market from the farthest villages (TOY.md).
-const FAR_M: f64 = 35_000.0;
+pub(crate) const FAR_M: f64 = 35_000.0;
 
 /// Where the villages dig for themselves on the first day.
 fn commons(all: &mut Works, look: &Look, opening: &Opening) {

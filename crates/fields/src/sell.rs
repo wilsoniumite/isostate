@@ -246,12 +246,7 @@ pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
             let wage = cost::wage(look, town, h.trade) as f32;
             let whole: f32 = h.steps.iter().filter(|s| s.0 >= wage * 0.98).map(|s| s.1).sum();
             let steady = h.steady.min(whole);
-            for (hours, days) in [(steady, calendar::DAYS_IN_YEAR as f64), (whole - steady, look.given(&SEASON_JOB_DAYS))] {
-                let (hours, none) = (Amount::from_f64(hours as f64), (Price::default(), Amount::NONE));
-                if hours.is_none() { continue; }
-                let steps = [(Price::from_f64(wage as f64), hours), none, none, none];
-                out.bid(town, look.facts.ware(Ware::Hours(h.trade)), Bid { who: Party::Farms(town), purse, store: None, steps, spend: look.books.can_pay(purse), days: days as i32, pledge: None });
-            }
+            for (hours, days) in [(steady, calendar::DAYS_IN_YEAR as f64), (whole - steady, look.given(&SEASON_JOB_DAYS))] { cost::hiring::as_ever(look, out, (Party::Farms(town), purse, town), h.trade, hours as f64, days); }
         }
     }
 }

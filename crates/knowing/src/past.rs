@@ -38,8 +38,7 @@ impl<'a> Years<'a> {
         let mut ores: Vec<Vec<(f64, f64)>> = vec![Vec::new(); facts.ores.len()];
         for (_, lode) in land.beds.iter() {
             let b = &lode.bed;
-            let grade = (0..3).find(|c| b.tonnes[*c] > 1.0 && b.grade[*c] > 0.0).map_or(0.0, |c| b.grade[c] as f64);
-            if grade > 0.0 { ores[b.ore.index()].push((if b.shows { 0.0 } else { b.top_m.max(0.0) as f64 }, grade)); }
+            if let Some((_, grade)) = lode.next() { ores[b.ore.index()].push((if b.shows { 0.0 } else { b.top_m.max(0.0) as f64 }, grade)); }
         }
         let ideas = Table::from_vec(facts.ideas.rows().iter().map(|i| (i.year <= calendar::FIRST_YEAR).then_some(i.year)).collect());
         let mut years = Years { facts, givens, luck: chance.why("what came to be known"), ores, had: vec![false; facts.goods.len()], ideas };

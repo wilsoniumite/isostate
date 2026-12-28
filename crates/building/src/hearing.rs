@@ -292,7 +292,7 @@ impl Building {
             self.way_opened(look, &p, link, first);
             for id in std::iter::once(link).chain(p.links.iter().copied().filter(|l| *l != link)) {
                 let Some(l) = look.ways.links.get(id) else { continue };
-                let among = crate::round::among_houses(look, l);
+                let among = crate::roads::among_houses(look, l);
                 if among != l.among { tray.way(SELF, tag::OTHER, WayAct::Among { link: id, parts: among }); }
             }
         }

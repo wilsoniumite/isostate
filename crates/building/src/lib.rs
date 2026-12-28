@@ -19,7 +19,6 @@
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
 //! | `links`, `parish`, `menders` | better roads, tolls and closing; lanes and quays; upkeep |
-//! | `round` | roads round a town for all that only passes through |
 //! | `joins`, `old` | tying a gate to the nearest road; the roads of the first day |
 //! | `stretch` | a road from town to town, though gates have cut it into many links |
 //! | `water` | dams and lakes |
@@ -76,7 +75,6 @@ mod project;
 mod promote;
 mod review;
 mod roads;
-mod round;
 mod ruins;
 mod since;
 mod stages;
@@ -93,7 +91,7 @@ pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
 pub use old::{OldWays, Tie, Worn};
-pub use round::among_houses;
+pub use roads::among_houses;
 pub use parish::{NoQuay, QuayThought};
 pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
@@ -175,8 +173,6 @@ pub struct Building {
     looked: BTreeMap<Looking, Looked>,
     /// What a metre of each kind has come to beside its bare surface, in lines looked for.
     over: BTreeMap<WayKindId, Beside>,
-    /// When somebody last walked a road round a town, and what it had been hoped to bring beside its cost.
-    rounds: BTreeMap<TownId, (Day, f32)>,
     /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
     town_works: Vec<board::TownWork>,
     tolling: BTreeMap<LinkId, Tolling>,
@@ -242,9 +238,13 @@ impl Building {
     pub fn thoughts(&self, look: &Look, town: TownId) -> Vec<Thought> {
         let mut told = Vec::new();
         self.promote(look, town, Some(&mut told));
-        self.round(look, town, round::Asks::Today, Some(&mut told));
         told
     }
+
+    /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
+    pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.asked.day, l.end)) }
+    /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
+    pub fn ventures(&self) -> impl Iterator<Item = (WayKindId, Day, bool, usize, Day)> + '_ { self.companies.iter().map(|c| (c.kind, c.since, c.standing == company::Standing::Folded, c.links.len(), c.asked)) }
 
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
@@ -435,7 +435,6 @@ impl Part for Building {
 
         let _step = watch!("act/building/lines worth laying");
         self.look_for_lines(look, tray);
-        self.look_round(look, tray);
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "the parish looks round")).map(|t| t.0).collect();
         for town in today { self.parish_round(look, tray, town); }
     }

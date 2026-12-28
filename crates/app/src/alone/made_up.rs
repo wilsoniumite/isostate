@@ -6,17 +6,16 @@
 //! part of its price. With all three the iron is cheaper than what comes from afar.
 //!
 //! Whoever founds something here reckons as in the game, with the same rules: who would buy and what a price would be
-//! afterwards ([`Buyers`]), what a plan is worth to whoever is so patient (`cost::Hope`), how much of the coin others join with
+//! afterwards ([`works::Buyers`]), what a plan is worth to whoever is so patient (`cost::Hope`), how much of the coin others join with
 //! ([`joins`]), what somebody hopes and has lost (`judging`). Only who they are is made up, and that a year is lived in one step. What the
 //! market makes of it is reckoned too: a pit too large for its custom sells cheaply, ruins whoever founded it and goes
 //! on under somebody else for as long as a run pays.
 
-use crate::demand::{Buyers, Outlet};
-use crate::found::joins;
 use base::*;
 use judging::{Heard, Lived, On, Outcome, Temper, Tells};
+use world::works::{self, Buyers, Outlet, joins};
 
-pub const NAMES: [&str; 3] = ["coal", "ore", "iron"];
+pub(crate) const NAMES: [&str; 3] = ["coal", "ore", "iron"];
 const COAL: usize = 0;
 const ORE: usize = 1;
 const IRON: usize = 2;
@@ -44,7 +43,7 @@ const LIVES: f64 = 30.0;
 
 /// What of the rules is at work, and what the country is like.
 #[derive(Clone, Debug)]
-pub struct Trial {
+pub(crate) struct Trial {
     /// Things that a founder thinks of making for himself, and how often one sees far.
     pub itself: usize,
     pub far: f64,
@@ -69,7 +68,7 @@ impl Default for Trial {
 
 /// What came of one life of the country.
 #[derive(Clone, Debug, Default)]
-pub struct Came {
+pub(crate) struct Came {
     /// The first year in which one of each stood, and in which all three stood together.
     pub each: [Option<usize>; 3],
     pub all: Option<usize>,
@@ -104,12 +103,12 @@ fn kind(g: usize) -> Key { key_of(["fuel", "ore", "metal"][g]) }
 fn earns_of(price: f64, run: f64, sold: f64) -> f64 { (price - run) * sold }
 
 /// What a plant costs a year for each pound of its bill: so much waiting, and wear over the years anybody reckons with.
-fn a_year(givens: &Givens) -> f64 { 1.0 / maths::annuity(givens.get(&cost::WAITING), givens.get(&crate::given::HORIZON)) }
+fn a_year(givens: &Givens) -> f64 { 1.0 / maths::annuity(givens.get(&cost::WAITING), givens.get(&works::HORIZON)) }
 
 struct Country<'c> { givens: &'c Givens, trial: &'c Trial, luck: Chance, families: Vec<Family>, plants: Vec<Plant>, price: [f64; 3], used: [f64; 3], from_afar: [f64; 3], spends: [f64; 2], beside: f64, mood: f64, year: usize, told: Vec<(Key, Outcome)>, worth: f64, heard: [f64; 3] }
 
-pub fn live(givens: &Givens, trial: &Trial, luck: Chance) -> Came {
-    let use_ = givens.get(&crate::given::USE);
+pub(crate) fn live(givens: &Givens, trial: &Trial, luck: Chance) -> Came {
+    let use_ = givens.get(&works::USE);
     let a_year = a_year(givens);
     // So much is spent on coal and on ore by whoever buys them today that a pit would pay if they spent so much more.
     let spends = [COAL, ORE].map(|g| (RUN[g] * LEAST[g] * use_ + BILL[g] * a_year) / (1.0 + trial.short));
@@ -181,7 +180,7 @@ impl Country<'_> {
     }
     /// What comes from the villages, the more the dearer it is, and from far away, as much as anybody likes at its price.
     fn sent(&self, g: usize, price: f64) -> f64 {
-        if g == IRON { 1.0e6 * maths::ease(SOLD_AT[IRON] * 0.99, SOLD_AT[IRON] * 1.01, price) } else { self.spends[g] / SOLD_AT[g] * maths::pow(price / SOLD_AT[g], self.givens.get(&crate::given::OTHERS_BEND)) }
+        if g == IRON { 1.0e6 * maths::ease(SOLD_AT[IRON] * 0.99, SOLD_AT[IRON] * 1.01, price) } else { self.spends[g] / SOLD_AT[g] * maths::pow(price / SOLD_AT[g], self.givens.get(&works::OTHERS_BEND)) }
     }
     fn run_of(&self, p: &Plant) -> f64 { if p.of == IRON { self.beside + TAKES.iter().enumerate().map(|(g, n)| n * (self.price[g] + WAY[g])).sum::<f64>() } else { p.run } }
     fn asks(&self, p: &Plant) -> f64 { self.run_of(p) * 1.05 }
@@ -254,14 +253,14 @@ impl Country<'_> {
     fn buyers(&self, g: usize) -> Buyers {
         let made: f64 = self.used[g] - self.from_afar[g];
         let makers = self.plants.iter().filter(|p| p.of == g).map(|p| (if p.opens <= self.year { self.run_of(p) } else { 0.0 }, p.could / 12.0)).collect();
-        Buyers::of(self.givens, vec![Outlet::at(self.price[g], self.used[g] / 12.0, makers, (self.used[g] - made).max(0.0) / 12.0)])
+        Buyers::of(self.givens, vec![Outlet { town: TownId(0), price: self.price[g], way: 0.0, wants: self.used[g] / 12.0, at: self.price[g], all: f64::INFINITY, makers, others: (self.used[g] - made).max(0.0) / 12.0, wishes: Vec::new() }])
     }
 
     /// The founder's sum, at a few sizes: `prospect::at_size` without a place. `own` are the pits he digs for himself, `far` says that he
     /// counts on others to dig.
     fn weigh(&self, g: usize, buyers: &Buyers, patience: f64, raise: &dyn Fn(f64) -> f64, own: &[usize], far: bool) -> Option<Plan> {
         let given = |x: &'static Given| self.givens.get(x);
-        let (use_, years) = (given(&crate::given::USE), given(&crate::given::HORIZON));
+        let (use_, years) = (given(&works::USE), given(&works::HORIZON));
         let earnest = |i: usize| RUN[i] + BILL[i] * a_year(self.givens) / (LEAST[i] * use_);
         let costs = |i: usize| if own.contains(&i) { RUN[i] } else if far { earnest(i).min(self.price[i]) } else { self.price[i] };
         let run = if g == IRON { self.beside + (0..2).map(|i| TAKES[i] * (costs(i) + WAY[i])).sum::<f64>() } else { RUN[g] };
@@ -277,7 +276,7 @@ impl Country<'_> {
             if makes <= 0.0 { continue; }
             let pits: Vec<(usize, f64)> = own.iter().map(|i| (*i, (could * TAKES[*i] / (LEAST[*i] * use_)).max(1.0))).collect();
             let bill = grows(BILL[g], size) + pits.iter().map(|(i, s)| grows(BILL[*i], *s)).sum::<f64>();
-            let stock = run * makes / 52.0 * given(&crate::given::FIRST_STOCK);
+            let stock = run * makes / 52.0 * given(&works::FIRST_STOCK);
             let earns = (left - run) * makes;
             let hope = cost::Hope { a_year: earns, grows: 0.0, years, wait: BUILT_IN as f64 + buyers.waits / 12.0, scrap: 0.0, patience };
             let (worth, back) = (hope.worth() - bill - stock, hope.earns_on(bill + stock));
@@ -327,7 +326,7 @@ impl Country<'_> {
         let seen = |mut b: Buyers| {
             // For so much a furnace could buy it and still pay.
             if far && g != IRON && !self.plants.iter().any(|p| p.of == IRON) {
-                let use_ = self.givens.get(&crate::given::USE);
+                let use_ = self.givens.get(&works::USE);
                 let rest: f64 = self.beside + BILL[IRON] * a_year(self.givens) / (LEAST[IRON] * use_) + TAKES[1 - g] * (RUN[1 - g] + BILL[1 - g] * a_year(self.givens) / (LEAST[1 - g] * use_) + WAY[1 - g]);
                 b.waits_for(TownId(0), ((self.price[IRON] - rest) / TAKES[g] - WAY[g]).min(self.price[g]), 0.0, IRON_USED * TAKES[g] / 12.0, self.givens);
             }
@@ -353,7 +352,7 @@ impl Country<'_> {
             f.coin * (INTO_ONE * f.temper.bold).min(1.0) * (1.0 - self.patience(f) / earns.max(1e-9)).max(0.0) * luck.why("likes it").nth(n as i64).between(0.0, 2.0)
         }).collect();
         let all: f64 = gives.iter().sum();
-        if all < asked * self.givens.get(&crate::given::PROMISED) { return; }
+        if all < asked * self.givens.get(&works::PROMISED) { return; }
         let part = (asked / all).min(1.0);
         let had = all * part;
         let owners: Vec<(usize, f64)> = gives.iter().enumerate().filter(|g| *g.1 > 0.0).map(|(n, g)| (n, g / all)).collect();
@@ -363,13 +362,13 @@ impl Country<'_> {
             came.founded += 1;
             came.against += (plan.plain < 0.0) as u32;
         }
-        let use_ = self.givens.get(&crate::given::USE);
+        let use_ = self.givens.get(&works::USE);
         let whole = plan.bill.max(1e-9);
         let of_pits: f64 = plan.own.iter().map(|(i, s)| BILL[*i] * maths::pow(*s, 0.7)).sum();
         let mut stands = |of: usize, could: f64, run: f64, bill: f64, purse: f64| {
             let part = bill / whole;
             // Where he digs for himself the sum is that of the furnace and the pits together, and here each keeps books of its own.
-            // And what would lose by the plain sum could stand still ([`crate::came`]).
+            // And what would lose by the plain sum could stand still (`works::came`).
             let takes = plan.makes * plan.left / plan.hopes;
             let promise = if of == plan.of && plan.own.is_empty() { Promise { outlay: plan.bill + plan.stock, earns: (takes - plan.run * plan.makes).max(0.0), takes } } else { Promise::default() };
             self.plants.push(Plant { of, could, run, opens: self.year + BUILT_IN, owners: owners.clone(), put_in: had * part, owes: (plan.bill - (had - plan.stock)).max(0.0) * part, purse, worked: 0.0, poor: 0, promise, from: self.year as f64 + BUILT_IN as f64 + plan.waits });

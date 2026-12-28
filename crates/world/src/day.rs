@@ -43,6 +43,7 @@ pub(crate) struct Bench {
     /// Whom somebody listens to, and what was heard today.
     pub ear: Option<Ear>,
     pub heard: Heard,
+    pub at_stalls: Option<crate::ear::AtStalls>,
     done: Done,
     spare: Vec<Tray>,
 }

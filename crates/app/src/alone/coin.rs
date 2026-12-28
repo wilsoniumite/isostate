@@ -148,7 +148,7 @@ fn month(world: &World, facts: &Catalogue, y: &mut Year) {
         for s in [&mut y.wages, &mut y.trades[trade.index()]] { s[0] += w; s[1] += h; }
         *y.hours.entry(match d.from { Party::Farms(_) => "hired on farms", Party::Works(_) | Party::Firm(_) => "hired in works", Party::Project(_) => "hired in building", Party::Council(_) | Party::State => "hired by councils, state", _ => "hired by others" }).or_default() += h;
     }
-    for s in world.seats() { *y.hours.entry("at benches").or_default() += s.worked / world::books::WORKING_DAYS as f64; }
+    for s in super::benches::seats(world) { *y.hours.entry("at benches").or_default() += s.worked / world::books::WORKING_DAYS as f64; }
     if let (Some((silver, _)), Some(seat)) = (board.treasury.mint, board.treasury.seat) {
         let l = &board.wares[(seat, facts.ware(Ware::Good(silver)))];
         let all: f64 = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|t| board.wares[(t.0, facts.ware(Ware::Good(silver)))].stored.to_f64()).sum();

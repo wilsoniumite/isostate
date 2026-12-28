@@ -9,6 +9,7 @@
 use crate::given::*;
 use base::*;
 use board::{Look, Tray};
+use cost::roll::{Goes, Roll};
 use books::{BookAct, Books, Terms, Why};
 use facts::Task;
 use market::Bid;
@@ -28,7 +29,7 @@ pub(crate) struct Hall {
     pub chores: Vec<Chore>,
     pub hands: Vec<HandWant>,
     pub goods: Vec<GoodWant>,
-    pub posts: Vec<Post>,
+    pub posts: Roll,
     pub wish: Option<Wish>,
     pub rising: Option<(Wish, Day)>,
     /// Pounds in the chest that are laid by for what it wishes for or has rising; and of the government, for
@@ -117,8 +118,6 @@ pub(crate) struct Chore {
 pub(crate) struct HandWant { pub trade: TradeId, pub hours: f64, pub on: i32, pub vain: f32 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct GoodWant { pub good: GoodId, pub month: f64, pub on: i32 }
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Post { pub deal: DealId, pub trade: TradeId, pub hours: f64, pub wage: f64 }
 
 /// Something it means to have built, and is saving for.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -236,7 +235,7 @@ impl Hall {
         (self.took.of(Why::Tax) / self.asks).clamp(0.05, 1.0)
     }
 
-    pub fn hired(&self, trade: TradeId) -> f64 { self.posts.iter().filter(|p| p.trade == trade).map(|p| p.hours).sum() }
+    pub fn hired(&self, trade: TradeId) -> f64 { self.posts.hours_of(trade) }
     /// How much of the hours it wants of a trade it has.
     fn filled(&self, trade: TradeId) -> f64 {
         let wants = self.hands.iter().find(|h| h.trade == trade).map_or(0.0, |h| h.hours);
@@ -270,33 +269,12 @@ impl Hall {
             }
         }
         // A trade it wants no more of still has its people: they are let go in `hire`.
-        for p in &self.posts {
+        for p in self.posts.iter() {
             if self.hands.iter().all(|h| h.trade != p.trade) {
                 let on = market_day(look, town, look.facts.find.trade_ware[p.trade]);
                 self.hands.push(HandWant { trade: p.trade, hours: 0.0, on, vain: 0.0 });
             }
         }
-    }
-
-    /// Asks the books what has become of the posts in those trades that meet today. Whoever took
-    /// one may have left since, or there are fewer of them, and then others are to be hired.
-    fn still_here(&mut self, look: &Look, today: i32) {
-        let (who, hands) = (self.who, &self.hands);
-        self.posts.retain_mut(|p| {
-            if !hands.iter().any(|h| h.trade == p.trade && h.on == today) { return true; }
-            let deal = look.books.deal(p.deal);
-            // The place of a promise that has ended is given to another one after a while.
-            if deal.ended.is_some() || deal.from != who { return false; }
-            match deal.terms {
-                // One without hours is over, and stands there only for wages that are still owed.
-                Terms::Job { trade, hours_a_day, wage } if trade == p.trade && hours_a_day.is_some() => {
-                    p.hours = hours_a_day.to_f64();
-                    p.wage = wage.to_f64();
-                    true
-                }
-                _ => false,
-            }
-        });
     }
 
     /// What came in for something it owns in another town goes into the chest at home.
@@ -319,14 +297,12 @@ impl Hall {
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
         let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
         if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
-        let none = (Price::default(), Amount::NONE);
         let mut wages = 0.0;
         for want in &self.hands {
-            let (wage, hours) = (cost::wage(look, town, want.trade), Amount::from_f64(want.hours - self.hired(want.trade)));
-            if !hours.is_some() { continue; }
-            wages += want.hours * wage * cost::WORK_DAYS;
-            let steps = [(Price::from_f64(wage), hours), none, none, none];
-            tray.bid(town, look.facts.find.trade_ware[want.trade], Bid { who: self.who, purse, store: None, steps, spend: Coin::from_f64(chest), days: look.given(&POST_DAYS) as i32, pledge: None });
+            let hours = want.hours - self.hired(want.trade);
+            if !Amount::from_f64(hours).is_some() { continue; }
+            wages += want.hours * cost::wage(look, town, want.trade) * cost::WORK_DAYS;
+            cost::hiring::as_ever(look, tray, (self.who, purse, town), want.trade, hours, look.given(&POST_DAYS));
         }
         self.spent.add(Why::Wages, wages);
         for g in &self.goods { if let Some(p) = price(look, town, g.good) { self.spent.add(Why::Bought(look.facts.find.good_ware[g.good]), g.month * 12.0 * p); } }
@@ -338,7 +314,8 @@ impl Hall {
         let (Some(town), Some(purse)) = (self.town, self.purse) else { return };
         let today = look.day.of_week();
         if look.turn(self.key, 30, "what came in elsewhere") { self.send_home(look, tray, purse); }
-        self.still_here(look, today);
+        // Whoever took a post in those trades that meet today may have left since, and then others are to be hired.
+        self.posts.still_here(look.books, self.who, |trade| self.hands.iter().any(|h| h.trade == trade && h.on == today));
         // Nobody is promised a wage that is not in the chest for the next weeks.
         let coin = self.at_hand(look);
         let weeks_of_wages = cost::WORK_DAYS / 12.0 * look.given(&IN_HAND) / 2.0;
@@ -350,7 +327,7 @@ impl Hall {
         let mut spoken_for = 0.0;
         for i in 0..self.hands.len() {
             let want = self.hands[i];
-            spoken_for += self.posts.iter().filter(|p| p.trade == want.trade).map(|p| p.hours * p.wage).sum::<f64>();
+            spoken_for += self.posts.a_day_of(want.trade);
             let free_a_day = (a_day - spoken_for).max(0.0);
             if want.on != today { continue; }
             let has = self.hired(want.trade);
@@ -407,20 +384,8 @@ impl Hall {
 
     /// Ends posts nobody needs, and those it cannot pay: the last come go first.
     fn let_go(&mut self, look: &Look, tray: &mut Tray, want: HandWant, has: f64) {
-        let missed = |p: &Post| look.books.deal(p.deal).missed > 2;
         // A tenth too many are kept: they will be wanted when the next post lapses.
-        let mut over = has - want.hours * 1.1;
-        let mut at = self.posts.len();
-        while at > 0 {
-            at -= 1;
-            let p = self.posts[at];
-            if p.trade != want.trade { continue; }
-            if missed(&p) || (over > 0.0 && p.hours <= over + want.hours * 0.1) {
-                over -= p.hours;
-                tray.book(self.who, crate::slips::NO_ANSWER, BookAct::End { deal: p.deal });
-                self.posts.remove(at);
-            }
-        }
+        self.posts.fewer(want.trade, has - want.hours * 1.1, Goes::Whole { beside: want.hours * 0.1 }, |p| look.books.deal(p.deal).missed > 2, |act| tray.book(self.who, crate::slips::NO_ANSWER, act));
     }
 
     /// Hours were bought at the market. They are used on the spot, and count in the week's work.
@@ -432,9 +397,9 @@ impl Hall {
     }
 
     /// Somebody took a post.
-    pub fn took_on(&mut self, trade: TradeId, deal: DealId, hours: f64, wage: f64) {
-        self.posts.push(Post { deal, trade, hours, wage });
-        if let Some(h) = self.hands.iter_mut().find(|h| h.trade == trade) { h.vain = cost::hiring::in_vain(h.vain as f64, true, true) as f32; }
+    pub fn took_on(&mut self, look: &Look, t: &board::TradeDone) {
+        let Some(new) = self.posts.took_on(look, t) else { return };
+        if let Some(h) = self.hands.iter_mut().find(|h| h.trade == new.trade) { h.vain = cost::hiring::in_vain(h.vain as f64, true, true) as f32; }
     }
 
     /// Does the week's part of every chore whose day it is.
@@ -509,7 +474,7 @@ impl Hall {
         for h in &self.hands {
             let law = of(&|c| c.hands.iter().filter(|x| x.0 == h.trade).map(|x| x.1).sum());
             if law <= 0.0 { continue; }
-            let paid: f64 = self.posts.iter().filter(|p| p.trade == h.trade).map(|p| p.hours * p.wage).sum();
+            let paid = self.posts.a_day_of(h.trade);
             let free = (h.hours - self.hired(h.trade)).clamp(0.0, h.hours * MORE) * usual_wage(look, town, h.trade);
             owes += (paid + free) * law * cost::WORK_DAYS;
         }

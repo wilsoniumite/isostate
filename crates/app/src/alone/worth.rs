@@ -207,7 +207,7 @@ impl Sums {
             }, h);
             self.wages = [self.wages[0] + h * wage.to_f64(), self.wages[1] + h];
         }
-        for s in world.seats() {
+        for s in super::benches::seats(world) {
             let Some(r) = s.recipe else { continue };
             let hours: f64 = facts.recipes[r].hours.iter().map(|h| h.hours).sum();
             let row = self.ways.entry((r, true)).or_default();

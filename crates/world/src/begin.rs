@@ -153,6 +153,9 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     // known in them, so that everybody's sums are those of later days.
     world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
     world.what_is_known(&opening);
+    // The mint stood long before the first day, and its price is known to everybody who has silver or thinks of digging some.
+    if beginning.start != board::Start::NewLand { world.board.treasury.mint = state::mints(&world.givens, &world.facts); }
+    world.dig_of_old(&mut opening);
     if later {
         // How many hands the land needs is known only when the year has been thought through once, and
         // so is how many live in towns. Through to its end: while the fields do not feed the country yet they
@@ -246,6 +249,24 @@ fn back(steps: &[f64], x: f64) -> f64 {
 }
 
 impl World {
+    /// Of what somebody always pays for, at one price however much is brought, an old country has long dug all that lies where it pays
+    /// ([`works::dug_of_old`]): at the prices of the first day, before the plan of the year goes into every town and season. What is gone is gone from
+    /// the land before anybody plans anything.
+    fn dig_of_old(&mut self, opening: &mut Opening) {
+        if opening.beginning.start == board::Start::NewLand { return; }
+        let _step = watch!("first day thought out/what was dug of old");
+        let Some(mint) = self.board.treasury.mint else { return };
+        let (goods, last_night, facts) = (self.facts.goods.len(), self.board.day, Arc::clone(&self.facts));
+        let usual = maths::ln(matter::Terms::default().hectare_hours / LET_FOR) / maths::ln(A_STEP);
+        self.put_worth(&facts, &vec![usual; opening.towns.len()], &vec![false; goods], &vec![None; goods]);
+        opening.dug = {
+            let look = look!(self);
+            works::dug_of_old(&look, opening, &trade::usual_carts(&look), &[mint])
+        };
+        self.board.day = last_night;
+        for d in &opening.dug { let _ = self.land.act(land::GroundAct::Dig { bed: d.bed, tonnes: d.tonnes }, self.day); }
+    }
+
     /// Thinks out the first day: what everything fetches in each town of the old country, and what
     /// is grown, made and used there in a usual year ([`board::TownYear`]).
     ///
@@ -545,7 +566,13 @@ impl World {
         self.board.day = self.board.day + 1;
         let world = &*self;
         let rents: Vec<f64> = (0..STEPS).map(|n| LET_FOR * maths::pow(A_STEP, n as f64)).collect();
-        let stair = world.first_prices(here, &rents, never, fetch);
+        // Whoever has something for which somebody always pays so much asks no less, on the first day as on every other.
+        let mut fetch = fetch.to_vec();
+        if let Some((good, price)) = world.board.treasury.mint {
+            let least = price.to_f64() / self.givens.get(&cost::FIRST_WAGE);
+            fetch[good.index()] = Some(fetch[good.index()].map_or(least, |f| f.max(least)));
+        }
+        let stair = world.first_prices(here, &rents, never, &fetch);
         let on_table = cost::eaten_at_home(&self.facts);
         let hour = self.givens.get(&cost::FIRST_WAGE);
         let mut corn: Vec<GoodId> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).collect();

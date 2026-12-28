@@ -211,11 +211,9 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             }
             Ware::Hours(trade) => {
                 let hours = t.amount.to_f64();
-                let Some(deal) = t.deal else { continue };
-                if hours <= 0.0 { continue; }
-                let seen = cost::wage(look, w.town, trade);
-                let wage = if t.coin.is_some() { t.coin.to_f64() / hours } else { seen };
-                w.jobs.push(Job { deal, trade, hours, wage, keep: 0.0, lives_in: 0.0 });
+                let Some(new) = w.jobs.took_on(look, t) else { continue };
+                // By what a day of it comes to, which is rounded up to a millionth of a pound, until he reads the wage itself in the books (`month::still_here`).
+                new.wage = if t.coin.is_some() { t.coin.to_f64() / hours } else { cost::wage(look, w.town, trade) };
                 if let Some(p) = w.post(trade) {
                     w.posts[p].have += hours;
                     w.posts[p].bidding = false;

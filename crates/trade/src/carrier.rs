@@ -19,6 +19,7 @@ use crate::manger::Manger;
 use crate::purses::{Partners, pay_owners, seek_owners};
 use base::*;
 use board::{Look, Opening, Takes, Tray};
+use cost::roll::{Goes, Roll};
 use books::{BookAct, Why};
 use facts::{Carrier as Kind, Medium, Travels, Ware};
 use market::{Ask, Bid, Habit};
@@ -48,7 +49,7 @@ pub(crate) struct Carrier {
     pub walks: [f32; 2],
     /// Between here and each town to which its carts go: what they took out and what they brought home.
     pub homes: Vec<Home>,
-    pub jobs: Vec<Job>,
+    pub jobs: Roll,
     /// Hours of work that wait, and how many days that is.
     pub waits_h: f32,
     pub wait_days: f32,
@@ -137,15 +138,6 @@ pub(crate) struct Home {
     pub part: f32,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Job {
-    pub deal: DealId,
-    pub trade: TradeId,
-    /// Hours a day.
-    pub hours: f32,
-    pub until: Day,
-}
-
 /// What a carrier has to have for the work it does.
 #[derive(Clone, Debug, Default)]
 struct Needs {
@@ -181,7 +173,7 @@ impl Carrier {
             week: vec![Work::default(); kinds],
             walks: [0.0; 2],
             homes: Vec::new(),
-            jobs: Vec::new(),
+            jobs: Roll::default(),
             waits_h: 0.0,
             wait_days: 0.0,
             broke: Default::default(),
@@ -212,8 +204,7 @@ impl Carrier {
     /// Hours of work that its hands can do in a day, if so large a part of them has a cart and
     /// a horse to do it with.
     fn able(&self, look: &Look, fed: f64) -> f64 {
-        let hired: f64 = self.jobs.iter().map(|j| j.hours as f64).sum();
-        ((hired * fed + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
+        ((self.jobs.hours() * fed + look.given(&FAMILY_HOURS)) * look.given(&UNDER_WAY)).max(1.0)
     }
 
     /// Loads handed over today, to be taken `out` from here to the other town or to be fetched from there. `turned` where the way was reckoned in the other
@@ -566,13 +557,7 @@ impl Carrier {
         let km = opening.year.get(self.town.index()).map_or(0.0, |y| y.hauls) + opening.towns.get(self.town.index()).map_or(0.0, |t| first_rounds(look, t.country_people as f64));
         let whole = carts.hours.iter().map(|h| h.1 * km / cost::WORK_DAYS).sum::<f64>();
         let hired = (1.0 - look.given(&FAMILY_HOURS) / whole.max(1e-9)).max(0.0);
-        let none = (Price::default(), Amount::NONE);
-        for (trade, each) in &carts.hours {
-            let hours = Amount::from_f64(each * km / cost::WORK_DAYS * hired);
-            if !hours.is_some() { continue; }
-            let steps = [(Price::from_f64(cost::wage(look, self.town, *trade)), hours), none, none, none];
-            tray.bid(self.town, look.facts.ware(Ware::Hours(*trade)), Bid { who: self.party(), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&JOB_DAYS) as i32, pledge: None });
-        }
+        for (trade, each) in &carts.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *trade, each * km / cost::WORK_DAYS * hired, look.given(&JOB_DAYS)); }
     }
 
     /// Hands, each trade on its own market day. The family does the first hours itself.
@@ -597,7 +582,7 @@ impl Carrier {
                 continue;
             }
             let wants = needs.hours.iter().filter(|h| h.0 == trade).map(|h| h.1).sum::<f64>() * catch * hired / under_way;
-            let has: f64 = self.jobs.iter().filter(|j| j.trade == trade && j.until > look.day + 7).map(|j| j.hours as f64).sum();
+            let has = self.jobs.hours_after(trade, look.day + 7);
             if wants > has * 1.05 + 0.5 {
                 let short = 1.0 - has / wants;
                 // Freight has gone up by as much, so that is what an hour brings more.
@@ -613,18 +598,9 @@ impl Carrier {
                 let long = look.given(&JOB_DAYS) * look.luck(self.key, "hired for").nth(trade.0 as i64).between(0.7, 1.3);
                 out.tray.bid(self.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend, days: long as i32, pledge: None });
             } else if has > wants * look.given(&LAYS_OFF) + 1.0 {
-                // Whoever came last goes first.
-                let mut over = has - wants * 1.1;
                 let me = self.party();
-                for j in self.jobs.iter_mut().rev().filter(|j| j.trade == trade) {
-                    if j.hours as f64 > over {
-                        continue;
-                    }
-                    over -= j.hours as f64;
-                    j.until = look.day;
-                    out.tray.book(me, 0, BookAct::End { deal: j.deal });
-                }
-                self.jobs.retain(|j| j.until > look.day);
+                self.jobs.fewer(trade, has - wants * 1.1, Goes::Whole { beside: 0.0 }, |_| false, |act| out.tray.book(me, 0, act));
+                self.jobs.retain(|p| p.stays(look.day));
             }
         }
     }
@@ -811,7 +787,7 @@ impl Carrier {
 
     /// Pounds that it lays out in a week for hands and feed.
     fn lays_out(&self, look: &Look, common: &Common, needs: &Needs) -> f64 {
-        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
+        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours * wage(look, common, self.town, Some(j.trade))).sum();
         wages + needs.goods.iter().map(|(good, a_day, _)| common.manger.cheapest(*good, |g| price_of(look, self.town, g)).unwrap_or(0.0) * a_day * 7.0).sum::<f64>()
     }
 
@@ -993,10 +969,7 @@ impl Carrier {
             }
         }
 
-        self.jobs.retain(|j| {
-            let deal = look.books.deal(j.deal);
-            j.until > look.day && deal.ended.is_none() && deal.from == me
-        });
+        self.jobs.as_agreed(look.books, me, look.day);
 
         // What it lays out in a week, and the vehicles it still wants, stay in the purse. For beasts as much as the cheapest of them that would do: whoever lacks
         // ten horses at three hundred pounds buys oxen for sixty. Not for those that nobody will sell him in the next months: one yard sat on four hundred thousand pounds for horses
@@ -1011,7 +984,7 @@ impl Carrier {
             common.manger.cheapest(*good, on_sale).unwrap_or(0.0) * missing.min(comes)
         }).sum();
         // Without coin the hands go and the horses starve, and all that they would have earned is gone.
-        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours as f64 * wage(look, common, self.town, Some(j.trade))).sum();
+        let wages: f64 = self.jobs.iter().map(|j| books::WORKING_DAYS as f64 * j.hours * wage(look, common, self.town, Some(j.trade))).sum();
         crate::stores::paid_for(look, &mut self.broke, look.books.can_pay(purse).to_f64(), a_week);
         self.purse_weeks = crate::stores::coin(look, self.town, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
         let keeps = a_week * self.purse_weeks as f64 + lacking;
@@ -1074,7 +1047,7 @@ impl Carrier {
     /// Hours of hands a day that it has, and that its work wants.
     pub fn hands(&self, look: &Look, common: &Common) -> (f64, f64) {
         let wants: f64 = self.needs(look, common).hours.iter().map(|h| h.1).sum::<f64>() / look.given(&UNDER_WAY);
-        (self.jobs.iter().map(|j| j.hours as f64).sum(), wants)
+        (self.jobs.hours(), wants)
     }
 
     /// Has it a purse and a yard to work with?

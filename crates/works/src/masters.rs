@@ -118,15 +118,13 @@ pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray
     w.keep = town.map_or(0.0, |t| t.keep as f64);
     let at_home = w.has_masters() && !w.is_cold() && w.keep > 0.0;
     let an_hour = w.keep / (day * cost::WORK_DAYS);
-    for job in &mut w.jobs {
+    for job in w.jobs.iter_mut() {
         let single = if let Party::Group(g) = look.books.deal(job.deal).to { look.board.groups.get(g).map_or(0.0, |g| g.single as f64) } else { 0.0 };
         let lives_in = if at_home && job.wage > an_hour { single * (an_hour / job.wage / look.given(&BOARDS_FROM)).min(1.0) } else { 0.0 };
         let keep = lives_in * an_hour;
-        if (keep - job.keep).abs() <= look.given(&WAGE_TALKED_OF) * job.wage { continue; }
-        (job.keep, job.lives_in) = (keep, lives_in);
-        let deal = look.books.deal(job.deal);
-        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(job.wage - keep) };
-        tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: deal.until });
+        if (keep - job.in_kind).abs() <= look.given(&WAGE_TALKED_OF) * job.wage { continue; }
+        (job.in_kind, job.lives_in) = (keep, lives_in);
+        tray.book(who, 0, BookAct::Alter { deal: job.deal, terms: job.terms(), until: look.books.deal(job.deal).until });
     }
 
     // A boy is taken where there is more to do than the master does himself, and where what he does is worth his keep over the year.
@@ -364,7 +362,7 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
         of(&|a| a.sales), of(&|a| a.goods), of(&|a| a.wages), of(&|a| a.dues), of(&|a| a.mending), of(&|a| a.lenders), of(&|a| a.home), of(&|a| a.table), of(&|a| a.own)
     ));
     out.push(format!("   one more at the table costs {:.2} pounds a year, a journeyman's hours of a year {:.2}", sum(&|w| w.keep) / with.len().max(1) as f64, paid / own.max(1e-9) * 2800.0));
-    out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.keep).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
+    out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.in_kind).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
     // Those in which hired hands do what others do at home, and those in rooms that are hired.
     let mut bench: Vec<(&str, u32)> = Vec::new();
     for l in there.iter().flat_map(|w| &w.lines).filter(|l| l.cold.is_none()) {

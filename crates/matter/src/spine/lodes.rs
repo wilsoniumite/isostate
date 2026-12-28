@@ -7,7 +7,8 @@
 //!
 //! What grows with depth: the lift, the water to be pumped, the props that hold the roof,
 //! the shaft itself, the time a cage is under way, and in an open pit the rock that lies
-//! on top. What grows as the ore gets leaner: everything that is done to a tonne of rock.
+//! on top. What grows as the ore gets leaner: everything that is done to a tonne of rock. A bed
+//! thinner than the man who digs it counts as so much leaner ([`facts::load::broken`]).
 //!
 //! Where nobody has written a way, one is worked out here from hardness and weight, so
 //! that whatever lies in the ground can be begun with bare hands.
@@ -30,7 +31,7 @@
 use super::draft::{HAND, NATURE};
 use crate::makeup::{is_old, is_whole};
 use base::{Mark, maths};
-use facts::load::{Lies, TIMBER, main_product};
+use facts::load::{Lies, TIMBER, broken, main_product};
 use facts::{BuildKind, Here, Origin, Travels, Worked, raw};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -196,7 +197,7 @@ fn commonest(ore: &raw::Ore) -> &raw::Formed {
 
 /// Sand, gravel, soil: it is shovelled, and its hardness is that of the grains.
 fn is_loose(formed: &raw::Formed) -> bool {
-    washed(formed) || matches!(formed.origin, Origin::Bog | Origin::TropicalSoil | Origin::DrySaltLake)
+    formed.origin.is_loose() && formed.origin != Origin::LeftByPeople
 }
 
 /// Mohs of what has to be broken to get at an ore. A lean one is a little of it in much of
@@ -383,7 +384,8 @@ impl<'a> Ground<'a> {
         }
         // What was written for gravel says nothing of a vein, nor the other way about.
         let formed = self.ore.formed.iter().filter(|f| washed(f) == meant.washed);
-        let mut grades: Vec<f64> = formed.flat_map(|f| f.grade).filter(|g| *g > 0.0).collect();
+        // And where it is thinner than whoever digs it, leaner rock has to be broken than the ore lies in.
+        let mut grades: Vec<f64> = formed.flat_map(|f| f.grade.into_iter().flat_map(|g| [g, broken(g, f.thick_m[0], f.origin)])).filter(|g| *g > 0.0).collect();
         // Where an element is common its ores are richer, and so are there ways to dig those.
         // How much richer is for `planet` to say, which shares the wealth out over more beds,
         // richer and thicker ones; at the most it all goes into richness. Ten times as much

@@ -607,7 +607,7 @@ fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
     if here.is_empty() { return; }
     let out = look.board.towns.get(town).map_or([1.0; board::LIVINGS.len()], |t| t.out);
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;
-    let age = |g: &board::GroupLine| calendar::FIRST_YEAR as f64 + look.day.0 as f64 / DAYS as f64 - g.born as f64 - 5.0;
+    let age = |g: &board::GroupLine| g.age(calendar::FIRST_YEAR as f64 + look.day.0 as f64 / DAYS as f64);
 
     // Families who have come along with their land work what they worked. What nobody has claimed by
     // now is free.
@@ -1223,7 +1223,7 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
         }));
     }
     board.board_wages.clear();
-    board.board_wages.extend(f.towns.iter().filter(|t| t.alive).flat_map(|t| t.board.iter().copied()));
+    board.board_wages.extend(f.towns.iter().filter(|t| t.alive).flat_map(|t| t.in_corn.iter().map(|p| (p.deal, p.in_kind as f32))));
     board.board_wages.sort_by_key(|b| b.0);
     board.holdings.sort_by_key(|h| h.group);
     board.holdings.dedup_by_key(|h| h.group);

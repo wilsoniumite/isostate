@@ -2,7 +2,6 @@
 
 How a price comes about, runs away or is told; goods on trust; who knows what a thing fetches elsewhere.
 
-* **Silver floods planet 5: a tonne costs 500 to 4,000 pounds and the mint gives 8,800; prices rise tenfold in 25 years** | `state/treasury.rs`, `mint`; `banks/till.rs` | broken | `iso-run run --number 5`, to 1775 or from 1950 | no_echo, nothing_stuck, late_works; look-money, silver-fifty-times-too-cheap
 * **A works that lacks one small thing bids all that the run leaves over, and that is told as the price** | `works/market_day.rs`, `holds_up` | broken | `iso-run coin`: rock salt at 454 times its cost, china clay at 600 | mad_prices
 * **Salt stands at 100 to 180 times its cost in Stella's region from the sixties on, and sixty tonnes a month are sold** | `trade/sack.rs`, works | broken | `iso-run coin` | mad_prices; look-markets, salt-long-swing
 * **Farmers pass the nearest market by: the mean way to market goes from 17 to 28 km in five years** | `fields/choose.rs` | broken | `iso-run towns` | few_markets; look-towns, markets_flicker

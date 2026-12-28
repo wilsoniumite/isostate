@@ -426,9 +426,7 @@ impl Trade {
         let Some(new) = self.carriers.iter().position(|c| c.town == to && c.stands()) else { return };
         let me = self.carriers[old].party();
         if let (Some((from, from_store)), Some((purse, store))) = (self.carriers[old].purse.zip(self.carriers[old].store), self.carriers[new].purse.zip(self.carriers[new].store)) {
-            for j in &self.carriers[old].jobs {
-                tray.book(me, 0, BookAct::End { deal: j.deal });
-            }
+            self.carriers[old].jobs.all_go(|act| tray.book(me, 0, act));
             tray.book(me, 0, BookAct::Pay { from, to: purse, most: look.books.can_pay(from), why: Why::Moved });
             for (good, amount) in &look.books.store(from_store).goods {
                 tray.book(me, 0, BookAct::Move { from: from_store, to: store, good: *good, most: *amount, why: Why::Moved });
