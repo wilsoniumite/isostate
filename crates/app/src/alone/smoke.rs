@@ -1105,9 +1105,23 @@ fn lives(start: Start) -> Result<String, String> {
     // The roads and lanes of an old country lie there before its first morning.
     let [tied, villages] = tied_to_market(&world, &setup);
     if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
+    let old = long_dug(&world, start)?;
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// Silver that would have paid at the mint was dug long ago wherever an old country could get at it, or the first ten years drown in coin; and
+/// on new land nobody has touched it. Says how many old workings there are.
+fn long_dug(world: &World, start: Start) -> Result<usize, String> {
+    let old = world.left_places();
+    if start == Start::NewLand {
+        return if old.is_empty() { Ok(0) } else { Err(format!("{} old workings where nobody ever lived", old.len())) };
+    }
+    if let Some(b) = world.bonanzas().first() {
+        return Err(format!("near {} a tonne of {} costs {:.0} pounds to dig and brings {:.0}, and in all the centuries nobody dug it", world.board().towns[b.town].name, world.facts().ores[world.land().beds[b.bed].bed.ore].name, b.each, b.brings));
+    }
+    Ok(old.len())
 }
 
 /// Whoever has landed on new land has broken ground and brought bread until it bears: nearly all are farmers who hold their own fields, and

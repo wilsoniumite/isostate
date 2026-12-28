@@ -1,10 +1,10 @@
 //! What is given to makers and founders and does not come out: how far they look, how much
 //! they keep, how quickly they change a plan. The player can change any of it.
 //!
-//! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for and the share of
-//! whoever holds the ground above a mine are said once for everybody, in `cost`.
+//! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for, how far a mine works round
+//! its shaft and the share of whoever holds the ground above it are said once for everybody, in `cost`.
 
-pub use cost::{BLUNT, FIRST_WAGE, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
+pub use cost::{BLUNT, FIRST_WAGE, MINE_REACH, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -207,8 +207,6 @@ base::givens! { pub GIVENS:
     SOLD_OFF = 0.5, "times what it costs", Chosen, "a guess: somebody takes it at half the price";
     /// Of a good year's surplus, so much stays in the firm for its plans.
     SAVES = 0.5, "share", Unchecked, "British firms of the nineteenth century, from memory: half and more was ploughed back";
-    /// How far round its shaft or cut a mine works, in metres.
-    MINE_REACH = 1500.0, "metres", Unchecked, "from memory: a mile was far to walk below ground";
     /// What a tip weighs, and how steeply loose rock lies on it. No hole is reckoned shallower
     /// than a man is deep.
     HEAPED = 1.7, "tonnes a cubic metre", Unchecked, "broken rock, from memory: 1.5 to 1.9";
@@ -251,6 +249,8 @@ base::givens! { pub GIVENS:
     MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
+    /// Years for which people had dug on the first day what somebody always pays for.
+    OLD_SINCE = 300.0, "years", Chosen, "a guess: ore was found at Freiberg in 1168 and at Schneeberg in 1470, and most mining towns of old Europe grew between the two. It says only how much of an old hole is still open";
     /// Years for which a pit of the first day has been dug, at the pace of that day.
     OLD_PACE = 16.0, "years", Chosen, "a guess: pits had stood for thirty years on the mean, and dug less when they were young";
     /// Of the ore within reach of an old mine, at most so much was gone on the first day.

@@ -34,7 +34,8 @@ up most ore for its kind and was at work in most years.
   --price GOOD=YEAR:TIMES[,YEAR:TIMES]
                       with --fair, so many times its cost from that year on. Can be given
                       several times: black_coal=1770:0.6,1785:1.5
-  --commons           where the villages dig for themselves, on the last day
+  --commons           where the villages dig for themselves, on the last day; where people have dug and left; and
+                      where the next tonne of what somebody always buys, such as silver ore, brings more than it costs
 ",
         setup_help!()
     ),
@@ -73,7 +74,7 @@ up most ore for its kind and was at work in most years.
         lives.retain(|_, l| !l.years.is_empty());
         let board = world.board();
         let names = Plain { board: Some(board), ..setup.names() };
-        if commons { villages(&world, &setup); }
+        if commons { villages(&world, &setup); places_left(&world, &setup); }
         // The good that a mine was sunk for does not change.
         let of = |id: WorksId| lives[&id].years.last().map(|y| y.good);
         let mut best: Vec<WorksId> = lives.keys().copied().filter(|id| good.is_none_or(|g| of(*id) == Some(Some(g)))).collect();
@@ -180,6 +181,18 @@ fn tell(id: WorksId, life: &Life, board: &Board, names: &Plain) {
             y.way,
         );
     }
+}
+
+fn places_left(world: &World, setup: &Setup) {
+    let (board, beds) = (world.board(), &world.land().beds);
+    let name = |bed: BedId| &setup.facts.ores[beds[bed].bed.ore].name;
+    println!("\nWhere people have dug and left\n{:<16} {:<16} {:>7} {:>10} {:>9} {:>9} {:>10} {:>9}  at", "town", "ore", "metres", "dug, t", "of the bed", "hole m3", "tip m3", "left, t");
+    for (town, bed, spot, l) in world.left_places() {
+        let was: f64 = beds[bed].bed.tonnes.iter().sum();
+        println!("{:<16} {:<16} {:>7.0} {:>10} {:>9.2} {:>9.0} {:>10.0} {:>9}  {}", board.towns[town].name, name(bed), l.depth_m, tonnes(l.dug_t), l.dug_t / was.max(1.0), l.hole_m3, l.tip_m3, tonnes(beds[bed].left.iter().map(|a| a.to_f64()).sum()), at(spot));
+    }
+    println!("\nWhere the next tonne brings more than it costs, because somebody always buys what is made of it\n{:<16} {:<16} {:>7} {:>8} {:>10} {:>10}  at", "town", "ore", "metres", "ore %", "costs, £", "brings, £");
+    for b in world.bonanzas().iter().take(40) { println!("{:<16} {:<16} {:>7.0} {:>8.3} {:>10.0} {:>10.0}  {}", board.towns[b.town].name, name(b.bed), b.deep_m, b.rock * 100.0, b.each, b.brings, at(b.at)); }
 }
 
 /// Tonnes, of silver ore as of coal.

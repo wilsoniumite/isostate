@@ -69,6 +69,22 @@ pub struct Opening {
     pub holds: Vec<(TractId, [f32; 5])>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
+    /// Where people had dug in the centuries before the first day what somebody always pays for, and what is gone there.
+    /// The land no longer has it.
+    pub dug: Vec<OldDigging>,
+}
+
+/// An old working: ore that was dug at one place before anybody kept a book, of each of the three parts of its bed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OldDigging {
+    pub bed: BedId,
+    pub at: Spot,
+    /// The nearest town, by its place in the list.
+    pub town: u32,
+    pub tonnes: [Amount; 3],
+    pub barren_t: f64,
+    /// How far down it had got when they stopped.
+    pub deep_m: f32,
 }
 
 /// What had come about in a country by the year in which a game opens there, as far as it can be

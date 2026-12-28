@@ -95,6 +95,8 @@ impl Living {
 /// (`world`), so it is taken up again whenever they have moved.
 pub struct OldYear {
     shows: Vec<Outcrop>,
+    /// What had been dug before anybody dug who does so in this year.
+    old: mine::Workings,
     // Measures a year by town and good.
     need: Vec<Vec<f64>>,
     make: Vec<Vec<f64>>,
@@ -239,6 +241,7 @@ impl OldYear {
         let none = || vec![vec![0.0; facts.goods.len()]; towns];
         OldYear {
             shows: crate::open::ore_in_reach(look, opening),
+            old: mine::Workings::of_old(opening),
             need: none(),
             make: none(),
             beside: none(),
@@ -386,7 +389,7 @@ impl OldYear {
     pub fn not_to_be_had(&self, look: &Look, opening: &Opening, asks: &YearAsks, bears: &[bool]) -> Vec<GoodId> {
         let facts = look.facts;
         let grown = |g: GoodId| bears[g.index()] || asks.land.iter().any(|l| l.felled.iter().any(|f| f.0 == g));
-        let dug = |g: GoodId| !pits_of(look, g, &self.shows, &self.dug_at).is_empty();
+        let dug = |g: GoodId| !pits_of(look, g, &self.shows, &self.old, &self.dug_at).is_empty();
         // Left over from something else: rags of worn cloth, tar of a charcoal heap. But not from what is dug where nothing lies: every
         // country without a drop of oil once had gas and diesel to burn, for a well leaves gas over, and in 1900 most of its fires and
         // lamps went by them in the plan. On the first market day there was none.
@@ -425,7 +428,7 @@ impl OldYear {
         let pits: Vec<(GoodId, f64, Vec<(Spot, f64)>)> = facts
             .goods
             .ids()
-            .map(|g| (g, facts.goods[g].weight_t, pits_of(look, g, &self.shows, &self.dug_at).into_iter().map(|p| (p.at.at, p.each)).collect::<Vec<_>>()))
+            .map(|g| (g, facts.goods[g].weight_t, pits_of(look, g, &self.shows, &self.old, &self.dug_at).into_iter().map(|p| (p.at.at, p.each)).collect::<Vec<_>>()))
             .filter(|p| !p.2.is_empty())
             .collect();
         let one = |t: &board::FirstTown| pits.iter().map(|(g, weighs, list)| (*g, list.iter().map(|(at, each)| each + at.far(t.at) / 1000.0 * look.given(&WINDS) * weighs * cart).fold(f64::INFINITY, f64::min))).collect();
@@ -454,7 +457,7 @@ impl<'a> Plan<'a> {
         let stands = |w: &Way| !new_land || !matches!(w.place, Place::Plant(_));
         let from_home = |g: GoodId| new_land && facts.goods[g].family != "food" && !fleeting(&facts.goods[g]);
         let mut ways: Vec<Vec<Vec<Way>>> = (0..towns).into_par_iter().map(|t| facts.goods.ids().map(|g| { let mut all = ways_of(look, asks, TownId::new(t), g, &y.taken, &y.harvests); if !from_home(g) { all.retain(stands); } all }).collect()).collect();
-        let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| if new_land { Vec::new() } else { pits_of(look, g, &y.shows, &y.dug_at) }).collect();
+        let pits: Vec<Vec<Pit>> = facts.goods.ids().map(|g| if new_land { Vec::new() } else { pits_of(look, g, &y.shows, &y.old, &y.dug_at) }).collect();
         let mut felled = vec![0.0; facts.goods.len()];
         for (good, hours) in asks.land.iter().flat_map(|l| &l.felled) { felled[good.index()] = *hours; }
         let mut falls_off = vec![false; facts.goods.len()];
@@ -1303,13 +1306,13 @@ fn new_and_plain(look: &Look, town: TownId, ways: &mut [Way]) {
 }
 
 /// Every outcrop of a good in the old country with the way that wins it for least.
-fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], dug_at: &std::collections::BTreeMap<(BedId, Spot), f64>) -> Vec<Pit> {
+fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], old: &mine::Workings, dug_at: &std::collections::BTreeMap<(BedId, Spot), f64>) -> Vec<Pit> {
     let facts = look.facts;
     let tonne = mine::tonnes(look, good);
     let one = |s: &Outcrop| {
         let town = TownId::new(s.town);
         let ore = look.land.beds[s.bed].bed.ore;
-        let lode = dug_at.get(&(s.bed, s.at)).and_then(|t| mine::after_years(look, s.bed, s.at, *t)).unwrap_or(s.lode);
+        let lode = dug_at.get(&(s.bed, s.at)).and_then(|t| mine::after_years(look, old, s.bed, s.at, *t)).unwrap_or(s.lode);
         let s = &Outcrop { lode, ..*s };
         let ways = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].digs == Some(ore) && suits(&facts.recipes[**r], s.lode.depth_m as f64, s.lode.grade as f64));
         let mut ways: Vec<(f64, RecipeId, BuildId, cost::RunCost)> = ways

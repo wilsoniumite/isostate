@@ -276,6 +276,9 @@ impl World {
     pub fn gaps_in_earnest(&self, town: TownId) -> Vec<String> { self.parts.works.gaps(&look!(self), town) }
     /// Every works that ever was, beside the sum of whoever founded it, for `iso-run ventures`.
     pub fn ventures(&self) -> Vec<works::Venture> { self.parts.works.ventures(&look!(self)) }
+    /// Where the next tonne of an ore brings more than it costs, because somebody always buys what is made of it; and where people have dug and left.
+    pub fn bonanzas(&self) -> Vec<works::Bonanza> { let look = look!(self); self.parts.works.bonanzas(&look, &trade::usual_carts(&look)) }
+    pub fn left_places(&self) -> Vec<(TownId, BedId, Spot, works::Working)> { self.parts.works.left_places() }
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Every way by which a good could be made for sale in a town and what stops it, and how it stands with the benches there.
     pub fn ways_to(&self, town: TownId, good: GoodId) -> Vec<works::unmade::Way> { self.parts.works.ways_to(&look!(self), town, good) }

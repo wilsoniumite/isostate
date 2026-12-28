@@ -421,6 +421,19 @@ impl Lode {
         let part = (0..3).find(|c| self.left[*c].to_f64() > least && self.bed.grade[*c] > 0.0)?;
         Some((part, facts::load::broken(self.bed.grade[part] as f64, self.bed.thick_m as f64, self.bed.origin)))
     }
+    /// Metres from where a mine that reaches so far begins in this bed down to where it has all of it: down the bed as far as the workings go, and
+    /// through its thickness.
+    pub fn span_m(&self, reach_m: f64) -> f64 {
+        let across = maths::sqrt(self.edge.area_m2().max(1.0) / maths::PI).min(reach_m) / 1000.0;
+        self.bed.thick_m.max(0.0) as f64 + self.bed.dips_m_km.abs() as f64 * across
+    }
+    /// How far down it has been dug, on the mean of the bed. What lay above that is gone, and a heap is no deeper for having been dug.
+    pub fn dug_to_m(&self, reach_m: f64) -> f64 {
+        if self.heap.is_some() { return 0.0; }
+        let was: f64 = self.bed.tonnes.iter().sum();
+        if was <= 0.0 { return 0.0; }
+        self.span_m(reach_m) * (1.0 - self.left.iter().map(|a| a.to_f64()).sum::<f64>() / was).clamp(0.0, 1.0)
+    }
 }
 
 /// What was left by people, and lies somewhere: a ruin, a town's rubbish, the tip of a works, the bank of a mine.
