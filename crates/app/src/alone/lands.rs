@@ -43,6 +43,7 @@ use, and who and what goes over the sea.
         let mut world = run::begin(&setup)?;
         let mut lands = Lands::of(&world);
         lands.how_full(&world, &setup);
+        lands.passages(&world);
         if first { return Ok(()); }
         let mut sheet = String::from("year,land");
         for h in HEADS { let _ = write!(sheet, ",{}", h.0); }
@@ -204,6 +205,29 @@ impl Lands {
         }
     }
 
+    /// How far it is from each land to the others, what a place on a ship costs and what those have in their purses who would go: by
+    /// the rates on the board, as `fields` reckons it for whoever takes in ground over there.
+    fn passages(&self, world: &World) {
+        let (board, facts) = (world.board(), world.facts());
+        let by_tract = self.by_tract(world);
+        let town_on = self.by_town(world, &by_tract);
+        let Some(rate) = facts.way_kinds.iter().find(|(_, k)| k.medium == facts::Medium::Sea && k.metre.is_empty()).and_then(|k| board.rates.by_kind.get(k.0)) else { return };
+        let mut near: BTreeMap<(usize, usize), (f32, TownId)> = BTreeMap::new();
+        for (id, r) in board.reach.iter() {
+            let (Some((town, _)), Some(n)) = (r.near, by_tract[id.index()]) else { continue };
+            let from = town_on[town.index()];
+            if from == n || n >= self.of.len() || from >= self.of.len() { continue; }
+            let best = near.entry((from, n)).or_insert((f32::INFINITY, town));
+            if r.km < best.0 { *best = (r.km, town); }
+        }
+        for ((from, to), (km, town)) in near {
+            let hour = facts.trade("labourer").and_then(|t| { let l = &board.wares[(town, facts.ware(Ware::Hours(t)))]; l.price.or(l.going).or(l.slow) }).map_or(0.0, |p| p.to_f64()) * world.givens().get(&cost::given::HOUR_RIDING);
+            let (coin, heads) = board.groups.iter().filter(|g| g.1.gone.is_none() && g.1.town == town && g.1.lives_on == LivesOn::Land).fold((0.0, 0.0), |a, (_, g)| (a.0 + g.coin.to_f64(), a.1 + (g.women + g.men + g.children) as f64));
+            println!("\nFrom {} to {}, the nearest landing: {km:.0} km from the market of {} as a ship has to go, {:.0} hours at sea; {:.2} pounds a head, and those who live off the land there have {:.2} pounds a head",
+                self.name(from), self.name(to), board.towns[town].name, km as f64 * rate.hours_km, km as f64 * rate.person(hour) + rate.hours_load * hour, coin / f64::max(heads, 1.0));
+        }
+    }
+
     fn tell(&mut self, world: &World, year: i32, print: bool, sheet: &mut String, last: &mut Vec<Vec<f64>>) {
         let rows = self.figures(world);
         for (n, row) in rows.iter().enumerate() {
@@ -221,6 +245,30 @@ impl Lands {
             println!("  {:<12}{}", "", (0..rows.len()).map(|n| format!("{:>14}", self.name(n))).collect::<String>());
             for (k, h) in HEADS.iter().enumerate() { println!("  {:<12}{}", h.0, rows.iter().map(|r| format!("{:>14}", number(r[k]))).collect::<String>()); }
             *last = rows;
+            self.grows(world);
+        }
+    }
+
+    /// What stands on the fields of each land, whose they are and what grazes there, and what of it goes over the sea.
+    fn grows(&self, world: &World) {
+        let (land, board, facts) = (world.land(), world.board(), world.facts());
+        let by_tract = self.by_tract(world);
+        let town_on = self.by_town(world, &by_tract);
+        let most = |list: BTreeMap<&str, f64>, many: usize| { let mut list: Vec<(&str, f64)> = list.into_iter().filter(|x| x.1 >= 0.5).collect(); list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(b.0))); if list.is_empty() { "nothing".to_string() } else { list.iter().take(many).map(|(n, x)| format!("{n} {x:.0}")).collect::<Vec<_>>().join(", ") } };
+        for n in 0..self.of.len() {
+            let (mut crops, mut herds): (BTreeMap<&str, f64>, BTreeMap<&str, f64>) = Default::default();
+            let (mut own, mut all, mut hands) = (0.0, 0.0, 0.0);
+            for (id, t) in board.tracts.iter().filter(|(id, _)| by_tract.get(id.index()).copied().flatten() == Some(n)) {
+                for (c, ha) in &t.crops { *crops.entry(&facts.crops[*c].name).or_default() += *ha as f64; }
+                for (h, heads) in &t.herds { *herds.entry(&facts.herds[*h].name).or_default() += *heads as f64; }
+                let farmed: f64 = land.tracts[id].held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard | Use::Common)).map(|h| h.m2 as f64 / 1.0e4).sum();
+                (own, all, hands) = (own + farmed * t.own as f64, all + farmed, hands + t.hands as f64);
+            }
+            if all < 0.5 { continue; }
+            println!("  {}: {:.0} in 100 of what is farmed is held by families for themselves; {hands:.0} hands at work there. Hectares: {}. Beasts: {}", self.name(n), 100.0 * own / all, most(crops, 10), most(herds, 6));
+            let mut sent: BTreeMap<&str, f64> = BTreeMap::new();
+            for f in board.flows.iter().filter(|f| town_on[f.from.index()] == n && town_on[f.to.index()] != n) { *sent.entry(&facts.goods[f.good].name).or_default() += f.coin.to_f64() * 12.0; }
+            println!("    sent over the sea to other markets, pounds a year at last month's pace: {}", most(sent, 8));
         }
     }
 

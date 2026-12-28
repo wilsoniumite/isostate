@@ -924,6 +924,9 @@ impl Eye<'_> {
         let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
         let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
 
+        // Over the sea nobody can be hired to clear: whoever goes there clears for himself.
+        let parted = crate::over_sea::parted(self.f, self.look, self.i, gate.town);
+
         // Families keep the fields that they have their bread from, whatever tea would bring.
         let bread = g[PLOUGH] as f64 * (1.0 - held::to_spare(self.f, self.i, self.farm.own, gate.tf.small.eats));
 
@@ -941,7 +944,7 @@ impl Eye<'_> {
                     if matches!(from, WOOD | PLANTED) && self.keeper == Keeper::State { continue; }
                     // The law keeps a common open, and a man with no hands leaves a wood alone.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    if wild && busy { continue; }
+                    if wild && (busy || parted) { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
                     let hours = self.work_to_turn(from, to, thick);
                     // What the logs bring is reckoned after the felling, and only some of them are

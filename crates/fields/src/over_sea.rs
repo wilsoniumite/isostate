@@ -13,6 +13,11 @@
 //! ships are, and what an hour on board is worth to those who sit there.
 //!
 //! The islands off a coast are part of it: whoever farms there has a boat of his own.
+//!
+//! **And the farm that hires clears nothing over there.** Its hands live in the country of its market, and that ends at the shore. As long
+//! as it looked at every wild tract from which something would pay for the freight, it broke ground on the other side of any sea,
+//! with labourers who were there one morning and had paid nothing: 9,000 people in the first year over a sea of a million kilometres. On new land
+//! those begin who sail. When a market has come of them its own farm hires, and clears.
 
 use crate::Fields;
 use crate::given::A_HOUSEHOLD;
@@ -36,24 +41,39 @@ pub(crate) struct Crossing {
     pub leaves: f32,
 }
 
+/// Notes which land each tract is part of, when there are other tracts than yesterday.
+pub(crate) fn look_up(f: &mut Fields, look: &Look) {
+    if f.lay.lands.len() != look.land.tracts.len() { f.lay.lands = look.land.large_lands(); }
+}
+
+fn land_of_town(f: &Fields, look: &Look, town: TownId) -> Option<TractId> {
+    look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle)).and_then(|t| f.lay.lands.get(t.index()).copied().flatten())
+}
+
+/// Does a sea lie between a tract and the market whose farm holds it, or would?
+pub(crate) fn parted(f: &Fields, look: &Look, tract: usize, town: TownId) -> bool {
+    f.lay.lands.get(tract).copied().flatten().is_some_and(|here| land_of_town(f, look, town).is_some_and(|home| home != here))
+}
+
 /// Every other land that is reached from a town, for one of its groups. None where the region has only one land, as most have.
 pub(crate) fn crossings(f: &mut Fields, look: &Look, by: GroupId, town: TownId) -> Vec<Crossing> {
-    if f.lay.lands.len() != look.land.tracts.len() { f.lay.lands = look.land.large_lands(); }
+    look_up(f, look);
     let lands = &f.lay.lands;
-    let Some(home) = look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle)).and_then(|t| lands[t.index()]) else { return Vec::new() };
+    let Some(home) = land_of_town(f, look, town) else { return Vec::new() };
     if lands.iter().flatten().all(|l| *l == home) { return Vec::new(); }
     let mut out: Vec<Crossing> = Vec::new();
     for (i, land) in lands.iter().enumerate() {
         let Some(land) = land.filter(|l| *l != home) else { continue };
         let reach = crate::choose::reach(look, TractId(i as u32));
-        if reach.near.is_none_or(|n| n.0 != town) { continue; }
+        let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(f.farms[i].road.km)) else { continue };
         match out.iter_mut().find(|c| c.land == land) {
-            Some(c) => c.km = c.km.min(reach.km),
-            None => out.push(Crossing { land, km: reach.km, fare: 0.0, can: 0.0, leaves: 0.0 }),
+            Some(c) => c.km = c.km.min(km),
+            None => out.push(Crossing { land, km, fare: f64::INFINITY, can: 0.0, leaves: 0.0 }),
         }
     }
+    // Where no ship goes nobody sails.
     let by_sea = look.facts.way_kinds.iter().find(|(_, k)| k.medium == Medium::Sea && k.metre.is_empty()).and_then(|(id, _)| look.board.rates.by_kind.get(id)).filter(|r| r.hours_km > 0.0);
-    let (Some(rate), Some(g)) = (by_sea, look.board.groups.get(by)) else { return Vec::new() };
+    let (Some(rate), Some(g)) = (by_sea, look.board.groups.get(by)) else { return out };
     let heads = (g.women + g.men + g.children).max(1) as f64;
     let each = look.books.purse_at(Party::Group(by), town).map_or(0.0, |p| look.books.can_pay(p).to_f64()) / heads;
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
