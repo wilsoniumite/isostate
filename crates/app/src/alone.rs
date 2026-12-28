@@ -45,6 +45,7 @@ mod purse;
 pub(crate) mod names;
 mod planet;
 mod real;
+mod rows;
 mod run;
 mod same;
 mod schooling;
@@ -96,6 +97,7 @@ static COMMANDS: &[Command] = &[
     worlds::LIST,
     planet::READY,
     run::RUN,
+    rows::ROWS,
     run::CHECK,
     morning::MORNING,
     purse::PURSE,

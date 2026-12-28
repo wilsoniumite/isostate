@@ -17,9 +17,10 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 iso-run run --quick --number 7 --before 0 --to 1752 --marks --stopwatch --work
 ```
 
-It prints what the beginning took, and for each year every step of a day: seconds, how often, how often it asked for memory, each part under its whole. At the end it tells the memory held, how many rows each list has and how many still stand, and what a kept year weighs.
+It prints what the beginning took, and for each year every step of a day: seconds, how often, how often it asked for memory, each part under its whole. At the end it tells the memory held, what a kept year weighs, and for each list how many of its rows live, what one of them stands for beside the same at the start, and what it costs a day.
 
 * **A new step** is one line: `let _step = watch!("act/people/buying");`. It ends where the name goes out of sight. While nobody measures it costs one look at a flag.
+* **What does a row stand for?** `iso-run rows` prints that last table by itself, for a young country or one taken up (`--take-up`). A list that grows while what it holds does not is the next thing that makes a year dear: 47 of 76 markets of Stella's country had hardly anybody in their streets for fifty years, and nobody looked. It warns where a row has come to stand for less than half of what it did.
 * **`--marks` is the test for a cut.** If a mark differs, the cut changed history. `tools/alike.sh OLD NEW` does it for eight countries, two of them grown old.
 * **On a busy computer the clock lies,** by three times and more on eight threads. Go by the work of one thread: `RAYON_NUM_THREADS=1` with `--work`. Only a minute with a high priority, old and new one after the other, says how well eight threads share.
 * **`--apart`** lets the nine parts act one after another. What a part takes by the clock with 8 and with 40 threads says how much of it one thread has to do by itself.
