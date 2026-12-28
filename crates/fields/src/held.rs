@@ -1183,7 +1183,7 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
             // Where nobody uses any there is no telling for how many weeks it is, and there is what lies in the stores.
             let much = if lies.weeks.is_finite() { lies.weeks * tf.goes.get(k).map_or(0.0, |x| x.max(0.0) as f64) * a_week } else { 0.0 };
             let much = much.max(line(*g).map_or(0.0, |l| l.stored.to_f64()));
-            board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, lies: much as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32 }
+            board::OffLand { good: *g, least: *least, weeks: lies.weeks as f32, lies: much as f32, until: lies.until as f32, every: lies.every as f32, grows: lies.grows as f32, lacks: lies.lacks as f32 }
         }).collect();
         list.sort_unstable_by_key(|x| x.good);
         list

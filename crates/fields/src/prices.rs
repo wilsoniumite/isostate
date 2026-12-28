@@ -102,6 +102,7 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
 
     tf.began.get_or_insert(look.day);
     let known_for = known_for(look, tf);
+    let bread = bread_lacks(look, lay, town, tf);
     for k in 0..lay.goods.len() {
         let good = lay.goods[k];
         let ware = all.ware(Ware::Good(good));
@@ -126,7 +127,7 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         let Lasts { all: stock, days } = lasts(look, lay, tf, k, free.max(0.0));
         let full = if stock > 0.0 && known { (stock / (sold * days + 0.02 * stock)).max(1.0) } else { 1.0 };
         // What it is worth to keep it, by what it has cost for years and by all that lies in the town and not in his barn alone.
-        let lies = in_the_town(look, lay, tf, k, here);
+        let lies = Lies { lacks: if is_bread(lay, tf, k) { bread } else { 0.0 }, ..in_the_town(look, lay, tf, k, here).0 };
         let ahead = Ahead { now: price, usual: Ahead::of(&habit, &what, None).map_or(price, |a| a.usual) };
         let costs = Costs { waits: own, wastes: cost::wastes(look, town, good, ahead.usual) };
         (tf.keeps[k], tf.lies[k]) = (ahead.to_keep(look.givens, costs, lies) as f32, lies);
@@ -193,13 +194,30 @@ pub fn market_day(look: &Look, town: TownId, ware: WareId) -> u8 {
     look.market_day(town, ware) as u8
 }
 
+/// Corn that is reaped once a year and that people live on.
+fn is_bread(lay: &Lay, tf: &TownFarm, k: usize) -> bool { tf.comes[k] != NONE && lay.eaten[k] > 0.0 && lay.corn.iter().any(|c| c.0 as usize == k) }
+
+/// How many times what lies in a town of all bread corn together, with what the carts will bring if they go on as they did, would be used until there is more of
+/// each ([`judging::Lies::lacks`]). Of all together, for whoever finds no rye eats barley. 1 while nobody has counted yet.
+fn bread_lacks(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> f64 {
+    let (mut uses, mut there) = (0.0, 0.0);
+    for k in (0..lay.goods.len()).filter(|k| is_bread(lay, tf, *k)) {
+        let (lies, lie) = in_the_town(look, lay, tf, k, line(look, town, look.facts.ware(Ware::Good(lay.goods[k]))));
+        let years = lies.until * 7.0 / calendar::DAYS_IN_YEAR as f64;
+        if tf.goes[k] < 0.0 { return 1.0; }
+        uses += tf.goes[k] as f64 * years * lay.eaten[k] as f64;
+        there += (lie + tf.carts[k].max(0.0) as f64 * years) * lay.eaten[k] as f64;
+    }
+    if there > 0.0 { uses / there } else { 1.0 }
+}
+
 /// How many weeks' use of a good lies in a town, in all its stores and ricks and ripe on the fields, and how many weeks it is until there
-/// is more.
-fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&WareLine>) -> Lies {
+/// is more; and how many measures that is.
+fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&WareLine>) -> (Lies, f64) {
     let until = wait(look, lay, tf, k, 0.0) / 7.0;
     let every = if tf.comes[k] == NONE { 0.0 } else { calendar::DAYS_IN_YEAR as f64 / 7.0 };
     let grows = 1.0 / tf.crowd.get(k).map_or(1.0, |x| *x as f64).max(1e-3);
-    let Some(line) = here else { return Lies { weeks: 0.0, until, every, grows } };
+    let Some(line) = here else { return (Lies { weeks: 0.0, until, every, grows, lacks: 0.0 }, 0.0) };
     let [ricks, ripe] = tf.to_come(lay, k as u16);
     let theirs: f64 = lay.crops.iter().enumerate().filter_map(|(c, crop)| crop.gives.iter().find(|g| g.0 as usize == k).map(|g| ((tf.small.ricks[c] + tf.small.ripe[c]) * g.1) as f64)).sum();
     let seed = crate::seed::wanted(lay, tf, k as u16) as f64;
@@ -207,7 +225,7 @@ fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&Wa
     // What is used here and what is carried away in a week. In the first week of a town's farms nobody has counted that yet, and they take it that there is
     // just enough: that is not the same as corn that nobody eats.
     let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * 7.0 / calendar::DAYS_IN_YEAR as f64;
-    Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else if goes < 0.0 { until } else { f64::INFINITY }, until, every, grows }
+    (Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else if goes < 0.0 { until } else { f64::INFINITY }, until, every, grows, lacks: 0.0 }, lies)
 }
 
 /// All there is of a good, and for how many days it should last.
