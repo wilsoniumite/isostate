@@ -60,7 +60,7 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
             continue;
         }
         // The family may have moved in with another since.
-        while let Some(heir) = look.board.groups.get(p.to).and_then(|g| g.heir) { p.to = heir; }
+        p.to = look.board.heir_of(p.to).unwrap_or(p.to);
         if !f.towns.get(p.town.index()).is_some_and(|t| t.alive) || look.board.groups.get(p.to).is_some_and(|g| g.gone.is_some()) { continue; }
         let (Some(pays), Some(paid)) = (look.books.purse_at(Party::Farms(p.town), p.town), look.books.purse_at(Party::Group(p.to), p.town)) else {
             f.places.push(p);

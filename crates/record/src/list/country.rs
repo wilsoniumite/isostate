@@ -8,9 +8,10 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{GroupLine, PaidLine, ProjectWhat, Who, Whose, WorksState};
+use board::{GroupLine, LivesOn, PaidLine, ProjectWhat, Who, Whose, WorksState};
 use books::Why;
 use facts::Ware;
+use land::{Tract, Use};
 
 pub(super) const LIST: &[Measure] = &[
     // ------------------------------------------------------------ prices
@@ -30,7 +31,7 @@ pub(super) const LIST: &[Measure] = &[
             let (mut sum, mut sold) = (0.0, 0.0);
             for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < s.board.wares.rows()) {
                 let line = &s.board.wares[(t, w)];
-                if let Some(p) = line.price { sum += p.to_f64() * line.sold.to_f64(); sold += line.sold.to_f64(); }
+                if let Some(p) = line.went_for() { sum += p.to_f64() * line.sold.to_f64(); sold += line.sold.to_f64(); }
             }
             if sum > 0.0 { put(At::Ware(w), (coin * sold / sum) as f32); }
         }
@@ -54,9 +55,10 @@ pub(super) const LIST: &[Measure] = &[
         towns(s, put, |t, _| s.board.living.get(t).map(|l| at_work[t.index()] * l.works.all()).filter(|h| *h > 0.0));
     }),
     Measure::new("wages_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("income_wages", "income", beside),
-    // Of what the plants that stand could make, the part that they do, each weighed by the hands it has when all of it runs, also one
-    // that stands still.
-    Measure::new("in_use", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("works_hands"), in_use).grain(Steps(0.005)),
+    // Of what the plants could make that stand ready, the part that they do; and of what all could make that stand, the part that is shut:
+    // nobody has lit a fire there for months. Each weighed by the hands it has when all of it runs, also one that stands still.
+    Measure::new("in_use", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("works_hands"), |s, put| plants(s, put, |[does, ready, _]| (does, ready))).grain(Steps(0.005)),
+    Measure::new("plants_shut", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("works_hands"), |s, put| plants(s, put, |[_, ready, shut]| (shut, ready + shut))).grain(Steps(0.005)),
     // ------------------------------------------------------------ money
     // Coin wherever it lies, without the paper that banks have written.
     Measure::new("money_base", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| if counted(s) { put(At::Region, (s.board.lies.all() - paper(s)) as f32) }),
@@ -100,6 +102,25 @@ pub(super) const LIST: &[Measure] = &[
         }
         by_town(s, put, &many);
     }),
+    // ------------------------------------------------------------ how far it has come
+    // What a century is asked for: how much of the land is taken in, how many live off it and how many each of them feeds, how many live in towns
+    // and work in works, and how much of what is known is put to use. What is built stands above.
+    Measure::new("land_farmed", Unit::SquareKm, Towns, Scale::Ratio, Last, Add, |s, put| farmed_land(s, put)),
+    Measure::new("land_farmed_share", Unit::Share, Region, Scale::Even, Last, Last, |s, put| {
+        let (mut farmed, mut all) = (0i64, 0i64);
+        for (_, t) in s.land.in_use().filter(|(_, t)| !t.is_water()) { (farmed, all) = (farmed + taken_in(t), all + t.area_m2); }
+        if all > 0 { put(At::Region, (farmed as f64 / all as f64) as f32); }
+    }),
+    Measure::new("land_people", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
+        by_town(s, put, &by_place(s, |g| if g.lives_on == LivesOn::Land { heads(g) } else { 0.0 }));
+    }),
+    Measure::new("land_people_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("land_people", "all_people", beside),
+    // All who live here beside those who live off the land, themselves among them: one where everybody grows his own bread.
+    Measure::new("feeds", Unit::Ratio, Towns, Scale::Ratio, Last, Mean, nothing).two("all_people", "land_people", beside),
+    Measure::new("town_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("people", "all_people", beside),
+    Measure::new("works_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("works_hands", "at_work", beside),
+    // Ideas by which somebody works, lives or farms. How many are known at all is `ideas_anywhere`.
+    Measure::new("ideas_used", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, super::others::ideas_used(s) as f32)),
     // ------------------------------------------------------------ how unequal
     // Nought where all have the same, one where a single house has everything. Between groups, a head counted a head:
     // what goes on within a group nobody writes down.
@@ -130,8 +151,24 @@ fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
 
 fn by_place(s: &Sight, of: impl Fn(&GroupLine) -> f64) -> Vec<f64> {
     let mut sums = vec![0.0; s.board.towns.len()];
-    for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none()) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
+    for g in s.board.groups_alive().map(|g| g.1) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
     sums
+}
+
+/// Square metres of a tract that are ploughed, mown, grazed or planted by somebody who holds them. A common that everybody grazes is taken in by nobody yet.
+fn taken_in(t: &Tract) -> i64 { t.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard)).map(|h| h.m2).sum() }
+
+/// By the town that each tract sells in; and what sells nowhere counts for the country all the same.
+fn farmed_land(s: &Sight, put: Put) {
+    const KM2: f64 = 1.0e6;
+    let (mut sums, mut all) = (vec![0.0; s.board.towns.len()], 0.0);
+    for (id, t) in s.land.in_use().filter(|(_, t)| !t.is_water()) {
+        let km2 = taken_in(t) as f64 / KM2;
+        all += km2;
+        if let Some(sum) = s.board.tracts.get(id).and_then(|l| l.market).and_then(|m| sums.get_mut(m.index())) { *sum += km2; }
+    }
+    put(At::Region, all as f32);
+    towns(s, put, |t, _| sums.get(t.index()).copied());
 }
 
 // ---------------------------------------------------------------- money
@@ -169,20 +206,40 @@ fn builds(l: &PaidLine) -> bool { l.from == Who::Projects && l.to != Who::Projec
 /// and by him a shop would seem to want a hundred.
 const RUNS_WELL: f32 = 0.5;
 
-fn in_use(s: &Sight, put: Put) {
-    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict) && w.how_many > 0);
-    let size = |w: &board::WorksLine| w.size as f64 * w.how_many as f64;
+/// Hands that all plants have when all of them runs: those that are at work, those for which there would be work in a plant that stands ready,
+/// and those for whom there would be in one that is shut. Town by town.
+///
+/// A row of small shops stands on one line, whose size is that of all of them together. Once it was taken as many times over as there were shops in it, and in
+/// 1750, when nearly every works was such a row, forty shops counted for fifteen hundred.
+fn hands_by_town(s: &Sight) -> Vec<[f64; 3]> {
+    // A ruin could make nothing if somebody lit a fire in it.
+    let shut = |w: &board::WorksLine| w.state == WorksState::Cold || w.how_many == 0;
+    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict));
+    let size = |w: &board::WorksLine| w.size as f64;
     // Hands to each measure of size, for every kind of plant, when all of it runs.
     let mut full = vec![(0.0f64, 0.0f64); s.facts.builds.len()];
     for w in all().filter(|w| w.busy > RUNS_WELL) { if let Some(sum) = w.plant.and_then(|p| full.get_mut(p.index())) { *sum = (sum.0 + w.hands as f64, sum.1 + size(w) * w.busy as f64); } }
-    let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
+    let mut sums = vec![[0.0; 3]; s.board.towns.len()];
     for w in all() {
         // Of a kind that nowhere runs well, by the hands that are there.
         let could = w.plant.and_then(|p| full.get(p.index())).filter(|f| f.1 > 0.0).map_or(w.hands as f64, |(hands, runs)| hands / runs * size(w));
-        if let Some(sum) = sums.get_mut(w.town.index()) { *sum = (sum.0 + could * w.busy as f64, sum.1 + could); }
+        let Some(sum) = sums.get_mut(w.town.index()) else { continue };
+        if shut(w) { sum[2] += could; } else { (sum[0], sum[1]) = (sum[0] + could * w.busy as f64, sum[1] + could); }
     }
-    let (does, could) = sums.iter().fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
-    if could > 0.0 { put(At::Region, (does / could) as f32); }
+    sums
+}
+
+fn all_plants(sums: &[[f64; 3]]) -> [f64; 3] { sums.iter().fold([0.0; 3], |a, b| [a[0] + b[0], a[1] + b[1], a[2] + b[2]]) }
+
+/// The same three for the whole country.
+pub(crate) fn hands_of_plants(s: &Sight) -> [f64; 3] { all_plants(&hands_by_town(s)) }
+
+/// A share out of the three.
+fn plants(s: &Sight, put: Put, of: impl Fn([f64; 3]) -> (f64, f64)) {
+    let sums = hands_by_town(s);
+    let (part, whole) = of(all_plants(&sums));
+    if whole > 0.0 { put(At::Region, (part / whole) as f32); }
+    let sums: Vec<(f64, f64)> = sums.into_iter().map(of).collect();
     mean_by_town(s, put, &sums);
 }
 

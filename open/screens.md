@@ -8,7 +8,6 @@ What a page, a graph or the paper tells wrongly or not at all (`screens`, `recor
 * **How unequal wealth is goes by coin, savings and shares: nobody prices the ground and houses of a family** | `record/list/country.rs`, `unequal_wealth` | not there yet | read in the code | figures
 * **Names of places are English in every language** | `land/name.rs`, `towns/name.rs` | not there yet | read in the code | none
 * **How much a run of a price matters hangs on one guess without a mark: half a living gone is as hard as hunger** | `record/marks.rs`, `AS_HUNGER` | guess | read in the code | first_evening
-* **A graph loses its spikes once the months of a year are folded, so the last ten years look wild and all before them calm** | `record/fold.rs` | small | seen in Stella's games | stella_plays_0.15; look-player, last-ten-years-look-wild
 * **A Mac lives the same history and gives it another mark** | `base/keep.rs`, `to_bytes` | small | `pack.yml`, 25 December. Guess: its nought has another sign, so write floats without the sign of a nought | read-tests, T2
 * **The map 'Works beside their promise' lags behind over thirty years: in June 1753 every town lay beyond its red end** | `views/ends.rs`; `record/list/folk.rs`, `heard_hope` | small | thirty years to 1753, 25 Dec | heard_hope
 * **A town that lives by its court, garrison or scholars is known for some good all the same** | `record/known.rs`, `known_for` | small | read in the code; nothing that goes overseas counts either | first_evening

@@ -13,6 +13,8 @@ pub enum Thing {
     Plant(PlantId), Animal(AnimalId),
     /// What people left lying: a town's rubbish, the tip of a works, the bank of a mine, a ruin.
     Heap(HeapId),
+    /// The government: whoever borrows, buys or taxes in its name.
+    State,
 }
 
 impl Thing {

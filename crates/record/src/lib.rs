@@ -42,6 +42,7 @@ mod codes;
 mod family;
 mod fold;
 mod gather;
+mod heaps;
 mod known;
 mod lately;
 pub mod like;
@@ -55,6 +56,7 @@ mod pairs;
 mod papers;
 mod place;
 mod says;
+mod scale;
 mod steady;
 mod story;
 mod then;
@@ -64,6 +66,7 @@ mod turns;
 pub mod twins;
 
 pub use chronicle::{Beside, Chronicle};
+pub use heaps::MANY;
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
 pub use says::{HAPPENED, Says};
@@ -177,6 +180,11 @@ impl Record {
     /// Several figures added up over time, such as what all works of a firm earn. A gap only
     /// where none of them is known.
     pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
+    /// The same to be drawn from a day on, or from the first: one kind of point from end to end. By the months where all of them are kept, and
+    /// otherwise by the years, whose last point is that of the twelve months that ended last. Whoever wants the months asks for ten years.
+    pub fn drawn(&self, figures: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> { ask::drawn(self, figures, from) }
+    /// Is that told by its years?
+    pub fn drawn_by_years(&self, from: Option<Day>) -> bool { ask::by_years(self, from) }
     /// The day on which the page ends that tells of a day: the last of its month, or of its year
     /// where the months are gone.
     pub fn told_on(&self, day: Day) -> Option<Day> { ask::page_of(self, day).map(|p| p.day) }
@@ -243,6 +251,8 @@ impl Record {
     pub fn months_of(&self, year: i32) -> Vec<Day> { says::months(self, year) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
+    /// How large a piece of news something is that was told, on the one scale of all news (`scale`): from 1 on it is worth a headline.
+    pub fn how_large(&self, h: &Happening) -> f32 { self.told.size_of(h, false) }
     /// What happened after one day and up to another.
     pub fn between(&self, from: Day, to: Day) -> &[Happening] { self.told.between(from, to) }
     /// Everything that names a thing, oldest first.

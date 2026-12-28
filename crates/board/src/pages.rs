@@ -201,6 +201,8 @@ impl Board {
     }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// The same over the last month: what every page shows ([`WareLine::went_for`]).
+    pub fn went_for(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].went_for() }
     /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
     /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
     pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
@@ -239,11 +241,11 @@ impl Board {
         let to = lines.partition_point(|l| l.idea <= idea);
         &lines[from..to]
     }
-    /// Of the work here that could be done by an idea, the share that is. None where nobody has any
+    /// Of the work here that could be done by an idea, the share that is, for whoever shows it. None where nobody has any
     /// such work.
-    pub fn used(&self, town: TownId, idea: IdeaId) -> Option<f64> {
+    pub fn used(&self, engines: &Engines, town: TownId, idea: IdeaId) -> Option<f64> {
         let (could, does) = self.uses_of(town, idea).iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
-        (could > 0.0).then(|| does / could)
+        (could > 0.0).then(|| if engines.runs(town, idea) { does / could } else { 0.0 })
     }
     /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
     pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
@@ -350,6 +352,9 @@ pub struct TownLine {
     /// Of these, the ones in the lanes of its villages.
     pub lane_rooms: u32,
     pub lane_rooms_empty: u32,
+    /// Rooms that families have had on a lease for a month and more, and pounds a month that they pay for all of them together: whoever is behind
+    /// with his rent pays none. What one pays who moves in today is the price of a room on the board; what people pay who live here is this.
+    pub on_lease: [f32; 2],
     /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,
@@ -484,6 +489,9 @@ pub struct WareLine {
 }
 
 impl WareLine {
+    /// What it has cost these weeks: every market of the last month, each weighed by what was sold there; where nothing was sold in it, what is
+    /// asked. For whoever adds up a month, or shows a price beside what was made and sold in one (treaty 104).
+    pub fn went_for(&self) -> Option<Price> { self.going.or(self.price) }
     /// What can be seen of its price here, by whoever has to guess at the next one.
     pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
@@ -495,6 +503,8 @@ impl WareLine {
     pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
     /// What those went without who would have used it here.
     pub fn lacking_here(&self) -> Amount { (self.lacking() - self.to_carry).at_least_none() }
+    /// And of those, what somebody lacks who would use it up now, and does not ask for his store alone: he asks for the same again each week.
+    pub fn users_lack(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
 
     /// How much of `lacking` would still be bought if it cost so many pounds: all of it at what it has cost here, or
     /// `costs` to make, the tenth of it at what the keenest offered, and nothing above that. Between the two on a
@@ -538,6 +548,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// The same for whoever shows what a thing costs. See [`Shown`].
+    pub shown: Shown,
     /// Could somebody here make it within a season, with what stands here and of what is to be had?
     pub soon: bool,
     /// What it would cost if all that goes into it were made in earnest: whatever is sold here for more than a proper
@@ -547,6 +559,19 @@ pub struct CostLine {
     pub earnest: Option<Price>,
     /// By which way it would come to that: often another one than the cheapest today.
     pub earnest_by: Option<RecipeId>,
+}
+
+/// What a good costs if each of the things that come of one run bears the part of the cost that it has in what all of them fetch.
+///
+/// Whoever thinks of making something takes off his bill what he gets for the rest, and what is left is his `cost`: a hectare of wheat costs
+/// a man who sells the straw next to nothing where straw is dear. That is how he reckons whether he will do it, and no answer for somebody who
+/// asks what wheat costs. Every page and every line of the record tells this one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Shown {
+    pub cost: Option<Price>,
+    pub recipe: Option<RecipeId>,
+    pub parts: CostParts,
+    pub hours: f32,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.
@@ -682,6 +707,40 @@ pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f6
     }
 }
 
+/// Which ideas are about an engine, and what turns the wheels of the works in each town: for whoever shows who uses an idea.
+///
+/// A threshing set that was thought out for steam runs as well in the wind, and whoever has one goes by the idea of the high-pressure engine as far as
+/// his way of threshing hangs on it. So the board counts it, by which people see what others do. But a page that says that thirteen thousand
+/// hands use that engine, in a country in which none was ever built, says something else.
+pub struct Engines { about: Vec<Vec<Power>>, turns: Vec<Vec<Power>> }
+
+impl Engines {
+    pub fn of(board: &Board, all: &facts::Catalogue) -> Engines {
+        let mut about: Vec<Vec<Power>> = vec![Vec::new(); all.ideas.len()];
+        for (good, turns) in all.goods.iter().filter_map(|(g, x)| Some((g, x.turns.as_ref()?))) {
+            use facts::TurnsBy::*;
+            let by = match turns.by { Beast => Power::Horses, Water => Power::Water, Wind => Power::Wind, Steam => Power::Steam, Engine => Power::Engine, Wire => Power::Wire };
+            for idea in all.find.made_by[good].iter().flat_map(|r| &all.recipes[*r].knows).filter(|i| all.ideas[**i].branch == "power") {
+                if !about[idea.index()].contains(&by) { about[idea.index()].push(by); }
+            }
+        }
+        // A tractor and a saw have their engine in them, and current comes over a wire from somewhere else: whether anybody in a town uses those is not
+        // seen by what turns the wheels of its works.
+        for h in all.helpers.iter().filter(|h| !h.burns.is_empty()) { for i in &h.knows { about[i.index()].clear(); } }
+        about.iter_mut().filter(|a| a.contains(&Power::Wire)).for_each(Vec::clear);
+        let mut turns: Vec<Vec<Power>> = vec![Vec::new(); board.towns.len()];
+        for w in board.works.rows().iter().filter(|w| w.hands > 0.0 && !matches!(w.state, WorksState::Gone | WorksState::Rising)) {
+            if let Some(here) = turns.get_mut(w.town.index()).filter(|t| !t.contains(&w.power)) { here.push(w.power); }
+        }
+        Engines { about, turns }
+    }
+    /// Does one of the engines that an idea is about turn anything in a town? True of every idea that is about none.
+    pub fn runs(&self, town: TownId, idea: IdeaId) -> bool {
+        let about = self.about.get(idea.index()).map_or(&[][..], |a| a);
+        about.is_empty() || self.turns.get(town.index()).is_some_and(|t| about.iter().any(|p| t.contains(p)))
+    }
+}
+
 /// Puts one part's lines about a town in place of those it had there.
 pub fn put_uses(uses: &mut Table<TownId, Vec<UseLine>>, town: TownId, who: Users, lines: &[UseLine]) {
     uses.grow_to(town.index() + 1, Vec::new());
@@ -732,6 +791,11 @@ pub enum LivesOn {
 /// All of them, in the order of every list that is kept by them.
 pub const LIVINGS: [LivesOn; 7] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings, LivesOn::Study];
 
+/// Is there only a stone from this New Year on of somebody who went on that day? He went before the year that has just ended: an earlier day of a year is told from
+/// how that year ended (`record::then`; of a year that was thinned out, from the next one that is kept), and for some months others still ask what he was.
+pub fn is_long_gone(went: Day, new_year: Day) -> bool { went.year() < new_year.year() - 1 }
+
+/// A household, for as long as anybody asks for it: its stone, and what it has while it lives ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupLine {
     pub key: Key,
@@ -741,8 +805,19 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
-    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
     pub heir: Option<GroupId>,
+    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
+    pub temper: judging::Temper,
+    /// The part of its people who sleep in the streets of the town, and not in a village or on a farm. Whatever still falls due from somebody who is gone comes from there.
+    pub inside: f32,
+    /// Read as if it stood here: `line.women`.
+    pub now: Life<GroupNow>,
+}
+
+/// What a household has that lives. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GroupNow {
     pub women: u32,
     pub men: u32,
     pub children: u32,
@@ -766,8 +841,6 @@ pub struct GroupLine {
     /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
     /// do theirs in one as well as in the other.
     pub works_at: [f32; 2],
-    /// The part of them who sleep in the streets of the town, and not in a village or on a farm.
-    pub inside: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
@@ -783,8 +856,6 @@ pub struct GroupLine {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
-    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
-    pub temper: judging::Temper,
     /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
@@ -796,6 +867,12 @@ pub struct GroupLine {
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
     /// lent on a venture, put into shares, let others have on trust, and kept with a bank ([`judging::On`]).
     pub loses: [f32; judging::ON.len()],
+}
+base::nobody!(GroupNow);
+
+impl std::ops::Deref for GroupLine {
+    type Target = GroupNow;
+    fn deref(&self) -> &GroupNow { &self.now }
 }
 
 /// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
@@ -1144,6 +1221,7 @@ pub struct CommonLine {
     pub tip_m3: f32,
 }
 
+/// A works, for as long as anybody asks for it: its stone, and what it has while it stands ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorksLine {
     pub key: Key,
@@ -1152,12 +1230,20 @@ pub struct WorksLine {
     pub town: TownId,
     /// Small ones are counted together by kind and town and have no site, unless they dig.
     pub site: Option<SiteId>,
+    pub state: WorksState,
+    pub since: Day,
+    pub lode: Option<BedId>,
+    /// Read as if it stood here.
+    pub now: Life<WorksNow>,
+}
+
+/// What a works has that stands. One that is gone has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct WorksNow {
     pub how_many: u32,
     pub makes: Vec<Output>,
     pub plant: Option<BuildId>,
     pub size: f32,
-    pub state: WorksState,
-    pub since: Day,
     /// The year each part of the plant was built, oldest first.
     pub parts: Vec<(BuildId, i16, f32)>,
     /// Older walls in which all of that stands, where it was put into a works that had died: what
@@ -1168,7 +1254,6 @@ pub struct WorksLine {
     pub busy: f32,
     pub heap: Vec<(GoodId, f32)>,
     pub power: Power,
-    pub lode: Option<BedId>,
     pub depth_m: f32,
     /// For a mine: how rich the ore is that it is at now, tonnes of it brought up since it was
     /// begun, and cubic metres of the hole and of the tip.
@@ -1182,6 +1267,12 @@ pub struct WorksLine {
     pub broke: judging::Short,
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
     pub own: OwnShop,
+}
+base::nobody!(WorksNow);
+
+impl std::ops::Deref for WorksLine {
+    type Target = WorksNow;
+    fn deref(&self) -> &WorksNow { &self.now }
 }
 
 /// The small shops of one craft in one town.
@@ -1244,6 +1335,7 @@ pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Power { #[default] Hands, Horses, Water, Wind, Steam, Engine, Wire }
 
+/// A firm, for as long as anybody asks for it: its stone, and what it has while it is there ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FirmLine {
     pub key: Key,
@@ -1251,6 +1343,18 @@ pub struct FirmLine {
     pub home: TownId,
     pub founded: Day,
     pub gone: Option<Day>,
+    /// These stay when it is gone, for what a house has lost is told for years after it has shut its doors (`knowing`): what it had in works and lost with them, as far as it still thinks of that, and all it owned before.
+    pub lived: judging::Risked,
+    pub had: f32,
+    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
+    pub came: Vec<(Key, judging::Outcome)>,
+    /// Read as if it stood here.
+    pub now: Life<FirmNow>,
+}
+
+/// What a firm has that is there. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FirmNow {
     pub works: Vec<WorksId>,
     pub coin: Coin,
     pub owes: Coin,
@@ -1258,11 +1362,12 @@ pub struct FirmLine {
     /// In the last year, all its works together.
     pub earned: Coin,
     pub owners: Vec<(Party, u32)>,
-    /// What it had in works and lost with them, as far as it still thinks of that, and all it owned before.
-    pub lived: judging::Risked,
-    pub had: f32,
-    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
-    pub came: Vec<(Key, judging::Outcome)>,
+}
+base::nobody!(FirmNow);
+
+impl std::ops::Deref for FirmLine {
+    type Target = FirmNow;
+    fn deref(&self) -> &FirmNow { &self.now }
 }
 
 /// A sort of work whose bill nobody knows before it is done.

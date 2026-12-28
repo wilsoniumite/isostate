@@ -103,6 +103,9 @@ impl Area {
 
     /// The same over all that is written down. Reads every page, so it is for a thread of its own.
     pub fn lines(&self, present: &Sight, record: &Record) -> Vec<Points> {
+        // One kind of point from end to end: where the first years have no months left, the years.
+        let years = record.drawn_by_years(None).then(|| record.by_years());
+        let record = years.as_ref().unwrap_or(record);
         let days: Vec<Day> = record::Figure::of("all_people", At::Region).map_or(Vec::new(), |f| record.line(f).into_iter().map(|p| p.0).collect());
         let mut out: Vec<Points> = vec![Vec::with_capacity(days.len()); SUMS.len()];
         for day in days { for (line, v) in out.iter_mut().zip(self.sums(present, record, day)) { line.push((day, Some(v as f32))); } }

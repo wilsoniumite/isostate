@@ -688,6 +688,15 @@ impl<'a> Ctx<'a> {
         let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
         self.run.lines.line(history, self.record, figure, self.st.clock)
     }
+    /// The line of a figure as a graph has it: so many years, or all.
+    pub fn drawn(&self, figure: Figure, years: Option<i32>) -> Arc<Points> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.drawn(history, self.record, figure, years, self.st.clock)
+    }
+    pub fn drawn_beside(&self, figure: Figure, years: Option<i32>) -> Option<Arc<Points>> {
+        let (o, figure) = (self.other()?, self.twin(figure)?);
+        Some(self.run.lines.drawn(o.id.0, &o.record, figure, years, self.st.clock))
+    }
     /// The same figure in the history beside this one. Nothing where that one has no such
     /// town, works or field.
     pub fn line_beside(&self, figure: Figure) -> Option<Arc<Points>> {

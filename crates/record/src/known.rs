@@ -1,7 +1,7 @@
 //! What a town is known for beyond its own fields, and what the paper says of a country on its first
 //! evening. Read from the board, like everything that is noticed here.
 
-use crate::{At, MeasureId, Record, Sight, ask, papers};
+use crate::{At, MeasureId, Record, Sight, ask, scale};
 use base::*;
 use board::{Happening, Thing, What};
 use facts::Catalogue;
@@ -79,7 +79,7 @@ pub(crate) fn begins(r: &mut Record, s: &Sight) {
     let (all, in_towns) = s.board.towns_alive().fold((0.0, 0.0), |n, (_, t)| (n.0 + t.everybody() as f64, n.1 + t.people as f64));
     if all < 1.0 { return; }
     // Large enough to slide in, and never one of the great events of its decade.
-    let weight = papers::weight_of(1.8);
+    let weight = scale::weight_of(1.8);
     let tell = |of: Vec<Thing>, at: Option<Spot>, said: Said, because: Option<Said>| Happening { day: s.day, what: What::TownOvertook, of, at, said, because, weight };
     let mut new = Vec::new();
     // Each good once: that a second town sends the same away says nothing new about the country.
@@ -93,7 +93,7 @@ pub(crate) fn begins(r: &mut Record, s: &Sight) {
         let word = if towns.first().is_some_and(|l| l.0 == *t) { "record.begins.largest" } else { "record.begins.known" };
         new.push(tell(vec![Thing::Town(*t), Thing::Good(*g)], s.board.towns.get(*t).map(|l| l.middle), Said::new(word).with(Arg::Town(*t)).with(Arg::Good(*g)), (!others.is_empty()).then_some(more)));
     }
-    let land: f64 = s.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Land).map(|g| (g.women + g.men + g.children) as f64).sum();
+    let land: f64 = s.board.groups_alive().map(|g| g.1).filter(|g| g.lives_on == board::LivesOn::Land).map(|g| (g.women + g.men + g.children) as f64).sum();
     // On new land there is no town yet, only the market where they have landed.
     let landed = s.board.towns_alive().max_by_key(|(t, l)| (l.everybody(), std::cmp::Reverse(*t))).filter(|_| towns.is_empty()).map(|l| l.0);
     let who = match landed {

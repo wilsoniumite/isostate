@@ -94,7 +94,7 @@ fn shown(c: &Ctx, all: &Chosen) -> Vec<Shown> {
             (_, Some((_, f))) => shelf::unit_of_divided(unit, f.measure.unit_at(f.at, c.facts())),
             _ => unit,
         };
-        Shown { name, unit, points: of(&|f| Some(c.line(f))).unwrap_or_default(), beside: of(&|f| c.line_beside(f)), own_town }
+        Shown { name, unit, points: of(&|f| Some(c.drawn(f, c.run.span))).unwrap_or_default(), beside: of(&|f| c.drawn_beside(f, c.run.span)), own_town }
     }).collect()
 }
 
@@ -122,6 +122,7 @@ fn shelves(c: &Ctx, all: &Chosen) -> El<Act> {
     let words: Vec<String> = find.to_lowercase().split_whitespace().map(str::to_string).collect();
     let mut out = Vec::new();
     if words.is_empty() {
+        out.push(front(c));
         for s in SHELVES {
             let lines = s.lines.iter().filter_map(|l| Series::of(l.0)).map(|x| entry(c, all, x)).collect();
             let here = all.lines.first().is_some_and(|f| s.lines.iter().any(|l| l.0 == f.about().key));
@@ -146,6 +147,44 @@ fn shelves(c: &Ctx, all: &Chosen) -> El<Act> {
         fill(scroll("figures.shelves", column(5.0, out))),
         faint(c.w("figures.disclaimer")),
     ])
+}
+
+/// What a century is asked for, before anything else: the land taken in, what is known put to use, what is built, and people drawn from the fields. Each as it
+/// is, and in the first year; a click shows its line.
+const FRONT: [(&str, Option<&str>); 6] = [
+    ("land_farmed_share", None), ("ideas_used", Some("ideas_anywhere")), ("investment_share", None), ("land_people_share", None), ("feeds", None), ("works_share", None),
+];
+
+fn front(c: &Ctx) -> El<Act> {
+    let begun = c.record.first();
+    let col = 44.0;
+    let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
+    let mut out = vec![row(6.0, vec![
+        fill(term(c.w("figures.front"), TextLook::Heading, tip("figures.front"))),
+        right(faint(begun.map_or_else(String::new, |d| d.year().to_string()))),
+        right(faint(c.day().year().to_string())),
+    ])];
+    for (key, of) in FRONT {
+        let Some(s) = Series::of(key) else { continue };
+        let figure = s.at(None).0;
+        let unit = figure.measure.unit_at(figure.at, c.facts());
+        let line = c.drawn(figure, None);
+        let shown = |v: Option<f32>, day: Option<Day>| match (v, of.and_then(record::MeasureId::of), day) {
+            (None, ..) => "–".to_string(),
+            // Of how many that are known.
+            (Some(v), Some(measure), Some(day)) => c.say(&Said::new("figures.front.of").with(Arg::Number(f64::from(v), Unit::Count)).with(Arg::Number(f64::from(c.record.value(Figure { measure, at: figure.at }, day).unwrap_or(0.0)), Unit::Count))),
+            (Some(v), ..) => c.st.words.short(f64::from(v), unit),
+        };
+        let known = |p: Option<&(Day, Option<f32>)>| (p.and_then(|p| p.1), p.map(|p| p.0));
+        let (first, now) = (known(line.iter().find(|p| p.1.is_some())), known(line.iter().rev().find(|p| p.0 <= c.day() && p.1.is_some())));
+        out.push(row(6.0, vec![
+            fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: tip(s.about().word()).title(Arg::Name(name_of(c, s))).figure(Some(figure)), act: Some(Act::Put("figures.first".to_string(), s.write())) }),
+            right(small(shown(first.0, first.1))),
+            right(El::Text { text: shown(now.0, now.1), look: TextLook::Number }),
+        ]));
+    }
+    out.push(El::Rule);
+    column(3.0, out)
 }
 
 /// A line of the shelf: its name shows it alone, the plus lays it over what is shown, and the last divides by it.
@@ -199,10 +238,13 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     // Of the whole month that is on show, as every card and tooltip has it.
     let month = Day::of_month_count(c.day().month_count() + 1) - 1;
     let last = |s: &Shown| shelf::last(&s.points, month);
+    let by_years = c.record.drawn_by_years(c.run.span.zip(c.record.last()).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR));
     let mut used = 78.0;
     for (n, s) in lines.iter().enumerate() {
+        // A long line ends with the mean of twelve months, and not with its last one.
+        let of_year = by_years && all.lines[n].about().months != record::Sum::Last;
         let (value, when, change) = match last(s) {
-            Some((day, v, change)) => (c.num(f64::from(v), s.unit), c.month(day), change),
+            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(c.month(day)))) } else { c.month(day) }, change),
             None => ("–".to_string(), String::new(), None),
         };
         let change = change.filter(|_| all.how != Turned::Change).map(|by| c.say(&Said::new("figures.on_a_year").with(Arg::Name(c.st.words.change(f64::from(by), Unit::Share)))));

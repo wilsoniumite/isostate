@@ -26,6 +26,7 @@ use market::Bid;
 
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     s.hall.fade();
+    s.shared_out *= hall::STAYS;
     let me = look.chance.who(s.hall.key);
     if s.hall.town.is_none_or(|t| look.board.towns.get(t).is_none_or(|l| l.gone.is_some())) { take_seat(s, look, tray); }
     if look.day.is_turn_of(me, MONTH, "looks whether it can stand") {
@@ -111,7 +112,7 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         of: vec![Thing::Town(town)],
         at: look.board.towns.get(town).map(|l| l.middle),
         said: Said::new(if stands { "state.begins" } else { "state.ends" }).with(Arg::Town(town)),
-        because: Some(Said::new(if stands { "state.because.can_pay" } else { "state.because.cannot_pay" })),
+        because: Some(Said::new(if stands { "state.because.can_pay" } else if could > least / 2.0 { "state.because.no_clerks" } else { "state.because.cannot_pay" })),
         weight: 3.0,
     });
 }

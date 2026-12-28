@@ -815,6 +815,7 @@ impl World {
         for w in &mut self.ledger.won { w[0] *= 1.0 - MONTH; if w[0] < 1e-9 { w[0] = 0.0; } }
         self.ledger.worth = self.what_is_sold();
         self.board.matter = self.page_of_matter();
+        self.board.look_at_beds(&self.land);
     }
 
     /// A heap belongs to whoever holds the ground on which it lies.

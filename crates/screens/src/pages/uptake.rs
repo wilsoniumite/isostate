@@ -28,14 +28,18 @@ pub(crate) fn blocks(c: &Ctx, id: IdeaId) -> Vec<El<Act>> {
 
     let mut not = [0.0f64; WhyNot::EACH.len()];
     let mut any = false;
+    // Who has the machines that came with an engine and drives them by the wind uses the machines, and no engine.
+    let engines = board::Engines::of(b, c.facts());
+    let mut without = false;
     for (who, word) in Users::EACH.into_iter().zip(KINDS) {
         let mut all = UseLine::new(id, who);
-        for l in towns.iter().flat_map(|t| b.uses_of(*t, id)).filter(|l| l.who == who) {
+        for (t, l) in towns.iter().flat_map(|t| b.uses_of(*t, id).iter().map(move |l| (*t, l))).filter(|l| l.1.who == who) {
+            let runs = engines.runs(t, id);
+            without |= !runs && l.does() > 0.5;
             for s in 0..SIZES {
                 all.could[s] += l.could[s];
-                all.does[s] += l.does[s];
                 all.many[s] += l.many[s];
-                all.takers[s] += l.takers[s];
+                if runs { (all.does[s], all.takers[s]) = (all.does[s] + l.does[s], all.takers[s] + l.takers[s]); }
             }
             for (a, b) in not.iter_mut().zip(l.not) { *a += f64::from(b); }
         }
@@ -53,6 +57,7 @@ pub(crate) fn blocks(c: &Ctx, id: IdeaId) -> Vec<El<Act>> {
         }
     }
     if !any { out.push(small(c.w("uptake.nobody"))); }
+    if without { out.push(small(c.w("uptake.no_engine"))); }
 
     let left: f64 = not.iter().sum();
     if left > 0.5 {
@@ -84,8 +89,8 @@ fn line(c: &Ctx, word: &'static str, share: f64, hands: f64, many: Option<(f64, 
 fn curves(c: &Ctx, id: IdeaId) -> Option<El<Act>> {
     let at = At::Idea(id);
     let towns = c.board().towns_alive().count().max(1) as f32;
-    let know: Points = c.line(c.figure(figures::TOWNS_THAT_KNOW, at)?).iter().map(|(d, n)| (*d, n.map(|n| (n / towns).min(1.0)))).collect();
-    let (could, does) = (c.line(c.figure(figures::IDEA_COULD, at)?), c.line(c.figure(figures::IDEA_DOES, at)?));
+    let know: Points = c.drawn(c.figure(figures::TOWNS_THAT_KNOW, at)?, None).iter().map(|(d, n)| (*d, n.map(|n| (n / towns).min(1.0)))).collect();
+    let (could, does) = (c.drawn(c.figure(figures::IDEA_COULD, at)?, None), c.drawn(c.figure(figures::IDEA_DOES, at)?, None));
     let mut uses: Points = Vec::with_capacity(does.len());
     let mut k = 0;
     for ((day, does), (_, could)) in does.iter().zip(could.iter()) {
@@ -105,12 +110,13 @@ fn curves(c: &Ctx, id: IdeaId) -> Option<El<Act>> {
 /// Town by town: since when it is known, and how far it has got about.
 fn by_town(c: &Ctx, id: IdeaId, towns: &[TownId]) -> El<Act> {
     let b = c.board();
+    let engines = board::Engines::of(b, c.facts());
     let mut all: Vec<(TownId, Option<i32>, f64)> = towns
         .iter()
         .filter(|t| t.index() < b.known.rows())
         .map(|t| {
             let k = &b.known[(*t, id)];
-            (*t, (k.skill > 0.0).then(|| k.since.year()), b.used(*t, id).unwrap_or(0.0))
+            (*t, (k.skill > 0.0).then(|| k.since.year()), b.used(&engines, *t, id).unwrap_or(0.0))
         })
         .collect();
     all.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.unwrap_or(i32::MAX).cmp(&b.1.unwrap_or(i32::MAX))).then(a.0.cmp(&b.0)));

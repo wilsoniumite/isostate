@@ -21,6 +21,8 @@ pub(crate) struct Told {
     parts: Parts,
     /// Pounds borrowed since that was last told of, and the day of it.
     owes: f64,
+    /// And of these, what towns had asked it for.
+    owes_for_towns: f64,
     owed_on: Option<Day>,
 }
 
@@ -57,22 +59,29 @@ impl Told {
 
     /// The government has borrowed today. Lenders come with small sums, week after week, so the first is told, and then all of
     /// a year together.
-    pub fn borrowed(&mut self, look: &Look, tray: &mut Tray, much: f64, rate: Price, for_towns: bool) {
+    pub fn borrowed(&mut self, look: &Look, tray: &mut Tray, much: f64, rate: Price, for_towns: f64) {
         self.owes += much;
+        self.owes_for_towns += much.min(for_towns);
         if self.owed_on.is_some_and(|d| look.day - d < calendar::DAYS_IN_YEAR) { return; }
         self.owed_on = Some(look.day);
-        borrows(look, tray, Coin::from_f64(std::mem::take(&mut self.owes)), rate, for_towns);
+        borrows(look, tray, std::mem::take(&mut self.owes), rate, std::mem::take(&mut self.owes_for_towns));
     }
 }
 
-fn borrows(look: &Look, tray: &mut Tray, much: Coin, rate: Price, for_towns: bool) {
+/// All of it for the towns, all of it for its own chest, or both: then the part of the towns is told.
+fn borrows(look: &Look, tray: &mut Tray, much: f64, rate: Price, for_towns: f64) {
+    /// A pound or so on either side is nobody's reason.
+    const NEXT_TO_NOTHING: f64 = 0.01;
+    let because = if for_towns >= much * (1.0 - NEXT_TO_NOTHING) { Said::new("state.because.for_towns") }
+        else if for_towns <= much * NEXT_TO_NOTHING { Said::new("state.because.chest_low") }
+        else { Said::new("state.because.chest_and_towns").with(Arg::Coin(Coin::from_f64(for_towns))) };
     tray.tell(Happening {
         day: look.day,
         what: What::TreasuryShort,
         of: vec![Thing::Region],
         at: None,
-        said: Said::new("state.borrows").with(Arg::Coin(much)).with(Arg::Number(rate.to_f64(), Unit::Share)),
-        because: Some(Said::new(if for_towns { "state.because.for_towns" } else { "state.because.chest_low" })),
+        said: Said::new("state.borrows").with(Arg::Coin(Coin::from_f64(much))).with(Arg::Number(rate.to_f64(), Unit::Share)),
+        because: Some(because),
         weight: 2.0,
     });
 }
