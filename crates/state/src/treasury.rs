@@ -60,7 +60,7 @@ fn take_seat(s: &mut State, look: &Look, tray: &mut Tray) {
     let Some((t, _)) = look.board.towns_alive().max_by(|a, b| a.1.people.cmp(&b.1.people).then(b.0.cmp(&a.0))) else { return };
     let had = s.hall.town.replace(t);
     // Whom it had hired stays behind. Its old houses are nobody's concern any more.
-    for p in s.hall.posts.drain(..) { tray.book(Party::State, NO_ANSWER, BookAct::End { deal: p.deal }); }
+    s.hall.posts.all_go(|act| tray.book(Party::State, NO_ANSWER, act));
     s.hall.hands.clear();
     s.hall.goods.clear();
     if s.hall.purse.is_some() { tray.book(Party::State, NO_ANSWER, BookAct::Rehome { owner: Party::State, home: t }); }
@@ -102,7 +102,7 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     s.stands = stands;
     s.empty = None;
     if !stands {
-        for p in s.hall.posts.drain(..) { tray.book(Party::State, NO_ANSWER, BookAct::End { deal: p.deal }); }
+        s.hall.posts.all_go(|act| tray.book(Party::State, NO_ANSWER, act));
         s.hall.chores.clear();
         s.level = 0.0;
     }

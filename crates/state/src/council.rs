@@ -349,7 +349,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
     } else {
         // Whoever worked for it is let go. Its houses stay where they are, and nobody minds
         // them.
-        for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
+        c.hall.posts.all_go(|act| tray.book(c.hall.who, crate::slips::NO_ANSWER, act));
         c.hall.chores.clear();
         (c.hall.purse, c.hall.store, c.hall.asked) = (None, None, None);
         c.rate = 0.0;
