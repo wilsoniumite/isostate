@@ -33,7 +33,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let books = ctx.look.books;
     let who = g.party();
     // A month without pay is enough.
-    g.jobs.retain(|j| {
+    g.holds.jobs.retain(|j| {
         let paid = books.deal(j.deal).missed < 4;
         if !paid {
             tray.book(who, TAG_WORK, BookAct::End { deal: j.deal });
@@ -45,11 +45,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // is given up first.
     // Whoever has a shop of his own is in it first.
     let ([own, other], shop) = (g.at_work(), g.in_shops());
-    let all = g.able.own + g.able.other;
+    let all = g.sums.able.own + g.sums.able.other;
     let mut over = own + other + shop[0] + shop[1] - all * 1.03;
     if over > 0.0 {
-        g.jobs.sort_by(|a, b| a.wage.total_cmp(&b.wage).then(a.deal.cmp(&b.deal)));
-        for j in &mut g.jobs {
+        g.holds.jobs.sort_by(|a, b| a.wage.total_cmp(&b.wage).then(a.deal.cmp(&b.deal)));
+        for j in &mut g.holds.jobs {
             if over <= 0.0 {
                 break;
             }
@@ -64,36 +64,36 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             };
             tray.book(who, TAG_WORK, act);
         }
-        g.jobs.retain(|j| j.hours > 0.0);
-    } else if let Some(n) = (0..g.jobs.len()).min_by(|a, b| g.jobs[*a].wage.total_cmp(&g.jobs[*b].wage)) {
+        g.holds.jobs.retain(|j| j.hours > 0.0);
+    } else if let Some(n) = (0..g.holds.jobs.len()).min_by(|a, b| g.holds.jobs[*a].wage.total_cmp(&g.holds.jobs[*b].wage)) {
         // Whoever is paid clearly less than others now get, and sees that hands are wanted,
         // goes. So a wage that has risen reaches those hired long ago, a few at a time.
-        let (j, now) = (g.jobs[n], &town.trades[g.jobs[n].trade.index()]);
+        let (j, now) = (g.holds.jobs[n], &town.trades[g.holds.jobs[n].trade.index()]);
         let bears = ctx.given(&BEARS);
         // The bench at home is a reason to leave only where it could do with more hours. What an
         // hour there has brought says nothing of the next one while hands stand idle beside it.
-        let home = if at_bench(g).1 { g.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
+        let home = if at_bench(g).1 { g.habits.bench_hour as f64 * (1.0 - bears) } else { 0.0 };
         // And so does a field of one's own that is not half reaped.
-        let home = home.max(g.own.misses as f64 * (1.0 - bears));
+        let home = home.max(g.sums.own.misses as f64 * (1.0 - bears));
         if now.short > 0.0 && (j.wage as f64) < now.hour * (1.0 - bears) && ctx.luck(g.key, "leave a job").happens(ctx.given(&LEAVES_JOB)) {
             tray.book(who, TAG_WORK, BookAct::End { deal: j.deal });
-            g.jobs.remove(n);
+            g.holds.jobs.remove(n);
         } else if (j.wage as f64) < home {
             // The bench at home brings more. The wider the gap, the more of them go.
             let stays = j.hours as f64 * (1.0 - ctx.given(&GOES_HOME) * (1.0 - j.wage as f64 / home));
-            g.jobs[n].hours = stays as f32;
-            tray.book(who, TAG_WORK, fewer_hours(books, &g.jobs[n]));
+            g.holds.jobs[n].hours = stays as f32;
+            tray.book(who, TAG_WORK, fewer_hours(books, &g.holds.jobs[n]));
         }
     }
 
     crate::hours::how_busy(ctx, g);
-    let (free, able) = (g.free(), g.able.own + g.able.other);
+    let (free, able) = (g.free(), g.sums.able.own + g.sums.able.other);
     let idle = if able > 0.0 { (free[0] + free[1] - g.on_ground()[1] as f32) / able } else { 0.0 };
-    g.idle_weeks = if idle < 0.05 { g.idle_weeks * 0.5 } else { g.idle_weeks * 0.97 + idle };
+    g.habits.idle_weeks = if idle < 0.05 { g.habits.idle_weeks * 0.5 } else { g.habits.idle_weeks * 0.97 + idle };
 
     // Which of the trades that anybody can take up goes best here, for the men and for the women.
     // Looked at a few times a year, and not changed for a trifle.
-    if g.other.is_none() || g.hers.is_none() || ctx.luck(g.key, "other work").happens(1.0 / 13.0) {
+    if g.habits.other.is_none() || g.habits.hers.is_none() || ctx.luck(g.key, "other work").happens(1.0 / 13.0) {
         // By what is paid for hire and the likelihood of a place, for these are hours to be hired
         // out. What the trade brings at a bench of one's own is no reason to stand where nobody
         // hires: a bench is chosen by what is made there.
@@ -105,11 +105,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
                 .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))?;
             if now.is_none_or(|o| pay > 1.15 * pays(o.index())) { Some(TradeId::new(t)) } else { now }
         };
-        let was = g.hers;
-        g.other = best(MEN, g.other, ctx.luck(g.key, "eye for work"));
-        g.hers = best(WOMEN, g.hers, ctx.luck(g.key, "her eye for work"));
+        let was = g.habits.hers;
+        g.habits.other = best(MEN, g.habits.other, ctx.luck(g.key, "eye for work"));
+        g.habits.hers = best(WOMEN, g.habits.hers, ctx.luck(g.key, "her eye for work"));
         // At a wheel an hour of hers is worth more than at a spade.
-        if g.hers != was { g.recount = true; }
+        if g.habits.hers != was { g.recount = true; }
     }
 }
 
@@ -142,7 +142,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         }
         let id = TradeId::new(t);
         for g in groups {
-            let (own, other, hers) = (g.kind.trade == Some(id), g.other == Some(id), g.hers.or(g.other) == Some(id));
+            let (own, other, hers) = (g.kind.trade == Some(id), g.habits.other == Some(id), g.habits.hers.or(g.habits.other) == Some(id));
             let Some(purse) = g.purse else { continue };
             if !own && !other && !hers {
                 continue;
@@ -154,7 +154,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
                 free[0] + anybody
             } else if other {
                 // Skilled people with no place take up a spade in the end.
-                anybody + free[0] * (1.0 - maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) as f32
+                anybody + free[0] * (1.0 - maths::exp(-g.habits.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) as f32
             } else {
                 anybody
             };
@@ -177,7 +177,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
                 left -= much;
                 *lot = (much, holds.out_for(pays));
             }
-            (lots[0], lots[1]) = ((left, holds.out_for(0.0)), (bench, holds.out_for(g.bench_hour as f64)));
+            (lots[0], lots[1]) = ((left, holds.out_for(0.0)), (bench, holds.out_for(g.habits.bench_hour as f64)));
             for (much, least) in lots {
                 let (amount, least) = (Amount::from_f64(much), Price::from_f64(least));
                 if amount.is_some() && least.0 > 0 {
@@ -217,7 +217,7 @@ impl Holds {
         let floor = rest(town.times.rest, g);
         // What free land would bring is no reason to hold out: whoever wants some goes and clears it
         // ([`crate::own`]), and then his hours stand here at what they bear there.
-        let floor = match g.other {
+        let floor = match g.habits.other {
             Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
             _ => floor,
         };
@@ -230,9 +230,9 @@ impl Holds {
         // Members of a union hold out together: they give way more slowly, and while there is
         // work for all of them they ask for a little more each time.
         let union = if own { town.times.union } else { 0.0 };
-        let more = if g.idle_weeks < 1.0 { ctx.given(&UNION_ASKS) * union } else { 0.0 };
+        let more = if g.habits.idle_weeks < 1.0 { ctx.given(&UNION_ASKS) * union } else { 0.0 };
         // Whoever has been without work for long cannot wait for as long as that again.
-        let gives_way = ctx.given(&GIVES_WAY) * (1.0 - maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) / (1.0 + union);
+        let gives_way = ctx.given(&GIVES_WAY) * (1.0 - maths::exp(-g.habits.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) / (1.0 + union);
         Holds { floor, going: going * (1.0 + more), hopes: hired * (1.0 - gives_way) }
     }
 
@@ -275,10 +275,10 @@ pub(crate) fn calls(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<Called> {
             let years = ctx.given(&RESTS_FROM) - g.mean_age(ctx.now);
             // What an hour brings them where they are. Of a trade with too few places only a part is work.
             let hour = |t: Option<TradeId>| t.map_or(0.0, |t| town.trades[t.index()].hour * town.trades[t.index()].place.min(1.0));
-            let has = [hour(g.kind.trade), hour(g.other), g.bench_hour as f64, g.own.hour as f64, rest(town.times.rest, g)].into_iter().fold(0.0, f64::max);
-            g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.school as f64 >= reads && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
+            let has = [hour(g.kind.trade), hour(g.habits.other), g.habits.bench_hour as f64, g.sums.own.hour as f64, rest(town.times.rest, g)].into_iter().fold(0.0, f64::max);
+            g.kind.trade != Some(TradeId::new(t)) && g.kind.lives != board::LivesOn::Study && g.means.school as f64 >= reads && years > 2.0 * trade.work && raw * pays > has * (1.0 + ctx.given(&CHANGE_COSTS))
         };
-        let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.school.total_cmp(&b.school).then(b.id.cmp(&a.id))) else { continue };
+        let Some(g) = groups.iter().filter(|g| comes(g)).max_by(|a, b| a.means.school.total_cmp(&b.means.school).then(b.id.cmp(&a.id))) else { continue };
         // Of a couple one works at it, and a beginner does a third of what he will. They are not all
         // taken on in one week: by the next some of the places may be gone.
         let n = (gap / (town.times.day_hours * raw * 0.5) * ctx.given(&CALLED_A_WEEK)).max(1.0);
@@ -316,27 +316,27 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     // begins to learn it now is ready.
     let mut stays = vec![0.0f64; kit.trades.len()];
     for g in groups {
-        for j in &g.jobs {
+        for j in &g.holds.jobs {
             let n = &mut now[j.trade.index()];
             (n.jobs, n.hired) = (n.jobs + j.hours as f64, n.hired + j.hours as f64);
         }
         if let Some(t) = g.kind.trade {
-            now[t.index()].hands += g.able.own as f64;
-            stays[t.index()] += g.able.own as f64 * still_there(ctx, g, kit.trade(t));
+            now[t.index()].hands += g.sums.able.own as f64;
+            stays[t.index()] += g.sums.able.own as f64 * still_there(ctx, g, kit.trade(t));
         }
-        let her = (g.able.other * g.able.her_part) as f64;
-        if let Some(t) = g.other { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + g.able.other as f64 - her, stays[t.index()] + g.able.other as f64 - her); }
-        if let Some(t) = g.hers.or(g.other) { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + her, stays[t.index()] + her); }
+        let her = (g.sums.able.other * g.sums.able.her_part) as f64;
+        if let Some(t) = g.habits.other { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + g.sums.able.other as f64 - her, stays[t.index()] + g.sums.able.other as f64 - her); }
+        if let Some(t) = g.habits.hers.or(g.habits.other) { (now[t.index()].hands, stays[t.index()]) = (now[t.index()].hands + her, stays[t.index()] + her); }
         for k in &g.kids {
             if let Some(t) = k.trade {
                 now[t.index()].learners += (k.n[0] + k.n[1]) as f64 * day;
             }
         }
-        for b in &g.benches {
+        for b in &g.sums.benches {
             // Hours at one's own bench are a place in the trade like any other.
             if let Some(t) = b.trade { now[t.index()].jobs += b.hours / books::WORKING_DAYS as f64; }
         }
-        for s in &g.shops {
+        for s in &g.holds.shops {
             if let Some(t) = s.trade { now[t.index()].jobs += s.hours as f64; }
         }
         // And so are those on one's own ground.
@@ -386,7 +386,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         // would give for a book copied by hand is ten times a clerk's wage, and nobody copies more than one.
         let hands = there * books::WORKING_DAYS as f64;
         let hoped = town.crafts.iter().filter(|c| c.trade == Some(TradeId::new(t))).map(|c| c.brings(hands)).fold(0.0, f64::max);
-        let (had, sat) = groups.iter().flat_map(|g| &g.benches).filter(|b| b.trade == Some(TradeId::new(t))).fold((0.0, 0.0), |(had, sat), b| (had + b.brings(), sat + b.hours));
+        let (had, sat) = groups.iter().flat_map(|g| &g.sums.benches).filter(|b| b.trade == Some(TradeId::new(t))).fold((0.0, 0.0), |(had, sat), b| (had + b.brings(), sat + b.hours));
         n.bench = if sat > 0.5 { hoped.min(had / sat) } else if trade.school + trade.work < SEEN_WITHIN { hoped } else { hoped.min(n.hour) };
         let an_hour = f64::max(n.hour * n.place, n.bench);
         for sex in [WOMEN, MEN] {
@@ -405,10 +405,10 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     if let Some(t) = kit.field {
         let (mut brings, mut hands) = (0.0, 0.0);
         for g in groups.iter().filter(|g| g.kind.lives == board::LivesOn::Land) {
-            hands += g.able.hands as f64;
+            hands += g.sums.able.hands as f64;
             // Bread from one's own field is worth what it costs in the shop this week, to whoever
             // cannot buy any there.
-            let eats = kit.food.map_or(0.0, |w| g.own.food as f64 * g.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.least));
+            let eats = kit.food.map_or(0.0, |w| g.sums.own.food as f64 * g.sums.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.least));
             brings += ctx.look.board.holds(g.id).map_or(0.0, |h| (h.brings as f64).max(eats));
         }
         let own = if hands > 0.0 { brings / hands * town.land.place } else { 0.0 };

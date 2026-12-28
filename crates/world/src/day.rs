@@ -40,6 +40,8 @@ pub(crate) struct Bench {
     pub planned: Vec<board::TownYear>,
     /// And what had come about before it, for a game that opens later than the calendar begins.
     pub past: board::Past,
+    /// Grains of each good that families have used at home since this world was woken ([`World::used_at_home`]).
+    pub homes: Vec<i64>,
     /// Whom somebody listens to, and what was heard today.
     pub ear: Option<Ear>,
     pub heard: Heard,

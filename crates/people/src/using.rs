@@ -59,7 +59,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             }
         }
     }
-    for (n, slot) in g.slots.iter_mut().enumerate() {
+    for (n, slot) in g.sums.slots.iter_mut().enumerate() {
         let h = kit.slots[n] as usize;
         slot.need = need[n] as f32;
         slot.bears = if need[n] > 0.0 { (worth[n] / need[n]) as f32 } else { 0.0 };
@@ -78,12 +78,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 
     // Units a year that things in the house give, and the hours they save.
     let mut from_things = vec![0.0f64; kit.wants.len()];
-    let mut spared = std::mem::take(&mut g.helped) as f64 / WEEK;
+    let mut spared = std::mem::take(&mut g.sums.helped) as f64 / WEEK;
     for (h, k) in there.iter().map(|h| (*h, &kit.goods[*h])) {
         if k.lasts <= 0.0 || stock[h] <= 0.0 {
             continue;
         }
-        let fed = k.uses.iter().fold(1.0, |f, &(slot, _)| f64::min(f, g.slots[slot as usize].fed as f64));
+        let fed = k.uses.iter().fold(1.0, |f, &(slot, _)| f64::min(f, g.sums.slots[slot as usize].fed as f64));
         for &(w, much) in &k.serves {
             from_things[w] += stock[h] * much * fed;
             if k.spares && Some(w) == kit.home_things {
@@ -106,12 +106,12 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let order = (0..kit.wants.len()).filter(|w| !last(w)).chain((0..kit.wants.len()).filter(last));
     for (w, want) in order.map(|w| (w, &kit.wants[w])) {
         let season = town.shelf.aisles.get(w).map_or(1.0, |a| a.season);
-        let now = &mut g.wants[w];
+        let now = &mut g.sums.wants[w];
         // Whatever the plan was, nobody goes short of the least while it lies in the house;
         // and where there is no shop to plan by, people live on what they have.
         let open = town.shelf.aisles.get(w).is_some_and(|a| a.open());
         let least = want.least * now.heads as f64 * if open { 1.0 } else { ctx.given(&PLAIN_LIVING) };
-        let least = if Some(w) == kit.food && g.own.food > 0.0 { least.max(fill * g.own.food as f64) } else { least };
+        let least = if Some(w) == kit.food && g.sums.own.food > 0.0 { least.max(fill * g.sums.own.food as f64) } else { least };
         if last(&w) { keeps_alive = least * season * WEEK; }
         let plan = f64::max(now.plan as f64, least) * season * WEEK;
         let given = from_things[w] * WEEK;
@@ -166,17 +166,17 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
     }
     // A roof is had while one lives under it. Nobody buys it by the week.
-    if let Some(room) = kit.room { had[room] = g.rooms as f64 * WEEK; }
+    if let Some(room) = kit.room { had[room] = g.sums.rooms as f64 * WEEK; }
     // And a fire under the sky warms nobody.
     if let Some(warmth) = kit.warmth { had[warmth] *= g.roofed(); }
     // A walk in the park, a Sunday in church and a borrowed book cost those nothing who live in the
     // town itself, and some of what they would have bought they do without.
     if let Some(p) = kit.pleasure {
-        let in_town = g.inside as f64;
-        g.wants[p].free = (town.treats * in_town * g.wants[p].heads as f64) as f32;
+        let in_town = g.means.inside as f64;
+        g.sums.wants[p].free = (town.treats * in_town * g.sums.wants[p].heads as f64) as f32;
     }
-    for (had, now) in had.iter_mut().zip(&g.wants) { *had += now.free as f64 * WEEK; }
-    for (w, now) in g.wants.iter_mut().enumerate() {
+    for (had, now) in had.iter_mut().zip(&g.sums.wants) { *had += now.free as f64 * WEEK; }
+    for (w, now) in g.sums.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }
     purse::comes_along(ctx, town, g);
@@ -184,24 +184,24 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // takes some.
     let grinds: f64 = there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, _)| k.by_hand > 0.0).map(|(k, n)| k.by_hand * n).sum();
     // Where the village has no well, somebody goes to the brook.
-    let out = 1.0 - g.inside as f64;
+    let out = 1.0 - g.means.inside as f64;
     let fetches = town.no_well * out * g.hearths() * ctx.given(&cost::FETCHES_HOURS);
-    Group::glide(&mut g.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0 - fetches, 6.0);
+    Group::glide(&mut g.sums.spared, spared * ctx.given(&HOURS_BACK) / 365.0 - grinds / 7.0 - fetches, 6.0);
     // What of it came off their own ground they live on as on a wage. Corn that was a wage stands
     // among the wages already ([`crate::purse::promises`]).
-    if g.own.food > 0.0 && ctx.look.board.holds(g.id).is_some() {
-        for (k, n) in there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, n)| k.grown && k.lasts <= 0.0 && *n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.own.food as f64); }
+    if g.sums.own.food > 0.0 && ctx.look.board.holds(g.id).is_some() {
+        for (k, n) in there.iter().map(|h| (&kit.goods[*h], taken[*h])).filter(|(k, n)| k.grown && k.lasts <= 0.0 && *n > 0.0) { crate::own::eaten(ctx, g, k.good, n * g.sums.own.food as f64); }
     }
 
     if let Some(food) = kit.food {
         let least = kit.wants[food].least * purse::mouths(g);
         let eaten = had[food] / WEEK / least.max(1e-9);
         // A body lives on what it ate over some weeks, and not on today's dinner.
-        Group::glide(&mut g.body, eaten, ctx.given(&BODY_WEEKS));
-        if (g.body as f64) < ctx.given(&HUNGRY_UNDER) {
-            g.hungry_months += 7.0 / 30.4;
+        Group::glide(&mut g.means.body, eaten, ctx.given(&BODY_WEEKS));
+        if (g.means.body as f64) < ctx.given(&HUNGRY_UNDER) {
+            g.means.hungry_months += 7.0 / 30.4;
         } else {
-            g.hungry_months = 0.0;
+            g.means.hungry_months = 0.0;
         }
     }
 
@@ -225,16 +225,16 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
 /// The share of a day's work that somebody can do on what he has eaten. A body that has only the
 /// least lies down early; from a quarter more nobody notices it.
 pub(crate) fn fit(ctx: &Ctx, g: &Group) -> f64 {
-    let (fed, tired) = (g.body as f64, ctx.given(&TIRED));
+    let (fed, tired) = (g.means.body as f64, ctx.given(&TIRED));
     if fed >= 1.0 { maths::lerp(tired, 1.0, ((fed - 1.0) / (ctx.given(&RESTED) - 1.0).max(1e-3)).min(1.0)) } else { tired * ((fed - 0.5) / 0.5).max(0.0) }
 }
 
 /// How well somebody is fed as sicknesses see it, beside the least: what fills him, and more if there
 /// is meat, milk and fruit in it than if it is bread alone.
 pub(crate) fn nourished(ctx: &Ctx, g: &Group) -> f64 {
-    let table = ctx.kit.table.map_or(0.0, |w| g.wants[w].had as f64 / (g.wants[w].heads as f64).max(1e-6));
+    let table = ctx.kit.table.map_or(0.0, |w| g.sums.wants[w].had as f64 / (g.sums.wants[w].heads as f64).max(1e-6));
     let good = table / (table + ctx.given(&GOOD_TABLE).max(1e-6));
-    g.body as f64 * (1.0 + ctx.given(&TABLE_HELPS) * (2.0 * good - 1.0).max(-0.5))
+    g.means.body as f64 * (1.0 + ctx.given(&TABLE_HELPS) * (2.0 * good - 1.0).max(-0.5))
 }
 
 /// What stood in the larders of the low streets when the river came in is spoiled, and of all homes
@@ -266,7 +266,7 @@ pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut 
 fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)> {
     let build = ctx.look.facts.goods[good].laid_as?;
     let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
-    let out = 1.0 - g.inside as f64;
+    let out = 1.0 - g.means.inside as f64;
     let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
     Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.hearths().max(1e-6), led.charge as f64)))
 }
@@ -278,13 +278,13 @@ fn pay_for_pipes(ctx: &Ctx, town: &Town, g: &Group, homes: f64, tray: &mut Tray)
     for (n, gate) in ctx.kit.gates.iter().enumerate() {
         let Gate::Joined(h) = *gate else { continue };
         let Some(build) = ctx.look.facts.goods[ctx.kit.goods[h as usize].good].laid_as else { continue };
-        if g.gates[n] <= 0.0 || paid.contains(&build) { continue; }
+        if g.habits.gates[n] <= 0.0 || paid.contains(&build) { continue; }
         let Some(led) = ctx.look.board.led(town.id, build).filter(|l| l.charge > 0.0) else { continue };
         // The home is joined once to a pipe, whatever comes through it.
         paid.push(build);
         let books = ctx.look.books;
         let to = books.purses_of(led.owner).into_iter().filter(|p| !books.purse(*p).closed).max_by_key(|p| (books.purse(*p).home == town.id, std::cmp::Reverse(*p)));
-        let coin = Coin::from_f64(homes * g.gates[n] as f64 * led.charge as f64 * WEEK);
+        let coin = Coin::from_f64(homes * g.habits.gates[n] as f64 * led.charge as f64 * WEEK);
         if let Some(to) = to && coin.is_some() { tray.book(g.party(), TAG_USE, BookAct::Pay { from, to, most: coin, why: Why::Toll }); }
     }
 }
@@ -296,22 +296,22 @@ fn open_gates(ctx: &Ctx, town: &Town, g: &mut Group, stock: &[f64], homes: f64) 
     let kit = ctx.kit;
     for (n, gate) in kit.gates.iter().enumerate() {
         match *gate {
-            Gate::Own(h) => g.gates[n] = (stock[h as usize] / homes).min(1.0) as f32,
+            Gate::Own(h) => g.habits.gates[n] = (stock[h as usize] / homes).min(1.0) as f32,
             Gate::Joined(h) => {
                 // Only where it lies before the door, and only those who would pay for being joined.
                 let lies = led_to(ctx, town, g, kit.goods[h as usize].good);
                 let flows = town.shelf.offers[h as usize].sure > 0.0 && lies.is_none_or(|l| l.0 > 0.0);
                 let years = if flows { ctx.given(&JOINS_YEARS) } else { ctx.given(&UNJOINS_YEARS) };
                 let to = if flows { lies.map_or(g.wealthy(), |(reach, pays)| g.wealthy() * reach * pays) } else { 0.0 };
-                if to > g.gates[n] as f64 || !flows {
-                    Group::glide(&mut g.gates[n], to, years * 365.0 / 7.0);
+                if to > g.habits.gates[n] as f64 || !flows {
+                    Group::glide(&mut g.habits.gates[n], to, years * 365.0 / 7.0);
                 }
             }
         }
     }
     for w in 0..kit.wants.len() {
         let (miss, miss_least, dear) = closed_to(kit, &town.shelf, |gates| g.open_for(gates), w);
-        let now = &mut g.wants[w];
+        let now = &mut g.sums.wants[w];
         (now.miss, now.miss_least, now.dear) = (miss as f32, miss_least as f32, dear as f32);
     }
 }

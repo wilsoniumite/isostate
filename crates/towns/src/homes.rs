@@ -181,11 +181,16 @@ fn at_heights(out: &mut Vec<Home>, all: &Catalogue, id: BuildId, b: &Build, cost
     }
 }
 
-/// Goods that go into one house of a kind and a height, as it would be built in a town today. What the builders'
-/// machines wear out is among them.
+/// Goods that are laid in one house of a kind and a height, as it would be built in a town today: all for which a site has to wait. What the builders'
+/// machines wear out and burn, and what their teams eat, is on the bill as well, and nobody waits for it: where it is not to be had hands do that work
+/// (`building`, `Stage`). While it was counted nobody began a log cabin where no oats were for sale, and one builder went home since the next
+/// windmill was 647 months off.
 pub(crate) fn takes(look: &Look, town: TownId, build: BuildId, storeys: u8) -> Vec<(GoodId, f64)> {
     let Some(b) = look.facts.builds.get(build) else { return Vec::new() };
-    cost::build(look, town, build, times(b, storeys.max(1) as u32)).map_or_else(Vec::new, |b| b.goods)
+    let Some(bill) = cost::build(look, town, build, times(b, storeys.max(1) as u32)) else { return Vec::new() };
+    let laid = |good: GoodId| b.parts.iter().flat_map(|p| &p.ways).any(|w| w.goods.iter().any(|g| g.0 == good));
+    let worn = |good: GoodId| bill.hired.iter().filter(|h| h.machine == good).map(|h| h.worn).sum::<f64>();
+    bill.goods.iter().filter(|g| laid(g.0)).map(|(g, n)| (*g, n - worn(*g))).filter(|g| g.1 > 0.0).collect()
 }
 
 /// Years until a house has to be built anew. The walls are written first; when they are

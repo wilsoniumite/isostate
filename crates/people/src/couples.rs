@@ -158,7 +158,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
     let shelf = &town.shelf;
     // It lives as its parents do, on the smaller part of what one of them has. The rich give a child
     // less of that than the poor can: what a child costs grew with the root of what its parents had.
-    let near = if town.face.life > 0.0 && g.life > 0.0 { maths::sqrt((town.face.life / g.life as f64).clamp(0.1, 10.0)) } else { 1.0 };
+    let near = if town.face.life > 0.0 && g.means.life > 0.0 { maths::sqrt((town.face.life / g.means.life as f64).clamp(0.1, 10.0)) } else { 1.0 };
     let keep = g.net() / crate::purse::mouths(g) * ctx.given(&CHILD_LIVES) * near;
     let bed = shelf.rent * 12.0 * ctx.kit.room.map_or(0.0, |w| ctx.kit.wants[w].young * ctx.given(&CHILD_ROOM));
     let (from, high) = (ctx.given(&SCHOOL_FROM), ctx.given(&HIGH_FROM));
@@ -174,7 +174,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
         / GROWN;
     // What its mother goes without. At home and in the field a child is beside her while she works;
     // out for hire it is not.
-    let pay = g.kind.trade.filter(|_| g.learnt[WOMEN] > 0.5).or(g.other).map_or(0.0, |t| town.trades[t.index()].pay[WOMEN]);
+    let pay = g.kind.trade.filter(|_| g.means.learnt[WOMEN] > 0.5).or(g.habits.other).map_or(0.0, |t| town.trades[t.index()].pay[WOMEN]);
     let hours = pay * ctx.given(&CHILD_HOLDS) * out_for_hire(ctx, g);
     // It earns from about ten, or from the end of school, where hands find work; and until it leaves.
     let start = school_to.max(town.times.work_from).max(9.0) as usize;
@@ -190,14 +190,14 @@ pub(crate) const GROWN: f64 = 20.0;
 /// Of the hands of a group, the part that is not idle: a mill town has work for its children, and a
 /// country of idle hands has none.
 fn finds_work(g: &Group) -> f64 {
-    let able = (g.able.own + g.able.other) as f64;
+    let able = (g.sums.able.own + g.sums.able.other) as f64;
     if able > 0.0 { (1.0 - g.idle() / able).clamp(0.0, 1.0) } else { 0.0 }
 }
 
 /// Of the hours a group works, those for hire away from the house and the field.
 fn out_for_hire(ctx: &Ctx, g: &Group) -> f64 {
-    let hired: f64 = g.jobs.iter().filter(|j| Some(j.trade) != ctx.kit.field).map(|j| j.hours as f64).sum();
-    let all = g.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.at_benches() / books::WORKING_DAYS as f64 + g.in_shops().iter().sum::<f32>() as f64 + g.on_ground().iter().sum::<f64>();
+    let hired: f64 = g.holds.jobs.iter().filter(|j| Some(j.trade) != ctx.kit.field).map(|j| j.hours as f64).sum();
+    let all = g.holds.jobs.iter().map(|j| j.hours as f64).sum::<f64>() + g.at_benches() / books::WORKING_DAYS as f64 + g.in_shops().iter().sum::<f32>() as f64 + g.on_ground().iter().sum::<f64>();
     if all > 0.0 { hired / all } else { 0.0 }
 }
 
@@ -238,11 +238,11 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, g: &mut Group, ways: &[Schooling], sp
         if worth > planned.1 { planned = (w.to, worth, n, costs); }
     }
     if planned.1 == f64::MIN {
-        let costs = child_costs(ctx, town, g, g.school_to as f64);
-        planned = (g.school_to as f64, 0.0, would_like(ctx, town, g, costs), costs);
+        let costs = child_costs(ctx, town, g, g.habits.school_to as f64);
+        planned = (g.habits.school_to as f64, 0.0, would_like(ctx, town, g, costs), costs);
     }
-    (g.wish, g.child_costs) = (planned.2 as f32, planned.3 as f32);
-    maths::lerp(taken.0, planned.0, g.plans as f64)
+    (g.means.wish, g.means.child_costs) = (planned.2 as f32, planned.3 as f32);
+    maths::lerp(taken.0, planned.0, g.means.plans as f64)
 }
 
 /// Children who are born to a woman who marries at the usual age here and lives with her husband
@@ -259,9 +259,9 @@ pub(crate) fn early(age: f64) -> f64 { 1.0 - maths::ease(26.0, 42.0, age) }
 fn spread(ctx: &Ctx, town: &Town, g: &mut Group, years: f64) {
     if !town.times.planned { return; }
     let comes = comes_by_itself(ctx, town) * town.expected_to_live;
-    let too_many = (1.0 - g.wish as f64 / comes.max(1e-6)).max(0.0);
-    let now = (g.plans as f64).max(ctx.given(&FIRST_PLANNERS));
-    g.plans = (now + now * (1.0 - now) * ctx.given(&PLANS_SPREAD) * too_many * years).clamp(0.0, 1.0) as f32;
+    let too_many = (1.0 - g.means.wish as f64 / comes.max(1e-6)).max(0.0);
+    let now = (g.means.plans as f64).max(ctx.given(&FIRST_PLANNERS));
+    g.means.plans = (now + now * (1.0 - now) * ctx.given(&PLANS_SPREAD) * too_many * years).clamp(0.0, 1.0) as f32;
 }
 
 /// How many children the women of a group have in a year, by their age.
@@ -282,13 +282,13 @@ struct Bears {
 impl Bears {
     fn of(ctx: &Ctx, town: &Town, g: &Group) -> Bears {
         // Those who plan: so many must be born for so many to live.
-        let wants = g.wish as f64 / town.expected_to_live.max(1e-3);
+        let wants = g.means.wish as f64 / town.expected_to_live.max(1e-3);
         let might: f64 = (town.wed_at as usize..50).map(|a| Ages::at(&ctx.ages.natural, a as f64) * early(a as f64)).sum();
         // A hungry body bears none, and whoever lives worse than of late waits for better days.
-        let fit = maths::ease(0.0, ctx.given(&FERTILE), g.body as f64);
-        let waits = if g.grew { maths::pow((g.life as f64 / (g.usual as f64).max(0.05)).clamp(0.05, 1.5), ctx.given(&YEAR_BENDS)) } else { 1.0 };
+        let fit = maths::ease(0.0, ctx.given(&FERTILE), g.means.body as f64);
+        let waits = if g.habits.grew { maths::pow((g.means.life as f64 / (g.means.usual as f64).max(0.05)).clamp(0.05, 1.5), ctx.given(&YEAR_BENDS)) } else { 1.0 };
         let by_chance = cures::leaves(ctx, town, g)[3];
-        Bears { part: wants / might.max(1e-6), by_chance, plans: g.plans as f64, fit, now: fit * waits, alone: ctx.given(&ALONE_BEARS), times: town.times.births }
+        Bears { part: wants / might.max(1e-6), by_chance, plans: g.means.plans as f64, fit, now: fit * waits, alone: ctx.given(&ALONE_BEARS), times: town.times.births }
     }
     /// Births a year of the women born in one year, if they are fit and do not wait.
     fn a_year(&self, ctx: &Ctx, c: &Cell) -> f64 {
@@ -308,7 +308,7 @@ pub(crate) fn told(ctx: &Ctx, town: &Town, groups: &[Group]) -> board::HomesLine
     let (mut due, mut come) = (0.0, 0.0);
     for g in groups.iter().filter(|g| g.kind.lives != LivesOn::Study) {
         let bears = Bears::of(ctx, town, g);
-        let back = g.put_off as f64 * g.wed() as f64 * bears.fit / ctx.given(&BACK_YEARS);
+        let back = g.means.put_off as f64 * g.wed() as f64 * bears.fit / ctx.given(&BACK_YEARS);
         let all: f64 = g.grown.iter().map(|c| bears.a_year(ctx, c)).sum();
         for c in &g.grown {
             let age = ctx.age(c.born);
@@ -328,7 +328,7 @@ pub(crate) fn told(ctx: &Ctx, town: &Town, groups: &[Group]) -> board::HomesLine
         }
         (due, come) = (due + all, come + all * bears.now + back);
         let n = g.wed() as f64;
-        (couples, wish, costs, plans) = (couples + n, wish + n * g.wish as f64, costs + n * g.child_costs as f64, plans + n * g.plans as f64);
+        (couples, wish, costs, plans) = (couples + n, wish + n * g.means.wish as f64, costs + n * g.means.child_costs as f64, plans + n * g.means.plans as f64);
         let single = (g.women() - g.wed()) as f64;
         if ctx.now - (g.kind.born as f64) < 45.0 { (alone, ready) = (alone + single, ready + single * means(ctx, town, g)); }
     }
@@ -354,12 +354,12 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     // What parents expect of a child's life is what they have seen, over a generation.
     let slow = (years / ctx.given(&GENERATION)).min(1.0) * (g.heads() as f64 / town.face.people.max(1.0)).min(1.0);
     town.expected_to_live += (seen - town.expected_to_live) * slow;
-    Group::glide(&mut g.usual, g.life as f64, ctx.given(&USUAL_YEARS) / years.max(1e-3));
+    Group::glide(&mut g.means.usual, g.means.life as f64, ctx.given(&USUAL_YEARS) / years.max(1e-3));
     if g.kind.lives == LivesOn::Study { return; }
-    if g.wish <= 0.0 {
+    if g.means.wish <= 0.0 {
         // Nobody of this group has thought it over yet.
-        let costs = child_costs(ctx, town, g, g.school_to as f64);
-        (g.wish, g.child_costs) = (would_like(ctx, town, g, costs) as f32, costs as f32);
+        let costs = child_costs(ctx, town, g, g.habits.school_to as f64);
+        (g.means.wish, g.means.child_costs) = (would_like(ctx, town, g, costs) as f32, costs as f32);
     }
     spread(ctx, town, g, years);
 
@@ -371,9 +371,9 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let comes = all * bears.now;
     // Those who had to wait have their child when the bad time is over. Nobody waits for ever: she
     // grows older meanwhile.
-    let back = g.put_off as f64 * wives * bears.fit * (years / ctx.given(&BACK_YEARS)).min(1.0);
-    g.put_off = (g.put_off as f64 + ((all - comes) * years - back) / wives).max(0.0) as f32;
-    g.put_off *= 1.0 - (years / ctx.given(&TOO_LATE_YEARS)).min(1.0) as f32;
+    let back = g.means.put_off as f64 * wives * bears.fit * (years / ctx.given(&BACK_YEARS)).min(1.0);
+    g.means.put_off = (g.means.put_off as f64 + ((all - comes) * years - back) / wives).max(0.0) as f32;
+    g.means.put_off *= 1.0 - (years / ctx.given(&TOO_LATE_YEARS)).min(1.0) as f32;
     let luck = ctx.luck(g.key, "birth");
     let born = whole(comes * years + back, luck.nth(0));
     if born == 0 { return; }
@@ -387,7 +387,7 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
         // Nearly always somebody's wife: as many of them are, as of the women of her age.
         c.less_women(1, luck.why("which mother").nth(1000 + n));
         if c.n[WOMEN] == 0 { due[i] = 0.0; }
-        town.dies(Cause::Childbed, 1.0, g.inside as f64, 1.0);
+        town.dies(Cause::Childbed, 1.0, g.means.inside as f64, 1.0);
     }
     // And some do not outlive their first week.
     let frail = ctx.given(&NEWBORN_DIE) * danger.times()[0];
@@ -395,6 +395,6 @@ pub(crate) fn births(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let boys = luck.nth(2).how_many(live as u64, ctx.given(&BOYS)) as u32;
     let year = ctx.now.floor() as i16;
     g.kids.push(Kid { born: year, n: [live - boys, boys], ..Kid::default() });
-    town.bears(born as f64, g.inside as f64);
-    town.dies(Cause::Small, (born - live) as f64, g.inside as f64, 1.0);
+    town.bears(born as f64, g.means.inside as f64);
+    town.dies(Cause::Small, (born - live) as f64, g.means.inside as f64, 1.0);
 }

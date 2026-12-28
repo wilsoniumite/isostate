@@ -19,8 +19,8 @@ use board::LivesOn;
 /// Counts a group's people again: who died, who was born, who has learnt what, who left.
 /// Each group on days of its own, about once in two months.
 pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.counted).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
-    g.counted = ctx.day;
+    let years = (ctx.day - g.days.counted).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    g.days.counted = ctx.day;
     let before = g.grown_ups();
     dying::deaths(ctx, town, g, years);
     wears(ctx, g, years);
@@ -31,7 +31,7 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     g.tidy();
     let now = g.grown_ups();
     if before > 0 {
-        g.died += ((before - now.min(before)) as f32 / before as f32).min(1.0);
+        g.means.died += ((before - now.min(before)) as f32 / before as f32).min(1.0);
     }
     working::hands(ctx, town, g);
     heads(ctx, town, g);
@@ -47,13 +47,13 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
 /// What time leaves in a body. Tobacco goes to the lungs of those who smoke it, and is felt there a generation later. Kilograms a
 /// year for each grown person, first over some years, and then again over as many.
 fn wears(ctx: &Ctx, g: &mut Group, years: f64) {
-    let now = std::mem::take(&mut g.smokes) as f64 / years.max(1e-3) / (g.grown_ups() as f64).max(1.0);
+    let now = std::mem::take(&mut g.sums.smokes) as f64 / years.max(1e-3) / (g.grown_ups() as f64).max(1.0);
     let steps = ctx.given(&TOBACCO_YEARS) / 2.0 / years.max(1e-3);
     // And those who came from the country meet by and by what goes about in the town.
-    g.fresh *= (1.0 - (years / ctx.given(&SEASONING_YEARS)).min(1.0)) as f32;
-    let first = g.smoked[0] as f64;
-    Group::glide(&mut g.smoked[1], first, steps);
-    Group::glide(&mut g.smoked[0], now, steps);
+    g.means.fresh *= (1.0 - (years / ctx.given(&SEASONING_YEARS)).min(1.0)) as f32;
+    let first = g.means.smoked[0] as f64;
+    Group::glide(&mut g.means.smoked[1], first, steps);
+    Group::glide(&mut g.means.smoked[0], now, steps);
 }
 
 /// Those who leave home on one day, of one year of birth and one trade.
@@ -75,7 +75,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         if age < ctx.given(&TAKES_UP_AT) {
             continue;
         }
-        let (Some(trade), true) = (k.trade.or(g.other), age >= g.school_to as f64) else { continue };
+        let (Some(trade), true) = (k.trade.or(g.habits.other), age >= g.habits.school_to as f64) else { continue };
         let t = ctx.kit.trade(trade);
         let done = if t.work > 0.0 { (k.learnt as f64 / t.work).clamp(0.0, 1.0) } else { 1.0 };
         let pay = town.trades[trade.index()].pay;
@@ -101,7 +101,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         }
         town.counted.add(Turn::Wed, wed as f64);
         town.married(wed as f64, wed as f64 * age);
-        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.income, grown, luck.nth(100 + i));
+        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.sums.income, grown, luck.nth(100 + i));
         g.sent_out(trade, n);
         // Whoever goes away for good goes on this day more than on any other.
         let far = trade.and_then(|t| {
@@ -126,8 +126,8 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
             let m = cell.n[0] + cell.n[1];
             if m == 0 { continue; }
             // It takes a little of the family's coin along, a bed and a pot.
-            let coin = g.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
-            g.last_coin -= coin;
+            let coin = g.sums.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
+            g.sums.last_coin -= coin;
             // And whoever sets up a farm his part of the bread in the house, for he has no corn of his own before the next harvest. Without it
             // the young farmers of new land starved beside free ground, which nobody goes out to clear who has nothing to eat until it bears.
             let goods = if lives == LivesOn::Land && trade.is_none() { bread_of(ctx, g, m as f64 / heads as f64) } else { Vec::new() };
@@ -145,7 +145,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
                 skill: if trade == k.trade { done as f32 } else { 0.0 },
                 learnt: learning::knows(ctx, town, trade),
                 school: k.school,
-                childhood: g.life,
+                childhood: g.means.life,
                 coin,
                 goods,
                 deals: Vec::new(),

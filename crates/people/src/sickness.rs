@@ -17,7 +17,7 @@
 //! Irish famine about half died of such fevers and few of hunger itself.
 //!
 //! **Whoever comes from the country** has not had what the town had as a child, and is struck like
-//! one ([`crate::group::Group::fresh`]).
+//! one ([`crate::memory::Means::fresh`]).
 
 use crate::given::*;
 use crate::group::Group;
@@ -83,7 +83,7 @@ fn goes_about(town: &Town, by_water: f64) -> f64 { by_water * dying::foul(town) 
 /// share of the dangers of a quiet year.
 pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
     let mut out = [0.0; 3];
-    let short = (1.0 - g.body as f64).max(0.0);
+    let short = (1.0 - g.means.body as f64).max(0.0);
     for (s, f) in ctx.look.facts.sicknesses.iter().zip(&town.fevers) {
         if f.now <= 0.0 { continue; }
         let has = |good: Option<GoodId>| good.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| cures::reach(ctx, g, n));
@@ -92,7 +92,7 @@ pub(crate) fn kills(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 3] {
         // has any.
         let left = (1.0 - held) * (1.0 - ctx.given(&CURED) * has(s.cured_by));
         // Whoever has never met it is struck like a child.
-        let fresh = g.fresh as f64;
+        let fresh = g.means.fresh as f64;
         let hits = s.hits.map(|n| maths::lerp(n, n.max(s.hits[0]), fresh));
         // A fever of the hungry strikes the hungry.
         let weak = 1.0 - s.by_hunger + s.by_hunger * (ctx.given(&FED_FALL_ILL) + ctx.given(&HUNGER_WEAKENS) * short);
@@ -225,7 +225,7 @@ pub(crate) fn hunger_news(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mu
 /// whether there is no work to buy it with. A pound of tallow at a mad price has starved nobody.
 fn why_hungry(ctx: &Ctx, town: &Town, groups: &[Group], food: usize) -> Option<Said> {
     let line = |good: GoodId| &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
-    let need: f64 = groups.iter().map(|g| g.wants[food].least as f64).sum();
+    let need: f64 = groups.iter().map(|g| g.sums.wants[food].least as f64).sum();
     let fills = cost::eaten_at_home(ctx.look.facts);
     let stored: f64 = ctx.look.facts.goods.ids().map(|g| line(g).stored.to_f64() * fills[g.index()]).sum();
     let weeks = stored * calendar::DAYS_IN_YEAR as f64 / 7.0 / need.max(1e-9);
@@ -241,7 +241,7 @@ fn why_hungry(ctx: &Ctx, town: &Town, groups: &[Group], food: usize) -> Option<S
     });
     let Some((ware, times, _)) = mostly.max_by(|a, b| a.2.total_cmp(&b.2)) else { return Some(Said::new("people.hunger.no_food")) };
     if times > 1.25 { return Some(Said::new("people.hunger.dear").with(Arg::Ware(ware)).with(Arg::Number(times, Unit::Ratio))); }
-    let able: f64 = groups.iter().map(|g| (g.able.own + g.able.other) as f64).sum();
+    let able: f64 = groups.iter().map(|g| (g.sums.able.own + g.sums.able.other) as f64).sum();
     let free: f64 = groups.iter().map(|g| g.idle()).sum();
     if able > 0.0 && free / able > 0.15 { return Some(Said::new("people.hunger.no_work").with(Arg::Number(free / able, Unit::Share))); }
     Some(Said::new("people.hunger.no_coin").with(Arg::Number(weeks, Unit::Weeks)))

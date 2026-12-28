@@ -48,6 +48,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
     Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
     Smoke { name: "whoever cannot buy bread is fed by the parish, and by nobody where the law says so", run: a_parish },
+    Smoke { name: "a group of households that is cut in two and joined again has what it had, and so have two that become one", run: cut_and_joined },
     Smoke { name: "whoever comes under a new market keeps larder, ground and work, and again when it ends", run: a_new_market },
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
@@ -354,7 +355,7 @@ fn notes_go_round() -> Result<String, String> {
     let luck = Chance::new(NUMBER).why("notes go round");
     let day = |n: i32| Day(n);
     let banks: Vec<(BankId, PurseId)> = (0..3u32).map(|n| (BankId(n), b.open_purse(Party::Bank(BankId(n)), TownId(n)))).collect();
-    let people: Vec<(Party, PurseId)> = (0..20u32).map(|n| (Party::Group(GroupId(n)), b.open_purse(Party::Group(GroupId(n)), TownId(n % 4)))).collect();
+    let people: Vec<(Party, PurseId)> = (0..40u32).map(|n| (Party::Group(GroupId(n % 20)), b.open_purse(Party::Group(GroupId(n % 20)), TownId((n + n / 20) % 4)))).collect();
     for (n, (_, purse)) in banks.iter().enumerate() { b.act(BookAct::Coin { purse: *purse, coin: Coin((n as i64 + 1) * 1000 * ONE) }, day(0)); }
     for (_, purse) in &people { b.act(BookAct::Coin { purse: *purse, coin: Coin(100 * ONE + 7) }, day(0)); }
     let coin: i64 = b.purses().map(|(_, p)| p.coin.0).sum();
@@ -362,6 +363,11 @@ fn notes_go_round() -> Result<String, String> {
     let passes = |n: usize| if n == 2 { vec![TownId(2), TownId(3)] } else { vec![TownId(n as u32)] };
     let (mut most, mut turned) = (Coin::NONE, 0);
     let mut deals: Vec<DealId> = Vec::new();
+    // Everybody has a purse in two towns and owes something to the next one every few days, and many fetch it from their bank.
+    for (n, ((from, from_purse), (to, to_purse))) in people.iter().zip(people.iter().cycle().skip(1)).enumerate() {
+        let terms = Terms::Dues { a_month: Coin((40 + 9 * n as i64) * ONE + 1), why: Why::Relief };
+        b.act(BookAct::Agree(Deal { key: Key(n as u64), from: *from, from_purse: *from_purse, to: *to, to_purse: *to_purse, terms, since: day(0), until: None, every: 5 + n as i32 % 3, behind: Coin::NONE, missed: 0, ended: None }), day(0));
+    }
     for round in 1..=ROUNDS {
         let luck = luck.nth(round as i64);
         let some = |what: &str, of: usize| luck.why(what).below(of as u64) as usize;
@@ -370,7 +376,11 @@ fn notes_go_round() -> Result<String, String> {
         let (bank, till) = banks[some("bank", banks.len())];
         let today = day(round);
         if round % 50 == 1 {
-            for (n, (bank, till)) in banks.iter().enumerate() { b.act(BookAct::Paper { bank: *bank, till: *till, most: Coin(2500 * ONE), passes: passes(n) }, today); }
+            // Now and then a bank wants fewer of its notes about than there are: then each that comes home takes coin out of its till for good.
+            for (n, (bank, till)) in banks.iter().enumerate() {
+                let most = if luck.why("few").nth(n as i64).below(3) == 0 { 0 } else { 2500 };
+                b.act(BookAct::Paper { bank: *bank, till: *till, most: Coin(most * ONE), passes: passes(n) }, today);
+            }
         }
         let deal = |terms: Terms| Deal { key: Key(round as u64), from: if matches!(terms, Terms::Loan { .. }) { who } else { Party::Bank(bank) }, from_purse: if matches!(terms, Terms::Loan { .. }) { purse } else { till }, to: if matches!(terms, Terms::Loan { .. }) { Party::Bank(bank) } else { who }, to_purse: if matches!(terms, Terms::Loan { .. }) { till } else { purse }, terms, since: today, until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
         let act = match some("does", 8) {
@@ -397,6 +407,7 @@ fn notes_go_round() -> Result<String, String> {
         most = most.max(b.all_paper());
         let there: i64 = b.purses().map(|(_, p)| p.metal().0).sum();
         if there != coin { return Err(format!("in round {round} there is {there} of coin, and there was {coin}")); }
+        if let Some((_, p)) = b.purses().find(|(_, p)| p.coin.0 < 0) { return Err(format!("in round {round} {:?} has paid {} more than was there", p.owner, -p.coin.0)); }
         // Going through all of the books takes longer than changing them.
         if round % 40 != 0 && round != ROUNDS { continue; }
         // What was put in on the first day is counted as added since: the books were not begun by a world.
@@ -865,6 +876,19 @@ fn a_parish() -> Result<String, String> {
     let begs = world.board().councils[town].poor;
     let line = format!("{:.0} people without bread, {:.0} of them fed for {:.2} pounds a week; under the other law {:.0} without and {:.0} fed", fed.lacks, fed.fed, fed.gives.to_f64(), begs.lacks, begs.fed);
     if fed.fed > 0.0 && fed.gives.is_some() && begs.fed <= 0.0 { Ok(line) } else { Err(line) }
+}
+
+/// People pass from group to group all the time: they move, take up another trade, go along with their land, and small groups move in with others. Whatever is not
+/// told of them on such a day is lost, and nobody sees it. So in a country that has lived for three weeks every group is cut in two and joined again.
+fn cut_and_joined() -> Result<String, String> {
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    live(&mut world, 21, &setup)?;
+    match world.groups_cut_and_joined() {
+        Ok([0, _] | [_, 0]) => Err("there was nobody to try it with".to_string()),
+        Ok([cut, moved]) => Ok(format!("{cut} groups cut in two and joined, {moved} moved in with others")),
+        Err(faults) => Err(format!("{} counts are not what they were\n{}", faults.len(), faults[..faults.len().min(12)].join("\n"))),
+    }
 }
 
 /// A market is begun by hand in the village that has it furthest, and given up again. Nobody has

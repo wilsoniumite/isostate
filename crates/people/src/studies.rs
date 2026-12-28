@@ -179,17 +179,17 @@ impl People {
         let each = g.to.fees + g.to.living * (1.0 - g.to.grant);
         // A quarter of a year goes in the trunk, also of what the law will pay: it pays by the month, and late. When only the family's own part went
         // along, ninety thousand students of 1990 came to their towns with not a pound for bread, and ate nothing until the state knew of them.
-        let coin = Coin::from_f64((g.to.fees + g.to.living) * n / 4.0).min(home.last_coin.at_least_none());
+        let coin = Coin::from_f64((g.to.fees + g.to.living) * n / 4.0).min(home.sums.last_coin.at_least_none());
         let to = Kind { town: g.to.town, lives: LivesOn::Study, trade: None, born: decade(g.born) };
         let mut p = Pass::from(home, to, PassWhy::Studies);
         (p.grown, p.skill, p.learnt, p.school, p.childhood, p.coin) = (vec![Cell { born: g.born, n: g.n, ..Cell::default() }], 0.0, [0.0; 2], g.school, g.childhood, coin);
         // What his people send and what the law pays is what he lives on, and he reckons with both. With his people's part alone, which is nothing where the law
         // pays for everything, he took himself for a beggar and hardly bought bread for the coin that he had.
         p.income[crate::group::RELIEF] = ((g.to.fees + g.to.living) * n) as f32;
-        if let Some(home) = self.group_mut(g.home) { home.last_coin -= coin; }
+        if let Some(home) = self.group_mut(g.home) { home.sums.last_coin -= coin; }
         self.pass(look, kit, p, tray);
         let Some(house) = self.towns[to.town.index()].groups.iter_mut().find(|x| x.kind == to) else { return };
-        house.school_need[STUDY] = months_wanted(look, house) as f32;
+        house.sums.school_need[STUDY] = months_wanted(look, house) as f32;
         let group = house.id;
         self.studies.under_way.push(Study {
             home: g.home,
@@ -231,7 +231,7 @@ impl People {
             s.at = there.kind.town;
             if (s.at.index() as i32 + look.day.0).rem_euclid(7) != 0 { continue; }
             let n = paid_for.iter().position(|p| p.0 == s.group).unwrap_or(paid_for.len());
-            if n == paid_for.len() { paid_for.push((s.group, there.places as f64)); }
+            if n == paid_for.len() { paid_for.push((s.group, there.sums.places as f64)); }
             let left = &mut paid_for[n].1;
             let wants = s.heads() as f64 * look.given(&SCHOOL_MONTHS) * WEEK;
             let has = left.min(wants);
@@ -241,9 +241,9 @@ impl People {
             s.waited = if s.place > 0.5 { 0.0 } else { s.waited + WEEK as f32 };
             let years = look.day.years_since(s.since);
             let home = self.group(s.home);
-            let want = home.is_none_or(|h| h.poor || h.body < 1.0);
+            let want = home.is_none_or(|h| h.habits.poor || h.means.body < 1.0);
             // And whoever has too little to eat there goes home to eat.
-            let starves = there.body < 1.0 && there.hungry_months > 0.0;
+            let starves = there.means.body < 1.0 && there.means.hungry_months > 0.0;
             let luck = look.luck(home.map_or(there.key, |h| h.key), "called home").nth(i as i64);
             if s.had >= s.needs {
                 done.push((*s, true));
@@ -259,7 +259,7 @@ impl People {
                     // Nobody pays for a place where none is to be had, and nobody more than his family can spare.
                     let spares = home.map_or(0.0, |h| crate::learning::can_spare(&ctx, h) / s.heads() as f64);
                     let fees = self.studies.universities.iter().find(|u| u.town == s.at).map_or(0.0, |u| u.fees.min(spares));
-                    let short = there.last_coin.to_f64() < living * there.grown_ups() as f64 / 12.0;
+                    let short = there.sums.last_coin.to_f64() < living * there.grown_ups() as f64 / 12.0;
                     s.each = (fees + living * if short { 1.0 } else { 1.0 - grant }) as f32;
                 }
                 let most = Coin::from_f64(s.each as f64 * s.heads() as f64 * WEEK);
@@ -271,7 +271,7 @@ impl People {
         for (id, left) in paid_for {
             // A place that nobody comes for is over. What they paid for a day or two early is not.
             let Some(g) = self.group_mut(id) else { continue };
-            g.places = left.min(months_wanted(look, g) * WEEK) as f32;
+            g.sums.places = left.min(months_wanted(look, g) * WEEK) as f32;
         }
         for (s, learnt) in done { self.leaves_university(look, kit, s, learnt, tray); }
     }
@@ -300,9 +300,9 @@ impl People {
         }
         if n == [0, 0] { return; }
         let share = (n[0] + n[1]) as f64 / before as f64;
-        let coin = g.last_coin.at_least_none().share(share);
-        g.last_coin -= coin;
-        g.part_income(&[crate::group::RELIEF], share);
+        let coin = g.sums.last_coin.at_least_none().share(share);
+        g.sums.last_coin -= coin;
+        g.sums.part_income(&[crate::group::RELIEF], share);
         let mut p = Pass::from(g, Kind { town: to, lives: kit.lives(trade), trade, born: decade(s.born) }, PassWhy::Graduates);
         g.recount = true;
         g.tidy();

@@ -7,7 +7,7 @@
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
-pub use cost::given::{RECKONS_DAYS, SAVES_LEAST};
+pub use cost::given::RECKONS_DAYS;
 
 base::givens! { pub GIVENS:
     /// Of what a family earns until pay day or the harvest, the part for which shops let it have bread, fuel and shoes before.
