@@ -87,9 +87,9 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
     for (id, f) in all.firms.iter() {
         let new = id.index() >= board.firms.len();
         if !new && f.touched != night.day { continue; }
-        // Whoever has been gone since another year has no more than a stone.
-        let is_over = !new && board.firms[id].now.is_over();
-        let now = || Life::new(FirmNow {
+        // Whoever has been gone since another year has no more than a stone, and that says all there is to say.
+        if !new && board.firms[id].now.is_over() { continue; }
+        let now = Life::new(FirmNow {
             works: f.works.clone(),
             coin: f.purse.map_or(Coin::NONE, |p| night.books.can_pay(p)),
             owes: Coin::from_f64(f.owes),
@@ -106,7 +106,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             lived: f.lived.risked(judging::On::Share),
             had: f.had(night.givens, night.day, night.books) as f32,
             came: f.lived.came().to_vec(),
-            now: if is_over { Life::default() } else { now() },
+            now,
         };
         if new { board.firms.add(line); } else { board.firms[id] = line; }
     }
