@@ -72,3 +72,4 @@
 * **In a house the servant goes first whose bargain has the highest number in the books, and not who came last: numbers are used again after 100 days** | `people/servants.rs`, `hire`; `cost/roll.rs`, `of` | small | read in the code, 28 Dec | none
 * **A journeyman who is asked to stay another year has his old last day again if his bed and board are reckoned anew on the same day** | `works/masters.rs`, `who_lives_in`, after `month.rs`, `talk_over_wages` | small | read in the code, 28 Dec | none
 * **Corn stays promised to farm hands who have left until the week is over, and so much less is there to hire others with** | `fields/hands.rs`, `corn_for_wages` | small | read in the code, 28 Dec | none
+* **Whether the search for the first prices has stood still or only run out of its 40 turns nobody is told** | `first_day/begin.rs`, `think_out`, `TRIED` | small | read in the code, 28 Dec; `iso-run run --days 1 --stopwatch` counts the turns | none
