@@ -392,9 +392,12 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     g.lasting += rooms;
                     g.leased[(t.ware == kit.lanes) as usize] += rooms;
                 }
-                Ware::Hours(trade) => {
-                    let hours = t.amount.to_f64();
-                    if let Some(deal) = t.deal.filter(|_| hours > 0.0) { g.servants.push(group::Held { deal, trade, hours: hours as f32, wage: (t.coin.to_f64() / hours) as f32 }); }
+                Ware::Hours(_) => {
+                    if let Some(new) = g.servants.took_on(look, t) {
+                        // By what a day of it comes to, until its own day, on which it reads the wage itself in the books.
+                        new.wage = t.coin.to_f64() / new.hours;
+                        servants::rounds(new);
+                    }
                 }
                 Ware::Ground(_) | Ware::Loan(_) => {}
             }

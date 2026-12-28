@@ -20,6 +20,7 @@ use crate::yards::Yard;
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Why};
+use cost::roll::Roll;
 use facts::Travels;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -253,8 +254,8 @@ pub struct TownFarm {
     pub told_seed: Day,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
-    /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
-    pub board: Vec<(DealId, f32)>,
+    /// Those of its hands who have a part of their wage in corn. Who else is in its pay it asks the books each time ([`crate::week::held`]).
+    pub in_corn: Roll,
     /// How the farms stand in trade, and what they have to find within the month for what they had on trust.
     pub trust: board::TrustLine,
     pub bound: f32,

@@ -9,6 +9,7 @@ use crate::own::Own;
 use crate::placed::{AtBank, Placed, PutIn};
 use base::*;
 use board::{BORN_WITHIN, LivesOn};
+use cost::roll::Roll;
 use judging::{Lived, Temper};
 use serde::{Deserialize, Serialize};
 
@@ -149,7 +150,7 @@ pub(crate) struct Slot {
     pub bears: f32,
 }
 
-/// Hours hired out under one promise.
+/// Hours that it has hired out under one promise. Whom it has hired itself stands on a [`Roll`].
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Held {
     pub deal: DealId,
@@ -310,7 +311,7 @@ pub(crate) struct Group {
     pub able: Able,
     pub jobs: Vec<Held>,
     /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
-    pub servants: Vec<Held>,
+    pub servants: Roll,
     pub leases: Vec<DealId>,
     /// The part of its homes from which somebody goes to another town for what is bought seldom.
     pub goes: f32,
@@ -456,7 +457,7 @@ impl Group {
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),
-            servants: Vec::new(),
+            servants: Roll::default(),
             leases: Vec::new(),
             goes: 0.0,
             rooms: 0.0,

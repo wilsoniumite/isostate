@@ -9,6 +9,7 @@
 
 use base::*;
 use board::{Door, Look};
+use cost::roll::Roll;
 use books::Pledge;
 use facts::LoanKind;
 use judging::{Lived, On};
@@ -61,6 +62,8 @@ pub(crate) struct Bank {
     /// What its owners ask for a year in which their own coin is at risk.
     pub patience: f64,
     pub counted: Counted,
+    /// Its clerks, as they stood in the books at the last count.
+    pub clerks: Roll,
     /// Hours of ledgers bought in a week, gliding, and since the last market day; and pounds paid
     /// for them since savers were last paid.
     pub bought: f64,
@@ -136,6 +139,7 @@ impl Bank {
             asks_until: None,
             patience,
             counted: Counted { day: since, ..Counted::default() },
+            clerks: Roll::default(),
             loans: BTreeMap::new(),
             stakes: Vec::new(),
             shut_in: Vec::new(),
@@ -233,8 +237,7 @@ pub(crate) struct Counted {
     pub heads: f64,
     /// What plants that are rising will need of it in the next months.
     pub soon: Coin,
-    /// Clerks' hours a working day, and their pay in a year.
-    pub hired: Amount,
+    /// What the clerks are paid in a year.
     pub wages: f64,
     /// Interest in a year on all that it still counts on in full.
     pub brings: f64,

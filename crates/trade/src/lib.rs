@@ -65,7 +65,7 @@ use base::keep::Unreadable;
 use base::*;
 use board::{Board, Call, Card, CarterLine, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use books::{BookAct, BookDone, Why};
-use carrier::{Carrier, Job};
+use carrier::Carrier;
 use common::{Common, Hauler};
 use facts::{Medium, Travels, Ware};
 use flows::{Flows, Passing};
@@ -510,9 +510,9 @@ impl Trade {
                             h.desks[d].rooms.push(deal);
                         }
                     }
-                    (Some(Seat::Carrier(at)), Ware::Hours(trade), Some(deal)) => {
-                        let until = look.books.deal(deal).until.unwrap_or(look.day + look.given(&given::JOB_DAYS) as i32);
-                        self.carriers[at as usize].jobs.push(Job { deal, trade, hours: t.amount.to_f64() as f32, until });
+                    (Some(Seat::Carrier(at)), Ware::Hours(_), _) => {
+                        // He writes hours down with seven figures, like all he counts by the day.
+                        if let Some(new) = self.carriers[at as usize].jobs.took_on(look, t) { new.hours = new.hours as f32 as f64; }
                     }
                     _ => {}
                 }
