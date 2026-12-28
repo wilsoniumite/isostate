@@ -622,7 +622,7 @@ impl Town {
         drop(step);
         for (n, g) in groups.iter_mut().enumerate() {
             own::fresh(ctx, &lying, n, g, &mut out.tray);
-            if (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0 && g.coming.unpacks.is_none_or(|d| ctx.day > d) {
+            if g.coming.holds_week(ctx.day, (ctx.day.0 + (g.phase % 7) as i32).rem_euclid(7) == 0) {
                 let _step = watch!("act/people/a week of a household");
                 self.week_of(ctx, g, &mut out);
             }
