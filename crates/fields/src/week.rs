@@ -383,7 +383,7 @@ fn when_it_comes(rows: &Rows, list: &[u32]) -> Vec<u16> {
 /// would feed anybody, for what it brings.
 ///
 /// `bare` says for how many months of a year no grass grows.
-fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
+pub(crate) fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
     let wage = tf.wage as f64;
     let mut worth = vec![0.0f64; lay.goods.len()];
     for (k, w) in worth.iter_mut().enumerate() {

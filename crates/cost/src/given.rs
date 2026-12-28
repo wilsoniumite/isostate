@@ -375,6 +375,9 @@ base::givens! { pub GIVENS:
     PACKS_YEARS = 8.0, "years", Chosen, "a guess";
     /// Of the smiths, bakers and carters whose customers get a market of their own, the part that goes after them.
     FOLLOWS_CUSTOM = 0.5, "share", Chosen, "a guess: the others find something to do where they are, or move later by what they hear";
+    /// How sharply whoever has beasts chooses between two kinds of corn for them: at 7 of one that costs a
+    /// tenth more they feed half as much.
+    FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Of the price of a house, what has to be paid on the day where nobody lends more.
     ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
 }

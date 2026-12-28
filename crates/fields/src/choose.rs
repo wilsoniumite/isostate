@@ -382,11 +382,6 @@ const HAY_PRESSES: f64 = 0.3;
 const ROUNDS: usize = 12;
 const TOWARDS: f64 = 0.3;
 
-/// Corn after corn fills with weeds. A third of it has to rest, unless something that is hoed, or
-/// that shades the ground (`rests`, of all that is `sown`), comes in between. Shares of the
-/// ploughland.
-pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 { soil::lies_fallow(&SoilRules::of(look.givens), tf.rest as f64, rests, sown) }
-
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
         let all = self.look.facts;

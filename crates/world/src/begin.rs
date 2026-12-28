@@ -38,36 +38,33 @@ const OPENING: f32 = 0.93;
 /// And where years are lived beforehand they take most of the time, so all of that is no more than this.
 const LIVING: f32 = 0.22;
 
-/// Hours of common work for which a hectare of ploughland may be let in a town of the old country:
-/// a stair from next to nothing to more than anybody would give. The prices of everything are
-/// followed back once for each step.
-const LET_FOR: f64 = 20.0;
-const A_STEP: f64 = 2.2;
-const STEPS: usize = 9;
 /// How often households, makers and farmers are asked at the most what they would use and grow. It ends
-/// when three times running there was as much ploughland as is wanted and as much of all else that the land
-/// gives, but for so small a part of it. And
-/// how far what ground is let for goes at once to where that is so, and how far what is wanted goes to
-/// the last answer.
+/// when three times running there was as much of all that the land gives as is wanted, but for so small a part of it. And
+/// how far what is wanted goes to the last answer.
 const TRIED: usize = 40;
 const CLOSE: f64 = 0.05;
 /// And where there is nothing to search for, since prices were brought along: until who does what and who buys what agree.
 const LANDED: usize = 12;
-const TOWARDS: f64 = 0.3;
 const LAST: f64 = 0.6;
 /// How far the price of something of which there is only so much goes at once to where as much of
-/// it is wanted as there is.
+/// it is wanted as there is; half as far each time that it went too far, and a little farther again when it did not go far enough.
 const SCARCE: f64 = 0.5;
-/// And each time so much less far.
-const CALMS: f64 = 0.92;
+const TOO_FAR: f64 = 0.5;
+const NOT_YET: f64 = 1.2;
+/// And never less far than this: what has once swung may have a long way to go when others have moved.
+const A_LITTLE: f64 = 0.03;
+/// And no price moves by more than about a fifth from one round to the next: with a pace of a half alone the first rounds threw barley from fifteen pounds to
+/// sixty and back to four, and the ground went over with it each time.
+const AT_ONCE: f64 = 0.2;
 /// So many rounds running the ground has borne less than one measure for so many that were wanted, while the price climbed to some
 /// hundred times what it had been: then nobody here lives by having it.
 const IN_VAIN: u32 = 5;
 const FOR_ONE: f64 = 100.0;
-/// The steps with the ground grow shorter after so many rounds, and more slowly: what people want
-/// comes and goes over some twenty rounds before it settles.
-const BOLD: f64 = 8.0;
-const GROUND_CALMS: f64 = 0.965;
+/// Of what something fetches in the end so large a part is what it fetched in the last round, and so much less the round before: farmers go over from one
+/// crop to another at a small difference, and the price at which as much is grown as is wanted lies between two rounds of too much and too little.
+const LATELY: f64 = 0.2;
+/// How far what corn costs more in one town than in another goes at once to where each town has what it eats.
+const APART: f64 = 0.3;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
 /// closes when they stand.
 const FOLLOWS: usize = 3;
@@ -214,11 +211,11 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
 /// about 1900. It is asked again when the plan has said so.
 fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&towns::IN_TOWNS), 0.8, ((year - calendar::FIRST_YEAR) as f64 / 150.0).clamp(0.0, 1.0)) }
 
-/// How far the plan has got: for how much a hectare is let in each town, by the steps of the stair; what the
+/// How far the plan has got: by how many hours a tonne off the land is dearer in each town than in the middle of them; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
 /// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
 /// country it costs there, if it cannot be sent ([`World::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
-struct Found { lets: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
+struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
 fn differ(a: &[f64], b: &[f64]) -> f64 {
@@ -233,16 +230,15 @@ impl Asks {
     fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, mended: &self.mended, carts: &self.carts } }
 }
 
-/// What a row of steps says at a place between two of them, by ratio; and the place where it says so
-/// much.
-fn between(steps: &[f64], at: f64) -> f64 {
-    let at = at.clamp(0.0, (steps.len() - 1) as f64);
-    let n = (at as usize).min(steps.len() - 2);
-    steps[n] * maths::pow(steps[n + 1] / steps[n], at - n as f64)
-}
-fn back(steps: &[f64], x: f64) -> f64 {
-    let n = steps.partition_point(|s| *s < x).clamp(1, steps.len() - 1) - 1;
-    (n as f64 + maths::ln(x / steps[n]) / maths::ln(steps[n + 1] / steps[n]).max(1e-9)).clamp(0.0, (steps.len() - 1) as f64)
+/// Is it carted to town, so that a tonne of it is dearer where corn is?
+fn goes_by_cart(good: &facts::Good) -> bool { !matches!(good.travels, facts::Travels::OnFoot | facts::Travels::Never) }
+
+/// How many times as dear something is to be next, of which so many times what there is were wanted.
+fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64) -> f64 {
+    let (off, pace, went) = (maths::ln(over.clamp(0.1, 10.0)), &mut pace[g.index()], &mut went[g.index()]);
+    *pace = (*pace * if off * *went < 0.0 { TOO_FAR } else { NOT_YET }).clamp(A_LITTLE, SCARCE);
+    *went = off;
+    maths::exp((off * *pace).clamp(-AT_ONCE, AT_ONCE))
 }
 
 impl World {
@@ -250,12 +246,12 @@ impl World {
     /// is grown, made and used there in a usual year ([`board::TownYear`]).
     ///
     /// Neither can be known without the other. A country that has lived so for centuries has long
-    /// found out how much of everything there is a market for, so its farms grow what is wanted
-    /// ([`fields::Country::year`]), and everything fetches what it costs to make: the hours in it,
-    /// the waiting, and the ground. What ground is let for is found here. Where people are many
-    /// beside the good land it is high. Bread is dear then, and beef still dearer, poorer fields
+    /// found out how much of everything there is a market for. What is made costs the hours in it, the waiting and what goes into it. What
+    /// comes off the land fetches as much as makes its farmers grow what is wanted of it: each of them is asked what he would sow and keep at a
+    /// price, as on any later evening ([`fields::Country::year`]), and what there is too little of grows dearer. Where people are many
+    /// beside the good land bread is dear, and beef still dearer, poorer fields
     /// pay for the plough, people want less of what takes much ground, and in the end there is as
-    /// much of it as is wanted.
+    /// much of it as is wanted. What the ground is let for is what it then leaves.
     ///
     /// What nobody can have in this country, because it does not grow in its climate or lies in no
     /// hill of it, has no price, and nobody asks for it (design page 10).
@@ -275,13 +271,10 @@ impl World {
         let last_night = self.board.day;
         self.board.day = last_night - (3 * TRIED + 40) as i32;
         let on_table = cost::food_in(&self.facts);
-        // For how much a hectare is let in each town, by the steps of the stair, and what is not to
-        // be had here.
-        let usual = matter::Terms::default().hectare_hours;
-        let found = from.filter(|f| f.lets.len() == opening.towns.len());
+        let found = from.filter(|f| f.apart.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut lets, mut fetch, mut alone, mut wanted, mut dearer, .. } = found.unwrap_or_else(|| Found {
-            lets: vec![maths::ln(usual / LET_FOR) / maths::ln(A_STEP); opening.towns.len()],
+        let Found { mut apart, mut fetch, mut alone, mut wanted, mut dearer, .. } = found.unwrap_or_else(|| Found {
+            apart: vec![0.0; opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
@@ -291,7 +284,7 @@ impl World {
         let mut never = vec![false; goods];
         // The facts as they hold on this ground.
         let mut here = (*self.facts).clone();
-        self.put_worth(&here, &lets, &never, &fetch);
+        self.put_worth(&here, &apart, &never, &fetch, &[]);
         if opening.past.ages.is_empty() { opening.past.ages = peopled.with(&self.givens, people::USUAL).0.ages(); }
         let (mut country, mut year) = {
             let look = look!(self);
@@ -317,9 +310,13 @@ impl World {
             if let Some(h) = list.first_mut() { h.hours = hours; }
             list.truncate(1);
         }
-        self.put_worth(&here, &lets, &never, &fetch);
+        let ground = country.by_the_ground(&look!(self));
+        self.put_worth(&here, &apart, &never, &fetch, &ground);
         let mut vain = vec![0u32; goods];
-        self.leave_out(&mut country, &year, opening, &vain, &here, &lets, &mut never, &fetch);
+        self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground);
+        // How far each price goes at once, and which way it went last.
+        let (mut pace, mut went) = (vec![SCARCE; goods], vec![0.0f64; goods]);
+        let mut lately: Vec<Option<f64>> = fetch.iter().map(|f| f.filter(|h| *h > 0.0).map(maths::ln)).collect();
         let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
@@ -331,10 +328,10 @@ impl World {
         let with_pits = |fetch: &[Option<f64>], pits: &[f64]| -> Vec<Option<f64>> { fetch.iter().zip(pits).map(|(f, pit)| if *pit > 0.0 { Some(f.unwrap_or(0.0).max(*pit)) } else { *f }).collect() };
         for tried in 0..TRIED {
             told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / TRIED as f32)?;
-            let corn = self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
+            self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
             at_the_pit = self.put_dug(&year, opening, &fetch);
             self.put_made(&dearer, &fetch);
-            let asks = self.asks(opening, &mut country, &wanted);
+            let asks = self.asks(opening, &mut country, &wanted, false);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
             let moved = if opening.beginning.start == board::Start::NewLand { 0.0 } else { self.made_dearer(&year, &mut dearer, &fetch, &wanted) };
@@ -358,91 +355,85 @@ impl World {
             if opening.beginning.start == board::Start::NewLand { if tried + 1 < LANDED { continue } else { break } }
             let hour = self.givens.get(&cost::FIRST_WAGE);
             let (mut lacks, mut worth) = (0.0, 0.0);
-            let ground = country.by_the_ground();
             for (g, over) in year.wanted_over(&asks.with(), &ground, &caught) {
                 vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };
-                let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+                // What comes off the land goes by what it fetches in the middle of the country. The mean of the towns lies a little under that, and by that everything grew cheaper from round to round.
+                let mean = (0..apart.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / apart.len() as f64 / hour;
+                let now = fetch[g.index()].filter(|_| ground.contains(&g)).unwrap_or(mean);
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 if fetch[g.index()].is_none() && caught.iter().any(|c| c.0 == g) { alone[g.index()] = now; }
                 // And wood that stands in anybody's way no less than the axe.
                 let axe = asks.land.first().and_then(|l| l.felled.iter().find(|f| f.0 == g)).map_or(0.0, |f| f.1);
                 let least = at_the_pit[g.index()].max(alone[g.index()]);
-                (lacks, worth) = (lacks + now * wanted[g.index()] * maths::ln(over.max(1.0)).min(1.0), worth + now * wanted[g.index()]);
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
+                // What is dug, caught or felled in plenty is dug, caught or felled no faster. Of what is sown and kept too much is as wrong as too little.
+                let off = maths::ln(if ground.contains(&g) { over } else { over.max(1.0) }.clamp(0.1, 10.0));
+                (lacks, worth) = (lacks + now * wanted[g.index()] * off.abs().min(1.0), worth + now * wanted[g.index()]);
+                if now > 0.0 { fetch[g.index()] = Some(now * goes(&mut pace, &mut went, g, over)).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
             }
             // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
             // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
             // so a third of all current came of boilers under which town gas burned.
-            for (g, over) in year.falls_beside(&ground) {
-                let now: f64 = (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
-                if fetch[g.index()].is_none() { alone[g.index()] = now; }
-                if now > 0.0 { fetch[g.index()] = Some(now * maths::pow(over.clamp(0.1, 10.0), SCARCE * maths::pow(CALMS, tried as f64))).filter(|x| *x < alone[g.index()]); }
+            for (g, over) in year.falls_beside(&asks.with()) {
+                let now: f64 = (0..apart.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / apart.len() as f64 / hour;
+                // What it costs today to make some, and not what that cost when somebody first had some over: millers' bran once stood at a price of the first
+                // rounds while the barley that was ground into feed beside it went up a hundredfold, and went up because of it.
+                if now > 0.0 { fetch[g.index()] = Some((now * goes(&mut pace, &mut went, g, over)).min(year.to_make()[g.index()] / hour)).filter(|x| *x > 0.0); }
             }
             // A beast is worth no less than its meat and its hide.
-            let mean = |g: GoodId| (0..lets.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / lets.len() as f64 / hour;
+            let mean = |g: GoodId| (0..apart.len()).filter_map(|t| self.board.wares[(TownId::new(t), self.facts.find.good_ware[g])].price).map(Price::to_f64).sum::<f64>() / apart.len() as f64 / hour;
             for (g, hours) in country.killed_for(&look!(self), &|g| fetch[g.index()].unwrap_or_else(|| mean(g)), 1.0) {
+                // Those that draw are as dear as makes farmers rear as many as are wanted, and never less than that.
+                if ground.contains(&g) { fetch[g.index()] = fetch[g.index()].map(|f| f.max(hours)); continue; }
                 if fetch[g.index()].is_none() { alone[g.index()] = mean(g); }
                 fetch[g.index()] = Some(hours).filter(|h| *h > alone[g.index()]);
             }
             // The rubber tree bears a little on the warmest slope of a cold country. For whoever wants a tyre that is none, but its price went on
             // climbing as long as anybody counted on one: a tonne stood at 87 million pounds on the first day of 1900, orchards were let by that, and
             // the ground for a quarry came to 250 million.
-            if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &lets, &mut never, &fetch); }
-            // A crop costs what it takes on this ground, and not on the best there is.
-            for (c, tonnes) in country.yields() { here.crops[*c].yields_t_ha = *tonnes; }
+            if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground); }
+            for (mean, now) in lately.iter_mut().zip(&fetch) { *mean = now.filter(|h| *h > 0.0).map(|h| { let now = maths::ln(h); mean.map_or(now, |was| was + (now - was) * LATELY) }); }
             if tried == 0 { continue; }
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
-            // In the first rounds the ground may be just as full as it should be of orchards alone, before
-            // anybody has asked for corn. And a country whose fields bear less than its people eat by the measure by which the years between have let them be so many
-            // is not through: its farms sow more corn ([`works::OldYear::sow_more`]).
-            let lack = eaten.iter().sum::<f64>() - grown.iter().sum::<f64>();
-            if known || tried as f64 >= BOLD { year.sow_more(&look!(self), lack * LAST); }
-            let feeds = lack < CLOSE * eaten.iter().sum::<f64>();
-            closed = if feeds && maths::ln(country.crowded()).abs() < CLOSE && lacks < CLOSE * worth && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
+            closed = if lacks < CLOSE * worth && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
             if closed == 3 { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
-            let worth: Vec<f64> = lets.iter().map(|at| between(&corn, *at)).collect();
-            // Far at first and less far each time, or the plough and the rent would chase each other.
-            let calm = maths::pow(GROUND_CALMS, (tried as f64 - BOLD).max(0.0));
-            let up = maths::ln(country.crowded()) / maths::ln(A_STEP) * TOWARDS * calm;
-            let next: Vec<f64> = country.next_worth(&worth, &grown, &eaten, 0.3).into_iter().map(|hours| back(&corn, hours)).collect();
-            // How the towns stand to one another is one thing, and what all of them lack another: whoever
-            // is cheaper because his neighbour is does not make the whole country cheaper.
-            let drift = (next.iter().sum::<f64>() - lets.iter().sum::<f64>()) / lets.len() as f64;
-            for (at, there) in lets.iter_mut().zip(next) { *at = (there - drift + up.clamp(-1.5, 1.5)).clamp(0.0, (STEPS - 1) as f64); }
+            let corn = self.corn_costs(&never, &fetch);
+            apart = country.dearer(&apart, corn, &grown, &eaten, APART);
         }
-        self.put_worth(&here, &lets, &never, &with_pits(&fetch, &at_the_pit));
+        for g in &ground { fetch[g.index()] = lately[g.index()].map(maths::exp).or(fetch[g.index()]); }
+        self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
         self.put_dug(&year, opening, &fetch);
         self.put_made(&dearer, &fetch);
         self.board.day = last_night;
         for _ in 0..CLOSED {
-            let asks = self.asks(opening, &mut country, &wanted);
+            let asks = self.asks(opening, &mut country, &wanted, false);
             year.go_on(&look!(self), opening, &asks.with(), CLOSES);
             wanted = sums(&year);
         }
-        let asks = self.asks(opening, &mut country, &wanted);
+        // In the end nobody answers for anybody else.
+        let asks = self.asks(opening, &mut country, &wanted, true);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
-        Ok(Found { lets, fetch, alone, wanted, dearer, danger: year.dangers(opening) })
+        Ok(Found { apart, fetch, alone, wanted, dearer, danger: year.dangers(opening) })
     }
 
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
     /// from that, for it is not to be had either.
     #[allow(clippy::too_many_arguments)]
-    fn leave_out(&mut self, country: &mut fields::Country, year: &works::OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, lets: &[f64], never: &mut [bool], fetch: &[Option<f64>]) {
+    fn leave_out(&mut self, country: &mut fields::Country, year: &works::OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, apart: &[f64], never: &mut [bool], fetch: &[Option<f64>], ground: &[GoodId]) {
         loop {
             let bears: Vec<bool> = country.bears(&look!(self)).into_iter().zip(vain).map(|(bears, vain)| bears && *vain < IN_VAIN).collect();
             let lost = {
-                let asks = self.asks(opening, country, &vec![0.0; vain.len()]);
+                let asks = self.asks(opening, country, &vec![0.0; vain.len()], false);
                 year.not_to_be_had(&look!(self), opening, &asks.with(), &bears)
             };
             if lost.is_empty() { break; }
             lost.into_iter().for_each(|g| never[g.index()] = true);
-            self.put_worth(here, lets, never, fetch);
+            self.put_worth(here, apart, never, fetch, ground);
         }
     }
 
@@ -452,15 +443,14 @@ impl World {
         for (t, year) in years.into_iter().enumerate() { self.board.living[TownId::new(t)].year = year; }
     }
 
-    /// Everybody who knows a part of a usual year says it, at the prices on the board. The
-    /// farms grow what is `wanted`.
-    fn asks(&self, opening: &Opening, country: &mut fields::Country, wanted: &[f64]) -> Asks {
+    /// Everybody who knows a part of a usual year says it, at the prices on the board: some of the farmers for the others, or `all` of them.
+    fn asks(&self, opening: &Opening, country: &mut fields::Country, wanted: &[f64], all: bool) -> Asks {
         let _step = watch!("first day thought out/a usual year asked for");
         let look = look!(self);
         cost::make_ready(&look);
         // Farmers need no answer from the others, and theirs takes as long as all of those together.
         let (land, ((mut upkeep, mended), folk)) = rayon::join(
-            || country.year(&look, wanted),
+            || country.year(&look, wanted, all),
             || rayon::join(|| rayon::join(|| state::usual(&look, opening), || building::usual(&look, opening)), || people::Folk::of(&look, opening)),
         );
         for (all, more) in upkeep.iter_mut().zip(&mended) {
@@ -536,33 +526,29 @@ impl World {
         if all > 0.0 { off / all } else { 0.0 }
     }
 
-    /// Puts on the board what everything fetches in each town where a hectare is let for so much
-    /// (a place on the stair), when some of it is not to be had. It is another night then. Tells
-    /// what a million kilocalories of corn cost at each step, in hours: of the kinds that cost
-    /// least.
-    fn put_worth(&mut self, here: &Catalogue, lets: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<f64> {
+    /// Puts on the board what everything fetches in each town where a tonne off the land (`ground`) is dearer than in the middle by so many hours
+    /// (`apart`), when some of it is not to be had. It is another night then.
+    fn put_worth(&mut self, here: &Catalogue, apart: &[f64], never: &[bool], fetch: &[Option<f64>], ground: &[GoodId]) {
         let _step = watch!("first day thought out/what all is worth");
         self.board.day = self.board.day + 1;
+        let (low, high) = apart.iter().fold((0.0f64, 0.0f64), |(a, b), x| (a.min(*x), b.max(*x)));
+        let there = |more: f64| -> Vec<Option<f64>> {
+            let mut out = fetch.to_vec();
+            for g in ground.iter().filter(|g| goes_by_cart(&here.goods[**g])) { if let Some(x) = &mut out[g.index()] { *x = (*x + more * here.goods[*g].weight_t).max(0.1 * *x); } }
+            out
+        };
+        // All that is made of it is dearer with it. So everything is followed back in the cheapest town and in the dearest, and the others lie between them.
         let world = &*self;
-        let rents: Vec<f64> = (0..STEPS).map(|n| LET_FOR * maths::pow(A_STEP, n as f64)).collect();
-        let stair = world.first_prices(here, &rents, never, fetch);
+        let (cheap, dear) = rayon::join(|| world.first_prices(here, never, &there(low)), || world.first_prices(here, never, &there(high)));
+        for (t, at) in apart.iter().enumerate() { self.put_prices(TownId::new(t), &cheap, &dear, if high > low { (at - low) / (high - low) } else { 0.0 }); }
+    }
+
+    /// Hours that a tonne of corn costs in the middle of the country: of a kind that costs little for what there is to eat in it.
+    fn corn_costs(&self, never: &[bool], fetch: &[Option<f64>]) -> f64 {
         let on_table = cost::eaten_at_home(&self.facts);
-        let hour = self.givens.get(&cost::FIRST_WAGE);
-        let mut corn: Vec<GoodId> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).collect();
-        corn.sort_unstable();
-        corn.dedup();
-        let costs = stair.iter().map(|step| {
-            let price = |g: &GoodId| step.iter().find(|w| w.0 == self.facts.find.good_ware[*g]).map(|w| w.1.to_f64() / hour / on_table[g.index()]);
-            let mut all: Vec<f64> = corn.iter().filter_map(price).collect();
-            all.sort_by(f64::total_cmp);
-            all.get(all.len() / 4).copied().unwrap_or(1.0)
-        }).collect();
-        for (t, at) in lets.iter().enumerate() {
-            let at = at.clamp(0.0, (STEPS - 1) as f64);
-            let n = (at as usize).min(STEPS - 2);
-            self.put_prices(TownId::new(t), &stair[n], &stair[n + 1], at - n as f64);
-        }
-        costs
+        let mut all: Vec<(f64, f64)> = self.facts.crops.rows().iter().filter(|c| c.waits_years <= 0.0).filter_map(|c| c.gives.first()).map(|g| g.0).filter(|g| on_table[g.index()] > 0.0 && !never[g.index()]).filter_map(|g| fetch[g.index()].map(|h| (h / on_table[g.index()], h / self.facts.goods[g].weight_t.max(1e-9)))).collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        all.get(all.len() / 4).map_or(0.0, |x| x.1)
     }
 
     /// Of the people of a later country, the part that is not needed on the land and does not live by
@@ -653,13 +639,10 @@ impl World {
     /// Rooms, ground and loans have no price until somebody lets or lends. Their owners know
     /// what they would take, and what cannot be made with what is known has no price either.
     ///
-    /// There are prices for each of `rents`, for which a hectare of ploughland may be let in a year, in
-    /// hours of common work. Where people are many beside the good ground it is high, and everything is
-    /// dear that takes much ground: beef more than bread, and bread more than what bears well here.
     /// `never` says what is not to be had.
     /// `fetch` are goods whose price is known already, in hours, because there is only so much of
-    /// them.
-    fn first_prices(&self, facts: &Catalogue, rents: &[f64], never: &[bool], fetch: &[Option<f64>]) -> Vec<Vec<(WareId, Price)>> {
+    /// them. What comes off the land has none only in the first round, and costs then what it does where a hectare is let for the usual rent.
+    fn first_prices(&self, facts: &Catalogue, never: &[bool], fetch: &[Option<f64>]) -> Vec<(WareId, Price)> {
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         // A machine stands still as long as those who mind it are at home.
         let of_1750 = self.givens.get(&cost::YEAR_HOURS);
@@ -668,22 +651,19 @@ impl World {
         let terms = matter::Terms { learning, patience, year_hours, ..matter::Terms::default() };
         let known = |idea: IdeaId| (0..self.board.known.rows()).any(|t| self.board.knows(TownId::new(t), idea));
         let set: Vec<(GoodId, f64)> = facts.goods.ids().filter_map(|g| if never[g.index()] { Some((g, f64::INFINITY)) } else { Some((g, fetch[g.index()]?)) }).collect();
-        let costs = matter::costs_at_rents(facts, &known, &terms, rents, &set);
+        let hours = matter::costs_beside(facts, &known, &terms, &set);
         let years = |t: &facts::Trade| t.school_years + t.work_years;
         let least = facts.trades.rows().iter().map(years).fold(f64::INFINITY, f64::min);
-        let prices = |hours: &Table<GoodId, Option<f64>>| {
-            let one = |(id, ware): (WareId, &Ware)| {
-                let pounds = match ware {
-                    Ware::Good(good) if never[good.index()] => return Some((id, Price(0))),
-                    Ware::Good(good) => hours.get(*good).copied().flatten()? * hour,
-                    Ware::Hours(trade) => hour * maths::pow(1.0 + learning, years(&facts.trades[*trade]) - least),
-                    Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => return None,
-                };
-                Some((id, Price::from_f64(pounds).max(Price(1))))
+        let one = |(id, ware): (WareId, &Ware)| {
+            let pounds = match ware {
+                Ware::Good(good) if never[good.index()] => return Some((id, Price(0))),
+                Ware::Good(good) => hours.get(*good).copied().flatten()? * hour,
+                Ware::Hours(trade) => hour * maths::pow(1.0 + learning, years(&facts.trades[*trade]) - least),
+                Ware::Room(_) | Ware::Ground(_) | Ware::Loan(_) => return None,
             };
-            facts.wares.iter().filter_map(one).collect()
+            Some((id, Price::from_f64(pounds).max(Price(1))))
         };
-        costs.iter().map(prices).collect()
+        facts.wares.iter().filter_map(one).collect()
     }
 
     /// Writes on a town's page what stands between two steps, `share` of the way from the one to
