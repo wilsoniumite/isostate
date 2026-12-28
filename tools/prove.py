@@ -14,9 +14,10 @@ WHOLE = ['h:1+1']
 LUCKS = range(1, 7)
 
 flags, words = [a for a in sys.argv[1:] if a.startswith('--')], [a for a in sys.argv[1:] if not a.startswith('--')]
-if len(words) != 2 or set(flags) - {'--alike', '--weigh', '--version'}: sys.exit(__doc__ + '\n' + ''.join(open(os.path.join(os.path.dirname(__file__), 'prove.sh'), encoding='utf-8').readlines()[1:8]))
+if len(words) < 2 or set(flags) - {'--alike', '--weigh', '--version'}: sys.exit(__doc__ + '\n' + ''.join(open(os.path.join(os.path.dirname(__file__), 'prove.sh'), encoding='utf-8').readlines()[1:9]))
 old, begun, faults = program(words[1]), time.time(), []
 name, before = words[0], name_of(old)
+if words[2:]: SIX = words[2:]
 if name == before: sys.exit('it cannot be held against itself')
 folder = f'{PROOFS}/{name}'; os.makedirs(folder, exist_ok=True)
 
