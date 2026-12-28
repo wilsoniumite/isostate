@@ -208,7 +208,7 @@ fn theirs(tf: &mut TownFarm, ha: f32, claimed: bool) {
         for h in s.held.iter_mut().filter(|h| h.claims > 0.0) {
             let n = goes * h.claims / all;
             h.care = (h.care * h.ha + n) / (h.ha + n);
-            (h.ha, h.owned, h.claims) = (h.ha + n, h.owned + n, h.claims - n);
+            (h.ha, h.owned, h.claims) = (h.ha + n, h.owned + n, (h.claims - n).max(0.0));
         }
     }
     s.open = [s.open[0] + ha - goes, s.open[1] + ha - goes];

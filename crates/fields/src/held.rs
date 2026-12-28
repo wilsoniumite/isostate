@@ -254,7 +254,7 @@ pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2], wage: f32) -> [f32; 2]
         let pays = above(g.rest);
         let wants = (wants[0] * h.ha / ha + wants[1] * h.beasts) / WORKING;
         h.gives = g.own_hours.max((wants * pays).min(g.own_hours + g.spare_hours));
-        sum = [sum[0] + h.gives, sum[1] + (h.gives - wants * dearer).clamp(0.0, h.breaks)];
+        sum = [sum[0] + h.gives, sum[1] + (h.gives - wants * dearer).min(h.breaks).max(0.0)];
     }
     sum
 }
@@ -878,7 +878,7 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
         let Ok(at) = s.held.binary_search_by_key(&from, |h| h.group) else { continue };
         let old = &mut s.held[at];
         let (ha, owned, clears, claims) = (old.ha * share, old.owned * share, old.clears * share, old.claims * share);
-        (old.ha, old.owned, old.clears, old.claims) = (old.ha - ha, old.owned - owned, old.clears - clears, old.claims - claims);
+        (old.ha, old.owned, old.clears, old.claims) = (old.ha - ha, old.owned - owned, old.clears - clears, (old.claims - claims).max(0.0));
         let (care, seed, sown) = (old.care, old.seed, old.sown);
         let new = s.row(to);
         if new.ha + ha > 0.0 {
@@ -896,7 +896,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
     if share <= 0.0 { return; }
     for h in &mut old.held {
         let goes = Held { ha: h.ha * share, owned: h.owned * share, clears: h.clears * share, claims: h.claims * share, brings: h.brings * share, gives: 0.0, breaks: 0.0, ..*h };
-        (h.ha, h.owned, h.clears, h.claims, h.brings) = (h.ha - goes.ha, h.owned - goes.owned, h.clears - goes.clears, h.claims - goes.claims, h.brings - goes.brings);
+        (h.ha, h.owned, h.clears, h.claims, h.brings) = (h.ha - goes.ha, h.owned - goes.owned, h.clears - goes.clears, (h.claims - goes.claims).max(0.0), h.brings - goes.brings);
         if goes.ha <= 0.0 && goes.clears <= 0.0 && goes.claims <= 0.0 { continue; }
         match new.comes.iter_mut().find(|c| c.1.group == h.group) {
             Some((_, c)) => (c.ha, c.owned, c.clears, c.claims, c.brings) = (c.ha + goes.ha, c.owned + goes.owned, c.clears + goes.clears, c.claims + goes.claims, c.brings + goes.brings),
