@@ -59,6 +59,7 @@ use facts::{LoanKind, Ware};
 use memory::{Bank, Hurt, Waiting};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -218,6 +219,9 @@ impl Part for Banks {
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         base::timed!("hear/banks/paid in", self.paid_in(look, done));
         base::timed!("hear/banks/kept", self.kept(look, done));
+        let mut finished: BTreeMap<ProjectId, Vec<papers::Finished>> = BTreeMap::new();
+        for call in &done.calls { if let Call::Built { project, what, site, link, cost, .. } = call { finished.entry(*project).or_default().push((what, *site, *link, *cost)); } }
+        base::timed!("hear/banks/what was built", if !finished.is_empty() { for bank in self.banks.rows_mut() { bank.built(&finished); } });
         base::timed!("hear/banks/who was hurt", on_trust::remember(&mut self.hurt, look, done));
         let step = base::watch!("hear/banks/answers and calls");
         for (who, tag, answer) in &done.book {
@@ -238,11 +242,6 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
-                Call::Built { project, what, site, link, cost, .. } => {
-                    for bank in self.banks.rows_mut() {
-                        bank.built(*project, what, *site, *link, *cost);
-                    }
-                }
                 _ => {}
             }
         }
