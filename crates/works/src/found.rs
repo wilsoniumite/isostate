@@ -22,6 +22,7 @@ use crate::given::*;
 use crate::masters::craft_in;
 use crate::memory::of;
 use crate::{mine, taking, unmade};
+use crate::overview::lodes_of;
 use crate::prospect::*;
 use crate::sums::*;
 use base::*;
@@ -170,7 +171,7 @@ fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: Re
 /// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
 /// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
-    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none());
+    let here = look.board.groups_in(town);
     (here.map(|(_, g)| g.stakes as f64).sum::<f64>(), cost::partners_ask(look, town))
 }
 
@@ -352,7 +353,7 @@ fn places(eye: &Eye, home: &Place, good: GoodId) -> Vec<Place> {
     let mut out = Vec::new();
     let luck = eye.luck.why("which place").nth(good.0 as i64);
     if look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) {
-        let mut lodes = mine::lodes_of(look, good, &home.towns);
+        let mut lodes = lodes_of(eye.all, look, good, &home.towns).to_vec();
         luck.shuffle(&mut lodes, |l| look.land.beds[l.0].bed.key);
         out.extend(lodes.into_iter().take(few + 1).filter_map(|(bed, town, at)| Place::over(eye.all, look, town, bed, at)));
     }

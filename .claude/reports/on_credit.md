@@ -180,3 +180,27 @@ All of the 25 passed, in 122 s
 - D:/WS/isostate-work/scratch/on-credit/pics/card-steelworks.png
 - D:/WS/isostate-work/scratch/on-credit/pics/card-family.png
 - D:/WS/isostate-work/scratch/on-credit/pics/news.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Small works: what they end of** (24 December, `on_credit`; looked at in the middle of planet 7, `--cut 80,100 --before 0 --luck 1` to `4`, with
+  `iso-run run --works`, which says how works stand and counts what every one of them ended of). Goods on trust did not keep more of them: 107 stand after five years with it, 111 without it
+  (`--given cost::given::STANDS_OUT=0`) and 100 by the program before it, the mean of four runs each (from run to run it is 75 to 145). In the larger region (`--cut 120,160`) they go from 337 at the end of 1750 to 201, 189 and 257 at the end of 1752, 1755 and 1759. Fewer shops close (484 against 585 in all), above all fewer for want of something to work up (119 against 207), and fewer are opened. What had emptied their purses was something else. Shoemakers had paid
+  1.4 times what they sold for to hands who sat there, while thread, tools or leather were not to be had. Small shops pay by the piece now. Of the shops that ended 40 in 100 had ended for want of coin; it was 18 with that alone changed, and 5 when only those are
+  counted so who still meant to make something. Of the rest 35 in 100 find nobody to buy what they make, 25 look for something for months in vain, and 25 have an owner
+  who gives up or dies. (a) What is not to be had is mostly small: thread, tools, barrels, sawn timber, rags. Nobody's bench made it, though thousands of hours were idle (mended for the most part on 25 December, `at_the_bench` below). (b) What nobody buys is mostly made at home for less:
+  shoes from a bench sell at 0.04 to 0.06 where a shop needs 0.09, because hands at home reckon their hours at next to nothing. (c) A shop had no master who worked in it himself, and all its hands were paid every Saturday (mended on 25 December, above).
+  **Counted again by the second reader** on the same region, with later beginnings and the mends below merged in, four runs each: 154, 118, 100, 94, 116 works at the end of 1750 to 1754
+  with trust and 153, 124, 107, 94, 98 without; 524 shops closed with it and 474 without, 138 and 103 of them for want of something to work up. That is the other way round than above, so neither the number of works nor of
+  what they end can be laid to trust by four runs. Nor to pay by the piece: with small shops keeping their hands as mills do (one trial, four runs) 93 works stood in place of 92, and 28 shops closed for want of coin in place of 11, of some 500.
+
+* **Goods on trust, what is weak** (24 December). (a) Families are bad payers: they pay some 67 in 100 pounds on the day, works 99, merchants 81 to 84, and farms lose 9 to 12 in 100 of what they let out, where books of the time say one to three
+  (from memory). Some are benches that buy something large (meat on the hoof, tallow, timber) and have eaten the coin when the bill comes, but the largest bills that stand unpaid are for fuel and light on the slate, of labourers and servants with an empty purse. A seller remembers it and asks more of families for it, and sells them nearly as much all the same: a bench pays the dearer price as long as it leaves something. (b) Whoever has been given time and still has things
+  worth more than he owes is given time again and again; nobody takes goods in place of coin. (c) Of small works' coin, stock and claims some 7 to 18 in 100 is owed to them, against 37 to 47 around 1700 (`comparison/reading/trust.md`).
+  They sell mostly to families, who pay on the day unless the purse is empty. (d) Builders, councils, carriers and the government buy nothing on trust, and a timber merchant of 1750 lived by builders who did. (e) Bills are passed on only
+  above the smallest loan (5 pounds) and only where a bank or a neighbour with coin is. (f) Nobody draws a bill on a house in another town. (g) With more to buy with, prices of corn could be driven up in a lean year; four pairs of runs showed no such thing beyond the
+  noise, which is large: the hungry of one year go from 30 to 14,000. (h) Nobody remembers a loss longer than the debt: once it is written off, or the shop has its next owner, the same sellers let the same shop have goods again next week, a fifth of what an old
+  customer gets. One firm failed fourteen times in five years, seven times since a works fetches on trust only what it has hands for. (i) A seller takes half of what the plant cost for something that he could hold on to; the bank reckons what the same works would bring, often
+  a few pounds. (k) Merchants pay 53 to 81 in 100 on the day, and a merchant whose load does not sell leaves thousands of pounds behind. (l) Bills are hardly ever passed on: 170, 0, 6 and 155 pounds stood so after five years. (m) A bill runs 60 to 180 days in 1990 as in 1750.

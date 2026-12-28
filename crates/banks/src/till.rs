@@ -298,7 +298,7 @@ impl Bank {
         use board::LivesOn::{Business, Office, Property};
         for lives in [Office, Business, Property] {
             let (mut people, mut weights) = (Vec::new(), Vec::new());
-            for (id, g) in look.board.groups_alive().filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0) {
+            for (id, g) in look.board.groups_in(self.town).filter(|(_, g)| g.lives_on == lives && g.women + g.men > 0) {
                 people.push(id);
                 weights.push((g.women + g.men) as f64);
             }
@@ -346,8 +346,8 @@ impl Bank {
     fn first_owners(&self, look: &Look, me: BankId, purse: PurseId, tray: &mut Tray) {
         use board::LivesOn::{Business, Property};
         let here = |lives: board::LivesOn| -> Vec<(GroupId, f64)> {
-            look.board.groups_alive()
-                .filter(|(_, g)| g.town == self.town && g.gone.is_none() && g.lives_on == lives && g.women + g.men > 0)
+            look.board.groups_in(self.town)
+                .filter(|(_, g)| g.lives_on == lives && g.women + g.men > 0)
                 .map(|(id, g)| (id, 1.0 + g.coin.to_f64().max(0.0)))
                 .collect()
         };
@@ -612,7 +612,7 @@ impl Bank {
 
 /// Of a pound that lies with a bank for a year, what those of a town reckon to lose who have coin, a mean by what each has.
 pub(crate) fn savers_fear(look: &Look, town: TownId) -> f64 {
-    let here = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none() && g.coin.is_some());
+    let here = look.board.groups_in(town).filter(|(_, g)| g.coin.is_some());
     let (fear, coin) = here.fold((0.0, 0.0), |s, (_, g)| (s.0 + g.coin.to_f64() * g.loses[On::Bank as usize] as f64, s.1 + g.coin.to_f64()));
     if coin > 0.0 { fear / coin } else { 0.0 }
 }

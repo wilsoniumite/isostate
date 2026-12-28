@@ -12,7 +12,7 @@ fn of_an_age(years: f64) -> f64 { maths::ease(22.0, 35.0, years) * (1.0 - maths:
 /// its part in it. `luck` belongs to whoever asks.
 pub fn could_be(look: &Look, town: TownId, crafts: &[(TradeId, f64)], shops: u32, luck: Chance) -> Vec<(GroupId, u32)> {
     let year = look.day.year() as f64;
-    let here = || look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none() && g.women + g.men > 0);
+    let here = || look.board.groups_in(town).filter(|(_, g)| g.women + g.men > 0);
     let many = |g: &board::GroupLine| (g.women + g.men) as f64 * of_an_age(year - g.born as f64 - 5.0);
     let by_trade = |g: &board::GroupLine| g.trade.and_then(|t| crafts.iter().find(|c| c.0 == t)).map_or(0.0, |c| c.1);
     let mut some: Vec<(GroupId, f64)> = here().map(|(id, g)| (id, many(g) * by_trade(g))).filter(|g| g.1 > 0.0).collect();

@@ -10,6 +10,7 @@ mod args;
 mod chains;
 mod coin;
 mod compare;
+mod counted;
 mod counts;
 mod dear;
 mod dearth;

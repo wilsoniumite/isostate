@@ -158,3 +158,11 @@ passed 10.7 s every piece is put together, whatever its size and age: 34038 shap
 - D:/WS/isostate-work/scratch/learned-losses/pics/interest_beside_losses.png (right side compares two different mains: do not use)
 - D:/WS/isostate-work/scratch/learned-losses/pics/card/family3.png
 - D:/WS/isostate-work/scratch/learned-losses/pics/card/family2.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Under a law on interest a banker's memory hardly shows.** It cannot show in the rate, which stands at the 5 in 100 that is allowed. It should show in how much he lends on a thing (`Bank::lends`), and that never goes below nine tenths of the usual for a safe loan: `banks/lend.rs` takes it that nothing can be lost of a loan that is a tenth smaller (`AT_RISK_SAFE`, what is lost of a safe loan in a bad year). In the runs from 1750 banks lost some 2 to 17 of every 100 pounds owed on safe loans in a year, and went on lending at 5. How much is lost *of a loan that fails* is a second figure to learn, by the same sum: (lost on those that failed) / (owed on them). Then that tenth is only what is believed at first.
+
+* **More firms do not fail because of the memory of losses** (looked into on 24 December 2026 with `iso-run ventures`, planet 5 from 1850, ten years, four kinds of luck). What was counted before were happenings, and one works that nobody can keep alive fails again and again: 64 times in ten years for one gasworks. Counted by works 438 failed at least once with the memory and 459 without it. In each of the eight runs a handful make most of the noise, so a mean of four says nothing. They fail of the same things either way: no orders, a price that does not pay a run, a plant that never got finished.

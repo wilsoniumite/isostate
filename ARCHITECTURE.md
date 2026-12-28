@@ -3,8 +3,8 @@
 For Stella first, and for anybody who joins. The design pages say what the game is. This
 page says how the program is divided, why, and what would be hard to change later.
 
-It describes a first draft. The definitions that join the parts have been checked by the
-compiler. What stands behind them was written without being compiled or run.
+The program has compiled and lived its days since 22 December 2026, and the shape told here has held: none of
+the nine parts depends on another. What each part has agreed with the others stands in `treaties/`.
 
 ## The whole in one paragraph
 

@@ -77,6 +77,7 @@ mod mine;
 mod month;
 mod names;
 mod open;
+mod overview;
 mod page;
 mod premises;
 mod prospect;
@@ -173,6 +174,11 @@ pub struct Works {
     pub(crate) by_town: Vec<Vec<WorksId>>,
     #[serde(skip)]
     pub(crate) dug: mine::Workings,
+    /// What all ask who look about today, while they do; and what of it is as true tomorrow.
+    #[serde(skip)]
+    pub(crate) overview: Option<std::sync::Arc<overview::Overview>>,
+    #[serde(skip)]
+    pub(crate) outcrops: overview::Outcrops,
     /// Stretches of river with a mill on them, and how much of their power is taken.
     #[serde(skip)]
     pub(crate) mills: Vec<(ReachId, board::MillLine)>,
@@ -188,6 +194,8 @@ impl Works {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { open::open(look, opening, tray) }
 
+    /// Those that make a good in a town or are about to, and at an hour at which nobody looks about simply all that stand there: whoever asks looks at what each makes.
+    pub(crate) fn makers_in(&self, town: TownId, good: GoodId) -> &[WorksId] { self.overview.as_ref().map_or_else(|| self.works_in(town), |o| o.makers(town, good)) }
     pub(crate) fn works_in(&self, town: TownId) -> &[WorksId] { self.by_town.get(town.index()).map_or(&[], |v| v.as_slice()) }
 
     /// What would pay in a town if it were made in earnest and does not at the prices of today, those with most coin in them first, in plain
@@ -419,24 +427,26 @@ impl Works {
                 road::see_to(w, look);
                 week::other_days(w, look);
             }
-            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { trust::week(id, w, look, tray); }
-            if w.lines.iter().any(|l| l.day == today) { month::still_here(id, w, look); }
+            if (w.key.0 % 7) as u8 == today || w.tab.line.days == 0 { base::timed!("act/works/each by itself/trust", trust::week(id, w, look, tray)); }
+            if w.lines.iter().any(|l| l.day == today) { base::timed!("act/works/each by itself/still here", month::still_here(id, w, look)); }
             let mut fresh: Vec<(GoodId, f64)> = Vec::new();
             for n in 0..w.lines.len() {
-                if w.lines[n].day == today { fresh.extend(week::run_line(id, w, n, look, tray)); }
+                if w.lines[n].day == today { base::timed!("act/works/each by itself/runs a line", fresh.extend(week::run_line(id, w, n, look, tray))); }
             }
             for s in 0..w.shelves.len() {
                 if w.shelves[s].weekday != today { continue; }
+                let _step = base::watch!("act/works/each by itself/goods to market");
                 let new = memory::of(&fresh, w.shelves[s].good);
                 market_day::goods(id, w, s, new, look, tray);
             }
             for p in 0..w.posts.len() {
-                if w.posts[p].weekday == today { market_day::hands(id, w, p, look, tray); }
+                if w.posts[p].weekday == today { base::timed!("act/works/each by itself/hands", market_day::hands(id, w, p, look, tray)); }
             }
             if w.small { premises::rents(id, w, look, tray); }
             // Loans are asked for on the day they are lent, mending is looked at once a week.
-            market_day::coin(id, w, look, tray);
+            base::timed!("act/works/each by itself/coin", market_day::coin(id, w, look, tray));
             if (w.key.0 % 7) as u8 == today {
+                let _step = base::watch!("act/works/each by itself/mending and roads");
                 mend::week(id, w, look, tray);
                 machine::put_up(id, w, look, tray);
                 road::tell(id, w, look, tray);
@@ -446,7 +456,7 @@ impl Works {
         // A plant whose run has never been reckoned, as on the first day, does it at once.
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
-        if month { month::look_again(id, w, dug, look, tray); }
+        if month { base::timed!("act/works/each by itself/the month", month::look_again(id, w, dug, look, tray)); }
         (month, w.stands() && look.turn(w.key, 365, "large decisions"))
     }
 }
@@ -465,13 +475,13 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         // From the first morning on nobody is given a shop for nothing.
         self.laid_out = false;
-        self.sort_by_town(look.board.towns.len());
-        self.read_projects(look, tray);
+        base::timed!("act/works/sorted by town", self.sort_by_town(look.board.towns.len()));
+        base::timed!("act/works/projects read", self.read_projects(look, tray));
         {
             let _step = base::watch!("act/works/rivers");
             self.share_rivers(look);
         }
-        self.dug = mine::Workings::of(self);
+        base::timed!("act/works/workings", self.dug = mine::Workings::of(self));
         let dug = std::mem::take(&mut self.dug);
 
         // Every works by itself: all at once, since none looks at another.
@@ -481,6 +491,7 @@ impl Part for Works {
             .par_chunks_mut(BATCH)
             .enumerate()
             .map(|(k, batch)| {
+                let _step = base::watch!("act/works/each by itself");
                 let (mut tray, mut months, mut years) = (Tray::new(), Vec::new(), Vec::new());
                 for (n, w) in batch.iter_mut().enumerate() {
                     let id = WorksId((k * BATCH + n) as u32);
@@ -498,41 +509,45 @@ impl Part for Works {
             years.extend(y);
         }
         self.dug = dug;
-        for id in months { self.hand_up(id, look, tray); }
+        base::timed!("act/works/handed up", for id in months { self.hand_up(id, look, tray); });
         let today = look.day.of_week() as u64;
         let shops: Vec<WorksId> = self.works.iter().filter(|(_, w)| w.has_masters() && w.key.0 % 7 == today).map(|(id, _)| id).collect();
-        for id in shops { self.takes_home(id, look, tray); }
+        base::timed!("act/works/masters take home", for id in shops { self.takes_home(id, look, tray); });
 
         // The few whose day it is look at everybody else, and only then does any of them do
         // anything.
+        let known = std::mem::take(&mut self.outcrops);
+        self.overview = Some(base::timed!("act/works/overview", std::sync::Arc::new(overview::Overview::of(self, look, known))));
         let all: &Works = self;
-        let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| (*id, year::look(all, look, *id))).collect();
-        let founders = found::who_looks(all, look);
-        let found: Vec<found::Found> = founders.par_iter().map(|f| found::look_about(all, look, *f)).collect::<Vec<_>>().into_iter().flatten().collect();
-        self.read_again(look, tray);
+        let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| { let _step = base::watch!("act/works/large decisions"); (*id, year::look(all, look, *id)) }).collect();
+        let founders = { let _step = base::watch!("act/works/who looks about"); found::who_looks(all, look) };
+        let found: Vec<found::Found> = founders.par_iter().map(|f| { let _step = base::watch!("act/works/a founder looks about"); found::look_about(all, look, *f) }).collect::<Vec<_>>().into_iter().flatten().collect();
+        self.outcrops = self.overview.take().and_then(std::sync::Arc::into_inner).map(overview::Overview::outcrops).unwrap_or_default();
+        base::timed!("act/works/plans read again", self.read_again(look, tray));
         for (id, steps) in steps {
+            let _step = base::watch!("act/works/large decisions carried out");
             self.carry_out(id, steps, look, tray);
             self.lives_on_a_folly(id, look, tray);
         }
-        for f in found { self.begin(f, look, tray); }
+        for f in found { base::timed!("act/works/begun", self.begin(f, look, tray)); }
 
         let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "who goes by what")).map(|(id, _)| id).collect();
-        let lines: Vec<(TownId, Vec<board::UseLine>)> = due.par_iter().map(|t| (*t, self.who_uses(look, *t))).collect();
+        let lines: Vec<(TownId, Vec<board::UseLine>)> = due.par_iter().map(|t| { let _step = base::watch!("act/works/who uses what"); (*t, self.who_uses(look, *t)) }).collect();
         for (town, lines) in lines {
             self.uses.grow_to(town.index() + 1, (look.day, Vec::new()));
             self.uses[town] = (look.day, lines);
         }
 
-        self.go_on(look, tray);
-        self.settle_adrift(look, tray);
-        self.settle_owners(look, tray);
-        self.have_papers_written(look, tray);
-        self.fence_commons(look, tray);
-        self.see_off(look, tray);
-        self.hand_on(look, tray);
-        self.sold_out_of_it(look, tray);
+        base::timed!("act/works/go on", self.go_on(look, tray));
+        base::timed!("act/works/adrift", self.settle_adrift(look, tray));
+        base::timed!("act/works/owners", self.settle_owners(look, tray));
+        base::timed!("act/works/papers", self.have_papers_written(look, tray));
+        base::timed!("act/works/commons", self.fence_commons(look, tray));
+        base::timed!("act/works/seen off", self.see_off(look, tray));
+        base::timed!("act/works/handed on", self.hand_on(look, tray));
+        base::timed!("act/works/sold out of it", self.sold_out_of_it(look, tray));
         let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
-        for id in due { self.share_out(id, look, tray); }
+        base::timed!("act/works/shares out", for id in due { self.share_out(id, look, tray); });
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) { hear::hear(self, look, done, tray) }

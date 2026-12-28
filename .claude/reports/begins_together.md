@@ -164,3 +164,19 @@ All of the 14 passed, in 158 s (main d0b53b8 merged in, tree clean)
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/begins-together-eyes/pics/elec.png
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/begins-together-eyes/pics/telephone.png
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/begins-together-eyes/pics/law.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* A station and an exchange were founded for homes in trials where every founder looks at something
+  new (`works::given::CURIOUS=1`; it is one in four otherwise). Neither was built within the year. The
+  founders had put 387 and 280 pounds into the building; the station's builders then asked for loans of
+  5,000 to 27,000 pounds, the exchange's for 11,000 to 46,000. Lenders read a plan before
+  they lend on it now (`banks::read`) and would give them little: the
+  plan keeps what it was to earn on the day it was made, while its bill follows the prices.
+* What a founder reckons with is what homes would give *today*. In a town that has just had coin
+  given to it by an edit prices run away within weeks, and a plan that paid in February pays no
+  more in April. Trials with edits should give little coin and look early.
+* The one station of the trials that could be traced from its founder to its last day, a picture
+  house's own, made current on 7 September 1750 and failed on 21 October owing 1,708 pounds.

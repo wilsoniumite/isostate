@@ -166,3 +166,22 @@ All of the 16 passed, in 166 s
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/ways-laid-eyes/hand/f2.png
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/ways-laid-eyes/pk/rail-1753.png
 - C:/Users/wilso/AppData/Local/Temp/claude/s/788085012346/scratchpad/ways-laid-eyes/pk/canal-1752.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Ways that get built (24 December 2026).** In a run left alone nothing beyond stone on short stretches is laid before the
+  country is richer; each kind was watched in a country that is given what it lacks (`iso-run ways --trial KIND`). There
+  companies or councils laid every kind but the motorway, which nobody there has the traffic for. Motorways
+  are seen in an opening of 1990, airfields nowhere (see **Nobody lays an airfield**); no live year has been watched in which one was laid.
+  A pipeline takes about half a year from the first spade, a canal or a railway one to three. With true bills the trial of a
+  railway opened two lines in each of two builds, four to five years after the first day, and with posted prices one within
+  seventeen months. A canal is thought of there only with 2,000 tonnes a day (`--tonnes 2000`), since the councils have bettered
+  the roads first; it was thought to cost 507,365 pounds, met four troubles, opened after four years of work for 470,453 and
+  carries 860 to 930 tonnes a day.
+
+* **A canal once stood still for good** (planet 7, `--trial canal`, an earlier build): 63 of 100 done, "no lime to be had" for
+  three years, though lime was sold and the company had coin. Four other runs of the same trial finished in one to two years
+  and it could not be made to happen again under watch. Lime spoils in the yard and is bought anew each week, and clay at
+  twice its remembered price is refused for some two months before it is paid (`project::go_on`, `waited`): begin there.

@@ -18,7 +18,7 @@ use crate::memory::*;
 use crate::memory::Line;
 use crate::sums::*;
 use base::*;
-use board::{LivesOn, Look, Tray};
+use board::{Look, Tray};
 use facts::Worked;
 use facts::load::{suits, way_name};
 use land::GroundAct;
@@ -241,47 +241,21 @@ pub fn swollen(edge: &Ring, times: f64) -> Ring {
     Ring(edge.0.iter().map(|s| middle.toward(*s, times)).collect())
 }
 
-/// Lodes of which somebody in the first of these towns has heard, that still hold ore, and whose ore would be
-/// brought to one of them. Of each the spot nearest to the town; and where that lies deep, the
-/// nearest one at which the bed comes to the surface as well, if there is any.
-pub fn lodes_of(look: &Look, good: GoodId, towns: &[TownId]) -> Vec<(BedId, TownId, Spot)> {
-    look.land
-        .beds
-        .iter()
-        .filter(|(id, l)| {
-            look.facts.ores[l.bed.ore].good == good
-                && towns.first().is_some_and(|here| look.board.has_heard_of_bed(*here, LivesOn::Business, *id))
-                && l.left.iter().any(|a| a.to_f64() > 1.0)
-        })
-        .flat_map(|(id, l)| {
-            // A large bed runs under several towns; each digs where it is nearest.
-            let middle = l.edge.middle();
-            let nearest = towns.iter().copied().filter(|t| look.board.towns[*t].gone.is_none()).min_by(|a, b| {
-                let far = |t: &TownId| look.board.towns[*t].middle.far(middle);
-                far(a).total_cmp(&far(b)).then(a.cmp(b))
-            });
-            let Some(nearest) = nearest else { return Vec::new() };
-            let town = look.board.towns[nearest].middle;
-            let at = if l.edge.holds(town) { town } else { nearest_in(&l.edge, town, middle) };
-            let deep = |s: Spot| look.land.lode_top_m(id, s).is_none_or(|m| m > look.given(&AT_THE_TOP));
-            let top = if l.bed.shows && deep(at) {
-                // The nearest first, so that hardly any has to be asked how deep it lies there.
-                let mut spots = crate::commons::spots(look, id);
-                spots.sort_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b)));
-                spots.into_iter().find(|s| !deep(*s))
-            } else {
-                None
-            };
-            [Some(at), top]
-                .into_iter()
-                .flatten()
-                .filter_map(|at| {
-                    let market = look.land.tract_at(at).and_then(|t| look.board.tracts.get(t)).and_then(|t| t.market).unwrap_or(nearest);
-                    towns.contains(&market).then_some((id, market, at))
-                })
-                .collect()
-        })
-        .collect()
+/// Where one digs in a bed who comes from a town: the spot nearest to it; and where that lies deep, the nearest one at which the bed comes to
+/// the surface as well, if there is any.
+pub(crate) fn spots_from(look: &Look, bed: BedId, middle: Spot, town: Spot) -> [Option<Spot>; 2] {
+    let l = &look.land.beds[bed];
+    let at = if l.edge.holds(town) { town } else { nearest_in(&l.edge, town, middle) };
+    let deep = |s: Spot| look.land.lode_top_m(bed, s).is_none_or(|m| m > look.given(&AT_THE_TOP));
+    let top = if l.bed.shows && deep(at) {
+        // The nearest first, so that hardly any has to be asked how deep it lies there.
+        let mut spots = crate::commons::spots(look, bed);
+        spots.sort_by(|a, b| a.far(town).total_cmp(&b.far(town)).then(a.cmp(b)));
+        spots.into_iter().find(|s| !deep(*s))
+    } else {
+        None
+    };
+    [Some(at), top]
 }
 
 /// A spot inside an outline on the side that looks towards somewhere.
