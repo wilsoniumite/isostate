@@ -102,7 +102,7 @@ impl House {
         self.worth = worth as f32;
         self.paid_out = 0.0;
 
-        let shares = look.turn(self.key, 30, "shares") && owes <= 0.0;
+        let shares = look.turn_among(self.key, 7, 4, "shares") && owes <= 0.0;
         let own = if shares || look.books.owners(me).is_empty() { self.most_stock(look, common) * look.given(&OWN_PART) } else { 0.0 };
         if shares {
             // What stands out with others is his, but it is no coin that he could give anybody.

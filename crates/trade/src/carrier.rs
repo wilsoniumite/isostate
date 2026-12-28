@@ -989,7 +989,7 @@ impl Carrier {
         self.purse_weeks = crate::stores::coin(look, self.town, &self.broke, self.habit.patience, wages / a_week.max(1e-9) + look.given(&KEEPS)) as f32;
         let keeps = a_week * self.purse_weeks as f64 + lacking;
         self.spare = (look.books.can_pay(purse).to_f64() - keeps).max(0.0) as f32;
-        if look.turn(self.key, 30, "shares") {
+        if look.turn_among(self.key, 7, 4, "shares") {
             let over = (look.books.can_pay(purse).to_f64() - keeps - self.first_coin.to_f64() * look.given(&OWN_PART)) * look.given(&PAYS_OUT);
             if over > 0.0 {
                 pay_owners(look, me, purse, Coin::from_f64(over), &mut out.tray);
