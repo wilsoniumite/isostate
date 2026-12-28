@@ -66,8 +66,6 @@ pub struct Sale {
     pub m2: i64,
     pub left: i64,
     pub since: Day,
-    /// When some of it was last sold. The leases are written on the morning after.
-    pub last: Option<Day>,
 }
 
 /// Who of the owners of a town's ground needs coin more than ground, with how much of it he would
@@ -130,7 +128,7 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     let price = tf.land_m2();
     let coin = Coin::from_f64(price * m2 as f64);
     if coin.is_none() { return; }
-    tf.sale = Some(Sale { by, why, m2, left: m2, since: look.day, last: None });
+    tf.sale = Some(Sale { by, why, m2, left: m2, since: look.day });
     let a_year = Coin::from_f64(tf.land_rent as f64 / 10_000.0 * m2 as f64);
     out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why.word()).with(Arg::Town(town)) });
 }
@@ -141,7 +139,7 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
     let who = Party::Farms(town);
     let why = match &mut tf.sale {
         Some(s) if s.by == by => {
-            (s.left, s.last) = ((s.left - m2).max(0), Some(look.day));
+            s.left = (s.left - m2).max(0);
             s.why
         }
         _ => if by == who { Seller::BadYear } else { Seller::Spends },
