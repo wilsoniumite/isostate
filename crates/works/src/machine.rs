@@ -325,7 +325,8 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
     m.count += came - anew;
     m.worn -= anew;
     let runs = line.wished.max(line.runs);
-    let turns = first && look.facts.goods[good].turns.is_some();
+    // The books cut an engine into hundredths. It is told of when most of the first one stands there.
+    let turns = m.count - (came - anew) < 0.5 && m.count >= 0.5 && look.facts.goods[good].turns.is_some();
     if anew > 0.0 { put(&mut w.old, good, anew); }
     if first && !w.small
         && let Some(h) = &help
