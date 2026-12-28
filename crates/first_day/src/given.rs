@@ -1,4 +1,4 @@
-//! What is given about a first day and about the years before it.
+//! What is given about a first day and about the years before it (`between`).
 
 base::givens! { pub GIVENS:
     /// A good goes to the next town of the old country where the cart costs no more than so much of
@@ -11,10 +11,9 @@ base::givens! { pub GIVENS:
     /// How many times as wide as on the map the open sea is, beyond ten kilometres from every coast, for goods, for people and for news: so
     /// the same two shores can be near each other or an ocean apart. It is asked for once, when a game begins.
     OPEN_SEA = 1.0, "times", Chosen, "the map as it is; a planet of ours is eighteen times smaller than the Earth, so at forty a strait of a hundred kilometres is about as wide as the Atlantic";
-    /// For a game that opens later than the calendar begins (`between`): years over which a thing that
-    /// feeds fields goes from the first of them to two thirds of all; and how near a whole country
-    /// comes to what a crop bears that has all it can use.
+    /// Years over which fertiliser goes from the first field to two thirds of all, in a country that opens later than 1750.
     SPREADS = 40.0, "years", Unchecked, "from memory of Britain: some 60 kg of plant food a hectare about 1939 and over 200 in 1975, a century after superphosphate was first sold";
+    /// How near the fields of a whole country come to what a crop bears that has all the food it can use, in a country that opens later than 1750.
     FED_REALLY = 0.8, "share", Chosen, "a guess: farms get about a fifth less than trial fields";
     /// Of the people out in the country, the part that lives from the land in a year in which few do.
     /// The rest are smiths, publicans, carriers and their families.
