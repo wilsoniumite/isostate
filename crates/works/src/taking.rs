@@ -281,7 +281,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let without: Vec<IdeaId> = does_without(look, w).into_iter().chain([idea]).collect();
     let with: Vec<IdeaId> = without.iter().copied().filter(|i| *i != idea).collect();
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
-    let has = line.engines(facts);
+    let has = line.engines(look);
     let one = |but: &[IdeaId]| run_but(look, but, w.town, line.recipe, line.size / n, a_year / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true, &has, &[]);
     let (old, new) = (one(&without)?, one(&with)?);
     let (olds, helps) = (machine::in_a_run(look, w.town, line.recipe, &old, &without), machine::in_a_run(look, w.town, line.recipe, &new, &with));
@@ -312,8 +312,8 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
 }
 
 /// The machines of a run, and beside them the engines that would have to be bought for it.
-fn with_engines(look: &Look, town: TownId, run: &cost::RunCost, has: &[GoodId], mut helps: Vec<Help>) -> Vec<Help> {
-    helps.extend(machine::engines(look, town, run).into_iter().filter(|e| !has.contains(&e.good)));
+fn with_engines(look: &Look, town: TownId, run: &cost::RunCost, has: &[(GoodId, f64)], mut helps: Vec<Help>) -> Vec<Help> {
+    helps.extend(machine::engines(look, town, run).into_iter().filter(|e| has.iter().all(|h| h.0 != e.good)));
     helps
 }
 

@@ -32,8 +32,9 @@ pub(crate) struct Reckon<'r> {
     pub makes: Option<GoodId>,
     /// What this one has gone to market for week after week and come home without. He turns no wheel with it.
     pub lacks: &'r [GoodId],
-    /// The engines that stand there already. What they cost is spent, and he goes on with them until another does the work for less than what they eat.
-    pub has: &'r [GoodId],
+    /// The engines that stand there already, and how large a part of those that it takes. What they cost is spent, and he goes on with them until another does the work
+    /// for less than what they eat.
+    pub has: &'r [(GoodId, f64)],
 }
 
 pub(crate) struct Town<'t> {

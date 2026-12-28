@@ -126,7 +126,7 @@ pub(crate) struct Turning {
     /// Hours of its year in which it is wanted for each kilowatt hour that it gives: more than it turns itself where it has to be large enough for all the
     /// wheels in the hours in which it does. So many of them have to stand there, whole ([`Engine`]).
     pub stands: f64,
-    /// What it costs beside the others for whoever has it already, and has to choose what to go on with: its price is spent.
+    /// What it costs beside the others for whoever has it already, and has to choose what to go on with: the price of what stands there is spent.
     pub again: f64,
 }
 
@@ -154,10 +154,12 @@ pub struct Engine {
     pub hours: f64,
     /// How much of one a run wears out, repairs and all.
     pub wear: f64,
-    /// Hours of a hand at a crank that do the same.
-    pub instead: (TradeId, f64),
-    pub minds: Vec<(TradeId, f64)>,
-    pub burns: Vec<(GoodId, f64)>,
+    /// Who would do the same at a crank.
+    pub instead: TradeId,
+    /// Of all that turns the wheels, the part that comes from it: with sails and horses each does its own hours, and where the one is lacking the other goes on.
+    pub part: f64,
+    /// It lifts the water of a pit, and something else does the rest.
+    pub lifts: bool,
 }
 
 /// The cheapest of some fuels: which, what a megajoule costs, and how much of that is the
@@ -223,7 +225,8 @@ fn turning(by: &Reckon, number: usize, kwh: f64, part: f64) -> Option<Turning> {
         cost.fuel += mj * each;
         burns = Some((good, mj / heat));
     }
-    let again = if by.has.contains(&engine) { cost.total() - cost.wear - cost.waiting } else { cost.total() };
+    let there = by.has.iter().find(|h| h.0 == engine).map_or(0.0, |h| h.1);
+    let again = cost.total() - (cost.wear + cost.waiting) * there;
     cost.total().is_finite().then_some(Turning { mover: number, cost, burns, stands: by.town.year / (kw * year), again })
 }
 
@@ -337,14 +340,14 @@ impl Wheels {
                 let coin = kwh * (one.cost.wear + one.cost.waiting);
                 list.push(Hired { machine: engine, worn, coin, instead });
             }
-            let minds = usual[Task::Tending as usize].filter(|_| mover.minding > 0.0).map(|minder| (minder, kwh * mover.minding / mover.kw));
-            let eats = mover.eats.iter().map(|(g, a_year)| (*g, kwh * a_year / (mover.year * mover.kw)));
-            let burns: Vec<(GoodId, f64)> = eats.chain(one.burns.map(|(g, n)| (g, n * kwh))).collect();
-            hands.extend(minds);
             if let (Some(list), Some(instead)) = (engines.as_deref_mut(), crank) {
-                list.push(Engine { good: engine, hours: kwh * one.stands, wear: worn, instead, minds: minds.into_iter().collect(), burns: burns.clone() });
+                list.push(Engine { good: engine, hours: kwh * one.stands, wear: worn, instead: instead.0, part: share, lifts: false });
             }
-            goods.extend(burns);
+            if let Some(minder) = usual[Task::Tending as usize].filter(|_| mover.minding > 0.0) {
+                hands.push((minder, kwh * mover.minding / mover.kw));
+            }
+            goods.extend(mover.eats.iter().map(|(g, a_year)| (*g, kwh * a_year / (mover.year * mover.kw))));
+            goods.extend(one.burns.map(|(g, n)| (g, n * kwh)));
         }
     }
 }

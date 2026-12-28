@@ -356,8 +356,8 @@ pub struct RunAsk<'a> {
     /// Leave out the plant, the ground and the waiting: what a run costs whoever has the
     /// plant already.
     pub only_run: bool,
-    /// The engines that turn its wheels today, if any stand there.
-    pub has: &'a [GoodId],
+    /// The engines that turn its wheels today, if any stand there, and how large a part of those that it takes.
+    pub has: &'a [(GoodId, f64)],
     /// Engines and fuels that he has asked for in vain: he turns his wheels with something else.
     pub lacks: &'a [GoodId],
 }

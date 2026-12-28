@@ -103,7 +103,9 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     }
     if let Some(pumps) = pumps {
         sum += pumps.cost.times(flat.pumps);
+        let turns = engines.len();
         pumps.takes(&by, flat.pumps, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
+        engines[turns..].iter_mut().for_each(|e| e.lifts = true);
         if power.is_none() || flat.pumps > flat.kwh + crew.kwh - flat.pumps { power = Some(pumps.by); }
     }
     if r.plant.is_some_and(|b| is_dam(facts, ask.recipe, b)) { power = Some(board::Power::Water); }
