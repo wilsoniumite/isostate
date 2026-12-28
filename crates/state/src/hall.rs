@@ -114,7 +114,7 @@ pub(crate) struct Chore {
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct HandWant { pub trade: TradeId, pub hours: f64, pub on: i32, pub keen: f32 }
+pub(crate) struct HandWant { pub trade: TradeId, pub hours: f64, pub on: i32, pub vain: f32 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub(crate) struct GoodWant { pub good: GoodId, pub month: f64, pub on: i32 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -255,7 +255,7 @@ impl Hall {
                     None => {
                         let before = old.iter().find(|h| h.trade == *trade);
                         let on = before.map_or_else(|| market_day(look, town, look.facts.find.trade_ware[*trade]), |h| h.on);
-                        self.hands.push(HandWant { trade: *trade, hours: *hours, on, keen: before.map_or(0.0, |h| h.keen) });
+                        self.hands.push(HandWant { trade: *trade, hours: *hours, on, vain: before.map_or(0.0, |h| h.vain) });
                     }
                 }
             }
@@ -274,7 +274,7 @@ impl Hall {
         for p in &self.posts {
             if self.hands.iter().all(|h| h.trade != p.trade) {
                 let on = market_day(look, town, look.facts.find.trade_ware[p.trade]);
-                self.hands.push(HandWant { trade: p.trade, hours: 0.0, on, keen: 0.0 });
+                self.hands.push(HandWant { trade: p.trade, hours: 0.0, on, vain: 0.0 });
             }
         }
     }
@@ -359,7 +359,10 @@ impl Hall {
             let gap = want.hours - has;
             // Less than an hour a week is not worth asking for.
             if gap < 1.0 / 6.0 { continue; }
-            let worth = usual_wage(look, town, want.trade) * (1.0 + want.keen as f64);
+            // The most that an hour is worth to a hall is what lies there for it, when those who serve already have theirs: for all that it lacks, or for the first who comes.
+            let day = cost::usual_day(look.givens, look.board);
+            let lacks = cost::hiring::Lacks { trade: want.trade, hours: gap, worth: free_a_day / gap.min(day) };
+            let (worth, usual) = cost::hiring::names(look, town, &lacks, cost::hiring::Names::OnePrice { vain: want.vain as f64 });
             // A hall says what it pays for a post, and pays nobody more. Where it is the only one who asks
             // for teachers a list of what it would give for the first of them would be the price of them all:
             // it bid against itself, four times its own last wage and four times that.
@@ -379,8 +382,8 @@ impl Hall {
             // knows the work here serves already: a school act once asked for three hundred teachers in a town
             // that had nine, and within a year a teacher was paid like a lord, the taxes were ten times what they had been, and
             // there were nine teachers.
-            let there = known.living_by(town, want.trade) * cost::usual_day(look.givens, look.board);
-            if free_a_day >= worth && there > has * 1.05 { self.hands[i].keen += look.given(&KEENER) as f32; }
+            let there = known.living_by(town, want.trade) * day;
+            self.hands[i].vain = cost::hiring::in_vain(want.vain as f64, false, free_a_day >= usual && there > has * 1.05) as f32;
             spoken_for += gap * worth;
         }
         let Some(store) = self.store else { return };
@@ -432,7 +435,7 @@ impl Hall {
     /// Somebody took a post.
     pub fn took_on(&mut self, trade: TradeId, deal: DealId, hours: f64, wage: f64) {
         self.posts.push(Post { deal, trade, hours, wage });
-        if let Some(h) = self.hands.iter_mut().find(|h| h.trade == trade) { h.keen = (h.keen * 0.5 - 0.01).max(0.0); }
+        if let Some(h) = self.hands.iter_mut().find(|h| h.trade == trade) { h.vain = cost::hiring::in_vain(h.vain as f64, true, true) as f32; }
     }
 
     /// Does the week's part of every chore whose day it is.

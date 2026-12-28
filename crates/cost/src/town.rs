@@ -234,7 +234,7 @@ const ONE_MARKET: f64 = 7.0 / 30.0;
 /// What those want who would have paid the price of the day at the last market and went home without.
 fn in_line(l: &WareLine) -> f64 { l.unmet.to_f64() * ONE_MARKET }
 /// What was brought to it and found no buyer.
-fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
+pub(crate) fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
 
 /// Does a sum in a town.
 pub(crate) fn with<R>(look: &Look, town: TownId, sum: impl FnOnce(&Town) -> R) -> R {

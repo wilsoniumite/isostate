@@ -414,6 +414,8 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
         if most <= 0.0 || usual <= 0.0 || !spend.is_some() { return; }
+        let lacks = cost::hiring::Lacks { trade, hours: gap, worth: most };
+        let (most, usual) = cost::hiring::names(look, w.town, &lacks, cost::hiring::Names::List);
         let long = look.luck(w.key, "hired for").nth(trade.0 as i64).between(0.7, 1.3) * look.given(&HIRED_FOR);
         let steps = list(look, most, usual, gap);
         w.posts[p].bidding = true;

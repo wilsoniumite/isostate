@@ -49,6 +49,7 @@ mod food;
 pub mod given;
 mod ground;
 mod hands;
+pub mod hiring;
 mod line;
 pub mod masters;
 mod packed;

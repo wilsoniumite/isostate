@@ -22,6 +22,10 @@ base::givens! { pub GIVENS:
 
     /// For how long somebody is taken on who comes to a works, and for how long whoever looks for a place of his own trade hopes to have it.
     HIRED_FOR = 365.0, "days", Unchecked, "the yearly hiring of the time, from memory";
+    /// How much more whoever hires alone offers in each week in which he had the coin and nobody came.
+    KEENER = 0.04, "a week", Chosen, "a guess";
+    /// What somebody gives over what hands come for who has more of them before him than he needs, to have the better ones.
+    FOR_THE_CHOICE = 0.05, "share", Chosen, "a guess, what works and builders gave over the usual to save haggling";
     /// Of an hour of the wrong hand, so much is as good as one of the right hand.
     WRONG_HAND = 0.5, "share", Unchecked, "facts/people/trades.toml has 0.3 to 0.8 for work beside the best";
 

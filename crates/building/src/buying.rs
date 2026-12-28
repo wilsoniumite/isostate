@@ -124,13 +124,14 @@ pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f
         .collect();
     let n = today.len() as f64;
     for (trade, ware, week, takes) in today {
-        let seen = look.board.seen(by.town, ware);
-        let usual = by.habit.expects(&seen, None).map_or_else(|| prices::wage(look, by.town, trade), |p| p.to_f64());
-        if usual <= 0.0 { continue; }
         let a_day = week / days;
+        // An hour is worth to him what it is paid and what it costs to stand still for want of it.
+        let worth = most_for(look, cost::hiring::comes_for(look, by.town, trade), delay / n, 1.0 / takes.max(week), week);
+        let (most, usual) = cost::hiring::names(look, by.town, &cost::hiring::Lacks { trade, hours: a_day, worth }, cost::hiring::Names::List);
+        if usual <= 0.0 { continue; }
         let steps = [
-            (Price::from_f64(most_for(look, usual, delay / n, 1.0 / takes.max(week), week)), Amount::from_f64(a_day * 0.5)),
-            (Price::from_f64(usual * (1.0 + look.given(&given::HAGGLES))), Amount::from_f64(a_day * 0.5)),
+            (Price::from_f64(most), Amount::from_f64(a_day * 0.5)),
+            (Price::from_f64(most.min(usual * (1.0 + look.given(&given::HAGGLES)))), Amount::from_f64(a_day * 0.5)),
             (Price::from_f64(usual * look.given(&given::CAN_WAIT)), Amount::from_f64(a_day * 0.4)),
             (Price::from_f64(usual * look.given(&given::STOCKS_AT)), Amount::from_f64(a_day * 0.6)),
         ];
