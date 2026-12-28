@@ -655,7 +655,7 @@ impl Building {
             shuns.extend(own);
         };
         // By what it brings and takes, drawn up as it would be laid.
-        let draw_up = |line: LinePlan, new: Goes, also: Vec<Also>| -> Result<Leg, EndOfIt> {
+        let draw_up = |line: LinePlan, new: Goes, also: Vec<Also>, loads: &Loads| -> Result<Leg, EndOfIt> {
             if self.is_shut(look, &line) { return Err(EndOfIt::Closed); }
             let mut t = traffic::takings(look, case, new, line.length_m / 1000.0, loads);
             // A public road has no gate.
@@ -702,15 +702,16 @@ impl Building {
         let is_road = k.medium == Medium::Road;
         // A road is bettered where it lies before a new one is cut (design page 8).
         let as_it_lies = if is_road && !roads::is_own_line(k) { self.where_it_lies(look, town, kind, &rate, ends[0], ends[1], case) } else { None };
-        let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone()).ok());
+        let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone(), loads).ok());
         let afresh = found.and_then(|line| {
             let mut also = also;
+            // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
+            let mut dry: Option<Loads> = None;
             if k.medium == Medium::Canal {
                 match water::feeder(look, town, &line, tonnes / 365.0) {
                     Feeds::NotNeeded => {}
                     Feeds::Lake(dam) => also.push(*dam),
-                    // Without water at the top it would lie dry from June to September.
-                    Feeds::Dry => return Err(EndOfIt::NoWater),
+                    Feeds::Dry => dry = Some(loads.no_more_than(look.ways.water_for(&line).unwrap_or(0.0) * 365.0)),
                 }
             }
             // A road is laid only where there is none as good. The rest of the journey goes over
@@ -725,7 +726,9 @@ impl Building {
                 for i in 0..2 { new.pays[i] += held[i] * among_km; }
                 new.hours += rate.hours_among * among_km;
             }
-            draw_up(line, new, also)
+            let leg = draw_up(line, new, also, dry.as_ref().unwrap_or(loads))?;
+            if dry.is_some() && self.hope(look, town, leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth() < leg.cost { return Err(EndOfIt::NoWater); }
+            Ok(leg)
         });
         let leaves = |l: &Leg| self.hope(look, town, l.a_year, l.weeks).worth() - l.cost;
         match (as_it_lies, afresh) {
@@ -900,7 +903,8 @@ pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Op
     let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], traffic::case(look, &me.traffic, towns[0], towns[1])?);
     let new = as_laid(look, p.town, k, &rate, line, *spots, ends, case.hour, rest_of_the_way(look, k, line, *spots));
     let km = line.length_m / 1000.0;
-    let t = traffic::takings(look, &case, new, km, &loads);
+    let water = if p.also.iter().any(|a| a.lake.is_some()) { None } else { look.ways.water_for(line) };
+    let t = traffic::takings(look, &case, new, km, &loads.no_more_than(water.map_or(f64::INFINITY, |t| t * 365.0)));
     let left = |i: usize| (case.now[i] - new.pays[i] - t.toll[i] * km).max(0.0);
     Some((t.tolls, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
 }

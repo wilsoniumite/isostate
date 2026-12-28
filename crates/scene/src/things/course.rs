@@ -301,7 +301,7 @@ impl Course {
             while j + 1 < real.len() && (real[j + 1].from_m - real[j].to_m) as f64 <= FLIGHT_M { j += 1; }
             let (a, b) = (real[i].from_m as f64, real[j].to_m as f64);
             let (from, to) = (self.natural_level((a - 5.0).max(0.0)), self.natural_level((b + 5.0).min(self.long)));
-            let count = ((j - i + 1) as f64).min(given::LOCKS.value).max(1.0) as usize;
+            let count = ((j - i + 1) as f64).min(given::LOCKS.value.max(((to - from).abs() as f64 / given::LOCK_LIFTS_M.value).ceil())).max(1.0) as usize;
             let room = (b - a).max(50.0) / count as f64;
             let half = (room * 0.42).clamp(14.0, 34.0);
             let middle = (a + b) / 2.0;

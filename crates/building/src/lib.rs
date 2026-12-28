@@ -209,6 +209,8 @@ pub struct CompanyTold {
     pub standing: Standing,
     /// Pounds asked for, at the least before anything begins, and that have come.
     pub list: Option<(f64, f64, f64)>,
+    /// Pounds a year that it should bring after its upkeep, and that those along it gain beside; and what both are worth to its owners today.
+    pub brings: [f64; 3],
     pub bill: f64,
     pub spent: f64,
     pub done: f64,
@@ -278,6 +280,7 @@ impl Building {
                 since: c.since,
                 standing: c.standing,
                 list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
+                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners(look)]),
                 bill: p.map_or(c.next.as_ref().map_or(0.0, |l| l.cost), |p| p.bill),
                 spent: p.map_or(0.0, |p| p.spent.to_f64()),
                 done: p.map_or(0.0, |p| p.share_done()),

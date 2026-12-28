@@ -228,6 +228,7 @@ struct Load {
 /// Everything that goes between two towns, and everything that would if a tonne went for less: goods that are cheap in one and dear in the other. Each good is
 /// reckoned by its own price. Coal that costs a pound where it is burnt, eighty hundredths of it for the cart, becomes three times as cheap by a boat, and a beast at
 /// eight pounds hardly cheaper; as long as both stood in one sum, by the mean of what all loads are worth, no promoter ever saw what a boat is for.
+#[derive(Clone)]
 pub struct Loads {
     goods: Vec<Load>,
     /// What is burnt at either end ([`fires`]).
@@ -239,6 +240,8 @@ pub struct Loads {
     /// Of what a place uses, the part that would come from a cheaper one; and how strongly trade grows by the price at the door.
     share: f64,
     bends: f64,
+    /// Tonnes a year that the way itself lets pass, however little they pay: a canal takes no more boats than the water at its top will lock through.
+    most: f64,
 }
 
 /// What people would pay for a thing that nobody has there: what those offered who went without, or
@@ -309,17 +312,20 @@ impl Loads {
             goods.push(Load { good: id, goes, cheap: cheap / weighs, gap: gap.max(0.0), dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, vain: vain * weighs * 12.0, holds, to_b });
         }
         let known: f64 = goods.iter().map(|l| l.goes).sum();
-        Loads { goods, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS) }
+        Loads { goods, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY }
     }
 
+    /// The same on a way that lets no more tonnes pass in a year than so many.
+    pub fn no_more_than(&self, most: f64) -> Loads { Loads { most, ..self.clone() } }
+
     /// Of what goes now nobody knows more than how much it is and what a tonne of it is worth.
-    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS) } }
+    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY } }
 
     /// Tonnes a year that go for so much.
     pub fn at(&self, pays: f64) -> f64 {
         if pays >= self.now { return 0.0; }
         let [passes, worth] = self.passing;
-        passes * maths::pow((worth + self.now) / (worth + pays).max(1e-9), self.bends) + self.goods.iter().map(|l| self.of(l, pays)).sum::<f64>()
+        (passes * maths::pow((worth + self.now) / (worth + pays).max(1e-9), self.bends) + self.goods.iter().map(|l| self.of(l, pays)).sum::<f64>()).min(self.most)
     }
 
     /// The same of one good.

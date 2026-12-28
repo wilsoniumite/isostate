@@ -655,7 +655,9 @@ fn standing(world: &World, setup: &Setup) {
         let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km());
         let why = world.why_laid(id).map(|w| if w.word == Word::new("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
         let ropes: Vec<String> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).map(|p| { let at = l.line.at((p.from_m + p.to_m) as f64 / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; a rope of {:.0} m, {:.0} m up, at {:.2},{:.2}", p.to_m - p.from_m, p.high_m, at.0, at.1) }).collect();
-        let why = format!("{}{why}", ropes.concat());
+        let locks: Vec<f32> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Lock).map(|p| p.high_m).collect();
+        let locks = if locks.is_empty() { String::new() } else { format!("; {} locks, {:.0} m in all, the highest of {:.1} m", locks.len(), locks.iter().sum::<f32>(), locks.iter().copied().fold(0.0, f32::max)) };
+        let why = format!("{locks}{}{why}", ropes.concat());
         println!(
             "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}{why}",
             written(world.today()), id.0, l.length_m / 1000.0, end(l.ends[0]), end(l.ends[1]), super::follow::called(world, setup, l.owner), written(l.opened),
@@ -678,7 +680,7 @@ fn founded(world: &World, setup: &Setup) {
     for c in world.way_companies_stand() {
         let towns = c.towns.map_or("-".to_string(), |t| t.map(|t| board.towns[t].name.clone()).join(" to "));
         let list = c.list.map_or(String::new(), |(wants, least, came)| format!("; list {} / {} / {}", n(wants), n(least), n(came)));
-        println!("  {:<12} {towns:<28} since {} {:?} {}{list}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
+        println!("  {:<12} {towns:<28} since {} {:?} {}{list}; brings {} and {} beside, worth {}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.brings[0]), n(c.brings[1]), n(c.brings[2]), n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
     }
 }
 
