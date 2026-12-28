@@ -91,7 +91,6 @@ mod sums;
 mod taking;
 mod trust;
 pub mod unmade;
-mod usual;
 mod ventures;
 mod water;
 mod week;
@@ -104,7 +103,6 @@ pub use open::{Usual, among_the_houses, of_an_age};
 pub use came::Promised;
 pub use dug_of_old::{Bonanza, dug_of_old};
 pub use memory::{Daring, Origin, Working};
-pub use usual::OldYear;
 pub use ventures::Venture;
 pub use water::{Valley, valleys};
 
@@ -115,6 +113,19 @@ use board::{Board, Call, Card, Done, EditWhat, Halt, Look, Night, Opening, Part,
 use memory::{Firm, Workplace};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+
+/// What the plan of a first day (`first_day`) asks of works, since it has no rules of its own: how they reckon, where ore is found and how deep an
+/// old pit is, what water turns, and how far a new way has got among those who could go it.
+pub mod plan {
+    pub use crate::given::{FIRST_BUDGET, FIRST_FULL, HARDLY, SHARPLY, WINDS};
+    pub use crate::memory::{of, put, quick};
+    pub use crate::mine::{Workings, after_years, tonnes};
+    pub use crate::open::{Outcrop, ore_in_reach};
+    pub use crate::prospect::ore_near;
+    pub use crate::sums::{fires, good_line, known, plant_of};
+    pub use crate::taking::{gone_over, ideas_of};
+    pub use crate::water::{Fall, fall_for, is_dam};
+}
 
 /// What an answer is an answer to: a kind, and which line, mending or plan is meant.
 pub(crate) mod tag {

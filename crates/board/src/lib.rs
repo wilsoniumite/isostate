@@ -106,6 +106,24 @@ impl Look<'_> {
     }
 }
 
+/// The [`Look`] of whoever holds all of it in fields of these names. Lent out piece by piece, so that whatever else he holds can be changed
+/// while it is out.
+#[macro_export]
+macro_rules! look {
+    ($w:ident) => {
+        $crate::Look {
+            day: $w.day,
+            facts: &*$w.facts,
+            givens: &$w.givens,
+            board: &$w.board,
+            books: &$w.books,
+            land: &$w.land,
+            ways: &$w.ways,
+            chance: base::Chance::new($w.seed),
+        }
+    };
+}
+
 /// A look without the board, for the time when the board is being written.
 #[derive(Clone, Copy)]
 pub struct Night<'a> {

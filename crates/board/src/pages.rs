@@ -201,6 +201,27 @@ fn goes<'a>(usual: Option<&'a Table<TownId, Option<Route>>>, today: Option<&'a [
 }
 
 impl Board {
+    /// What somebody is known by for good, for asking their luck.
+    ///
+    /// Numbers are given in the order in which things begin, so one more works founded in one
+    /// history moves the numbers of all that begin after it there. Their keys stay the same, and
+    /// two histories part no faster than what parted them.
+    pub fn key_of(&self, party: Party) -> Key {
+        let known = match party {
+            Party::Group(id) => self.groups.get(id).map(|g| g.key),
+            Party::Works(id) => self.works.get(id).map(|w| w.key),
+            Party::Firm(id) => self.firms.get(id).map(|f| f.key),
+            Party::Bank(id) => self.banks.get(id).map(|b| b.key),
+            Party::Project(id) => self.projects.get(id).map(|p| p.key),
+            // A town's farms and its council go by the town, each under a number of its own.
+            Party::Farms(town) => self.towns.get(town).map(|t| t.key.and(1)),
+            Party::Council(town) => self.towns.get(town).map(|t| t.key.and(2)),
+            Party::Merchant(_) | Party::State | Party::Hand | Party::Nobody => None,
+        };
+        // Merchants have no page, and whoever began today has no line yet, or an empty one.
+        known.filter(|key| *key != Key::default()).unwrap_or_else(|| books::key_of_party(party))
+    }
+
     /// Since when somebody is no more, if he is not: a family that died out or moved in with another, a works that was given up, a house of merchants, a
     /// building site that is finished. What he had and owed is seen to from that day on (`world::over`).
     pub fn gone_since(&self, who: Party) -> Option<Day> {

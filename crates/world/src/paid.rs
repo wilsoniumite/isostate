@@ -7,7 +7,7 @@
 //! falls out.
 
 use base::*;
-use board::{Board, GroupLine, LivesOn, PaidLine, Who};
+use board::{GroupLine, LivesOn, PaidLine, Who};
 use books::Why;
 use serde::{Deserialize, Serialize};
 
@@ -95,27 +95,6 @@ impl Crowd {
             Party::Hand => Who::Hand,
         }
     }
-}
-
-/// What somebody is known by for good, for asking their luck.
-///
-/// Numbers are given in the order in which things begin, so one more works founded in one
-/// history moves the numbers of all that begin after it there. Their keys stay the same, and
-/// two histories part no faster than what parted them.
-pub(crate) fn key_of(board: &Board, party: Party) -> Key {
-    let known = match party {
-        Party::Group(id) => board.groups.get(id).map(|g| g.key),
-        Party::Works(id) => board.works.get(id).map(|w| w.key),
-        Party::Firm(id) => board.firms.get(id).map(|f| f.key),
-        Party::Bank(id) => board.banks.get(id).map(|b| b.key),
-        Party::Project(id) => board.projects.get(id).map(|p| p.key),
-        // A town's farms and its council go by the town, each under a number of its own.
-        Party::Farms(town) => board.towns.get(town).map(|t| t.key.and(1)),
-        Party::Council(town) => board.towns.get(town).map(|t| t.key.and(2)),
-        Party::Merchant(_) | Party::State | Party::Hand | Party::Nobody => None,
-    };
-    // Merchants have no page, and whoever began today has no line yet, or an empty one.
-    known.filter(|key| *key != Key::default()).unwrap_or_else(|| books::key_of_party(party))
 }
 
 /// Coin of the last thirty days, by reason, payer and payee.

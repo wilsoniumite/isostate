@@ -1,7 +1,7 @@
 //! The old country on its first day: which works stand in which town.
 //!
 //! How much of everything is made in a usual year, where and by which way, is said by the one plan
-//! of the first day (`usual`, [`board::TownYear`]). Here it becomes smithies, mills and pits, each
+//! of the first day (`first_day`, [`board::TownYear`]). Here it becomes smithies, mills and pits, each
 //! as busy as the plan has it, with coin and stock for its first weeks. What the plan leaves to be
 //! made at home is made at home (`people`).
 //!
@@ -308,12 +308,12 @@ fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: C
 
 /// A place in the old country where ore comes to the surface, and the town it is nearest to.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub lode: Working }
+pub struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub lode: Working }
 
 /// Ore that the old country can get at: of every bed the spot nearest to each town at which a spade gets
 /// at it, or else the one where it lies least deep. Anybody can see who walks about what shows; of what
 /// does not a country knows only where somebody has bored ([`board::Past::found`]).
-pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
+pub fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     let (old, lands) = (mine::Workings::of_old(opening), look.land.large_lands());
     let mut out = Vec::new();
     for (bed, lode) in look.land.beds.iter() {
