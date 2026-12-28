@@ -36,7 +36,9 @@ cost beside the first day; coin and notes a head; works that stand and what they
   --out FILE          the table is written there after each column, and is not only printed at the end; and
                       beside it FILE.vitals.csv, a line of counts for each year (`run --out` says what that is)
   --sheet FILE        everything that was added up, year by year, for a sheet: each good with what each gave and took of it, its
-                      price, each way of making, each trade, hours
+                      price, each way of making, each trade, hours; and of each thing made at home the hours that were meant
+                      for it, that were worked, and that were not since they pay less than rest, since nobody buys and for
+                      want of stuff, and who worked them: people of villages and farms, and people who live by the land
   --goods N           at each column: the N goods of which homes use most, each by itself (default 40)
   --ways N            at each column: the N things of which most is made, and which share by which way (default 40)
   --works N           at each column: the N trades with most works: how many, what they could do, wish and do (default 40)
@@ -96,6 +98,9 @@ struct Sums {
     home: BTreeMap<&'static str, f64>,
     /// By way of making: runs a year at benches and in works, and hours of them.
     ways: BTreeMap<(RecipeId, bool), [f64; 2]>,
+    /// By what is made at a bench at home, hours a year: meant for it; worked; not worked since rest is worth more, since no more of it is sold, and for want
+    /// of stuff; and of those worked, the hours of people who sleep in villages and on farms, and those of people who live by the land.
+    seats: BTreeMap<GoodId, [f64; 7]>,
     /// Of works by what they make: how many stand, runs that they could do, wish and do in a year in pounds, hours hired, and
     /// how many are held up by what.
     works: BTreeMap<GoodId, Trade>,
@@ -129,6 +134,7 @@ impl Sums {
         for (k, b) in &o.hours { *self.hours.entry(k).or_default() += b; }
         for (k, b) in &o.home { *self.home.entry(k).or_default() += b; }
         for (k, b) in &o.ways { let a = self.ways.entry(*k).or_default(); (a[0], a[1]) = (a[0] + b[0], a[1] + b[1]); }
+        for (k, b) in &o.seats { let a = self.seats.entry(*k).or_default(); for (a, b) in a.iter_mut().zip(b) { *a += b; } }
         for (k, b) in &o.works { let a = self.works.entry(*k).or_default(); for (a, b) in a.all_mut().into_iter().zip(b.all()) { *a += b; } }
         self.wages = [self.wages[0] + o.wages[0], self.wages[1] + o.wages[1]];
     }
@@ -151,6 +157,7 @@ impl Sums {
         for (k, h) in &self.hours { out += &format!("{year}\thours\t{k}\t{:e}\n", h / m); }
         for (k, h) in &self.home { out += &format!("{year}\thome\t{k}\t{:e}\n", h / m); }
         for ((r, home), x) in &self.ways { let r = &facts.recipes[*r]; out += &format!("{year}\tway\t{}\t{}\t{}\t{:e}\t{:e}\n", facts.goods[r.main()].name, r.name, if *home { "bench" } else { "works" }, x[0] / m, x[1] / m); }
+        for (g, x) in &self.seats { out += &format!("{year}\tbench\t{}\t{}\n", facts.goods[*g].name, x.map(|x| format!("{:e}", x / m)).join("\t")); }
         for (g, t) in &self.works { out += &format!("{year}\ttrade\t{}\t{}\n", facts.goods[*g].name, t.all().map(|x| format!("{:e}", x / m)).join("\t")); }
         out
     }
@@ -208,6 +215,12 @@ impl Sums {
             self.wages = [self.wages[0] + h * wage.to_f64(), self.wages[1] + h];
         }
         for s in world.seats() {
+            if let Some(g) = s.makes {
+                let far = board.groups.get(s.group).map_or(0.0, |g| 1.0 - g.inside as f64);
+                let land = f64::from(u8::from(s.lives == board::LivesOn::Land));
+                let row = self.seats.entry(g).or_default();
+                for (a, b) in row.iter_mut().zip([s.meant, s.worked, s.rests, s.buyers, s.stuff, s.worked * far, s.worked * land]) { *a += b * 52.0; }
+            }
             let Some(r) = s.recipe else { continue };
             let hours: f64 = facts.recipes[r].hours.iter().map(|h| h.hours).sum();
             let row = self.ways.entry((r, true)).or_default();
