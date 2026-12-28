@@ -124,6 +124,10 @@ impl Works {
         let eye = Eye { all: self, look, mind, coin, asks: Some(asks), luck: look.luck(key, "who would be the first"), but: None, unheard: Vec::new(), hoped: Vec::new(), itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
         let plain = buyers(self, look, &mind, &home.towns, good, None);
         let of_new = if plain.best() > 0.0 { vec![plain] } else { who_would(self, look, &mind, &home.towns, good) };
+        // A founder looks at some lodes of all that are known here, whichever catch his eye. So each way of digging is asked of those that it could dig.
+        let over: Vec<(Place, Vec<RecipeId>)> = if facts.find.made_by[good].iter().all(|r| facts.recipes[*r].digs.is_none()) { Vec::new() } else {
+            lodes_of(self, look, good, &home.towns).iter().filter_map(|(bed, t, at)| Place::over(self, look, *t, *bed, *at)).map(|p| { let ways = p.lode.as_ref().map_or(Vec::new(), |l| mine::ways_to_dig(look, p.town, l).into_iter().map(|w| w.0).collect()); (p, ways) }).collect()
+        };
         for recipe in facts.find.made_by[good].iter().copied() {
             let r = &facts.recipes[recipe];
             if r.main() != good || r.at_home && r.digs.is_none() { continue; }
@@ -138,9 +142,7 @@ impl Works {
                 out.push(Way { kind, recipe, stops: "not known".into(), says: ideas.join(", ") });
                 continue;
             }
-            let places: Vec<Place> = if r.digs.is_some() {
-                lodes_of(self, look, good, &home.towns).iter().take(3).filter_map(|(bed, t, at)| Place::over(self, look, *t, *bed, *at)).filter(|p| p.lode.as_ref().is_some_and(|l| mine::ways_to_dig(look, p.town, l).iter().any(|w| w.0 == recipe))).collect()
-            } else { vec![home.clone()] };
+            let places: Vec<Place> = if r.digs.is_some() { over.iter().filter(|p| p.1.contains(&recipe)).take(3).map(|p| p.0.clone()).collect() } else { vec![home.clone()] };
             if places.is_empty() { out.push(Way { kind, recipe, stops: "no ore in reach".into(), says: String::new() }); continue; }
             if of_new.iter().all(|b| b.best() <= 0.0) { out.push(Way { kind, recipe, stops: "nobody seems to want it".into(), says: String::new() }); continue; }
             for place in &places {
