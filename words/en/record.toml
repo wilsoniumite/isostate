@@ -849,7 +849,7 @@
 "record.many.failed" = "{1} debtors in {0} couldn't pay. Their lenders lost {2}"
 "record.many.merchants_ended" = "{1} dealers in {0} closed or went bankrupt"
 "record.many.merchants_began" = "{1} dealers set up in {0}"
-"record.died.year" = "Hunger took {0} lives in {2}, {1} of all deaths"
+"record.died.year" = "Hunger and want took {0} lives in {2}, {1} of all deaths"
 "record.left.town" = "{1} more people left {0} this year than came, {2} of its people"
 "record.left.to" = "Most of them went to {0}"
 "record.left.region" = "{0} people left the country by ship this year, {1} of all"
