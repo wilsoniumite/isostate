@@ -316,9 +316,10 @@ fn wish(bid: &Bid) -> i64 {
 ///
 /// Only what he would use up himself. A merchant who has the only plaster in town and would buy more of it at half his price lacks none.
 fn only_his_own(out: &mut Meeting, asks: &[Ask], bids: &[Bid]) {
-    let mut offered = asks.iter().filter(|a| a.amount.0 > 0).map(|a| a.who);
-    let Some(who) = offered.next() else { return };
-    if offered.any(|other| other != who) { return; }
+    let mut offered = asks.iter().filter(|a| a.amount.0 > 0);
+    // Goods alone lie in a store.
+    let Some(who) = offered.next().filter(|a| a.store.is_some()).map(|a| a.who) else { return };
+    if offered.any(|a| a.who != who) { return; }
     let his = bids.iter().filter(|b| b.who == who && b.is_to_use()).map(|b| (wish(b), b.is_to_keep())).filter(|b| b.0 > 0);
     let (lacks, to_keep) = his.fold((0i64, 0i64), |(all, keeps), (much, keep)| (all.saturating_add(much), keeps.saturating_add(if keep { much } else { 0 })));
     if lacks <= 0 { return; }
@@ -852,7 +853,7 @@ mod tests {
     #[test]
     fn nobody_sells_to_himself() {
         let bids = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::NO_TRUST)];
-        let own = Ask { who: bids[0].who, ..ask(1, 0.5, 7000.0) };
+        let own = Ask { who: bids[0].who, store: Some(StoreId(1)), ..ask(1, 0.5, 7000.0) };
         let deals = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::TO_SELL)];
         assert_eq!(meet(std::slice::from_ref(&own), &deals, OnTrust::default(), Chance::new(7)).short, Amount::NONE);
         for (asks, short) in [(vec![own.clone()], 3.0), (vec![own, ask(2, 0.5, 7000.0)], 0.0)] {
