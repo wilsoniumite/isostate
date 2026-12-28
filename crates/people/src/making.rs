@@ -248,6 +248,8 @@ impl Bench {
         self.needs.iter().for_each(|n| self.goods.puts(n.0));
         self.steps.iter().flat_map(|s| &s.gives).for_each(|g| self.goods.puts(g.0));
     }
+    /// What may lie beside it that is not for sale: the wool that was bought for it, and the yarn that was spun of it.
+    fn lies_there(&self) -> Vec<GoodId> { self.needs.iter().map(|n| n.0).chain(self.steps.iter().skip(1).flat_map(|s| s.gives.iter().map(|g| g.0))).collect() }
     /// Does it take this for what it makes?
     pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
     /// Stuff of a kind that it means to have beside it: until the next market day, and what it keeps beyond that.
@@ -989,9 +991,8 @@ fn thinks_over(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
     let ways = |b: &Bench| b.steps.iter().map(|s| s.recipe).collect::<Vec<_>>();
     if ways(&new) == ways(b) || new.pays(ctx, town) * craft.had <= b.expects().max(rest(town.times.rest, g)) * (1.0 + ctx.given(&BEARS)) { return; }
     let b = &mut g.benches[n];
-    // Yarn that he spun himself and has no use for now is sold, and so is wool.
-    let had: Vec<GoodId> = std::mem::replace(&mut b.needs, new.needs).into_iter().map(|n| n.0).chain(b.steps.iter().skip(1).flat_map(|s| s.gives.iter().map(|g| g.0))).collect();
-    (b.steps, b.lays, b.run_hours, b.in_a_run) = (new.steps, new.lays, new.run_hours, new.in_a_run);
+    let had = b.lies_there();
+    (b.steps, b.needs, b.lays, b.run_hours, b.in_a_run) = (new.steps, new.needs, new.lays, new.run_hours, new.in_a_run);
     sells_off(ctx, town, g, n, had);
 }
 
@@ -1127,11 +1128,11 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
 /// The last of them have left a bench. What lies there is still to be sold, and stuff that was laid in for it and
 /// is of no use now, neither at another bench nor in the house.
 fn close(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
-    let needs = std::mem::take(&mut g.benches[n].needs);
-    g.benches[n].lays.clear();
-    g.benches[n].steps.clear();
-    g.benches[n].outs.retain(|o| o.stock.is_some());
-    sells_off(ctx, town, g, n, needs.into_iter().map(|n| n.0).collect());
+    let b = &mut g.benches[n];
+    let had = b.lies_there();
+    (b.steps, b.needs, b.lays) = (Vec::new(), Vec::new(), Vec::new());
+    b.outs.retain(|o| o.stock.is_some());
+    sells_off(ctx, town, g, n, had);
 }
 
 /// Offers what lies there of these for sale that is of no use to anybody in the house.
