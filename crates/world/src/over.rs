@@ -50,12 +50,12 @@ pub(crate) fn see_off(world: &World) -> Tray {
             for act in look.books.winds_up(who, after, late, look.day) {
                 if look.day - since < GRACE && matches!(act, BookAct::Close { .. }) { continue; }
                 // Whoever has to let go of a claim is told what he has lost. A bank hears it by the number under which it lets go of a debt itself.
-                if let BookAct::WriteOff { deal, .. } = act {
+                if let BookAct::WriteOff { deal, coin } = act {
                     let d = look.books.deal(deal);
                     let bank = matches!(d.to, Party::Bank(_));
                     match d.terms {
-                        Terms::Trust { owed, .. } => tray.call(Call::NotPaid { who, to: d.to, lost: owed, lent: None }),
-                        Terms::Loan { owed, kind, .. } if !bank => tray.call(Call::NotPaid { who, to: d.to, lost: owed, lent: Some(kind) }),
+                        Terms::Trust { owed, .. } => tray.call(Call::NotPaid { who, to: d.to, lost: owed.min(coin), lent: None }),
+                        Terms::Loan { owed, kind, .. } if !bank => tray.call(Call::NotPaid { who, to: d.to, lost: owed.min(coin), lent: Some(kind) }),
                         _ => {}
                     }
                     if bank {

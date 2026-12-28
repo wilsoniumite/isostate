@@ -349,7 +349,7 @@ fn notes_go_round() -> Result<String, String> {
 /// their bills is made out, and some who owe one another in a ring. No world: only the books, asked once a week what is to be done. Nobody loses anything as long as
 /// whoever owes it has a penny, what is over is with the families, no coin comes or goes, and within a year and a day and some weeks nothing of the eight is left.
 fn over_and_gone() -> Result<String, String> {
-    use world::books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Deal, Terms};
+    use world::books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Deal, Terms, Why};
     let facts = &work_out(&mut Args::new(Vec::new()))?.catalogue;
     let mut b = Books::new(facts);
     let luck = Chance::new(NUMBER).why("over and gone");
@@ -372,6 +372,10 @@ fn over_and_gone() -> Result<String, String> {
         let owed = Coin((luck.why("how much").below(30 * ONE as u64) + 1) as i64);
         b.act(BookAct::Agree(deal(k, house(from as u32), desks[from][1], house(to as u32), desks[to][1], Terms::Trust { owed, good: GoodId(0), backs: Vec::new() }, Some(Day(20 + luck.why("when").below(150) as i32)))), Day(0));
     }
+    // One of them has a hundred pounds at a bank that has lent out all but forty.
+    let (bank, till) = (Party::Bank(BankId(0)), b.open_purse(Party::Bank(BankId(0)), TownId(0)));
+    b.act(BookAct::Agree(deal(500, bank, till, house(1), desks[1][0], Terms::Savings { owed: Coin(100 * ONE) }, None)), Day(0));
+    b.act(BookAct::Pay { from: till, to: desks[11][0], most: Coin(60 * ONE), why: Why::Lent }, Day(0));
     let coin = |b: &Books| -> i64 { b.purses().map(|p| p.1.coin.0).sum() };
     let (all, ended) = (coin(&b), Day(60));
     let (mut last, mut lost, mut rest) = (ended, 0i64, Coin::NONE);

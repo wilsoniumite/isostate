@@ -17,6 +17,7 @@
 //! (`banks`). That is given [`A_YEAR_AND_A_DAY`]. What is still owed after it is lost.
 
 use crate::act::{can_pay, finish, link, owe, owed, paid_off, same, shut, unlink, write};
+use crate::notes::means;
 use crate::{BookAct, Books, Rank, Terms, Why, deal};
 use base::*;
 
@@ -62,8 +63,12 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
     for id in b.is_owed(who) {
         let d = &b.deals[id];
         match d.terms {
-            // What lies at a bank comes home, as far as its till goes. It is counted with what the purse can pay.
-            Terms::Savings { .. } if !shut(b, id) => acts.push(BookAct::End { deal: id }),
+            // What lies at a bank comes home. As far as its till goes it is counted with what the purse can pay, and the rest is a claim like others.
+            Terms::Savings { owed } if !shut(b, id) => {
+                acts.push(BookAct::End { deal: id });
+                let left = owed.0 - means(b, d.from_purse).clamp(0, owed.0);
+                if left > 0 { claims.push(Claim { id, by: d.from, left, comes: true }); }
+            }
             Terms::Savings { owed } | Terms::Loan { owed, .. } => claims.push(Claim { id, by: d.from, left: owed.0, comes: false }),
             Terms::Trust { owed, .. } => claims.push(Claim { id, by: d.from, left: owed.0, comes: d.behind.is_none() }),
             _ => {}
@@ -114,7 +119,7 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
             }
         }
         // What is left of him goes its way when nobody has a claim on it any more, the next time that this is asked.
-        if late { acts.extend(debts.iter().filter(|d| d.left > 0).map(|d| BookAct::WriteOff { deal: d.id, coin: Coin(i64::MAX / 4) })); }
+        if late { acts.extend(debts.iter().filter(|d| d.left > 0).map(|d| BookAct::WriteOff { deal: d.id, coin: Coin(d.left) })); }
         return acts;
     }
 
