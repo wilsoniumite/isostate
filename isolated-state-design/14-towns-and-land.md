@@ -147,7 +147,8 @@ The beasts, ricks and corn of all families are still fed and threshed in one sum
 - **Ground** that stands full goes to those who can pay for what is on it. What a family owns and cannot work any longer it lets.
 - **Who leaves** the land, to another trade, another town or his rest, is paid by those of his who stay, as far as they have coin beyond their drawers. What they cannot pay
   for he keeps, if he stays in the town.
-- **Children** have their portion when they leave: a field and a cow if they farm there too, coin if they do not. So the one who stays pays out the others.
+- **Children** have their portion when they leave: a field and a cow if they farm there too, coin if they do not. So the one who stays pays out the others. A child who stays on the land has a farm there
+  as long as each couple of those who stay would have what a home can live from; the others hire out. So land that is handed down can run out.
 - **Who comes** (`people/farms.rs`) needs the price of the beasts and seed of five hectares. He weighs it once a year like any other trade, by what he would have there as a
   beginner. Whoever has nothing works for a farmer, or goes out to land where nobody is.
 
