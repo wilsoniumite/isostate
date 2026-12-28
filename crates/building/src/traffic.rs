@@ -221,15 +221,17 @@ struct Load {
     good: GoodId,
     /// Tonnes a year that go now.
     goes: f64,
+    /// What a tonne costs where it is cheap.
+    cheap: f64,
     /// Pounds a tonne between the two prices, as far as a fare keeps them apart, and the price where it is dear.
     gap: f64,
     dear: f64,
     /// Tonnes a year used there, and those that are asked for there in vain because it comes by a line alone.
     uses: f64,
     vain: f64,
-    /// Tonnes a year of it that would do the work of the fuels that are burnt there now, and what those cost for as much heat.
-    heats: f64,
-    heat: f64,
+    /// Megajoules in a tonne of it, if it is a fuel; and whether it is the second of the two towns where it is dear.
+    holds: f64,
+    to_b: bool,
 }
 
 /// Everything that goes between two towns, and everything that would if a tonne went for less: goods that are cheap in one and dear in the other. Each good is
@@ -237,6 +239,8 @@ struct Load {
 /// eight pounds hardly cheaper; as long as both stood in one sum, by the mean of what all loads are worth, no promoter ever saw what a boat is for.
 pub struct Loads {
     goods: Vec<Load>,
+    /// What is burnt at either end ([`fires`]).
+    burnt: [Vec<(GoodId, f64, f64)>; 2],
     /// Tonnes that pass here from elsewhere, and pounds that one of them is worth.
     passing: [f64; 2],
     /// What a tonne pays now.
@@ -254,22 +258,22 @@ fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.turned_away.map
 /// railway.
 fn usual(l: &board::WareLine) -> Option<Price> { l.going.or(l.slow).filter(|_| l.price.is_some()) }
 
-/// What is sold to be burnt, with the megajoules in a tonne of it: what homes burn, and what is dug and burns. Timber burns too, and is bought for beams.
+/// What is sold for its heat alone, with the megajoules in a tonne of it: what warms a room and does nothing else for anybody, and what is dug and burns. Timber burns
+/// too, and is bought for beams; and oil for a lamp costs forty times what its heat would.
 fn is_burnt(look: &Look, id: GoodId, g: &facts::Good) -> Option<f64> {
-    let b = g.burns.as_ref().filter(|_| g.weight_t > 0.0)?;
+    let b = g.burns.as_ref().filter(|_| g.weight_t > 0.0 && g.serves.len() <= 1)?;
     (!g.serves.is_empty() || look.facts.ores.iter().any(|(_, o)| o.old.is_none() && o.good == id)).then(|| b.mj / g.weight_t)
 }
 
-/// All that is burnt in a town in a year, in megajoules, and pounds that one of them costs there.
-fn fires(look: &Look, town: TownId) -> [f64; 2] {
-    let (mut mj, mut coin) = (0.0, 0.0);
-    for (id, g) in look.facts.goods.iter() {
-        let (Some(holds), Some(line)) = (is_burnt(look, id, g), prices::line(look, town, look.facts.ware(Ware::Good(id)))) else { continue };
-        let (Some(price), used) = (usual(line), line.use_usual.to_f64() * 12.0) else { continue };
-        mj += used * g.weight_t * holds;
-        coin += used * price.to_f64();
-    }
-    [mj, if mj > 0.0 { coin / mj } else { 0.0 }]
+/// All that is burnt in a town in a year, by fuel: megajoules, and pounds that one of them costs there.
+fn fires(look: &Look, town: TownId) -> Vec<(GoodId, f64, f64)> {
+    let of = |(id, g): (GoodId, &facts::Good)| {
+        let holds = is_burnt(look, id, g)?;
+        let line = prices::line(look, town, look.facts.ware(Ware::Good(id)))?;
+        let mj = line.use_usual.to_f64() * 12.0 * g.weight_t * holds;
+        (mj > 0.0).then_some((id, mj, usual(line)?.to_f64() / (g.weight_t * holds)))
+    };
+    look.facts.goods.iter().filter_map(of).collect()
 }
 
 impl Loads {
@@ -280,7 +284,7 @@ impl Loads {
         let went = traffic.between(a, b);
         // Everybody who buys there, from the town and from the land round it.
         let heads = |t: TownId| look.board.towns.get(t).map_or(1.0, |t| (t.people + t.country).max(1) as f64);
-        let burnt = [a, b].map(|t| fires(look, t));
+        let burnt = if matches!(medium, Medium::Pipe | Medium::Wire) { Default::default() } else { [fires(look, a), fires(look, b)] };
         for (id, g) in look.facts.goods.iter() {
             if g.weight_t < 0.0 || !roads::takes(medium, g.travels) { continue; }
             let ware = look.facts.ware(Ware::Good(id));
@@ -309,21 +313,16 @@ impl Loads {
             // A gap wider than the fare is one that merchants are about to close.
             let gap = (dear - cheap) / weighs;
             let gap = if by_line { gap } else { gap.min(now) };
-            // What burns takes the place of anything else that is burnt there, by its heat.
-            let [mj, each] = burnt[usize::from(to_b)];
-            let (heats, heat) = is_burnt(look, id, g).filter(|_| !by_line).map_or((0.0, 0.0), |holds| (mj / holds - uses * weighs * 12.0, each * holds - cheap / weighs));
-            if goes <= 0.0 && (gap <= 0.0 || uses + vain <= 0.0) && (heats <= 0.0 || heat <= 0.0) { continue; }
-            goods.push(Load { good: id, goes, gap: gap.max(0.0), dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, vain: vain * weighs * 12.0, heats: heats.max(0.0), heat });
+            let holds = is_burnt(look, id, g).filter(|_| !by_line && cheap > 0.0).unwrap_or(0.0);
+            if goes <= 0.0 && (gap <= 0.0 || uses + vain <= 0.0) && holds <= 0.0 { continue; }
+            goods.push(Load { good: id, goes, cheap: cheap / weighs, gap: gap.max(0.0), dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, vain: vain * weighs * 12.0, holds, to_b });
         }
-        // Of all fuels one takes the place of the others: that by which most is saved.
-        let best = goods.iter().filter(|l| l.heats > 0.0 && l.heat > 0.0).max_by(|x, y| (x.heats * x.heat).total_cmp(&(y.heats * y.heat)).then(y.good.cmp(&x.good))).map(|l| l.good);
-        for l in &mut goods { if Some(l.good) != best { l.heats = 0.0; } }
         let known: f64 = goods.iter().map(|l| l.goes).sum();
-        Loads { goods, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS) }
+        Loads { goods, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS) }
     }
 
     /// Of what goes now nobody knows more than how much it is and what a tonne of it is worth.
-    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS) } }
+    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS) } }
 
     /// Tonnes a year that go for so much.
     pub fn at(&self, pays: f64) -> f64 {
@@ -341,7 +340,11 @@ impl Loads {
         // And what does not go yet begins to where the gap is wider than the fare.
         let part = |gap: f64, dear: f64| (2.0 * (gap - pays) / dear.max(1e-9)).clamp(0.0, 1.0) * self.share;
         let begins = if l.gap > pays { l.vain + l.uses * part(l.gap, l.dear) } else { 0.0 };
-        let burnt = if l.heat > pays { l.heats * part(l.heat, l.heat) } else { 0.0 };
+        // A fuel takes the place of whatever else is burnt there, as far as as much heat costs less. Of all that could come one does: that which gives most for its
+        // price and its way.
+        let each = |x: &Load| (x.cheap + pays) / x.holds;
+        let first = l.holds > 0.0 && self.goods.iter().filter(|x| x.holds > 0.0 && x.to_b == l.to_b && x.good != l.good).all(|x| (each(l), l.good) < (each(x), x.good));
+        let burnt = if first { self.burnt[usize::from(l.to_b)].iter().filter(|f| f.0 != l.good).map(|(_, mj, costs)| mj / l.holds * part(costs * l.holds - l.cheap, costs * l.holds)).sum() } else { 0.0 };
         grown.max(l.goes + begins) + burnt
     }
 

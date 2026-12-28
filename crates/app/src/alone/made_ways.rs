@@ -149,6 +149,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
     if !best.is_empty() {
+        fires(&world, &setup);
         for kind in &best { the_best(&world, &setup, kind, top, walk)?; }
         return stopped.map_or(Ok(()), Err);
     }
@@ -661,6 +662,23 @@ fn standing(world: &World, setup: &Setup) {
         );
     }
     if !any { println!("    none"); }
+}
+
+/// What is burnt in each town, and what as much heat costs in each fuel: a canal carries coal to where wood is dearer than coal and its way.
+fn fires(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    println!("\nWhat is burnt: pounds a tonne, pence for a gigajoule, tonnes a year used, and bought by those who use it");
+    for (town, line) in board.towns_alive() {
+        println!("  {:<16} {} people in it, {} round it", line.name, line.people, line.country);
+        for (id, g) in facts.goods.iter().filter(|(_, g)| g.burns.is_some() && g.weight_t > 0.0) {
+            let l = &board.wares[(town, facts.ware(facts::Ware::Good(id)))];
+            let (used, bought) = (l.used.to_f64() * g.weight_t * 12.0, l.use_usual.to_f64() * g.weight_t * 12.0);
+            if used + bought < 20.0 { continue; }
+            let price = l.going.or(l.slow).map(|p| p.to_f64() / g.weight_t);
+            let mj = g.burns.as_ref().map_or(1.0, |b| b.mj) / g.weight_t;
+            println!("      {:<14} {:>7} {:>7} {:>9} {:>9}", g.name, price.map_or("-".to_string(), |p| format!("{p:.2}")), price.map_or("-".to_string(), |p| format!("{:.2}", p / mj * 1000.0 * 240.0)), figures::short(Some(used as f32)), figures::short(Some(bought as f32)));
+        }
+    }
 }
 
 /// The best lines for one kind of way that anybody in the country could think of, with the sum behind each.
