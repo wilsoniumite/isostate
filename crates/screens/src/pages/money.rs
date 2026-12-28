@@ -82,17 +82,19 @@ fn whole_bar(parts: &[(String, f64)], unit: Unit) -> El<Act> { bar(parts.iter().
 fn income(c: &Ctx) -> El<Act> {
     let s = c.run.worked.money.get(c.number, 0, || work_out(c));
     let folk = people::folk(c);
-    let sources = ["people.income.wages", "people.income.sales", "people.income.rents", "people.income.shares", "people.income.relief"];
-    let made: Vec<(String, f64)> = sources.iter().zip(folk.from).filter(|p| p.1 > 0.0).map(|(w, n)| (w.to_string(), n)).collect();
+    // Each has its ink from the list, so that the chart below has the same.
+    let made: Vec<(String, f64)> = people::SOURCES.iter().zip(folk.from).map(|(w, n)| (w.0.to_string(), n)).filter(|p| p.1 > 0.0 || p.0 != "people.income.dividend").collect();
     let town = c.town();
     let mut out = vec![term(match town { Some(t) => c.say(&Said::new("money.of_town").with(Arg::Town(t))), None => c.w("money.made") }, TextLook::Heading, tip("money.made")), whole_bar(&made, Unit::PoundsAYear)];
     out.extend(legend(c, &made, Unit::PoundsAYear));
     // How the shares have moved, laid on one another.
     let at = town.map_or(At::Region, At::Town);
     let mut g = graph(c, Vec::new(), c.run.span, false);
-    for (i, k) in ["income_wages", "income_business", "income_rent", "income_shares", "income_relief"].iter().enumerate() {
+    for (i, (word, k)) in people::SOURCES.iter().enumerate() {
         let Some(f) = c.figure(&[*k], at) else { continue };
-        g.lines.push(ui::GraphLine { name: c.w(sources[i]), points: (*c.line(f)).clone(), colour: inks::part(i), dashed: false, faint: false, wide: 1.0 });
+        // Where no law ever shared the rent out there is nothing to show of it.
+        if *k == "income_dividend" && c.line(f).iter().all(|p| p.1.is_none_or(|v| v <= 0.0)) { continue; }
+        g.lines.push(ui::GraphLine { name: c.w(word), points: (*c.drawn(f, c.run.span)).clone(), colour: inks::part(i), dashed: false, faint: false, wide: 1.0 });
     }
     if !g.lines.is_empty() {
         g.stacked = true;

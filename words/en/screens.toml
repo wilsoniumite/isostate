@@ -1494,6 +1494,8 @@
 "tip.why.tax" = "By the law in force."
 "why.relief" = "Relief"
 "tip.why.relief" = "For those who cannot buy what they need."
+"why.dividend" = "Land dividend"
+"tip.why.dividend" = "The rent of the land, shared out by the law in equal parts to everybody, rich or poor."
 "why.pension" = "Pensions"
 "tip.why.pension" = "For the old."
 "why.public_pay" = "Public pay"

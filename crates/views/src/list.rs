@@ -182,7 +182,7 @@ const ALSO: &[(&str, &[&str])] = &[
     ("growth", &["births", "deaths"]),
     ("moving", &["moved", "departures", "settlers"]),
     ("group", &["living_people", "living_income"]),
-    ("income", &["income_wages", "income_business", "income_rent", "income_shares", "income_relief"]),
+    ("income", &["income_wages", "income_business", "income_rent", "income_shares", "income_relief", "income_dividend"]),
     ("output_head", &["output"]),
     ("works", &["works_makes", "works_hands", "works_count", "busy", "earns"]),
     ("looking", &["without_work", "hours_wanted", "at_work"]),

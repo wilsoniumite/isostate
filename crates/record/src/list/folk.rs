@@ -140,7 +140,17 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("income_business", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 1)),
     Measure::new("income_rent", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 2)),
     Measure::new("income_shares", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 3)),
-    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 4)),
+    // Pensions, relief and what kin give, without everybody's part of the rent of the ground where a law shares that out: a lord gets as much of it as a
+    // widow, so it is a line of its own and the same for each head everywhere.
+    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+        let shared = dividend(s);
+        from(s, &mut |at, v| put(at, (v - shared).max(0.0)), 4);
+    }),
+    Measure::new("income_dividend", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+        let shared = dividend(s);
+        if shared > 0.0 { towns(s, put, |_, _| Some(f64::from(shared))); }
+    })
+    .nought(),
     // ------------------------------------------------------------ by what they live on
     Measure::new("living_people", Unit::Count, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (heads(g), 0.0))).grain(Fine).nought(),
     // Of all who live in the town and round it.
@@ -162,7 +172,7 @@ pub(super) const LIST: &[Measure] = &[
         public(s, put, |l| matches!(l.to, Who::State | Who::Councils) && l.why == Why::Tax, |l| l.from);
     }),
     Measure::new("living_gets", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
-        public(s, put, |l| matches!(l.why, Why::Relief | Why::Pension), |l| l.to);
+        public(s, put, |l| matches!(l.why, Why::Relief | Why::Dividend | Why::Pension), |l| l.to);
     }),
 ];
 
@@ -195,6 +205,13 @@ fn from(s: &Sight, put: Put, source: usize) {
         }
     }
     mean_by_town(s, put, &sums);
+}
+
+/// Pounds a year that everybody has got as his part of the rent of the ground.
+fn dividend(s: &Sight) -> f32 {
+    let coin: f64 = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
+    let all: f64 = alive(s).map(|(_, g)| heads(g)).sum();
+    if all > 0.0 { (coin * MONTHS_A_YEAR / all) as f32 } else { 0.0 }
 }
 
 fn living(s: &Sight, put: Put, of: impl Fn(TownId, &LivingLine) -> Option<f64>) {

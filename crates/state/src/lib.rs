@@ -117,6 +117,9 @@ pub struct State {
     pub(crate) court: f64,
     /// Rent that belongs to everybody and has not been handed out yet. It lies in the chest.
     pub(crate) pot: Coin,
+    /// Pounds of it that were handed out in the last year, gliding like the ledger of the hall. There they stand under relief, by which the hall reckons
+    /// what goes out; the board tells them apart.
+    pub(crate) shared_out: f64,
     pub(crate) councils: Table<TownId, council::Council>,
     pub(crate) poor: Table<TownId, relief::Poor>,
     pub(crate) lacked: relief::Lacked,
@@ -170,6 +173,17 @@ pub(crate) fn ware<'a>(look: &Look<'a>, t: TownId, ware: WareId) -> Option<&'a W
 pub use chores::Pumps;
 
 impl State {
+    /// What the government paid out in the last month, for the board. Everybody's part of the rent of the ground is no relief: a lord gets the same.
+    fn spent_a_month(&self) -> Vec<(Why, Coin)> {
+        let mut all = self.hall.spent.a_month();
+        let shared = Coin::from_f64(self.shared_out / 12.0);
+        if shared.is_some() && let Some(relief) = all.iter_mut().find(|l| l.0 == Why::Relief) {
+            relief.1 = (relief.1 - shared).at_least_none();
+            all.push((Why::Dividend, shared));
+            all.retain(|l| l.1.to_f64() >= 0.01);
+        }
+        all
+    }
     /// How the water works of the towns stand, those that have one.
     pub fn pumps(&self, look: &Look) -> Vec<Pumps> { self.councils.iter().filter(|(_, c)| c.stands).filter_map(|(_, c)| chores::pumps(&c.hall, look)).collect() }
 
@@ -286,8 +300,9 @@ impl State {
             // Coin that comes from nobody is silver that was struck.
             let why = if r.from == Party::Nobody { silver.map_or(r.why, Why::Bought) } else { r.why };
             if let Some(h) = self.hall_of(r.to) { h.took.add(why, pounds); }
+            if why == Why::Dividend { self.shared_out += pounds; }
             if let Some(h) = self.hall_of(r.from) {
-                h.spent.add(why, pounds);
+                h.spent.add(if why == Why::Dividend { Why::Relief } else { why }, pounds);
                 // What it puts into its own building comes out of what was laid by for that.
                 if why == Why::Founded && r.from != Party::State { h.laid_by = (h.laid_by - pounds).max(0.0); }
             }
@@ -329,7 +344,7 @@ impl State {
             }
             if let (Ware::Loan(_), Party::State) = (look.facts.wares[t.ware], t.buyer) {
                 let rate = t.deal.and_then(|d| look.books.get_deal(d)).and_then(|d| if let Terms::Loan { rate, .. } = d.terms { Some(rate) } else { None });
-                self.told.borrowed(look, tray, t.amount.to_f64(), rate.unwrap_or_default(), self.to_lend > 0.0);
+                self.told.borrowed(look, tray, t.amount.to_f64(), rate.unwrap_or_default(), self.to_lend);
                 // What was asked for in the name of the towns is not spent on clerks.
                 let theirs = t.amount.to_f64().min(self.to_lend);
                 (self.to_lend, self.for_towns, self.hall.held) = (self.to_lend - theirs, self.for_towns + theirs, self.hall.held + theirs);
@@ -462,7 +477,7 @@ impl Part for State {
                 })
                 .sum(),
             took: self.hall.took.a_month(),
-            spent: self.hall.spent.a_month(),
+            spent: self.spent_a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
             mint: night.facts.good(services::SILVER).filter(|_| self.stands).map(|g| (g, treasury::mint_pays(night.givens, night.facts, g))),
