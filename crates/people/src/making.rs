@@ -791,8 +791,10 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
             o.ask = o.ask.max(up.min(most));
         }
     }
+    // What was sold off is gone with the last of it, also beside a bench that goes on ([`thinks_over`]): only what is made there has a place on the shelf for good.
+    let steps = &b.steps;
+    b.outs.retain(|o| o.stock.is_some() || steps.first().is_some_and(|s| s.gives.iter().any(|g| g.0 == o.good)));
     if b.steps.is_empty() {
-        b.outs.retain(|o| o.stock.is_some());
         (b.seats, b.hours, b.week, b.full, b.means, b.hopes) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     }
 }
