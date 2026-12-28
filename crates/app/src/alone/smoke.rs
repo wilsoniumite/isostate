@@ -829,13 +829,19 @@ fn own_ground() -> Result<String, String> {
     let said = format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over");
     // The law fences the commons. The cows that stood there go to whoever has the grass now, and he owes for them or has paid.
     let (law, answer) = setup.facts.laws.iter().find_map(|(id, l)| Some((id, l.answers.iter().position(|a| a.effects.iter().any(|e| e.what == "law.common" && e.to == Some(0.0)))?))).ok_or("no law fences the commons")?;
-    let owes = |w: &World| w.board().towns_alive().map(|(t, _)| w.thinks(Party::Farms(t)).into_iter().find(|x| x.0 == "small.turned").map_or(0.0, |x| (-x.1).max(0.0))).sum::<f64>();
-    let before = owes(&world);
+    // Pounds that the farms owe families for beasts, and those that the families' beasts are worth.
+    let told = |w: &World| w.board().towns_alive().flat_map(|(t, _)| w.thinks(Party::Farms(t))).fold([0.0f64; 2], |s, (what, x)| match what.as_str() { "small.turned" => [s[0] + (-x).max(0.0), s[1]], "small.worth.beasts" => [s[0], s[1] + x], _ => s });
+    let [owed, had] = told(&world);
     world.day(&[Edit { day: world.today() + 1, what: EditWhat::Law { law, answer: answer as u8 }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-    let mut most = before;
-    for _ in 0..5 { live(&mut world, 7, &setup)?; most = most.max(owes(&world)); }
-    if most <= before + 1.0 { return Err(format!("the commons are fenced, and the great farms owe nobody for the beasts that stood there: {before:.0} pounds before and {most:.0} after")); }
-    Ok(format!("{said}; when the commons are fenced the great farms owe {:.0} pounds for the beasts that stood there", most - before))
+    let (mut owes, mut have) = (owed, had);
+    for _ in 0..5 {
+        live(&mut world, 7, &setup)?;
+        let [a, b] = told(&world);
+        (owes, have) = (owes.max(a), have.min(b));
+    }
+    let (owes, lost) = (owes - owed, had - have);
+    if owes < 0.5 * lost { return Err(format!("the commons are fenced, families have {lost:.0} pounds of beasts less, and the great farms owe them {owes:.0}")); }
+    Ok(format!("{said}; when the commons are fenced they have {lost:.0} pounds of beasts less, and the great farms owe them {owes:.0}"))
 }
 
 /// What lies in all stores, ricks and lofts is as much more after two months as was reaped, milked and made, less what was sown, fed,
