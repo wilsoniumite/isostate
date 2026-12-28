@@ -237,20 +237,23 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let n = line.count.max(1) as f64;
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
     let has = line.engines(facts);
+    // All that turns a wheel and does not stand there, but for what is for sale here today; and these in any case.
+    let without = |these: &[GoodId]| -> Vec<GoodId> {
+        let sold = |g: GoodId| { let l = good_line(look, w.town, g); l.price.is_some() || l.next.is_some() };
+        facts.goods.iter().filter(|(id, g)| g.turns.is_some() && (these.contains(id) || !has.contains(id) && (!has.is_empty() || !sold(*id)))).map(|g| g.0).collect()
+    };
     let mixed = |parts: Vec<(Vec<IdeaId>, f64)>| -> Option<(RunCost, Vec<Help>)> {
         let mut all: Option<(RunCost, Vec<Help>)> = None;
         for (but, part) in parts {
             let with = |lacks: &[GoodId]| run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true, &has, lacks);
             let best = with(&[])?;
             // What he would have to turn his wheels with is one thing and what stands there another. Until the better one has come he goes on with the old one; and
-            // where there is none yet, and he has asked for it for some weeks in vain, with whatever else can be had.
+            // where there is none yet, and he has asked for it for some weeks in vain, with whatever somebody has for sale here: a horse, or hands at a crank.
             let turns = machine::engines(look, w.town, &best);
-            let new = turns.iter().find(|e| !has.contains(&e.good));
-            let instead = new.and_then(|e| {
+            let instead = turns.iter().find(|e| !has.contains(&e.good)).and_then(|e| {
                 let vain = w.shelf(e.good).is_some_and(|s| w.shelves[s].vain as f64 >= look.given(&ENGINE_IN_VAIN));
                 if has.is_empty() && !vain { return None; }
-                let others: Vec<GoodId> = facts.goods.iter().filter(|(id, g)| g.turns.is_some() && !has.contains(id) && (vain || !has.is_empty()) && (!has.is_empty() || *id == e.good)).map(|g| g.0).collect();
-                Some((with(&others)?, e))
+                Some((with(&without(&[e.good]))?, e))
             });
             let (sum, sought) = match instead {
                 Some((sum, e)) => {
@@ -262,7 +265,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
             };
             let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
             helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
-            helps.extend(machine::worth_beside(machine::engines(look, w.town, &sum), &sum, &with));
+            helps.extend(machine::worth_beside(machine::engines(look, w.town, &sum), &sum, &|these| with(&without(these))));
             helps.extend(sought);
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));

@@ -110,7 +110,8 @@ pub fn engines(look: &Look, town: TownId, sum: &RunCost) -> Vec<Help> {
     sum.engines.iter().filter_map(of).collect()
 }
 
-/// What each of them spares a run, before its own wear, beside whatever would turn the wheels without it. Whoever has to have an engine would give all that a run leaves over for one,
+/// What each of them spares a run, before its own wear, beside whatever would turn the wheels without it and is for sale: another engine that nobody has
+/// ready either does no work. Whoever has to have an engine would give all that a run leaves over for one,
 /// for years, only if nothing else could drive his looms: an engine fetched 11,500 pounds in 1842, forty times what it had cost to make, from works that
 /// could have had horses.
 pub fn worth_beside(mut engines: Vec<Help>, run: &RunCost, without: &dyn Fn(&[GoodId]) -> Option<RunCost>) -> Vec<Help> {
