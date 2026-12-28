@@ -22,7 +22,7 @@ pub const SHELVES: &[Shelf] = &[
         ("unequal_income", "folk"), ("unequal_wealth", "folk"),
     ]),
     shelf("prices", &[
-        ("price_level", "stalls"), ("deflator", "stalls"), ("dearer", "stalls"), ("real_wage", "folk"), ("room_rent", "stalls"), ("lane_rent", "stalls"), ("town_rent", "land"), ("carriage", "carriers"),
+        ("price_level", "stalls"), ("deflator", "stalls"), ("dearer", "stalls"), ("real_wage", "folk"), ("rent_paid", "folk"), ("room_rent", "stalls"), ("lane_rent", "stalls"), ("town_rent", "land"), ("carriage", "carriers"),
     ]),
     shelf("work", &[
         ("at_work", "folk"), ("without_work", "folk"), ("without_work_share", "folk"), ("hours_worked", "folk"), ("work_hours", "folk"), ("worked_days", "folk"), ("wage", "folk"),

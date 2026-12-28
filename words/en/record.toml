@@ -146,9 +146,13 @@
 "tip.measure.rooms" = "Rooms in all houses of the town."
 "measure.rooms_empty" = "Empty rooms"
 "tip.measure.rooms_empty" = "Rooms that nobody rents."
-"measure.room_rent" = "Rent of a room"
+"measure.rooms_let" = "Rented rooms"
+"tip.measure.rooms_let" = "Rooms that families rent from somebody else."
+"measure.rent_paid" = "Rent paid"
+"tip.measure.rent_paid" = "What families who rent pay in a month for one room, on average over all leases that are running."
+"measure.room_rent" = "Rent asked for a room"
 "tip.measure.room_rent" = "What a room in the streets of a town lets for in a month to somebody who moves in today."
-"measure.lane_rent" = "Rent of a room in a village"
+"measure.lane_rent" = "Rent asked in a village"
 "tip.measure.lane_rent" = "What a room in the lanes of the villages on a town's land lets for in a month to somebody who moves in today."
 
 # ------------------------------------------------------------------ people
@@ -707,7 +711,7 @@
 # ------------------------------------------------------------------ the country in figures
 
 "measure.price_level" = "Price level"
-"tip.measure.price_level" = "What families buy, at the prices of today: food, fuel, clothes, service and the rooms they live in. The first month is 100. Each year is held against the year before, by what is bought in both, because in 1900 nobody buys what they bought in 1750. In a town it says what the same things cost there. What a family grows and eats itself is not in it."
+"tip.measure.price_level" = "What families buy, at the prices of today: food, fuel, clothes, service and the rooms they rent, at the rent they pay. The first month is 100. Each year is held against the year before, by what is bought in both, because in 1900 nobody buys what they bought in 1750. In a town it says what the same things cost there. What a family grows and eats itself is not in it."
 "measure.deflator" = "Output prices"
 "tip.measure.deflator" = "What is made in twelve months at its prices, each less the materials and the fuel in it, against the same a year before. The first year is 100. Rents and service are not in it. It tells how much of a rise in output is only a rise in prices."
 "measure.bought_many" = "Families buy"

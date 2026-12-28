@@ -560,6 +560,7 @@ impl Part for Towns {
                     rooms_empty: 0,
                     lane_rooms: 0,
                     lane_rooms_empty: 0,
+                    on_lease: [0.0; 2],
                     walk: 0.0,
                     near: 0.0,
                     villages: 0,
@@ -585,6 +586,7 @@ impl Part for Towns {
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
             (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
+            line.on_lease = t.on_lease;
             (line.walk, line.near, line.villages) = (t.walk, t.near, villages[id.index()]);
             line.harbour = t.harbour;
             line.seat = seat;
@@ -693,6 +695,7 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         rooms_empty: 0,
         lane_rooms: 0,
         lane_rooms_empty: 0,
+        on_lease: [0.0; 2],
         walk: 0.0,
         near: 0.0,
         villages: 0,

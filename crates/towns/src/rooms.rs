@@ -49,6 +49,7 @@ pub(crate) struct Letting {
     /// Rooms in the lanes and those of them that stand empty; what one costs in ways to market; and the part from which one
     /// can go to work in the town.
     pub lanes: ([f32; 2], f32, f32),
+    pub on_lease: [f32; 2],
     pub called: Vec<Called>,
     /// Who lives in the town and who in its villages.
     pub housed: Option<Housed>,
@@ -108,7 +109,13 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     let now = |mut l: Let| { if let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = look.books.deal(l.deal).terms { l.rooms = l.rooms.min(rooms as f32); } l };
     let lets: Vec<Let> = t.lets.iter().copied().filter(|l| stands(l)).map(now).collect();
     let mut taken: BTreeMap<StreetId, f64> = BTreeMap::new();
-    for l in &lets { *taken.entry(l.street).or_default() += l.rooms as f64; }
+    let mut on_lease = [0.0f64; 2];
+    for l in &lets {
+        *taken.entry(l.street).or_default() += l.rooms as f64;
+        let deal = look.books.deal(l.deal);
+        if let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) { on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + a_month.to_f64()]; }
+    }
+    out.on_lease = on_lease.map(|x| x as f32);
 
     let Some(hour) = today.hour(look, id) else { return out };
     let rate = today.rate(look, id);
@@ -303,7 +310,7 @@ impl Towns {
         }
         let Some(t) = self.towns.get_mut(id) else { return };
         if let Some(lets) = l.lets { t.lets = lets; }
-        if let Some((rooms, empty)) = l.town { (t.rooms, t.empty, t.lanes, t.walk, t.near) = (rooms, empty, l.lanes.0, l.lanes.1, l.lanes.2); }
+        if let Some((rooms, empty)) = l.town { (t.rooms, t.empty, t.lanes, t.walk, t.near, t.on_lease) = (rooms, empty, l.lanes.0, l.lanes.1, l.lanes.2, l.on_lease); }
         if let Some(h) = l.housed {
             (t.out, t.counted) = (h.out, true);
             for (v, people) in h.villages { (self.villages[v].people, self.villages[v].on_farms, self.villages[v].roofless) = people.into(); }

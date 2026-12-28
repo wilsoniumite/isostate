@@ -383,6 +383,9 @@ pub struct TownLine {
     /// Of these, the ones in the lanes of its villages.
     pub lane_rooms: u32,
     pub lane_rooms_empty: u32,
+    /// Rooms that families have on a lease, and pounds a month that they have promised for all of them together. What one pays who
+    /// moves in today is the price of a room on the board; what people pay who live here is this.
+    pub on_lease: [f32; 2],
     /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,

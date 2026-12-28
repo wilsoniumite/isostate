@@ -65,6 +65,8 @@ pub(crate) struct Town {
     pub empty: f32,
     /// Of both, those in the lanes.
     pub lanes: [f32; 2],
+    /// Rooms that families have on a lease, and pounds a month for all of them, as of the last market day.
+    pub on_lease: [f32; 2],
     /// Ground built over in the town itself, and metres of its own streets.
     pub built_m2: i64,
     pub streets_m: f32,
@@ -98,7 +100,7 @@ impl Town {
             usual_warm: 0.0, usual_saves: 0.0, lane_warm: 0.0, walk: 0.0, near: 0.0,
             offers: Vec::new(), looked: None, reach: 1.0,
             way_km: 0.0, trips: 0.0,
-            lets: Vec::new(), rooms: 0.0, empty: 0.0, lanes: [0.0; 2], built_m2: 0, streets_m: 0.0,
+            lets: Vec::new(), rooms: 0.0, empty: 0.0, lanes: [0.0; 2], on_lease: [0.0; 2], built_m2: 0, streets_m: 0.0,
             people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None, hall: None, keepers: (0.0, 0),
         }
     }
