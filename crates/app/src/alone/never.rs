@@ -364,7 +364,7 @@ impl<'a> Seen<'a> {
         match p {
             Paid::Hours(t) => {
                 let (hour, told_by) = self.last.paid_from(town, t);
-                format!("the pay of a {} ({hour:.3} an hour, by {told_by})", self.facts.trades[t].name)
+                format!("the pay of a {} ({hour:.3} an hour; {told_by})", self.facts.trades[t].name)
             }
             _ => self.thing(p),
         }
