@@ -8,6 +8,9 @@
 
 **A new point goes at the end of this page**, in that form and at most 300 bytes long; a longer story goes into its report. From here the lines are sorted into `open/` now and then, and no page there grows beyond 10 KB.
 
+* **A house that ends gives goods, late bills and shares in others whole to the owner who has most of it** | `books/over.rs`, `winds_up` | small | read in the code | none
+* **A solvent house whose bills are late twice passes to a new owner for nothing: nobody sells a part of its goods for the debt** | `banks/fail.rs`, `judge` | not there yet | read in the code | none
+* **What a dead house had at a bank behind shut doors is taken by its lenders at its full worth** | `books/over.rs`, `cede` | small | read in the code | none
 * **What corn, milk or meat costs to make is a fifth to a tenth of its price: no seed, no fallow, no way to the field in it** | `cost/acres.rs` | broken | the long game, June 1854: wheat 3 beside 75 pounds. Founders reckon with it | refute-living-player, cost-to-make-is-absurd
 * **Deposits count what banks keep with one another, and their capital what they put into each other** | `record/list/money.rs`, `country.rs` | small | 27 of 59 million pounds at the end of 1843. Shut banks have a line of their own | refute-money-banks, figures-of-banks-count-twice
 * **"Bringing it takes the rest" is said of a gap in prices also where waiting and risk are most of it** | `trade/gaps.rs`, `what_keeps` | small | read in the code; beasts at 80,000 pounds | true-figures

@@ -60,6 +60,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     let w = &all.works[id];
     let facts = look.facts;
     let mut steps = Vec::new();
+    // Whoever began it asks once a year whether anybody still builds. If not his coin goes home, whatever it was that came between.
+    if w.state == WorksState::Rising && !all.still_comes(id, look) { return vec![Step::Fold]; }
     if !w.stands() || w.homes { return steps; }
     if w.lines.is_empty() {
         if w.coming.is_empty() { steps.push(Step::Fold); }

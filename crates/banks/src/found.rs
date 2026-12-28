@@ -389,23 +389,13 @@ impl Banks {
         }
     }
 
-    /// Closes the purses of banks that have passed on everything. Coin that was still on its
-    /// way to them, or savings that somebody opened on the last day, are passed on first.
-    pub(crate) fn close_gone(&mut self, look: &Look, tray: &mut Tray) {
-        let closing: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.purse.is_some() && b.gone.is_some_and(|d| d < look.day - 1)).map(|b| b.0).collect();
-        for id in closing {
+    /// What a bank that is gone had noted of each loan goes after its books, on the second morning. What still comes to it, and its
+    /// purse, are seen to like those of everybody who is no more (`world::over`).
+    pub(crate) fn follow_gone(&mut self, look: &Look) {
+        let gone: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.purse.is_some() && b.gone.is_some_and(|d| d < look.day - 1)).map(|b| b.0).collect();
+        for id in gone {
             self.hand_over(id);
-            let who = Party::Bank(id);
-            let Some(purse) = look.books.purses_of(who).first().copied() else {
-                self.banks[id].purse = None;
-                continue;
-            };
-            let left = look.books.coin(purse).is_some() || !look.books.owes(who).is_empty() || !look.books.is_owed(who).is_empty();
-            if left && let Some(to) = self.heir(id) {
-                tray.book(who, 0, BookAct::PassOn { from: who, to: Party::Bank(to), home: self.banks[to].town });
-            } else {
-                tray.book(who, 0, BookAct::Close { owner: who });
-            }
+            self.banks[id].purse = None;
         }
     }
 

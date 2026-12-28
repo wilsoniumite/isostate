@@ -4,7 +4,6 @@ Banks, loans, savings, shares and what lies still (`banks`, `books`, `cost/savin
 
 * **Upkeep renews every part, yet lenders and landlords reckon as if plants, houses and quays also ended with their stuff: walls are paid twice** | `banks/worth.rs`, `life_of`; `towns/homes.rs`, `a_year`; `cost/bill.rs`:324 | broken | read in the code; wants a treaty | archive/open-struck.md, the last part
 * **A bank that breaks takes others with it, by the coin they kept there and by their stakes in it** | `banks/fail.rs`, `till.rs` | broken | `iso-run together --rush`, planet 5 from 1850: two of four more shut in six days | heard_hope; look-banks: stakes-at-face-value
-* **Whoever is worth more than he owes is given time again and again, without end** | `banks/fail.rs`, `judge` | broken | bills asked for 417 times in a hundred years | on_credit; look-health: living-with-old-bills
 * **What a small loan costs in clerks' hours keeps banks from lending, and a bank without clerks does nothing worse** | `banks/lend.rs`, `till.rs` | broken | 22,000 pounds lent in 1763, planet 7 | money; look-banks: venture-loans-died-of-a-hundred-pounds
 * **Savings can be put only into a bank of one's own town, and always into the first of them** | `cost/saving.rs`, `bank_of` | broken | read in the code, 28 Dec | money; look-banks: all-savers-in-one-bank
 * **Under a law on interest banks go on lending at 5 in 100 what loses 2 to 17: no banker learns how much of a failed loan is lost** | `banks/lend.rs`, `at_risk_of` | broken | `iso-run loans` | learned_losses; look-banks, safe-loans-lose-much
