@@ -124,7 +124,7 @@ impl House {
     }
 
     /// The value of all it would hold on the day of the year on which it holds most, for as much custom as it has had in the year. What it would like to hold is some nine times what it has, for a man with an
-    /// empty shelf believes in all who went home without, and in eleven times what he sells. While a house kept coin for that, merchants came to hold 17 of the 40 million pounds of a country of 1854, and had nothing to buy with it.
+    /// empty shelf believes in all who went home without, and in eleven times what he sells. While a house kept coin for that, the merchants of a young country held a third more of it, and in one of 1854 up to 2.1 of their 7.2 million pounds lay for stock that nobody ever had.
     pub(crate) fn most_stock(&self, look: &Look, common: &Common) -> f64 {
         self.shelves
             .iter()
