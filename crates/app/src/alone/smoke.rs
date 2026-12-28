@@ -163,6 +163,9 @@ fn a_barn() -> Result<String, String> {
     if !((bread(1.5, 30.0) - bread(6.0, 30.0)).abs() < 0.01 && bread(3.0, 20.0) > 2.0 * bread(3.0, 30.0)) { return Err(format!("with just enough corn a sack is worth {:.2} and {:.2}, and with corn for twenty weeks of thirty {:.2}", bread(1.5, 30.0), bread(6.0, 30.0), bread(3.0, 20.0))); }
     let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0, lacks: 0.0 });
     if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
+    // Salt that goes for a penny beside a heap, and costs a third of a pound to make: the last of it will be wanted at that, so it is worth the more the sooner the heap is gone.
+    let [two, twelve] = [104.0, 624.0].map(|weeks| Ahead { now: 0.004, usual: 0.33 }.to_keep(&givens, costs, Lies { weeks, until: 0.0, every: 0.0, grows: 1.0, lacks: 0.0 }));
+    if !(two > 5.0 * 0.004 && two < 0.33 && twelve < two) { return Err(format!("beside salt for two years a tonne is worth {two:.3} pounds to keep, and beside salt for twelve {twelve:.3}")); }
     // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
     let [soon, orchard] = [ahead(6.0).in_years(&givens, 1.0), ahead(6.0).from_then_on(&givens, 6.0, 0.1)];
     if !(soon > 4.0 && soon < 6.0 && orchard < 3.1 && orchard >= 3.0) { return Err(format!("at 6 pounds today he reckons with {soon:.2} in a year and {orchard:.2} for an orchard")); }

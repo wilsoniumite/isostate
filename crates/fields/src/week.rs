@@ -687,7 +687,7 @@ fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
         let worth = (tf.breed[h].worth as f64).min(price * DEARLY as f64);
         let good = lay.goods[herd.good as usize];
         if worth <= 0.0 || tf.wants.iter().any(|w| w.good == good) { continue; }
-        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0, sows: false });
+        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0, sows: true });
     }
 }
 

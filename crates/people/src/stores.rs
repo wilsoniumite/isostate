@@ -271,13 +271,12 @@ pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<
     Ahead::of(&g.temper.habit, &line.seen(), None).map(|a| a.in_years(ctx.look.givens, 1.0)).filter(|p| *p > 0.0)
 }
 
-/// Pounds that a measure of its corn is worth to a family if it keeps it, and how much lies in the barns of the town ([`judging::Ahead`]).
+/// Pounds that a measure of what it has is worth to a family if it keeps it, and how much of that lies in the town ([`cost::if_kept`]).
 pub(crate) fn if_kept(ctx: &Ctx, town: &Town, g: &Group, good: GoodId, price: f64) -> (f64, Lies) {
     let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
-    let lies = ctx.look.board.off_land(town.id, good).map_or(Lies::default(), |x| Lies { weeks: x.weeks as f64, until: x.until as f64, every: x.every as f64, grows: x.grows as f64, lacks: x.lacks as f64 });
-    let Some(ahead) = Ahead::of(&g.temper.habit, &line.seen(), None) else { return (price, lies) };
-    let costs = Costs { waits: g.temper.patience().max(0.0) + g.habits.tight as f64, wastes: cost::wastes(&ctx.look, town.id, good, ahead.usual) };
-    (ahead.to_keep(ctx.look.givens, costs, lies), lies)
+    let lies = cost::lies(&ctx.look, town.id, good);
+    let kept = Ahead::of(&g.temper.habit, &line.seen(), None).map_or(price, |ahead| cost::if_kept(&ctx.look, town.id, good, ahead, g.temper.patience().max(0.0) + g.habits.tight as f64, lies));
+    (kept, lies)
 }
 
 /// What it keeps of everything, for `iso-run stores`: `keeps.KIND.NAME.` and then pounds that a week's use of it costs
