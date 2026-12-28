@@ -844,6 +844,14 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
         // Theirs too that has not been claimed yet on land that went elsewhere.
         if share >= 1.0 { for (_, h) in s.comes.iter_mut().filter(|c| c.1.group == from) { h.group = to; } }
         let Ok(at) = s.held.binary_search_by_key(&from, |h| h.group) else { continue };
+        // They have moved in with others, their part of the beasts and all, and nobody carries milk to an empty house tomorrow.
+        if share >= 1.0 {
+            let old = s.held.remove(at);
+            let beasts = s.held.binary_search_by_key(&to, |h| h.group).map_or(0.0, |at| s.held[at].beasts) + old.beasts;
+            s.enters(to, &old);
+            s.row(to).beasts = beasts;
+            continue;
+        }
         let old = &mut s.held[at];
         let (ha, owned, clears) = (old.ha * share, old.owned * share, old.clears * share);
         (old.ha, old.owned, old.clears) = (old.ha - ha, old.owned - owned, old.clears - clears);

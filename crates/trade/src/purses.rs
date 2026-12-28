@@ -108,7 +108,7 @@ impl House {
             // What stands out with others is his, but it is no coin that he could give anybody.
             let over = ((worth - own.max(stock) - needs) * look.given(&PAYS_OUT)).min(left - keeps - (owes_for_goods - owed).max(0.0));
             if over > 0.0 {
-                let paid = pay_owners(look, me, home, Coin::from_f64(over), Why::Share, &mut out.tray);
+                let paid = pay_owners(look, me, home, Coin::from_f64(over), &mut out.tray);
                 self.paid_out += paid.to_f64() as f32;
             }
         }
@@ -164,20 +164,20 @@ impl House {
         owes
     }
 
-    /// A desk whose purse has come into other hands is asked for anew. And it is looked up
+    /// A desk whose purse has come into other hands, or was closed because nothing had gone over it for a year, is asked for anew when there is something to do there. And it is looked up
     /// again on which days things meet there: when the first desks were opened no town stood
     /// on the board yet.
     fn check_desks(&mut self, look: &Look, common: &Common, out: &mut Out) {
         let me = self.party();
-        for d in &mut self.desks {
+        for (n, d) in self.desks.iter_mut().enumerate() {
             d.days = days(look, common, d.town);
-            let Some((purse, store)) = d.open() else { continue };
-            let (p, s) = (look.books.purse(purse), look.books.store(store));
-            if p.owner != me || p.closed || s.owner != me || s.closed {
-                d.purse = None;
-                d.store = None;
-                out.tray.book(me, 0, BookAct::Open { owner: me, town: d.town });
+            if let Some((purse, store)) = d.open() {
+                let (p, s) = (look.books.purse(purse), look.books.store(store));
+                if p.owner == me && !p.closed && s.owner == me && !s.closed { continue; }
+                (d.purse, d.store) = (None, None);
             }
+            let busy = n == 0 || self.shelves.iter().any(|s| s.desk as usize == n) || self.trips.iter().any(|t| t.to as usize == n || t.from as usize == n);
+            if busy { out.tray.book(me, 0, BookAct::Open { owner: me, town: d.town }); }
         }
     }
 
@@ -292,9 +292,9 @@ impl House {
 /// Shares out coin among the owners, by their parts, each on the promise by which he owns his.
 /// Returns what was paid.
 ///
-/// The books pay a share out of the purse that is named in it. Coin that lies in another goes
-/// there first; and if the house no longer has that purse, the share is written down anew.
-pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, why: Why, tray: &mut Tray) -> Coin {
+/// The books bring it into the purse that is named in the share from wherever the house has it; and if the house no longer
+/// has that purse, the share is written down anew.
+pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, tray: &mut Tray) -> Coin {
     let owners = look.books.owners(me);
     let shares = share_out(coin.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
     let mut paid = Coin::NONE;
@@ -304,49 +304,12 @@ pub(crate) fn pay_owners(look: &Look, me: Party, from: PurseId, coin: Coin, why:
         if named.owner != me || named.closed {
             tray.book(me, 0, BookAct::End { deal: id });
             tray.book(me, 0, BookAct::Agree(Deal { key: deal.key.and(look.day.0 as i64 as u64), from_purse: from, since: look.day, ..deal.clone() }));
-            continue;
-        }
-        let most = Coin(share);
-        if most.is_some() {
-            if deal.from_purse != from {
-                tray.book(me, 0, BookAct::Pay { from, to: deal.from_purse, most, why: Why::Moved });
-            }
-            tray.book(me, 0, if why == Why::Share { BookAct::Settle { deal: id, coin: most } } else { BookAct::Pay { from: deal.from_purse, to: deal.to_purse, most, why } });
-            paid += most;
+        } else if share > 0 {
+            tray.book(me, 0, BookAct::Settle { deal: id, coin: Coin(share) });
+            paid += Coin(share);
         }
     }
     paid
-}
-
-/// Brings all coin of a house that ends into its first purse and pays off what can be paid
-/// off. Says what is over: that is the owners', who own what is left when everybody else has
-/// been paid.
-pub(crate) fn clear(look: &Look, me: Party, home: PurseId, others: &[PurseId], tray: &mut Tray) -> Coin {
-    let mut has = look.books.can_pay(home).to_f64();
-    for from in others {
-        let coin = look.books.can_pay(*from);
-        if coin.is_some() {
-            tray.book(me, 0, BookAct::Pay { from: *from, to: home, most: coin, why: Why::Moved });
-            has += coin.to_f64();
-        }
-    }
-    for id in look.books.owes(me) {
-        let deal = look.books.deal(id);
-        let (owed, rate) = match deal.terms {
-            Terms::Loan { owed, rate, .. } => (owed, rate),
-            Terms::Trust { owed, .. } => (owed, Price(0)),
-            _ => continue,
-        };
-        // All of it, with the interest since the last payment, as far as the purse goes.
-        tray.book(me, 0, BookAct::End { deal: id });
-        has -= owed.to_f64() * (1.0 + rate.to_f64() * deal.every as f64 / 365.0);
-    }
-    Coin::from_f64(has.max(0.0))
-}
-
-/// Does somebody still wait for a loan to be paid back?
-pub(crate) fn in_debt(look: &Look, me: Party) -> bool {
-    look.books.owes(me).into_iter().any(|id| matches!(look.books.deal(id).terms, Terms::Loan { owed, .. } | Terms::Trust { owed, .. } if owed.is_some()))
 }
 
 /// A house or a carrier as somebody sees it who might own a part of it.

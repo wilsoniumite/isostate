@@ -48,6 +48,7 @@ mod till;
 mod together;
 mod worth;
 
+pub use fail::LETS_GO;
 pub use given::GIVENS;
 pub use lend::{Read, read};
 
@@ -184,7 +185,7 @@ impl Part for Banks {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         base::timed!("act/banks/move in", self.move_in(look, tray));
-        base::timed!("act/banks/close gone", self.close_gone(look, tray));
+        base::timed!("act/banks/follow gone", self.follow_gone(look));
         base::timed!("act/banks/find founders", self.find_founders(look, tray));
         base::timed!("act/banks/become banks", self.become_banks(look, tray));
         base::timed!("act/banks/fill places", self.fill_places(look, tray));

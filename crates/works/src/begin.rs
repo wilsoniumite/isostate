@@ -521,6 +521,7 @@ impl Works {
             home,
             purse: None,
             founded: look.day,
+            idle: None,
             gone: None,
             works: Vec::new(),
             temper,

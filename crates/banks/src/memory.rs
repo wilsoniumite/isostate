@@ -184,8 +184,8 @@ pub(crate) struct Called {
     /// Who owned it, in how many parts, and how much each may still be asked for: all of it, or by
     /// some laws no more than they once put in.
     pub owners: Vec<(Party, u32, Option<Coin>)>,
-    /// Into which purses it is paid, and what part of it into each.
-    pub lenders: Vec<(PurseId, f64)>,
+    /// Who is paid, and what part of it each has. It goes on for years, so it is not written down in which purse.
+    pub lenders: Vec<(Party, f64)>,
 }
 
 /// Somebody lost so much by somebody else, who had goods of him on trust and failed.
