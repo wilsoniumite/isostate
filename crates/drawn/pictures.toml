@@ -147,6 +147,7 @@ palerock = "#c4bba8"
 "good.rags" = "rags"
 "good.worn_cloth" = "rags #7d8a94 #b59a78 #6a5a62"
 "good.clothes" = "shirt"
+"good.leathers" = "shirt #8a5a34"
 "good.shoes" = "boot"
 # ------------------------------------------------------------------ goods: chemistry
 "good.sulphur" = "powder #efd02e #f5e06a"

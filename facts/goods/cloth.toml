@@ -1555,7 +1555,22 @@ serves = { clothes = 1.0 }
 novelty = true
 wikipedia = "Clothing"
 mark = "unchecked"
-source = "one plain outfit: coat, breeches and shirt, or gown, petticoat and shift. It weighed 3 kg in 1750 and 2 in 2000; a good has one weight, and the lighter is taken so that no recipe makes more than it takes. Bought new it counts once, as people/wants.toml reckons, so no years stand here"
+source = "one plain outfit of cloth: coat, breeches and shirt, or gown, petticoat and shift. It weighed 3 kg in 1750 and 2 in 2000; a good has one weight, and the lighter is taken so that no recipe makes more than it takes. Bought new it counts once, as people/wants.toml reckons, so no years stand here"
+
+[[good]]
+key = "leathers"
+family = "cloth"
+measure = "piece"
+weight_kg = 4.5
+bulk_m3 = 0.02
+travels = "sacks"
+serves = { clothes = 2.0 }
+at_most = 0.25
+novelty = true
+wikipedia = "Buckskins"
+mark = "unchecked"
+marks = { "serves.clothes" = "worked_out" }
+source = "a coat of sheepskin and breeches of leather, worn over a linen shirt. No outfit is made of skins alone: labouring men in England went in leather breeches until the last twenty years of the century (K. Harvey, Men of Parts, Journal of British Studies 54, 2015, https://eprints.whiterose.ac.uk/id/eprint/113101/), and herdsmen of the Hungarian plain wore their sheepskins over a linen shirt and linen drawers (I. Balassa and G. Ortutay, Hungarian Ethnography and Folklore, https://mek.oszk.hu/02700/02790/html/103.html and 108.html); two shirts or shifts were the least that was thought decent for the poor (A. Dolan, The fabric of life, thesis, University of Hertfordshire 2015, ch. 4), and a labourer's wife needed a gown, petticoats and a shift each year (D. Davies's budgets of 1787, as The Berkshire Echo of April 2002 tells them). How many outfits it counts as: coat and breeches are seven tenths of the work in a woven outfit, and leather is counted as lasting three times as long as cloth, a guess: those who wrote of it say only that it outlasted cloth by far, a festive cloak for a lifetime. The most of all dress that can be of it: a man's coat, jacket and breeches were some 9 of 50 shillings that Davies's couples needed for clothes and shoes (the shillings from memory), and more where winters are hard and women wore sheepskins too"
 
 [[good]]
 key = "shoes"
@@ -1594,30 +1609,6 @@ mark = "unchecked"
 source = "as clothes.home, all of cotton: easier to sew, washed oftener"
 
 [[recipe]]
-key = "clothes.home_leathers"
-makes = { clothes = 1, rags = 0.0002 }
-takes = { woollen_cloth = 0.0012, linen = 0.001, hides = 0.0029, yarn = 0.00005 }
-hours = { tending = 33 }
-craft = "servant"
-at_home = true
-wears = { tools = 0.00002, tallow = 0.0001 }
-days = 20
-mark = "unchecked"
-source = "a household in which the men go in leather breeches and a sheepskin coat, over a shirt of linen, and the women as in clothes.home. So one outfit in two has its coat and breeches of six skins (three or four in the plain cloak that herdsmen of the Hungarian plain cut for themselves, over a linen shirt and linen drawers: I. Balassa and G. Ortutay, Hungarian Ethnography and Folklore, https://mek.oszk.hu/02700/02790/html/103.html and 108.html), 17 kg wet and salted, eight hours to dress each and as long to sew as cloth. They are counted as lasting three times as long as cloth: a guess, those who wrote of it say only that they outlasted it by far, a festive cloak for a lifetime. Leather breeches were what labouring men in England wore until the last twenty years of the century (K. Harvey, Men of Parts, 2015, https://eprints.whiterose.ac.uk/id/eprint/113101/); a labourer's wife had a gown, petticoats and a shift each year (D. Davies's budgets of 1787, as The Berkshire Echo of April 2002 tells them), and nobody wrote of women or children in leather"
-
-[[recipe]]
-key = "clothes.home_skins"
-makes = { clothes = 1 }
-takes = { hides = 0.036, yarn = 0.00005 }
-hours = { tending = 132 }
-craft = "servant"
-at_home = true
-wears = { tools = 0.00003, tallow = 0.0008 }
-days = 20
-mark = "unchecked"
-source = "all of it of skins, the shirt too: what herders and hunters wear where nothing is woven. Five small hides for the shirt and four for the breeches, as instructors of such work count today (https://blog.woodland-ways.co.uk/primitive-crafts/the-hunter-gatherer-equipment-list/), and three or four for a plain coat as at clothes.home_leathers; a sheepskin or goatskin weighs 2.9 kg wet and salted (living/herds.toml). Eight hours to flesh, scrape, brain, stretch and smoke each: 6 to 10 as M. Richter and D. Dettloff timed the steps (Experiments in hide brain-tanning, University of Wisconsin-La Crosse 2002), 5 to 12 and 16 as two tanners of today say; and the sewing of any outfit. Until 28 December 2026 it stood here as six or seven hides of 2 kg and 80 hours, without a shirt, and in five years a whole country went over to it"
-
-[[recipe]]
 key = "clothes.home_knitted"
 makes = { clothes = 1 }
 takes = { wool_yarn = 0.0018, linen = 0.0011, yarn = 0.00005 }
@@ -1638,19 +1629,6 @@ runs_a_year = 400
 wears = { tools = 0.00001 }
 mark = "unchecked"
 source = "cut and sewn by hands that do nothing else; a tailor's coat three days, a shirt a day. A sewing machine is a helper to this trade"
-
-[[recipe]]
-key = "clothes.tailor_leathers"
-makes = { clothes = 1, rags = 0.00025 }
-takes = { woollen_cloth = 0.0012, linen = 0.001, hides = 0.0029, yarn = 0.00005 }
-hours = { tending = 24, judging = 1 }
-craft = "tailor"
-plant = "workshop"
-runs_a_year = 400
-wears = { tools = 0.00001, tallow = 0.0001 }
-days = 20
-mark = "unchecked"
-source = "as clothes.home_leathers, by a tailor and a maker of leather breeches: one skin dressed for each outfit, in three hours where a household takes eight, and less sewing by as much"
 
 [[recipe]]
 key = "clothes.tailor_cotton"
@@ -1717,6 +1695,31 @@ wears = { sewing_machine = 0.0001, polyethylene = 0.00004 }
 knows = ["sewing_machine", "induction_motor", "microprocessor", "polyester"]
 mark = "unchecked"
 source = "cut by computer and sewn by hand on fast machines, about 2005; the seams are still guided by somebody. Weighs 2 kg"
+
+[[recipe]]
+key = "leathers.home"
+makes = { leathers = 1 }
+takes = { hides = 0.017, yarn = 0.00005 }
+hours = { tending = 69 }
+craft = "servant"
+at_home = true
+wears = { tools = 0.00003, tallow = 0.0004 }
+days = 20
+mark = "unchecked"
+source = "three or four sheepskins for the plain coat that herdsmen cut for themselves (as at the good) and two or three skins for the breeches, 2.9 kg each wet and salted, as our sheep and goats give them (living/herds.toml). Eight hours to flesh, scrape, soften with brain or fat, stretch and smoke each: 6 to 10 as M. Richter and D. Dettloff timed the steps with stone and bone (Experiments in hide brain-tanning, University of Wisconsin-La Crosse 2002), 5 to 12 and 16 as two tanners of today say; and 21 to sew, as long as coat and breeches of cloth"
+
+[[recipe]]
+key = "leathers.breeches_maker"
+makes = { leathers = 1 }
+takes = { hides = 0.017, yarn = 0.00005 }
+hours = { tending = 34, judging = 1 }
+craft = "tailor"
+plant = "workshop"
+runs_a_year = 290
+wears = { tools = 0.00001, tallow = 0.0004 }
+days = 20
+mark = "unchecked"
+source = "skins dressed by the dozen in three hours each, a guess, and a third off the sewing, as between clothes.home and clothes.tailor. Breeches of leather were a trade of their own"
 
 [[recipe]]
 key = "shoes.home"
