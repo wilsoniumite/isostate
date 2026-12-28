@@ -69,6 +69,10 @@ impl<'a> Ctx<'a> {
     pub fn given(&self, given: &Given) -> f64 {
         self.look.given(given)
     }
+    /// What something is worth to people here that was read of others, by what an hour's pay was worth to them: rest, and a
+    /// clean house. Here an hour buys more or less than there, and so everything that is held against it goes by the country's own
+    /// measure ([`board::Measure::hour`]).
+    pub fn taste(&self, given: &Given) -> f64 { self.look.given(given) * self.look.board.measure.hour }
     pub fn luck(&self, who: Key, why: &str) -> Chance {
         self.look.luck(who, why)
     }
@@ -778,7 +782,7 @@ impl Town {
         self.parts_of_the_purse(ctx, groups);
         self.gave = (0..ctx.kit.wants.len()).map(|w| crate::stores::market(ctx, self, w)).collect();
         self.shelf.hour = working::common_hour(ctx, self) * ctx.given(&HOME_HOUR);
-        let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+        let homes: f64 = groups.iter().map(|g| g.hearths()).sum::<f64>().max(1.0);
         let each_home: Vec<f64> = (0..ctx.kit.wants.len()).map(|w| groups.iter().map(|g| g.wants[w].plan as f64).sum::<f64>() / homes).collect();
         self.shelf.weekly(ctx, &each_home);
         self.wishes = self.wish_for(ctx, groups);
@@ -975,10 +979,10 @@ impl Town {
 
 /// The share of all homes that are joined to the pipe or the wire of each good that needs one.
 fn joined(ctx: &Ctx, groups: &[Group]) -> Vec<(GoodId, f32)> {
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum::<f64>().max(1.0);
+    let homes: f64 = groups.iter().map(|g| g.hearths()).sum::<f64>().max(1.0);
     let of = |(n, gate): (usize, &crate::kit::Gate)| match gate {
         crate::kit::Gate::Joined(h) => {
-            let there = groups.iter().map(|g| g.homes() * g.gates[n] as f64).sum::<f64>() / homes;
+            let there = groups.iter().map(|g| g.hearths() * g.gates[n] as f64).sum::<f64>() / homes;
             (there > 0.0).then_some((ctx.kit.goods[*h as usize].good, there as f32))
         }
         crate::kit::Gate::Own(_) => None,
