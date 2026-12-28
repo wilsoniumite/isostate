@@ -22,7 +22,7 @@ use crate::open::{FAR_M, one_walks, spots_of};
 use crate::sums::{known, plant_of};
 use base::*;
 use board::{Look, OldDigging, Opening, Start, Takes};
-use facts::load::{Lies, broken};
+use facts::load::Lies;
 use std::collections::BTreeMap;
 
 /// A way of digging one ore from a town: at which depths and in how rich rock, pounds for a tonne of it, how deep a rope
@@ -102,7 +102,7 @@ pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes, always: &[(Good
                 let so_far = before + own.iter().sum::<f64>();
                 let Some(part) = (0..3).find(|c| left[*c] > 1.0 && lode.bed.grade[*c] > 0.0).filter(|_| so_far < near) else { break };
                 deep = top + span * so_far / near;
-                let rock = broken(lode.bed.grade[part] as f64, lode.bed.thick_m as f64, lode.bed.origin);
+                let rock = lode.rock(part);
                 let Some(way) = sums.way(id, ore, deep, rock).filter(|w| w.each <= brings) else { break };
                 // It costs as much down to where this way of digging ends, or as long as the richer ore lasts.
                 let down = (way.lies.to_m.min(way.rope_m) + BEYOND_M - deep) / span * near;
@@ -194,7 +194,7 @@ pub(crate) fn places(look: &Look, opening: &Opening) -> Vec<crate::commons::Comm
         let town = opening.towns.get(d.town as usize)?;
         let ore = d.tonnes.iter().map(|t| t.to_f64()).sum::<f64>();
         let class = (0..3).rev().find(|c| d.tonnes[*c].is_some()).unwrap_or(0);
-        let mut hole = crate::memory::Working { bed: d.bed, class: class as u8, grade: lode.bed.grade[class], depth_m: d.deep_m, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: true };
+        let mut hole = crate::memory::Working { bed: d.bed, class: class as u8, grade: lode.rock(class) as f32, depth_m: d.deep_m, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: true };
         // Most of it has long been filled again with what came out of the next pit, and grass grows on the tips.
         mine::brought_up(&mut hole, ore * seen, d.barren_t * seen, look);
         hole.dug_t = ore;

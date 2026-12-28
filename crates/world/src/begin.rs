@@ -154,7 +154,7 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
     world.what_is_known(&opening);
     // The mint stood long before the first day, and its price is known to everybody who has silver or thinks of digging some.
-    if beginning.start != board::Start::NewLand { world.board.treasury.mint = state::mints(&look!(world)); }
+    if beginning.start != board::Start::NewLand { world.board.treasury.mint = state::mints(&world.givens, &world.facts); }
     world.dig_of_old(&mut opening);
     if later {
         // How many hands the land needs is known only when the year has been thought through once, and

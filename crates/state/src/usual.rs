@@ -7,10 +7,10 @@ use base::*;
 use board::{Look, Market, Opening, Start, Takes};
 use facts::{Grows, Task};
 
-/// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town.
 /// What the mint gives for a measure of silver, today and always and to anybody ([`board::Board::mints`]).
-pub fn mints(look: &Look) -> Option<(GoodId, Price)> { look.facts.good(crate::services::SILVER).map(|g| (g, crate::treasury::mint_pays(look.givens, look.facts, g))) }
+pub fn mints(givens: &Givens, facts: &facts::Catalogue) -> Option<(GoodId, Price)> { facts.good(crate::services::SILVER).map(|g| (g, crate::treasury::mint_pays(givens, facts, g))) }
 
+/// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town.
 pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
     let all = look.facts;
     let year = cost::usual_day(look.givens, look.board) * cost::WORK_DAYS;

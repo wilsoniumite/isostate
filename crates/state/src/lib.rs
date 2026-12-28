@@ -478,7 +478,7 @@ impl Part for State {
             spent: self.spent_a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
-            mint: night.facts.good(services::SILVER).filter(|_| self.stands).map(|g| (g, treasury::mint_pays(night.givens, night.facts, g))),
+            mint: mints(night.givens, night.facts).filter(|_| self.stands),
             clerks: if self.stands { self.clerks_there() as f32 } else { 0.0 },
             hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
         };

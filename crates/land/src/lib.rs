@@ -419,8 +419,10 @@ impl Lode {
         // The last tonne of a bed is nobody's, and of a heap the last ounce is.
         let least = if self.heap.is_some() { 0.0 } else { 1.0 };
         let part = (0..3).find(|c| self.left[*c].to_f64() > least && self.bed.grade[*c] > 0.0)?;
-        Some((part, facts::load::broken(self.bed.grade[part] as f64, self.bed.thick_m as f64, self.bed.origin)))
+        Some((part, self.rock(part)))
     }
+    /// The share of clean ore in all the rock that is broken for one of its three parts.
+    pub fn rock(&self, part: usize) -> f64 { facts::load::broken(self.bed.grade[part] as f64, self.bed.thick_m as f64, self.bed.origin) }
     /// Metres from where a mine that reaches so far begins in this bed down to where it has all of it: down the bed as far as the workings go, and
     /// through its thickness.
     pub fn span_m(&self, reach_m: f64) -> f64 {
