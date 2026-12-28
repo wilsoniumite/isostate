@@ -405,10 +405,16 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
 /// owner, and it is seldom the man whose cow stood there. The fences themselves go up
 /// tract by tract, each on its own day. What was shared out once and has no fence yet when the judges are
 /// gone, and with them the law, is not shared out again when there are judges again.
-pub fn law_of_commons(look: &Look, town: TownId, tf: &mut TownFarm, commons_ha: f32) {
+pub(crate) fn law_of_commons(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut TownFarm, list: &[u32]) {
     let open = common_open(look, town);
     if open == tf.common_open { return; }
+    let commons_ha: f32 = list.iter().map(|i| rows.ground[*i as usize][crate::plot::COMMON]).sum();
+    // The cows that stood there are still theirs who had them: with the grass they go over to whoever has it now, and he owes for them.
+    let theirs = |tf: &TownFarm| crate::takes::beasts_with(look, rows, town, tf, list, crate::held::on_common(look, tf));
+    let had = theirs(tf);
     tf.common_open = open;
+    let shifts = theirs(tf) - had;
+    tf.small.turned += shifts;
     if open || tf.farmed_ha <= 0.0 || tf.let_share <= 0.0 { return; }
     let new = (commons_ha - tf.shared_out).max(0.0);
     tf.shared_out = commons_ha;

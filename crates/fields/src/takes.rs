@@ -37,10 +37,18 @@ pub(crate) fn goes_for(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u
 
 /// What the families' beasts on a tract would go for, when they hold so large a part of its fields.
 pub(crate) fn beasts_on(look: &Look, f: &Fields, i: usize, town: TownId, own: f32) -> f32 {
-    let Some(tf) = f.towns.get(town.index()) else { return 0.0 };
-    let cows = held::part_of_beasts(own, &f.ground[i], held::on_common(look, tf));
-    if cows <= 0.0 { return 0.0; }
-    f.lives[i].herds.iter().filter(|h| h.kind != NONE && h.heads > 0.0).map(|h| h.heads * goes_for(look, &f.lay, town, tf, f.lay.herds[h.kind as usize].good)).sum::<f32>() * cows
+    f.towns.get(town.index()).map_or(0.0, |tf| herd_of(look, &f.lay, town, tf, &f.lives[i], held::part_of_beasts(own, &f.ground[i], held::on_common(look, tf))))
+}
+
+/// What so large a part of the herds of a tract would go for.
+fn herd_of(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, live: &Live, part: f32) -> f32 {
+    if part <= 0.0 { return 0.0; }
+    live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.0).map(|h| h.heads * goes_for(look, lay, town, tf, lay.herds[h.kind as usize].good)).sum::<f32>() * part
+}
+
+/// What the families' beasts on all the tracts of a town would go for, when they have so large a part of what grazes on a common.
+pub(crate) fn beasts_with(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &TownFarm, list: &[u32], on_common: f32) -> f32 {
+    list.iter().map(|i| *i as usize).map(|i| herd_of(look, rows.lay, town, tf, &rows.lives[i], held::part_of_beasts(rows.farms[i].own, &rows.ground[i], on_common))).sum()
 }
 
 /// Once a week: what all that the families have in one sum would go for.
