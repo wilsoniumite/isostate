@@ -134,8 +134,8 @@ pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f
         let steps = [
             (Price::from_f64(most), Amount::from_f64(a_day * 0.5)),
             (Price::from_f64(most.min(usual * (1.0 + look.given(&given::HAGGLES)))), Amount::from_f64(a_day * 0.5)),
-            (Price::from_f64(most.min(usual * look.given(&given::CAN_WAIT))), Amount::from_f64(a_day * 0.4)),
-            (Price::from_f64(most.min(usual * look.given(&given::STOCKS_AT))), Amount::from_f64(a_day * 0.6)),
+            (Price::from_f64(usual * look.given(&given::CAN_WAIT)), Amount::from_f64(a_day * 0.4)),
+            (Price::from_f64(usual * look.given(&given::STOCKS_AT)), Amount::from_f64(a_day * 0.6)),
         ];
         // Not all are let go on the same day.
         let long = look.given(&given::HIRED_DAYS) * luck.nth(trade.0 as i64).between(0.7, 1.3);
