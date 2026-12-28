@@ -19,6 +19,7 @@ land  ways  books      three ledgers: ground, ways, coin and goods and promises
 market  judging        how a price comes about / how people judge: tempers, what was lost and what ran short, shared questions
 board  cost            what all can see / what a thing costs
 people works fields trade building towns banks state knowing     nine parts that decide
+first_day          how a country comes about, from the empty ground to the evening before its first day
 world  record  game    a day / what has happened / histories, undo, saving
 kit  drawn  scene  draw   pieces / how they look / what stands where / the graphics card
 ui  views  screens  sound  app

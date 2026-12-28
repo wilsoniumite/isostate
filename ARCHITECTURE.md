@@ -88,6 +88,7 @@ out. The earlier version drew houses 15 times life, and everything on its map wa
 | `cost` | how to add up a cost, a bill, a worth | anything of its own; it has no memory |
 | `board` | what all can see | how it came about |
 | the nine | their own people, works, tracts, shelves, projects, streets, loans, laws, ideas | each other |
+| `first_day` | how a country is thought out and takes its place on the evening before its first day: who is asked what, in which rounds | any rule by which somebody decides: each part is asked for its own; and what an evening is, which `world` lends it |
 | `world` | the order of a day | economics |
 | `record` | every figure and every happening since the first day | why |
 | `game` | histories, going back, undo, saving | what is on the screen |

@@ -1,7 +1,7 @@
 //! How a region stands on its first day (design page 15).
 //!
 //! `towns` says where the towns stand. Then a usual year of that country is worked out once, with
-//! its prices ([`TownYear`]), and the parts open to it: whoever has trades, benches, plants, crops
+//! its prices ([`TownYear`], `first_day`), and the parts open to it: whoever has trades, benches, plants, crops
 //! or carts reads there how many. After that `world` lets the region live for some years before
 //! the first day, if it is asked to, until what the plan has wrong has been put right by the region's
 //! own rules.
@@ -92,7 +92,7 @@ pub struct OldDigging {
 
 /// What had come about in a country by the year in which a game opens there, as far as it can be
 /// reckoned without living it: the years are gone through one after another by the rates that the
-/// ideas, births and deaths of the game itself go by, for the country as one place (`world`,
+/// ideas, births and deaths of the game itself go by, for the country as one place (`first_day`,
 /// between). A game that opens in the first year of the calendar has the same page, with nothing on
 /// it but what was old by then.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

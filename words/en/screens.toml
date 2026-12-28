@@ -1884,6 +1884,7 @@
 "tip.mark.chosen" = "Chosen by hand, because nobody has measured it. The fewer of these the better."
 "rules.part.people" = "People"
 "rules.part.works" = "Works"
+"rules.part.first_day" = "The first day"
 "rules.part.fields" = "Fields"
 "rules.part.trade" = "Trade"
 "rules.part.building" = "Building"

@@ -1,7 +1,7 @@
 //! The old country on its first day: which works stand in which town.
 //!
 //! How much of everything is made in a usual year, where and by which way, is said by the one plan
-//! of the first day (`usual`, [`board::TownYear`]). Here it becomes smithies, mills and pits, each
+//! of the first day (`first_day`, [`board::TownYear`]). Here it becomes smithies, mills and pits, each
 //! as busy as the plan has it, with coin and stock for its first weeks. What the plan leaves to be
 //! made at home is made at home (`people`).
 //!

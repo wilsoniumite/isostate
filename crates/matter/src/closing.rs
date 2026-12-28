@@ -34,7 +34,6 @@
 use crate::{Terms, spine::hands};
 use base::*;
 use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Task, TurnsBy, YEAR_HOURS, load};
-use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
