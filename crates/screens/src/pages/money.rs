@@ -291,7 +291,7 @@ fn failed(c: &Ctx) -> El<Act> {
     if all.dealers > 0.0 { out.push(pair(term(c.w("money.failed.dealers"), TextLook::Body, tip("money.failed.dealers")), body(c.num(all.dealers, Unit::Count)))); }
     if !all.large.is_empty() { out.push(term(c.w("money.failed.large"), TextLook::Heading, tip("money.failed.large"))); }
     out.extend(all.large.iter().map(|h| {
-        let mut kids = vec![row(8.0, vec![El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(c.say(&h.said)))])];
+        let mut kids = vec![row(8.0, vec![wide(112.0, El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }), fill(small(c.say(&h.said)))])];
         if let Some(t) = h.of.first() { kids.push(row(8.0, vec![wide(34.0, El::Nothing), cards::thing_link(c, *t)])); }
         if let Some(why) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(why)))])); }
         column(1.0, kids)
