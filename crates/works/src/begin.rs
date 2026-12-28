@@ -442,20 +442,33 @@ impl Works {
         crate::year::mend_what_is_due(w, look);
         crate::week::set_out(w, look);
         let hands = b.prospect.hands;
-        // The price goes to whoever had it before, and the rest is its first coin.
-        if let Some(to) = self.firms[old].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: asked.min(had), why: Why::Moved }); }
-        if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: (had - asked).at_least_none(), why: Why::Moved }); }
-        self.has_back(old, b.works, asked.min(had), look);
+        // What is over when it is paid for is its first coin.
+        let paid = self.pays_for(b.works, (b.firm, from), asked, had, look, tray);
+        if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: had - paid, why: Why::Moved }); }
         self.passes_to(b.works, b.firm, look);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
             of: vec![Thing::Works(b.works), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(self.works[b.works].town)],
             at: Some(self.works[b.works].at),
-            said: Said::new("works.sold").with(Arg::Works(b.works)).with(Arg::Firm(b.firm)).with(Arg::Coin(asked)),
+            said: Said::new("works.sold").with(Arg::Works(b.works)).with(Arg::Firm(b.firm)).with(Arg::Coin(paid)),
             because: Some(b.prospect.why("works.why.founded")),
             weight: weight(hands),
         });
+    }
+
+    /// Somebody pays for an old works out of the coin he has brought for it. What stands on it comes to him with it ([`crate::market_day::stands_on`]), so the coin for that goes into its
+    /// own purse, and whoever had it before gets what is asked less that. Gives back what all of it came to.
+    pub(crate) fn pays_for(&mut self, id: WorksId, (firm, from): (FirmId, PurseId), asked: Coin, had: Coin, look: &Look, tray: &mut Tray) -> Coin {
+        let w = &self.works[id];
+        let (old, purse) = (w.firm, w.purse);
+        let debts = Coin::from_f64(crate::market_day::stands_on(look, id, w)).min(had);
+        let rest = (asked - debts).at_least_none().min(had - debts);
+        for (to, most) in [(self.firms[old].purse, rest), (purse, debts)] {
+            if let Some(to) = to.filter(|_| most.is_some()) { tray.book(Party::Firm(firm), 0, BookAct::Pay { from, to, most, why: Why::Moved }); }
+        }
+        self.has_back(old, id, debts + rest, look);
+        debts + rest
     }
 
     /// It comes to nothing: everybody gets back what they paid in, and gives back the parts
