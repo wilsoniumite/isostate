@@ -1242,7 +1242,9 @@ fn homes() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
     let measure = by_their_own_measure(&world, 2668.0, 5.0)?;
+    of_every_year(&world)?;
     live(&mut world, DAYS, &setup)?;
+    of_every_year(&world)?;
     let on_lease = let_once(&world)?;
     let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
     let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
@@ -1257,6 +1259,21 @@ fn homes() -> Result<String, String> {
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
     let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
     Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes; at the most {:.0} in 100 of a town's fields are on lease", 100.0 * on_lease))
+}
+
+/// Are there children of every year of birth, down to that of this evening? A country once began with none of the year before its first day, and thirteen years later nobody came of age.
+fn of_every_year(world: &World) -> Result<(), String> {
+    let mut born: std::collections::BTreeMap<i32, f64> = std::collections::BTreeMap::new();
+    for (id, _) in world.board().groups_alive() {
+        for (name, n) in world.thinks(Party::Group(id)) {
+            if let Some(year) = name.strip_prefix("born.").and_then(|y| y.parse::<i32>().ok()) { *born.entry(year).or_default() += n; }
+        }
+    }
+    let now = world.today().year();
+    match (now - 13..=now).find(|y| born.get(y).is_none_or(|n| *n <= 0.0)) {
+        Some(year) => Err(format!("on {} no child is there that was born in {year}: {born:?}", written(world.today()))),
+        None => Ok(()),
+    }
 }
 
 // ---------------------------------------------------------------- what they begin from
@@ -1486,6 +1503,7 @@ fn later() -> Result<String, String> {
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
     let measure = by_their_own_measure(&world, 2650.0, 7.5)?;
+    of_every_year(&world)?;
     let costs = gets_its_costs(&world)?;
     if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
