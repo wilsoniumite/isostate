@@ -43,15 +43,14 @@ pub(crate) fn portion(ctx: &Ctx, g: &mut Group, share: f64, farms_here: bool) ->
     if farms_here { (Coin::NONE, if holds(ctx, g).is_some() { share.clamp(0.0, 1.0) as f32 } else { 0.0 }) } else { (leaves(ctx, g, share, false).0, 0.0) }
 }
 
-/// Pounds that a home would have in a year on a holding that feeds one: from the ground, after the rent, and by hire on the land for the hours that this leaves. `does` is what an hour of
-/// theirs does beside one of those who know the work.
-fn pays(ctx: &Ctx, town: &Town, line: &ToFarm, does: f64) -> f64 {
+/// Pounds that a home which knows the work would have in a year on a holding that feeds one: from the ground, after the rent, and by hire on the land for the hours that this leaves.
+fn pays(ctx: &Ctx, town: &Town, line: &ToFarm) -> f64 {
     let Some(field) = ctx.kit.field else { return 0.0 };
     let (now, asks, ha) = (&town.trades[field.index()], ctx.kit.trade(field).strength, ctx.given(&FARM_HA));
     // Hours of a year that two people have for it, as work of a whole hand.
     let hours = crate::working::year(town) * (effect(ctx, town, MEN, asks) + ctx.given(&HER_YEAR) * effect(ctx, town, WOMEN, asks));
-    let ground = (line.brings as f64 * does - line.rent as f64) * ha;
-    let hire = |hours: f64| hours * now.hour * now.place.min(1.0) * does;
+    let ground = (line.brings as f64 - line.rent as f64) * ha;
+    let hire = |hours: f64| hours * now.hour * now.place.min(1.0);
     let takes = (ha * line.hours as f64).min(hours);
     // Of those who ask for ground some find none, and have what a farm hand has.
     let place = line.place as f64;
@@ -64,7 +63,7 @@ pub(crate) fn at_home(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let (Some(h), Some(line), Some(field)) = (holds(ctx, g), ctx.look.board.to_farm.get(town.id), ctx.kit.field) else { return 1.0 };
     let whole = (h.ha as f64 / g.homes().max(1e-6) / ctx.given(&FARM_HA)).min(1.0);
     let hire = crate::learning::couple(ctx, town, field.index());
-    1.0 + whole * (pays(ctx, town, &ToFarm { place: 1.0, ..*line }, 1.0) / hire.max(1e-9) - 1.0).max(0.0)
+    1.0 + whole * (pays(ctx, town, &ToFarm { place: 1.0, ..*line }) / hire.max(1e-9) - 1.0).max(0.0)
 }
 
 /// How likely one of these children of farmers that stays on the land has a farm there, as its parents have, and not a strip beside somebody else's: as far as what they have can be
@@ -82,7 +81,7 @@ pub(crate) fn heirs(ctx: &Ctx, g: &Group, kids: &[Kid]) -> f64 {
 pub(crate) struct Beginning {
     /// Pounds that he has to lay out for the beasts and the seed of a holding.
     pub needs: f64,
-    /// Pounds that a home would have there in a year.
+    /// Pounds that a home would have there in a year when it knows the work.
     pub pays: f64,
     /// The part of the homes of his group that could lay out so much.
     pub able: f64,
@@ -94,7 +93,5 @@ pub(crate) fn beginning(ctx: &Ctx, town: &Town, g: &Group) -> Option<Beginning> 
     // A farm hand who has a cow already brings her along.
     let needs = (line.stock as f64 * ctx.given(&FARM_HA) - each_has(ctx, g)).max(0.0);
     let able = if needs > 0.0 { could_lay_out(ctx.look.givens, g, needs) } else { 1.0 };
-    // Nor is he a beginner on the land.
-    let knows = if g.kind.trade == ctx.kit.field { (g.means.skill as f64).max(ctx.given(&NEW_HAND)) } else { ctx.given(&NEW_HAND) };
-    Some(Beginning { needs, pays: pays(ctx, town, line, crate::hours::grade(ctx, knows)), able })
+    Some(Beginning { needs, pays: pays(ctx, town, line), able })
 }

@@ -155,6 +155,14 @@ struct Way {
     at: Option<(University, f64)>,
 }
 
+/// What a living that pays so much a year is worth to somebody of this age, by his patience: over the years that he has left when he has learnt it, which takes so many years, and with a
+/// learner's part of it until then.
+fn over_a_life(ctx: &Ctx, pay: f64, learns: f64, age: f64, patience: f64) -> f64 {
+    let life = ctx.given(&RESTS_FROM) - age - learns;
+    if life <= 0.0 { return 0.0; }
+    pay * (maths::annuity(patience, life) * maths::discount(patience, learns) + ctx.given(&LEARNER) * maths::annuity(patience, learns))
+}
+
 /// The ways to a trade for somebody of this age with so much school, by this family's own
 /// patience: beside a master, and by way of a university where the trade is one that is studied.
 fn ways(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64) -> [Way; 2] {
@@ -163,12 +171,8 @@ fn ways(ctx: &Ctx, town: &Town, t: usize, age: f64, school: f64, patience: f64) 
     let work = kit.work / now.speed.max(0.1);
     // `lacks`: years at school before anything begins. `studies`: years in which nothing is earned.
     let way = |lacks: f64, studies: f64, costs: f64| {
-        let wait = lacks + studies + work;
-        let life = ctx.given(&RESTS_FROM) - age - wait;
-        if life <= 0.0 { return 0.0; }
-        let learner = ctx.given(&LEARNER) * pay * maths::annuity(patience, kit.work) * maths::discount(patience, lacks + studies);
         let fees = costs * maths::annuity(patience, studies) * maths::discount(patience, lacks);
-        (pay * maths::annuity(patience, life) * maths::discount(patience, wait) + learner - fees).max(0.0)
+        (over_a_life(ctx, pay, work, age + lacks + studies, patience) * maths::discount(patience, lacks + studies) - fees).max(0.0)
     };
     if kit.study <= 0.0 { return [Way { worth: way((kit.school - school).max(0.0), 0.0, 0.0), at: None }, Way::default()]; }
     let lacks = (kit.school - kit.study - school).max(0.0);
@@ -451,14 +455,13 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let patience = g.temper.patience().max(0.01);
     let left = (ctx.given(&RESTS_FROM) - age).max(1.0);
     let homes = g.homes().max(1e-6);
-    // What he has in beasts and corn he can have in coin today, or when he is old.
+    // Whoever leaves the land can have in coin today what he has in beasts and corn, and not when he is old.
     let sells = crate::farms::each_has(ctx, g).min(crate::stakes::to_spare(ctx.look.givens, g).coin / homes) * (1.0 - maths::discount(patience, left));
     let now = match g.kind.trade {
         Some(t) => couple(ctx, town, t.index()) * maths::annuity(patience, left),
         // Whoever lives on what they own goes to work when it no longer feeds them.
         None => g.yearly() / homes * maths::annuity(patience, left),
     };
-    let now = (now - sells).max(0.1 * now);
     // The pull grows with the gain, and levels off.
     let pull = |worth: f64| { let gain = (worth / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS)).max(0.0); crate::shelf::cube(gain / (1.0 + gain)) };
     let mut gains: Vec<f64> = (0..ctx.kit.trades.len())
@@ -469,13 +472,15 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
             if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.means.school as f64 + 0.5 || (kit.study > 0.0 && !studied) || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
                 return 0.0;
             }
-            pull(worth(ctx, town, t, age, g.means.school as f64, patience))
+            let worth = worth(ctx, town, t, age, g.means.school as f64, patience);
+            pull(if worth > 0.0 && ctx.kit.lives(Some(TradeId::new(t))) != LivesOn::Land { worth + sells } else { worth })
         })
         .collect();
     // The last of them is a farm of one's own. Whoever has a shop does not leave it for one.
     let farms = g.kind.lives == LivesOn::Land && g.kind.trade.is_none();
     let farm = crate::farms::beginning(ctx, town, g).filter(|_| !farms && g.holds.shops.is_empty() && crate::roofs::in_time(ctx, town, g));
-    gains.push(farm.map_or(0.0, |f| if f.able > 0.0 { pull(f.pays * maths::annuity(patience, left) - f.needs * (1.0 - maths::discount(patience, left))) } else { 0.0 }));
+    let learns = ctx.kit.field.filter(|t| g.kind.trade != Some(*t)).map_or(0.0, |t| ctx.kit.trade(t).work / town.trades[t.index()].speed.max(0.1));
+    gains.push(farm.map_or(0.0, |f| if f.able > 0.0 { pull(over_a_life(ctx, f.pays, learns, age, patience) - f.needs * (1.0 - maths::discount(patience, left))) } else { 0.0 }));
     let luck = ctx.luck(g.key, "change trade");
     let Some(t) = luck.nth(0).pick(&gains) else { return };
     let farm = farm.filter(|_| t == ctx.kit.trades.len());
