@@ -4,7 +4,7 @@ What families earn, eat, buy, learn at the bench, fall ill of; who marries and w
 
 * **Half of all the hungry lack coin even for bread at the price of bringing it** | `people/shelf.rs` | broken | `iso-run dearth`, last lines of each year, 19 grounds | bread_moves
 * **Homes would have eight to fourteen weeks of corn and have two or three** | `people/stores.rs` | broken | `iso-run stores`, planet 7, 24 Dec; not looked at since | one_store
-* **Clothes cost twelve times the plan and half as many are bought, beside 40,000 hands without work** | `people/making.rs`, `choose` | broken | small region of planet 7, end of 1750; not counted since 24 December | households
+* **A coat fetches 1.6 to 2 times what it costs, and an hour with bought cloth and a needle 4 to 7 times the common wage, though hands stand idle** | `people/making.rs`, `clear`; `works/market_day.rs`; cause not found | broken | planet 7, 1754 to 1756: benches hold 1.6 weeks of coats where 3 are wanted, and linen is short | cloth
 * **A want soon met takes more of a purse the dearer it is: with only tea on sale one group meant to drink half of its coin** | `people/purse.rs`, `units`; `facts/people/wants.toml`, drink | broken | planet 7, June 1750 | households
 * **The year of work shortens from the first month, 2,668 to 2,577 hours in five years; in life it grew until 1800** | `people/hours.rs`; `people/given.rs`, `TOIL` | broken | small region of planet 7 | households
 * **Grown people smoke 8 kilograms of tobacco a year, five times what England did: it is the cheapest pleasure** | `facts/goods/food.toml`, `tobacco` | broken | `iso-run lives` | lives
