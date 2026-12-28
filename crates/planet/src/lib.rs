@@ -418,8 +418,26 @@ impl Planet {
 
 // ---------------------------------------------------------------- picking a region
 
-/// The piece of the planet a game is played on. An outline of any shape; the usual
-/// one is a rectangle with north at the top, 240 km by 336.
+/// The sizes in which a region is offered. Whoever wants another draws it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Size {
+    /// A handful of towns, whose years pass quickest.
+    Small,
+    /// Ten to twenty towns: as many as one can know by name.
+    #[default]
+    Usual,
+    /// Twice the usual one, with more kinds of country in it and more in the ground.
+    Large,
+}
+
+impl Size {
+    pub const ALL: [Size; 3] = [Size::Small, Size::Usual, Size::Large];
+    /// Kilometres from west to east and from south to north.
+    pub fn km(self) -> [f64; 2] { region::size_km(self) }
+}
+
+/// The piece of the planet a game is played on. An outline of any shape; one that is offered
+/// is a rectangle with north at the top.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Region {
     /// The middle, where the flat sheet touches the ball.
@@ -428,7 +446,6 @@ pub struct Region {
 }
 
 impl Region {
-    pub fn usual(middle: LatLon) -> Region { Self::rectangle(middle, 240.0, 336.0) }
     pub fn rectangle(middle: LatLon, wide_km: f64, tall_km: f64) -> Region { region::rectangle(middle, wide_km, tall_km) }
     /// From the ball to the flat sheet and back. True in the middle, a little
     /// stretched at the ends.
@@ -453,11 +470,11 @@ pub struct RegionCard {
 }
 
 impl Planet {
-    /// The region offered: many climates, snow and palms both where it can, and the
-    /// main ores.
-    pub fn offer(&self, all: &Catalogue) -> Region { region::offer(self, all) }
-    /// A click: a region of the usual size there, grown until it holds enough land.
-    pub fn region_at(&self, at: LatLon) -> Region { region::region_at(self, at) }
+    /// The region of this size that is offered: what most goods are made from, good soil, and several
+    /// climates.
+    pub fn offer(&self, all: &Catalogue, size: Size) -> Region { region::offer(self, all, size) }
+    /// A click: a region of this size there, grown until it holds enough land.
+    pub fn region_at(&self, at: LatLon, size: Size) -> Region { region::region_at(self, at, size) }
     pub fn card(&self, region: &Region, all: &Catalogue) -> RegionCard { region::card(self, region, all) }
     /// Regions that hold two lands and a wide sea between them, the best first. Takes a second or two.
     pub fn shores(&self, all: &Catalogue, ask: &ShoresAsk) -> Vec<Shores> { region::shores::shores(self, all, ask) }

@@ -412,7 +412,7 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
         let b = &look.facts.builds[build];
         let room = buyers.room(best * 0.9).max(0.0) * 12.0;
         let size = (room / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
-        let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false) else {
+        let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, eye.mind.patience, place.river_kw, false, &[], &[]) else {
             unmade::note(look, place.town, good, Some(recipe), "stuff or plant not to be had", [0.0; 2]);
             continue;
         };

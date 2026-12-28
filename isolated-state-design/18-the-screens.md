@@ -36,13 +36,13 @@ Changing a setting makes nothing yet, but small pictures beside it show what it 
 
 A planet gets its name when it is kept, and a changed one is kept beside the old.
 
-The region is a rectangle. A click puts one down, and the player can move it, stretch it or draw another. Its card says how much land it has, its climates, what lies in the ground, what is missing and what that rules out: "No tin. 14 goods cannot be made." Too much or too little land gives a large warning, and no more.
+The region is a rectangle of one of three sizes ([3](03-the-planet.md)). A click puts one down, and the player can move it, stretch it or draw another of any size. Its card says what a year of it takes on this computer, how much land it has, its climates, what lies in the ground, what is missing and what that rules out: "No tin. 14 goods cannot be made." Too much or too little land gives a large warning, and no more.
 
 ## Before the first day
 
 *What kind of beginning?*
 
-There are four choices, each already filled in: the start (half settled, settled, or new land, [15](15-three-hundred-years.md)), how full of people the settled part is, the name of the game, and the rules, which are folded away as "the game's own".
+There are five choices, each already filled in: how large the region is, with what a year takes in each size; the start (half settled, settled, or new land, [15](15-three-hundred-years.md)), how full of people the settled part is, the name of the game, and the rules, which are folded away as "the game's own".
 
 While the region is made ready the planet turns until the region faces the player, with its outline drawn on it, and a line says what is being done. Then the view goes down to it. "love the loading screen spinning the world!" (Stella, 21 Dec).
 

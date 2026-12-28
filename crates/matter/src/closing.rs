@@ -481,7 +481,8 @@ impl<'a> Page<'a> {
             kw: HAND_KW.value,
         }];
         for (id, good) in all.goods.iter() {
-            let Some(t) = good.turns.as_ref().filter(|t| t.kw > 0.0 && t.life_hours > 0.0) else { continue };
+            // What only lifts water turns no mill, and by what it gives nobody reckons power.
+            let Some(t) = good.turns.as_ref().filter(|t| t.kw > 0.0 && t.life_hours > 0.0 && !t.only_pumps) else { continue };
             // Here nobody waits for the wind, but a year with fewer hours in it spreads the
             // waiting, and the feed of idle days, over fewer.
             let year = if t.year_hours > 0.0 { t.year_hours } else { at_work };

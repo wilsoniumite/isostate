@@ -39,8 +39,6 @@ base::givens! { pub GIVENS:
     // Work and pay
     /// How long a public post lasts before it is agreed anew.
     POST_DAYS = 365.0, "days", Chosen, "a hiring by the year; each a little longer or shorter";
-    /// How much more is offered each week that nobody took the post.
-    KEENER = 0.04, "a week", Chosen, "a guess";
     /// What a child who works brings home beside a labourer.
     CHILD_EARNS = 0.3, "share", Unchecked, "from memory: a third or less";
 

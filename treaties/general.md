@@ -36,7 +36,7 @@ Whoever writes any part reads this first: the order of a day, ids, of which day 
 ## Binding here, and written elsewhere
 
 * *What owners get* (3), `money-and-banks.md`: whoever pays owners does it in one way.
-* *A wage nobody has been paid* (29), `prices-and-trust.md`: one answer for everybody who asks for a wage.
+* *What an hour of a trade costs* (29), `prices-and-trust.md`: one answer for everybody who asks for a wage.
 * *Knowing, taking up, using* (100), `state-and-schools.md`: whoever uses anything new takes it up by one rule.
 * *Which price to go by* (104), `prices-and-trust.md`: whoever reads a price on the board.
 * *The first evening* (115), `first-day.md`: whoever adds somebody who keeps hands gives him an `engage`.

@@ -2365,11 +2365,10 @@ source = "a country mill of three floors. Its wheel is not here: the recipes ask
 [[build]]
 key = "windmill_mill"
 kind = "plant"
-size_is = "one tower with its sails, 420 t of flour a year"
+size_is = "one mill with its sails, 420 t of flour a year"
 parts = [
-  { key = "tower", asks = { wall_tall = 260 }, grows = "skin", years = 120 },
+  { key = "frame, cap and sails", goods = { windmill = 1 }, grows = "volume", years = 40 },
   { key = "floors", asks = { beam_floor = 14 }, goods = { sawn_timber = 3 }, grows = "volume", years = 90 },
-  { key = "cap, sails and gears", goods = { windmill = 1 }, grows = "volume", years = 40 },
   { key = "sailcloth", goods = { canvas = 0.08 }, grows = "volume", years = 5 },
   { key = "stones", goods = { building_stone = 2.6, wrought_iron = 0.12 }, grows = "volume", years = 20 },
 ]
@@ -2384,7 +2383,7 @@ sizes = [0.6, 2]
 crew = { tending = 1800, judging = 300 }
 storeys = [4, 6]
 mark = "unchecked"
-source = "a tower mill about 14 m high; the wind turns it for some 2,300 hours a year"
+source = "a mill about 14 m high; the wind turns it for some 2,300 hours a year. The frame round it comes with the windmill itself, for whoever has one beside a spinning mill needs it as well"
 
 [[build]]
 key = "roller_mill"
