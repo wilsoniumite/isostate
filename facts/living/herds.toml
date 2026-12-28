@@ -14,11 +14,13 @@
 #          brings up more of them when a grown beast fetches more than its keep, and never fewer
 #          than take the place of the old ones. Without these two all are brought up.
 # eats_t   Tonnes of dry feed a year, and `grass` the share of it that pasture, stubble and
-#          hay can be. What is left has to be grain, roots or bought feed.
+#          hay can be, for the herd that breeds and grows up. What is left has to be grain, roots or bought feed.
+#          What a beast eats at work is counted with the team (the helpers at the end of this file) or the carrier.
 # hours_a_year  Herding, feeding, mucking out, milking and shearing for one grown animal in a
 #          herd of the usual size of 1750.
 # draught  For a beast that is put before a cart: how much it pulls, how fast it goes and for how long
-#          in a day, each beside a horse. `trade` reckons the hands, the carts and the days from it.
+#          in a day, each beside a horse; and `grass`, the share of its feed that pasture and hay can be while it works,
+#          where that is less than for the herd. `trade` reckons the hands, the carts and the days from it.
 # broken_from  Beasts of another kind that can be broken to the same work in a winter: any steer makes an ox. So oxen
 #          come out of the drover's cattle wherever they are worth the trouble, and not only out of herds kept for them.
 #          Until he has learnt it a steer draws nothing, and has no `draught` of his own. Farms and carriers both teach him.
@@ -79,16 +81,16 @@ good = "horses"
 gives = { manure = 5.0 }
 killed = { hides = 0.028, tallow = 0.008, cattle_feed = 0.05, bones = 0.045 }
 eats_t = 4.4
-grass = 0.65
+grass = 0.88
 young_a_year = 0.5
 grown_years = 4.0
 hours_a_year = 127.0
 limits = { coldest_month_c = [-28.0, 20.0], warmest_month_c = [9.0, 32.0], warm_months = 2.0, rain_mm = [200.0, 2500.0], driest_months = 7.0, wetness = [0.03, 0.75], steepest = 0.5 }
 walks_km = 35.0
-draught = { pull = 1.0, pace = 1.0, hours = 1.0 }
+draught = { pull = 1.0, pace = 1.0, hours = 1.0, grass = 0.65 }
 mark = "unchecked"
 marks = { hours_a_year = "read_before" }
-source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans. The carcass is boiled for the dogs, counted dry. From memory. Hours: feeding, care and cleaning on 27 farms of New York in 1911 to 1914 (USDA Bulletin 560, table 7). As draught the others are read beside it; what it does with a cart stands in facts/ways.toml"
+source = "A mare in two has a foal; a working horse needs a third of its feed as oats or beans, and what it eats at the plough and before the cart stands with the teams and the carriers. Mares and colts that do no work live out on grass and hay like the cows that are kept to breed oxen, their nearest kin here, and get corn before they foal and in the first winter. The carcass is boiled for the dogs, counted dry. From memory. Hours: feeding, care and cleaning on 27 farms of New York in 1911 to 1914 (USDA Bulletin 560, table 7). As draught the others are read beside it; what it does with a cart stands in facts/ways.toml"
 
 [[herd]]
 key = "sheep"

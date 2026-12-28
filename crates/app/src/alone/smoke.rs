@@ -781,7 +781,8 @@ fn one(smoke: &Smoke) -> (bool, f64) {
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
-/// stores, where they eat from it.
+/// stores, where they eat from it. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
+/// hires can pay for.
 fn own_ground() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
@@ -801,7 +802,10 @@ fn own_ground() -> Result<String, String> {
     let (grown, eaten) = (of("grown"), of("eaten"));
     if grown <= 0.0 { return Err(format!("{holders} groups work {hours:.0} hours a day on ground of their own and nothing comes of it")); }
     if eaten <= 0.0 { return Err("nobody eats of it".to_string()); }
-    Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day"))
+    let of_all = |what: &str| world.board().towns_alive().map(|(t, _)| world.thinks(Party::Farms(t)).into_iter().find(|x| x.0 == what).map_or(0.0, |x| x.1)).sum::<f64>();
+    let (fresh, idle) = (of_all("small.fresh"), of_all("small.idle"));
+    if fresh <= 0.0 { return Err(format!("they have {idle:.0} hours a day over and have broken no hectare of the waste in a year")); }
+    Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over"))
 }
 
 /// What lies in all stores, ricks and lofts is as much more after two months as was reaped, milked and made, less what was sown, fed,
@@ -1807,11 +1811,13 @@ fn a_school() -> Result<String, String> {
 /// enough. On new land nobody upholds any law, and no tax and no pension is asked for or paid. And every question of law but the one
 /// that decides who decides has a sum: what one pays another gets.
 fn a_law_needs_somebody() -> Result<String, String> {
-    let mut setup = common()?.starting(Start::Settled);
-    // So many that nobody could hire them, and a people that forgets within weeks.
-    setup.givens.set("state::given::CONSTABLES", 500.0);
-    setup.givens.set("state::given::COURT_YEARS", 0.1);
+    let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
+    // So many that nobody could hire them, and a people that forgets within weeks. From the first morning on, and not in the plan of the country: laid out for
+    // half of its people being constables it had no town that is more than a market place.
+    let day = world.today() + 1;
+    let given = |key: &str, value: f64| Edit { day, what: EditWhat::Given { key: key.to_string(), value }, off: false };
+    world.day(&[given("state::given::CONSTABLES", 500.0), given("state::given::COURT_YEARS", 0.1)]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let says = |w: &World, t: TownId| w.board().effects.to(Some(t), "law.trade_open", None).unwrap_or(0.0);
     let town = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).map(|t| t.0).ok_or("no town has a council")?;
     if says(&world, town) > 0.5 { return Err("on the first day anybody may learn any trade".to_string()); }

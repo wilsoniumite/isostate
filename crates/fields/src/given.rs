@@ -358,8 +358,6 @@ base::givens! { pub GIVENS:
     MARKET_KEPT_DAYS = 700.0, "days", Chosen, "he knows the people there";
     /// How much better another market has to be.
     MARKET_WORTH = 0.08, "share", Chosen, "design page 14: a farmer does not change market for a penny";
-    /// Days of all hands' clearing and hedging that may wait before nobody begins more.
-    BACKLOG_DAYS = 40.0, "days", Chosen, "";
 
     // ------------------------------------------------ coin
     /// How far farmers differ in what they ask for a year's waiting, by ratio.

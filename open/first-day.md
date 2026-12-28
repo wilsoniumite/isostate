@@ -3,7 +3,7 @@
 Where the plan of the first day and the days after it part, and how a landing fares.
 
 * **The first day has far too many carters: two in three are let go by April, for 0.2 to 0.9 pounds a head are sent where 1.1 were planned** | `works/usual.rs`; `trade/carrier.rs`; `world/begin.rs` | broken | `iso-run streets`, planet 5: 59,900 hours a day, then 22,600 | towns_hold, leaves_its_plan; look-towns, carters_of_first_day
-* **The plan has no line for what a farmer sows against a bad year, so a rule fills the fields with bread** | `fields/held.rs`, `sows_the_rest` | broken | without it 1900 on planet 7 starves | first_people; look-land, first_day_twice_the_corn
+* **The plan has no line for what a farmer sows against a bad year, so a rule fills the fields with bread: the whole region of planet 1 reaps twice what it uses in 1750, small ones what they use** | `fields/held.rs`, `sows_the_rest` | broken | without it 1900 on planet 7 starves | first_people; look-land, first_day_twice_the_corn
 * **Barns of the cool country are too full: farms hold all that is left, and homes, works and merchants more on top** | `fields/open.rs`, `store_up`; `people/opening.rs`, `laid_in` | broken | `iso-run food`: 411 in January, 223 eaten | first_people
 * **Half of the clothes in the plan are of skins sewn at home** | `facts/goods/cloth.toml`, `clothes.home_skins`; `works/usual.rs` | broken | 54 in 100 on 24 December; not looked at since | households
 * **Rows begun in the first ten days of 1750 stand open longest: the plan has joiners, who a month later have no glass** | `works/usual.rs`; `towns/streets.rs` | broken | `iso-run housing --rows` | houses_finished

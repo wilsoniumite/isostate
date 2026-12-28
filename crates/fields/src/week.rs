@@ -405,14 +405,25 @@ fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bar
         let killed = of(&herd.killed) - herd.weight as f64 * look.given(&KILL_HOURS) * wage;
         let rears = tf.rears[h] as f64;
         let born = herd.born as f64 * look.given(&YOUNG_LIVE) * tf.meat[h] as f64;
-        let brings = of(&herd.gives) * tf.gives[h] as f64 + born * (rears * worth[herd.good as usize].max(killed) + (1.0 - rears) * of(&herd.calf)) - herd.hours as f64 * wage;
+        let (gives, young) = (of(&herd.gives) * tf.gives[h] as f64, born * (rears * worth[herd.good as usize].max(killed) + (1.0 - rears) * of(&herd.calf)));
+        let brings = gives + young - herd.hours as f64 * wage;
         // Dry tonnes a year from the barn: as hay while no grass grows, and as corn.
         let whole = herd.eats_with(tf.rears[h]);
         let eats = [whole * herd.grass * bare / 12.0, whole * (1.0 - herd.grass)].map(f64::from);
+        // Whoever keeps a beast on grass gives it corn as well, as long as that costs less than what he would lose without it.
+        let on_grass = (!herd.shed && herd.grass < 1.0).then(|| crate::feed::without_corn(look, herd, whole as f64, costs[1], worth[herd.good as usize].max(killed).max(0.0), gives, young.max(0.0)));
+        if let Some([loses, pays]) = on_grass {
+            let feeds = if pays > 0.0 { (loses / pays).min(1.0) as f32 } else { 1.0 };
+            tf.feeds[h] += (feeds - tf.feeds[h]) * prices::A_WEEK;
+        }
         for n in 0..2 {
             if eats[n] <= 1e-3 { continue; }
-            // What is left for one when the other is paid.
-            let left = ((brings - eats[1 - n] * costs[1 - n]) / eats[n]).max(0.0);
+            // What is left for one when the other is paid. Of corn a beast on grass bears what it saves him, and it costs him no more than that.
+            let left = match on_grass {
+                Some([loses, _]) if n == 1 => loses / eats[1],
+                Some([loses, pays]) => ((brings - pays.min(loses)) / eats[0]).max(0.0),
+                None => ((brings - eats[1 - n] * costs[1 - n]) / eats[n]).max(0.0),
+            };
             bears[n] += left * eats[n] * tf.heads[h] as f64;
             eaten[n] += eats[n] * tf.heads[h] as f64;
             if n == 1 && herd.shed && costs[1] > 0.0 {
@@ -566,8 +577,8 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // Sties and hen houses have their own bins, and no hay.
         if !herd.shed { grass += eats * herd.grass / 12.0; }
         let corn = eats * (1.0 - herd.grass);
-        all += corn;
-        paid += corn * if herd.shed { tf.pays[h] } else { 1.0 };
+        all += corn * if herd.shed { 1.0 } else { tf.feeds[h] };
+        paid += corn * if herd.shed { tf.pays[h] } else { tf.feeds[h] };
     }
     // Will the barn carry them to the next grass?
     let ready: f32 = lay.rough.iter().map(|(k, dry)| (has(lay.goods[*k as usize]) + tf.to_come(lay, *k)[0] as f32) * dry).sum();
@@ -579,6 +590,8 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     rear(look, lay, tf, winter, bears[0]);
     // Corn for as many of them as are worth it.
     let corn = tf.corn_a_day * 30.4 * if all > 0.0 { paid / all } else { 1.0 };
+    // And for those of the families whose own bin does not last.
+    let corn = corn + tf.small.lacks * 30.4;
     let bin = look.given(&THRESHED_WEEKS) as f32 * 7.0 / 30.4;
     let fodder = |tf: &mut TownFarm, list: &[(u16, f32)], a_month: f32, months: f32, bears: f64| {
         // What lies in the ricks will be there when it is wanted. Threshed there has to be
@@ -804,10 +817,9 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         // What it adds to their harvests, and not a share more than it cost last week: that climbed without an end.
         if prices[n].is_some() && left > 0.0 { tf.wants.push(Want { good, amount: left * 0.25, worth: worth[n] / wish[n], day: 0, sows: false }); }
     }
-    let whole = takes.whole();
-    if whole.is_empty() { return; }
+    if takes.whole().is_empty() { return; }
     if let Some(store) = tf.store {
-        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: whole, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
+        use_up(&takes, town, store, out);
         for i in list {
             let farm = &rows.farms[*i as usize];
             let share = [0, 1, 2].map(|n| if takes_it(farm, n) { share[n] } else { 0.0 });
@@ -859,8 +871,14 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     // stands before ripe corn in August and can hire nobody.
     let harvest = hours / WORKING * tf.wage * books::WORKING_DAYS as f32 * look.given(&KEEP_WEEKS) as f32;
     let coin = tf.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64() as f32);
-    let paid = (coin - harvest).max(0.0) / (tf.wage.max(1e-6) * 40.0);
-    w.coming.push((tf.cleared_at * 1.15, (tf.backlog / 40.0).min(paid)));
+    let paid = (coin - harvest).max(0.0) / (tf.wage.max(1e-6) * crate::breaks::SEASON);
+    let waits = [tf.backlog, tf.breaks[0]].map(|hours| hours / crate::breaks::SEASON);
+    w.coming.push((tf.cleared_at * 1.15, (waits[0] + waits[1]).min(paid)));
+    // It breaks as much new ground as it could have broken for the coin that is over when its other work is paid, or with hands that it pays and has
+    // nothing else for. And what its fields have asked for in vain of late comes first.
+    let idle = tf.idle * tf.hands * WORKING * DAYS as f32;
+    let lacks = (held::WELL_KEPT - tf.kept).max(0.0) * w.hands.iter().sum::<f32>();
+    tf.could[0] = ((paid - waits[0]).max(0.0) * crate::breaks::SEASON + idle - lacks - tf.breaks[0]).max(0.0);
 
     w.coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
     w.coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));

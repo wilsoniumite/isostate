@@ -20,6 +20,7 @@
 //! | `seed` | the corn that is kept back for the next sowing, bought, lent or eaten |
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
+//! | `breaks` | new ground: who breaks it, with which hours, and when it is a field |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
@@ -27,6 +28,7 @@
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `breed` | whether a grown young beast stays in the herd or is sold |
+//! | `feed` | what a beast is worth its corn for, and how much of it is kept back |
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
@@ -63,6 +65,7 @@
 mod account;
 mod almanac;
 mod afield;
+mod breaks;
 mod breed;
 mod choose;
 mod dairy;
@@ -169,6 +172,8 @@ pub struct Fields {
     /// a town had promised to whom on its last evening.
     pub(crate) places: Vec<places::Places>,
     pub(crate) left: Vec<(Day, GroupId, DealId, Key)>,
+    /// Ground that is being broken, by tract, and stays what it was until then.
+    pub(crate) breaks: BTreeMap<u32, Vec<breaks::Break>>,
     /// What was felled and cleared lately, by tract, for whoever draws it.
     pub(crate) lately: Vec<afield::Lately>,
     /// Who does what of the new things in each town, counted once a month, and the day of that.
@@ -242,7 +247,7 @@ impl Fields {
             tf.prices = old.prices.clone();
             (tf.keeps, tf.lies, tf.crowd, tf.fetches, tf.made_too) = (old.keeps.clone(), old.lies.clone(), old.crowd.clone(), old.fetches.clone(), old.made_too.clone());
             tf.comes = old.comes.clone();
-            tf.pays = old.pays.clone();
+            (tf.pays, tf.feeds) = (old.pays.clone(), old.feeds.clone());
             tf.on_foot = old.on_foot.clone();
             (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
             (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
@@ -369,6 +374,7 @@ impl Part for Fields {
         base::timed!("act/fields/places", places::hand_over(self, look, tray));
         afield::fade(self);
         base::timed!("act/fields/hands", town::hands(self, look, tray));
+        base::timed!("act/fields/new ground", breaks::day(self, look, tray));
         {
             let _step = watch!("act/fields/rivers");
             rivers::day(self, look, tray);
@@ -543,6 +549,10 @@ impl Part for Fields {
             if used > self.ground[i][PLOUGH] * 1.02 + 1.0 { out.push(format!("fields: tract {i} has {used} ha of crops on {} ha of ploughland", self.ground[i][PLOUGH])); }
             let t = self.town_of[i];
             if t != NOWHERE && farmed(&self.ground[i]) > 0.1 && !self.towns.get(t as usize).is_some_and(|t| t.alive) { out.push(format!("fields: tract {i} is farmed for town {t}, which is not there (it ended on {:?}; the tract has sold there since {:?})", look.board.towns.get(TownId(t)).map(|t| t.gone), self.farms[i].sells_since)); }
+        }
+        for (i, list) in &self.breaks {
+            let sound = list.iter().all(|b| b.ha.is_finite() && b.ha >= 0.0 && b.left.is_finite() && b.left >= 0.0 && b.left <= b.ha * b.each * 1.01 + 1.0);
+            if !sound || self.farms.get(*i as usize).is_none_or(|f| f.gone) { out.push(format!("fields: of the ground that is being broken on tract {i} more work is left than it takes, or the tract is gone: {list:?}")); }
         }
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
             let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);

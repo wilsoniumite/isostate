@@ -592,7 +592,7 @@ fn herd(h: &mut raw::Herd, names: &Names, lost: &mut Vec<String>) -> Stands {
         });
         bill("gives", gives)?;
     }
-    if (0.0..=1.0).contains(&h.grass) { Ok(()) } else { Err("grass is a share of its feed".to_string()) }
+    if (0.0..=1.0).contains(&h.grass) && h.draught.is_none_or(|d| (0.0..=1.0).contains(&d.grass)) { Ok(()) } else { Err("grass is a share of its feed".to_string()) }
 }
 
 fn plant(p: &mut raw::Plant, names: &Names, lost: &mut Vec<String>) -> Stands {

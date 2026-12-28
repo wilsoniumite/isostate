@@ -86,7 +86,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         let (farm, p, g) = (&f.farms[i], &f.lay.place[i], &f.ground[i]);
         // A wood is no pasture, and among fields there is no room.
         let trees: f32 = f.woods[i].ages.iter().sum();
-        if farm.gone || p.water || g[WILD] < 40.0 || trees > 0.4 * g[WILD] || farmed(g) > 0.3 * farm.area_ha { continue; }
+        if farm.gone || p.water || crate::held::nobodys(f, i) < 40.0 || trees > 0.4 * g[WILD] || farmed(g) > 0.3 * farm.area_ha { continue; }
         if !(f.town_of[i] == town.0 || f.town_of[i] == NOWHERE) { continue; }
         let reach = crate::choose::reach(look, TractId(i as u32));
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
@@ -108,7 +108,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     let sea = crate::over_sea::to(f, over, i).map(|c| c.1);
     let hours = hours * sea.map_or(1.0, |c| c.can);
     // As much land as his hours would ever mind the beasts of, or as there is.
-    let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(f.ground[i][WILD] as f64 * 0.8) as f32;
+    let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(crate::held::nobodys(f, i) as f64 * 0.8) as f32;
     if ha < 20.0 { return 0.0; }
     let price = f.towns[town.index()].price(f.lay.herds[h].good) * look.given(&HEIFERS_COST);
     let ware = look.facts.ware(facts::Ware::Good(f.lay.goods[f.lay.herds[h].good as usize]));

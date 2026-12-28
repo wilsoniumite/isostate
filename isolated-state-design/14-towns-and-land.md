@@ -119,8 +119,9 @@ in is divided by `own`.
 - **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
   there first, buy what is lacking, and sell a part each week of what will be left over at the next
   harvest. Whoever lives from a field sows his bread first.
-- **Hay, straw, pig's corn** never leave the yard. The pig gets corn only of what is over when the house has its bread and
-  seed until there is new corn.
+- **Hay, straw, the beasts' corn** never leave the yard. The beasts get corn of what is over when the house has its bread and
+  seed until there is new corn, as much as they need until then and are worth, horses and cows first. What those lack they have from the great
+  farm's barn and owe for it, as long as their own bread lasts; else the cow does with grass. The pig lives on what is over, or goes to the butcher.
 
 ### Who gets the ground
 
@@ -134,6 +135,17 @@ while hands are idle, on hills and with cows; to the great farm on plains, where
 and when machines do the work. A sixth† of the leases end each year, and only leases: what a family owns
 stays its own until it sells it. And no family lets the field go that it has its bread from. Whoever
 cannot keep his ground, family or great farm, lets some go; a family with idle hands asks for some.
+
+### Who breaks new ground
+
+Beside their fields families and the great farm both do, each for himself. On the day of the tract each asks what a further hectare would
+leave, at what an hour costs him. For the farm that is the wage. A family breaks it in hours that it has over, at what those are worth to it,
+and works it afterwards with half as many hours again as the farm, at what they would bring elsewhere.
+He plans what he can do within the year: the farm as far as its coin reaches beyond the harvest's wages, the families as far as
+they have idle hours, and no more ground than those would keep afterwards. What he has comes first: whoever did not come to all that his
+fields asked for has so much less for new ones. Ground stays what it was until it has been
+worked, in the hours of a day that are left over. Then it is his who broke it, and no landlord has a part of what families broke. What is not done
+within the year is forgotten and thought of anew. Nobody waits for anybody else's list of work.
 
 ### What happens at
 
@@ -149,7 +161,8 @@ cannot keep his ground, family or great farm, lets some go; a family with idle h
   within weeks. Young people who set up a farm take their part of the bread in the house along. A few heifers are no living:
   the hours that they do not need go to the plough.
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
-  now and 450 for the stumps nine years on, one of grass 130. It is theirs, and while there is enough of
+  now and 450 for the stumps nine years on, one of grass 130. It is theirs from the day on which they stake it out, a field when they
+  have given it those hours (`fields/breaks.rs`), and while there is enough of
   it nobody pays more rent than that work is worth. They put up a cabin there with their own hands, out of logs, turf,
   clay or loose stones, whichever lies there (`people/roofs.rs`), and nobody goes out so late in the year that it
   would not stand by the frost. In time there is a post.
