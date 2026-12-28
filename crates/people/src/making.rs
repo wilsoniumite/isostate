@@ -57,9 +57,6 @@ pub(crate) struct HandWay {
     /// that has to be made for it first.
     pub stuff: f64,
     pub hours: f64,
-    /// Whoever needs it for his bench makes it himself: it costs him clearly less than it is sold for
-    /// here, or hardly anybody who asks for it gets any.
-    pub own: bool,
     /// Of the weeks in which somebody makes it, the part in which he has all the stuff that is bought for it.
     pub had: f64,
 }
@@ -476,6 +473,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         if sold <= 0.0 && line.offered.is_none() { 0.0 } else if short > 0.0 { sold / (sold + short) } else { 1.0 }
     }).collect();
     let dearer = 1.0 + ctx.given(&BEARS);
+    // Whoever needs it for his bench makes it himself: it costs him clearly less than it is sold for here, or hardly anybody who asks for it gets any.
     let own = |hand: &HandWay, good: GoodId| hand.recipe.is_some() && prices[good.index()].is_none_or(|p| p / sure[good.index()].max(0.05) > hand.cost * dearer);
     let cheapest = |hand: &[HandWay], good: GoodId| {
         let h = &hand[good.index()];
@@ -496,11 +494,10 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
                 let h = &mut hand[r.main().index()];
                 // A thing is not made of itself: its own way only ever gets cheaper.
                 if h.recipe.is_none() || cost < h.cost {
-                    *h = HandWay { cost, recipe: Some(id), stuff: ((stuff - beside) / each).max(0.0), hours: hours / each, own: false, had };
+                    *h = HandWay { cost, recipe: Some(id), stuff: ((stuff - beside) / each).max(0.0), hours: hours / each, had };
                 }
             }
         }
-        for good in all.goods.ids() { hand[good.index()].own = own(&hand[good.index()], good); }
         hand
     };
     let rungs: Vec<Vec<HandWay>> = (0..RUNGS).map(|k| by_hand(an_hour * maths::pow(RUNG, k as f64))).collect();
@@ -560,7 +557,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         let in_vain = if vain.is_some() { (wanted - offered).max(0.0) } else { 0.0 };
         town.crafts.push(Craft { recipe: id, trade, an_hour, wanted, offered, in_vain, rung, had });
     }
-    town.own = all.goods.ids().map(|g| std::array::from_fn(|k| rungs[k][g.index()].recipe.filter(|_| rungs[k][g.index()].own))).collect();
+    town.own = all.goods.ids().map(|g| std::array::from_fn(|k| rungs[k][g.index()].recipe.filter(|_| own(&rungs[k][g.index()], g)))).collect();
     town.hand = rungs.into_iter().next().unwrap_or_default();
     town.digs = digs;
 }
