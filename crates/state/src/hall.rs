@@ -170,14 +170,11 @@ pub(crate) fn a_year_of(look: &Look, town: TownId, task: Task) -> Option<f64> {
     crate::services::usual(look.facts, task).map(|who| usual_wage(look, town, who) * cost::year_hours(look, town))
 }
 
-/// What a hall reckons with for an hour of somebody: what the trade has gone for in these years, and not what
+/// What a hall reckons with for an hour of somebody, a year's work or one post: what hands of the trade come for here ([`cost::hiring::comes_for`]), and not what
 /// the last market made of it. Of clerks and teachers a hall is often most of the market, and the last price
-/// was its own last bid. If it went by that and offered a little more each week in which nobody came,
-/// an hour of a clerk would cost a hundred times the usual within the year, and did.
-pub(crate) fn usual_wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
-    let slow = crate::ware(look, town, look.facts.find.trade_ware[trade]).and_then(|w| w.slow).map(Price::to_f64);
-    slow.filter(|p| *p > 0.0).unwrap_or_else(|| cost::wage(look, town, trade))
-}
+/// was its own last bid. When it went by that and offered a little more each week in which nobody came,
+/// an hour of a clerk cost a hundred times the usual within the year.
+pub(crate) fn usual_wage(look: &Look, town: TownId, trade: TradeId) -> f64 { cost::hiring::comes_for(look, town, trade) }
 
 /// What a measure of a good costs in a town, bought or made: what it goes for these weeks ([`board::WareLine::going`]), and not what one
 /// crumb of it was sold for on the last market day. A hall reckons a whole year with it.
