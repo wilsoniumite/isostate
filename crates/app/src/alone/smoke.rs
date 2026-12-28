@@ -794,7 +794,7 @@ fn one(smoke: &Smoke) -> (bool, f64) {
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
-/// stores, where they eat from it. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
+/// stores, where they eat from it. Every beast among them is somebody's: all their parts of the herd of a town together are the whole of it, whoever has come and gone. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
 /// hires can pay for.
 fn own_ground() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
@@ -818,6 +818,11 @@ fn own_ground() -> Result<String, String> {
     let of_all = |what: &str| world.board().towns_alive().map(|(t, _)| world.thinks(Party::Farms(t)).into_iter().find(|x| x.0 == what).map_or(0.0, |x| x.1)).sum::<f64>();
     let (fresh, idle) = (of_all("small.fresh"), of_all("small.idle"));
     if fresh <= 0.0 { return Err(format!("they have {idle:.0} hours a day over and have broken no hectare of the waste in a year")); }
+    let board = world.board();
+    for (t, line) in board.towns_alive() {
+        let (parts, worth) = board.holdings.iter().filter(|h| h.town == t).fold((0.0f64, 0.0f64), |s, h| (s.0 + h.beasts as f64, s.1 + h.worth as f64));
+        if board.to_farm.get(t).is_some_and(|f| f.stock > 0.0) && ((parts - 1.0).abs() > 0.02 || worth <= 0.0) { return Err(format!("the families of {} have {parts:.3} of the beasts that they have, and what they have on the land is worth {worth:.0} pounds", line.name)); }
+    }
     Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over"))
 }
 
