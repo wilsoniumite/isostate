@@ -22,12 +22,12 @@ travels = "boxed"
 common = 1600
 wikipedia = "Window"
 mark = "unchecked"
-source = "about 25 square metres of glazed sash or 40 of panelled door to the tonne"
+source = "about 30 square metres of sash without its panes, or 40 of panelled door, to the tonne. Whatever has windows asks for the glass in them by itself (the part `windows` of each build, facts/ask), so there is none in here"
 
 [[recipe]]
 key = "doors_windows.bench"
 makes = { doors_windows = 1 }
-takes = { timber = 1.5, glass = 0.12, wrought_iron = 0.04, lead = 0.02 }
+takes = { timber = 1.5, wrought_iron = 0.04, lead = 0.02 }
 hours = { tending = 480 }
 craft = "carpenter"
 wears = { tools = 0.0025 }
@@ -39,7 +39,6 @@ source = "from memory: two days for a panelled door sawn, planed and jointed by 
 key = "doors_windows.joinery"
 makes = { doors_windows = 1 }
 takes = { sawn_timber = 1.75, nails_screws = 0.02, wrought_iron = 0.02, paint = 0.02 }
-asks = { window_house = 14 }
 hours = { tending = 330 }
 craft = "carpenter"
 plant = "joinery"
