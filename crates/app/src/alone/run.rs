@@ -564,7 +564,7 @@ fn debts(world: &World, setup: &Setup) {
     println!("\n  {} works with more than one step under their roof", several.len());
     for line in several.iter().take(12) { println!("    {line}"); }
 
-    let gone = |who: Party| who == Party::Nobody || world::purses::is_gone(board, who);
+    let gone = world.gone();
     let kind = |who: Party| format!("{who:?}").split('(').next().unwrap_or("").to_string();
     let mut left: BTreeMap<String, (usize, f64)> = BTreeMap::new();
     let mut add = |what: String, much: f64| {

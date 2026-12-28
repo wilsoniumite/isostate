@@ -76,7 +76,7 @@ pub static LIST: &[Vital] = &[
     v("thread_seconds", Of::Health, Per::Head),
     // Megabytes of the state that is kept at the end of the year, before they are pressed.
     v("year_mb", Of::Health, Per::Head),
-    // Families, works, firms, sites, banks and towns that are there today, and what the books have for them: rows, those that stand, and those that belong
+    // Families, works, firms, merchants, sites, banks and towns that are there today, and what the books have for them: rows, those that stand, and those that belong
     // to somebody who is gone.
     v("living", Of::Health, Per::Head),
     v("purse_rows", Of::Health, Per::Living),

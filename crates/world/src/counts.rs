@@ -25,7 +25,7 @@ pub struct Rows {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub towns: usize,
-    /// Everybody who may own something and is there today: families, works, firms, what is planned or being built, banks and towns.
+    /// Everybody who may own something and is there today: families, works, firms, merchants and carriers, what is planned or being built, banks and towns.
     pub living: usize,
     pub purses: Rows,
     pub stores: Rows,
@@ -33,12 +33,21 @@ pub struct Counts {
 }
 
 impl World {
+    /// Who has died, was wound up or is finished, or never was anybody: for whoever asks it of every row of a book. The board knows it of all but merchants.
+    pub fn gone(&self) -> impl Fn(Party) -> bool + '_ {
+        let merchants = self.parts.trade.there();
+        move |who| match who {
+            Party::Nobody => true,
+            Party::Merchant(m) => merchants.binary_search(&m).is_err(),
+            _ => is_gone(&self.board, who),
+        }
+    }
+
     /// Goes through the books once.
     pub fn counts(&self) -> Counts {
-        let (board, books) = (&self.board, &self.books);
-        let gone = |who: Party| who == Party::Nobody || is_gone(board, who);
+        let (books, gone) = (&self.books, self.gone());
         let [purses, stores, promises] = books.rows();
-        let mut c = Counts { towns: board.towns_alive().count(), living: living(board), ..Counts::default() };
+        let mut c = Counts { towns: self.board.towns_alive().count(), living: living(&self.board) + self.parts.trade.there().len(), ..Counts::default() };
         let mut add = |to: &mut Rows, gone: bool, empty: bool| {
             to.stand += 1;
             to.gone += usize::from(gone);
