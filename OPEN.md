@@ -1501,3 +1501,7 @@ the best patch there is shows in each square, and what the eye goes to is made f
 * To begin in 1900 takes a minute on this ground and nearly two on the whole region of 34 towns, in 1950 a minute and a half and
   three, in 1990 a minute and a half and four: half of it for the plan, which is made twice, half for the ways.
 * New land that opens in a later year has no works, as in 1750, and has brought what a year takes of all that asks for one. Nobody has looked at it: whoever lands in 1950 would bring most of what he needs by ship for years.
+* **A row of `iso-run run` is called a year and has December in it** where a figure is a mean over the months (hungry, in_use, investment_share, real_wage and more): `Column::value` asks a record that still has its months (`app/alone/figures.rs`). Every hunger that was
+  weighed until 28 December 2026 was that of a December. `vitals.csv` has the whole year's. To be mended when no program of before is held against by its sheet any more: ask `Record::by_years`.
+* Commands with a loop of their own over the days, other than `run`, `coin`, `worth`, `ventures` and `opened --live`, write no line of counts. Two lines in each do it (`app/alone/counted.rs`); one life with several watchers would do it for all (`read-tests`, T6).
+* `tools/` finds a planet on the shelf by its settings. A change in how planets are made is not seen there until the shelf in `proofs/shelf` is cleared; `check --all` makes its own.
