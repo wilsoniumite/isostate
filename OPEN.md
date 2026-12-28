@@ -11,3 +11,6 @@
 * **A house that ends gives goods, late bills and shares in others whole to the owner who has most of it** | `books/over.rs`, `winds_up` | small | read in the code | none
 * **A solvent house whose bills are late twice passes to a new owner for nothing: nobody sells a part of its goods for the debt** | `banks/fail.rs`, `judge` | not there yet | read in the code | none
 * **What a dead house had at a bank behind shut doors is taken by its lenders at its full worth** | `books/over.rs`, `cede` | small | read in the code | none
+* **A year in the sheet of `iso-run run` is its December** for every mean over the months (hungry, in_use, real_wage); vitals.csv has the year | app/alone/figures.rs, `Column::value` | broken | read beside vitals.csv; wants `Record::by_years` once no older sheet is compared | proof
+* **Most commands that live years write no line of counts** (all but run, coin, worth, ventures, opened --live) | app/alone/counted.rs, `Counts` | not there yet | one life with several watchers would do it for all | read-tests, T6
+* **A planet made by an older program is taken from the shelf** as long as its settings are the same | app/alone/setup.rs, `planet` | small | `tools/` share proofs/shelf: clear it when planets are made otherwise; `check --all` makes its own | proof
