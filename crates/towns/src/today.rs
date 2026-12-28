@@ -12,7 +12,7 @@ use judging::Temper;
 use market::Seen;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 pub(crate) struct Today {
     /// Everybody who belongs to a town.
@@ -38,6 +38,8 @@ pub(crate) struct Today {
     pub begun: Vec<Vec<Begun>>,
     /// Of the houses in the streets, and of those in the lanes.
     still_take: Vec<[OnceLock<Vec<(GoodId, f64)>>; 2]>,
+    /// Goods that go into one house of a kind and a height, by town, as far as somebody has asked today.
+    stuff: Vec<Mutex<BTreeMap<(BuildId, u8), Arc<Vec<(GoodId, f64)>>>>>,
     /// By town and kind of house: how many were finished in the last years, and by how many months all of that kind
     /// have been late, one house added to the other, with those that were given up and those that stand open.
     late: BTreeMap<(TownId, BuildId), [f64; 2]>,
@@ -169,7 +171,7 @@ impl Today {
         let of_trade = |o: &[f32; board::LIVINGS.len()], k: &[f64; board::LIVINGS.len()]| crate::founders::KEEPERS.iter().map(|l| o[*l as usize] as f64 * k[*l as usize]).sum::<f64>();
         let crafts: Vec<f64> = out.iter().zip(&kinds).zip(&country).map(|((o, k), all)| of_trade(o, k) / all.max(1.0)).collect();
         let live = who_lives_where(me, look, &sited, &country, hands);
-        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| Default::default()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
+        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| Default::default()).collect(), stuff: (0..n).map(|_| Default::default()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
@@ -219,11 +221,18 @@ impl Today {
                 let mut kinds: BTreeMap<(BuildId, u8), f64> = BTreeMap::new();
                 for b in self.begun[town.index()].iter().filter(|b| b.lane == l) { *kinds.entry((b.build, b.storeys)).or_default() += b.count as f64 * b.left; }
                 let mut goods: BTreeMap<GoodId, f64> = BTreeMap::new();
-                for ((build, storeys), houses) in kinds { for (g, each) in homes::takes(look, town, build, storeys) { *goods.entry(g).or_default() += each * houses; } }
+                for ((build, storeys), houses) in kinds { for (g, each) in self.takes(look, town, build, storeys).iter() { *goods.entry(*g).or_default() += each * houses; } }
                 goods.into_iter().collect()
             });
             all.binary_search_by_key(&good, |x| x.0).map_or(0.0, |i| all[i].1)
         }).sum()
+    }
+
+    /// Goods that are laid in one house of a kind and a height ([`homes::takes`]). All who think of building in a town ask for the same few.
+    pub fn takes(&self, look: &Look, town: TownId, build: BuildId, storeys: u8) -> Arc<Vec<(GoodId, f64)>> {
+        let ask = || Arc::new(homes::takes(look, town, build, storeys));
+        let Some(known) = self.stuff.get(town.index()) else { return ask() };
+        Arc::clone(known.lock().unwrap_or_else(PoisonError::into_inner).entry((build, storeys)).or_insert_with(ask))
     }
 
     /// Pounds that somebody has still to find for houses that are being built for him in a town, beyond what lies

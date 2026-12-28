@@ -208,6 +208,8 @@ pub(crate) struct Along {
     pub asked: Option<Day>,
     pub empty_since: Option<Day>,
     pub clearing: Option<Clearing>,
+    /// When somebody last looked in vain for a way for another street from here.
+    pub no_way: Option<Day>,
 }
 
 /// Houses that are let no more, because something better is to stand there.

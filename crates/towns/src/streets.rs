@@ -317,7 +317,8 @@ pub(crate) fn content_to_wait(look: &Look, months: f64) -> f64 { look.given(&cos
 /// The good for which whoever would build one such house today would wait longest, and for how many months, if that
 /// is longer than he would: the reason why nobody begins one here though it seems to pay.
 pub(crate) fn waits_for(look: &Look, today: &Today, town: TownId, h: &Home, lane: bool) -> Option<(GoodId, f64)> {
-    let waits = homes::takes(look, town, h.build, h.storeys).into_iter().map(|(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g, lane))));
+    let takes = today.takes(look, town, h.build, h.storeys);
+    let waits = takes.iter().map(|&(g, each)| (g, cost::months_to_have(look, town, g, each, today.still_take(look, town, g, lane))));
     waits.max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).filter(|w| w.1 > content_to_wait(look, h.months as f64))
 }
 
