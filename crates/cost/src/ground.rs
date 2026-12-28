@@ -34,7 +34,8 @@ fn digging(town: &Town, rock: RockId) -> (f64, f64) {
     let much = look.given(&POWDER);
     let by_wedge = hours * look.given(&BY_WEDGE).max(1.0);
     let hour = earth_hour(town);
-    let powder = town.facts().good(EXPLOSIVES).map_or(f64::INFINITY, |g| town.had(g).each);
+    // Only where somebody sells it: a line through rock stood still for good, waiting for what it could have done without.
+    let powder = town.facts().good(EXPLOSIVES).filter(|g| town.soon(*g)).map_or(f64::INFINITY, |g| town.had(g).each);
     if hours * hour + much * powder < by_wedge * hour { (hours, much) } else { (by_wedge, 0.0) }
 }
 
