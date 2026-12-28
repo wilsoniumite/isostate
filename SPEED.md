@@ -7,7 +7,7 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 
 * **A year of a small region** takes 35 to 55 seconds of work in 1750 and 65 to 100 in 1754 (version 0.17.1, planets 7 and 5, one thread, on a busy computer). On planet 5 it went from 46 to 279 in fifty years, while people grew by a half.
 * **A late year of a large country is ten times as dear as an early one, for four times the people.** Stella's game (0.17.0, 2.8 million people) took some 40 seconds for 1750, 220 for 1800 and 560 for 1854, by the clock.
-* **Nearly all of that surplus is a handful of searches** through lists that only ever grow, and most of the lists are long because whoever is gone never leaves the books. Families, markets and builders' plans grow no faster than the country does.
+* **Nearly all of that surplus was a handful of searches** through lists that only ever grow. They are gone since 28 December (`piece/late-day`): a late day costs a little more than half of what it did, with the same history. Most of the lists are still long, because whoever is gone never leaves the books.
 * **The aim is two aims:** three seconds a year for a small region, and half a minute for three million people. Three seconds for those are not to be had by better code: today's markets alone, merely held, are 62 seconds of work a year.
 * **More than eight to twelve threads help little** (sixteen is the most the game takes). About half of the clock's time of a late day is outside the hour in which the parts act side by side.
 
@@ -30,7 +30,7 @@ It prints what the beginning took, and for each year every step of a day: second
 
 ## Where a day goes
 
-Version 0.17.0 (1aa00446; finer steps from d816cbc90). Stella's country, thousandths of a second of work on one thread for a day, the mean of seven; single figures may be off by a seventh. The last column is the same day with the ten cuts of branch `look/hot-lands-speed`, which `piece/late-day` writes anew so that they can stand: the same history to the last bit.
+Version 0.17.0 (1aa00446; finer steps from d816cbc90). Stella's country, thousandths of a second of work on one thread for a day, the mean of seven; single figures may be off by a seventh. The last column is the same day with the ten cuts as they were first tried (branch `look/hot-lands-speed`).
 
 | Step | January 1753 | January 1844 | June 1854 | with ten cuts |
 |---|---|---|---|---|
@@ -53,14 +53,27 @@ Version 0.17.0 (1aa00446; finer steps from d816cbc90). Stella's country, thousan
 What a day of 1854 is dear for, the largest first: founders who walk through every bed of ore, of which four in five are heaps of rubbish (3,300, with the cuts 1,150); merchants who work out anew how old the oldest news is (1,900, then 720); farms that look through all leases of a town for each new one (800, then 40); pits that villages have left (500, then 110);
 what everything costs in a town (470, then 190); half-built houses that look for their heap (280, then nothing).
 
+**With all of `piece/late-day`,** old and new one after the other on a full computer, thousandths of a second of work a day on one thread. Every figure of both months is told as before.
+
+| Step | January 1844, mean of 32 days | 16 to 30 June 1854 |
+|---|---|---|
+| **The whole day** | 8,270 → **4,840** | 10,660 → **5,640** |
+| · works, with the founders | 2,360 → 940 | 3,440 → 1,170 |
+| · trade | 1,970 → 870 | 1,920 → 810 |
+| · banks; knowing | 290 → 240; 155 → 90 | 340 → 220; 150 → 90 |
+| Everybody hears; of it the farms | 1,100 → 480; 500 → 140 | 1,630 → 630; 880 → 270 |
+| Night; of it what everything costs in the towns | 600 → 260; 320 → 60 | 790 → 280; 390 → 70 |
+
+What is left is flat: the first of all lines are the desks of the markets (2.2 in 100) and farms that go through all leases of their town when ground is sold (3 in 100, `piece/own-country`). A founder's look still takes 12 in 100 in the first days after a world is taken up, since where each outcrop lies has to be found once.
+
 **What is held.** A kept year weighs 210 MB in 1752 and 1,490 in 1854; the program holds 2.0 and 6.4 GB, 10.9 at the most while it keeps a year. Of 460,000 lines of households 5,730 live, of 1.38 million open purses 1.17 million belong to somebody who is gone.
 
 ## What to change next, in this order
 
-1. **The ten cuts,** and one sheet of the day: what follows from last night's board and is asked thousands of times is worked out once a night (`piece/late-day`). A late year goes to about a half.
-2. **Whoever is gone leaves the books and the board** (`piece/what-is-over`, then the second part of `late-day`): purses, promises, lines. A third of the books in every kept year. The first is a fault first and speed second, and changes histories.
+1. **Whoever is gone leaves the books** (`piece/what-is-over`): purses, promises, and what sellers remember of buyers. A third of the books in every kept year, and most of the desks, the lows of the purses and the weekly count. A fault first and speed second; it changes histories.
+2. **On the board and in `works` they leave a stone** since 28 December (treaty: *Who is gone leaves a stone*): 89 of 1,280 MB of the kept year of 1843. What is still long there: the temper in each household's stone (some 40 MB, reckoned from its size), used-up heaps on the list of pits and of beds. The lines of finished plans were left whole: what they were is what people ask of them.
 3. **One lease for each landlord in a town.** 975,000 leases stand for 25,600 pairs, and each year adds more (`fields/owners.rs`, `books/act.rs`, `join`). `piece/own-country` has it (12f5aa775): measure again when that is in.
-4. **More hands for the long chains:** the villages' pits, the search for ore, the yearly rounds of the promoters; farms that hear town by town.
+4. **More hands for the long chains:** the yearly rounds of the promoters; farms that hear town by town, once `own-country` is in, since both change the same lines. People and merchants do so already, and works with what the markets said. While the parts hear everybody waits for the slowest, some 60 to 100 thousandths of a second each.
 5. **Fewer, larger pieces, as families already are.** 3,200 merchant houses have 336,000 shelves for 409 goods in 76 towns, and 15,000 works are mostly small. Alike houses and shops of one town as one row with a count, shelves and works that sleep until something they go by has moved. This changes histories and is a design of its own.
 6. **A good that hardly moves meets once a month** and not once a week. Changes histories.
 7. **The picture:** the ground of a town of 1950 (14 million triangles in 280 patches), and things that are sorted by their shape five times for each picture (`draw/lists.rs`).
