@@ -1731,6 +1731,13 @@ fn houses_to_let() -> Result<String, String> {
         rooms[street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane) as usize] += cost::rooms_in(&setup.facts, build, storeys) * count as f64;
     }
     if stand == 0 { return Err(format!("{begun} houses were begun and none was finished")); }
+    // No more stand along a street, and are to stand there, than have their front on it, or in the courts behind.
+    let mut fronts: BTreeMap<StreetId, f64> = BTreeMap::new();
+    let mut takes = |street: StreetId, build: BuildId, n: u32| { let b = &setup.facts.builds[build]; if !b.within { *fronts.entry(street).or_default() += land::plot_of(b).front_m * n as f64; } };
+    for (id, s) in world.land().streets.iter().filter(|(_, s)| s.gone.is_none()) { for h in &s.houses { takes(id, h.build, h.count); } }
+    for (_, p) in world.board().projects_alive() { if let board::ProjectWhat::Homes { build, street: Some(s), count, .. } = p.what && !p.is_over() { takes(s, build, count); } }
+    let full = |id: StreetId| { let s = &world.land().streets[id]; s.line.length_m() * s.plan.sides() as f64 * 1.8 };
+    if let Some((id, m)) = fronts.iter().find(|(id, m)| **m > full(**id) + 20.0) { return Err(format!("the houses along street {} want {m:.0} m of front, where {:.0} m are the most that it has", id.0, full(*id))); }
     // There are ten lanes for each street, and a room in the streets lets for more: whoever has coin builds where it brings most, and not wherever there is a plot.
     if rooms[0] < rooms[1] { return Err(format!("{:.0} rooms were begun in the streets of the towns and {:.0} in the lanes, where they let for less", rooms[0], rooms[1])); }
     let pays = world.rooms_pay();
