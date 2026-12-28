@@ -5,6 +5,8 @@
 //!   last week, for that was perhaps his own bid.
 //! * He ends at **what an hour is worth to him**: what a run leaves over, what standing still costs, what a loan brings, what lies in the chest for it. Each
 //!   employer works that out for himself and hands it in, and nobody gives more.
+//! * And it is worth no more than **the hours in which others would do it** in their way ([`others`]): where a fitter is not to be had for twice what a smith has, two smiths
+//!   are set to it, who are half as good.
 //! * Between the two he goes **up while nobody comes**. Whoever is one of many who hire says at once how much he would take at which price, up to what it is worth to him: all pay
 //!   what the last one needed asks, so an honest list costs him nothing. Whoever is alone in the market names one price, and a little more in each week
 //!   in which he had the coin and nobody came; a list of what he would give for the first would be the price of all.
@@ -39,6 +41,11 @@ pub fn comes_for(look: &Look, town: TownId, trade: TradeId) -> f64 {
     let stands = seen.filter(|l| left_over(l) >= hand).and_then(|l| l.next);
     let paid = || seen.filter(|l| hired_in_earnest(l, hand)).and_then(|l| l.slow);
     stands.or_else(paid).map(Price::to_f64).filter(|p| *p > 0.0).unwrap_or_else(|| crate::wage(look, town, trade))
+}
+
+/// What an hour of a trade costs if those of others do it, of whom an hour is good for a `part` of his: the least of them. No end where there are no others.
+pub fn others(look: &Look, town: TownId, trade: TradeId, who: impl IntoIterator<Item = TradeId>, part: f64) -> f64 {
+    who.into_iter().filter(|t| *t != trade).map(|t| comes_for(look, town, t)).fold(f64::INFINITY, f64::min) / part.max(0.05)
 }
 
 /// The most that he names for an hour this week, and what he takes for the usual.

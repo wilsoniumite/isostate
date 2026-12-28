@@ -127,6 +127,8 @@ pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f
         let a_day = week / days;
         // An hour is worth to him what it is paid and what it costs to stand still for want of it.
         let worth = most_for(look, cost::hiring::comes_for(look, by.town, trade), delay / n, 1.0 / takes.max(week), week);
+        // But no more than what those cost who would do it badly (`project::make_shift`).
+        let worth = worth.min(cost::hiring::others(look, by.town, trade, wants.iter().map(|w| w.0).chain(prices::common(look, by.town).map(|c| c.0)), look.given(&given::MAKESHIFT)));
         let (most, usual) = cost::hiring::names(look, by.town, &cost::hiring::Lacks { trade, hours: a_day, worth }, cost::hiring::Names::List);
         if usual <= 0.0 { continue; }
         let steps = [

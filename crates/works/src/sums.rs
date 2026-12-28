@@ -262,7 +262,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
             };
             let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
             helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
-            helps.extend(machine::engines(look, w.town, &sum));
+            helps.extend(machine::worth_beside(machine::engines(look, w.town, &sum), &sum, &with));
             helps.extend(sought);
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));

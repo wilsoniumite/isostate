@@ -110,6 +110,17 @@ pub fn engines(look: &Look, town: TownId, sum: &RunCost) -> Vec<Help> {
     sum.engines.iter().filter_map(of).collect()
 }
 
+/// What each of them spares a run, before its own wear, beside whatever would turn the wheels without it. Whoever has to have an engine would give all that a run leaves over for one,
+/// for years, only if nothing else could drive his looms: an engine fetched 11,500 pounds in 1842, forty times what it had cost to make, from works that
+/// could have had horses.
+pub fn worth_beside(mut engines: Vec<Help>, run: &RunCost, without: &dyn Fn(&[GoodId]) -> Option<RunCost>) -> Vec<Help> {
+    if engines.is_empty() { return engines; }
+    let these: Vec<GoodId> = engines.iter().map(|e| e.good).collect();
+    let spares = without(&these).map_or(f64::INFINITY, |other| ((other.whole - run.whole) / these.len() as f64).max(0.0));
+    for e in &mut engines { e.saves = spares + e.wear * e.price; }
+    engines
+}
+
 /// Is this what turns the wheels ([`engines`])? The other things that nobody can do without have no hours of their own in a run.
 fn is_engine(h: &Help) -> bool { h.must && h.hours > 0.0 }
 
@@ -273,7 +284,8 @@ pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
         for h in l.sum.helps.iter().filter(|h| h.good == good && h.wants > 0.0) {
             let runs = l.wished.max(l.runs) * WEEKS_IN_YEAR / h.wants;
             let years = (1.0 / (h.wear * runs).max(1e-9)).min(look.given(&HORIZON));
-            let saves = if h.must { (brings_now(l, w, look) - l.sum.gross).max(0.0) + h.wear * h.price } else { h.saves };
+            let all = (brings_now(l, w, look) - l.sum.gross).max(0.0) + h.wear * h.price;
+            let saves = if is_engine(h) { h.saves.min(all) } else if h.must { all } else { h.saves };
             best = best.max(saves * runs * maths::annuity(w.mind.patience.max(0.01), years));
         }
     }

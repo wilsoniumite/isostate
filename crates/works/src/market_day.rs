@@ -406,10 +406,9 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
             .filter(|l| l.cold.is_none() && of(&l.sum.hands, trade) > 0.0)
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
-        // Those who are there anyway would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
-        // without him.
-        let main = w.posts.iter().max_by(|a, b| a.want.total_cmp(&b.want)).filter(|m| m.trade != trade).map(|m| m.usual / look.given(&WRONG_HAND).max(0.05));
-        let most = main.map_or(most, |m| most.min(m));
+        // Those who are there anyway, or are hired in his place (above), would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
+        // without him, nor for a fitter than for the labourers who would do half as much. Without that three engine works of 1842 paid their fitters a hundred and thirty times what a labourer had.
+        let most = most.min(cost::hiring::others(look, w.town, trade, w.posts.iter().map(|x| x.trade), look.given(&WRONG_HAND)));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();
         let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
