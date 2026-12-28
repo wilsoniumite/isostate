@@ -118,7 +118,7 @@ fn a_sum_here() -> f64 {
     // While it is done a page opens and a planet is looked at, and others may be at work on the computer: whoever is sent to sleep
     // with a piece in his hands stops all the others. So it is done many times, a few thousandths of a second each, and the
     // quicker tenth of them counts. On a computer that is more than full it still says up to twice too much; but there a year
-    // on sixteen threads takes three times as long as on one.
+    // on sixteen threads really takes twice as long as on one, and more.
     let mut took: Vec<f64> = (0..ROUNDS).map(|_| {
         std::thread::sleep(Duration::from_millis(20));
         match &hands { Ok(h) => h.install(|| the_sum(&lists)), Err(_) => the_sum(&lists) }
