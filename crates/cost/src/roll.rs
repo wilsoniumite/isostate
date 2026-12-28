@@ -32,7 +32,13 @@ pub struct Place {
 }
 
 impl Place {
+    /// What came of a bargain that was struck at the market today.
+    pub fn of(look: &Look, trade: &TradeDone) -> Option<Place> {
+        if !matches!(look.facts.wares[trade.ware], Ware::Hours(_)) { return None; }
+        Place::in_books(look.books, trade.deal?)
+    }
     /// As it stands in the books: with the coin alone.
+    pub fn in_books(books: &Books, id: DealId) -> Option<Place> { Place::read(id, books.get_deal(id)?) }
     fn read(id: DealId, deal: &Deal) -> Option<Place> {
         let Terms::Job { trade, hours_a_day, wage } = deal.terms else { return None };
         Some(Place { deal: id, trade, hours: hours_a_day.to_f64(), wage: wage.to_f64(), in_kind: 0.0, lives_in: 0.0, since: deal.since, until: deal.until })
@@ -77,9 +83,7 @@ impl Roll {
 
     /// Somebody came to him at the market today.
     pub fn took_on(&mut self, look: &Look, trade: &TradeDone) -> Option<&mut Place> {
-        if !matches!(look.facts.wares[trade.ware], Ware::Hours(_)) { return None; }
-        let id = trade.deal?;
-        self.0.push(Place::read(id, look.books.get_deal(id)?)?);
+        self.0.push(Place::of(look, trade)?);
         self.0.last_mut()
     }
 
@@ -107,7 +111,7 @@ impl Roll {
 
     pub fn clear(&mut self) { self.0.clear(); }
     pub fn retain(&mut self, stays: impl FnMut(&Place) -> bool) { self.0.retain(stays); }
-    /// One that he had promised of his own accord, or that came to him with something else.
+    /// One that came to him in another way than by the market.
     pub fn comes(&mut self, place: Place) { self.0.push(place); }
     /// Those of another are his from now on.
     pub fn joins(&mut self, other: &Roll) { self.0.extend(&other.0); }

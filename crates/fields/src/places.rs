@@ -10,6 +10,7 @@ use crate::town::*;
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Deal, Terms};
+use cost::roll::Place;
 use serde::{Deserialize, Serialize};
 
 /// Hands who have come under another town.
@@ -21,7 +22,7 @@ pub struct Places {
     /// The promises that go over in part.
     from: Vec<(DealId, Key)>,
     /// Once that is done: which of the new ones are paid partly in corn, and how much an hour.
-    corn: Vec<(Key, f32)>,
+    corn: Vec<(Key, f64)>,
     made: Option<Day>,
 }
 
@@ -55,7 +56,7 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let theirs = look.books.owes(Party::Farms(p.town));
             for (key, corn) in p.corn {
                 let Some(id) = theirs.iter().copied().find(|id| look.books.deal(*id).key == key) else { continue };
-                if let Some(tf) = f.towns.get_mut(p.town.index()) { tf.board.push((id, corn)); }
+                if let (Some(tf), Some(new)) = (f.towns.get_mut(p.town.index()), Place::in_books(look.books, id)) { tf.in_corn.comes(Place { wage: new.wage + corn, in_kind: corn, ..new }); }
             }
             continue;
         }
@@ -86,7 +87,7 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let hands = goes.to_f64() as f32 * skill;
             if let Some(old) = f.towns.get_mut(was.index()) {
                 old.hands = (old.hands - hands).max(0.0);
-                if let Some((_, corn)) = old.board.iter().find(|b| b.0 == id) { p.corn.push((new.key, *corn)); }
+                if let Some(had) = old.in_corn.iter().find(|b| b.deal == id) { p.corn.push((new.key, had.in_kind)); }
             }
             f.towns[p.town.index()].hands += hands;
             tray.book(new.from, TAG_DEAL, BookAct::Agree(new));
