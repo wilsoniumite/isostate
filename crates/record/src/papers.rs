@@ -102,11 +102,16 @@ fn great_ones(r: &Record, from: i32, to: i32) -> BTreeSet<u32> {
 // ---------------------------------------------------------------- wording
 
 /// How many headlines there are for a kind of thing. More than one where it happens often,
-/// so that a paper read for an hour does not repeat itself.
+/// so that a paper read for an hour does not repeat itself. None where what is said is a headline as it stands: of a bank that opens its doors again
+/// nobody writes that it breaks, and fields without seed are no thin sheaves.
 fn heads(h: &Happening) -> Option<(&'static str, u64)> {
     use What::*;
+    let word = &*h.said.word.0;
     Some(match h.what {
-        Hunger if &*h.said.word.0 == FED => ("news.head.poor_fed", 1),
+        BankFailed if word != "banks.shut" => return None,
+        BankShort if word != "banks.short" => return None,
+        HarvestPoor if word != "fields.harvest.poor" => return None,
+        Hunger if word == FED => ("news.head.poor_fed", 1),
         TownFounded => ("news.head.town_founded", 3),
         TownGone => ("news.head.town_gone", 2),
         NoRoof => ("news.head.no_roof", 2),
