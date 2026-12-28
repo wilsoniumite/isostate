@@ -6,7 +6,7 @@
 //! planned; then more and more couples have as many as they would see grow up, by what they have seen of
 //! children dying and by what a child costs them (`couples`). When fewer die, that habit changes only
 //! over a generation, and in between a country fills. Whether there is food for all of them is asked by
-//! whoever calls (`world`, between).
+//! whoever calls (`first_day`, between).
 
 use crate::couples::{GROWN, early};
 use crate::given::*;

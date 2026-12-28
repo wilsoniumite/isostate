@@ -37,6 +37,7 @@ use base::*;
 use board::{Happening, Thing, WareLine, What};
 use books::Books;
 use facts::{Catalogue, Ware};
+use first_day::{Remembers, Week};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -226,6 +227,61 @@ fn unpacked(code: u16) -> Option<Price> {
     Some(Price(price as i64))
 }
 
+/// What the first day writes into this memory before any market has met.
+impl Remembers for Figures {
+    /// The price that everybody goes by before there was any market. It counts for as much as
+    /// one market does, and is forgotten after half a year where nobody sells the thing.
+    fn guess(&mut self, town: TownId, ware: WareId, price: Price) {
+        let of_town = &mut self.towns[town.index()];
+        let cell = &mut of_town.cells[ware.index()];
+        cell.slow = price.to_f64() as f32;
+        cell.markets = 1;
+        (cell.long, cell.years) = ((maths::ln(price.to_f64().max(1e-9)) - of_town.level) as f32, 7.0 / calendar::DAYS_IN_YEAR as f32);
+        cell.silent = THREE_YEARS - GUESS_HOLDS;
+    }
+
+    /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
+    /// when every market of it was like `m`. The price is remembered from a quarter of a year of them, but for whoever
+    /// thinks of years: people have lived all of those that they `remember` at it.
+    fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Week, day: Day, remember: f64) {
+        let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
+        (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
+        (line.price, line.slow, line.met) = (m.price, m.price, day);
+        let Some(price) = m.price else { return };
+        self.guess(town, ware, price);
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, m.sold.to_f64() as f32, remember as f32);
+        line.long = Some(price);
+        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
+        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
+    }
+
+    /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
+    fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day, remember: f64) {
+        let Some(price) = line.price else { return };
+        let a_month = |x: f64| Amount::from_f64(x * 30.0 / 7.0);
+        (line.sold, line.offered) = (a_month(sold), a_month(sold.max(made + came - went)));
+        (line.made, line.used, line.came, line.went) = (a_month(made), a_month(used), a_month(came), a_month(went));
+        line.met = day;
+        self.guess(town, ware, price);
+        let cell = &mut self.towns[town.index()].cells[ware.index()];
+        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
+        line.long = Some(price);
+        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
+        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        cell.has_used(sold.min(used), price);
+        (line.to_use, line.use_usual) = (a_month(sold.min(used)), a_month(sold.min(used)));
+        line.use_paid = line.to_use.is_some().then_some(price);
+        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
+        // On the evening of the next market every figure lets go of a week of it.
+        cell.quiet = [0; MONTHLY];
+    }
+
+    /// Nobody goes by any price for it after all: it is not to be had here.
+    fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
+}
+
 impl Figures {
     /// Rows for so many towns.
     pub fn make_room(&mut self, towns: usize, all: &Catalogue) {
@@ -257,58 +313,6 @@ impl Figures {
         };
         self.towns[new.index()] = ours;
     }
-
-    /// The price that everybody goes by before there was any market. It counts for as much as
-    /// one market does, and is forgotten after half a year where nobody sells the thing.
-    pub fn guess(&mut self, town: TownId, ware: WareId, price: Price) {
-        let of_town = &mut self.towns[town.index()];
-        let cell = &mut of_town.cells[ware.index()];
-        cell.slow = price.to_f64() as f32;
-        cell.markets = 1;
-        (cell.long, cell.years) = ((maths::ln(price.to_f64().max(1e-9)) - of_town.level) as f32, 7.0 / calendar::DAYS_IN_YEAR as f32);
-        cell.silent = THREE_YEARS - GUESS_HOLDS;
-    }
-
-    /// On the first day: what a month has looked like at this stall for as long as anybody remembers,
-    /// when every market of it was like `m`. The price is remembered from a quarter of a year of them, but for whoever
-    /// thinks of years: people have lived all of those that they `remember` at it.
-    pub fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Met, day: Day, remember: f64) {
-        let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
-        (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
-        (line.price, line.slow, line.met) = (m.price, m.price, day);
-        let Some(price) = m.price else { return };
-        self.guess(town, ware, price);
-        let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, m.sold.to_f64() as f32, remember as f32);
-        line.long = Some(price);
-        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
-        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
-        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
-    }
-
-    /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
-    pub fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day, remember: f64) {
-        let Some(price) = line.price else { return };
-        let a_month = |x: f64| Amount::from_f64(x * 30.0 / 7.0);
-        (line.sold, line.offered) = (a_month(sold), a_month(sold.max(made + came - went)));
-        (line.made, line.used, line.came, line.went) = (a_month(made), a_month(used), a_month(came), a_month(went));
-        line.met = day;
-        self.guess(town, ware, price);
-        let cell = &mut self.towns[town.index()].cells[ware.index()];
-        (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
-        line.long = Some(price);
-        line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
-        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
-        cell.has_used(sold.min(used), price);
-        (line.to_use, line.use_usual) = (a_month(sold.min(used)), a_month(sold.min(used)));
-        line.use_paid = line.to_use.is_some().then_some(price);
-        (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
-        // On the evening of the next market every figure lets go of a week of it.
-        cell.quiet = [0; MONTHLY];
-    }
-
-    /// Nobody goes by any price for it after all: it is not to be had here.
-    pub fn forget(&mut self, town: TownId, ware: WareId) { self.towns[town.index()].cells[ware.index()] = Default::default(); }
 
     /// Goods were made or used in a town, or came or went.
     pub fn flow(&mut self, town: TownId, good: GoodId, what: Flow, amount: i64) {

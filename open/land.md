@@ -22,7 +22,7 @@ What is wrong or missing in `fields` and in the ground itself: fields, crops, he
 * **Vegetables cannot be soured: there is no such good** | `facts/goods/food.toml` | not there yet | read in the facts | corn_over
 * **Field beans give fodder and nothing to eat, though peas and beans were the bread of the poor** | `facts/living/crops.toml`, `field_beans` | not there yet | read in the facts | feeds_itself
 * **A farm sells in one market all year, though the next may pay half as much again** | `fields/sell.rs`, `markets` | not there yet | `iso-run dearth`; on foot it does not pay, by cart nobody goes | bread_moves
-* **Bones broken for the fields, as in Yorkshire before 1842, are missing; the rule of the plan that drove them out has changed since** | facts/goods; `works/usual.rs`, `new_and_plain` | not there yet | read in the code, 28 Dec | every_need
+* **Bones broken for the fields, as in Yorkshire before 1842, are missing; the rule of the plan that drove them out has changed since** | facts/goods; `first_day/usual/making.rs`, `new_and_plain` | not there yet | read in the code, 28 Dec | every_need
 * **No family owns a team, so none has an ox to sell in a bad year** | `fields/held.rs` | not there yet | read in the code | own_ground; read-design, many-farmers
 * **Two districts are equally alike however far apart they lie, and rain and warmth know nothing of each other** | `fields/sky.rs`, `SKY_SHARED` | not there yet | no figure for the distance was found | harvests
 * **Potato blight is missing, and what some thirty crops fear is from memory** | `facts/living/crops.toml` | not there yet | read in the facts | harvests

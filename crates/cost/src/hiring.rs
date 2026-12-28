@@ -69,7 +69,7 @@ pub fn in_vain(was: f64, came: bool, had_coin: bool) -> f64 {
 }
 
 /// On the evening on which a country is laid out that has long stood: he has had so many hours a day of a trade in his pay for a while, hired for so many days as on any
-/// other day. For this one evening nobody bids against anybody: `world` (`standing.rs`) brings all of them together with those who have always done such work, at what an
+/// other day. For this one evening nobody bids against anybody: `first_day` (`standing.rs`) brings all of them together with those who have always done such work, at what an
 /// hour costs there, and the bargains are of all ages. Each part says only how many hours its work takes.
 pub fn as_ever(look: &Look, tray: &mut Tray, (who, purse, town): (Party, PurseId, TownId), trade: TradeId, hours: f64, days: f64) {
     let (wage, hours, none) = (Price::from_f64(crate::wage(look, town, trade)), Amount::from_f64(hours), (Price::default(), Amount::NONE));
