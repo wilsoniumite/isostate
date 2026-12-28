@@ -54,8 +54,8 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what 
 | `alike.sh OLD NEW` | for what should change no history: the same to the bit, the same as far as anything is told, or another from which month on. Eight countries, two of them grown old; some five minutes |
 | `lives.sh PROGRAM YEARS COUNTRY ...` | lives whatever you like side by side (`5`, `7:2`, `c`, `5s`, `7n`, `7@1900`, `h`); `later.sh` and `newland.sh` are lists of such |
 | `beside.py NAME BEFORE`, `weigh.py COUNTRY LUCKS BEFORE NAME` | the same table for any two programs; and several kinds of luck, with whether a difference is more than luck. Hold a change against the program it goes into |
+| `night.sh [HOURS]` | when nobody builds at night: seven countries live as long as it allows, and one page of forty lines comes of it, `proofs/night/DATE/night.md`. **Read it first in the morning.** What goes wrong in a long game takes decades, and nothing that a merge passes lives longer than five years. It holds up no merge |
 | `keep.py`, `number_treaties.py` | what a workflow handed in, printed or kept in `.claude/reports/`; numbers for new treaties and `world::FORM` |
-| `night.sh` | some countries live as long as the night allows, and one page comes of it (being built, `piece/proof`) |
 
 ## How a version is made
 
