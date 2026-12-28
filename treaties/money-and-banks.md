@@ -10,7 +10,7 @@ For whoever works on `banks`, or on purses and promises in `books`: what owners 
 | **What a failed thing could not pay** (109) | Whoever owned it is called on for it by whoever judged the debt (`banks`, `Why::Called`), for some years and as far as he can spare it, as `cost::owners_owe` says for the law of the day. Whoever ends the shares of the old owners need not know of it |
 | **Who is told of a loss** (182) | `Call::NotPaid` says what of a debt will never be paid, for goods on trust (`lent: None`) and for loans of neighbours (the kind of the loan). A bank reads its own in its ledger. Of what was lent on farmland `fields` says it, as far as the ground that the lender takes for it does not cover the debt. What those pay who are called on (109) is taken off again. A share that ends without its coin having come back is a loss that only its owner can see, since the books do not know what was paid for it |
 | **What comes back is no income** (183) | Whoever winds something up, or gives a list back that did not fill, pays its owners by `Why::WoundUp`, `Why::Founded` or `Why::Moved`, and never by the share (`Why::Share`), which is what a thing has earned. Families take the first for coin of their own that has come home, and only the second for income (`people::placed`) |
-| **Whose a purse is** (282) | Every purse belongs to somebody who wants something with it, and what is over goes to him. The table below this one says it for each kind. Whoever adds a kind of purse adds a line there, or the smoke test finds coin in it that never moves. Nobody's are only those of the dead and of what was wound up: once a week whatever has lain there for two months falls to the council of the town (`world/purses.rs`, `of_the_dead`) |
+| **Whose a purse is** (282) | Every purse belongs to somebody who wants something with it, and what is over goes to him. The table below this one says it for each kind. Whoever adds a kind of purse adds a line there, or the smoke test finds coin in it that never moves. Nobody's are only those of whoever is no more, for the weeks until he is out of the books (*What is over*) |
 | **Coin that lies still** (285) | `Board::lies`, counted once a week by the world: for each kind of owner (`Whose`) what they have, what of it has not gone out for a year, and what they have at banks. The page of money, the graphs (`coin_*`, `still_*`, `coin_stuck`), `iso-run coin` and a smoke test read it. It is a watch, and nothing in the game goes by it |
 
 ## Banks
@@ -54,18 +54,18 @@ For whoever works on `banks`, or on purses and promises in `books`: what owners 
 | A bank's | its owners; what savers brought is theirs | coin for whoever comes to the counter | lent; and what its owners have beyond what its loans ask for goes to them month by month (`banks/till.rs`) |
 | A building site's | whoever has it built | boards, bricks and hands | what is beyond the next weeks home once a month (`building/project.rs`, `takes_home`); for a works, a firm or a company only what has lain there for a whole year, since that has nothing else to do; the rest to him on the last day, built or given up |
 | A menders' yard | master masons and carpenters of the town; what is paid for slates that are not bought is the owners' | some weeks of wages and stuff | home every week; back to the owner when an order is closed (`building/menders.rs`) |
-| A company's (rails, canals, turnpikes) | its shareholders | the next piece, a year's upkeep | to them once a quarter; all of it when it folds (`building/company.rs`) |
-| A council's | the town | the poor, the school, the roads, something large that it saves for | the rate falls by what is there beyond some months (`state/council.rs`) |
+| A company's (rails, canals, turnpikes) | its shareholders | the next piece, a year's upkeep | to them once a quarter; all that its lenders leave when it folds (`building/company.rs`) |
+| A council's | the town | the poor, the school, the roads, something large that it saves for | the rate falls by what is there beyond some months (`state/council.rs`); of a town that can pay for no council any more, the government's |
 | The government's | everybody | clerks, pensions, what it owes the towns | lent to towns, its own loans paid back, lower taxes (`state/treasury.rs`) |
-| Of a works or firm that has ended | its firm; then the owners | to pay its lenders | works to the firm every week until the books hold nothing, firms to the owners (`works/ending.rs`) |
+| Of whoever is no more | another who goes on in his place; else those who owned him | to pay what he owes | see *What is over* (`world/over.rs`) |
 | Of a town that was given up | menders and their customers have theirs back; farms, council and carriers go over to the next town | | (`TownGone` in each part) |
-| Of the dead, and what comes too late to somebody who is no more | nobody | | the council of the town, after two months; else the government (`world/purses.rs`) |
 
 All of them but families and banks take to the bank of their town what has lain idle for two months.
 
 ## Binding here, and written elsewhere
 
 * *A founder's stake* (20), `works-and-founders.md`: a stake is asked for and never taken.
+* *What is over*, `TREATIES.md`: how whoever ends gets out of the books, and that a debt is owed by somebody and not by one of his purses.
 * *What the dead leave* (81), `general.md`: what comes to the dead.
 * *A promise that is passed on* (131), `prices-and-trust.md`: banks count a promise that is passed on among their safe loans.
 * *Loans to towns* (206), `state-and-schools.md`: the government lends to towns.

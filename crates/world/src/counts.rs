@@ -5,7 +5,6 @@
 //! It depends on nothing but the country, so it says the same on every computer, however busy that is. Nothing in the game goes by it.
 
 use crate::World;
-use crate::purses::is_gone;
 use base::*;
 use board::{Board, WorksState};
 
@@ -33,13 +32,14 @@ pub struct Counts {
 }
 
 impl World {
-    /// Who has died, was wound up or is finished, or never was anybody: for whoever asks it of every row of a book. The board knows it of all but merchants.
+    /// Who has died, was wound up or is finished, or never was anybody: for whoever asks it of every row of a book. Of merchants trade is asked who is there, and not the board who
+    /// has ended: one who was struck off the list and has a purse all the same is found by it.
     pub fn gone(&self) -> impl Fn(Party) -> bool + '_ {
         let merchants = self.parts.trade.there();
         move |who| match who {
             Party::Nobody => true,
             Party::Merchant(m) => merchants.binary_search(&m).is_err(),
-            _ => is_gone(&self.board, who),
+            _ => self.board.gone_since(who).is_some(),
         }
     }
 

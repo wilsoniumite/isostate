@@ -175,8 +175,8 @@ pub(crate) fn put(sight: &Sight, a: &Asked) -> Result<(Arc<Sight>, Spot), String
         let size = p.floor_m2 / usual.max(1.0);
         let w = Usual { recipe, build: p.what, size, hands: p.floor_m2 / 18.0, runs_a_month: size * r.runs_a_year / 12.0 };
         let mut line = line_of(all, id, &w, p.built, a.year, Some(site), board.firms.next_id(), chance);
-        line.parts = vec![(p.what, p.built as i16, size as f32)];
-        line.heap.clear();
+        line.now.parts = vec![(p.what, p.built as i16, size as f32)];
+        line.now.heap.clear();
         board.works.add(line);
         (tallest, desks) = (tallest.max(p.storeys), desks + p.floor_m2);
     }
@@ -215,7 +215,7 @@ fn clear(land: &mut Land, board: &mut Board, id: TownId, at: Spot, reach: f64, d
         let _ = land.act(GroundAct::Leave { site, to: (Use::Idle, Party::Nobody) }, day - 100 * 365);
         for (_, w) in board.works.iter_mut() { if w.site == Some(site) { (w.site, w.state) = (None, WorksState::Gone); } }
     }
-    for (_, w) in board.works.iter_mut() { if w.town == id { (w.site, w.state, w.how_many) = (None, WorksState::Gone, 0); } }
+    for (_, w) in board.works.iter_mut() { if w.town == id { (w.site, w.state) = (None, WorksState::Gone); w.now.end(); } }
 }
 
 /// Everybody knows by now what was found out by then.
@@ -461,27 +461,29 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
         firm,
         town,
         site,
-        how_many: 1,
-        makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry }, skill: 1.0 }],
-        plant: Some(w.build),
-        size: w.size as f32,
         state: WorksState::Running,
         since: Day::of(built, Month(0), 1),
-        parts,
-        walls: Vec::new(),
-        hands: w.hands as f32,
-        busy: 0.85,
-        heap,
-        power,
         lode: None,
-        depth_m: 0.0,
-        grade: 0.0,
-        dug_t: 0.0,
-        hole_m3: 0.0,
-        tip_m3: 0.0,
-        earns: 0.0,
-        broke: Default::default(),
-        own: Default::default(),
+        now: base::Life::new(board::WorksNow {
+            how_many: 1,
+            makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry }, skill: 1.0 }],
+            plant: Some(w.build),
+            size: w.size as f32,
+            parts,
+            walls: Vec::new(),
+            hands: w.hands as f32,
+            busy: 0.85,
+            heap,
+            power,
+            depth_m: 0.0,
+            grade: 0.0,
+            dug_t: 0.0,
+            hole_m3: 0.0,
+            tip_m3: 0.0,
+            earns: 0.0,
+            broke: Default::default(),
+            own: Default::default(),
+        }),
     }
 }
 
@@ -492,7 +494,7 @@ fn keep_shop(all: &Catalogue, board: &mut Board, id: TownId, shops: f64) {
     let (Some(recipe), firm) = (all.recipes.iter().find(|(_, r)| r.plant == Some(build)).map(|r| r.0), board.firms.next_id()) else { return };
     let w = Usual { recipe, build, size: 1.0, hands: 2.0, runs_a_month: 1.0 };
     let mut line = line_of(all, id, &w, 1800, 1800, None, firm, Chance::new(1));
-    line.how_many = many as u32;
+    line.now.how_many = many as u32;
     board.works.add(line);
 }
 

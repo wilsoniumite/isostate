@@ -6,7 +6,7 @@ use crate::Works;
 use crate::memory::*;
 use crate::sums::day_hours;
 use base::*;
-use board::{Board, FirmLine, Look, Night, Output, WorksLine, WorksState};
+use board::{Board, FirmLine, FirmNow, Look, Night, Output, WorksLine, WorksNow, WorksState};
 
 pub fn post(all: &Works, night: &Night, board: &mut Board) {
     let facts = night.facts;
@@ -26,42 +26,17 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         let new = id.index() >= board.works.len();
         if !new && w.touched != night.day { continue; }
         if new {
-            board.works.add(WorksLine {
-                key: w.key,
-                name: w.name.clone(),
-                firm: w.firm,
-                town: w.town,
-                site: w.site,
-                how_many: 0,
-                makes: Vec::new(),
-                plant: None,
-                size: 0.0,
-                state: w.state,
-                since: w.since,
-                parts: Vec::new(),
-                walls: Vec::new(),
-                hands: 0.0,
-                busy: 0.0,
-                heap: Vec::new(),
-                power: Default::default(),
-                lode: None,
-                depth_m: 0.0,
-                grade: 0.0,
-                dug_t: 0.0,
-                hole_m3: 0.0,
-                tip_m3: 0.0,
-                earns: 0.0,
-                broke: Default::default(),
-                own: Default::default(),
-            });
+            board.works.add(WorksLine { key: w.key, name: w.name.clone(), firm: w.firm, town: w.town, site: w.site, state: w.state, since: w.since, lode: None, now: Life::new(WorksNow::default()) });
         }
         // The board is being written, so the length of a day is asked of it and not of a look.
         let full = cost::day_hours_on(night.givens, board, w.town);
         let line = &mut board.works[id];
         if line.name != w.name { line.name.clone_from(&w.name); }
-        line.firm = w.firm;
-        line.town = w.town;
-        line.site = w.site;
+        (line.firm, line.town, line.site, line.state, line.since) = (w.firm, w.town, w.site, w.state, w.since);
+        line.lode = w.lode.map(|l| l.bed);
+        // Of one that has been gone since another year there is a stone.
+        if line.now.is_over() { continue; }
+        let line = &mut *line.now;
         line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { (w.state != WorksState::Gone) as u32 };
         line.makes.clear();
         line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: (l.runs * l.out(facts) * WEEKS_IN_MONTH) as f32, sent: w.sent, skill: w.skill_of(l) as f32 }));
@@ -70,8 +45,6 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.plant = main.map(|l| l.build);
         line.size = main.map_or(0.0, |l| l.size as f32);
         line.power = main.map_or(Default::default(), |l| l.sum.power);
-        line.state = w.state;
-        line.since = w.since;
         line.parts.clear();
         line.parts.extend(w.lines.iter().map(|l| (l.build, l.year, l.size as f32)));
         line.parts.sort_by_key(|p| p.1);
@@ -81,7 +54,6 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.busy = w.busy(facts) as f32;
         line.heap.clear();
         if w.has_ground() && let Some(store) = w.store { line.heap.extend(night.books.store(store).goods.iter().map(|(g, a)| (*g, a.to_f64() as f32))); }
-        line.lode = w.lode.map(|l| l.bed);
         line.depth_m = w.lode.map_or(0.0, |l| l.depth_m);
         line.grade = w.lode.map_or(0.0, |l| l.grade);
         line.dug_t = w.lode.map_or(0.0, |l| l.dug_t);
@@ -90,6 +62,10 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.earns = w.accounts.earns() as f32;
         line.broke = w.broke;
         line.own = w.told_own;
+    }
+    if night.day.of_year() == 0 {
+        for l in board.works.rows_mut().iter_mut().filter(|l| l.state == WorksState::Gone && board::is_long_gone(l.since, night.day)) { l.now.end(); }
+        for l in board.firms.rows_mut().iter_mut().filter(|l| l.gone.is_some_and(|d| board::is_long_gone(d, night.day))) { l.now.end(); }
     }
     let all_in = |town: TownId| all.works_in(town).iter().map(|id| &all.works[*id]).filter(|w| w.stands() && !w.is_cold());
     for (town, (day, lines)) in all.uses.iter() {
@@ -111,21 +87,26 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
     for (id, f) in all.firms.iter() {
         let new = id.index() >= board.firms.len();
         if !new && f.touched != night.day { continue; }
-        let line = FirmLine {
-            key: f.key,
-            name: f.name.clone(),
-            home: f.home,
-            founded: f.founded,
-            gone: f.gone,
+        // Whoever has been gone since another year has no more than a stone, and that says all there is to say.
+        if !new && board.firms[id].now.is_over() { continue; }
+        let now = Life::new(FirmNow {
             works: f.works.clone(),
             coin: f.purse.map_or(Coin::NONE, |p| night.books.can_pay(p)),
             owes: Coin::from_f64(f.owes),
             worth: Coin::from_f64(f.worth),
             earned: Coin::from_f64(f.earned),
             owners: f.owners.clone(),
+        });
+        let line = FirmLine {
+            key: f.key,
+            name: f.name.clone(),
+            home: f.home,
+            founded: f.founded,
+            gone: f.gone,
             lived: f.lived.risked(judging::On::Share),
             had: f.had(night.givens, night.day, night.books) as f32,
             came: f.lived.came().to_vec(),
+            now,
         };
         if new { board.firms.add(line); } else { board.firms[id] = line; }
     }

@@ -5,9 +5,12 @@
 
 use crate::Purse;
 use base::*;
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 const MONTH: i32 = 28;
+/// Purses looked into by one thread at a time. Everybody else waits while this is done.
+const PIECE: usize = 16_384;
 /// A year of such months, and the one that has begun.
 const MONTHS: usize = 14;
 /// The months of a year.
@@ -31,11 +34,14 @@ impl Still {
         // Whoever has a purse only since today has had nothing in it until now.
         self.lows.grow_to(purses.len(), [0.0; MONTHS]);
         let now = self.now as usize;
-        for (low, (_, p)) in self.lows.rows_mut().iter_mut().zip(purses.iter()) {
+        self.lows.rows_mut().par_iter_mut().zip(purses.rows()).with_min_len(PIECE).for_each(|(low, p)| {
             let coin = p.coin.to_f64() as f32;
             low[now] = if new { coin } else { low[now].min(coin) };
-        }
+        });
     }
+
+    /// Somebody else has this purse now, and nothing has ever lain in it.
+    pub(crate) fn anew(&mut self, purse: PurseId) { if let Some(low) = self.lows.get_mut(purse) { *low = [0.0; MONTHS]; } }
 
     /// Of what lies in a purse, so much has not gone out since so many months ago.
     pub(crate) fn lay(&self, purse: PurseId, months: usize) -> Coin {

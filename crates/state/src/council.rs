@@ -23,6 +23,8 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Council {
     pub hall: Hall,
     pub stands: bool,
+    /// Since when the town cannot pay for one any more, if it had one. What is in its chest then goes to the government.
+    pub ended: Option<Day>,
     /// The rate, as a share of what the rooms, farms and works of the town are worth in rent.
     pub rate: f64,
     /// What that is laid on, in pounds a year.
@@ -338,6 +340,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
 
 fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool) {
     c.stands = stands;
+    c.ended = (!stands).then_some(look.day);
     if stands {
         (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
     } else {
@@ -345,6 +348,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         // them.
         for p in c.hall.posts.drain(..) { tray.book(c.hall.who, crate::slips::NO_ANSWER, books::BookAct::End { deal: p.deal }); }
         c.hall.chores.clear();
+        (c.hall.purse, c.hall.store, c.hall.asked) = (None, None, None);
         c.rate = 0.0;
         (c.grant, c.once, c.unpaid) = (0.0, 0.0, 0.0);
         c.claim = 0.0;

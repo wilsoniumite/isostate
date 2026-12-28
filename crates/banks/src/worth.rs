@@ -303,13 +303,13 @@ fn ground(look: &Look, tract: TractId, who: Party) -> f64 {
     by_rent(look, ground_rent(look, tract, who) * town.map_or(0.0, |t| tilled(look, t)), FOR_EVER)
 }
 
-/// Pounds a year that a hectare of fields lets for round each town that somebody has asked about this evening. All land of the region
+/// Pounds a year that a hectare of fields lets for round each town that somebody has asked about this evening. All land of a town
 /// has to be looked through for one, and half of the families have a field: so it is looked up once for all of them.
 pub(crate) type Lets = BTreeMap<TownId, f64>;
 
 fn a_hectare(look: &Look, town: TownId) -> f64 {
     let (mut rent, mut ha) = (0.0, 0.0);
-    for t in look.board.tracts.rows().iter().filter(|t| t.market == Some(town)) {
+    for t in look.board.tracts_in(town).map(|t| t.1) {
         let here: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
         (rent, ha) = (rent + here * t.rent.max(0.0) as f64, ha + here);
     }
@@ -326,7 +326,7 @@ fn family_fields(look: &Look, id: GroupId, lets: &mut Lets) -> f64 {
 /// The part of the land of a town for which there are hands. What a field would bring with somebody
 /// to plough it pays no debt where nobody is left, however dear bread has become.
 fn tilled(look: &Look, town: TownId) -> f64 {
-    let asked: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| t.hands as f64).sum();
+    let asked: f64 = look.board.tracts_in(town).map(|(_, t)| t.hands as f64).sum();
     let there: f64 = look.board.groups_in(town).map(|(_, g)| (g.women + g.men) as f64).sum();
     if asked > 0.0 { (there / asked).min(1.0) } else { 1.0 }
 }
@@ -334,7 +334,7 @@ fn tilled(look: &Look, town: TownId) -> f64 {
 /// The land of all the farms of a town. What goes to landlords is not theirs to pledge.
 fn farms(look: &Look, town: TownId) -> f64 {
     let who = Party::Farms(town);
-    let bears: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(id, _)| ground_rent(look, id, who)).sum();
+    let bears: f64 = look.board.tracts_in(town).map(|(id, _)| ground_rent(look, id, who)).sum();
     let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year()).sum();
     // Nor more than there are buyers for. At the price of a famine every field looks like a gold
     // mine, and those who are left could not buy a hundredth of what it would bear.

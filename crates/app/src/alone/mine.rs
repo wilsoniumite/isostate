@@ -67,7 +67,8 @@ up most ore for its kind and was at work in most years.
                 }
             }
             if world.today().is_year_end() {
-                for (id, w) in world.board().works.iter().filter(|(_, w)| w.lode.is_some()) { lives.entry(id).or_default().years.push(year_of(w, world.board(), &setup, world.today().year())); }
+                // Of one that has been gone for years the board has no more than a stone. What it dug stands in the years before.
+                for (id, w) in world.board().works.iter().filter(|(_, w)| w.lode.is_some() && !w.now.is_over()) { lives.entry(id).or_default().years.push(year_of(w, world.board(), &setup, world.today().year())); }
                 eprintln!("    {} in {:.0} s", world.today().year(), begun.elapsed().as_secs_f64());
             }
         }

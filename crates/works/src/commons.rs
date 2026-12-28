@@ -20,7 +20,6 @@ use base::*;
 use board::{Call, CommonLine, Done, Look, Tray};
 use facts::load::suits;
 use land::{GroundAct, GroundDone, Refused, SiteUse};
-use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -178,9 +177,9 @@ impl Works {
         // What lies in heaps is weighed once a month, and is sooner gone than a bed.
         let (all, only_heaps) = (due(91, "where the villages dig"), due(30, "what lies in the heaps"));
         if !(all.is_empty() && only_heaps.is_empty()) {
-            let (open, mut pits) = (Open::of(look), Pits::of(&self.commons, look.board.towns.len()));
-            for town in all { self.places_of(town, &mut pits, &found_beds(look, town, &open, false), false, look); }
-            for town in only_heaps { self.places_of(town, &mut pits, &found_beds(look, town, &open, true), true, look); }
+            let mut pits = Pits::of(&self.commons, look.board.towns.len());
+            for town in all { self.places_of(town, &mut pits, &found_beds(look, town, false), false, look); }
+            for town in only_heaps { self.places_of(town, &mut pits, &found_beds(look, town, true), true, look); }
         }
         let fenced_from = look.given(&FENCED_FROM);
         for (n, c) in self.commons.iter().enumerate() {
@@ -225,22 +224,12 @@ impl Works {
     }
 }
 
-/// Every bed that shows and still holds something, with its middle and how far it reaches from there.
-struct Open(Vec<(BedId, Spot, f64)>);
-
-impl Open {
-    fn of(look: &Look) -> Open {
-        let has = |l: &land::Lode| l.bed.shows && l.left.iter().any(|a| a.to_f64() > if l.heap.is_some() { 0.0 } else { 1.0 });
-        let round = |l: &land::Lode| { let middle = l.edge.middle(); (middle, l.edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max)) };
-        Open(look.land.beds.rows().par_iter().enumerate().with_min_len(4096).filter(|(_, l)| has(l)).map(|(n, l)| { let (middle, round_m) = round(l); (BedId::new(n), middle, round_m) }).collect())
-    }
-}
-
-/// Those of them near a town that somebody there has heard of, with the spots at which they might be got at.
-fn found_beds(look: &Look, town: TownId, open: &Open, only_heaps: bool) -> Vec<(BedId, Vec<Spot>)> {
+/// Every bed near a town that shows and still holds something, and of which somebody there has heard, with the spots at which it might be got at.
+fn found_beds(look: &Look, town: TownId, only_heaps: bool) -> Vec<(BedId, Vec<Spot>)> {
     let Some(here) = look.board.towns.get(town) else { return Vec::new() };
     // As if its land were round, and twice as wide: nothing beyond that sells here.
     let far_m = 2.0 * maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0;
-    let is_it = |(id, middle, round_m): &&(BedId, Spot, f64)| middle.far(here.middle) - round_m <= far_m && (!only_heaps || look.land.beds[*id].heap.is_some()) && look.board.has_heard_of_bed(town, board::LivesOn::Land, *id);
-    open.0.iter().filter(is_it).map(|b| (b.0, spots(look, b.0))).collect()
+    let has = |id: BedId| { let l = &look.land.beds[id]; l.bed.shows && (!only_heaps || l.heap.is_some()) && l.left.iter().any(|a| a.to_f64() > if l.heap.is_some() { 0.0 } else { 1.0 }) };
+    let near = |l: &&board::BedLeft| l.off_m(here.middle) <= far_m && has(l.bed) && look.board.has_heard_of_bed(town, board::LivesOn::Land, l.bed);
+    look.board.beds_left(look.land).iter().filter(near).map(|l| (l.bed, spots(look, l.bed))).collect()
 }

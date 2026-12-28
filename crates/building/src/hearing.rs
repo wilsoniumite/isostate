@@ -192,6 +192,23 @@ impl Building {
         self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(site), needs: &one, times: bill.to_f64() / each, years: 0.0, sounder: 0.0, rows: Vec::new(), all: false });
     }
 
+    /// Once a week: what is built for a family that has moved in with another is built for those from now on, and a purse from which somebody paid and that is closed by
+    /// now is not asked any more, but the one he has. Else a site took its owner's coin home into a purse of nobody's and never had any again.
+    pub(crate) fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
+        let next = |who: Party| {
+            let mut to = who;
+            while look.board.gone_since(to).is_some() { to = look.board.goes_on(to)?; }
+            (to != who).then_some(to)
+        };
+        let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
+        for who in owners { if let Some(to) = next(who) { self.somebody_failed(look, tray, who, to); } }
+        for n in 0..self.live.len() {
+            let plan = &self.live[n].plan;
+            if !look.books.get_purse(plan.purse).is_some_and(|p| p.closed) { continue; }
+            if let Some(purse) = prices::purse_of(look.books, plan.for_whom, self.live[n].town) { self.wake(n).plan.purse = purse; }
+        }
+    }
+
     /// Somebody owes more than they have. Whoever takes over gets their ways and what was
     /// being built for them; what this part itself built and owns goes on under them.
     fn somebody_failed(&mut self, look: &Look, tray: &mut Tray, who: Party, to: Party) {
@@ -250,7 +267,7 @@ impl Building {
             let to = self.menders_of(look, t, tray);
             let (from, to) = (Party::Project(self.menders[i].id), Party::Project(self.menders[to].id));
             tray.book(from, tag::OTHER, BookAct::PassOn { from, to, home: t });
-            self.closing.push(self.menders[i].id);
+            self.ended.push((self.menders[i].id, look.day));
             self.menders.remove(i);
         }
     }
@@ -260,7 +277,6 @@ impl Building {
     pub(crate) fn finished(&mut self, look: &Look, p: Project, tray: &mut Tray) {
         p.hand_over(tray);
         tray.call(built_call(&p));
-        self.closing.push(p.id);
         self.fresh.push(p.id);
 
         // What stands there now, and by whom it was built, for its card and its keeping.
@@ -383,7 +399,6 @@ impl Building {
         self.wall_built(look, &p, false, tray);
         self.well_sunk(p.id, false);
         self.dam_built(p.id, None);
-        self.closing.push(p.id);
         self.fresh.push(p.id);
         self.talked_of(look, &p, false);
         self.past.insert(p.id, Account::of(&p, ProjectState::GivenUp, look.day, Some(why.clone())));
@@ -476,7 +491,7 @@ impl Building {
                         // What is left of that comes back first. Then the company has nothing any
                         // more, and winds itself up.
                         Some(p) => if let Some(p) = self.project_mut(p) { p.over = Some(Over::GivenUp(Said::new("building.why.by_hand"))); },
-                        None => self.wind_up(look, tray, i),
+                        None => self.wind_up(look, i),
                     }
                 } else {
                     return false;

@@ -28,7 +28,7 @@ use ways::{WayAct, Ways};
 
 /// Goes up by one when what is written below changes its form. A game of another form is
 /// not opened, instead of being misread.
-pub const FORM: u32 = 53;
+pub const FORM: u32 = 55;
 
 // ---------------------------------------------------------------- short ways to write
 
@@ -291,7 +291,7 @@ pub(crate) fn fetch(bytes: &[u8]) -> Result<World, Unreadable> {
 impl World {
     /// Makes again whatever follows from the rest and is not kept.
     pub(crate) fn wake(&mut self) {
-        self.board.look_over();
+        self.board.look_over(&self.land);
         self.bench.crowd.read(&self.board.groups);
         let look = look!(self);
         self.bench.stalls.learn(&look);

@@ -152,6 +152,9 @@ pub struct Board {
     pub councils: Table<TownId, CouncilLine>,
     /// Whose all the coin is and how much of it lies still, counted once a week by the world.
     pub lies: CoinLies,
+    /// Whoever has ended and has no line of his own that says so, and the day on which he did: merchant houses and carriers by `trade`, companies and menders' yards
+    /// by `building`, councils of towns that can pay for none any more by `state`. Sorted. [`Board::gone_since`] is asked, and not this.
+    pub over: Vec<(Party, Day)>,
     /// The menders' yards of the towns, among the projects, in the order of their numbers. By `building`.
     pub menders: Vec<ProjectId>,
     /// By `knowing` and `state`: what ideas and laws change that is no way of making.
@@ -182,6 +185,41 @@ fn goes<'a>(usual: Option<&'a Table<TownId, Option<Route>>>, today: Option<&'a [
 }
 
 impl Board {
+    /// Since when somebody is no more, if he is not: a family that died out or moved in with another, a works that was given up, a house of merchants, a
+    /// building site that is finished. What he had and owed is seen to from that day on (`world::over`).
+    pub fn gone_since(&self, who: Party) -> Option<Day> {
+        let ended = || self.over.binary_search_by_key(&who, |o| o.0).ok().map(|n| self.over[n].1);
+        match who {
+            Party::Group(id) => self.groups.get(id)?.gone,
+            Party::Works(id) => self.works.get(id).filter(|w| w.state == WorksState::Gone).map(|w| w.since),
+            Party::Firm(id) => self.firms.get(id)?.gone,
+            Party::Bank(id) => self.banks.get(id)?.gone,
+            Party::Farms(town) => self.towns.get(town)?.gone,
+            Party::Council(town) => self.towns.get(town)?.gone.or_else(ended),
+            // A company and a menders' yard are entered as what they themselves have built.
+            Party::Project(id) => ended().or_else(|| self.projects.get(id).filter(|p| p.is_over() && p.for_whom != who).map(|p| p.ready)),
+            Party::Merchant(_) => ended(),
+            Party::Nobody | Party::State | Party::Hand => None,
+        }
+    }
+    /// Who goes on in the place of somebody who is no more, if anybody does: the family into which another has gone over, the firm of a works, whoever a
+    /// site was for, the bank that took over another.
+    pub fn goes_on(&self, who: Party) -> Option<Party> {
+        match who {
+            Party::Group(id) => self.groups.get(id)?.heir.map(Party::Group),
+            Party::Works(id) => self.works.get(id).map(|w| Party::Firm(w.firm)),
+            Party::Bank(id) => self.banks.get(id)?.into.map(Party::Bank),
+            Party::Project(id) => self.projects.get(id).map(|p| p.for_whom).filter(|to| *to != who && *to != Party::Nobody),
+            _ => None,
+        }
+    }
+    /// A part writes down those of its own who have ended. `mine` says who they are.
+    pub fn have_ended(&mut self, mine: impl Fn(Party) -> bool, ended: impl IntoIterator<Item = (Party, Day)>) {
+        self.over.retain(|o| !mine(o.0));
+        self.over.extend(ended);
+        self.over.sort_unstable();
+    }
+
     /// What somebody is like who has it written on his line: a family, for whoever founds, lets or bores in its name.
     pub fn temper(&self, who: Party) -> Option<judging::Temper> {
         let Party::Group(id) = who else { return None };
@@ -791,6 +829,11 @@ pub enum LivesOn {
 /// All of them, in the order of every list that is kept by them.
 pub const LIVINGS: [LivesOn; 7] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings, LivesOn::Study];
 
+/// Is there only a stone from this New Year on of somebody who went on that day? He went before the year that has just ended: an earlier day of a year is told from
+/// how that year ended (`record::then`; of a year that was thinned out, from the next one that is kept), and for some months others still ask what he was.
+pub fn is_long_gone(went: Day, new_year: Day) -> bool { went.year() < new_year.year() - 1 }
+
+/// A household, for as long as anybody asks for it: its stone, and what it has while it lives ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupLine {
     pub key: Key,
@@ -800,8 +843,19 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
-    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
     pub heir: Option<GroupId>,
+    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
+    pub temper: judging::Temper,
+    /// The part of its people who sleep in the streets of the town, and not in a village or on a farm. Whatever still falls due from somebody who is gone comes from there.
+    pub inside: f32,
+    /// Read as if it stood here: `line.women`.
+    pub now: Life<GroupNow>,
+}
+
+/// What a household has that lives. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GroupNow {
     pub women: u32,
     pub men: u32,
     pub children: u32,
@@ -825,8 +879,6 @@ pub struct GroupLine {
     /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
     /// do theirs in one as well as in the other.
     pub works_at: [f32; 2],
-    /// The part of them who sleep in the streets of the town, and not in a village or on a farm.
-    pub inside: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
@@ -842,8 +894,6 @@ pub struct GroupLine {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
-    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
-    pub temper: judging::Temper,
     /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
@@ -855,6 +905,12 @@ pub struct GroupLine {
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
     /// lent on a venture, put into shares, let others have on trust, and kept with a bank ([`judging::On`]).
     pub loses: [f32; judging::ON.len()],
+}
+base::nobody!(GroupNow);
+
+impl std::ops::Deref for GroupLine {
+    type Target = GroupNow;
+    fn deref(&self) -> &GroupNow { &self.now }
 }
 
 /// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a
@@ -1203,6 +1259,7 @@ pub struct CommonLine {
     pub tip_m3: f32,
 }
 
+/// A works, for as long as anybody asks for it: its stone, and what it has while it stands ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct WorksLine {
     pub key: Key,
@@ -1211,12 +1268,20 @@ pub struct WorksLine {
     pub town: TownId,
     /// Small ones are counted together by kind and town and have no site, unless they dig.
     pub site: Option<SiteId>,
+    pub state: WorksState,
+    pub since: Day,
+    pub lode: Option<BedId>,
+    /// Read as if it stood here.
+    pub now: Life<WorksNow>,
+}
+
+/// What a works has that stands. One that is gone has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct WorksNow {
     pub how_many: u32,
     pub makes: Vec<Output>,
     pub plant: Option<BuildId>,
     pub size: f32,
-    pub state: WorksState,
-    pub since: Day,
     /// The year each part of the plant was built, oldest first.
     pub parts: Vec<(BuildId, i16, f32)>,
     /// Older walls in which all of that stands, where it was put into a works that had died: what
@@ -1227,7 +1292,6 @@ pub struct WorksLine {
     pub busy: f32,
     pub heap: Vec<(GoodId, f32)>,
     pub power: Power,
-    pub lode: Option<BedId>,
     pub depth_m: f32,
     /// For a mine: how rich the ore is that it is at now, tonnes of it brought up since it was
     /// begun, and cubic metres of the hole and of the tip.
@@ -1241,6 +1305,12 @@ pub struct WorksLine {
     pub broke: judging::Short,
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
     pub own: OwnShop,
+}
+base::nobody!(WorksNow);
+
+impl std::ops::Deref for WorksLine {
+    type Target = WorksNow;
+    fn deref(&self) -> &WorksNow { &self.now }
 }
 
 /// The small shops of one craft in one town.
@@ -1303,6 +1373,7 @@ pub enum SentBy { #[default] Cart, Boat, Rail, Lorry, Pipe }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Power { #[default] Hands, Horses, Water, Wind, Steam, Engine, Wire }
 
+/// A firm, for as long as anybody asks for it: its stone, and what it has while it is there ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FirmLine {
     pub key: Key,
@@ -1310,6 +1381,18 @@ pub struct FirmLine {
     pub home: TownId,
     pub founded: Day,
     pub gone: Option<Day>,
+    /// These stay when it is gone, for what a house has lost is told for years after it has shut its doors (`knowing`): what it had in works and lost with them, as far as it still thinks of that, and all it owned before.
+    pub lived: judging::Risked,
+    pub had: f32,
+    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
+    pub came: Vec<(Key, judging::Outcome)>,
+    /// Read as if it stood here.
+    pub now: Life<FirmNow>,
+}
+
+/// What a firm has that is there. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FirmNow {
     pub works: Vec<WorksId>,
     pub coin: Coin,
     pub owes: Coin,
@@ -1317,11 +1400,12 @@ pub struct FirmLine {
     /// In the last year, all its works together.
     pub earned: Coin,
     pub owners: Vec<(Party, u32)>,
-    /// What it had in works and lost with them, as far as it still thinks of that, and all it owned before.
-    pub lived: judging::Risked,
-    pub had: f32,
-    /// What its works brought beside what their founders' sums had said, by the kind of thing that they make.
-    pub came: Vec<(Key, judging::Outcome)>,
+}
+base::nobody!(FirmNow);
+
+impl std::ops::Deref for FirmLine {
+    type Target = FirmNow;
+    fn deref(&self) -> &FirmNow { &self.now }
 }
 
 /// A sort of work whose bill nobody knows before it is done.
@@ -1599,6 +1683,8 @@ pub struct BankLine {
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
     pub gone: Option<Day>,
+    /// Of one that is no more: the house that took over what it had and owed.
+    pub into: Option<BankId>,
     /// What it had lent, safely and on ventures, and what it kept with other banks, and what it lost of each, as far as it still thinks of that
     /// ([`BankLine::RISKS`]); and what its owners put in.
     pub lived: [judging::Risked; 3],

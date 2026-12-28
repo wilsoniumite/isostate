@@ -8,6 +8,9 @@
 
 **A new point goes at the end of this page**, in that form and at most 300 bytes long; a longer story goes into its report. From here the lines are sorted into `open/` now and then, and no page there grows beyond 10 KB.
 
+* **A house that ends gives goods, late bills and shares in others whole to the owner who has most of it** | `books/over.rs`, `winds_up` | small | read in the code | none
+* **A solvent house whose bills are late twice passes to a new owner for nothing: nobody sells a part of its goods for the debt** | `banks/fail.rs`, `judge` | not there yet | read in the code | none
+* **What a dead house had at a bank behind shut doors is taken by its lenders at its full worth** | `books/over.rs`, `cede` | small | read in the code | none
 * **What corn, milk or meat costs to make is a fifth to a tenth of its price: no seed, no fallow, no way to the field in it** | `cost/acres.rs` | broken | the long game, June 1854: wheat 3 beside 75 pounds. Founders reckon with it | refute-living-player, cost-to-make-is-absurd
 * **Deposits count what banks keep with one another, and their capital what they put into each other** | `record/list/money.rs`, `country.rs` | small | 27 of 59 million pounds at the end of 1843. Shut banks have a line of their own | refute-money-banks, figures-of-banks-count-twice
 * **"Bringing it takes the rest" is said of a gap in prices also where waiting and risk are most of it** | `trade/gaps.rs`, `what_keeps` | small | read in the code; beasts at 80,000 pounds | true-figures
@@ -29,3 +32,8 @@
 * **Without powder a tonne of hard rock takes some 78 hours here, all hands; at Falun it took 44, with fires** | `matter/spine/lodes.rs`, `BY_WEDGE` = 3 | guess | the head of `facts/goods/metal.toml` | silver
 * **Hard iron ore is broken at 4 hours a tonne at the outcrop, where vein rock takes 12 and the same ore in a shaft without powder 17** | `facts/goods/metal.toml`, `hematite.outcrop`, `magnetite.outcrop` | guess | read beside each other; no mine of the time found yet | silver
 * **Of clay, stone, coal and iron an old country has dug only sixteen years on its first day** | `works/mine.rs`, `after_years`; `OLD_PACE` | guess | holes of nought cubic metres at most village pits, `iso-run mine --commons` | silver; gap-silver, nobody-dug-before-1750
+* **Firms that are gone are heard for ever, with all that they ever had**: £103m of dead beside £28m of living ones in 1854, so what happens today is hardly heard | knowing/telling.rs, `houses`; judging/told.rs, `risked`, `began` | broken | counted in laid/state-last | look-speed
+* **Villagers who come back to a pit pay the cart and the owner of the day on which they left it**, until their town looks again | works/commons.rs, `places_of` | small | another history when used-up heaps left the list | look-speed
+* **Used-up heaps stay on the list of pits** (189,291 of 195,636 rows, 1854). They can go once the line above is mended | works/commons.rs, `places_of` | small | tried on 28 Dec: another history in the first year | look-speed
+* **Where a household that is gone still has a field it is ploughed by the hours that it had**, a hundred years on | fields/held.rs, `hands` | small | about 1 of 43,000 hours a day in a town of 1843 | look-speed
+* **A menders' yard has some 1,500 orders open, nearly all done but for a pane or some lead** (113,336 in 76 yards, 1854) | building/menders.rs, `closes` | hard ground | building/menders.json of laid/state-last | look-speed

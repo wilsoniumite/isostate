@@ -109,10 +109,13 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         let Some(v) = heads[g.index()] else {
             // Not there yet, or no more.
             l.gone = l.gone.filter(|d| *d <= day).or(Some(day));
-            (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
+            if !l.now.is_over() { let l = &mut *l.now; (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0); }
             continue;
         };
         l.gone = None;
+        let l = &mut *l.now;
+        // Old years are thinned out when a game grows large. Who had been gone for long when the next one was kept has only a stone there, without a row for his wants.
+        l.met.resize(later.facts.wants.len(), 0.0);
         let was = f64::from(l.women + l.men + l.children);
         let all = whole(v);
         if was > 0.0 {
@@ -123,16 +126,16 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
             (l.women, l.men, l.children) = (all - all / 2, all / 2, 0);
         }
     }
-    of.groups("group_coin", |g, v| if let Some(l) = b.groups.get_mut(g) { l.coin = Coin::from_f64(v); });
-    of.groups("group_rooms", |g, v| if let Some(l) = b.groups.get_mut(g) { l.rooms = v as f32; });
-    of.groups("group_school", |g, v| if let Some(l) = b.groups.get_mut(g) { l.school_years = v as f32; });
-    of.groups("income", |g, v| if let Some(l) = b.groups.get_mut(g) {
+    of.groups("group_coin", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.coin = Coin::from_f64(v); });
+    of.groups("group_rooms", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.rooms = v as f32; });
+    of.groups("group_school", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.school_years = v as f32; });
+    of.groups("income", |g, v| if let Some(l) = b.groups.get_mut(g).map(|l| &mut *l.now) {
         let was: f32 = l.income.iter().sum();
         if was > 0.0 { for x in &mut l.income { *x *= v as f32 / was; } } else { l.income = [v as f32, 0.0, 0.0, 0.0, 0.0]; }
     });
 
     for w in later.facts.wants.ids() {
-        of.each("want_met", At::GroupWant(GroupId(0), w), |at, v| if let At::GroupWant(g, _) = at && let Some(x) = b.groups.get_mut(g).and_then(|l| l.met.get_mut(w.index())) { *x = v as f32; });
+        of.each("want_met", At::GroupWant(GroupId(0), w), |at, v| if let At::GroupWant(g, _) = at && let Some(x) = b.groups.get_mut(g).and_then(|l| l.now.met.get_mut(w.index())) { *x = v as f32; });
     }
 
     // Who had work, trade by trade, and how many had none, town by town.
@@ -143,8 +146,8 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let mut looking = beside(&b.groups, |l| Some(l.town), |l| l.looking);
     of.towns("without_work", |t, v| if let Some(x) = looking.get_mut(&t) { x.1 = v; });
     let times = |n: &mut u32, of: Option<&(f64, f64)>| if let Some((was, is)) = of && *was > 0.0 { *n = (f64::from(*n) * is / was).round() as u32; };
-    for l in b.groups.rows_mut() {
-        if let Some(k) = l.trade { times(&mut l.at_work, at_work.get(&(l.town, k))); }
+    for l in b.groups.rows_mut().iter_mut().filter(|l| !l.now.is_over()) {
+        if let Some(k) = l.trade { times(&mut l.now.at_work, at_work.get(&(l.town, k))); }
     }
     // Shared out among them, so that they come to what is written down. Where each of a hundred groups is
     // rounded by itself a town is a dozen people out.
@@ -152,20 +155,20 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         if was <= 0.0 { continue; }
         let mut these: Vec<&mut board::GroupLine> = b.groups.rows_mut().iter_mut().filter(|l| l.town == t && l.looking > 0).collect();
         let weights: Vec<f64> = these.iter().map(|l| f64::from(l.looking)).collect();
-        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.looking = n as u32; }
+        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.now.looking = n as u32; }
     }
 
     // ------------------------------------------------------------ works, firms and banks
     let mut there = vec![false; b.works.len()];
-    of.works("hands", |w, v| if let Some(l) = b.works.get_mut(w) { l.hands = v as f32; there[w.index()] = true; });
-    of.works("busy", |w, v| if let Some(l) = b.works.get_mut(w) { l.busy = v as f32; });
-    of.works("earns", |w, v| if let Some(l) = b.works.get_mut(w) { l.earns = v as f32; });
+    of.works("hands", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.hands = v as f32; there[w.index()] = true; });
+    of.works("busy", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.busy = v as f32; });
+    of.works("earns", |w, v| if let Some(l) = b.works.get_mut(w) { l.now.earns = v as f32; });
     for (w, l) in b.works.iter_mut() {
         // Its `since` is that of how it stands now and not of the works, so it is no witness for a day before.
         let ran = there[w.index()] && l.hands > 0.0;
         if !there[w.index()] { l.state = WorksState::Gone; } else if l.state == WorksState::Gone || (ran && matches!(l.state, WorksState::Cold | WorksState::Derelict | WorksState::Rising)) { l.state = WorksState::Running; }
         // One that has gone since counts none any more. How many small ones of a kind stood there is not written down.
-        l.how_many = if l.state == WorksState::Gone { 0 } else { l.how_many.max(1) };
+        if !l.now.is_over() { l.now.how_many = if l.state == WorksState::Gone { 0 } else { l.how_many.max(1) }; }
     }
     for f in b.firms.rows_mut() { stood(Some(f.founded), &mut f.gone, day); }
     let mut there = vec![false; b.banks.len()];
@@ -229,7 +232,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.works("works_makes", |w, v| made.push((w, v)));
     for (w, v) in made {
         let Some(was) = b.works.get(w).map(|l| worth(&b, l)).filter(|x| *x > 0.0) else { continue };
-        for o in &mut b.works[w].makes { o.a_month = (f64::from(o.a_month) * v / was) as f32; }
+        for o in &mut b.works[w].now.makes { o.a_month = (f64::from(o.a_month) * v / was) as f32; }
     }
 
     // What went from town to town, with what was paid for it.
@@ -293,6 +296,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     }
     if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
+    b.look_over_again(&later.land);
     b
 }
 
