@@ -193,6 +193,7 @@ impl Towns {
 
     fn enter_deed(&mut self, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
         tray.join(d.tray);
+        for w in d.walls { self.old_works.remove(&w); }
         self.called.extend(d.called);
         for (who, line, new) in d.lay { self.lay(tray, who, line, new); }
         if let (Some(id), Some(c)) = (id, d.clearing) {
@@ -440,8 +441,8 @@ impl Part for Towns {
         base::timed!("act/towns/after floods", self.after_floods(look, tray));
         base::timed!("act/towns/towns day", self.towns_day(look, &today, tray));
         base::timed!("act/towns/streets day", self.streets_day(look, &today, tray));
+        self.walls_for_sale(look);
         base::timed!("act/towns/purses day", self.purses_day(look, &today, tray));
-        base::timed!("act/towns/lofts day", self.lofts_day(look, &today, tray));
         base::timed!("act/towns/cottages day", self.cottages_day(look, &today, tray));
         base::timed!("act/towns/farms day", self.farms_day(look, &today));
         base::timed!("act/towns/sales day", self.sales_day(look, &today));

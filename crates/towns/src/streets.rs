@@ -46,6 +46,8 @@ pub(crate) struct Deed {
     pub lay: Vec<(Party, Line, NewStreet)>,
     pub called: Vec<Called>,
     pub clearing: Option<Clearing>,
+    /// Old works whose walls somebody has bought to live in.
+    pub walls: Vec<WorksId>,
 }
 
 impl Deed {
