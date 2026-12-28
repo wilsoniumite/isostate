@@ -1831,7 +1831,8 @@ fn a_tram() -> Result<String, String> {
 
 /// A small country knows how to lay rails, has coin, and has something to carry every day (`iso-run ways --trial railway`). The rest it does by
 /// itself: somebody draws up a line, people in several towns sign for it and banks lend on it, the ground is bought, gangs lay it, and
-/// something goes on it. Twice each part of this passed its own test while no line had opened for days: once the ground had
+/// something goes on it, goods or people. How much is not asked: most lines that open here stand empty (`open/ways.md`), and by which of them is drawn first one more or less
+/// tonne a day decided whether this passed. Twice each part of this passed its own test while no line had opened for days: once the ground had
 /// become a thousand times as dear within a summer, and once a promoter counted on coin that no banker may lend.
 fn a_railway() -> Result<String, String> {
     use super::made_ways::{Asked, Trial, made};
@@ -1846,7 +1847,7 @@ fn a_railway() -> Result<String, String> {
     while world.today() - begins < YEARS * calendar::DAYS_IN_YEAR {
         let edits = trial.morning(&mut world);
         world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day()[0] > 1.0);
+        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day().iter().sum::<f64>() > 1.0);
         if let Some((_, l)) = line {
             let on = |d: Option<Day>| d.map_or("nobody saw when".to_string(), written);
             return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.0} t and {:.0} people a day", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
