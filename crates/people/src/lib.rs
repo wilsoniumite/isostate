@@ -24,6 +24,7 @@
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `farms` | a farm of one's own: what it takes to begin on one, and what whoever leaves it is paid |
 //! | `shop` | a small shop of one's own: whose hours go there, what it lives from and leaves, who comes after |
 //! | `putting_by` | what is dried, pressed and salted at home before it spoils |
 //! | `season` | hours for hire in another town, for some weeks |
@@ -54,6 +55,7 @@ mod cohorts;
 mod couples;
 mod cures;
 mod dying;
+mod farms;
 mod frontier;
 mod given;
 mod group;

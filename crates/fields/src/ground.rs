@@ -64,6 +64,9 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     for (from, into, ha) in &v.turns { turn(f, look, i, *from, *into, *ha, holds, tray); }
     crate::breaks::plan(f, i, &v.breaks, holds);
 
+    // With ground that goes from the one side to the other go the beasts on it, and whoever has them is owed for them.
+    let shifts = crate::takes::beasts_on(look, f, i, holds, v.own) - crate::takes::beasts_on(look, f, i, holds, f.farms[i].own);
+    if let Some(t) = f.towns.get_mut(holds.index()) { t.small.turned += shifts; }
     let farm = &mut f.farms[i];
     farm.road = v.road;
     farm.plan = v.plan;

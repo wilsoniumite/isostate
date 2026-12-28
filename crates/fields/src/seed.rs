@@ -92,7 +92,7 @@ pub(crate) fn rations_of_families(look: &Look, lay: &Lay, s: &mut Small, d: &Sid
     s.seeded = seeded;
     // Whoever has eaten his part of the seed has sown so much less than the others.
     let part = if d.sown_all > 0.0 { (3.0 * d.sown_ha / d.sown_all).min(1.0) } else { 0.0 };
-    for h in &mut s.held { h.sown += (h.seed - h.sown) * part; }
+    for h in &mut s.held { h.stands += (h.ha * h.seed - h.stands) * part; }
 }
 
 /// Of what is threshed on the families' floor so much goes up into the loft.

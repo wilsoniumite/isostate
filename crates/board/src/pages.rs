@@ -104,6 +104,8 @@ pub struct Board {
     pub crafts: Vec<CraftLine>,
     /// By town, what everybody there knows of a thing that comes off the land. By `fields`, sorted by good.
     pub off_land: Table<TownId, Vec<OffLand>>,
+    /// What it takes in each town to begin on a farm that somebody works already, and what comes of it. By `fields`, once a week.
+    pub to_farm: Table<TownId, ToFarm>,
     /// Cubic metres a second that ditches take out of each stretch of river, there and above.
     /// By [`ReachId`].
     pub ditches: Vec<f32>,
@@ -942,6 +944,8 @@ pub struct GroupNow {
     pub stakes: f32,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
     pub one_home: f32,
+    /// Pounds that all of its homes together have beyond what each of them keeps in the drawer: what they could lay out for beasts and seed.
+    pub spare: f32,
     /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.
     pub single: f32,
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
@@ -1032,8 +1036,11 @@ pub struct HoldLine {
     /// Hectares of the waste that it has staked out for itself and is breaking. They are no field yet.
     pub stakes: f32,
     /// Its share of the beasts that the families of the town keep, on the common for the most
-    /// part, 0 to 1.
+    /// part, 0 to 1. They are its own, bought or bred, and do not come with the ground.
     pub beasts: f32,
+    /// Pounds for which all that it has on the land would go to whoever takes it over: its beasts, its ricks and seed, the work in the fields that it has sown, and the
+    /// ground that is its own.
+    pub worth: f32,
     /// What there is to do on it in the weeks to come: pounds that an hour of it bears, and so
     /// many hours a working day, from the most pressing down. The last but one is the work with beasts, and the last that on ground which
     /// is being broken.
@@ -1048,6 +1055,19 @@ pub struct HoldLine {
     pub due: f32,
     /// Of that, as many as come out of the ricks in a week as the flails go now. Nobody can eat the rest this week.
     pub threshed: f32,
+}
+
+/// A farm in a town as somebody sees it who thinks of beginning on one, by the hectare: what stands and grazes there has an owner, who is paid for it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ToFarm {
+    /// Pounds for the beasts and the seed that belong to a hectare of what families hold here.
+    pub stock: f32,
+    /// Pounds a year that a hectare has brought them lately, those for its rent, and the hours of hands that it has asked for.
+    pub brings: f32,
+    pub rent: f32,
+    pub hours: f32,
+    /// Of all who would have had more of such ground within the last year, the part that found some, 0 to 1.
+    pub place: f32,
 }
 
 /// What everybody in a town knows of a thing that comes off the land: what it takes to bring it, how full the barns are, and when

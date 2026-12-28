@@ -441,6 +441,9 @@ fn plan_school(ctx: &Ctx, town: &Town, g: &mut Group) {
 
 /// Grown people whose trade pays badly take up another, the young sooner than the old, and
 /// what is learnt in weeks sooner than what takes years.
+///
+/// A farm of one's own is one of these changes ([`crate::farms`]), with two things beside what it would bring: what stands and grazes on it has to be paid for, and it is his to sell
+/// when he leaves it again. Whoever farms already counts that too when he thinks of a trade.
 fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let age = g.mean_age(ctx.now);
     if age > ctx.given(&RESTS_FROM) {
@@ -449,12 +452,17 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let patience = g.temper.patience().max(0.01);
     let left = (ctx.given(&RESTS_FROM) - age).max(1.0);
     let homes = g.homes().max(1e-6);
+    // What he has in beasts and corn he can have in coin today, or when he is old.
+    let sells = crate::farms::each_has(ctx, g).min(crate::stakes::to_spare(ctx.look.givens, g).coin / homes) * (1.0 - maths::discount(patience, left));
     let now = match g.kind.trade {
         Some(t) => couple(ctx, town, t.index()) * maths::annuity(patience, left),
         // Whoever lives on what they own goes to work when it no longer feeds them.
         None => g.yearly() / homes * maths::annuity(patience, left),
     };
-    let gains: Vec<f64> = (0..ctx.kit.trades.len())
+    let now = (now - sells).max(0.1 * now);
+    // The pull grows with the gain, and levels off.
+    let pull = |worth: f64| { let gain = (worth / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS)).max(0.0); crate::shelf::cube(gain / (1.0 + gain)) };
+    let mut gains: Vec<f64> = (0..ctx.kit.trades.len())
         .map(|t| {
             let kit = &ctx.kit.trades[t];
             // Nobody with a family goes back to a university.
@@ -462,19 +470,40 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
             if g.kind.trade == Some(TradeId::new(t)) || kit.school > g.means.school as f64 + 0.5 || (kit.study > 0.0 && !studied) || (kit.work > 2.0 && age > ctx.given(&TOO_OLD)) {
                 return 0.0;
             }
-            let gain = worth(ctx, town, t, age, g.means.school as f64, patience) / now.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
-            // The pull grows with the gain, and levels off.
-            crate::shelf::cube(gain.max(0.0) / (1.0 + gain.max(0.0)))
+            pull(worth(ctx, town, t, age, g.means.school as f64, patience))
         })
         .collect();
+    // The last of them is a farm of one's own. Whoever has a shop does not leave it for one.
+    let farms = g.kind.lives == LivesOn::Land && g.kind.trade.is_none();
+    let farm = crate::farms::beginning(ctx, town, g).filter(|_| !farms && g.holds.shops.is_empty() && crate::roofs::in_time(ctx, town, g));
+    gains.push(farm.map_or(0.0, |f| if f.able > 0.0 { pull(f.pays * maths::annuity(patience, left) - f.needs * (1.0 - maths::discount(patience, left))) } else { 0.0 }));
     let luck = ctx.luck(g.key, "change trade");
     let Some(t) = luck.nth(0).pick(&gains) else { return };
+    let farm = farm.filter(|_| t == ctx.kit.trades.len());
     let pull = maths::cbrt(gains[t]);
     // Nor do they linger over it when they have thought of it.
     let years = if g.means.hungry_months > 0.5 { years.max(0.5) } else { years };
     let a_year = ctx.given(&CHANGES) * pull * years;
-    let (grown, kids) = g.take(ctx.now, |age| a_year / (1.0 + a_year) * (1.25 - maths::ease(22.0, 55.0, age)), true, luck.nth(1));
+    // Of all who would, those go who can pay for what is on it.
+    let able = farm.map_or(1.0, |f| f.able);
+    let (grown, kids) = g.take(ctx.now, |age| able * a_year / (1.0 + a_year) * (1.25 - maths::ease(22.0, 55.0, age)), true, luck.nth(1));
     if grown.is_empty() {
+        return;
+    }
+    if crate::watch::on() && (farm.is_some() || ctx.kit.trades.get(t).is_some_and(|_| ctx.kit.lives(Some(TradeId::new(t))) == LivesOn::Land)) && g.kind.lives != LivesOn::Land {
+        // For `iso-run livings`: what they reckoned with.
+        let n = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64;
+        let able_hours = (g.sums.able.own + g.sums.able.other) as f64;
+        let to = if farm.is_some() { "a farm of their own" } else { "hire on the land" };
+        let brings = farm.map_or_else(|| couple(ctx, town, t), |f| f.pays);
+        crate::watch::why(&format!("from {} to {to}", crate::watch::living(g.kind.lives, g.kind.trade)), n, &[if able_hours > 0.0 { g.idle() / able_hours } else { 0.0 }, now / maths::annuity(patience, left), brings, farm.map_or(0.0, |f| f.needs), g.sums.last_coin.to_f64() / homes, age, g.means.skill as f64]);
+    }
+    if let Some(f) = farm {
+        // They are the ones who had most put by, and bring along what they have to pay.
+        let n = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64;
+        let brings = Coin::from_f64(f.needs * n / (g.grown_ups() as f64 + n).max(1.0) * (g.homes() + n / 2.0).max(1.0)).min(g.sums.last_coin.at_least_none().share(0.9));
+        g.sums.last_coin -= brings;
+        goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, brings, out);
         return;
     }
     let knows_it = if ctx.kit.trades[t].quick { ctx.given(&NEW_HAND) } else { ctx.given(&NEW_LEARNER) };
@@ -484,18 +513,22 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
 /// Some of a group live by another trade from now on, with their children and their part of the purse.
 #[allow(clippy::too_many_arguments)]
 fn into_trade(ctx: &Ctx, town: &Town, g: &mut Group, t: TradeId, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
-    goes_to(ctx, town, g, Kind { lives: ctx.kit.lives(Some(t)), trade: Some(t), ..g.kind }, knows_it, grown, kids, out);
+    goes_to(ctx, town, g, Kind { lives: ctx.kit.lives(Some(t)), trade: Some(t), ..g.kind }, knows_it, grown, kids, Coin::NONE, out);
 }
 
+/// They live otherwise from now on. `brings` is coin that they have beside their part of the purse.
 #[allow(clippy::too_many_arguments)]
-fn goes_to(ctx: &Ctx, town: &Town, g: &mut Group, to: Kind, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, out: &mut Out) {
+fn goes_to(ctx: &Ctx, town: &Town, g: &mut Group, to: Kind, knows_it: f64, grown: Vec<Cell>, kids: Vec<Kid>, brings: Coin, out: &mut Out) {
     let share = part_of(&grown, g);
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
+    // Whoever goes on living from the land takes his field and his cow along. Others are paid for them, and keep what nobody pays for.
+    let (paid, ground) = if to.lives == LivesOn::Land { (Coin::NONE, if ctx.look.board.holds(g.id).is_some() { share as f32 } else { 0.0 }) } else { crate::farms::leaves(ctx, g, share, true) };
+    let coin = coin + paid + brings;
     let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     // Nobody leaves his own house because he works at something else.
     let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(to.trade.map_or(-1, |t| t.0 as i64)));
-    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, to.trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
+    out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, to.trade), coin, houses, ground, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
 }
 
 /// Those of a group who read best and are asked to grow into a trade that nobody left here has learnt
@@ -509,38 +542,6 @@ pub(crate) fn called(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
         let (grown, kids) = g.take(ctx.now, |age| if age + years < ctx.given(&RESTS_FROM) { part } else { 0.0 }, true, ctx.luck(g.key, "asked to learn a trade").nth(n as i64));
         if !grown.is_empty() { into_trade(ctx, town, g, c.trade, 0.0, grown, kids, out); }
     }
-}
-
-/// Whoever has no work beside free land goes and clears a field, within weeks and not at the yearly look at other trades: a joiner whom
-/// nobody has given a day's work since autumn has an axe. As many of a group go in a week as find nothing to do or go hungry, over so many
-/// weeks as anybody looks for ground. Those who are at work look round as often as they look at other towns, and go if a farm of their own
-/// would keep them clearly better than they live now; and nobody so late in the year that no roof would stand there by the frost. Of the 1,004 men who landed in Algoa Bay in 1820 with land for each of them 438 were on it three
-/// years later: it goes both ways, and those who left the land for a town did so when three harvests had failed.
-pub(crate) fn onto_the_land(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    if g.kind.trade.is_none() || !matches!(g.kind.lives, LivesOn::Land | LivesOn::Shopwork | LivesOn::Office) || !g.holds.shops.is_empty() || g.means.body <= 0.7 { return; }
-    let homes = g.homes().max(1e-6);
-    let free = ctx.free.get(town.id.index()).map_or(0.0, |f| f.hectares);
-    if town.land.hour <= 0.0 || free < homes * ctx.given(&FARM_HA) || g.mean_age(ctx.now) > ctx.given(&TOO_OLD) { return; }
-    let able = (g.sums.able.own + g.sums.able.other) as f64;
-    let idle = if able > 0.0 { (g.idle() / able).clamp(0.0, 1.0) } else { 0.0 };
-    let has = g.yearly() / homes;
-    // By what those have who farm already.
-    let farm = ctx.kit.field.map_or(0.0, |t| couple(ctx, town, t.index()));
-    let hungry = g.means.hungry_months > 0.5;
-    let gain = farm / has.max(1e-9) - 1.0 - ctx.given(&CHANGE_COSTS);
-    if !hungry && gain <= 0.0 || !crate::roofs::in_time(ctx, town, g) { return; }
-    let gain = gain.max(0.0);
-    let part = f64::max(if hungry { 1.0 } else { idle } / ctx.given(&LOOKS_FOR_GROUND), gain / (1.0 + gain) * 7.0 / ctx.given(&LOOKS_ROUND_DAYS));
-    let pairs = g.grown_ups() as f64 / 2.0;
-    let (grown, kids) = g.take(ctx.now, |_| part, true, ctx.luck(g.key, "onto the land"));
-    if crate::watch::on() {
-        // For `iso-run livings`: what they reckoned with, and what those who farm already near their age really have.
-        let looks = gain / (1.0 + gain) * 7.0 / ctx.given(&LOOKS_ROUND_DAYS);
-        let by = if hungry { "hungry" } else if part > looks { "idle" } else { "gain" };
-        let n = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64;
-        crate::watch::why(&format!("onto the land from {}, by {by}", crate::watch::living(g.kind.lives, g.kind.trade)), n, &[idle, has, farm, g.yearly() / pairs.max(0.5), crate::watch::farmers_have(ctx, town.id, g.kind.born).unwrap_or(0.0), g.mean_age(ctx.now), g.means.skill as f64]);
-    }
-    if !grown.is_empty() { goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, out); }
 }
 
 /// Which part of a group's grown people those are who have just left it.
@@ -591,6 +592,9 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     crate::shop::left_behind(ctx, g, share, "rests", out);
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
+    // Whoever can no longer work his field has something for it to live on, and what nobody pays for he keeps.
+    let (paid, ground) = crate::farms::leaves(ctx, g, share, true);
+    let coin = coin + paid;
     // Their wages end with their work. What the parish or their children gave them goes on.
     let mut income = g.sums.part_income(&EARNED, share);
     (income[WAGES], income[SALES]) = (0.0, 0.0);
@@ -598,7 +602,7 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let to = Kind { lives: LivesOn::Savings, trade: None, ..g.kind };
     // Whoever has a house of his own in the street grows old in it.
     let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house"));
-    out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, houses, income, rent, ..Pass::from(g, to, PassWhy::Rests) });
+    out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, houses, ground, income, rent, ..Pass::from(g, to, PassWhy::Rests) });
 }
 
 /// Those whose shares, ground or houses would keep a home well by themselves stop hiring

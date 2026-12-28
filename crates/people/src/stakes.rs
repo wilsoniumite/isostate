@@ -104,6 +104,23 @@ pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ON
 /// Pounds that the best off of its homes could lay out for a shop of its own ([`GroupLine::one_home`]).
 pub(crate) fn one_home(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g).most } }
 
+/// Pounds that all of its homes together could lay out for what they live by.
+pub(crate) fn spare(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g).coin } }
+
+/// Of its homes the part that could each lay out so much beyond what it keeps in the drawer, by how homes of one group differ ([`to_spare`]). What is out with others already is
+/// not at hand.
+pub(crate) fn could_lay_out(givens: &Givens, g: &Group, pounds: f64) -> f64 {
+    let homes = g.homes().max(1.0);
+    let coin = g.sums.last_coin.to_f64().max(0.0) / homes;
+    if coin <= 0.0 || g.purse.is_none() { return 0.0; }
+    let differ = givens.get(&HOMES_DIFFER).max(0.01);
+    let needs = pounds + (g.sums.drawer as f64).max(0.0) / homes;
+    if needs <= 0.0 { return 1.0; }
+    // They lie about the middle one by ratio, and the mean of such homes stands above the middle one.
+    let far = (maths::ln(coin / needs) - 0.5 * differ * differ) / differ;
+    1.0 / (1.0 + maths::exp(-1.702 * far))
+}
+
 /// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
 /// (`least` for each home that has any to spare), and whoever has less keeps out.
 pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {

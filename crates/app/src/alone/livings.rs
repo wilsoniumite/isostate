@@ -131,7 +131,7 @@ fn passed(world: &World) {
     let mut rows: Vec<_> = seen.iter().filter(|x| x.0 == "LeftHome" || x.1 != x.2).collect();
     rows.sort_by(|a, b| b.3.cmp(&a.3));
     for (why, a, b, n) in rows.iter().take(24) { println!("    {why:<14}{a:<12} to {b:<12}{n:>8}"); }
-    for (why, x) in world::livings::whys() { println!("    {why}: {:.0} grown; idle {:.3} of their hours, a home has {:.1} where a farm is said to bring {:.1}; each pair has {:.1} where pairs of farmers near their age have {:.1} after rent; age {:.0}, skill {:.2}", x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); }
+    for (why, x) in world::livings::whys() { println!("    {why}: {:.0} grown; idle {:.3} of their hours, a home reckons with {:.1} pounds a year where it is and {:.1} there, for which it lays out {:.1} and has {:.1} in hand on the mean; age {:.0}, skill {:.2}", x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]); }
 }
 
 /// What crops and beasts have borne since the account began, at the prices of the first day: crops of the great farms and of families, beasts of the one

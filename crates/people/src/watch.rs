@@ -105,15 +105,3 @@ pub(crate) fn why(name: &str, heads: f64, figures: &[f64]) {
 pub fn whys() -> Vec<(String, Vec<f64>)> {
     std::mem::take(&mut *WHYS.lock().unwrap_or_else(|e| e.into_inner())).into_iter().map(|(k, mut v)| { let n = v[0].max(1e-9); v[1..].iter_mut().for_each(|x| *x /= n); (k, v) }).collect()
 }
-
-/// What the homes of farmers near to an age really have in a year in a town, for each pair of grown people, less what they pay for ground.
-pub(crate) fn farmers_have(ctx: &Ctx, town: TownId, born: i16) -> Option<f64> {
-    let (mut sum, mut pairs) = (0.0, 0.0);
-    for (id, g) in ctx.look.board.groups_in(town).filter(|(_, g)| g.lives_on == LivesOn::Land && g.trade.is_none() && (g.born - born).abs() <= 10) {
-        let heads = (g.women + g.men + g.children) as f64;
-        let pays: f64 = ctx.look.books.owes(Party::Group(id)).into_iter().map(|d| ctx.look.books.deal(d)).filter(|d| matches!(d.terms, books::Terms::Lease { what: books::Leased::Farm { .. }, .. })).map(|d| d.a_year()).sum();
-        sum += g.income.iter().map(|x| *x as f64).sum::<f64>() * heads - pays;
-        pairs += (g.women + g.men) as f64 / 2.0;
-    }
-    (pairs >= 5.0).then(|| sum / pairs)
-}

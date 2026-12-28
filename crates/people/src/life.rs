@@ -130,8 +130,12 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
             let m = cell.n[0] + cell.n[1];
             if m == 0 { continue; }
             // It takes a little of the family's coin along, a bed and a pot.
-            let coin = g.sums.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
+            let part = m as f64 / heads as f64 * ctx.given(&DOWRY);
+            let coin = g.sums.last_coin.at_least_none().share(part);
             g.sums.last_coin -= coin;
+            // And its portion of the farm: a field and a cow if it farms here too, coin for them if it does not.
+            let (paid, ground) = crate::farms::portion(ctx, g, part, lives == LivesOn::Land && trade.is_none() && to == g.kind.town);
+            let coin = coin + paid;
             // And whoever sets up a farm his part of the bread in the house, for he has no corn of his own before the next harvest. Without it
             // the young farmers of new land starved beside free ground, which nobody goes out to clear who has nothing to eat until it bears.
             let goods = if lives == LivesOn::Land && trade.is_none() { bread_of(ctx, g, m as f64 / heads as f64) } else { Vec::new() };
@@ -155,7 +159,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),
-                ground: 0.0,
+                ground,
                 income,
                 rent: 0.0,
                 why: PassWhy::LeftHome,
