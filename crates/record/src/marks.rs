@@ -537,8 +537,10 @@ fn idle(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let before = told.and_then(|h| h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some((s.day - h.day, *n)) } else { None }));
     // Twice as little is made as when it was told last.
     if before.is_some_and(|(days, was)| days < 20 * DAYS_IN_YEAR && 1.0 - share > (1.0 - was) / 2.0) { return; }
-    let said = Said::new("record.idle").with(part(share)).with(count(stands_still)).with(part(shut / could));
-    new.push(tell(s, What::WorksIdle, vec![Thing::Region], None, said, None, scale::thousands(stands_still * FEEDS * HARD)));
+    let said = Said::new("record.idle").with(part(share)).with(count(stands_still));
+    // Below a hundredth it would be told as none at all.
+    let closed = (shut >= 0.01 * could).then(|| Said::new("record.idle.closed").with(part(shut / could)));
+    new.push(tell(s, What::WorksIdle, vec![Thing::Region], None, said, closed, scale::thousands(stands_still * FEEDS * HARD)));
 }
 
 /// That a trade by which many lived has hardly anybody left in it.

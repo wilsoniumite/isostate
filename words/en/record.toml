@@ -853,5 +853,6 @@
 "record.left.town" = "{1} more people left {0} this year than came, {2} of its people"
 "record.left.to" = "Most of them went to {0}"
 "record.left.region" = "{0} people left the country by ship this year, {1} of all"
-"record.idle" = "{0} of what workshops and factories could make isn't made. They have room for {1} more workers, and {2} of them are closed"
+"record.idle" = "{0} of what workshops and factories could make isn't made. They have room for {1} more workers"
+"record.idle.closed" = "Counted by the workers they have room for, {0} of them are closed"
 "record.trade_gone" = "{0}: hardly anyone does this work any more. {1} people are left, down from {2} in {3}"
