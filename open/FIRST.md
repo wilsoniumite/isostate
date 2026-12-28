@@ -3,7 +3,7 @@
 By Stella's goals for the first hundred years (`ROADMAP.md`), the worst first; written on 28 December 2026 from `open/` and the findings of the night (`OPEN.md` says where they lie, and each page there how sure it is). A name in brackets is the branch or the brief that has it in hand. Whoever mends one takes the line out.
 
 1. **Works.** A founder expects some forty times what he will sell, since an idle rival counts for next to nothing: 43 in 100 of all large works never open, and most that stand do not run | look-works, founders-count-buyers and idle-rivals (brief `true_sums`)
-2. **Technologies.** The hour of a trade that hardly anybody hires costs what was once paid for a handful of hours, so an engine is reckoned at 25,200 pounds and not 3,400, and wind turns every wheel at every hour: no run has seen a steam engine, a power loom or a locomotive | read-features, A1 and A2 (`piece/engines`)
+2. **Technologies.** Engines are ordered and made since 28 December, and from 1750 the country still stops at iron: engine works open where nobody has any cast iron left and close within a year or two | end of `OPEN.md`, engines
 3. **People out of the fields.** They go back to them wherever coin stays as it is: 44 to 49 in 100 live off the land in 1750 and 62 to 64 in 1777, cause not found. On planet 5 the flood of silver had hidden it | `OPEN.md`, under silver
 4. **People out of the fields.** The streets are full and a room in a good town lets for three to seven times what a new one has to bring, but a house takes 63 months to build and a third are given up, so no town grows into a city | refute-towns-state, "Rooms let for many times their cost"; look-towns, no_city
 5. **People out of the fields, works.** Doors, glass and timber hold up nearly every building, and half of what wants mending is not mended | `open/towns-and-houses.md`, the first lines
@@ -12,4 +12,4 @@ By Stella's goals for the first hundred years (`ROADMAP.md`), the worst first; w
 8. **Technologies.** No country left alone lays a railway or a canal: one dear line in the hills condemns all others, a station is looked for once, and lists fold after 63 days | read-features, A4 and A5
 9. **People out of the fields.** A new market starves for two years and is mostly given up after eight, it seems because tradesmen are moved along with the land while masters stay | look-towns, new_markets_starve and markets_flicker
 10. **Technologies.** Doctors die out and there was never an engineer: a child is let in by the mean of its whole year | read-features, A6
-11. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again when 2 is mended (what stood here of the land is) | `open/works.md`; look-land, full_land_no_better_hectare
+11. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again in the first long lives with engines and new ground in them | `open/works.md`; look-land, full_land_no_better_hectare

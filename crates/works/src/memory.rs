@@ -230,6 +230,9 @@ pub struct Help {
     pub there: f64,
     /// It stands in for nobody's hands: the work is done with it or not at all ([`crate::machine::kept`]).
     pub must: bool,
+    /// Of what turns the wheels, or of what lifts the water of a pit where that is something else (`lifts`), the part that comes from it. Nought for whatever turns nothing.
+    pub part: f64,
+    pub lifts: bool,
 }
 
 /// The way from a gate to the middle of the town, for loads.
@@ -539,6 +542,12 @@ pub fn lost_in_a_week(good: &Good) -> f64 {
 // ---------------------------------------------------------------- asking a works about itself
 
 impl Line {
+    /// What turns its wheels, if most of one stands there, and how large a part of those that it takes still does its work: whoever has one horse of ten has nine to
+    /// pay for, and a wheel that is worn out is no reason to have another like it.
+    pub fn engines(&self, look: &Look) -> Vec<(GoodId, f64)> {
+        let there = self.machines.iter().filter(|m| m.count >= 0.5 && look.facts.goods[m.good].turns.is_some());
+        there.map(|m| (m.good, (crate::machine::at_work(self, m.good, look) / crate::machine::wants_of(&self.sum.helps, m.good).max(1.0)).min(1.0))).collect()
+    }
     /// What it began in the weeks before the first morning and is not ready yet: hides in the pits, beer in the cellar, hams in the
     /// smoke. Without them a country that has tanned for ages had no leather for a year, and no bacon until the middle of
     /// February.

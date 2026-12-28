@@ -169,7 +169,7 @@ fn worth(look: &Look, town: TownId, good: GoodId, always: &[(GoodId, Price)]) ->
 /// What a run costs in a plant of the usual size, everything counted.
 fn run(look: &Look, town: TownId, recipe: RecipeId, build: Option<BuildId>) -> Option<cost::RunCost> {
     let size = build.map_or(1.0, |b| { let [least, most] = look.facts.builds[b].sizes; 1.0f64.clamp(least, most.max(least)) });
-    let ask = cost::RunAsk { recipe, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false };
+    let ask = cost::RunAsk { recipe, town, runs_a_year: 0.0, size, skill: None, but: &[], patience: look.given(&WAITING), river_kw: 0.0, ground: None, only_run: false, has: &[], lacks: &[] };
     cost::run(look, &ask).filter(|r| r.each.is_finite())
 }
 

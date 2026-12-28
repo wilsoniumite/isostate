@@ -31,7 +31,7 @@ use crate::bill::{choices, ground_for, stands_on};
 use crate::given::*;
 use crate::hands::mix;
 use crate::packed::{Flat, SCALES};
-use crate::power::{Wheels, arms};
+use crate::power::{Wheels, arms, pumps};
 use crate::run::{Practice, burnt, current, has_office, office};
 use crate::sum::{Had, NEVER, Size, Sum};
 use crate::town::{Shelf, Town};
@@ -70,6 +70,7 @@ pub(crate) struct Closing<'c> {
     fires: Vec<Cell<Option<Option<(GoodId, f64, f64)>>>>,
     years: Vec<Cell<Option<Option<Year>>>>,
     wheels: Option<&'c Wheels>,
+    pumps: Option<Sum>,
     /// A kilowatt hour by bare hands.
     arms: Option<Sum>,
     /// Recipes that were gone through, and those to go through again.
@@ -186,6 +187,7 @@ impl<'c> Closing<'c> {
             fires: blank(packed.fires.len()),
             years: blank(packed.builds.len()),
             wheels: town.wheels(),
+            pumps: pumps(&town.reckon(town.waiting), f64::INFINITY).map(|w| w.cost),
             arms: arms(&town.reckon(town.waiting)),
             seen: vec![false; facts.recipes.len()],
             queued: vec![false; facts.recipes.len()],
@@ -322,10 +324,7 @@ impl<'c> Closing<'c> {
         if flat.current_kwh > 0.0 {
             sum.fuel += current(town, self)?.1 * flat.current_kwh / 1000.0;
         }
-        if flat.kwh > 0.0 {
-            let turn = if flat.home { self.arms? } else { self.wheels?.cost };
-            sum += turn.times(flat.kwh);
-        }
+        let others = sum.wages;
         let office_hour = |task: Task| if task == Task::Clerking { town.sheet.office } else { 1.0 };
         let mut hours = 0.0;
         for w in flat.work.of(&packed.work) {
@@ -347,6 +346,15 @@ impl<'c> Closing<'c> {
                 }
             }
             lies += town.look.given(&LIES);
+        }
+        if flat.kwh > 0.0 {
+            // Those who stand there may wait for the wind with it.
+            let turn = if flat.home { self.arms? } else { self.wheels?.for_a_crew((sum.wages - others + plant.wages) / flat.kwh) };
+            // The water of a pit does not wait for the wind, and what only lifts it may do that for less.
+            let steady = if flat.home { turn } else { self.wheels?.cost };
+            let pump = self.pumps.filter(|p| !flat.home && p.total() < steady.total()).unwrap_or(steady);
+            sum += turn.times(flat.kwh - flat.pumps);
+            sum += pump.times(flat.pumps);
         }
         sum.waiting += sum.paid() * town.waiting.rate * lies / calendar::DAYS_IN_YEAR as f64;
         sum += plant;

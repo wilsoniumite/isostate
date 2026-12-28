@@ -281,9 +281,12 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let without: Vec<IdeaId> = does_without(look, w).into_iter().chain([idea]).collect();
     let with: Vec<IdeaId> = without.iter().copied().filter(|i| *i != idea).collect();
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
-    let one = |but: &[IdeaId]| run_but(look, but, w.town, line.recipe, line.size / n, a_year / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true);
+    let has = line.engines(look);
+    let one = |but: &[IdeaId]| run_but(look, but, w.town, line.recipe, line.size / n, a_year / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true, &has, &[]);
     let (old, new) = (one(&without)?, one(&with)?);
     let (olds, helps) = (machine::in_a_run(look, w.town, line.recipe, &old, &without), machine::in_a_run(look, w.town, line.recipe, &new, &with));
+    // With what turns them, where nothing does yet: a loom that goes by itself wants an engine beside it.
+    let (olds, helps) = (with_engines(look, w.town, &old, &has, olds), with_engines(look, w.town, &new, &has, helps));
     // Where hands, or what stands there, do it for less the machine is of no use to him.
     if new.each >= old.each * (1.0 - 1e-6) { return Some((Gain { pays: 0.0, weighs: 0.0 }, 0.0, Vec::new())); }
     // Those that stand there already, or would be bought anyway, are no reason for or against.
@@ -306,6 +309,12 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     // Waiting for the coin is no part of a run in a plant that stands.
     let waits = price * w.mind.patience / (a_year / n * out).max(1e-9);
     Some((Gain::of(look.givens, old.each, new.each + waits, laid_out / (a_year / n * out).max(1e-9), first * n / owns), machines, kinds))
+}
+
+/// The machines of a run, and beside them the engines that would have to be bought for it.
+fn with_engines(look: &Look, town: TownId, run: &cost::RunCost, has: &[(GoodId, f64)], mut helps: Vec<Help>) -> Vec<Help> {
+    helps.extend(machine::engines(look, town, run).into_iter().filter(|e| has.iter().all(|h| h.0 != e.good)));
+    helps
 }
 
 /// Hours in a run of the kind of work that a machine takes.

@@ -94,6 +94,8 @@ pub(crate) struct Flat {
     pub fire: u32,
     pub heat_mj: f64,
     pub kwh: f64,
+    /// Of that, what lifts the water of a pit.
+    pub pumps: f64,
     pub current_kwh: f64,
     pub plant: Option<BuildId>,
     /// Done at a kitchen table: by hands, and by what the way itself names.
@@ -369,6 +371,7 @@ impl Making<'_> {
                 heat_mj: r.heat_mj,
                 // What turns a dam's own turbines is the river, and that is no engine of anybody's.
                 kwh: if r.plant.is_some_and(|b| crate::is_dam(all, id, b)) { 0.0 } else { r.power_kwh },
+                pumps: r.pumps_kwh,
                 current_kwh: r.electric_kwh,
                 plant: r.plant,
                 home,
