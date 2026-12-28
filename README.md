@@ -87,11 +87,17 @@ pictures of it and tries single parts alone. Each command explains itself with `
 | `sounds` | Writes every sound as a file, with a table of loudness and pitch |
 
 **Run the smoke tests after every change:** `./smoke.sh`, or `.\smoke.ps1` in PowerShell. They
-build the program and print one line for each thing that has to work: ten landscapes, a planet, a
-region from each of the three starts, a world and a game put away and taken up again, one thread
-against eight, two pictures, every way of making, every piece and every sound. About a minute once it is built; `./smoke.sh picture` runs only those
-with that word in their name. `cargo test --release` runs the same ones. None of them asks how
+build the program and print one line for each of some fifty things that have to work: a planet, a region
+from each of the three starts and one of 1900, a world and a game put away and taken up again, one thread
+against eight, books that add up to the penny, a railway, a flood, a school, two pictures, every piece and every sound.
+Four copies of the program share them, the longest first. Once it is built that takes six minutes on a computer with 24
+threads that has nothing else to do, and up to twenty where others are at work; `./smoke.sh picture` runs only those with that word in their
+name. `cargo test --release` goes through the same list, one after another. None of them asks how
 the economy fares.
+
+**What a change did to a country** says `tools/prove.sh`, and whether it changed any history at all `tools/alike.sh`; each script in `tools/`
+says at its head what it is for. Every life leaves one line of counts for each year behind, `vitals.csv`: `iso-run run` beside its sheet, a
+game that is played in its folder.
 
 `iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
 what to change next, stands in `SPEED.md`.
