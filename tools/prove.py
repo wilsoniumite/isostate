@@ -47,7 +47,7 @@ planets(exe, every.values()); queue = Queue()
 for t in (f'{os.path.dirname(old)}/smoke-times.txt', f'{MAIN}/target/release/smoke-times.txt'):
     if os.path.exists(t): shutil.copy2(t, f'{folder}/smoke-times.txt'); break
 smoke = queue.run([exe, 'check', '--all'], f'{folder}/check.txt', min(8, THREADS), 2)
-if '--alike' in flags: alike = queue.run(['bash', f'{MAIN}/tools/alike.sh', old, exe], f'{folder}/alike.txt', max(1, THREADS - 8))
+if '--alike' in flags: alike = queue.run([sys.executable, f'{MAIN}/tools/alike.py', old, exe], f'{folder}/alike.txt', max(1, THREADS - 8))
 live(queue, exe, sorted(every.values(), key=lambda c: -c.threads), name)
 lived(queue, old, list(every.values()))
 queue.wait()

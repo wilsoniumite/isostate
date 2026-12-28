@@ -1,8 +1,8 @@
-"""alike.py OLD NEW COUNTRY ...: the work behind alike.sh, which says what it is for."""
+"""alike.py OLD NEW [COUNTRY ...]: the work behind alike.sh, which says what it is for."""
 import csv, os, sys
 from iso import PROOFS, Country, Queue, last_words, name_of, planets, program, sheet
 old, new = program(sys.argv[1]), program(sys.argv[2])
-countries = [Country(c) for c in sys.argv[3:]]
+countries = [Country(c) for c in sys.argv[3:] or '7:1+1 7:2+1 5:1+1 5:2+1 7/60x80@1900+1 7/60x80@1990+1 5/60x80:1+8 7/40x60:2+14'.split()]
 FOLDER = f'{PROOFS}/alike/{name_of(old)}-{name_of(new)}-{os.getpid()}'
 queue = Queue(); planets(new, countries)
 for c in sorted(countries, key=lambda c: -c.years):
