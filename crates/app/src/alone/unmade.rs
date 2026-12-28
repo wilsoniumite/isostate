@@ -300,7 +300,7 @@ fn came_to_nothing(world: &mut World, first: &[f64], most: usize) {
         rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
         let all = rows.iter().fold([0.0; 2], |s, r| [s[0] + r.1[0], s[1] + r.1[1]]);
         println!("  {who} set out to make things for {:.0} pounds in the year, and {:.0} of it came to nothing ({:.1} in 100): {}", all[0], all[1], 100.0 * all[1] / all[0].max(1.0),
-            rows.iter().take(most).map(|(g, r)| format!("{} {:.0} of {:.0}", world.facts().goods[*g].name, r[1], r[0])).collect::<Vec<_>>().join(", "));
+            rows.iter().filter(|r| r.1[1] >= 0.5).take(most).map(|(g, r)| format!("{} {:.0} of {:.0}", world.facts().goods[*g].name, r[1], r[0])).collect::<Vec<_>>().join(", "));
     }
 }
 

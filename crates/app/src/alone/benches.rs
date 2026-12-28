@@ -60,7 +60,7 @@ pub(crate) fn seats(world: &World) -> Vec<Seat> {
             let stuff = if b.lacks.is_some() { missing.max((hours - worked).max(0.0) * b.held_up) } else { 0.0 };
             out.push(Seat {
                 makes: Some(b.makes), recipe: Some(b.recipe), meant: b.meant, worked, rests: b.meant - hours, stuff, buyers: (hours - worked - stuff).max(0.0),
-                lacks: b.lacks, why: b.lacks.map_or(Lacks::NotSold, |l| why(world, b, l, s.rest)), pays: b.pays, brought: b.brought, ..seat
+                lacks: b.lacks, why: b.lacks.map_or(Lacks::NotSold, |l| why(world, b, l, s.rest)), pays: b.pays, brought: if b.worked > 0.5 { b.brings / b.worked } else { 0.0 }, ..seat
             });
         }
         if left > 0.5 { out.push(Seat { meant: left, ..seat }); }
@@ -103,7 +103,7 @@ pub(crate) struct OpenBench {
 pub(crate) fn open_benches(world: &World) -> Vec<OpenBench> {
     let (benches, spare) = world.benches();
     let mut brings: BTreeMap<GroupId, f64> = BTreeMap::new();
-    for b in &benches { *brings.entry(b.group).or_default() += b.brought * b.worked; }
+    for b in &benches { *brings.entry(b.group).or_default() += b.brings; }
     // Of each group with hours to spare: those hours, and what an hour has to bring that it does something else.
     struct Idle { town: TownId, trade: Option<TradeId>, hours: f64, asks: f64 }
     let idle: BTreeMap<GroupId, Idle> = spare.iter().filter_map(|s| {

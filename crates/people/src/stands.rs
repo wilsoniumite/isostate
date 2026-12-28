@@ -32,9 +32,9 @@ pub struct AtBench {
     pub spends: f64,
     /// Does anybody let them have things on trust?
     pub trusted: bool,
-    /// Pounds for an hour: what is left of it at today's prices, and what it has brought.
+    /// Pounds that an hour of it leaves at today's prices, and those that it has brought in a week of late.
     pub pays: f64,
-    pub brought: f64,
+    pub brings: f64,
 }
 
 /// Hours a week of a group: those that it has for benches, and pounds that one of rest is worth to it.
@@ -66,7 +66,7 @@ impl People {
                 all.push(AtBench {
                     town: town.id, group: g.id, makes: main, recipe: first.recipe, meant: b.meant, worked: b.hours, would, evenings,
                     lacks: b.lacks, held_up: b.held_up as f64, stuff: b.lacks.and_then(|l| Some(a_lot(l) * costs_here(ctx, town.id, l)?)), spends,
-                    trusted: g.trust.a_month.is_some() && g.trust.slate > 0, pays, brought: b.an_hour(),
+                    trusted: g.trust.a_month.is_some() && g.trust.slate > 0, pays, brings: b.brings(),
                 });
             }
         });
